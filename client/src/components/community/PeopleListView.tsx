@@ -310,6 +310,8 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
   const [allMembers, setAllMembers] = useState<Profile[]>([])
   const [displayedMembers, setDisplayedMembers] = useState<Profile[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  // Bumped when club logos / leagues land after the grid (re-renders the cards that show them).
+  const [, setLogosVersion] = useState(0)
   // The member read failed (not an expired session): the phone grid shows
   // "Couldn't load members · Try again" (Figma Community P6).
   const [loadError, setLoadError] = useState(false)
@@ -522,7 +524,12 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
         useAuthStore.getState().profile?.current_world_club_id ?? null,
       ].filter((id): id is string => !!id)
       if (worldClubIds.length > 0) {
-        await prefetchWorldClubLogos(worldClubIds)
+        // Recruiters wait for it: Club Fit compares against these league
+        // bands. Everyone else gets the grid first and the club names fill
+        // in behind it; waiting here held the whole grid in skeletons for
+        // another round trip on a cold open (simulator, 2026-11-28).
+        if (isRecruitingViewer(useAuthStore.getState().profile)) await prefetchWorldClubLogos(worldClubIds)
+        else void prefetchWorldClubLogos(worldClubIds).then(() => { if (isLatest()) setLogosVersion((v) => v + 1) })
       }
 
       // A newer fetch (different role / filters) owns the grid now.
