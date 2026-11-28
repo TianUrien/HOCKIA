@@ -51,16 +51,25 @@ export interface UpdateBrandInput {
   country_id?: number
 }
 
+/**
+ * The last brand loaded, per signed-in user, kept for the app session. Coming
+ * back to the Profile tab used to show the skeleton again while the same brand
+ * reloaded (simulator, 2026-11-28); now it shows what it had at once and
+ * refreshes behind it.
+ */
+let lastBrand: { userId: string; brand: BrandDetail } | null = null
+
 export function useMyBrand(): UseMyBrandResult {
   const { user, profile } = useAuthStore()
-  const [brand, setBrand] = useState<BrandDetail | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const cached = user && lastBrand?.userId === user.id ? lastBrand.brand : null
+  const [brand, setBrand] = useState<BrandDetail | null>(cached)
+  const [isLoading, setIsLoading] = useState(!cached)
   const [error, setError] = useState<string | null>(null)
   // Once the brand has loaded, a refetch (after a save) keeps it on screen:
   // no loading flag (the dashboard swaps to a skeleton on it, tearing down
   // the phone edit screen mid-save) and no reset to null on a failed
   // refetch (the dashboard sends a brand-less owner to onboarding).
-  const loadedRef = useRef(false)
+  const loadedRef = useRef(cached != null)
 
   const fetchMyBrand = useCallback(async () => {
     if (!user || profile?.role !== 'brand') {
@@ -81,6 +90,7 @@ export function useMyBrand(): UseMyBrandResult {
 
       setBrand(data as BrandDetail | null)
       loadedRef.current = data != null
+      lastBrand = data ? { userId: user.id, brand: data as unknown as BrandDetail } : null
     } catch (err) {
       logger.error('[useMyBrand] Error fetching brand:', err)
       setError(err instanceof Error ? err.message : tBrands('hookErrors.myBrandLoad'))
