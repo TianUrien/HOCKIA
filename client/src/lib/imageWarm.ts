@@ -49,6 +49,8 @@ export function preloadPhoto(raw: string | null | undefined, size: ImageSize): v
 
 /** Every variant the app shows for a member photo: grid tile (both srcset widths) and full screen. */
 const PHOTO_SIZES: ImageSize[] = ['gallery', 'immersive']
+/** A role cover shows on the featured card, the rails and the detail hero. */
+const COVER_SIZES: ImageSize[] = ['feed-full']
 /** Profile photos also show as avatars. */
 const AVATAR_SIZES: ImageSize[] = ['avatar-sm', 'avatar-md', 'avatar-lg', 'avatar-xl', 'gallery', 'immersive']
 
@@ -71,9 +73,10 @@ function variantUrls(raw: string, sizes: ImageSize[]): string[] {
  * render happens now rather than on a member's first look. Fire and forget:
  * the responses are discarded and failures are ignored.
  */
-export function warmUploadedPhoto(raw: string | null | undefined, kind: 'photo' | 'avatar' = 'photo'): void {
+export function warmUploadedPhoto(raw: string | null | undefined, kind: 'photo' | 'avatar' | 'cover' = 'photo'): void {
   if (!raw || typeof fetch === 'undefined') return
-  for (const url of variantUrls(raw, kind === 'avatar' ? AVATAR_SIZES : PHOTO_SIZES)) {
+  const sizes = kind === 'avatar' ? AVATAR_SIZES : kind === 'cover' ? COVER_SIZES : PHOTO_SIZES
+  for (const url of variantUrls(raw, sizes)) {
     void fetch(url, { mode: 'no-cors', credentials: 'omit' }).catch(() => undefined)
   }
 }
