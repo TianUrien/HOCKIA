@@ -98,7 +98,15 @@ function useCrestColorRows(clubs: Club[]): { withCrest: Club[]; stored: Map<stri
       try {
         const rows = await Promise.all(ids.map((id) => crestRowsBatcher.load(id)))
         const out = new Map<string, Stored>()
-        ids.forEach((id, i) => { const row = rows[i]; if (row) out.set(id, row) })
+        ids.forEach((id, i) => {
+          const row = rows[i]
+          if (!row) return
+          out.set(id, row)
+          // Keep stored colours on the device too: on the next launch the
+          // cover has them before this read returns (the violet flash,
+          // 2026-11-28).
+          if (row.palette && !computed.has(row.url)) remember(row.url, { color: row.color, palette: row.palette })
+        })
         return out
       } catch (error) {
         logger.debug('[useClubCrestColors] read failed', error)
