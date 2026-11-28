@@ -28,8 +28,9 @@ import { cn } from '@/lib/utils'
 import { ClubHero } from './ClubHero'
 import { CompactHeader, SectionAnchors } from './ProfileChrome'
 import { useScrolledPast } from './profileChromeHooks'
-import { OwnerButtons, PrimaryCard, RecruitingCard } from './OwnerArea'
+import { OwnerButtons, PrimaryCard, RecruitingCard, OwnerCardsSkeleton } from './OwnerArea'
 import { GoalCard } from '@/components/home/goal/GoalCard'
+import { useMyGoal } from '@/hooks/useMemberGoal'
 import { Trans } from 'react-i18next'
 import { useWorldT } from '@/i18n/ns/world'
 import { type ActionBarButton } from './ProfileActionBar'
@@ -162,6 +163,10 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
     },
   })
   const step = owner ? nextStepPart(completeness.data?.parts) : null
+  const goal = useMyGoal()
+  // The owner's cards (next step, goal) each load on their own: hold their
+  // place until both are in, so nothing pushes the page down on open.
+  const ownerSettling = Boolean(owner) && (completeness.isLoading || goal.isLoading)
   const stepCopy = step ? NEXT_STEP_COPY[step.key] : null
   const runStep = () => {
     const a = stepCopy?.action
@@ -241,6 +246,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
             onEdit={props.onEdit}
             previews={[{ key: 'public', label: t('club.profile.previewLabel'), detail: t('club.profile.previewDetail'), onSelect: props.onViewPublic }]}
           />
+          {ownerSettling ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && (
             <PrimaryCard role="club" stepKey={step?.key ?? null} title={stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} secondary={toReview} />
           )}
@@ -264,6 +270,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
               <span className="shrink-0 text-secondary font-semibold text-hockia-primary">{t('club.profile.seeWho')}</span>
             </button>
           </div>
+          </>}
         </div>
       )}
 

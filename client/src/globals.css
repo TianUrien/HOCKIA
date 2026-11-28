@@ -824,3 +824,11 @@ html {
     font-family: var(--font-display);
   }
 }
+
+/* Owner cards still loading on a profile (OwnerCardsSkeleton): hide what comes
+   after them, so their real height never pushes visible content (2026-11-28).
+   Works whether the skeleton sits in the page's own list or in a wrapper. */
+[data-owner-hold] ~ *,
+:has(> [data-owner-hold]) ~ * {
+  visibility: hidden;
+}
