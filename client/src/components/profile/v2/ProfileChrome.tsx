@@ -88,10 +88,17 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, refreshKey])
 
-  // Keep the active chip in view in the row.
+  // Keep the active chip in view in the row: scroll the ROW only.
+  // scrollIntoView also scrolled the page until the row was on screen, so a
+  // profile opened ~80 px down by itself while its data landed (simulator,
+  // 2026-11-28).
   useEffect(() => {
-    const chip = rowRef.current?.querySelector<HTMLElement>(`[data-anchor="${active}"]`)
-    chip?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+    const row = rowRef.current
+    const chip = row?.querySelector<HTMLElement>(`[data-anchor="${active}"]`)
+    if (!row || !chip) return
+    const left = row.scrollLeft + (chip.getBoundingClientRect().left - row.getBoundingClientRect().left) - (row.clientWidth - chip.offsetWidth) / 2
+    if (typeof row.scrollTo === 'function') row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' })
+    else row.scrollLeft = Math.max(0, left)
   }, [active])
 
   const go = (id: string) => {
