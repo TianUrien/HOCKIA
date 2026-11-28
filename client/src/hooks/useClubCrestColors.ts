@@ -25,7 +25,35 @@ import { createTickBatcher } from '@/lib/tickBatcher'
 type Club = { id: string; avatar_url: string | null }
 type Stored = { url: string; color: string; palette: CrestPalette | null }
 
-const computed = new Map<string, CrestColors | null>()
+/**
+ * Colours worked out on this phone, kept across launches (localStorage), so a
+ * club without a stored row is computed once per device, not on every open:
+ * the cover used to show the Hockia violet for ~2.5 s and then switch to the
+ * club's colours (simulator, 2026-11-28). Keyed by crest URL, so a new crest
+ * is a new entry; the palette version is checked again on read.
+ */
+const STORAGE_KEY = 'hockia-crest-colors-v1'
+const STORAGE_MAX = 300
+function loadSaved(): Map<string, CrestColors> {
+  try {
+    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(STORAGE_KEY)
+    const parsed = raw ? (JSON.parse(raw) as Array<[string, CrestColors]>) : []
+    return new Map(parsed.filter(([, c]) => c && typeof c.color === 'string' && isCurrentPalette(c.palette)))
+  } catch {
+    return new Map()
+  }
+}
+function persist(map: Map<string, CrestColors | null>): void {
+  try {
+    const entries = [...map].filter((e): e is [string, CrestColors] => e[1] !== null).slice(-STORAGE_MAX)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+  } catch { /* private mode or full: the session cache still works */ }
+}
+const computed = new Map<string, CrestColors | null>(loadSaved())
+function remember(url: string, colors: CrestColors | null): void {
+  computed.set(url, colors)
+  if (colors) persist(computed)
+}
 
 /** Stored rows for the clubs asked for in the same tick, in one `.in()` read. */
 const crestRowsBatcher = createTickBatcher<Stored>(async (ids) => {
@@ -45,7 +73,7 @@ export async function saveOwnCrestColor(profileId: string, crestUrl: string, col
 /** After a crest upload: pick the colours from the file itself (no network) and save them. */
 export function rememberCrestColor(profileId: string, crestUrl: string, file: Blob): void {
   void extractCrestColors(file).then((colors) => {
-    computed.set(crestUrl, colors)
+    remember(crestUrl, colors)
     if (colors) void saveOwnCrestColor(profileId, crestUrl, colors)
   })
 }
@@ -85,15 +113,15 @@ function useCrestColorRows(clubs: Club[]): { withCrest: Club[]; stored: Map<stri
     let cancelled = false
     const todo = withCrest.filter((c) => needsCompute(stored.get(c.id), c.avatar_url as string) && !computed.has(c.avatar_url as string))
     if (todo.length === 0) return
-    void (async () => {
-      for (const club of todo) {
-        const url = club.avatar_url as string
-        const colors = await extractCrestColors(getImageUrl(url, 'avatar-md') ?? url)
-        computed.set(url, colors)
-        if (colors && viewerId === club.id) void saveOwnCrestColor(club.id, url, colors)
-        if (!cancelled) bump((n) => n + 1)
-      }
-    })()
+    // In parallel: one at a time, the club on the featured card could wait
+    // for every crest before it.
+    void Promise.all(todo.map(async (club) => {
+      const url = club.avatar_url as string
+      const colors = await extractCrestColors(getImageUrl(url, 'avatar-md') ?? url)
+      remember(url, colors)
+      if (colors && viewerId === club.id) void saveOwnCrestColor(club.id, url, colors)
+      if (!cancelled) bump((n) => n + 1)
+    }))
     return () => { cancelled = true }
   }, [stored, withCrest, viewerId])
 

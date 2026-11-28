@@ -39,6 +39,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { currentLanguage } from '@/i18n'
 import { useClubT } from '@/i18n/ns/club'
+import { warmUploadedPhoto } from '@/lib/imageWarm'
 
 /**
  * Post a role (Figma 04 Club 330:318 The role → 330:431 The offer →
@@ -104,6 +105,7 @@ export default function PostRoleScreen({ draftId }: Props) {
       const publicUrl = supabase.storage.from('role-covers').getPublicUrl(path).data.publicUrl
       const previous = draft.coverUrl
       set('coverUrl', publicUrl)
+      warmUploadedPhoto(publicUrl, 'cover')
       if (previous) void deleteStorageObject({ bucket: 'role-covers', publicUrl: previous, context: 'post-role:replace-cover' })
     } catch (err) {
       logger.error('[PostRole] cover upload failed', err)

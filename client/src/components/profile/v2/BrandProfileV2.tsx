@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { openOutbound, tagOutboundLink } from '@/lib/outboundLink'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { useMyGoal } from '@/hooks/useMemberGoal'
 import { Camera, Check, ChevronRight, Lock, MessageCircle, Package, Plus, Settings, Share, UserPlus } from 'lucide-react'
 import { useMyBrandOffers, useMyBrandOfferTotals } from '@/hooks/useBrandOffers'
 import { OffersCard } from './BrandOffersCard'
@@ -230,6 +231,9 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
   const searches = useSearchAppearances({ profileId: owner ? brand.profile_id : null })
   const myOffers = useMyBrandOffers(Boolean(owner))
   const offerTotals = useMyBrandOfferTotals(Boolean(owner) && myOffers.offers.length > 0)
+  const goal = useMyGoal()
+  // The owner's cards (offers, next step, goal) each load on their own.
+  const ownerSettling = Boolean(owner) && (myOffers.isLoading || completeness.isLoading || goal.isLoading)
   const hasOffers = myOffers.offers.length > 0
   const pending = props.pendingInvites ?? []
   // B0/B0b (founder 2026-10-23): empty blocks and all-zero numbers stay hidden.
@@ -530,6 +534,11 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
       {owner && (
         <div className="flex flex-col gap-3">
           <OwnerButtons onEdit={() => props.onEdit?.()} previews={[{ key: 'public', label: t('profile.preview.label'), detail: t('profile.preview.detail'), onSelect: () => props.onViewPublic?.() }]} />
+          {/* Until the owner's cards have their data, hold their place: they used
+              to appear one by one and push the page down on open (simulator,
+              2026-11-28). The skeleton is tall enough that the sections below
+              stay off screen until everything lands at once. */}
+          {ownerSettling ? <OwnerCardsSkeleton /> : <>
           {/* Offers card first (Figma 08 · Brands B0 / B0b). */}
           {!myOffers.isLoading && (
             <OffersCard
@@ -553,6 +562,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
 
           {/* Open to partners */}
           <div className="px-4">{partnersRow}</div>
+          </>}
         </div>
       )}
 
@@ -625,6 +635,17 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
 
       </ProfileLayout>
       {viewersSheet}
+    </div>
+  )
+}
+
+/** Placeholder for the owner's cards while their data loads (phone layout). */
+function OwnerCardsSkeleton() {
+  return (
+    <div className="flex min-h-[70dvh] flex-col gap-3 px-4" aria-hidden="true" data-testid="brand-owner-skeleton">
+      <div className="h-[132px] animate-pulse rounded-[24px] bg-surface-grouped" />
+      <div className="h-[104px] animate-pulse rounded-[24px] bg-surface-grouped" />
+      <div className="h-[88px] animate-pulse rounded-[24px] bg-surface-grouped" />
     </div>
   )
 }
