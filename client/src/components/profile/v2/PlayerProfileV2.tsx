@@ -48,8 +48,9 @@ import { cn } from '@/lib/utils'
 import { ProfileHero } from './ProfileHero'
 import { CompactHeader, SectionAnchors } from './ProfileChrome'
 import { useScrolledPast } from './profileChromeHooks'
-import { OwnerButtons, PrimaryCard, PrivateStats, RecruitingCard } from './OwnerArea'
+import { OwnerButtons, PrimaryCard, PrivateStats, RecruitingCard, OwnerCardsSkeleton } from './OwnerArea'
 import { GoalCard } from '@/components/home/goal/GoalCard'
+import { useMyGoal } from '@/hooks/useMemberGoal'
 import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
 import { Chip, CommentsPreview, FacesRow, FactTile, PostsPhotosGrid, RoleRow, Section, type GridTile } from './ProfileSections'
@@ -202,6 +203,10 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
     },
   })
   const step = owner ? nextStepPart(completeness.data?.parts) : null
+  const goal = useMyGoal()
+  // The owner's cards (next step, goal) each load on their own: hold their
+  // place until both are in, so nothing pushes the page down on open.
+  const ownerSettling = Boolean(owner) && (completeness.isLoading || goal.isLoading)
   const stepCopy = step ? NEXT_STEP_COPY[step.key] : null
   const runStep = () => {
     if (!stepCopy) return
@@ -467,6 +472,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
               { key: 'club', label: t('playerProfileV2.preview.club'), detail: t('playerProfileV2.preview.clubDetail'), onSelect: props.onViewAsClub },
             ]}
           />
+          {ownerSettling ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && (
             <PrimaryCard role={profile.role} stepKey={step?.key ?? null} title={stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} />
           )}
@@ -486,6 +492,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           <PrivateStats stats={stats} />
           {/* Only you see it. Lives here since Home became a feed of posts (founder 2026-11-24). */}
           <GoalCard />
+          </>}
         </>
       )}
 
