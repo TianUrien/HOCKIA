@@ -32,6 +32,41 @@ import { getCaptchaToken, reportCaptchaCoverage } from '@/lib/captcha'
 import { tAuth } from '@/i18n/ns/auth'
 import { clearPersonalDraftsOnDevice } from '@/lib/profileDrafts'
 
+/**
+ * The member's own profile from the last successful fetch, kept on the device
+ * so a returning member's app opens on it instead of holding the launch
+ * screen until the profile request returns (simulator, 2026-11-28: ~1.5 s of
+ * logo on every cold start). It is refreshed right after, and removed on
+ * sign-out with the session itself (clearLocalSession).
+ */
+const OWN_PROFILE_KEY = 'hockia-own-profile-v1'
+const OWN_PROFILE_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000
+
+function saveOwnProfile(profile: Profile): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return
+    window.localStorage.setItem(OWN_PROFILE_KEY, JSON.stringify({ id: profile.id, at: Date.now(), profile }))
+  } catch { /* private mode or full: the next launch fetches as before */ }
+}
+
+export function readOwnProfile(userId: string, now = Date.now()): { profile: Profile; at: number } | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null
+    const raw = window.localStorage.getItem(OWN_PROFILE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { id?: string; at?: number; profile?: Profile }
+    if (!parsed.profile || parsed.id !== userId || parsed.profile.id !== userId) return null
+    if (typeof parsed.at !== 'number' || now - parsed.at > OWN_PROFILE_MAX_AGE_MS) return null
+    return { profile: parsed.profile, at: parsed.at }
+  } catch {
+    return null
+  }
+}
+
+function forgetOwnProfile(): void {
+  try { window.localStorage.removeItem(OWN_PROFILE_KEY) } catch { /* noop */ }
+}
+
 interface AuthState {
   user: User | null
   profile: Profile | null
@@ -72,6 +107,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // (Cheap ≤6 Map deletes; a no-op when the keys aren't cached.)
     if (profile) {
       invalidatePublicProfileCache({ id: profile.id, username: profile.username })
+      saveOwnProfile(profile)
     }
   },
   setLoading: (loading) => set({ loading }),
@@ -115,7 +151,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const cacheKey = generateCacheKey('profile', { id: userId })
     const forceRefresh = options?.force ?? false
     const startedAt = Date.now()
-    set({ profileStatus: 'fetching' })
+    // A refresh of the profile already on screen (the one kept from the last
+    // launch, or a re-fetch) stays 'loaded': flipping to 'fetching' blanked
+    // routes that wait on it (RecruiterOnlyRoute) for no reason.
+    set((state) => (state.profile?.id === userId ? {} : { profileStatus: 'fetching' }))
 
     try {
       if (forceRefresh) {
@@ -241,6 +280,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (data) {
         logger.debug('[AUTH_STORE] Profile fetched', { userId, duration })
         set({ profile: data, profileStatus: 'loaded', profileFetchedAt: resolvedAt })
+        saveOwnProfile(data)
         // A force-refresh means the owner just changed their profile — bust the
         // cached PUBLIC profile rows (both id + username keys) for this person so
         // their own session reflects the edit immediately instead of waiting out the
@@ -423,6 +463,8 @@ const clearLocalSession = async (reason: string, options?: ClearSessionOptions) 
       logger.error('[AUTH_STORE] Failed to remove cached session from storage', { storageError })
     }
   }
+  // Its own guard, so a failure above can never leave the profile behind.
+  forgetOwnProfile()
 
   // Clear cross-tab auth intents too — redirect-after-login is stashed by
   // AuthScreen (for ?next= preservation) and ProtectedRoute (for unauth'd
@@ -619,6 +661,14 @@ export const initializeAuth = () => {
     if (handled) {
       setLoading(false)
       return
+    }
+
+    // Returning member with the profile kept from the last launch: open on it
+    // now and refresh behind it (runSessionEffects re-fetches it).
+    const kept = session?.user ? readOwnProfile(session.user.id) : null
+    if (session?.user && kept) {
+      useAuthStore.setState({ user: session.user, profile: kept.profile, profileStatus: 'loaded', profileFetchedAt: kept.at })
+      setLoading(false)
     }
 
     await runSessionEffects(session)
