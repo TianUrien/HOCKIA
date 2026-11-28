@@ -191,3 +191,20 @@ export function RecruitingCard({ pending, openRoleCount, roleNames, hasNextStep,
     </div>
   )
 }
+
+/**
+ * Placeholder for the owner's cards while their data loads (next step, goal,
+ * offers). They used to appear one by one and push the page down on open
+ * (simulator, 2026-11-28). While it shows, the sections after it are hidden
+ * (globals.css, [data-owner-hold]), so when the real cards land, at their own
+ * height, nothing visible moves.
+ */
+export function OwnerCardsSkeleton() {
+  return (
+    <div className="flex flex-col gap-3 px-4" aria-hidden="true" data-testid="owner-cards-skeleton" data-owner-hold="">
+      <div className="h-[132px] animate-pulse rounded-[24px] bg-surface-grouped" />
+      <div className="h-[104px] animate-pulse rounded-[24px] bg-surface-grouped" />
+      <div className="h-[88px] animate-pulse rounded-[24px] bg-surface-grouped" />
+    </div>
+  )
+}
