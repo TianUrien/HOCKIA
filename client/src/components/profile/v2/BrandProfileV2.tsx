@@ -2,7 +2,7 @@ import { OrgLogo } from '@/components/ui/OrgLogo'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { openOutbound, tagOutboundLink } from '@/lib/outboundLink'
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMyGoal } from '@/hooks/useMemberGoal'
 import { Camera, Check, ChevronRight, Lock, MessageCircle, Package, Plus, Settings, Share, UserPlus } from 'lucide-react'
 import { useMyBrandOffers, useMyBrandOfferTotals } from '@/hooks/useBrandOffers'
@@ -33,7 +33,7 @@ import { useQueuedToggle } from '@/hooks/useQueuedToggle'
 import pitchHorizontal from '@/assets/community/pitch-full-horizontal.svg'
 import { CompactHeader, SectionAnchors } from './ProfileChrome'
 import { useScrolledPast } from './profileChromeHooks'
-import { OwnerButtons, PrimaryCard } from './OwnerArea'
+import { OwnerButtons, PrimaryCard, OwnerCardsSkeleton } from './OwnerArea'
 import { GoalCard } from '@/components/home/goal/GoalCard'
 import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
@@ -233,7 +233,11 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
   const offerTotals = useMyBrandOfferTotals(Boolean(owner) && myOffers.offers.length > 0)
   const goal = useMyGoal()
   // The owner's cards (offers, next step, goal) each load on their own.
-  const ownerSettling = Boolean(owner) && (myOffers.isLoading || completeness.isLoading || goal.isLoading)
+  // The offers card grows when its totals land: wait for them too (only asked
+  // for when there is an offer; the hook re-renders this when they arrive).
+  const queryClient = useQueryClient()
+  const totalsPending = Boolean(owner) && myOffers.offers.length > 0 && queryClient.getQueryState(['brand-offers', 'totals', 30])?.status === 'pending'
+  const ownerSettling = Boolean(owner) && (myOffers.isLoading || completeness.isLoading || goal.isLoading || totalsPending)
   const hasOffers = myOffers.offers.length > 0
   const pending = props.pendingInvites ?? []
   // B0/B0b (founder 2026-10-23): empty blocks and all-zero numbers stay hidden.
@@ -635,17 +639,6 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
 
       </ProfileLayout>
       {viewersSheet}
-    </div>
-  )
-}
-
-/** Placeholder for the owner's cards while their data loads (phone layout). */
-function OwnerCardsSkeleton() {
-  return (
-    <div className="flex min-h-[70dvh] flex-col gap-3 px-4" aria-hidden="true" data-testid="brand-owner-skeleton">
-      <div className="h-[132px] animate-pulse rounded-[24px] bg-surface-grouped" />
-      <div className="h-[104px] animate-pulse rounded-[24px] bg-surface-grouped" />
-      <div className="h-[88px] animate-pulse rounded-[24px] bg-surface-grouped" />
     </div>
   )
 }

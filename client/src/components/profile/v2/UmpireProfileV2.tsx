@@ -32,8 +32,9 @@ import { calculateAge, cn } from '@/lib/utils'
 import { ProfileHero } from './ProfileHero'
 import { CompactHeader, SectionAnchors } from './ProfileChrome'
 import { useScrolledPast } from './profileChromeHooks'
-import { OwnerButtons, PrimaryCard, PrivateStats } from './OwnerArea'
+import { OwnerButtons, PrimaryCard, PrivateStats, OwnerCardsSkeleton } from './OwnerArea'
 import { GoalCard } from '@/components/home/goal/GoalCard'
+import { useMyGoal } from '@/hooks/useMemberGoal'
 import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
 import { CommentsPreview, FacesRow, FactTile, PostsPhotosGrid, Section, type GridTile } from './ProfileSections'
@@ -168,6 +169,10 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
     },
   })
   const step = owner ? nextStepPart(completeness.data?.parts) : null
+  const goal = useMyGoal()
+  // The owner's cards (next step, goal) each load on their own: hold their
+  // place until both are in, so nothing pushes the page down on open.
+  const ownerSettling = Boolean(owner) && (completeness.isLoading || goal.isLoading)
   const stepCopy = step ? NEXT_STEP_COPY[step.key] : null
   const runStep = () => {
     if (!stepCopy) return
@@ -266,10 +271,12 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
       {owner && (
         <>
           <OwnerButtons onEdit={props.onEdit} previews={[{ key: 'public', label: t('umpireProfileV2.previewPublic'), detail: t('umpireProfileV2.previewPublicDetail'), onSelect: props.onViewPublic }]} />
+          {ownerSettling ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && <PrimaryCard role="umpire" stepKey={step?.key ?? null} title={stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} />}
           <PrivateStats stats={stats} emptyText={t('umpireProfileV2.statsEmpty')} />
           {/* Only you see it. Lives here since Home became a feed of posts (founder 2026-11-24). */}
           <GoalCard />
+          </>}
         </>
       )}
 
