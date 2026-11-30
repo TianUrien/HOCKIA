@@ -83,6 +83,7 @@ import { loadMemberRoleFacts } from '../_shared/member-role-facts.ts'
 import { factLines } from '../_shared/apply-note.ts'
 import { detectClarifyingNeed } from '../_shared/clarifying.ts'
 import { scopeFiltersToRoles } from '../_shared/role-filter-scope.ts'
+import { allOfHockiaQuery, applicantCriteria, hasApplicantCriteria, shouldScopeToApplicants } from '../_shared/applicant-criteria.ts'
 import { buildSofteningLadder, describeSoftening, type GeoSofteningStep } from '../_shared/geo-softening.ts'
 
 // EU passport country code list — single source of truth for eu_passport
@@ -1013,8 +1014,11 @@ async function handleOwnApplicantsIntent(params: {
   startTime: number
   correlationId: string
   headers: Record<string, string>
+  /** The opening whose applicants screen the chat was opened from (applicants_context). */
+  scopeOpportunityId?: string | null
 }): Promise<Response> {
   const { adminClient, userId, query, userContext, llmProvider, startTime, correlationId, headers } = params
+  const scopeOpportunityId = params.scopeOpportunityId ?? null
 
   const respond = (envelope: Record<string, unknown>) => {
     fireAndForget(logDiscoveryEvent(adminClient, {
@@ -1022,7 +1026,7 @@ async function handleOwnApplicantsIntent(params: {
       role: userContext?.role ?? null,
       query_text: query,
       intent: 'search',
-      parsed_filters: { _meta: { kind: 'recommendation', handler: 'own_applicants' } } as any,
+      parsed_filters: { _meta: { kind: 'recommendation', handler: 'own_applicants', scoped_opportunity: scopeOpportunityId !== null, criteria: applicantCriteria(query) } } as any,
       result_count: ((envelope.recommendations as unknown[]) ?? []).length,
       has_qualitative: false,
       llm_provider: llmProvider,
@@ -1209,6 +1213,12 @@ async function handleOwnApplicantsIntent(params: {
       // "other / second / next opening" routes to the second-best opp.
       primary = oppRanked[1]
     }
+    // Opened from an opening's applicants screen: that opening is the
+    // subject unless the question named another one.
+    if (scopeOpportunityId && !targeted) {
+      const idx = oppRanked.findIndex(r => r.opp.opportunity_id === scopeOpportunityId)
+      if (idx >= 0) primary = oppRanked[idx]
+    }
 
     // Edge: primary opening's pool is empty (everyone marked Not a fit).
     // The orientation already explains the situation; no cards.
@@ -1279,6 +1289,86 @@ async function handleOwnApplicantsIntent(params: {
       }
       // No plausible match — keep going; the normal flow will hand back the
       // ranked recommendations and the user can rephrase.
+    }
+
+    // Criteria questions ("which of my applicants have played international
+    // hockey?", "…hold an EU passport?"): answer with the applicants that
+    // meet them, and say so plainly when none do. Before 2026-11-30 the
+    // handler ranked everyone by fit and ignored the criterion.
+    const criteria = applicantCriteria(query)
+    if (hasApplicantCriteria(criteria)) {
+      const scopeOpps = (scopeOpportunityId || targeted) ? [primary] : oppRanked
+      const meets = (a: OwnerApplicant): boolean => {
+        const career = careerByUser.get(a.applicant_id) ?? []
+        if (criteria.international && !career.some(c => c.entry_type === 'national_team')) return false
+        if (criteria.eu) {
+          const ids = [a.nationality_country_id, a.nationality2_country_id].filter((x): x is number => typeof x === 'number')
+          if (!ids.some(id => euCountryIds.has(id))) return false
+        }
+        return true
+      }
+      const poolSize = scopeOpps.reduce((n, r) => n + r.pool.length, 0)
+      const matches = scopeOpps.flatMap(r => r.scored.filter(s => meets(s.applicant)).map(s => ({ s, opp: r.opp })))
+      const es = currentAiLanguage() === 'es'
+      const what = criteria.international && criteria.eu
+        ? (es ? 'experiencia internacional y pasaporte de la UE' : 'international experience and an EU passport')
+        : criteria.international
+          ? (es ? 'experiencia internacional' : 'international experience')
+          : (es ? 'pasaporte de la UE' : 'an EU passport')
+      const where = scopeOpps.length === 1
+        ? (es ? ` de tu oportunidad de ${opportunityLabelEs(scopeOpps[0].opp)}` : ` for your ${opportunityLabel(scopeOpps[0].opp)} opening`)
+        : ''
+      const searchAll: SuggestedAction = {
+        label: es ? 'Buscar en todo Hockia' : 'Search all of Hockia',
+        intent: { type: 'free_text', query: allOfHockiaQuery(query) },
+      }
+      if (matches.length === 0) {
+        return respond({
+          kind: 'recommendation' as ResponseKind,
+          ai_message: es
+            ? (poolSize === 1
+              ? `Tu único postulante${where} no tiene ${what} en su perfil.`
+              : `Ninguno de tus ${poolSize} postulantes${where} tiene ${what} en su perfil.`)
+            : (poolSize === 1
+              ? `Your only applicant${where} doesn't list ${what} on their profile.`
+              : `None of your ${poolSize} applicants${where} list ${what} on their profile.`),
+          recommendations: [],
+          suggested_actions: [searchAll],
+        })
+      }
+      const cards = matches.slice(0, 10).map(({ s, opp }) => {
+        const career = careerByUser.get(s.applicant.applicant_id) ?? []
+        return {
+          applicant_id: s.applicant.applicant_id,
+          applicant_name: s.applicant.full_name,
+          applicant_role: s.applicant.role,
+          applicant_avatar_url: s.applicant.avatar_url,
+          opening_id: opp.opportunity_id,
+          opening_title: opp.title,
+          opening_position: opp.position,
+          triage: s.applicant.triage_status,
+          triage_label: TRIAGE_LABEL[s.applicant.triage_status] ?? s.applicant.triage_status,
+          fit_level: s.fit_level,
+          bullets: s.bullets,
+          caveats: buildRecommendationCaveats(s.applicant, s.fit_level, career, opp),
+          navigate_to: applicantPublicProfilePath(s.applicant.role, s.applicant.applicant_id),
+        }
+      })
+      const more = matches.length > cards.length
+        ? (es ? ` Te muestro los primeros ${cards.length}.` : ` Showing the first ${cards.length}.`)
+        : ''
+      return respond({
+        kind: 'recommendation' as ResponseKind,
+        ai_message: es
+          ? (poolSize === 1
+            ? `Tu único postulante${where} tiene ${what} en su perfil.`
+            : `${matches.length} de tus ${poolSize} postulantes${where} ${matches.length === 1 ? 'tiene' : 'tienen'} ${what} en su perfil.${more}`)
+          : (poolSize === 1
+            ? `Your only applicant${where} lists ${what} on their profile.`
+            : `${matches.length} of your ${poolSize} applicants${where} ${matches.length === 1 ? 'lists' : 'list'} ${what} on their profile.${more}`),
+        recommendations: cards,
+        suggested_actions: [searchAll],
+      })
     }
 
     // Phase 6 (B7) — negative-intent ("who applied but doesn't match",
@@ -2937,6 +3027,32 @@ async function handleRequestInner(req: Request): Promise<Response> {
     // recommendation from their applicants, not a generic deflection.
     // Non-owners (or queries with no actual owned opportunities) fall
     // through to normal search.
+    // Opened from an opening's applicants screen (applicants_context): a
+    // people question is answered from that opening's applicants first,
+    // with "Search all of Hockia" one tap away (founder ruling 2026-11-30).
+    const applicantsContextId = typeof body?.applicants_context?.opportunity_id === 'string'
+      ? body.applicants_context.opportunity_id as string
+      : null
+    const ownerRoleForScope = userContext?.role
+    if (applicantsContextId && (ownerRoleForScope === 'club' || ownerRoleForScope === 'coach')
+        && shouldScopeToApplicants({ query, entityType: intent.entity_type })) {
+      const { data: owned } = await adminClient.from('opportunities').select('id')
+        .eq('id', applicantsContextId).eq('club_id', user.id).eq('status', 'open').maybeSingle()
+      if (owned) {
+        return handleOwnApplicantsIntent({
+          adminClient,
+          userId: user.id,
+          query,
+          userContext,
+          llmProvider,
+          startTime,
+          correlationId,
+          headers,
+          scopeOpportunityId: applicantsContextId,
+        })
+      }
+    }
+
     if (intent.confidence === 'high' && intent.entity_type === 'own_applicants') {
       const ownerRole = userContext?.role
       if (ownerRole === 'club' || ownerRole === 'coach') {
