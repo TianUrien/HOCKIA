@@ -61,3 +61,27 @@ export function allOfHockiaQuery(query: string): string {
   const q = (query || '').trim().replace(/[?.!\s]+$/, '')
   return `${q} across all of Hockia`
 }
+
+/**
+ * The community search behind "See N more on Hockia": the same need as the
+ * opening (role, gender, position) plus the criteria asked for, outside the
+ * applicants. Phrased so nl-search's own parser applies every part of it.
+ */
+export function outsideSearchQuery(params: {
+  criteria: ApplicantCriteria
+  opportunityType: 'player' | 'coach'
+  gender: string | null
+  /** Display position ("Midfielder"), or null for "any position". */
+  positionLabel: string | null
+}): string {
+  const { criteria, opportunityType, gender, positionLabel } = params
+  const g = gender === 'Women' ? "women's " : gender === 'Men' ? "men's " : ''
+  const noun = opportunityType === 'coach'
+    ? 'coaches'
+    : positionLabel ? `${positionLabel.toLowerCase()}s` : 'players'
+  const parts: string[] = []
+  if (criteria.international) parts.push('have played international hockey')
+  if (criteria.eu) parts.push('hold an EU passport')
+  const who = parts.length ? ` who ${parts.join(' and ')}` : ''
+  return `available ${g}${noun}${who} across all of Hockia`
+}
