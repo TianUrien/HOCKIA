@@ -30,6 +30,11 @@ describe('aiContextChip', () => {
     expect(label({ role: 'umpire', matchesOfficiated: 1 })).toBe('Your record: 1 match officiated')
   })
 
+  it('recruiter on an applicants screen: "Your applicants" (removing it searches all of Hockia)', () => {
+    expect(label({ role: 'club', recruiter: true, myOpenRoles: 2, onApplicants: true })).toBe('Your applicants')
+    expect(label({ role: 'player', onApplicants: true })).toBeNull()
+  })
+
   it('a count that is 0 or unknown drops the fact, never "0 open"', () => {
     expect(label({ entry: 'opportunities', openOpportunities: 0 })).toBe('Opportunities')
     expect(label({ role: 'club', recruiter: true, myOpenRoles: null })).toBe('Your opportunities')

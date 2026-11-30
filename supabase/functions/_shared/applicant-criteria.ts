@@ -85,3 +85,16 @@ export function outsideSearchQuery(params: {
   const who = parts.length ? ` who ${parts.join(' and ')}` : ''
   return `available ${g}${noun}${who} across all of Hockia`
 }
+
+/** A title that says the club takes any position ("…Player - any position"). */
+export const ANY_POSITION_TITLE = /\b(?:any|all)\s+positions?\b|\bcualquier\s+posici[oó]n\b|\btodas\s+las\s+posiciones\b/i
+
+/** "Women's 1st Team Player - any position" → "Women's 1st Team Player". */
+export function openingNameFromTitle(title: string): string {
+  const cleaned = title
+    .replace(/\s*\((?:any|all)\s+positions?\)\s*/i, ' ')
+    .replace(/\s*[-–—:|,]\s*(?:any|all)\s+positions?\b.*$/i, '')
+    .replace(/\s*[-–—:|,]\s*(?:cualquier\s+posici[oó]n|todas\s+las\s+posiciones)\b.*$/i, '')
+    .trim()
+  return cleaned || title.trim()
+}

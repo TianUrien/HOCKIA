@@ -483,7 +483,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
       // Live steps over Server-Sent Events (2026-10-17); a function without
       // the stream mode answers plain JSON and the same envelope is read.
       const { data, error } = await streamNlSearch(
-        { query: trimmed, history, recovery_context: recoveryContext, excluded_ids: excludedIds, ...goalField(get().goalOn), ...currentApplicantsContext(), ...(extra ?? {}) },
+        { query: trimmed, history, recovery_context: recoveryContext, excluded_ids: excludedIds, ...goalField(get().goalOn), ...(get().contextOff ? {} : currentApplicantsContext()), ...(extra ?? {}) },
         (e) => set(s => ({ steps: applyStep(s.steps, e) })),
       )
 
@@ -610,7 +610,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
         offset,
         excluded_ids: excludedIds,
         ...goalField(get().goalOn),
-        ...currentApplicantsContext(),
+        ...(get().contextOff ? {} : currentApplicantsContext()),
       })
       if (error) throw new Error(error.message || 'Failed to load more results')
 

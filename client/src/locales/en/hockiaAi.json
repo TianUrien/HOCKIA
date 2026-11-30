@@ -86,7 +86,8 @@
     "liveCount_one": "{{count}} live",
     "liveCount_other": "{{count}} live",
     "officiatedCount_one": "{{count}} match officiated",
-    "officiatedCount_other": "{{count}} matches officiated"
+    "officiatedCount_other": "{{count}} matches officiated",
+    "yourApplicants": "Your applicants"
   },
   "suggestion": {
     "eyebrow": "New for you",

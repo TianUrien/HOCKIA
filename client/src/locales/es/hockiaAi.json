@@ -90,7 +90,8 @@
     "liveCount_other": "{{count}} activas",
     "officiatedCount_one": "{{count}} partido dirigido",
     "officiatedCount_many": "{{count}} partidos dirigidos",
-    "officiatedCount_other": "{{count}} partidos dirigidos"
+    "officiatedCount_other": "{{count}} partidos dirigidos",
+    "yourApplicants": "Tus postulantes"
   },
   "suggestion": {
     "eyebrow": "Nuevo para ti",

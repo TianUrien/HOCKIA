@@ -7,6 +7,7 @@ import { fetchMyOffers, liveCount } from '@/lib/brandOffers'
 import { useMyGoal } from '@/hooks/useMemberGoal'
 import { aiContextChip, goalChipLabel, type AiContextChip } from '@/lib/hockiaAiContext'
 import { useHockiaAiSheet } from './hockiaAiSheetStore'
+import { applicantsContextFor } from '@/hooks/useDiscover'
 
 interface OwnCounts { myOpenRoles?: number | null; liveOffers?: number | null; matchesOfficiated?: number | null }
 
@@ -46,5 +47,6 @@ export function useAiContextChip(open: boolean): AiContextChip | null {
   }, [open, id, role, recruiter])
 
   if (!id) return null
-  return aiContextChip({ role, recruiter, entry, goalLabel: goalChipLabel(role, goal), openOpportunities, ...counts })
+  const onApplicants = typeof window !== 'undefined' && Boolean(applicantsContextFor(window.location.pathname).applicants_context)
+  return aiContextChip({ role, recruiter, entry, goalLabel: goalChipLabel(role, goal), openOpportunities, onApplicants, ...counts })
 }

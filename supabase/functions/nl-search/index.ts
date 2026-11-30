@@ -83,7 +83,7 @@ import { loadMemberRoleFacts } from '../_shared/member-role-facts.ts'
 import { factLines } from '../_shared/apply-note.ts'
 import { detectClarifyingNeed } from '../_shared/clarifying.ts'
 import { scopeFiltersToRoles } from '../_shared/role-filter-scope.ts'
-import { allOfHockiaQuery, applicantCriteria, hasApplicantCriteria, outsideSearchQuery, shouldScopeToApplicants, type ApplicantCriteria } from '../_shared/applicant-criteria.ts'
+import { allOfHockiaQuery, ANY_POSITION_TITLE, applicantCriteria, hasApplicantCriteria, openingNameFromTitle, outsideSearchQuery, shouldScopeToApplicants, type ApplicantCriteria } from '../_shared/applicant-criteria.ts'
 import { buildSofteningLadder, describeSoftening, type GeoSofteningStep } from '../_shared/geo-softening.ts'
 
 // EU passport country code list — single source of truth for eu_passport
@@ -627,10 +627,14 @@ function formatPosition(pos: string | null | undefined): string {
  *  opening" / "Show  applicants" double-space class of bug (B0, scenario 8,
  *  Coach-orientation echo). Used everywhere user-facing copy interpolates
  *  the opportunity's identity. */
-function opportunityLabel(opp: { position: string | null; opportunity_type: string }): string {
+function opportunityLabel(opp: { position: string | null; opportunity_type: string; title?: string | null; any_position?: boolean }): string {
+  // An "any position" opening is named by the club's own title: its stored
+  // position is a form default, not what the club asked for (2026-11-30).
+  if (opp.any_position && opp.title) return openingNameFromTitle(opp.title)
   return formatPosition(opp.position)
     || (opp.opportunity_type.charAt(0).toUpperCase() + opp.opportunity_type.slice(1))
 }
+
 
 interface OwnerApplicant {
   applicant_id: string
@@ -660,7 +664,10 @@ interface OwnerApplicant {
 interface OwnerOpportunity {
   opportunity_id: string
   title: string
+  /** '' for an "any position" opening (see any_position). */
   position: string
+  /** The title says any position: the stored position is ignored. */
+  any_position: boolean
   opportunity_type: 'player' | 'coach'
   gender: string | null
   eu_passport_required: boolean
@@ -856,7 +863,8 @@ function buildRecruitmentOrientation(opp: OwnerOpportunity): string {
 // Spanish orientation (Stage 3). Triage words as the client's Applicants
 // screen (es/recruiting.json): En preselección, Tal vez, Por revisar, No encaja.
 /** The opening in Spanish running text ("volante", "entrenador/a principal"); never the English position. */
-function opportunityLabelEs(opp: { position: string | null; opportunity_type: string }): string {
+function opportunityLabelEs(opp: { position: string | null; opportunity_type: string; title?: string | null; any_position?: boolean }): string {
+  if (opp.any_position && opp.title) return openingNameFromTitle(opp.title)
   const fromPosition = opp.position ? positionLabel(opp.position, 'es') : null
   const label = fromPosition ?? positionSingularEs(opp.position) ?? positionSingularEs(opp.opportunity_type)
     ?? (opp.opportunity_type === 'coach' ? 'entrenador/a' : 'jugador/a')
@@ -1046,6 +1054,10 @@ async function countOutsideMatches(
   }
 }
 
+/** Spanish agreement for the "members who haven't applied" lines. */
+function esDisponibles(n: number): string { return n === 1 ? 'disponible' : 'disponibles' }
+function esPostularon(n: number): string { return n === 1 ? 'se postuló' : 'se postularon' }
+
 /** "players" / "coaches" (EN) or "jugadores" / "entrenadores" (ES) for an opening. */
 function outsideNoun(opp: OwnerOpportunity, n: number, es: boolean): string {
   if (opp.opportunity_type === 'coach') return es ? (n === 1 ? 'entrenador' : 'entrenadores') : (n === 1 ? 'coach' : 'coaches')
@@ -1157,10 +1169,12 @@ async function handleOwnApplicantsIntent(params: {
     // 5. Group applications by opportunity with triage breakdown.
     const oppMap = new Map<string, OwnerOpportunity>()
     for (const o of oppRows as any[]) {
+      const anyPosition = ANY_POSITION_TITLE.test(o.title ?? '')
       oppMap.set(o.id, {
         opportunity_id: o.id,
         title: o.title ?? formatPosition(o.position),
-        position: o.position,
+        position: anyPosition ? '' : o.position,
+        any_position: anyPosition,
         opportunity_type: o.opportunity_type,
         gender: o.gender ?? null,
         eu_passport_required: !!o.eu_passport_required,
@@ -1216,7 +1230,7 @@ async function handleOwnApplicantsIntent(params: {
     // Edge: no one has applied to anything yet.
     if (totalApplicantsAcrossAll === 0) {
       const first = (scopeOpportunityId && allOpps.find(o => o.opportunity_id === scopeOpportunityId)) || allOpps[0]
-      const noun = formatPosition(first.position).toLowerCase()
+      const noun = formatPosition(first.position).toLowerCase() || (first.opportunity_type === 'coach' ? 'coach' : 'player')
       // Applied once, but every application is closed (no reply in time,
       // withdrawn, signed): that is not "no one has applied".
       const everApplied = everAppliedByOpp.get(first.opportunity_id)?.size ?? 0
@@ -1227,8 +1241,8 @@ async function handleOwnApplicantsIntent(params: {
             ? `No tienes postulaciones por revisar en tu oportunidad de ${opportunityLabelEs(first)}: las ${everApplied} que llegaron ya están cerradas. ¿Te sugiero ${positionPluralEs(noun) ?? 'perfiles'} con buen nivel para invitar?`
             : `Todavía nadie se postuló a tu oportunidad de ${opportunityLabelEs(first)}. ¿Te sugiero ${positionPluralEs(noun) ?? 'perfiles'} con buen nivel para invitar?`)
           : (everApplied > 0
-            ? `You have no applications left to review on your ${formatPosition(first.position)} opening: all ${everApplied} that came in are closed. Want me to suggest strong ${noun}s you could invite?`
-            : `No one has applied to your ${formatPosition(first.position)} opening yet. Want me to suggest strong ${noun}s you could invite?`),
+            ? `You have no applications left to review on your ${opportunityLabel(first)} opening: all ${everApplied} that came in are closed. Want me to suggest strong ${noun}s you could invite?`
+            : `No one has applied to your ${opportunityLabel(first)} opening yet. Want me to suggest strong ${noun}s you could invite?`),
         recommendations: [],
         suggested_actions: [
           { label: `Find ${noun}s to invite`, intent: { type: 'free_text', query: `find me ${noun}s` } },
@@ -1305,17 +1319,17 @@ async function handleOwnApplicantsIntent(params: {
       const outsideLine = outside > 0
         ? (what
           ? (es
-            ? ` En Hockia hay ${outside} ${outsideNoun(primary.opp, outside, true)} disponibles con ${what} que no se postularon.`
+            ? ` En Hockia hay ${outside} ${outsideNoun(primary.opp, outside, true)} ${esDisponibles(outside)} con ${what} que no ${esPostularon(outside)}.`
             : ` ${outside} available ${outsideNoun(primary.opp, outside, false)} on Hockia ${outside === 1 ? 'lists' : 'list'} ${what} and ${outside === 1 ? "hasn't" : "haven't"} applied.`)
           : (es
-            ? ` En Hockia hay ${outside} ${outsideNoun(primary.opp, outside, true)} disponibles que encajan con esta oportunidad y no se postularon.`
+            ? ` En Hockia hay ${outside} ${outsideNoun(primary.opp, outside, true)} ${esDisponibles(outside)} que ${outside === 1 ? 'encaja' : 'encajan'} con esta oportunidad y no ${esPostularon(outside)}.`
             : ` ${outside} available ${outsideNoun(primary.opp, outside, false)} on Hockia ${outside === 1 ? 'fits' : 'fit'} this opening and ${outside === 1 ? "hasn't" : "haven't"} applied.`))
         : ''
       return respond({
         kind: 'recommendation' as ResponseKind,
         // With a number to offer, the open question becomes the answer.
         ai_message: (outside > 0
-          ? buildRecruitmentOrientation(primary.opp).replace(' Want me to look outside your pipeline?', '')
+          ? buildRecruitmentOrientation(primary.opp).replace(' Want me to look outside your pipeline?', '').replace(' ¿Busco fuera de tus postulaciones?', '')
           : buildRecruitmentOrientation(primary.opp)) + outsideLine,
         recommendations: [],
         suggested_actions: [{
@@ -1374,7 +1388,7 @@ async function handleOwnApplicantsIntent(params: {
           .filter((c): c is NonNullable<typeof c> => c !== null)
         if (matchedCards.length > 0) {
           const headline = matchedCards.length === 1
-            ? `Here's what I have on ${matchedCards[0].applicant_name ?? nameFromQuery} for your ${formatPosition(matchedCards[0].opening_position)} opening.`
+            ? `Here's what I have on ${matchedCards[0].applicant_name ?? nameFromQuery} for your ${opportunityLabel(allOpps.find(o => o.opportunity_id === matchedCards[0].opening_id) ?? { position: matchedCards[0].opening_position, opportunity_type: 'player' })} opening.`
             : `I found ${matchedCards.length} applicants matching "${nameFromQuery}". Open any to see the full profile.`
           return respond({
             kind: 'recommendation' as ResponseKind,
@@ -1433,12 +1447,12 @@ async function handleOwnApplicantsIntent(params: {
         : { label: es ? 'Buscar en todo Hockia' : 'Search all of Hockia', intent: { type: 'free_text', query: allOfHockiaQuery(query) } }
       const outsideNoneLine = outside > 0
         ? (es
-          ? ` En Hockia hay ${outside} ${outsideNoun(subject, outside, true)} disponibles que sí, y todavía no se postularon.`
+          ? ` En Hockia hay ${outside} ${outsideNoun(subject, outside, true)} ${esDisponibles(outside)} que sí, y todavía no ${esPostularon(outside)}.`
           : ` ${outside} available ${outsideNoun(subject, outside, false)} on Hockia ${outside === 1 ? 'does' : 'do'}, and ${outside === 1 ? "hasn't" : "haven't"} applied yet.`)
         : ''
       const outsideMoreLine = outside > 0
         ? (es
-          ? ` Además, ${outside} ${outsideNoun(subject, outside, true)} disponibles en Hockia que no se postularon también ${outside === 1 ? 'lo tiene' : 'lo tienen'}.`
+          ? ` Además, ${outside} ${outsideNoun(subject, outside, true)} ${esDisponibles(outside)} en Hockia que no ${esPostularon(outside)} también ${outside === 1 ? 'lo tiene' : 'lo tienen'}.`
           : ` Beyond your applicants, ${outside} more available ${outsideNoun(subject, outside, false)} on Hockia ${outside === 1 ? 'lists' : 'list'} it too.`)
         : ''
       if (matches.length === 0) {
@@ -1604,7 +1618,7 @@ async function handleOwnApplicantsIntent(params: {
       if (outside > 0) {
         const es = currentAiLanguage() === 'es'
         outsideLine = es
-          ? ` En Hockia hay ${outside} ${outsideNoun(primary.opp, outside, true)} disponibles que encajan con esta oportunidad y no se postularon.`
+          ? ` En Hockia hay ${outside} ${outsideNoun(primary.opp, outside, true)} ${esDisponibles(outside)} que ${outside === 1 ? 'encaja' : 'encajan'} con esta oportunidad y no ${esPostularon(outside)}.`
           : ` ${outside} available ${outsideNoun(primary.opp, outside, false)} on Hockia ${outside === 1 ? 'fits' : 'fit'} this opening and ${outside === 1 ? "hasn't" : "haven't"} applied.`
         outsideChips = [{
           label: es ? 'Ver a quién invitar' : 'Find who to invite',
