@@ -61,7 +61,7 @@ import { labelFor, labelForInline, positionLabel, scrubInternalValues } from '..
 import { AI_DAILY_QUESTION_CAP, aiQuestionCapReached, recordAiUsage } from '../_shared/aiUsage.ts'
 import { boundHistory, CONTINUATION_WINDOW_MINUTES } from '../_shared/history-limits.ts'
 import { REFINE_EMPTY_POOL, REFINE_MODE, buildRefineCandidates, isUuid, type CountryName } from '../_shared/role-suggestions-refine.ts'
-import { detectInternationalIntent, countryMentionedOutsideSpans, tournamentAliasPatterns, tournamentIncludesDomestic, rowTextLevel, rowTextMatchesCountry, BIO_NT_MARKERS, hasNationalTeamIntent } from '../_shared/international-taxonomy.ts'
+import { detectInternationalIntent, countryMentionedOutsideSpans, tournamentAliasPatterns, tournamentIncludesDomestic, rowTextLevel, rowTextMatchesCountry, BIO_NT_MARKERS, hasNationalTeamIntent, LOOSE_INTL_HINT } from '../_shared/international-taxonomy.ts'
 import { resolveFeatureCta } from '../_shared/hockia-features.ts'
 import {
   type AppliedSearch,
@@ -3551,10 +3551,19 @@ async function handleRequestInner(req: Request): Promise<Response> {
       intlBindingSource = intlBindingSource === 'llm' ? 'both' : 'deterministic'
     }
     const ie = parsed.international_experience
+    // The LLM may ask for representative experience with no country or
+    // tournament ("played international hockey", level only or {}): that is
+    // the generic ask (any national-team entry), not "no filter". Before
+    // 2026-11-30 it was dropped silently while the summary still said
+    // "players with international experience" (a club's query, 2026-11-27).
+    // The LLM-only path is gated on a broad international word in the query
+    // so a stray field on an unrelated query can't narrow it.
+    const llmGenericIntl = !!ie && intlBindingSource === 'llm' && LOOSE_INTL_HINT.test(query)
     const intlActive = !!ie && (
       (ie.countries?.length ?? 0) > 0 ||
       (ie.tournaments?.length ?? 0) > 0 ||
-      intlDetected !== null
+      intlDetected !== null ||
+      llmGenericIntl
     )
 
     // ── Resolve text values → IDs ───────────────────────────────────────
