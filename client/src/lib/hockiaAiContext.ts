@@ -28,6 +28,8 @@ export interface AiChipInput {
   myOpenRoles?: number | null
   liveOffers?: number | null
   matchesOfficiated?: number | null
+  /** On an opening's applicants screen: Hockia AI answers from those applicants. */
+  onApplicants?: boolean
 }
 
 type CountKey = 'context.openCount' | 'context.liveCount' | 'context.officiatedCount'
@@ -36,6 +38,9 @@ const counted = (n: number | null | undefined, key: CountKey): string | null =>
 
 export function aiContextChip(i: AiChipInput): AiContextChip | null {
   if (!i.role) return null
+  // Removing this chip makes Hockia AI search all of Hockia (useDiscover
+  // only sends applicants_context while the chip is on), 2026-11-30.
+  if (i.recruiter && i.onApplicants) return { kind: 'screen', topic: tHockiaAi('context.yourApplicants'), fact: null }
   if (i.recruiter) return { kind: 'screen', topic: tHockiaAi('context.yourOpportunities'), fact: counted(i.myOpenRoles, 'context.openCount') }
   if (i.role === 'brand') return { kind: 'screen', topic: tHockiaAi('context.yourOffers'), fact: counted(i.liveOffers, 'context.liveCount') }
   // Umpires: "Matches officiated", never "appointments" (founder 2026-10-03).
