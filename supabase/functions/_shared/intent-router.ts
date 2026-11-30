@@ -148,6 +148,10 @@ const FEATURE_NOUNS = [
 // honouring this routing — otherwise it falls back to normal search.
 const OWN_APPLICANTS = [
   /\b(my|our) applicants?\b/i,
+  // 2026-11-30: criteria questions about the applicants ("which applicants
+  // have an EU passport?", "any applicants with international experience?").
+  /\b(which|any|how many)\s+(of\s+(the|these)\s+)?applicants?\b/i,
+  /\bapplicants?\s+(who|that|with)\b/i,
   /\bwho applied\b/i,
   /\b(best|top|strongest) applicants?\b/i,
   /\b(strongest|best|top) match(es)?\b/i,
