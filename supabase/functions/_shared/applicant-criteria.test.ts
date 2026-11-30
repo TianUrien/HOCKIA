@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.208.0/assert/mod.ts'
-import { allOfHockiaQuery, applicantCriteria, hasApplicantCriteria, outsideSearchQuery, shouldScopeToApplicants, wantsAllOfHockia } from './applicant-criteria.ts'
+import { allOfHockiaQuery, ANY_POSITION_TITLE, applicantCriteria, openingNameFromTitle, hasApplicantCriteria, outsideSearchQuery, shouldScopeToApplicants, wantsAllOfHockia } from './applicant-criteria.ts'
 import { classifyEntityType } from './intent-router.ts'
 
 Deno.test('criteria: international and EU passport', () => {
@@ -36,4 +36,13 @@ Deno.test('outside search keeps the opening need and the criteria, and leaves th
     outsideSearchQuery({ criteria: { international: false, eu: false }, opportunityType: 'player', gender: 'Men', positionLabel: 'Midfielder' }),
     "available men's midfielders across all of Hockia",
   )
+})
+
+Deno.test('"any position" openings are named by their title, not the stored position', () => {
+  assert(ANY_POSITION_TITLE.test("Women's 1st Team Player - any position"))
+  assert(ANY_POSITION_TITLE.test('Jugador/a, cualquier posición'))
+  assert(!ANY_POSITION_TITLE.test("Men's first player"))
+  assertEquals(openingNameFromTitle("Women's 1st Team Player - any position"), "Women's 1st Team Player")
+  assertEquals(openingNameFromTitle('Senior squad (all positions)'), 'Senior squad')
+  assertEquals(openingNameFromTitle('Any position'), 'Any position')
 })
