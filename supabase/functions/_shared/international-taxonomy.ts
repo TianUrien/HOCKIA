@@ -85,9 +85,25 @@ const NT_COUNTRY_PATTERNS: RegExp[] = [
 ]
 
 /** Generic representative-experience markers (no country attached). */
+/**
+ * A broad "this query is about representative hockey" check, used only to
+ * accept the LLM's own international_experience field when the query names
+ * no country or tournament (nl-search). Wider than NT_GENERIC_PATTERNS on
+ * purpose; it never binds anything by itself.
+ */
+export const LOOSE_INTL_HINT = /\b(?:internacional(?:es|mente)?|international(?:ly|s)?|national\s+te?am|capped|caps|olympi(?:an|cs)s?|represent(?:ed|ing|s)?|selecci[oó]n(?:ad[oa]s?)?|equipo\s+nacional)\b/i
+
 const NT_GENERIC_PATTERNS: RegExp[] = [
   /\bnational\s+te?am\b/i,
   /\binternational\s+(?:experience|caps|level)\b/i,
+  // How members actually ask (a club's query, 2026-11-27: "played
+  // international hockey" fell through and the filter was silently dropped). "international player(s)" stays OUT:
+  // in club recruiting it usually means an overseas import, not caps.
+  /\binternational\s+(?:hockey|career|matches|games|tournaments?|competitions?|duty|honou?rs)\b/i,
+  /\bplayed\s+(?:at\s+(?:an?\s+)?)?international(?:ly)?\b/i,
+  /\brepresent(?:ed|ing|s)?\s+(?:their|his|her|my|your|the(?:ir)?)?\s*(?:country|nation)\b/i,
+  /\ba\s+nivel\s+internacional\b/i,
+  /\bhockey\s+internacional\b/i,
   /\bcapped\b/i,
   /\bselecci[oó]n\b/i,
   /\bseleccionad[oa]s?\b/i,
