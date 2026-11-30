@@ -194,8 +194,17 @@ being deleted. A new mailbox is not stopped by this:
 `admin_get_ban_evasion_suspects()` (admin-only, shown on Admin › Member
 blocks) lists unblocked accounts that share `events.anonymous_id` (strong) or
 `events.ip_hash` (weak) with a blocked account. It never blocks by itself.
-Not covered: the auth account of a blocked member is not banned in
-`auth.users`, so they can still sign in and see their own hidden profile.
+
+**A block closes access (2026-11-30, migration
+`20261130120000_admin_block_ends_sessions`).** `admin_block_user` also sets
+`auth.users.banned_until` 100 years ahead and deletes the member's
+`auth.sessions` (refresh tokens cascade), in the same transaction. Supabase
+Auth then refuses sign-in and token refresh with "User is banned", which the
+app shows as "this account isn't available"; an access token already issued
+lives until it expires (at most an hour). `admin_unblock_user` lifts the ban
+unless the account is a frozen minor, whose ban belongs to the age gate. The
+migration backfilled members blocked before it. Probe:
+`supabase/tests/security/admin_block_ends_sessions.probe.sql`.
 
 ### 3.5 Age gate and 18+ rules
 
