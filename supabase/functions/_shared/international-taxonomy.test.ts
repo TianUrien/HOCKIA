@@ -15,6 +15,7 @@ import {
   hasNationalTeamIntent,
   rowTextLevel,
   tournamentAliasPatterns,
+  LOOSE_INTL_HINT,
 } from './international-taxonomy.ts'
 
 // ── The incident, verbatim ───────────────────────────────────────────────
@@ -217,4 +218,39 @@ Deno.test('genuine national-team titles still match, word-bounded', () => {
   assertEquals(rowTextMatchesCountry('England', ['england']), true)
   assertEquals(rowTextMatchesCountry("Lithuania’s national team", ['lithuania']), true)
   assertEquals(rowTextMatchesCountry('Team ARG', ['arg']), true)
+})
+
+// ── A club's query, 2026-11-27 ─────────────────────────────────────────────
+// "played international hockey" fell through the detector and the filter was
+// dropped while the summary claimed it. These phrasings must bind.
+
+Deno.test('2026-11-27: "played international hockey" is representative experience', () => {
+  for (const q of [
+    'players who have played international hockey',
+    'players who have played internationally',
+    'players with international caps',
+    'anyone who has represented their country?',
+    'jugadoras que jugaron a nivel internacional',
+    'players with international tournament experience',
+  ]) {
+    assert(detectInternationalIntent(q), `must detect: ${q}`)
+  }
+})
+
+Deno.test('2026-11-27: overseas phrasing is NOT representative experience', () => {
+  for (const q of [
+    'international players looking for a club',
+    'clubs that sign international players',
+    'find clubs internationally',
+    'available defenders in Sydney',
+  ]) {
+    assertEquals(detectInternationalIntent(q), null, `must not detect: ${q}`)
+  }
+})
+
+Deno.test('LOOSE_INTL_HINT accepts the LLM field only on international wording', () => {
+  assert(LOOSE_INTL_HINT.test('players who have played international hockey'))
+  assert(LOOSE_INTL_HINT.test('capped players'))
+  assert(!LOOSE_INTL_HINT.test('available defenders in Sydney'))
+  assert(!LOOSE_INTL_HINT.test('find opportunities that fit me'))
 })
