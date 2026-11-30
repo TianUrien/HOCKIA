@@ -25,6 +25,20 @@ export async function invokeNlSearch(input: Record<string, unknown>) {
   return res
 }
 
+/**
+ * Hockia AI opened from one opening's applicants screen (or an applicant
+ * under it): nl-search answers people questions from those applicants first,
+ * with "Search all of Hockia" one tap away (founder ruling 2026-11-30).
+ */
+const APPLICANTS_PATH = /^\/dashboard\/opportunities\/([^/]+)\/applicants(?:\/[^/]+)?\/?$/
+export function applicantsContextFor(pathname: string): { applicants_context?: { opportunity_id: string } } {
+  const m = APPLICANTS_PATH.exec(pathname)
+  return m ? { applicants_context: { opportunity_id: decodeURIComponent(m[1]) } } : {}
+}
+function currentApplicantsContext() {
+  return typeof window === 'undefined' ? {} : applicantsContextFor(window.location.pathname)
+}
+
 export interface DiscoverResult {
   id: string
   full_name: string | null
@@ -469,7 +483,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
       // Live steps over Server-Sent Events (2026-10-17); a function without
       // the stream mode answers plain JSON and the same envelope is read.
       const { data, error } = await streamNlSearch(
-        { query: trimmed, history, recovery_context: recoveryContext, excluded_ids: excludedIds, ...goalField(get().goalOn), ...(extra ?? {}) },
+        { query: trimmed, history, recovery_context: recoveryContext, excluded_ids: excludedIds, ...goalField(get().goalOn), ...currentApplicantsContext(), ...(extra ?? {}) },
         (e) => set(s => ({ steps: applyStep(s.steps, e) })),
       )
 
@@ -596,6 +610,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
         offset,
         excluded_ids: excludedIds,
         ...goalField(get().goalOn),
+        ...currentApplicantsContext(),
       })
       if (error) throw new Error(error.message || 'Failed to load more results')
 
