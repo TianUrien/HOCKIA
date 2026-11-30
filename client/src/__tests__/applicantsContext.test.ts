@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// CI runs without Supabase env vars: the hook module imports the client.
+vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() }, auth: { refreshSession: vi.fn() } } }))
+
 import { applicantsContextFor } from '@/hooks/useDiscover'
 
 describe('Hockia AI applicants context (2026-11-30)', () => {
