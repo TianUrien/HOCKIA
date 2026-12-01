@@ -29,12 +29,11 @@ import { useCountries, isEuCountryCode, type Country } from '@/hooks/useCountrie
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
 import { getPlayerLeagueName } from '@/hooks/useWorldClubLogo'
-import { cachedAvatarFull, prefetchAvatarFull, useAvatarFull } from '@/hooks/useAvatarFull'
+import { prefetchAvatarFull, useAvatarFull } from '@/hooks/useAvatarFull'
 import { loadedVariant, preloadPhoto } from '@/lib/imageWarm'
 import { getImageUrl } from '@/lib/imageUrl'
 import { setStatusBarForBackground } from '@/lib/nativeUi'
-import { queryClient } from '@/lib/queryClient'
-import { qk } from '@/lib/queryKeys'
+import { firstPhotoOf } from '@/lib/memberAhead'
 import { hapticLight, hapticSelection } from '@/lib/haptics'
 import { useSquircle } from '@/lib/squircle'
 import { isRecruitingViewer } from '@/lib/recruiterAccess'
@@ -1137,13 +1136,6 @@ function DeckCard({ children, animateIn, offset, focused, active, side }: { chil
       </div>
     </div>
   )
-}
-
-/** The photo a member's card opens on: the avatar for people, the first media photo for clubs. */
-function firstPhotoOf(m: Profile): string | null {
-  if (m.role === 'brand') return null
-  if (m.role !== 'club' && m.avatar_url) return cachedAvatarFull(m.id) ?? m.avatar_url
-  return queryClient.getQueryData<string[]>(qk.memberPhotos(m.id))?.[0] ?? null
 }
 
 /** Download and decode a member photo at full-screen size ahead of time. */

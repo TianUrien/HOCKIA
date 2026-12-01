@@ -18,6 +18,7 @@ import { nationalityCountries } from '@/lib/nationality'
 import type { FitState } from '@/lib/clubRecruiting'
 import type { Profile } from '../PeopleListView'
 import { MemberPhotoCard } from './MemberPhotoCard'
+import { memberCardShown } from '@/lib/memberAhead'
 import { ClubWideCard } from './ClubWideCard'
 import { packWideCards } from '@/lib/communityGridPack'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -164,6 +165,7 @@ export function MemberPhotoGrid({ members, fitById, openProfile, deckMembers, co
               fit={fitById?.get(m.id) ?? null}
               onOpen={() => open(m)}
               priority={i < 4}
+              onPhotoShown={() => memberCardShown(m)}
             />
           )
         })}
