@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUp } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
@@ -26,8 +26,9 @@ import {
 import { monthYear } from '@/lib/suggestionReasons'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { tRecruiting, useRecruitingT } from '@/i18n/ns/recruiting'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const InviteSheet = lazy(() => import('./InviteSheet'))
+const InviteSheet = lazyWithRetry(() => import('./InviteSheet'))
 
 /** "Serie A Elite · EU passport · Available from January 2027" — profile facts only. */
 function factsLine(s: RoleSuggestion): string | null {

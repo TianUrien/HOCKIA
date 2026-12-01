@@ -1,4 +1,4 @@
-import { Component, Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { ArrowUp, Loader2 } from 'lucide-react'
 import * as Sentry from '@sentry/react'
@@ -27,8 +27,9 @@ import { EndOfFeed } from './EndOfFeed'
 import { FeedOffer } from './FeedOffer'
 import { CommentsSheet } from './CommentsSheet'
 import { useHomeT } from '@/i18n/ns/home'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const MemberFullPreview = lazy(() => import('@/components/community/photo/MemberFullPreview'))
+const MemberFullPreview = lazyWithRetry(() => import('@/components/community/photo/MemberFullPreview'))
 
 /** One card crashing (e.g. auto-translate corrupting the DOM) hides only that card. */
 class ItemBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {

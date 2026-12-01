@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react'
+import { useState, useCallback, useEffect, useMemo, Suspense } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Pencil, Trash2, Flag, CircleHelp } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
@@ -21,10 +21,11 @@ import { getShareOrigin } from '@/lib/profileShare'
 import { useToastStore } from '@/lib/toast'
 import type { UserPostFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // Signed Cloudflare player (mints a playback token from video_id). Lazy so its
 // HLS path stays off the entry bundle.
-const NativeVideoPlayer = lazy(() => import('@/components/media/NativeVideoPlayer'))
+const NativeVideoPlayer = lazyWithRetry(() => import('@/components/media/NativeVideoPlayer'))
 
 interface UserPostCardProps {
   item: UserPostFeedItem

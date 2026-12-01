@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Check, ChevronRight, Info } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { BottomSheet } from '@/components/ui/BottomSheet'
@@ -15,8 +15,9 @@ import { leagueBandNote } from '@/lib/clubProfileCopy'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
 import { formatDayMonth, isEnglish } from '@/i18n/format'
 import { countryLabel } from '@/i18n/countryNames'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const FeedbackModal = lazy(() => import('@/components/FeedbackModal'))
+const FeedbackModal = lazyWithRetry(() => import('@/components/FeedbackModal'))
 
 /**
  * Club & league (Figma 04 Club 338:424). What players see next to the club's
