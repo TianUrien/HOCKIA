@@ -217,7 +217,8 @@ Alert recipients are configured in the worker's `ALERT_TO` secret.
 `application_status_emails`, `archive_messages_daily`,
 `expire_stale_open_to_play_cards`, `prune_profile_notifications_daily`,
 `publisher_responsiveness_daily`, `recruiting_expiry_daily`,
-`storage_cleanup_enqueue`, `storage_cleanup_process`. Email digests and
+`storage_cleanup_enqueue`, `storage_cleanup_process`, `photo_variants`
+(every 10 minutes, added 2026-12-02). Email digests and
 reminders are dispatched through database webhooks to the `notify-*`
 functions. A cron that invokes an HTTP function must use a cooldown shorter
 than its cadence or it will skip runs (2026-07 recap fix).
@@ -355,4 +356,16 @@ Reading a refused or thinned draft (added 2026-11-22, source: pre-production tes
 Testing it from a browser (2026-11-22): `_shared/cors.ts` allows `localhost:5173`, `localhost:3000` and `127.0.0.1:5173` for local work. A local app on any other port gets every function response blocked by the browser, the composer shows "I couldn't write a draft" although the function answered 200, and each such call still bills the model and uses one of the brand's 15 daily drafts. Serve the local app on an allowed origin before sending a real sentence. The 15 are a rolling 24 hours (`rate_limits`, action `campaign_draft_text`).
 
 First real run (2026-11-22, source: staging test with the E2E brand, four model calls, 0.0094 USD in `ai_usage_log`): the function is deployed on staging only. Two defects found and fixed the same day: a perk over 24 characters was cut in the middle of the code ("20% off with code HOCKIA"), and a country named in the sentence became the brand's own country. Since then the code has its own field (`promo_code`, kept only when it is in the sentence character for character and in the editor's format) and leaves the perk; a perk over the limit is cut at a word; and `my_country` is kept only when the sentence says it is the brand's own country in words (English and Spanish word list), because the request never knows which country the brand is in. A brand that names its own country by name gets "everywhere" and narrows it in the editor.
+
+## Photo variants (added 2026-12-02, source: migration 20261202100000 and `supabase/functions/photo-variants/index.ts`)
+
+Founder request 2026-12-01: opening a member in Community must not wait for the photo. Measured in production that day, in the live app: the first request for a photo at the full-screen size took 1.9 to 3.0 s, all of it Supabase resizing on demand; a photo already seen took 2 to 4 ms.
+
+Member photos (`avatars`, `gallery`, `club-media`) are now also stored at the sizes the app shows, in the public bucket `photo-variants`: `<bucket>/<object name>/w200`, `/w400` and `/full`. The bytes are what the render endpoint returns for the client presets `gallery` (and its 1x half) and `immersive`, so pixels do not change. `full` is written last and marks the set as complete.
+
+- The `photo-variants` function (`verify_jwt = true`) generates them. `pg_cron` job `photo_variants` calls it every 10 minutes with the Vault service-role bearer (same setup as `storage-cleanup`); it works through `photo_variants_pending` (24 objects a run), retries a failed object three times (`photo_variant_failures`) and removes variants whose source object is gone.
+- A signed-in member can ask for their own file right after an upload: `{ bucket, path }`.
+- Backfill: the cron does it by itself, newest photos first. To speed it up, call the function by hand with the service-role bearer and `{ "limit": 60 }` until it answers `"pending": 0`.
+- Clients must fall back to the render endpoint when a variant is missing, so the server part ships and backfills before any client reads variants.
+- Rollback keeps the bucket (see the rollback file).
 

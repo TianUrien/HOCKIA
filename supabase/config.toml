@@ -508,6 +508,8 @@ verify_jwt = true
 verify_jwt = true
 [functions.storage-cleanup]
 verify_jwt = true
+[functions.photo-variants]
+verify_jwt = true
 
 # Test-mode notifiers: gateway JWT only (see security.md "Edge functions").
 [functions.notify-test-application]
