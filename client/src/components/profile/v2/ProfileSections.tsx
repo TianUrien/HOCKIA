@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Briefcase, ChevronRight, Copy, Play } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
@@ -14,8 +14,9 @@ import { genderPill } from '@/lib/opportunityCopy'
 import { roleStatusLine } from '@/lib/profileV2'
 import type { ClubOpenRole } from '@/hooks/useClubProfileScrollData'
 import { useProfileT } from '@/i18n/ns/profile'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const CommentsTab = lazy(() => import('@/components/CommentsTab'))
+const CommentsTab = lazyWithRetry(() => import('@/components/CommentsTab'))
 
 /**
  * Profile v2 building blocks (Figma PR1 97:4): section shell with a 20 pt

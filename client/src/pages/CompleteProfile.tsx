@@ -3,7 +3,7 @@ import { ORG_SHAPE, orgImageClass } from '@/lib/orgImage'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { imageKindForRole, uploadIdentityImage } from '@/lib/identityImage'
 import type { TablesUpdate } from '@/lib/database.types'
-import { lazy, Suspense, useState, useEffect, useRef } from 'react'
+import { Suspense, useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User, MapPin, Calendar, Building2, Camera, X, Check } from 'lucide-react'
 import * as Sentry from '@sentry/react'
@@ -45,13 +45,14 @@ import {
   isValidPlayingCategory,
   isValidCategoryArray,
 } from '@/lib/hockeyCategories'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // Club set-up (Figma 04 Club D1.24): phone clubs only, in its own chunk.
-const ClubSetupFlow = lazy(() => import('@/components/club/ClubSetupFlow'))
+const ClubSetupFlow = lazyWithRetry(() => import('@/components/club/ClubSetupFlow'))
 // Player set-up (Figma 04 Player 114:537 / 114:608): own chunk.
-const PlayerSetupFlow = lazy(() => import('@/components/onboarding/PlayerSetupFlow'))
+const PlayerSetupFlow = lazyWithRetry(() => import('@/components/onboarding/PlayerSetupFlow'))
 // Coach set-up (Figma New-Hockia D6.5 586:806 / D6.6 586:849): own chunk.
-const CoachSetupFlow = lazy(() => import('@/components/onboarding/CoachSetupFlow'))
+const CoachSetupFlow = lazyWithRetry(() => import('@/components/onboarding/CoachSetupFlow'))
 
 type UserRole = 'player' | 'coach' | 'club' | 'brand' | 'umpire'
 

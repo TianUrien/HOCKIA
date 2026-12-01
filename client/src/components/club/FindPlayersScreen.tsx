@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { chipTone } from '@/components/ui/chipClasses'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, Info, Plus, Star } from 'lucide-react'
@@ -28,9 +28,10 @@ import {
 } from '@/lib/findPlayers'
 import { cn } from '@/lib/utils'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // The invite sheet (D3.2) is its own chunk: opened on demand.
-const InviteSheet = lazy(() => import('./InviteSheet'))
+const InviteSheet = lazyWithRetry(() => import('./InviteSheet'))
 
 /**
  * Find players — club v2 (Figma 04 Club D1.9 332:318; DEV NOTE 332:738).

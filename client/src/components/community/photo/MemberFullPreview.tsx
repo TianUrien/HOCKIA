@@ -3,7 +3,7 @@ import { personActionGate, useAmbassadorInvite } from '@/lib/ambassadorInvite'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
 import RolePlaceholder from '@/components/RolePlaceholder'
 import { NationalityLine } from '@/components/ui/NationalityBadges'
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LogoTile } from './LogoTile'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -54,9 +54,10 @@ import { useEnumsT } from '@/i18n/ns/enums'
 import type { Profile } from '../PeopleListView'
 
 // Recruiters' "Why this fit" on the desktop deck: its own chunk (verdict + Hockia AI opinion).
-const RecruiterFitExplain = lazy(() => import('@/components/recruiting/RecruiterFitExplain'))
+const RecruiterFitExplain = lazyWithRetry(() => import('@/components/recruiting/RecruiterFitExplain'))
 import { FitBadge } from '@/components/ui/FitBadge'
 import { countryLabel } from '@/i18n/countryNames'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 /**
  * Member preview, full screen (Figma Community P7–P12, P16, P22–P24). Opens

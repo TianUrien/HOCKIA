@@ -1,9 +1,10 @@
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { cn } from '@/lib/utils'
 import { useClubT } from '@/i18n/ns/club'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const FeedbackModal = lazy(() => import('./FeedbackModal'))
+const FeedbackModal = lazyWithRetry(() => import('./FeedbackModal'))
 
 /**
  * "Report a problem" where the recruiting work happens (founder ruling

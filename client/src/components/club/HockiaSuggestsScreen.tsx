@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUp, Sparkles } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
@@ -19,9 +19,10 @@ import {
 } from '@/lib/roleSuggestions'
 import { suggestionReasons } from '@/lib/suggestionReasons'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // The invite sheet (D3.2) is its own chunk: opened on demand.
-const InviteSheet = lazy(() => import('./InviteSheet'))
+const InviteSheet = lazyWithRetry(() => import('./InviteSheet'))
 
 /**
  * D5.1 · Hockia suggests (Figma "New-Hockia" 398:83). Five players who fit

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { navState } from '@/lib/navSource'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Shield, Plus, SlidersHorizontal } from 'lucide-react'
@@ -48,10 +48,11 @@ import { coachingRolesOpenLine, isCandidateCoach, isRecruitingCoach } from '@/li
 import { isActiveApplication } from '@/hooks/useMyApplicationsAll'
 import { tOpportunities, useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { countryLabel, nationalityLabel } from '@/i18n/countryNames'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // Coach v2 · My roles (recruiting coaches, phones): the Club v2 panel in its
 // own chunk, so players and candidate coaches never download it.
-const CoachMyRoles = lazy(() => import('@/components/opportunities/CoachMyRoles'))
+const CoachMyRoles = lazyWithRetry(() => import('@/components/opportunities/CoachMyRoles'))
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 

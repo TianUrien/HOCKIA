@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense, type CSSProperties } from 'react'
+import { useState, useEffect, useRef, useCallback, Suspense, type CSSProperties } from 'react'
 import { dotWindow } from '@/lib/carouselDots'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -11,10 +11,11 @@ import { useSwipeGesture } from '@/hooks/useSwipeGesture'
 import { getImageUrl, getLqipUrl } from '@/lib/imageUrl'
 import type { PostMediaItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // Cloudflare-backed video items play through the signed player (token minted at
 // render). Legacy Supabase-Storage MP4 items keep the raw <video> slide below.
-const NativeVideoPlayer = lazy(() => import('@/components/media/NativeVideoPlayer'))
+const NativeVideoPlayer = lazyWithRetry(() => import('@/components/media/NativeVideoPlayer'))
 
 export interface LightboxAuthor {
   id: string

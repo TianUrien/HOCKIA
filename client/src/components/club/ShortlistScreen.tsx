@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, Lock, MessageCircle, Star } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
@@ -27,6 +27,7 @@ import {
 } from '@/lib/findPlayers'
 import { cn } from '@/lib/utils'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 /**
  * Shortlist — club v2 (Figma 04 Club D1.10 332:539; DEV NOTE 332:746), one
@@ -39,7 +40,7 @@ import { useRecruitingT } from '@/i18n/ns/recruiting'
 type Chip = 'all' | 'applied' | 'scouted'
 const NOTE_MAX = 500
 // The invite sheet (D3.2) is its own chunk: opened on demand.
-const InviteSheet = lazy(() => import('./InviteSheet'))
+const InviteSheet = lazyWithRetry(() => import('./InviteSheet'))
 
 export default function ShortlistScreen() {
   const t = useRecruitingT()

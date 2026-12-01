@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
@@ -22,8 +22,9 @@ import { ClubWideCard } from './ClubWideCard'
 import { packWideCards } from '@/lib/communityGridPack'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useCommunityT } from '@/i18n/ns/community'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const MemberFullPreview = lazy(() => import('./MemberFullPreview'))
+const MemberFullPreview = lazyWithRetry(() => import('./MemberFullPreview'))
 
 /**
  * The Community grid (Figma Community P1–P3, P15), phones and desktop (design
