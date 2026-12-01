@@ -249,6 +249,19 @@ than its cadence or it will skip runs (2026-07 recap fix).
   reason.
 - **Supabase CLI version**: CI pins 2.67.1; keep local in step when migration
   behaviour matters.
+- **Disk IO Budget warning and `pg_stat_statements`** (2026-12-01, source:
+  production diagnosis): the database fits in memory, so a "running out of
+  Disk IO Budget" email is almost never the app's writes. Supabase's metrics
+  exporter (`supabase_admin` / `postgres_exporter`) reads
+  `pg_stat_statements` about once a minute; when the view is near its
+  5,000-entry limit that query spills ~5 MB to temporary files each time
+  (about 11 GB a day, and 11 to 17 s per run under load). Ad hoc diagnostic
+  queries on production add entries. Check with
+  `select count(*) from extensions.pg_stat_statements` and the growth of
+  `pg_stat_database.temp_bytes`; `pg_ls_tmpdir()` joined to
+  `pg_stat_activity` names the query. Fix:
+  `select extensions.pg_stat_statements_reset()` (clears query statistics
+  only; needs the founder's OK on production).
 
 ## 8. Access and accounts (names only)
 
