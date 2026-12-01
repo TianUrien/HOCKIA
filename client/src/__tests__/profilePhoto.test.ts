@@ -109,6 +109,7 @@ describe('wiring', () => {
   it('the deck shows the full photo when there is one, the square otherwise', () => {
     const src = read('components/community/photo/MemberFullPreview.tsx')
     expect(src).toContain('full.data ?? member.avatar_url')
-    expect(src).toContain('cachedAvatarFull(m.id) ?? m.avatar_url')
+    // firstPhotoOf moved to lib/memberAhead (shared with the grid's load-ahead, 2026-12-02).
+    expect(read('lib/memberAhead.ts')).toContain('cachedAvatarFull(m.id) ?? m.avatar_url')
   })
 })
