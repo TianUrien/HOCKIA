@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
@@ -59,12 +59,13 @@ import PlayerProfileV2 from '@/components/profile/v2/PlayerProfileV2'
 import { roleTitle } from '@/lib/homeEngagement'
 import { useProfileT } from '@/i18n/ns/profile'
 import { countryLabel } from '@/i18n/countryNames'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // D2 owner leaves — lazy so they stay out of the profile chunk until opened.
-const PassportsPermitsScreen = lazy(() => import('@/components/profile/mobile/PassportsPermitsScreen'))
-const OpenToPlayScreen = lazy(() => import('@/components/profile/mobile/OpenToPlayScreen'))
+const PassportsPermitsScreen = lazyWithRetry(() => import('@/components/profile/mobile/PassportsPermitsScreen'))
+const OpenToPlayScreen = lazyWithRetry(() => import('@/components/profile/mobile/OpenToPlayScreen'))
 // D3.2 Invite to apply (club view only), opened on demand.
-const InviteSheet = lazy(() => import('@/components/club/InviteSheet'))
+const InviteSheet = lazyWithRetry(() => import('@/components/club/InviteSheet'))
 
 // `?section=` query param → DOM anchor id. Used by the deep-link scroll
 // hook so notifications like ?tab=profile&section=viewers land on the

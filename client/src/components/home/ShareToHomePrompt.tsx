@@ -1,13 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { queryClient } from '@/lib/queryClient'
 import { supabase } from '@/lib/supabase'
 import { validateVideoFull } from '@/lib/imageOptimization'
 import { useToastStore } from '@/lib/toast'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useMediaT } from '@/i18n/ns/media'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // The composer is heavy and only needed after "Share" (same as Home).
-const PostComposerModal = lazy(() => import('@/components/home/PostComposerModal').then((m) => ({ default: m.PostComposerModal })))
+const PostComposerModal = lazyWithRetry(() => import('@/components/home/PostComposerModal').then((m) => ({ default: m.PostComposerModal })))
 
 /** The composer takes at most five photos per post. */
 export const SHARE_TO_HOME_MAX_PHOTOS = 5

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { formatActivityAge } from '@/lib/inboxTime'
 import { shareLink } from '@/lib/homeEngagement'
 import { profilePathForRole } from '@/lib/feedPaths'
@@ -6,8 +6,9 @@ import { FeedCardMenu } from '../FeedCardMenu'
 import { PostHeader, ShareButton } from '../PostParts'
 import type { VideoAddedFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const NativeVideoPlayer = lazy(() => import('@/components/media/NativeVideoPlayer'))
+const NativeVideoPlayer = lazyWithRetry(() => import('@/components/media/NativeVideoPlayer'))
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

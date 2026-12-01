@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { navState } from '@/lib/navSource'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -11,9 +11,10 @@ import { benefitLabel, firstNameOf, inviteCardState, inviteRoleLabel } from '@/l
 import { INVITES_KEY, inviteCardKey, useDeclineInvite, useInviteCard, type InviteCardData } from '@/hooks/useInvites'
 import { cn } from '@/lib/utils'
 import { useInboxT } from '@/i18n/ns/inbox'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // The normal Apply sheet (readiness check included), loaded only when Apply is tapped.
-const ApplyToOpportunityModal = lazy(() => import('@/components/ApplyToOpportunityModal'))
+const ApplyToOpportunityModal = lazyWithRetry(() => import('@/components/ApplyToOpportunityModal'))
 
 /**
  * D3.3 · Invitation in chat (Figma 393:351; DEV NOTE 394:107). The invite

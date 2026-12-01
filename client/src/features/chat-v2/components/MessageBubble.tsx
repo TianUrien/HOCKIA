@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { format, isToday, isYesterday } from 'date-fns'
 import { clockTime, dayFirst } from '@/lib/dayFirst'
@@ -23,12 +23,13 @@ import { useLongPress } from '@/hooks/useLongPress'
 import { hapticLight } from '@/lib/haptics'
 import { useToastStore } from '@/lib/toast'
 import { logger } from '@/lib/logger'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // D3.3 invite card: its own chunk, loaded only when a thread has one.
-const InviteCard = lazy(() => import('./InviteCard'))
+const InviteCard = lazyWithRetry(() => import('./InviteCard'))
 // D4.3 offer card and the D4.5 "Confirm signing" link: own chunks, loaded only when a thread has one.
-const OfferCard = lazy(() => import('./OfferCard'))
-const SigningPrompt = lazy(() => import('./SigningPrompt'))
+const OfferCard = lazyWithRetry(() => import('./OfferCard'))
+const SigningPrompt = lazyWithRetry(() => import('./SigningPrompt'))
 
 interface MessageBubbleProps {
   message: ChatMessage

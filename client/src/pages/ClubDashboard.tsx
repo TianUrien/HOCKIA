@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useState, useRef } from 'react'
 import ProfileTopBar from '@/components/dashboard/ProfileTopBar'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
@@ -34,14 +34,15 @@ import PublicConnectionsPage from '@/components/profile/PublicConnectionsPage'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useClubT } from '@/i18n/ns/club'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 // Club v2 phone screens: own chunks, so desktop never downloads them.
-const ClubProfileV2 = lazy(() => import('@/components/profile/v2/ClubProfileV2'))
-const ClubLeagueScreen = lazy(() => import('@/components/profile/mobile/ClubLeagueScreen'))
-const LinkClubScreen = lazy(() => import('@/components/profile/mobile/LinkClubScreen'))
+const ClubProfileV2 = lazyWithRetry(() => import('@/components/profile/v2/ClubProfileV2'))
+const ClubLeagueScreen = lazyWithRetry(() => import('@/components/profile/mobile/ClubLeagueScreen'))
+const LinkClubScreen = lazyWithRetry(() => import('@/components/profile/mobile/LinkClubScreen'))
 // Squad — own (Figma 04 Club D1.15): phone leaf for the owner; desktop keeps the v1 Members tab.
-const SquadScreen = lazy(() => import('@/components/club/SquadScreen'))
+const SquadScreen = lazyWithRetry(() => import('@/components/club/SquadScreen'))
 // Club photos (Photos row of Edit club profile, D1.27): phone leaf for the owner; desktop keeps the v1 Media section.
-const ClubManageMediaScreen = lazy(() => import('@/components/club/ClubManageMediaScreen'))
+const ClubManageMediaScreen = lazyWithRetry(() => import('@/components/club/ClubManageMediaScreen'))
 
 // `?section=` query param → DOM anchor id. Drives the deep-link scroll
 // for notifications + shareable URLs (e.g. ?section=viewers).
