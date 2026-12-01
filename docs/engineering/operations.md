@@ -356,3 +356,19 @@ Testing it from a browser (2026-11-22): `_shared/cors.ts` allows `localhost:5173
 
 First real run (2026-11-22, source: staging test with the E2E brand, four model calls, 0.0094 USD in `ai_usage_log`): the function is deployed on staging only. Two defects found and fixed the same day: a perk over 24 characters was cut in the middle of the code ("20% off with code HOCKIA"), and a country named in the sentence became the brand's own country. Since then the code has its own field (`promo_code`, kept only when it is in the sentence character for character and in the editor's format) and leaves the perk; a perk over the limit is cut at a word; and `my_country` is kept only when the sentence says it is the brand's own country in words (English and Spanish word list), because the request never knows which country the brand is in. A brand that names its own country by name gets "everywhere" and narrows it in the editor.
 
+## Photo speed: the wait is the cold CDN fetch, not the resize (2026-12-02, source: staging and production measurements)
+
+Founder request 2026-12-01: opening a member in Community must not wait for the photo. In the live app a photo opened for the first time took 1.9 to 3.0 s; one already seen took 2 to 4 ms.
+
+Storing each photo at the sizes the app shows was built, tested on staging and removed the same day (TianUrien/HOCKIA#748, reverted), because it does not help. Measured first-request times, file not yet cached at the caller's CDN location:
+
+| First request | Staging (eu-west-3) | Production (eu-north-1) |
+|---|---|---|
+| Resized on demand (`/render/image/`) | 1.4 to 1.7 s | 1.7 to 2.0 s |
+| Plain stored file (`/object/public/`) | 1.3 to 1.7 s | 1.7 to 3.0 s |
+| Either one, second request | 0.1 to 0.2 s | 0.1 to 0.2 s |
+
+Measured from Argentina. The cost is the first trip from the CDN location to Supabase Storage, whatever the file is. When checking a "cold" request, read `cf-cache-status`: `HIT` means it was not cold (a first test on 2026-12-01 compared a cached file with an uncached resize and drew the wrong conclusion).
+
+What works is having the photo in the browser before the tap: the Community grid downloads the full-screen photo of each card on screen (`lib/imageWarm.ts` `preloadAhead`, `lib/memberAhead.ts`). The next step, if the first photo of a session still matters, is serving photos from storage that is distributed worldwide instead of one European region; that has a monthly cost and needs the founder's decision.
+
