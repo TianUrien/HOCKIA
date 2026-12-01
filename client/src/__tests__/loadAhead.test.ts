@@ -22,14 +22,15 @@ describe('load ahead of the tap (founder request 2026-12-01)', () => {
     expect(FakeImage.made[0].url).toContain('/render/image/public/avatars/u1/avatar_full_1.jpg?width=1440&height=2500')
   })
 
-  it('two at a time, each photo once', () => {
-    for (const n of [1, 2, 3, 1]) preloadAhead(photo(n))
-    expect(FakeImage.made).toHaveLength(2)
+  it('six at a time, each photo once', () => {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 1]) preloadAhead(photo(n))
+    expect(FakeImage.made).toHaveLength(6)
     FakeImage.made[0].onload?.()
-    expect(FakeImage.made).toHaveLength(3)
+    expect(FakeImage.made).toHaveLength(7)
     FakeImage.made[1].onerror?.()
+    expect(FakeImage.made).toHaveLength(8)
     FakeImage.made[2].onload?.()
-    expect(FakeImage.made).toHaveLength(3)
+    expect(FakeImage.made).toHaveLength(8)
   })
 
   it('never on a data-saving or slow connection', () => {

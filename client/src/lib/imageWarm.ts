@@ -56,10 +56,12 @@ export function preloadPhoto(raw: string | null | undefined, size: ImageSize, on
 // 1.3 to 2.5 s to the first byte in production, the same for a resized photo
 // and for a plain stored file (measured 2026-12-02), against 2 to 4 ms once
 // it is in the browser. So while a member's card is on screen, the
-// full-screen photo it opens on is downloaded in the background. Two at a
-// time, never on a slow or data-saving connection, and bounded per visit.
+// full-screen photo it opens on is downloaded in the background. Six at a
+// time (one screen of cards in about one fetch; two at a time left most of
+// the screen uncovered after six seconds, measured 2026-12-02), never on a
+// slow or data-saving connection, and bounded per visit.
 
-const AHEAD_PARALLEL = 2
+const AHEAD_PARALLEL = 6
 const AHEAD_MAX = 80
 const aheadQueue: string[] = []
 const aheadSeen = new Set<string>()
