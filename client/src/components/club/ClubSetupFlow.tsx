@@ -1,7 +1,7 @@
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { deleteOrgImage, uploadOrgImage } from '@/lib/orgImageUpload'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { rememberCrestColor } from '@/hooks/useClubCrestColors'
 import { Camera, Check, ChevronDown } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
@@ -22,8 +22,9 @@ import { clubSetupReady, type ClubSetupDraft } from '@/lib/clubSetup'
 import { SetupSignOut } from '@/components/onboarding/SetupSignOut'
 import { useClubT } from '@/i18n/ns/club'
 import { countryLabel as countryLabelText } from '@/i18n/countryNames'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const LinkClubScreen = lazy(() => import('@/components/profile/mobile/LinkClubScreen'))
+const LinkClubScreen = lazyWithRetry(() => import('@/components/profile/mobile/LinkClubScreen'))
 
 /**
  * Club set-up — the club part of onboarding (Figma 04 Club D1.24, DEV NOTE

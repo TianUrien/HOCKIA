@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { positionLabel } from '@/lib/identity'
@@ -6,9 +6,10 @@ import { contextPillLabel, type ContextLike } from '@/lib/findPlayers'
 import { cn } from '@/lib/utils'
 import type { ContextKind } from '@/lib/newContext'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // Own chunk: the Post a role form pieces load only when "New context" is tapped.
-const NewContextSheet = lazy(() => import('./NewContextSheet'))
+const NewContextSheet = lazyWithRetry(() => import('./NewContextSheet'))
 
 /**
  * Ranked for (Figma U2 203:1809, the only context control since 16 Oct 2026;

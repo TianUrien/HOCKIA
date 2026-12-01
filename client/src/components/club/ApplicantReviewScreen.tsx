@@ -1,5 +1,5 @@
 import { safeVideoHref, videoLinkSite } from '@/lib/videoUrlValidator'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ExternalLink, Lock, MessageCircle, MoreHorizontal, Target, UserRound } from 'lucide-react'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
@@ -50,10 +50,11 @@ import { EuBadge } from '@/components/ui/NationalityBadges'
 import type { Json } from '@/lib/database.types'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
 import { countryLabel, placeText } from '@/i18n/countryNames'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // D4.2 / D4.4 sheets: their own chunks, loaded when the club opens one.
-const OfferSheet = lazy(() => import('./OfferSheet'))
-const MarkSignedSheet = lazy(() => import('./MarkSignedSheet'))
+const OfferSheet = lazyWithRetry(() => import('./OfferSheet'))
+const MarkSignedSheet = lazyWithRetry(() => import('./MarkSignedSheet'))
 
 const HERO_HEIGHT = 360
 

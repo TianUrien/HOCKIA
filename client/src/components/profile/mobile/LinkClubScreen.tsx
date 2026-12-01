@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Info, Search, X } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
@@ -18,8 +18,9 @@ import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { Trans } from 'react-i18next'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
 import { countryLabel as countryLabelText } from '@/i18n/countryNames'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const FeedbackModal = lazy(() => import('@/components/FeedbackModal'))
+const FeedbackModal = lazyWithRetry(() => import('@/components/FeedbackModal'))
 
 /**
  * Link your club (Figma 04 Club 338:495), list-only v1. Search the world-club

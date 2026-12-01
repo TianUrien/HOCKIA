@@ -1,27 +1,28 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useAuthStore } from '@/lib/auth'
 import { isRecruitingViewer } from '@/lib/recruiterAccess'
 import { countryRolesPath, resolveRoleCountry } from '@/lib/seo/opportunitiesCountry'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // Every screen is its own chunk: players on /opportunities and desktop
 // clubs never download the club phone screens.
-const ClubOpportunitiesScreen = lazy(() => import('@/components/club/ClubOpportunitiesScreen'))
-const ApplicantsScreen = lazy(() => import('@/components/club/ApplicantsScreen'))
-const ApplicantsDesktop = lazy(() => import('@/components/club/ApplicantsDesktop'))
-const ApplicantReviewScreen = lazy(() => import('@/components/club/ApplicantReviewScreen'))
-const PostRoleScreen = lazy(() => import('@/components/club/PostRoleScreen'))
-const RecruitConfirmScreen = lazy(() => import('@/components/club/RecruitConfirmScreen'))
-const RolePostedScreen = lazy(() => import('@/components/club/RolePostedScreen'))
-const FindPlayersScreen = lazy(() => import('@/components/club/FindPlayersScreen'))
-const ShortlistScreen = lazy(() => import('@/components/club/ShortlistScreen'))
-const ClubEditScreen = lazy(() => import('@/components/club/ClubEditScreen'))
-const HockiaSuggestsScreen = lazy(() => import('@/components/club/HockiaSuggestsScreen'))
-const SuggestRefineScreen = lazy(() => import('@/components/club/SuggestRefineScreen'))
+const ClubOpportunitiesScreen = lazyWithRetry(() => import('@/components/club/ClubOpportunitiesScreen'))
+const ApplicantsScreen = lazyWithRetry(() => import('@/components/club/ApplicantsScreen'))
+const ApplicantsDesktop = lazyWithRetry(() => import('@/components/club/ApplicantsDesktop'))
+const ApplicantReviewScreen = lazyWithRetry(() => import('@/components/club/ApplicantReviewScreen'))
+const PostRoleScreen = lazyWithRetry(() => import('@/components/club/PostRoleScreen'))
+const RecruitConfirmScreen = lazyWithRetry(() => import('@/components/club/RecruitConfirmScreen'))
+const RolePostedScreen = lazyWithRetry(() => import('@/components/club/RolePostedScreen'))
+const FindPlayersScreen = lazyWithRetry(() => import('@/components/club/FindPlayersScreen'))
+const ShortlistScreen = lazyWithRetry(() => import('@/components/club/ShortlistScreen'))
+const ClubEditScreen = lazyWithRetry(() => import('@/components/club/ClubEditScreen'))
+const HockiaSuggestsScreen = lazyWithRetry(() => import('@/components/club/HockiaSuggestsScreen'))
+const SuggestRefineScreen = lazyWithRetry(() => import('@/components/club/SuggestRefineScreen'))
 
-const OpportunitiesPage = lazy(() => import('@/pages/OpportunitiesPage'))
-const ApplicantsList = lazy(() => import('@/pages/ApplicantsList'))
+const OpportunitiesPage = lazyWithRetry(() => import('@/pages/OpportunitiesPage'))
+const ApplicantsList = lazyWithRetry(() => import('@/pages/ApplicantsList'))
 
 /**
  * Phone routing for the club's recruiting screens (Figma 04 Club · Row 1).

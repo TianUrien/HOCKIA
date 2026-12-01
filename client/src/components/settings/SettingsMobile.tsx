@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
 import { useNavigate } from 'react-router-dom'
 import { Bell, Check, ChevronRight, FileText, HelpCircle, Lock, MessageSquare } from 'lucide-react'
@@ -29,8 +29,9 @@ import { trackPushSubscribe, trackPushUnsubscribe } from '@/lib/analytics'
 import { qk } from '@/lib/queryKeys'
 import { squadSettingsSubtitle } from '@/lib/clubSquadCopy'
 import { CLUB_EDIT_PATH, clubGroupFooter, contactEmailIntro, clubLeagueSubtitle, contactEmailSubtitle, isValidContactEmail } from '@/lib/clubSettingsCopy'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const FeedbackModal = lazy(() => import('@/components/FeedbackModal'))
+const FeedbackModal = lazyWithRetry(() => import('@/components/FeedbackModal'))
 
 /** Club → Squad & invites (Figma D1.22 353:1078) → Squad — own (D1.15). */
 function SquadSettingsRow({ clubId, onOpen }: { clubId: string | null; onOpen: () => void }) {

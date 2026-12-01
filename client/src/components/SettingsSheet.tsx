@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { Settings as SettingsIcon, LogOut, MessageSquarePlus } from 'lucide-react'
@@ -7,12 +7,13 @@ import { useNotificationStore } from '@/lib/notifications'
 import { useToastStore } from '@/lib/toast'
 import { logger } from '@/lib/logger'
 import { useCommonT } from '@/i18n/ns/common'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // Lazy-loaded — only pulled into the bundle when the user actually
 // opens the feedback modal. Cuts ~19KB from the main bundle (the
 // modal + its useFeedback hook + feedbackContext + the
 // notify-feedback-submitted invoke chain).
-const FeedbackModal = lazy(() => import('./FeedbackModal'))
+const FeedbackModal = lazyWithRetry(() => import('./FeedbackModal'))
 
 /**
  * SettingsSheet — gear-icon trigger + dropdown menu hosting Settings +

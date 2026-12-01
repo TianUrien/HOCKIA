@@ -1,5 +1,5 @@
 import { OrgLogo } from '@/components/ui/OrgLogo'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { BetaPill } from './BetaPill'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -41,8 +41,9 @@ import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { registerBackOverlay } from '@/lib/nativeBack'
 import { useBottomPrompt } from '@/lib/bottomPrompt'
 import { HOCKIA_AI_SHEET_OVERLAY } from '@/lib/overlaySequence'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-const FeedbackModal = lazy(() => import('@/components/FeedbackModal'))
+const FeedbackModal = lazyWithRetry(() => import('@/components/FeedbackModal'))
 
 const OPEN_EASE = cssSpring(SPRING.sheetOpen.response, SPRING.sheetOpen.damping)
 

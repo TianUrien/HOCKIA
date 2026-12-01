@@ -1,13 +1,14 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { Video } from 'lucide-react'
 import { FeedCard, FeedCardCaption, FeedCardHeader, FeedCardMedia, profilePathForRole } from '../FeedCard'
 import type { VideoAddedFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // Signed Cloudflare Stream player — mints a playback token from video_id and
 // enforces recruiters-only gating itself. Lazy so its player path stays off
 // the entry bundle.
-const NativeVideoPlayer = lazy(() => import('@/components/media/NativeVideoPlayer'))
+const NativeVideoPlayer = lazyWithRetry(() => import('@/components/media/NativeVideoPlayer'))
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
