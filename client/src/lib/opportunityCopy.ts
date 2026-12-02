@@ -128,8 +128,11 @@ export function roleTeamLabel(gender: string | null | undefined): string | null 
 export function formatDurationText(raw: string | null | undefined): string | null {
   const t = raw?.trim().replace(/\s+/g, ' ') ?? ''
   if (!t) return null
-  if (/^\d+$/.test(t)) {
-    return tOpportunities('dates.months', { count: Number(t) })
+  // "6", and "6 months" / "6 meses" as a club typed it: shown in the reader's
+  // language. Anything else is the club's own words.
+  const months = /^(\d+)(?:\s*(?:months?|mes(?:es)?))?$/i.exec(t)
+  if (months) {
+    return tOpportunities('dates.months', { count: Number(months[1]) })
   }
   return t
 }
