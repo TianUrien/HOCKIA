@@ -23,7 +23,7 @@ export interface RoleCardProps {
   /** The whole card opens the role detail; Apply lives only in the detail bottom bar. */
   onOpen: () => void
   /** A coach who posted for the club (lib/opportunityIdentity): the "Posted by" capsule. */
-  postedBy?: { name: string; avatar: string | null; roleLabel?: string | null } | null
+  postedBy?: { name: string; avatar: string | null } | null
   now?: Date
 }
 
@@ -78,10 +78,12 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
         </div>
 
         {postedBy && (
-          <span className="mt-3 inline-flex max-w-full items-center gap-1 rounded-full bg-surface-subtle py-[5px] pl-1.5 pr-3 text-secondary text-ink-2" data-testid="role-posted-by">
-            <EntityAvatar src={postedBy.avatar ? getImageUrl(postedBy.avatar, 'avatar-sm') ?? postedBy.avatar : null} name={postedBy.name} role="coach" size={22} />
-            <Trans t={t} i18nKey="list.postedByCapsule" values={{ name: postedBy.name }} components={{ label: <span />, name: <span className="truncate font-semibold text-ink-1" /> }} />
-            {postedBy.roleLabel && <>{' '}<span className="ml-1 truncate">{postedBy.roleLabel}</span></>}
+          <span className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-subtle py-[5px] pl-1.5 pr-3 text-secondary text-ink-2" data-testid="role-posted-by">
+            <span className="shrink-0"><EntityAvatar src={postedBy.avatar ? getImageUrl(postedBy.avatar, 'avatar-sm') ?? postedBy.avatar : null} name={postedBy.name} role="coach" size={22} /></span>
+            {/* One line in every language: the label never wraps or shrinks, a long
+                name is the only part that shortens. The coach's own title lives on
+                the role detail, where it has room (founder 2026-12-02). */}
+            <Trans t={t} i18nKey="list.postedByCapsule" values={{ name: postedBy.name }} components={{ label: <span className="shrink-0 whitespace-nowrap" />, name: <span className="min-w-0 truncate font-semibold text-ink-1" /> }} />
           </span>
         )}
 
@@ -96,10 +98,13 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
             </span>
           )}
           {applied && <span className="rounded-full bg-surface-muted px-2.5 py-1 text-secondary font-semibold text-ink-2" data-testid="applied-tag">{t('list.appliedTag')}</span>}
-          {shown.map((label) => (
-            <span key={label} className="rounded-full bg-surface-muted px-2 py-[3px] text-caption text-ink-2">{label}</span>
-          ))}
-          {more > 0 && <span className="rounded-full bg-surface-muted px-2 py-[3px] text-caption text-ink-2">+{more}</span>}
+          {shown.map((label, i) => {
+            const chip = <span key={label} className="rounded-full bg-surface-muted px-2 py-[3px] text-caption text-ink-2">{label}</span>
+            // "+N" travels with the last chip, so it never sits alone on a second line.
+            return more > 0 && i === shown.length - 1
+              ? <span key={label} className="inline-flex max-w-full items-center gap-1.5">{chip}<span className="shrink-0 rounded-full bg-surface-muted px-2 py-[3px] text-caption text-ink-2">+{more}</span></span>
+              : chip
+          })}
         </div>
 
         <div className="mt-3 flex items-center gap-2 text-caption">

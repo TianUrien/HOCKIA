@@ -402,7 +402,7 @@ export default function PostRoleScreen({ draftId }: Props) {
       clubName={identity.displayName}
       clubLogo={identity.displayLogo}
       publisherRole={identity.hiringClub ? 'club' : 'coach'}
-      postedBy={identity.kind === 'coach-for-club' && identity.postedBy ? { name: identity.postedBy.name, avatar: identity.postedBy.avatar, roleLabel: identity.postedBy.roleLabel } : null}
+      postedBy={identity.kind === 'coach-for-club' && identity.postedBy ? { name: identity.postedBy.name, avatar: identity.postedBy.avatar } : null}
       countryFlag={flag}
       league={league ?? null}
       applied={false}
