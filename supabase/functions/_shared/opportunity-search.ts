@@ -618,6 +618,35 @@ export function buildIneligibleMessage(
   return `${head}. Here ${n} you can apply to ${elsewhere}.`
 }
 
+/**
+ * Nothing left to offer because the viewer already applied to every role
+ * they can apply to. Says so instead of "none you can apply to", which reads
+ * as if no club wanted them. `count` is the viewer's own applications only.
+ */
+export function buildAlreadyAppliedMessage(
+  count: number,
+  criteria: OpportunityCriteria,
+  askedLabel: string | null,
+  lang: MemberLanguage = currentAiLanguage(),
+): string {
+  if (lang === 'es') {
+    const noun = describeRoleNounEs(criteria)
+    const where = askedLabel ? ` en ${spanishPlaceName(askedLabel)}` : ''
+    const what = `${where}${benefitsPhraseEs(criteria)}`
+    const head = count === 1
+      ? `Ya te postulaste a la única ${noun.singular}${what} a la que puedes postularte por ahora`
+      : `Ya te postulaste a las ${count} ${noun.plural}${what} a las que puedes postularte por ahora`
+    return `${head}. Se publican oportunidades nuevas todo el tiempo.`
+  }
+  const noun = describeRoleNoun(criteria)
+  const where = askedLabel ? ` in ${askedLabel}` : ''
+  const what = `${where}${benefitsPhrase(criteria)}`
+  const head = count === 1
+    ? `You have already applied to the only ${noun.singular}${what} you can apply to right now`
+    : `You have already applied to all ${count} ${noun.plural}${what} you can apply to right now`
+  return `${head}. New roles are posted all the time.`
+}
+
 // ── Orchestration (pure) ───────────────────────────────────────────────────
 
 export type LandedStep = 'original' | 'region' | 'worldwide'
@@ -635,6 +664,10 @@ export interface OpportunitySearchOutcome {
    *  viewer CAN'T apply to (EU passport / team category) — only counted when
    *  none there are applyable. 0 otherwise. */
   ineligibleInAsked: number
+  /** Roles matching the query where the person asked that the viewer already
+   *  applied to and could apply to — only counted when nothing else there is
+   *  applyable. 0 otherwise. */
+  appliedInAsked: number
 }
 
 /**
@@ -649,6 +682,8 @@ export function runOpportunitySearch(
   countries: CountryRef[],
   viewer: Viewer,
   today: string,
+  /** Open roles the viewer already applied to (never part of `rows`). */
+  appliedRows: OpportunityRow[] = [],
 ): OpportunitySearchOutcome {
   const criteria = parseOpportunityQuery(query, viewer, countries)
   // "for my position" → the viewer's own position(s).
@@ -687,6 +722,9 @@ export function runOpportunitySearch(
   const ineligibleInAsked = landed.step === 'original' && matched.length > 0
     ? 0
     : filterOpportunities(rows, criteria, viewer, { countryNames: rungs[0].names }, today, { ignoreEligibility: true }).length
+  const appliedInAsked = landed.step === 'original' && matched.length > 0
+    ? 0
+    : filterOpportunities(appliedRows, criteria, viewer, { countryNames: rungs[0].names }, today).length
 
   return {
     criteria,
@@ -695,5 +733,6 @@ export function runOpportunitySearch(
     askedLabel,
     widenedRegion: landed.step === 'region' ? landed.region : null,
     ineligibleInAsked,
+    appliedInAsked,
   }
 }
