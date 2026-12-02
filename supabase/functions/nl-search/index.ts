@@ -44,6 +44,7 @@ import {
   toOpportunityResult,
   describeRoleNoun,
   buildOpportunityMessage,
+  buildAlreadyAppliedMessage,
   buildIneligibleMessage,
   buildNoOpportunitiesMessage,
   includeTestPublisherRoles,
@@ -1783,7 +1784,10 @@ async function handleCandidateOpportunitySearch(params: {
     }
     const countries = (countriesRes.data ?? []) as CountryRef[]
     // Already applied → not "a role you can apply to" (non-fatal if unread).
-    rows = withoutAppliedRoles(rows, ((appliedRes?.data ?? []) as { opportunity_id: string }[]).map(a => a.opportunity_id))
+    const appliedIds = new Set(((appliedRes?.data ?? []) as { opportunity_id: string }[]).map(a => a.opportunity_id))
+    // Kept aside so an empty answer can say "you already applied to them".
+    const appliedRows = rows.filter(r => appliedIds.has(r.id))
+    rows = withoutAppliedRoles(rows, appliedIds)
     // Never offer the viewer a role they published (prod and staging alike).
     rows = withoutOwnRoles(rows, ((ownRes?.data ?? []) as { id: string }[]).map(r => r.id))
 
@@ -1791,8 +1795,8 @@ async function handleCandidateOpportunitySearch(params: {
     step('roles', `Checked ${rows.length} open role${rows.length === 1 ? '' : 's'}`, 'done')
     step('match', 'Matching team, position and passport')
     const today = new Date().toISOString().slice(0, 10)
-    const { criteria, matched, landed, askedLabel, widenedRegion, ineligibleInAsked } =
-      runOpportunitySearch(query, rows, countries, viewer, today)
+    const { criteria, matched, landed, askedLabel, widenedRegion, ineligibleInAsked, appliedInAsked } =
+      runOpportunitySearch(query, rows, countries, viewer, today, appliedRows)
     step('match', 'Matching team, position and passport', 'done')
     step('write', 'Writing your answer')
     const noun = describeRoleNoun(criteria)
@@ -1806,6 +1810,7 @@ async function handleCandidateOpportunitySearch(params: {
       geo_softened_to: landed === 'original' ? null : landed,
       pool_size: rows.length,
       ineligible_in_asked: ineligibleInAsked,
+      applied_in_asked: appliedInAsked,
     }
 
     const filterChips = [
@@ -1826,16 +1831,21 @@ async function handleCandidateOpportunitySearch(params: {
       actions.push({ label: 'Improve my profile', intent: { type: 'free_text', query: 'Improve my profile' } })
       return respond({
         kind: 'no_results' as ResponseKind,
-        // Roles exist there, just none this viewer can apply to → say so.
-        ai_message: ineligibleInAsked > 0
-          ? buildIneligibleMessage(criteria, askedLabel)
-          : buildNoOpportunitiesMessage(criteria, askedLabel),
+        // Already applied to every role they can apply to → say that first.
+        // Else: roles exist there, just none this viewer can apply to.
+        ai_message: appliedInAsked > 0
+          ? buildAlreadyAppliedMessage(appliedInAsked, criteria, askedLabel)
+          : ineligibleInAsked > 0
+            ? buildIneligibleMessage(criteria, askedLabel)
+            : buildNoOpportunitiesMessage(criteria, askedLabel),
         opportunities: [],
         opportunity_filters: filterChips,
         // Size of the pool the answer came from ("From N open roles").
         open_roles_total: rows.length,
         suggested_actions: actions,
-        cta: { label: 'Browse all opportunities', route: '/opportunities' },
+        cta: appliedInAsked > 0
+          ? { label: 'See my applications', route: '/opportunities/applications' }
+          : { label: 'Browse all opportunities', route: '/opportunities' },
       }, meta, 0)
     }
 
