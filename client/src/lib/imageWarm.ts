@@ -31,20 +31,73 @@ export function loadedVariant(raw: string | null | undefined): string | null {
 
 const requested = new Set<string>()
 
-/** Start downloading (and decoding) one URL once; best effort. */
-export function preloadUrl(src: string | null | undefined): void {
-  if (!src || typeof Image === 'undefined' || requested.has(src)) return
+/** Start downloading (and decoding) one URL once; best effort. `onDone` fires when it has loaded or failed. */
+export function preloadUrl(src: string | null | undefined, onDone?: () => void): void {
+  if (!src || typeof Image === 'undefined' || requested.has(src)) { onDone?.(); return }
   requested.add(src)
   const img = new Image()
   img.decoding = 'async'
+  if (onDone) {
+    img.onload = () => onDone()
+    img.onerror = () => onDone()
+  }
   img.src = src
   void img.decode?.().catch(() => undefined)
 }
 
 /** Download a stored photo at the size the app will show it. */
-export function preloadPhoto(raw: string | null | undefined, size: ImageSize): void {
-  if (!raw) return
-  preloadUrl(getImageUrl(raw, size) ?? raw)
+export function preloadPhoto(raw: string | null | undefined, size: ImageSize, onDone?: () => void): void {
+  if (!raw) { onDone?.(); return }
+  preloadUrl(getImageUrl(raw, size) ?? raw, onDone)
+}
+
+// ── Load ahead of the tap (founder request 2026-12-01) ───────────────────────
+// A photo the browser has not seen costs one trip from the CDN to storage:
+// 1.3 to 2.5 s to the first byte in production, the same for a resized photo
+// and for a plain stored file (measured 2026-12-02), against 2 to 4 ms once
+// it is in the browser. So while a member's card is on screen, the
+// full-screen photo it opens on is downloaded in the background. Six at a
+// time (one screen of cards in about one fetch; two at a time left most of
+// the screen uncovered after six seconds, measured 2026-12-02), two on a
+// connection the browser rates as 3g, never with data saver or on 2g, and
+// bounded per visit.
+
+const AHEAD_PARALLEL = 6
+/** A connection the browser rates as 3g still loads ahead, two at a time. */
+const AHEAD_PARALLEL_SLOW = 2
+const AHEAD_MAX = 80
+const aheadQueue: string[] = []
+const aheadSeen = new Set<string>()
+let aheadRunning = 0
+
+type Connection = { saveData?: boolean; effectiveType?: string }
+function connection(): Connection | undefined {
+  return typeof navigator !== 'undefined' ? (navigator as Navigator & { connection?: Connection }).connection : undefined
+}
+
+/** How many photos may download at once; 0 = do not load ahead (data saver, 2g). */
+function aheadParallel(): number {
+  const c = connection()
+  if (!c) return AHEAD_PARALLEL
+  if (c.saveData || c.effectiveType === 'slow-2g' || c.effectiveType === '2g') return 0
+  return c.effectiveType === '3g' ? AHEAD_PARALLEL_SLOW : AHEAD_PARALLEL
+}
+
+function pumpAhead(): void {
+  const parallel = aheadParallel()
+  while (aheadRunning < parallel && aheadQueue.length > 0) {
+    const raw = aheadQueue.shift()!
+    aheadRunning++
+    preloadPhoto(raw, 'immersive', () => { aheadRunning--; pumpAhead() })
+  }
+}
+
+/** Queue the full-screen photo of a card that is on screen. */
+export function preloadAhead(raw: string | null | undefined): void {
+  if (!raw || aheadSeen.has(raw) || aheadSeen.size >= AHEAD_MAX || aheadParallel() === 0) return
+  aheadSeen.add(raw)
+  aheadQueue.push(raw)
+  pumpAhead()
 }
 
 /** Every variant the app shows for a member photo: grid tile (both srcset widths) and full screen. */
@@ -85,4 +138,7 @@ export function warmUploadedPhoto(raw: string | null | undefined, kind: 'photo' 
 export function __resetImageWarm(): void {
   loaded.clear()
   requested.clear()
+  aheadQueue.length = 0
+  aheadSeen.clear()
+  aheadRunning = 0
 }

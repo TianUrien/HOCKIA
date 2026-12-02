@@ -40,11 +40,13 @@ interface MemberPhotoCardProps {
   fit?: FitState | null
   onOpen: () => void
   priority?: boolean
+  /** The card's photo is on screen and decoded (the grid loads the full-screen one ahead). */
+  onPhotoShown?: () => void
 }
 
 const SCRIM = CARD_SCRIM
 
-export function MemberPhotoCard({ member, photoUrl, pending = false, age, place = null, nationalities = [], fit = null, onOpen, priority = false }: MemberPhotoCardProps) {
+export function MemberPhotoCard({ member, photoUrl, pending = false, age, place = null, nationalities = [], fit = null, onOpen, priority = false, onPhotoShown }: MemberPhotoCardProps) {
   const t = useCommunityT()
   const [failed, setFailed] = useState<string | null>(null)
   const name = member.full_name?.trim() || t('photoCard.fallbackName')
@@ -77,7 +79,7 @@ export function MemberPhotoCard({ member, photoUrl, pending = false, age, place 
             priority={priority}
             className="object-cover"
             onError={() => setFailed(src)}
-            onLoad={(e) => rememberLoaded(src, e.currentTarget.currentSrc)}
+            onLoad={(e) => { rememberLoaded(src, e.currentTarget.currentSrc); onPhotoShown?.() }}
           />
           <span className="absolute inset-0" style={{ backgroundImage: SCRIM }} />
         </span>
