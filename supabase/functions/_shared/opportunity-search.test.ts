@@ -6,6 +6,7 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.208.0/assert/mod.ts'
 import {
+  buildAlreadyAppliedMessage,
   buildIneligibleMessage,
   buildNoOpportunitiesMessage,
   buildOpportunityMessage,
@@ -184,6 +185,35 @@ Deno.test('copy is readable and gender-neutral', () => {
   assert(msg.startsWith('There are no midfielder roles in Europe with housing'))
   assert(!/\b(he|she|his|her|guys)\b/i.test(msg))
   assert(!/_/.test(msg))
+})
+
+Deno.test('already applied to every role the viewer can apply to: says so, not "none"', () => {
+  const nonEuMan: Viewer = { role: 'player', gender: 'men', euEligible: false, position: 'midfielder', secondaryPosition: null }
+  const left = [row({ gender: 'Women' }), row({ gender: 'Men', eu_passport_required: true })]
+  const applied = [row({ gender: 'Men' }), row({ gender: 'Men' }), row({ gender: 'Men', application_deadline: '2026-01-01' })]
+  const out = runOpportunitySearch('Find opportunities that fit me', left, COUNTRIES, nonEuMan, TODAY, applied)
+  assertEquals(out.matched.length, 0)
+  assertEquals(out.ineligibleInAsked, 2)
+  // The expired one no longer counts as open.
+  assertEquals(out.appliedInAsked, 2)
+  assertEquals(
+    buildAlreadyAppliedMessage(out.appliedInAsked, out.criteria, out.askedLabel, 'en'),
+    'You have already applied to all 2 open roles you can apply to right now. New roles are posted all the time.',
+  )
+  assertEquals(
+    buildAlreadyAppliedMessage(1, out.criteria, 'Spain', 'en'),
+    'You have already applied to the only open role in Spain you can apply to right now. New roles are posted all the time.',
+  )
+  assertEquals(
+    buildAlreadyAppliedMessage(2, out.criteria, null, 'es'),
+    'Ya te postulaste a las 2 oportunidades abiertas a las que puedes postularte por ahora. Se publican oportunidades nuevas todo el tiempo.',
+  )
+})
+
+Deno.test('applied roles are not counted while other roles are still on offer', () => {
+  const out = runOpportunitySearch('open roles for me', [row({ gender: 'Men' })], COUNTRIES, PLAYER_M, TODAY, [row({ gender: 'Men' })])
+  assertEquals(out.matched.length, 1)
+  assertEquals(out.appliedInAsked, 0)
 })
 
 // ── Test accounts (staging only) ──────────────────────────────────────────

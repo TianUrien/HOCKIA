@@ -222,6 +222,7 @@ export const CTA_ES: Record<string, string> = {
   'Community': 'Comunidad',
   'Browse all opportunities': 'Ver todas las oportunidades',
   'See all open roles': 'Ver todas las oportunidades abiertas',
+  'See my applications': 'Ver mis postulaciones',
 }
 
 /** Chip text whose English is built from a template. */
