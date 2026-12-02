@@ -20,7 +20,7 @@ import { differenceInMonths } from 'date-fns'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
-import { optimizeImage, generateThumbnail, validateImage, imageFileExtension } from '@/lib/imageOptimization'
+import { optimizeImage, validateImage, imageFileExtension } from '@/lib/imageOptimization'
 import type { CareerHistory } from '@/lib/supabase'
 import { deleteStorageObject, extractStoragePath } from '@/lib/storage'
 import { usePendingStorageCleanup } from '@/hooks/usePendingStorageCleanup'
@@ -132,7 +132,7 @@ const INLINE_PREVIEW_LIMIT = 6
 const YEAR_OPTIONS = Array.from({ length: 70 }, (_, index) => CURRENT_YEAR + 5 - index).map(year => String(year))
 const JOURNEY_BUCKET = 'journey'
 
-/** Derive the thumbnail URL from a full image URL using naming convention: foo.jpg → foo_thumb.jpg */
+/** Thumbnail file older builds uploaded next to an image (foo.jpg → foo_thumb.jpg). Only used to delete it. */
 const deriveThumbUrl = (imageUrl: string): string => {
   const lastDot = imageUrl.lastIndexOf('.')
   if (lastDot === -1) return imageUrl
@@ -589,7 +589,6 @@ export default function JourneyTab({
       const extension = imageFileExtension(optimizedFile)
       const baseName = `${Date.now()}_${Math.random().toString(36).slice(2)}`
       const fileName = `${user.id}/journey/${baseName}.${extension}`
-      const thumbName = `${user.id}/journey/${baseName}_thumb.${extension}`
 
       // Upload full image with long-lived cache header
       const { error: uploadError } = await supabase.storage
@@ -598,13 +597,10 @@ export default function JourneyTab({
 
       if (uploadError) throw uploadError
 
-      // Generate and upload 128px thumbnail (best-effort, non-blocking for save)
-      generateThumbnail(file, { size: 128, quality: 0.7, mimeType }).then(async (thumbFile) => {
-        const { error: thumbError } = await supabase.storage
-          .from(JOURNEY_BUCKET)
-          .upload(thumbName, thumbFile, { upsert: true, cacheControl: '31536000' })
-        if (thumbError) logger.error('Thumbnail upload failed (non-critical):', thumbError)
-      }).catch((err) => logger.error('Thumbnail generation failed (non-critical):', err))
+      // No separate thumbnail file: the list asks Storage for a 200 px render of
+      // this image (imageSize="card-thumb"). The old <name>_thumb files were never
+      // referenced by a column, so the nightly orphan sweep deleted them and every
+      // entry paid a failed request before falling back to this file.
 
       const { data } = supabase.storage.from(JOURNEY_BUCKET).getPublicUrl(fileName)
 
@@ -1383,11 +1379,8 @@ export default function JourneyTab({
                                 worldClub?.avatar_url
                                   ? worldClub.avatar_url
                                   : entry.image_url
-                                    ? deriveThumbUrl(entry.image_url)
-                                    : null
                               }
                               imageSize="card-thumb"
-                              fallbackSrc={entry.image_url}
                               alt={t('journey.entry.logoAlt')}
                               className="h-full w-full object-cover rounded-xl"
                               containerClassName="h-10 w-10 min-w-[2.5rem] rounded-xl sm:h-12 sm:w-12 sm:min-w-[3rem]"
