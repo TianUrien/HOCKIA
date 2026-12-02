@@ -62,6 +62,12 @@ const UNDO_MS = 5000
 export function MemberPhotoGrid({ members, fitById, openProfile, deckMembers, contextLabel: contextLabelProp, onAdjustFilters }: MemberPhotoGridProps) {
   const t = useCommunityT()
   const contextLabel = contextLabelProp ?? t('photoGrid.allMembers')
+  // The preview's code, fetched once the grid has settled, so the first tap
+  // does not wait for it (it is a separate chunk). Best effort.
+  useEffect(() => {
+    const id = setTimeout(() => { void import('./MemberFullPreview').catch(() => undefined) }, 1500)
+    return () => clearTimeout(id)
+  }, [])
   const { countries } = useCountries()
   const viewerId = useAuthStore((s) => s.user?.id ?? null)
   const addToast = useToastStore((s) => s.addToast)

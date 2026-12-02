@@ -33,12 +33,15 @@ describe('load ahead of the tap (founder request 2026-12-01)', () => {
     expect(FakeImage.made).toHaveLength(8)
   })
 
-  it('never on a data-saving or slow connection', () => {
+  it('never with data saver or on 2g; two at a time on 3g', () => {
     vi.stubGlobal('navigator', { connection: { saveData: true } })
     preloadAhead(photo(9))
-    vi.stubGlobal('navigator', { connection: { effectiveType: '3g' } })
+    vi.stubGlobal('navigator', { connection: { effectiveType: '2g' } })
     preloadAhead(photo(10))
     expect(FakeImage.made).toHaveLength(0)
+    vi.stubGlobal('navigator', { connection: { effectiveType: '3g' } })
+    for (const n of [11, 12, 13]) preloadAhead(photo(n))
+    expect(FakeImage.made).toHaveLength(2)
   })
 
   it('tells the caller when a preload has finished, also for a photo already requested', () => {

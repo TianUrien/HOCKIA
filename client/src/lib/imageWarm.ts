@@ -58,23 +58,34 @@ export function preloadPhoto(raw: string | null | undefined, size: ImageSize, on
 // it is in the browser. So while a member's card is on screen, the
 // full-screen photo it opens on is downloaded in the background. Six at a
 // time (one screen of cards in about one fetch; two at a time left most of
-// the screen uncovered after six seconds, measured 2026-12-02), never on a
-// slow or data-saving connection, and bounded per visit.
+// the screen uncovered after six seconds, measured 2026-12-02), two on a
+// connection the browser rates as 3g, never with data saver or on 2g, and
+// bounded per visit.
 
 const AHEAD_PARALLEL = 6
+/** A connection the browser rates as 3g still loads ahead, two at a time. */
+const AHEAD_PARALLEL_SLOW = 2
 const AHEAD_MAX = 80
 const aheadQueue: string[] = []
 const aheadSeen = new Set<string>()
 let aheadRunning = 0
 
-function connectionAllowsAhead(): boolean {
-  const c = typeof navigator !== 'undefined' ? (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection : undefined
-  if (!c) return true
-  return !c.saveData && !['slow-2g', '2g', '3g'].includes(c.effectiveType ?? '')
+type Connection = { saveData?: boolean; effectiveType?: string }
+function connection(): Connection | undefined {
+  return typeof navigator !== 'undefined' ? (navigator as Navigator & { connection?: Connection }).connection : undefined
+}
+
+/** How many photos may download at once; 0 = do not load ahead (data saver, 2g). */
+function aheadParallel(): number {
+  const c = connection()
+  if (!c) return AHEAD_PARALLEL
+  if (c.saveData || c.effectiveType === 'slow-2g' || c.effectiveType === '2g') return 0
+  return c.effectiveType === '3g' ? AHEAD_PARALLEL_SLOW : AHEAD_PARALLEL
 }
 
 function pumpAhead(): void {
-  while (aheadRunning < AHEAD_PARALLEL && aheadQueue.length > 0) {
+  const parallel = aheadParallel()
+  while (aheadRunning < parallel && aheadQueue.length > 0) {
     const raw = aheadQueue.shift()!
     aheadRunning++
     preloadPhoto(raw, 'immersive', () => { aheadRunning--; pumpAhead() })
@@ -83,7 +94,7 @@ function pumpAhead(): void {
 
 /** Queue the full-screen photo of a card that is on screen. */
 export function preloadAhead(raw: string | null | undefined): void {
-  if (!raw || aheadSeen.has(raw) || aheadSeen.size >= AHEAD_MAX || !connectionAllowsAhead()) return
+  if (!raw || aheadSeen.has(raw) || aheadSeen.size >= AHEAD_MAX || aheadParallel() === 0) return
   aheadSeen.add(raw)
   aheadQueue.push(raw)
   pumpAhead()
