@@ -17,12 +17,23 @@ import { StatCard } from '../components/StatCard'
 import { getHockiaAiFeedback } from '../api/adminApi'
 import type { HockiaAiFeedbackReport, HockiaAiFeedbackRow } from '../api/adminApi'
 import { logger } from '@/lib/logger'
-import { formatAdminDate } from '../utils/formatDate'
 import { pct } from '../utils/percent'
 import { getRoleBadgeClasses } from '@/lib/roleColors'
 
 type DaysFilter = 7 | 30 | 90
 type RatingFilter = 'all' | 'up' | 'down'
+
+/**
+ * DD/MM/YYYY of the UTC day. The report buckets "Ratings per day" by UTC day, so the list
+ * uses the same day: a rating made late in the evening must not sit on two different dates.
+ * Accepts the chart's 'YYYY-MM-DD' and a row's full timestamp.
+ */
+function utcDayLabel(value: string): string {
+  const d = new Date(value)
+  if (isNaN(d.getTime())) return '—'
+  const [yyyy, mm, dd] = d.toISOString().slice(0, 10).split('-')
+  return `${dd}/${mm}/${yyyy}`
+}
 
 const PAGE_SIZE = 25
 
@@ -156,7 +167,8 @@ export function AdminHockiaAiFeedback() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-white border border-gray-200 rounded-xl p-5">
-          <h2 className="text-sm font-semibold text-gray-700 mb-3">Ratings per day</h2>
+          <h2 className="text-sm font-semibold text-gray-700">Ratings per day</h2>
+          <p className="text-xs text-gray-500 mb-3">Days are counted in UTC, here and in the list below.</p>
           {!report || report.daily.length === 0 ? (
             <div className="text-sm text-gray-500 py-10 text-center">No ratings in this window.</div>
           ) : (
@@ -164,9 +176,9 @@ export function AdminHockiaAiFeedback() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={report.daily} margin={{ top: 5, right: 12, left: -8, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={(d: string) => d.slice(5)} />
+                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={(d: string) => utcDayLabel(d).slice(0, 5)} />
                   <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} allowDecimals={false} />
-                  <Tooltip contentStyle={{ borderRadius: '0.5rem', fontSize: '12px' }} />
+                  <Tooltip contentStyle={{ borderRadius: '0.5rem', fontSize: '12px' }} labelFormatter={(d) => utcDayLabel(String(d))} />
                   <Legend itemSorter={null} wrapperStyle={{ fontSize: '12px' }} />
                   <Bar dataKey="up" name="Helpful" stackId="r" fill="#10B981" />
                   <Bar dataKey="down" name="Not helpful" stackId="r" fill="#EF4444" radius={[4, 4, 0, 0]} />
@@ -307,7 +319,7 @@ function RatingRow({ row, expanded, onToggle }: { row: HockiaAiFeedbackRow; expa
             {row.member_role && <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-medium ${getRoleBadgeClasses(row.member_role)}`}>{row.member_role}</span>}
             {down && <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-red-50 text-red-700 font-medium">{label(REASON_LABELS, row.reason ?? 'none')}</span>}
             {row.language && <span className="uppercase">{row.language}</span>}
-            <span>{formatAdminDate(row.created_at)}</span>
+            <span>{utcDayLabel(row.created_at)}</span>
           </span>
           {row.comment && <span className="mt-1 block text-sm text-gray-700">“{row.comment}”</span>}
         </span>

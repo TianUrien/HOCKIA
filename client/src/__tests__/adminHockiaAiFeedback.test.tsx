@@ -48,6 +48,14 @@ describe('AdminHockiaAiFeedback', () => {
     expect(getSpy).toHaveBeenCalledWith({ days: 30, rating: null, limit: 25, offset: 0 })
   })
 
+  it('dates a row by its UTC day, the same day the chart counts it on', async () => {
+    // 01:30 UTC is still the evening before in the Americas; the chart counts it on 3 Dec.
+    getSpy.mockResolvedValue({ ...report, rows: [{ ...report.rows[0], created_at: '2026-12-03T01:30:00Z' }] })
+    render(<AdminHockiaAiFeedback />)
+    expect(await screen.findByTestId('hockia-ai-feedback-row')).toHaveTextContent('03/12/2026')
+    expect(screen.getByText(/Days are counted in UTC/)).toBeInTheDocument()
+  })
+
   it('opens a row to show the question and the answer', async () => {
     render(<AdminHockiaAiFeedback />)
     const row = await screen.findByTestId('hockia-ai-feedback-row')
