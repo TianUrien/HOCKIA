@@ -58,6 +58,7 @@ The notification system is split into **two completely isolated modes**:
 
 **Test Recipients:**
 - Configure `TEST_NOTIFICATION_RECIPIENTS` in the `notify-test-vacancy` function settings.
+- When it is not set, the function answers 200 and sends nothing (it logs a warning for a test-account vacancy).
 
 ### 2. `notify-vacancy` (REAL MODE)
 
