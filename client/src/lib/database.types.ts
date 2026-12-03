@@ -2914,6 +2914,59 @@ export type Database = {
           },
         ]
       }
+      hockia_ai_feedback: {
+        Row: {
+          answer: string | null
+          answer_kind: string | null
+          comment: string | null
+          created_at: string
+          id: string
+          language: string | null
+          message_id: string
+          question: string | null
+          rating: string
+          reason: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answer?: string | null
+          answer_kind?: string | null
+          comment?: string | null
+          created_at?: string
+          id?: string
+          language?: string | null
+          message_id: string
+          question?: string | null
+          rating: string
+          reason?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answer?: string | null
+          answer_kind?: string | null
+          comment?: string | null
+          created_at?: string
+          id?: string
+          language?: string | null
+          message_id?: string
+          question?: string | null
+          rating?: string
+          reason?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hockia_ai_feedback_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       home_feed_items: {
         Row: {
           author_country_id: number | null

@@ -132,6 +132,7 @@ const AdminOpportunityDetail = lazyWithRetry(() => import('@/features/admin/page
 const AdminUsers = lazyWithRetry(() => import('@/features/admin/pages/AdminUsers').then(m => ({ default: m.AdminUsers })))
 const AdminEngagement = lazyWithRetry(() => import('@/features/admin/pages/AdminEngagement').then(m => ({ default: m.AdminEngagement })))
 const AdminFeatureUsage = lazyWithRetry(() => import('@/features/admin/pages/AdminFeatureUsage').then(m => ({ default: m.AdminFeatureUsage })))
+const AdminHockiaAiFeedback = lazyWithRetry(() => import('@/features/admin/pages/AdminHockiaAiFeedback').then(m => ({ default: m.AdminHockiaAiFeedback })))
 const AdminAIOpinions = lazyWithRetry(() => import('@/features/admin/pages/AdminAIOpinions').then(m => ({ default: m.AdminAIOpinions })))
 const AdminFeedback = lazyWithRetry(() => import('@/features/admin/pages/AdminFeedback').then(m => ({ default: m.AdminFeedback })))
 const AdminAppRatings = lazyWithRetry(() => import('@/features/admin/pages/AdminAppRatings').then(m => ({ default: m.AdminAppRatings })))
@@ -636,6 +637,7 @@ function App() {
                   <Route path="engagement" element={<AdminEngagement />} />
                   <Route path="feature-usage" element={<AdminFeatureUsage />} />
                   <Route path="ai-opinions" element={<AdminAIOpinions />} />
+                  <Route path="hockia-ai-feedback" element={<AdminHockiaAiFeedback />} />
                   <Route path="feedback" element={<AdminFeedback />} />
                   <Route path="app-ratings" element={<AdminAppRatings />} />
                   <Route path="discovery" element={<AdminDiscovery />} />
