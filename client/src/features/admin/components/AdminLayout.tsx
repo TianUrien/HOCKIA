@@ -45,6 +45,7 @@ import {
   UserX,
   ChevronRight,
   Tag,
+  ThumbsUp,
 } from 'lucide-react'
 import { searchProfiles } from '../api/adminApi'
 import type { AdminProfileListItem } from '../types'
@@ -115,6 +116,7 @@ const NAV_SECTIONS: NavSection[] = [
       { path: '/admin/engagement', icon: Activity, label: 'User Engagement' },
       { path: '/admin/feature-usage', icon: BarChart3, label: 'Feature Usage' },
       { path: '/admin/ai-opinions', icon: Sparkles, label: 'AI Opinions' },
+      { path: '/admin/hockia-ai-feedback', icon: ThumbsUp, label: 'Hockia AI Feedback' },
       { path: '/admin/feedback', icon: MessageSquarePlus, label: 'User Feedback' },
       { path: '/admin/app-ratings', icon: Star, label: 'App Ratings' },
       { path: '/admin/product-health', icon: GitBranch, label: 'Funnels & Retention' },

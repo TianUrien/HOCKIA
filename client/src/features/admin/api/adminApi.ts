@@ -2367,6 +2367,70 @@ export async function getRecentAIOpinionFeedback(opts: {
   return data as AIOpinionFeedbackPage
 }
 
+
+// ============================================================================
+// HOCKIA AI ANSWER FEEDBACK
+// ============================================================================
+// Member thumbs up / down on Hockia AI answers (table hockia_ai_feedback).
+// One RPC returns the window's totals, the splits and a page of rows.
+
+export type HockiaAiFeedbackRating = 'up' | 'down'
+
+export interface HockiaAiFeedbackSummary {
+  total: number
+  up: number
+  down: number
+  members: number
+  with_comment: number
+  /** Answers Hockia AI gave in the same window (the base for the rated share). */
+  answered: number
+}
+
+export interface HockiaAiFeedbackRow {
+  id: string
+  rating: HockiaAiFeedbackRating
+  reason: string | null
+  comment: string | null
+  question: string | null
+  answer: string | null
+  answer_kind: string | null
+  language: string | null
+  created_at: string
+  user_id: string
+  member_name: string | null
+  member_role: string | null
+}
+
+export interface HockiaAiFeedbackReport {
+  days: number
+  summary: HockiaAiFeedbackSummary
+  by_reason: { reason: string; count: number }[]
+  by_kind: { kind: string; up: number; down: number }[]
+  by_role: { role: string; up: number; down: number }[]
+  daily: { day: string; up: number; down: number }[]
+  rows: HockiaAiFeedbackRow[]
+  rows_total: number
+  limit: number
+  offset: number
+  rating_filter: HockiaAiFeedbackRating | null
+}
+
+export async function getHockiaAiFeedback(opts: {
+  days?: number
+  rating?: HockiaAiFeedbackRating | null
+  limit?: number
+  offset?: number
+} = {}): Promise<HockiaAiFeedbackReport> {
+  const { data, error } = await adminRpc('admin_get_hockia_ai_feedback', {
+    p_days: opts.days ?? 30,
+    p_rating: opts.rating ?? null,
+    p_limit: opts.limit ?? 25,
+    p_offset: opts.offset ?? 0,
+  })
+  if (error) throw new Error(`Failed to get Hockia AI feedback: ${error.message}`)
+  return data as HockiaAiFeedbackReport
+}
+
 // ============================================================================
 // USER FEEDBACK
 // ============================================================================

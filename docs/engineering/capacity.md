@@ -68,6 +68,7 @@ not throughput.
 | Client error budget (1 %) | `lib/errorBudget.ts` (in-app) |
 | Funnels, retention D7/D15/D30, activation, signings | Founder dashboard SQL services; PostHog |
 | AI usage and zero-result rates | `discovery_events` and `_meta.kind`; `/admin/ai-opinions` |
+| Hockia AI answer quality (member ratings, from 2026-12-02) | `hockia_ai_feedback`; `/admin/hockia-ai-feedback` |
 | Bundle size | CI budgets (initial-load gzip 560 KB hard, raw 4,900 KB) |
 
 Not measured today (verified absence in the repository):

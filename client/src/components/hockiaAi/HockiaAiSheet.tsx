@@ -36,6 +36,7 @@ import { applyRoleMismatch } from '@/lib/applyRoleMatch'
 import type { DiscoverChatMessage } from '@/hooks/useDiscover'
 import type { AiStep } from '@/lib/aiStream'
 import { HockiaAiOffer } from '@/components/offers/HockiaAiOffer'
+import { AnswerFeedback } from './AnswerFeedback'
 import { hockiaAiOfferTopic } from '@/lib/memberOffers'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { registerBackOverlay } from '@/lib/nativeBack'
@@ -69,6 +70,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   const { messages, sendMessage, clearChat, openChat, isPending, steps, revealId, finishReveal, contextOff, setContextOff, setGoalOn } = useDiscoverChat()
   const profile = useAuthStore((s) => s.profile)
   const signedIn = useAuthStore((s) => Boolean(s.user))
+  const userId = useAuthStore((s) => s.user?.id ?? null)
   const navigate = useNavigate()
   const t = useHockiaAiT()
   const [input, setInput] = useState('')
@@ -278,6 +280,14 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     ...(canBuild && !applyRoleMismatch(roleContext.opportunityType, profile?.role) ? [{ eyebrow: 'DO IT FOR ME' as const, label: t('sheet.rolePrepare'), run: () => prepareApplication(roleContext) }] : []),
     { eyebrow: 'LEARN', label: city ? t('sheet.roleLifeIn', { city }) : t('sheet.roleAskClub'), run: () => send(city ? t('sheet.roleLifeIn', { city, lng: 'en' }) : t('sheet.roleAskClubQuery', { lng: 'en' }), city ? t('sheet.roleLifeIn', { city }) : t('sheet.roleAskClubQuery')) },
   ] : []
+  // Thumbs under every finished answer (not while its words are still coming in, not on a failed one).
+  const answerFeedback = (m: DiscoverChatMessage) => {
+    if (!userId || m.role !== 'assistant' || m.status !== 'complete' || m.id === revealId) return null
+    const at = messages.findIndex((x) => x.id === m.id)
+    const asked = at > 0 && messages[at - 1].role === 'user' ? messages[at - 1] : null
+    return <AnswerFeedback key={m.id} userId={userId} messageId={m.id} question={asked ? asked.shown ?? asked.content : null} answer={m.content} kind={m.kind ?? null} />
+  }
+
   const roleChip = roleContext ? (
     <span className="mx-auto flex max-w-full items-center gap-2 rounded-full bg-white py-1 pl-1.5 pr-1 shadow-[0_1px_3px_rgba(0,0,0,0.08)]" data-testid="hockia-ai-role-chip">
       {roleContext.logoUrl && <OrgLogo src={roleContext.logoUrl} className="h-6 w-6" />}
@@ -502,7 +512,12 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
           {large && hasMessages && (
             <div className="pb-4 pt-1" data-testid="hockia-ai-conversation">
               <RoleApplyActionContext.Provider value={canBuild ? (r) => prepareApplication({ id: r.id, title: r.title, organization: r.organization, logoUrl: r.logo_url }) : null}>
-                <RevealingChat messages={messages} revealId={revealId} onRevealed={finishReveal} afterAnswer={(m) => (aiOffer && m.id === aiOffer.answerId ? <HockiaAiOffer answerId={aiOffer.answerId} topic={aiOffer.topic} role={profile?.role ?? null} /> : null)} />
+                <RevealingChat messages={messages} revealId={revealId} onRevealed={finishReveal} afterAnswer={(m) => (
+                  <>
+                    {answerFeedback(m)}
+                    {aiOffer && m.id === aiOffer.answerId ? <HockiaAiOffer answerId={aiOffer.answerId} topic={aiOffer.topic} role={profile?.role ?? null} /> : null}
+                  </>
+                )} />
               </RoleApplyActionContext.Provider>
               {isPending && <ThinkingSteps steps={steps} />}
             </div>
