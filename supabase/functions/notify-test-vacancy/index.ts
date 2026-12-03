@@ -74,14 +74,6 @@ Deno.serve(async (req: Request) => {
   try {
     logger.info('=== TEST MODE: Received webhook request ===')
 
-    if (TEST_RECIPIENTS.length === 0) {
-      logger.error('TEST_NOTIFICATION_RECIPIENTS is not configured')
-      return new Response(
-        JSON.stringify({ error: 'TEST_NOTIFICATION_RECIPIENTS is not configured' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
     // Get environment variables
     const resendApiKey = Deno.env.get('RESEND_API_KEY')
 
@@ -161,6 +153,17 @@ Deno.serve(async (req: Request) => {
       })
       return new Response(
         JSON.stringify({ message: 'Ignored - club is not a test account' }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // No test inbox configured: there is nobody to send to. This is a setup
+    // choice, not a failure, so answer 200 (a 500 here fired on every vacancy
+    // edit and filled the logs with errors that needed no action).
+    if (TEST_RECIPIENTS.length === 0) {
+      logger.warn('Skipping - TEST_NOTIFICATION_RECIPIENTS is not configured')
+      return new Response(
+        JSON.stringify({ message: 'Skipped - TEST_NOTIFICATION_RECIPIENTS is not configured' }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
