@@ -85,6 +85,7 @@ columns.
 | `post_impression` / `post_create` / `post_like` / `post_comment_create` / `post_delete` | Feed | kind | Content | 392 / 3 / 4 / 0 / 0 |
 | `notification_click` | Push or in-app notification tapped | kind | Notification CTR | 509 |
 | `search` / `search_result_click` | Hockia AI search | intent | AI usage (1 query / 30 d in `discovery_events`) | 24 / 3 |
+| `hockia_ai_answer_rated` | Thumbs up / down under a Hockia AI answer (2026-12-02) | rating | Answer quality. The rating itself, with reason, note, question and answer, is in `hockia_ai_feedback`; read it at `/admin/hockia-ai-feedback` | new |
 | `cta_click` / `home_module_click` / `landing_scroll_depth` | Landing and Home | placement | Landing conversion | 56 / 37 / 270 |
 | `home_card_impression` / `home_card_click` / `home_feed_scroll` / `next_step_impression` / `next_step_action` / `profile_viewers_view` / `congrats_toggle` / `feed_item_comment_create` | Home v1 (§4.6, 2026-10-19) | module_id, position, item_type, destination, source, surface | Home rethink | new |
 | `app_rating_prompt_*` | Rating prompt | — | Store ratings | 66 / 35 / 2 |

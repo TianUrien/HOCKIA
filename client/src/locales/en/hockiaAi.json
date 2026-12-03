@@ -399,6 +399,22 @@
     "delete": "Delete",
     "deleteRow": "Delete chat: {{title}}"
   },
+  "answerFeedback": {
+    "rateLabel": "Rate this answer",
+    "helpful": "Helpful",
+    "notHelpful": "Not helpful",
+    "whatWasOff": "What was off?",
+    "reasons": {
+      "wrong": "Wrong information",
+      "not_asked": "Not what I asked",
+      "vague": "Too vague",
+      "other": "Something else"
+    },
+    "commentPlaceholder": "Add a note (optional)",
+    "send": "Send",
+    "thanks": "Thanks for telling us.",
+    "failed": "Couldn’t save that. Try again."
+  },
   "opinion": {
     "panelLabel": "Hockia AI fit opinion",
     "eyebrow": "Hockia AI fit opinion",

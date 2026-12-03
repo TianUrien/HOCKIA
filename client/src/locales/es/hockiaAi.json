@@ -412,6 +412,22 @@
     "delete": "Eliminar",
     "deleteRow": "Eliminar chat: {{title}}"
   },
+  "answerFeedback": {
+    "rateLabel": "Calificar esta respuesta",
+    "helpful": "Útil",
+    "notHelpful": "No útil",
+    "whatWasOff": "¿Qué falló?",
+    "reasons": {
+      "wrong": "Información incorrecta",
+      "not_asked": "No es lo que pregunté",
+      "vague": "Muy general",
+      "other": "Otra cosa"
+    },
+    "commentPlaceholder": "Agrega una nota (opcional)",
+    "send": "Enviar",
+    "thanks": "Gracias por avisarnos.",
+    "failed": "No se pudo guardar. Intenta de nuevo."
+  },
   "opinion": {
     "panelLabel": "Opinión de encaje de Hockia AI",
     "eyebrow": "Opinión de encaje de Hockia AI",
