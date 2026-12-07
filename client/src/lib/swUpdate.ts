@@ -268,7 +268,7 @@ export function claimStaleChunkRecovery(now = Date.now()): boolean {
  */
 export function handleStaleChunkRejection(
   event: Pick<PromiseRejectionEvent, 'reason' | 'preventDefault'>,
-  recover: () => Promise<void> = recoverFromStaleChunk,
+  recover: () => Promise<unknown> = recoverFromStaleChunk,
 ): boolean {
   const reason = event.reason as { message?: unknown } | string | null | undefined
   const message = typeof reason === 'string' ? reason : typeof reason?.message === 'string' ? reason.message : ''
@@ -285,6 +285,9 @@ export function handleStaleChunkRejection(
 
 function waitForWaiting(reg: ServiceWorkerRegistration, timeoutMs: number): Promise<ServiceWorker | null> {
   if (reg.waiting) return Promise.resolve(reg.waiting)
+  // The update check is over and nothing is installing: there is no newer
+  // version to wait for, so the caller does not sit out the whole timeout.
+  if (!reg.installing) return Promise.resolve(null)
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(reg.waiting ?? null), timeoutMs)
     const watch = (sw: ServiceWorker | null) => {
@@ -305,12 +308,25 @@ function waitForWaiting(reg: ServiceWorkerRegistration, timeoutMs: number): Prom
  * are gone. So: fetch the new worker, activate it, then reload. The page is
  * already broken here, so applying the update cannot lose anything — the
  * "never reload on its own" rule above is about working pages.
+ *
+ * The new version is ~3 MB to download. Waiting only 8 seconds for it gave up
+ * on slow connections: the page reloaded into the same old shell, failed
+ * again and showed the error screen (JAVASCRIPT-REACT-CV, 2026-12-07). The
+ * wait now lasts as long as a version is really installing.
+ *
+ * `requireUpdate`: reload only if a new version was activated. The error
+ * screen uses it to reload on its own without ever looping on an old shell.
+ * Returns true when the page was reloaded.
  */
+export const STALE_INSTALL_WAIT_MS = 60_000
+
 export async function recoverFromStaleChunk({
   reload = () => window.location.reload(),
-  timeoutMs = 8000,
-}: { reload?: () => void; timeoutMs?: number } = {}): Promise<void> {
+  timeoutMs = STALE_INSTALL_WAIT_MS,
+  requireUpdate = false,
+}: { reload?: () => void; timeoutMs?: number; requireUpdate?: boolean } = {}): Promise<boolean> {
   recovering = true
+  let activated = false
   try {
     const reg = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined
     if (reg) {
@@ -322,10 +338,16 @@ export async function recoverFromStaleChunk({
           navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(timer); resolve() }, { once: true })
           waiting.postMessage({ type: 'SKIP_WAITING' })
         })
+        activated = true
       }
     }
   } catch (err) {
     logger.warn('[PWA] stale-chunk recovery could not update the worker', err)
   }
+  if (requireUpdate && !activated) {
+    recovering = false
+    return false
+  }
   reload()
+  return true
 }
