@@ -116,7 +116,11 @@ export async function sendApnsNotification(
     'apns-priority': '10',
   }
   // collapse-id replaces a prior unread push of the same kind (≤ 64 bytes).
-  if (payload.tag) headers['apns-collapse-id'] = payload.tag.slice(0, 64)
+  // A header value must be plain ASCII: anything else throws before the request
+  // is sent, so such a tag is left out (the push still goes, uncollapsed).
+  if (payload.tag && /^[\x21-\x7E]+$/.test(payload.tag)) {
+    headers['apns-collapse-id'] = payload.tag.slice(0, 64)
+  }
 
   // Deno's fetch negotiates HTTP/2 with api.push.apple.com (APNs requires it).
   const res = await fetch(`https://${APNS_HOST}/3/device/${deviceToken}`, {
