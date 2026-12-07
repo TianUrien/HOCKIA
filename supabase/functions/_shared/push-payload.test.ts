@@ -176,3 +176,25 @@ Deno.test('Spanish push: application status reads naturally', () => {
   assertEquals(p.title, 'Club Atlético te sumó a su preselección')
   assertEquals(p.body, 'Estás en consideración para Arquera para Primera.')
 })
+
+// The tag is sent to Apple as the apns-collapse-id HTTP header, which only
+// accepts plain ASCII. A tag built from the title broke every iOS push whose
+// opportunity title held a long dash, an accent outside Latin-1 or an emoji.
+Deno.test('application status tag is header-safe whatever the opportunity title holds', () => {
+  for (const title of ['Midfielder — Dublin HC', 'Goalkeeper 🏑', 'Defensa – Club Atlético', 'Ποδόσφαιρο']) {
+    const payload = buildPushPayload('vacancy_application_status', {
+      status: 'shortlisted',
+      club_name: 'Dublin HC',
+      vacancy_title: title,
+      opportunity_id: '0b0e2c0e-7a51-4f0e-9a43-1f5a2a6d9c11',
+    }, 'Dublin HC')
+    assertEquals(payload.tag, 'app-0b0e2c0e-7a51-4f0e-9a43-1f5a2a6d9c11')
+    assertEquals(/^[\x21-\x7E]+$/.test(payload.tag ?? ''), true, title)
+  }
+  const noId = buildPushPayload('vacancy_application_status', {
+    status: 'shortlisted',
+    club_name: 'Dublin HC',
+    vacancy_title: 'Midfielder — Dublin HC',
+  }, 'Dublin HC')
+  assertEquals(noId.tag, 'application-status')
+})
