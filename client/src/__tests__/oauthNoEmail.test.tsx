@@ -86,3 +86,36 @@ describe('closed account (User is banned)', () => {
     expect(screen.queryByRole('button', { name: 'Try Again' })).not.toBeInTheDocument()
   })
 })
+
+/**
+ * Email links work once. A mail security scanner can open the confirmation
+ * link before the member does (2026-12-06): the account is confirmed, the
+ * link is spent, and "Verification Error / Try Again" sent the member round
+ * in a loop. They are told to sign in instead.
+ */
+describe('AuthCallback with a spent email link (otp_expired)', () => {
+  afterEach(() => { window.history.replaceState({}, '', '/') })
+
+  it('sends the member to sign in instead of "Try Again"', async () => {
+    window.history.replaceState({}, '', '/auth/callback#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired')
+    render(<MemoryRouter initialEntries={['/auth/callback']}><AuthCallback /></MemoryRouter>)
+    expect(await screen.findByTestId('auth-link-spent')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'This link was already used' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try Again' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Verification Error')).not.toBeInTheDocument()
+  })
+
+  it('also reads the code from the query string', async () => {
+    window.history.replaceState({}, '', '/auth/callback?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired')
+    render(<MemoryRouter initialEntries={['/auth/callback']}><AuthCallback /></MemoryRouter>)
+    expect(await screen.findByTestId('auth-link-spent')).toBeInTheDocument()
+  })
+
+  it('keeps the general error screen for other failures', async () => {
+    window.history.replaceState({}, '', '/auth/callback#error=access_denied&error_code=bad_oauth_state&error_description=Something+else')
+    render(<MemoryRouter initialEntries={['/auth/callback']}><AuthCallback /></MemoryRouter>)
+    expect(await screen.findByText('Verification Error')).toBeInTheDocument()
+    expect(screen.queryByTestId('auth-link-spent')).not.toBeInTheDocument()
+  })
+})

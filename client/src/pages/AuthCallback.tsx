@@ -43,6 +43,8 @@ export default function AuthCallback() {
   /** The provider returned no email (Facebook by phone number): its own screen, below. */
   const [noEmail, setNoEmail] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
+  /** A one-time email link that was already opened or has expired: its own screen, below. */
+  const [linkSpent, setLinkSpent] = useState(false)
   // The effect below runs once and outlives renders, so it translates with
   // tAuth (reads the active language when called) rather than the hook's `t`.
   const [status, setStatus] = useState<string>(() => tAuth('callback.verifyingEmail'))
@@ -98,6 +100,16 @@ export default function AuthCallback() {
     if (hasError) {
       const errorParam = hashParams.get('error') || queryParams.get('error')
       const errorDescription = hashParams.get('error_description') || queryParams.get('error_description')
+      const errorCode = hashParams.get('error_code') || queryParams.get('error_code')
+      // Email links work once. Mail security scanners open them before the
+      // member does, so the member arrives with an account that is already
+      // confirmed and a link that is spent: an expected state, not a failure.
+      if (errorCode === 'otp_expired') {
+        logger.info('[AUTH_CALLBACK] Email link already used or expired')
+        setLinkSpent(true)
+        setError(tAuth('callback.linkSpentBody'))
+        return
+      }
       logger.error('[AUTH_CALLBACK] Error in URL:', errorParam)
       const message = oauthErrorMessage(errorDescription, tAuth('callback.failed'))
       setNoEmail(message === noEmailMessage())
@@ -479,6 +491,25 @@ export default function AuthCallback() {
               {t('callback.noEmailBack')}
             </button>
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error && linkSpent) {
+    // Reloading a spent link never helps: send the member to sign in, which
+    // also offers a new link when the email is not confirmed yet.
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4" data-testid="auth-link-spent">
+        <div className="max-w-md w-full bg-white rounded-xl shadow-lg p-8 text-center">
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">{t('callback.linkSpentTitle')}</h2>
+          <p className="text-gray-600 mb-6">{t('callback.linkSpentBody')}</p>
+          <button
+            onClick={() => navigate('/signin')}
+            className="w-full px-6 py-3 bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white rounded-lg hover:opacity-90 transition-opacity font-medium"
+          >
+            {t('callback.linkSpentSignIn')}
+          </button>
         </div>
       </div>
     )
