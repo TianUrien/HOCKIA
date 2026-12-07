@@ -692,8 +692,10 @@ async function callClaude(systemPrompt: string, userPrompt: string, usageSink: O
     },
     body: JSON.stringify({
       model: MODEL,
-      // Room for the verdict plus four citations; 512 could cut the JSON short.
-      max_tokens: 1024,
+      // The answer itself is ~300 tokens, but current models think before
+      // writing and that thinking counts against this limit: at 1024, one
+      // call in four was cut off before the JSON was complete.
+      max_tokens: 4096,
       // Prompt caching: the system prompt is ~600 tokens of identical
       // RULES + SCHEMA on every call — cache it so we only pay full
       // input cost once per 5-minute window. User prompt is per-call.
