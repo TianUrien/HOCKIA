@@ -19,6 +19,9 @@ interface Props {
 
 type ErrorVariant = 'generic' | 'staleAsset'
 
+/** How long the update screen keeps waiting for the new version to install. */
+const STALE_SCREEN_WAIT_MS = 5 * 60 * 1000
+
 interface State {
   hasError: boolean;
   error?: Error;
@@ -54,6 +57,14 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.props.onError) {
       this.props.onError(error, errorInfo);
     }
+
+    // The automatic recovery already ran and the page is still on the old
+    // build (the new one was not downloaded in time). Keep waiting for it
+    // here and reload as soon as it is active, so the member is not left to
+    // tap Reload until it works. Reloads only onto a new version: no loop.
+    if (isStaleAssetError(error)) {
+      void recoverFromStaleChunk({ timeoutMs: STALE_SCREEN_WAIT_MS, requireUpdate: true });
+    }
   }
 
   handleReload = () => {
@@ -69,18 +80,21 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
+      // A page file replaced by a newer release is not "something went
+      // wrong": it always gets the update screen, whose button activates the
+      // new version first. A route's own fallback reloaded the same old
+      // build and left the member stuck (JAVASCRIPT-REACT-CV).
+      if (this.state.variant === 'staleAsset') {
+        return this.renderStaleAssetFallback();
+      }
+
       // Use custom fallback if provided
       if (this.props.fallback) {
         return this.props.fallback;
       }
 
       // Default fallback UI
-      const fallback =
-        this.state.variant === 'staleAsset'
-          ? this.renderStaleAssetFallback()
-          : this.renderGenericFallback();
-
-      return fallback;
+      return this.renderGenericFallback();
     }
 
     return this.props.children;

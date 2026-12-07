@@ -63,6 +63,60 @@ describe('stale chunk recovery (prod 2026-10-18)', () => {
   })
 })
 
+describe('stale chunk recovery waits for the new version (JAVASCRIPT-REACT-CV, 2026-12-07)', () => {
+  it('does not sit out the timeout when nothing is installing', async () => {
+    const controller = { listeners: [] as Listener[] }
+    installNavigator({ waiting: null, installing: null, update: vi.fn().mockResolvedValue(undefined), addEventListener: vi.fn() }, controller)
+    const reload = vi.fn()
+    const started = Date.now()
+    expect(await recoverFromStaleChunk({ reload, timeoutMs: 60_000 })).toBe(true)
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps waiting past the old 8 seconds while a version is installing', async () => {
+    vi.useFakeTimers()
+    try {
+      const installing = fakeWorker()
+      const controller = { listeners: [] as Listener[] }
+      const reg: { waiting: unknown; installing: unknown; update: () => Promise<void>; addEventListener: () => void } = { waiting: null, installing, update: vi.fn().mockResolvedValue(undefined), addEventListener: vi.fn() }
+      installing.postMessage.mockImplementation(() => controller.listeners.forEach((l) => l()))
+      installNavigator(reg, controller)
+      const reload = vi.fn()
+      const done = recoverFromStaleChunk({ reload })
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(reload).not.toHaveBeenCalled()
+      reg.waiting = installing
+      installing.fire('installed')
+      await vi.advanceTimersByTimeAsync(10)
+      expect(await done).toBe(true)
+      expect(installing.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+      expect(reload).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('requireUpdate: no new version means no reload, so the update screen cannot loop', async () => {
+    const controller = { listeners: [] as Listener[] }
+    installNavigator({ waiting: null, installing: null, update: vi.fn().mockResolvedValue(undefined), addEventListener: vi.fn() }, controller)
+    const reload = vi.fn()
+    expect(await recoverFromStaleChunk({ reload, requireUpdate: true })).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+    expect(isStaleChunkRecoveryRunning()).toBe(false)
+  })
+
+  it('requireUpdate: reloads once a new version is activated', async () => {
+    const waiting = fakeWorker()
+    const controller = { listeners: [] as Listener[] }
+    waiting.postMessage.mockImplementation(() => controller.listeners.forEach((l) => l()))
+    installNavigator({ waiting, installing: null, update: vi.fn().mockResolvedValue(undefined), addEventListener: vi.fn() }, controller)
+    const reload = vi.fn()
+    expect(await recoverFromStaleChunk({ reload, requireUpdate: true })).toBe(true)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('stale chunk guard (prod 2026-10-30)', () => {
   afterEach(() => sessionStorage.clear())
 
