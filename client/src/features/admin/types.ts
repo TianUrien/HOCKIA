@@ -296,7 +296,7 @@ export interface AdminProfileDetails {
 
 export interface AuditLogEntry {
   id: string
-  admin_id: string
+  admin_id: string | null
   admin_email: string | null
   admin_name: string | null
   action: string
