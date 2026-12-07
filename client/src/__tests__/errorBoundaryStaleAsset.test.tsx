@@ -4,6 +4,8 @@ import { render, screen } from '@testing-library/react'
 const recover = vi.hoisted(() => vi.fn().mockResolvedValue(false))
 vi.mock('@/lib/swUpdate', () => ({ recoverFromStaleChunk: recover }))
 vi.mock('@sentry/react', () => ({ captureException: vi.fn() }))
+// The help line reads the signed-in member (Supabase client): not under test.
+vi.mock('@/components/HockiaHelpLine', () => ({ HockiaHelpLine: () => null }))
 
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 
