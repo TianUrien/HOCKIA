@@ -14,6 +14,7 @@ import Layout from '@/components/Layout'
 import SentryTestButton from '@/components/SentryTestButton'
 import RecruiterOnlyRoute from '@/components/RecruiterOnlyRoute'
 import ToastContainer from '@/components/ToastContainer'
+import { BlockReasonSheet } from '@/components/safety/BlockReasonSheet'
 import UploadIndicator from '@/components/UploadIndicator'
 import { ImageCropProvider } from '@/components/media/ImageCropProvider'
 import { ProfileImagePreviewProvider } from '@/components/ProfileImagePreviewProvider'
@@ -133,6 +134,7 @@ const AdminOpportunityDetail = lazyWithRetry(() => import('@/features/admin/page
 const AdminUsers = lazyWithRetry(() => import('@/features/admin/pages/AdminUsers').then(m => ({ default: m.AdminUsers })))
 const AdminEngagement = lazyWithRetry(() => import('@/features/admin/pages/AdminEngagement').then(m => ({ default: m.AdminEngagement })))
 const AdminFeatureUsage = lazyWithRetry(() => import('@/features/admin/pages/AdminFeatureUsage').then(m => ({ default: m.AdminFeatureUsage })))
+const AdminAccountDeletions = lazyWithRetry(() => import('@/features/admin/pages/AdminAccountDeletions').then(m => ({ default: m.AdminAccountDeletions })))
 const AdminHockiaAiFeedback = lazyWithRetry(() => import('@/features/admin/pages/AdminHockiaAiFeedback').then(m => ({ default: m.AdminHockiaAiFeedback })))
 const AdminAIOpinions = lazyWithRetry(() => import('@/features/admin/pages/AdminAIOpinions').then(m => ({ default: m.AdminAIOpinions })))
 const AdminFeedback = lazyWithRetry(() => import('@/features/admin/pages/AdminFeedback').then(m => ({ default: m.AdminFeedback })))
@@ -405,6 +407,7 @@ function App() {
         <ImageCropProvider>
           <RouteMeta />
           <ToastContainer />
+          <BlockReasonSheet />
           <UploadIndicator />
           <InstallPrompt />
           <CookieConsent />
@@ -640,6 +643,7 @@ function App() {
                   <Route path="feature-usage" element={<AdminFeatureUsage />} />
                   <Route path="ai-opinions" element={<AdminAIOpinions />} />
                   <Route path="hockia-ai-feedback" element={<AdminHockiaAiFeedback />} />
+                  <Route path="account-deletions" element={<AdminAccountDeletions />} />
                   <Route path="feedback" element={<AdminFeedback />} />
                   <Route path="app-ratings" element={<AdminAppRatings />} />
                   <Route path="discovery" element={<AdminDiscovery />} />

@@ -2432,6 +2432,47 @@ export async function getHockiaAiFeedback(opts: {
 }
 
 // ============================================================================
+// ACCOUNT DELETIONS
+// ============================================================================
+
+/** One deleted account. Anonymous on purpose: no id, name or email. */
+export interface AccountDeletionRow {
+  id: string
+  reason: string | null
+  comment: string | null
+  role: string | null
+  country: string | null
+  account_age_days: number | null
+  is_test_account: boolean
+  created_at: string
+}
+
+export interface AccountDeletionsReport {
+  days: number
+  summary: {
+    total: number
+    with_reason: number
+    with_comment: number
+    median_account_age_days: number | null
+  }
+  by_reason: { reason: string; count: number }[]
+  by_role: { role: string; count: number }[]
+  rows: AccountDeletionRow[]
+  limit: number
+  offset: number
+}
+
+export async function getAccountDeletions(opts: { days?: number; limit?: number; offset?: number } = {}): Promise<AccountDeletionsReport> {
+  const { data, error } = await adminRpc('admin_get_account_deletions', {
+    p_days: opts.days ?? 90,
+    p_limit: opts.limit ?? 25,
+    p_offset: opts.offset ?? 0,
+  })
+  if (error) throw new Error(`Failed to get account deletions: ${error.message}`)
+  return data as AccountDeletionsReport
+}
+
+// ============================================================================
 // USER FEEDBACK
 // ============================================================================
 // Admin surface for the in-app feedback collection (user_feedback table).
@@ -2733,6 +2774,9 @@ export interface MemberBlockerRow {
   blocked_at: string
   /** The blocker's own account is blocked by an admin. */
   is_blocked: boolean
+  /** Why they blocked, when they answered the optional question. */
+  reason?: string | null
+  reason_note?: string | null
 }
 
 /**

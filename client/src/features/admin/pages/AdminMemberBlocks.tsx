@@ -24,6 +24,15 @@ import { getRoleBadgeClasses } from '@/lib/roleColors'
 import { logger } from '@/lib/logger'
 
 const PAGE_SIZE = 50
+
+const BLOCK_REASON_LABELS: Record<string, string> = {
+  spam: 'Spam or scam',
+  harassment: 'Harassment or rude messages',
+  inappropriate: 'Inappropriate content',
+  fake_profile: 'Fake profile',
+  no_contact: 'Just does not want contact',
+  other: 'Other',
+}
 const members = (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`
 
 export function AdminMemberBlocks() {
@@ -304,6 +313,10 @@ export function AdminMemberBlocks() {
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
                         {b.role && <span className={`rounded-full px-2 py-0.5 font-medium capitalize ${getRoleBadgeClasses(b.role)}`}>{b.role}</span>}
                         {b.is_blocked && <span className="rounded-full bg-red-100 px-2 py-0.5 font-medium text-red-700">Blocked by admin</span>}
+                      </div>
+                      <div className="mt-1 text-sm text-gray-700" data-testid="blocker-reason">
+                        {b.reason ? BLOCK_REASON_LABELS[b.reason] ?? b.reason : <span className="text-gray-400">No reason given</span>}
+                        {b.reason_note && <span className="text-gray-500">: {b.reason_note}</span>}
                       </div>
                     </div>
                     <span className="shrink-0 whitespace-nowrap text-sm text-gray-600">{formatAdminDateTime(b.blocked_at)}</span>
