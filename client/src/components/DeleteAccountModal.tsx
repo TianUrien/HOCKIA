@@ -8,6 +8,17 @@ import { clearAllProfileDraftsForUser } from '@/lib/profileDrafts'
 import { Trans } from 'react-i18next'
 import { useSettingsT } from '@/i18n/ns/settings'
 
+/** Same keys as the server list (delete-account edge function, account_deletion_feedback). */
+const DELETION_REASONS = [
+  'not_found',
+  'not_enough_activity',
+  'too_many_notifications',
+  'bad_experience',
+  'privacy',
+  'mistake_or_duplicate',
+  'other',
+] as const
+
 interface DeleteAccountModalProps {
   isOpen: boolean
   onClose: () => void
@@ -18,12 +29,17 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
   const t = useSettingsT()
   const { signOut, profile } = useAuthStore()
   const [confirmText, setConfirmText] = useState('')
+  // Optional "why are you leaving?" (founder 2026-12-07). Never required.
+  const [reason, setReason] = useState('')
+  const [comment, setComment] = useState('')
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const titleId = useId()
   const descriptionId = useId()
+  const reasonFieldId = useId()
+  const commentFieldId = useId()
   const confirmationFieldId = useId()
 
   const handleClose = useCallback(() => {
@@ -31,6 +47,8 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
       return
     }
     setConfirmText('')
+    setReason('')
+    setComment('')
     setError(null)
     onClose()
   }, [isDeleting, onClose])
@@ -86,6 +104,7 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
             'Authorization': `Bearer ${session.access_token}`,
             'apikey': SUPABASE_ANON_KEY,
           },
+          body: JSON.stringify({ reason: reason || null, comment: comment.trim() || null }),
         }
       )
 
@@ -151,7 +170,7 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="presentation">
       <div
         ref={dialogRef}
-        className="bg-white rounded-xl max-w-md w-full p-6 relative focus:outline-none"
+        className="bg-white rounded-xl max-w-md w-full p-6 relative focus:outline-none max-h-[calc(100dvh-2rem)] overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -196,6 +215,40 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
             <li>{t('deleteAccount.loseApplications')}</li>
             <li>{t('deleteAccount.loseCareer')}</li>
           </ul>
+        </div>
+
+        {/* Optional reason */}
+        <div className="mb-6">
+          <label htmlFor={reasonFieldId} className="block text-sm font-medium text-gray-700 mb-2">
+            {t('deleteAccount.reasonLabel')}
+          </label>
+          <select
+            id={reasonFieldId}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            disabled={isDeleting}
+            className="w-full h-11 px-3 border border-gray-300 rounded-lg bg-white text-gray-900 focus-visible:ring-2 focus-visible:ring-red-500 focus:border-transparent disabled:bg-gray-100"
+            data-testid="delete-account-reason"
+          >
+            <option value="">{t('deleteAccount.reasonPlaceholder')}</option>
+            {DELETION_REASONS.map((key) => (
+              <option key={key} value={key}>{t(`deleteAccount.reasons.${key}`)}</option>
+            ))}
+          </select>
+          <label htmlFor={commentFieldId} className="block text-sm font-medium text-gray-700 mt-4 mb-2">
+            {t('deleteAccount.commentLabel')}
+          </label>
+          <textarea
+            id={commentFieldId}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder={t('deleteAccount.commentPlaceholder')}
+            disabled={isDeleting}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 focus-visible:ring-2 focus-visible:ring-red-500 focus:border-transparent disabled:bg-gray-100"
+            data-testid="delete-account-comment"
+          />
         </div>
 
         {/* Confirmation input */}
