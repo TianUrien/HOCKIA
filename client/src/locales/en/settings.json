@@ -261,7 +261,20 @@
       "failedStatus": "Failed (status {{status}})",
       "failed": "Failed to delete account",
       "failedRetry": "Failed to delete account. Please try again."
-    }
+    },
+    "reasonLabel": "Why are you leaving? (optional)",
+    "reasonPlaceholder": "Choose a reason",
+    "reasons": {
+      "not_found": "I didn't find what I was looking for",
+      "not_enough_activity": "Not enough activity near me",
+      "too_many_notifications": "Too many notifications or emails",
+      "bad_experience": "I had a bad experience with another member",
+      "privacy": "Privacy concerns",
+      "mistake_or_duplicate": "I created the account by mistake or have another one",
+      "other": "Other"
+    },
+    "commentLabel": "Anything you want to tell us? (optional)",
+    "commentPlaceholder": "Your answer helps us improve Hockia"
   },
   "feedbackModal": {
     "title": "Send feedback",

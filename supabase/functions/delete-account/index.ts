@@ -276,6 +276,66 @@ const enqueueStorageCleanupFallback = async (
   }
 }
 
+const DELETION_REASONS = [
+  'not_found',
+  'not_enough_activity',
+  'too_many_notifications',
+  'bad_experience',
+  'privacy',
+  'mistake_or_duplicate',
+  'other',
+] as const
+
+/** The member's optional answer. Older app builds send no body: both null. */
+const readDeletionFeedback = async (req: Request): Promise<{ reason: string | null; comment: string | null }> => {
+  try {
+    const body = await req.json()
+    const reason =
+      typeof body?.reason === 'string' && (DELETION_REASONS as readonly string[]).includes(body.reason)
+        ? body.reason
+        : null
+    const comment = typeof body?.comment === 'string' ? body.comment.trim().slice(0, 500) : ''
+    return { reason, comment: comment.length > 0 ? comment : null }
+  } catch {
+    return { reason: null, comment: null }
+  }
+}
+
+/** Role, country and account age of the leaving member. No id, name or email. */
+const readLeaverSnapshot = async (
+  client: SupabaseServerClient,
+  userId: string,
+  logger: ReturnType<typeof createLogger>
+): Promise<{ role: string | null; country: string | null; account_age_days: number | null; is_test_account: boolean }> => {
+  const empty = { role: null, country: null, account_age_days: null, is_test_account: false }
+  try {
+    const { data: profile, error } = await client
+      .from('profiles')
+      .select('role, created_at, is_test_account, base_country_id, nationality_country_id')
+      .eq('id', userId)
+      .maybeSingle()
+    if (error) throw error
+    if (!profile) return empty
+
+    let country: string | null = null
+    const countryId = profile.base_country_id ?? profile.nationality_country_id
+    if (countryId != null) {
+      const { data: row } = await client.from('countries').select('name').eq('id', countryId).maybeSingle()
+      country = row?.name ?? null
+    }
+    const ageMs = Date.now() - new Date(profile.created_at).getTime()
+    return {
+      role: profile.role ?? null,
+      country,
+      account_age_days: Number.isFinite(ageMs) ? Math.max(0, Math.floor(ageMs / 86_400_000)) : null,
+      is_test_account: profile.is_test_account === true,
+    }
+  } catch (error) {
+    logger.warn('Could not read the leaver snapshot', { error })
+    return empty
+  }
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin')
   const headers = getCorsHeaders(origin)
@@ -325,6 +385,12 @@ Deno.serve(async (req) => {
     }
 
     logger.info('Beginning account deletion', { userId: user.id })
+
+    // Optional "why are you leaving?" answer plus an anonymous snapshot
+    // (role, country, account age). Read now, while the profile still exists;
+    // written only after the account is really gone. Never blocks deletion.
+    const feedback = await readDeletionFeedback(req)
+    const snapshot = await readLeaverSnapshot(supabase, user.id, logger)
 
     const deletedData: NonNullable<DeleteAccountResponse['deletedData']> = {
       profiles: 0,
@@ -409,6 +475,15 @@ Deno.serve(async (req) => {
     if (deleteUserError) {
       logger.error('Auth deletion failed', { error: deleteUserError })
       throw new Error('Failed to delete auth user')
+    }
+
+    try {
+      const { error: feedbackError } = await supabase
+        .from('account_deletion_feedback')
+        .insert({ ...feedback, ...snapshot })
+      if (feedbackError) throw feedbackError
+    } catch (feedbackError) {
+      logger.warn('Could not record deletion feedback', { error: feedbackError })
     }
 
     const durationMs = Math.round(performance.now() - startedAt)

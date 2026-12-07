@@ -4,6 +4,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
 import { logger } from '@/lib/logger'
 import { useInboxT } from '@/i18n/ns/inbox'
+import { askBlockReason } from '@/lib/blockReasonPrompt'
 
 export interface BlockTarget {
   id: string
@@ -40,6 +41,7 @@ export function BlockMemberSheet({ target, onClose, onBlocked }: BlockMemberShee
           await blockMember(viewerId, target.id)
           addToast(t('safety.block.blocked', { name: target.name }), 'success')
           onBlocked?.(target)
+          askBlockReason({ id: target.id, name: target.name })
         } catch (err) {
           logger.error('[BlockMemberSheet] block failed', err)
           addToast(t('safety.block.failed'), 'error')
