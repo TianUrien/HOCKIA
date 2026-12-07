@@ -1,3 +1,4 @@
+import { askBlockReason } from '@/lib/blockReasonPrompt'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Ban, ShieldCheck } from 'lucide-react'
@@ -94,6 +95,8 @@ export default function ProfileActionMenu({ targetId, targetName, leadingItems =
       // friendship-edge cache so any mounted card stops showing stale
       // "Friends"/"Pending" (Apple 1.2: a block must read as immediate).
       invalidateFriendshipEdges()
+      // Optional, after the block is done (founder 2026-12-07).
+      askBlockReason({ id: targetId, name: targetName })
       if (onBlocked) {
         onBlocked()
         return

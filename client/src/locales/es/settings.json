@@ -261,7 +261,20 @@
       "failedStatus": "Error (estado {{status}})",
       "failed": "No se pudo eliminar la cuenta",
       "failedRetry": "No se pudo eliminar la cuenta. Intenta de nuevo."
-    }
+    },
+    "reasonLabel": "¿Por qué te vas? (opcional)",
+    "reasonPlaceholder": "Elige un motivo",
+    "reasons": {
+      "not_found": "No encontré lo que buscaba",
+      "not_enough_activity": "Hay poca actividad cerca de mí",
+      "too_many_notifications": "Demasiadas notificaciones o correos",
+      "bad_experience": "Tuve una mala experiencia con otro miembro",
+      "privacy": "Me preocupa mi privacidad",
+      "mistake_or_duplicate": "Creé la cuenta por error o tengo otra",
+      "other": "Otro"
+    },
+    "commentLabel": "¿Quieres contarnos algo más? (opcional)",
+    "commentPlaceholder": "Tu respuesta nos ayuda a mejorar Hockia"
   },
   "feedbackModal": {
     "title": "Enviar comentarios",

@@ -616,6 +616,21 @@
       "send": "Send report",
       "sending": "Sending…",
       "cancel": "Cancel"
+    },
+    "blockReason": {
+      "title": "Why did you block {{name}}?",
+      "titleNoName": "Why did you block this member?",
+      "message": "Optional. Only the Hockia team sees your answer.",
+      "reasons": {
+        "spam": "Spam or scam",
+        "harassment": "Harassment or rude messages",
+        "inappropriate": "Inappropriate content",
+        "fake_profile": "Fake profile",
+        "no_contact": "I just don't want contact",
+        "other": "Other"
+      },
+      "skip": "Skip",
+      "thanks": "Thanks for telling us"
     }
   },
   "contact": {

@@ -69,6 +69,8 @@ not throughput.
 | Funnels, retention D7/D15/D30, activation, signings | Founder dashboard SQL services; PostHog |
 | AI usage and zero-result rates | `discovery_events` and `_meta.kind`; `/admin/ai-opinions` |
 | Hockia AI answer quality (member ratings, from 2026-12-02) | `hockia_ai_feedback`; `/admin/hockia-ai-feedback` |
+| Why members delete their account (optional reason, anonymous row, from 2026-12-07) | `account_deletion_feedback`; `/admin/account-deletions` |
+| Why members block someone (optional reason on the block, from 2026-12-07) | `user_blocks.reason`; `/admin/member-blocks` › See who blocked |
 | Bundle size | CI budgets (initial-load gzip 560 KB hard, raw 4,900 KB) |
 
 Not measured today (verified absence in the repository):
