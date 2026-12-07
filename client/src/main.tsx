@@ -23,6 +23,7 @@ import { initPostHog } from './lib/posthog'
 import { initNativeBack } from './lib/nativeBack'
 import { applyResolvedLanguage, startupNeedsCatalogs } from './i18n'
 import { LanguageBoundary } from './i18n/LanguageBoundary'
+import { rerouteSpentEmailLink } from './lib/spentEmailLink'
 
 // Register the service worker (production builds only; the dev server has no
 // /sw.js). Prompt-based updates — the page never reloads on its own on the
@@ -56,6 +57,10 @@ window.addEventListener('vite:preloadError', (event) => {
 // registered before initSentry so the recovery has started (and Sentry's
 // beforeSend drops the event) by the time Sentry sees it.
 window.addEventListener('unhandledrejection', (event) => { handleStaleChunkRejection(event) })
+
+// A spent email link that fell back to the home page: show the notice on
+// /auth/callback instead of a silent landing page. Before the router mounts.
+rerouteSpentEmailLink()
 
 const isNativePlatform = Capacitor.isNativePlatform()
 // Native builds use the platform font (SF Pro / Roboto); the web keeps Inter.
