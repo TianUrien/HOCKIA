@@ -535,7 +535,10 @@ export function buildPushPayload(
         // Deep-link to the specific opportunity (applicant's view), not
         // the listing page. Falls back to the listing if metadata is missing.
         url: opportunityId ? `/opportunities/${opportunityId}` : '/opportunities',
-        tag: vacancyTitle ? `app-${vacancyTitle}` : 'application-status',
+        // Keyed by the opportunity id, never its title: the tag travels as
+        // the apns-collapse-id HTTP header, and a title with a dash like
+        // "—" or an emoji made the whole iOS request fail.
+        tag: opportunityId ? `app-${opportunityId}` : 'application-status',
       }
     }
 
