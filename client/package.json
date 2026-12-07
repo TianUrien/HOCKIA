@@ -110,6 +110,6 @@
   "overrides": {
     "vite": "npm:rolldown-vite@7.1.14",
     "immer": "11.1.4",
-    "dompurify": "3.4.17"
+    "dompurify": "3.5.1"
   }
 }
