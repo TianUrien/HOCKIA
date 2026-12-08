@@ -38,28 +38,20 @@ export function clubShortName(name: string | null | undefined): string {
   return short || full
 }
 
-/** Whole years between a date of birth and now; null when unknown or invalid. */
-export function ageFrom(dob: string | null | undefined, now: Date = new Date()): number | null {
-  if (!dob) return null
-  const d = new Date(dob)
-  if (Number.isNaN(d.getTime())) return null
-  let age = now.getUTCFullYear() - d.getUTCFullYear()
-  const m = now.getUTCMonth() - d.getUTCMonth()
-  if (m < 0 || (m === 0 && now.getUTCDate() < d.getUTCDate())) age--
-  return age
-}
-
 /**
  * The invite search is a club-facing list of people, so it follows the D2
  * club-facing age rule (founder ruling 2026-09-26), the same one the server
  * enforces in invite_club_member: players need a known date of birth and 18+;
  * coaches are not age-gated (as in D2 search). A club's existing squad is
  * never filtered by age.
+ *
+ * `age` is the server's age from get_profile_ages (null when the member has
+ * no date of birth). The raw date of birth of another member is never read
+ * by the client.
  */
-export function isInvitable(role: string, dob: string | null | undefined, now: Date = new Date()): boolean {
+export function isInvitable(role: string, age: number | null | undefined): boolean {
   if (role !== 'player') return true
-  const age = ageFrom(dob, now)
-  return age !== null && age >= 18
+  return typeof age === 'number' && age >= 18
 }
 
 export type InviteState = 'member' | 'pending' | 'invitable'
