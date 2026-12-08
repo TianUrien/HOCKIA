@@ -215,7 +215,7 @@ export function useClubSquad(clubId: string | null) {
   }
 }
 
-/** "Invite someone on Hockia": onboarded players (18+ by DOB) and coaches by name, never blocked or hidden. */
+/** "Invite someone on Hockia": onboarded players (18+ by the server's age) and coaches by name, never blocked or hidden. */
 export function useInviteSearch(clubId: string | null, query: string, blockedIds: ReadonlySet<string>) {
   const showTest = useShowTestAccounts()
   const q = query.trim()
@@ -227,7 +227,7 @@ export function useInviteSearch(clubId: string | null, query: string, blockedIds
     queryFn: async (): Promise<InviteSearchResult[]> => {
       let req = supabase
         .from('profiles')
-        .select('id, full_name, avatar_url, role, position, secondary_position, coach_specialization, coach_specialization_custom, current_club, date_of_birth, is_test_account')
+        .select('id, full_name, avatar_url, role, position, secondary_position, coach_specialization, coach_specialization_custom, current_club, is_test_account')
         .in('role', ['player', 'coach'])
         .eq('onboarding_completed', true)
         .eq('is_blocked', false)
@@ -238,9 +238,20 @@ export function useInviteSearch(clubId: string | null, query: string, blockedIds
       if (!showTest) req = req.eq('is_test_account', false)
       const { data, error } = await req
       if (error) throw error
-      return ((data ?? []) as Array<InviteSearchResult & { date_of_birth: string | null }>)
-        .filter((p) => p.id !== clubId && isInvitable(p.role, p.date_of_birth))
-        .map(({ date_of_birth: _dob, ...p }) => { void _dob; return p })
+      const found = ((data ?? []) as InviteSearchResult[]).filter((p) => p.id !== clubId)
+      // Players are 18+ by the server's age (get_profile_ages); another member's
+      // date of birth is never read here. If the ages can't be loaded, players
+      // are left out rather than shown without the check.
+      const playerIds = found.filter((p) => p.role === 'player').map((p) => p.id)
+      const ages = new Map<string, number>()
+      if (playerIds.length) {
+        const { data: ageRows, error: ageError } = await supabase.rpc('get_profile_ages', { p_ids: playerIds })
+        if (ageError) throw ageError
+        for (const r of (ageRows ?? []) as { profile_id: string; age: number | null }[]) {
+          if (typeof r.age === 'number') ages.set(r.profile_id, r.age)
+        }
+      }
+      return found.filter((p) => isInvitable(p.role, ages.get(p.id) ?? null))
     },
   })
   const rows = useMemo(() => (result.data ?? []).filter((r) => !blockedIds.has(r.id)), [result.data, blockedIds])
