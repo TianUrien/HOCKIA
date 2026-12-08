@@ -39,14 +39,16 @@
             <!-- Android App Links: https://inhockia.com/… opens the app (verified against
                  /.well-known/assetlinks.json, which must carry the Play app-signing SHA-256).
                  Same NativeDeepLinkRouter as the hockia:// filter above; iOS has had this
-                 via applinks:inhockia.com since the AASA shipped. -->
+                 via applinks:inhockia.com since the AASA shipped.
+                 www.inhockia.com is deliberately absent: it 301s to the apex, Android does
+                 not follow redirects when it fetches assetlinks.json, and one unverified host
+                 is reported by Play Console as a failed domain check. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="inhockia.com" />
-                <data android:host="www.inhockia.com" />
                 <data android:host="app.inhockia.com" />
             </intent-filter>
         </activity>
