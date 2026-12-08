@@ -54,7 +54,8 @@ vi.mock('@/lib/supabase', () => {
   }
 })
 
-import { revokeWorldClubClaim, setWorldClubVerified, markClaimReviewed } from '@/features/admin/api/adminApi'
+import { revokeWorldClubClaim, setWorldClubVerified, markClaimReviewed, getWorldClubClaims } from '@/features/admin/api/adminApi'
+import { supabase } from '@/lib/supabase'
 import type { WorldClubClaim } from '@/features/admin/types'
 
 const CLAIM: WorldClubClaim = {
@@ -130,5 +131,14 @@ describe('markClaimReviewed', () => {
     expect(typeof update?.update.reviewed_at).toBe('string')
     expect(update?.update).not.toHaveProperty('status')
     expect(update?.eqs).toContainEqual(['id', 'claim-1'])
+  })
+})
+describe('getWorldClubClaims', () => {
+  it('never selects the account email from profiles', async () => {
+    await getWorldClubClaims()
+    const selectMock = (supabase.from as unknown as { mock: { results: Array<{ value: { select: { mock: { calls: string[][] } } } }> } }).mock.results.at(-1)!.value.select
+    const columns = selectMock.mock.calls[0][0]
+    expect(columns).toContain('claimant:profiles')
+    expect(columns).not.toMatch(/\bemail\b/)
   })
 })
