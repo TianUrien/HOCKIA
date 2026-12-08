@@ -130,7 +130,7 @@ describe('SquadScreen (D1.15)', () => {
     renderScreen()
     expect(screen.getByRole('heading', { name: 'Squad' })).toBeTruthy()
     expect(screen.getByText('Players and staff who wear your crest on their profile.')).toBeTruthy()
-    expect(screen.getByText('Anyone with it can ask to join. You approve each one.')).toBeTruthy()
+    expect(screen.getByText('Players and coaches with this link join your squad right away. You can remove anyone.')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Share link/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy()
     expect(screen.getByPlaceholderText('Invite someone on Hockia')).toBeTruthy()

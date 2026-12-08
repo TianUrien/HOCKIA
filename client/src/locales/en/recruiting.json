@@ -991,7 +991,7 @@
     "memberRemovedNoName": "Removed from your squad",
     "genericError": "Something went wrong. Please try again.",
     "linkTitle": "Invite link",
-    "linkBody": "Anyone with it can ask to join. You approve each one.",
+    "linkBody": "Players and coaches with this link join your squad right away. You can remove anyone.",
     "linkOptions": "Invite link options",
     "shareLink": "Share link",
     "copy": "Copy",
