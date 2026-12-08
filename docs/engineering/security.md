@@ -161,8 +161,23 @@ hold **column-level** SELECT grants on `public.profiles`
   both: the client stops reading them from `profiles` (done for
   `date_of_birth` on 2026-12-08), store builds ship, `min_version` is
   raised, then the revokes run with the adversarial read and write probes.
-  The admin claims list embeds `profiles(email)` and needs an admin RPC
-  before the `email` revoke.
+  The admin claims list reads claimant emails through
+  `admin_get_profile_emails` since `20261208100000` (2026-12-08), so no client
+  code reads `profiles.email` any more. Still open: store builds carrying the
+  2026-12-08 client, `min_version` raised to them, then the closing migration.
+  It is deliberately not in `supabase/migrations/` yet, so that a routine
+  `db push` cannot apply it early. Its statements:
+
+  ```sql
+  REVOKE SELECT (date_of_birth, email) ON public.profiles FROM anon, authenticated;
+  REVOKE UPDATE (date_of_birth) ON public.profiles FROM authenticated;
+  ```
+
+  The DOB write-guard triggers stay: since `20260711100000` they also enforce
+  that a date of birth cannot change once set. After applying, check
+  `information_schema.column_privileges` (a column revoke is a silent no-op
+  against a table-level grant) and rerun the adversarial read and write
+  probes.
 
 ### 3.3 SECURITY DEFINER functions
 

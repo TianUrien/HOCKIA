@@ -977,7 +977,7 @@ export async function getWorldClubClaims(
         id, club_name, is_claimed, verified_at,
         country:countries!world_clubs_country_id_fkey(name)
       ),
-      claimant:profiles!world_club_claims_profile_id_fkey(id, full_name, email, created_at)
+      claimant:profiles!world_club_claims_profile_id_fkey(id, full_name, created_at)
     `, { count: 'exact' })
 
   if (filters.status) {
@@ -992,6 +992,16 @@ export async function getWorldClubClaims(
   const { data, error, count } = await query
 
   if (error) throw new Error(`Failed to get world club claims: ${error.message}`)
+
+  // Account emails come from an admin-only function, never from the
+  // profiles table: other members' emails are not readable through it.
+  const emails = new Map<string, string | null>()
+  const claimantIds = [...new Set((data || []).map((row) => row.profile_id).filter((id): id is string => Boolean(id)))]
+  if (claimantIds.length > 0) {
+    const { data: emailRows, error: emailError } = await adminRpc('admin_get_profile_emails', { p_ids: claimantIds })
+    if (emailError) throw new Error(`Failed to get claimant emails: ${emailError.message}`)
+    for (const r of (emailRows || []) as Array<{ profile_id: string; email: string | null }>) emails.set(r.profile_id, r.email)
+  }
 
   const claims: WorldClubClaim[] = (data || []).map((row) => ({
     id: row.id,
@@ -1008,7 +1018,7 @@ export async function getWorldClubClaims(
     club_is_claimed: row.club?.is_claimed ?? undefined,
     club_verified_at: row.club?.verified_at ?? null,
     claimant_name: row.claimant?.full_name ?? null,
-    claimant_email: row.claimant?.email ?? null,
+    claimant_email: row.profile_id ? emails.get(row.profile_id) ?? null : null,
     claimant_created_at: row.claimant?.created_at ?? null,
   }))
 
