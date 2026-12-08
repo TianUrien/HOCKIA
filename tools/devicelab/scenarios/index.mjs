@@ -114,7 +114,30 @@ async function signInAs(lab, ctx, { email, password }, label) {
   await lab.type('input[type="email"]', email)
   await lab.type('input[type="password"]', password)
   await lab.tap('button[type="submit"]')
-  for (let i = 0; i < 40; i++) { await sleep(500); let u = '/signin'; try { u = await lab.url() } catch { /* window changing */ } if (!u.startsWith('/signin')) break }
+  for (let i = 0; i < 40; i++) {
+    await sleep(500)
+    let u = '/signin'
+    try { u = await lab.url() } catch { /* window changing */ }
+    if (!u.startsWith('/signin')) break
+    // A new Terms version puts the Terms gate over the sign-in screen for the QA
+    // account. Mark it as seen on this device, the same way client/e2e/auth.setup.ts
+    // does (nothing is written to the database), and reload.
+    let passedGate = false
+    try {
+      passedGate = await lab.eval((k) => {
+        let id = null
+        try { id = JSON.parse(localStorage.getItem(k) || 'null')?.user?.id ?? null } catch { /* no session yet */ }
+        if (!id || localStorage.getItem(`hockia-terms-${id}-1.1`) === 'accepted') return false
+        for (const v of ['1.0', '1.1']) localStorage.setItem(`hockia-terms-${id}-${v}`, 'accepted')
+        return true
+      }, AUTH_KEY)
+    } catch { /* window changing */ }
+    if (passedGate) {
+      ctx.note('Terms gate shown for the QA account; marked as seen on this device (as the E2E setup does)')
+      try { await lab.go('/home') } catch { /* the app redirects on its own */ }
+      await sleep(1500)
+    }
+  }
   const url = await lab.url()
   await ctx.shot('after-signin')
   if (url.startsWith('/signin')) throw new Error('still on /signin after submitting')
