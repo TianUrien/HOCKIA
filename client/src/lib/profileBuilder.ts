@@ -148,8 +148,9 @@ export interface SaveOutcome { saved: number; failed: string[] }
 export async function saveProfileDraft(userId: string, d: ProfileDraft, photos: File[]): Promise<SaveOutcome> {
   let saved = 0
   const failed: string[] = []
+  // Own row through profiles_self: the raw date of birth is owner-only.
   const { data: now } = await supabase
-    .from('profiles')
+    .from('profiles_self')
     .select('nationality_country_id, nationality2_country_id, position, secondary_position, date_of_birth, highlight_video_url, social_links')
     .eq('id', userId)
     .maybeSingle()

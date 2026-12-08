@@ -151,6 +151,18 @@ hold **column-level** SELECT grants on `public.profiles`
   server-computed age via `get_profile_ages`. Never re-grant DOB.
 - A column `REVOKE` is a silent no-op against a table-level grant; audit with
   `information_schema.column_privileges`.
+- **Open as of 2026-12-08:** the revoke is not in force. The P0 mitigation
+  `20260707230000_temp_dob_regrant_native_compat.sql` restored
+  `authenticated`'s SELECT and UPDATE on `date_of_birth`, and its revert
+  condition (minimum required native build carrying the `profiles_self`
+  client) was never met, so signed-in members can still read the raw date of
+  birth of visible profiles. `anon` cannot. The account `email` column is
+  readable by `authenticated` as well and was never revoked. Order to close
+  both: the client stops reading them from `profiles` (done for
+  `date_of_birth` on 2026-12-08), store builds ship, `min_version` is
+  raised, then the revokes run with the adversarial read and write probes.
+  The admin claims list embeds `profiles(email)` and needs an admin RPC
+  before the `email` revoke.
 
 ### 3.3 SECURITY DEFINER functions
 

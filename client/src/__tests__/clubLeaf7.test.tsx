@@ -6,7 +6,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  ageFrom,
   clubShortName,
   inviteStateFor,
   inviteErrorMessage,
@@ -16,7 +15,6 @@ import {
   squadSettingsSubtitle,
 } from '@/lib/clubSquad'
 
-const NOW = new Date('2026-09-27T12:00:00Z')
 
 describe('row role line (DEV NOTE: always the opportunity)', () => {
   const base = { position: null, secondary_position: null, coach_specialization: null, coach_specialization_custom: null }
@@ -53,13 +51,11 @@ describe('copy helpers', () => {
 
 describe('invite search rules', () => {
   it('players: 18+ with a known date of birth; coaches are not age-gated (D2 rule, as on the server)', () => {
-    expect(ageFrom('2008-09-28', NOW)).toBe(17)
-    expect(ageFrom('2008-09-27', NOW)).toBe(18)
-    expect(isInvitable('player', '2008-09-27', NOW)).toBe(true)
-    expect(isInvitable('player', '2010-01-01', NOW)).toBe(false)
-    expect(isInvitable('player', null, NOW)).toBe(false)
-    expect(isInvitable('player', 'not a date', NOW)).toBe(false)
-    expect(isInvitable('coach', null, NOW)).toBe(true)
+    expect(isInvitable('player', 18)).toBe(true)
+    expect(isInvitable('player', 17)).toBe(false)
+    expect(isInvitable('player', null)).toBe(false)
+    expect(isInvitable('player', undefined)).toBe(false)
+    expect(isInvitable('coach', null)).toBe(true)
   })
   it('maps the server refusal to a friendly message', () => {
     expect(inviteErrorMessage({ code: 'not_invitable', error: 'raw' })).toBe('This person can’t be invited yet.')
