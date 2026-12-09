@@ -173,6 +173,27 @@ hold **column-level** SELECT grants on `public.profiles`
   REVOKE UPDATE (date_of_birth) ON public.profiles FROM authenticated;
   ```
 
+  **Found 2026-12-09 (staging trial of the revoke):** with those two
+  statements alone every signed-in member loses their own profile (42501),
+  because `profiles_self` had been `security_invoker` since `20260827093000`
+  and so needed the column grants itself. `get_top_community_members` had
+  also lost SECURITY DEFINER in `20261011140100`. Both are fixed by
+  `20261209100000_owner_reads_survive_grant_closure.sql`, which must be live
+  before the revoke. Standing rules that follow from it:
+
+  - `profiles_self` runs as its owner (`security_invoker = false`,
+    `security_barrier = true`, filtered to `auth.uid()`, SELECT-only for
+    `authenticated`). The advisor flags it as a SECURITY DEFINER view; that
+    is accepted. A migration that recreates the view (for example to add a
+    column) must keep `security_invoker = false`.
+  - A `CREATE OR REPLACE FUNCTION` silently resets SECURITY DEFINER when the
+    new text omits it. Any function that reads `date_of_birth` or `email`
+    from `profiles` must be SECURITY DEFINER and apply its own fences.
+  - Rehearse the revoke with
+    `supabase/tests/security/owner_reads_survive_grant_closure.probe.sql`,
+    which applies it inside a rolled-back transaction, before running it for
+    real. Never trial it on a shared database outside a transaction.
+
   The DOB write-guard triggers stay: since `20260711100000` they also enforce
   that a date of birth cannot change once set. After applying, check
   `information_schema.column_privileges` (a column revoke is a silent no-op
