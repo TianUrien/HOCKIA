@@ -53,17 +53,30 @@ describe('PortfolioSectionNav', () => {
   })
 
   // QA 2026-07-24: in the owner's "viewing your network profile" preview,
-  // PublicViewBanner is fixed at top-[68px] and taller than the header, so
-  // the default 76px offset parked the chips behind it. Measured banner
-  // bottoms: 146px desktop / 192px mobile (it stacks on small screens).
-  it('drops below the owner-preview banner when one is on screen', () => {
-    const { rerender } = render(<PortfolioSectionNav sections={SECTIONS} />)
-    const nav = () => screen.getByTestId('portfolio-section-nav')
-    expect(nav().className).toContain('top-[calc(76px+env(safe-area-inset-top))]')
+  // Phone has no app header, so the bar pins to the top under the safe area;
+  // the 76px offset is for the desktop header only (a phone showed the bar
+  // floating with an empty band above it, 2026-12-10).
+  it('pins to the top on a phone and under the header on desktop', () => {
+    render(<PortfolioSectionNav sections={SECTIONS} />)
+    const cls = screen.getByTestId('portfolio-section-nav').className.split(' ')
+    expect(cls).toContain('top-[env(safe-area-inset-top)]')
+    expect(cls).toContain('lg:top-[calc(76px+env(safe-area-inset-top))]')
+    expect(cls).not.toContain('top-[calc(76px+env(safe-area-inset-top))]')
+  })
 
-    rerender(<PortfolioSectionNav sections={SECTIONS} hasPreviewBanner />)
-    expect(nav().className).toContain('top-[calc(200px+env(safe-area-inset-top))]')
-    expect(nav().className).toContain('sm:top-[calc(148px+env(safe-area-inset-top))]')
-    expect(nav().className).not.toContain('top-[calc(76px+env(safe-area-inset-top))]')
+  // PublicViewBanner is fixed at top-[68px] and taller than the header, so
+  // the default offset parked the chips behind it. Measured banner bottoms:
+  // 146px desktop / 192px mobile (it stacks on small screens).
+  it('drops below the owner-preview banner where that banner is fixed', () => {
+    const { rerender } = render(<PortfolioSectionNav sections={SECTIONS} hasPreviewBanner />)
+    const cls = () => screen.getByTestId('portfolio-section-nav').className.split(' ')
+    // Player and coach: the banner is in flow on a phone, fixed on desktop.
+    expect(cls()).toContain('top-[env(safe-area-inset-top)]')
+    expect(cls()).toContain('lg:top-[calc(148px+env(safe-area-inset-top))]')
+
+    // Club: the banner is fixed on a phone too.
+    rerender(<PortfolioSectionNav sections={SECTIONS} hasPreviewBanner previewBannerFixedOnPhone />)
+    expect(cls()).toContain('top-[calc(200px+env(safe-area-inset-top))]')
+    expect(cls()).toContain('sm:top-[calc(148px+env(safe-area-inset-top))]')
   })
 })
