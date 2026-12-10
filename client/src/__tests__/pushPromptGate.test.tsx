@@ -1,8 +1,9 @@
 /**
- * The notification ask (design audit 2026-10-21, A1): a bottom sheet shown
- * once per member, only after a moment of intent (Apply, posting a role, a
- * first message), never on the auth and onboarding routes, never while
- * another overlay is up, and never again once seen.
+ * The notification ask (design audit 2026-10-21, A1; ask on entry and retry,
+ * founder 2026-12-10): a bottom sheet shown after a moment of intent (Apply,
+ * posting a role, a first message) or, in the native apps, shortly after the
+ * app opens; never on the auth and onboarding routes, never while another
+ * overlay is up; asked again two weeks after Not now, three times at most.
  *
  * Onboarding QA 2026-10-04 still holds: it needs a signed-in member with
  * onboarding complete, never a per-device "onboarding completed" flag.
@@ -26,10 +27,13 @@ vi.mock('@/lib/analytics', () => ({
   trackPushPromptDismiss: vi.fn(),
 }))
 
+const native = vi.hoisted(() => ({ value: false }))
+vi.mock('@/lib/isNative', () => ({ get IS_NATIVE() { return native.value } }))
+
 import PushPrompt, { PUSH_ASK_BODY } from '@/components/PushPrompt'
 import { useBottomPrompt } from '@/lib/bottomPrompt'
 import { COOKIE_BANNER_OVERLAY, TERMS_GATE_OVERLAY } from '@/lib/overlaySequence'
-import { __resetPushAskForTests, pushAskDone, requestPushAsk, shouldShowPushAsk, type PushAskGate } from '@/lib/pushAsk'
+import { __resetPushAskForTests, markPushAskDone, PUSH_ASK_ENTRY_DELAY_MS, PUSH_ASK_MAX, PUSH_ASK_RETRY_DAYS, pushAskDone, requestPushAsk, shouldShowPushAsk, type PushAskGate } from '@/lib/pushAsk'
 
 const member = { user: { id: 'u1' }, profile: { id: 'u1', onboarding_completed: true } }
 
@@ -48,13 +52,14 @@ const renderAt = (path: string, extra: ReactNode = null) =>
 
 const sheet = () => screen.queryByText('Stay in the loop')
 
-describe('PushPrompt: once per member, only after a moment of intent', () => {
+describe('PushPrompt: after a moment of intent, with a retry', () => {
   beforeEach(() => {
     localStorage.clear()
     __resetPushAskForTests()
     auth.state = { ...member }
     push.isSubscribed = false
     push.permission = 'default'
+    native.value = false
   })
 
   it('never shows on an ordinary screen without a moment of intent', () => {
@@ -81,7 +86,7 @@ describe('PushPrompt: once per member, only after a moment of intent', () => {
     expect(await screen.findByText('Stay in the loop')).toBeInTheDocument()
   })
 
-  it('Not now closes it for good: a later moment never reopens it for this member', async () => {
+  it('Not now snoozes it: a later moment does not reopen it until the retry window has passed', async () => {
     requestPushAsk('apply')
     const { unmount } = renderAt('/opportunities/abc')
     fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
@@ -89,12 +94,68 @@ describe('PushPrompt: once per member, only after a moment of intent', () => {
     expect(pushAskDone('u1')).toBe(true)
     unmount()
     requestPushAsk('first_message')
-    renderAt('/messages')
+    const again = renderAt('/messages')
     expect(sheet()).not.toBeInTheDocument()
+    again.unmount()
+
+    // Two weeks later the same member can be asked again.
+    const old = Date.now() - (PUSH_ASK_RETRY_DAYS + 1) * 86_400_000
+    localStorage.setItem('hockia-push-ask-done:u1', JSON.stringify({ n: 1, at: old }))
+    requestPushAsk('first_message')
+    renderAt('/messages')
+    expect(await screen.findByText('Stay in the loop')).toBeInTheDocument()
+  })
+
+  it('stops for good after the last allowed ask, and one sheet counts as one ask', async () => {
+    const day = 86_400_000
+    const t0 = Date.now() - 100 * day
+    for (let i = 0; i < PUSH_ASK_MAX; i++) markPushAskDone('u1', t0 + i * day)
+    expect(pushAskDone('u1')).toBe(true)
+
+    localStorage.clear()
+    requestPushAsk('apply')
+    renderAt('/opportunities/abc')
+    fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
+    expect(JSON.parse(localStorage.getItem('hockia-push-ask-done:u1') ?? '{}').n).toBe(1)
+  })
+
+  it('a member who saw the old once-only ask is asked again', async () => {
+    localStorage.setItem('hockia-push-ask-done:u1', '1')
+    expect(pushAskDone('u1')).toBe(false)
+    requestPushAsk('apply')
+    renderAt('/opportunities/abc')
+    expect(await screen.findByText('Stay in the loop')).toBeInTheDocument()
+  })
+
+  it('native app: asks shortly after a signed-in member opens the app, with no moment of intent', async () => {
+    vi.useFakeTimers()
+    try {
+      native.value = true
+      renderAt('/home')
+      expect(sheet()).not.toBeInTheDocument()
+      await act(async () => { await vi.advanceTimersByTimeAsync(PUSH_ASK_ENTRY_DELAY_MS + 50) })
+      // The sheet opens one tick after the moment (it lets other overlays claim first).
+      await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+      expect(sheet()).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('website: never asks on entry', async () => {
+    vi.useFakeTimers()
+    try {
+      renderAt('/home')
+      await act(async () => { await vi.advanceTimersByTimeAsync(PUSH_ASK_ENTRY_DELAY_MS + 50) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+      expect(sheet()).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('is per member: another member on the same device can still be asked once', async () => {
-    localStorage.setItem('hockia-push-ask-done:u1', '1')
+    markPushAskDone('u1')
     auth.state = { user: { id: 'u2' }, profile: { id: 'u2', onboarding_completed: true } }
     requestPushAsk('role_posted')
     renderAt('/dashboard')

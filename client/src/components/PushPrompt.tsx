@@ -5,7 +5,8 @@ import { usePushSubscription } from '@/hooks/usePushSubscription'
 import { useAuthStore } from '@/lib/auth'
 import { INLINE_PUSH_ASK, useBottomPrompt, useBottomPromptActive } from '@/lib/bottomPrompt'
 import { COOKIE_BANNER_OVERLAY, INSTALL_OVERLAY, TERMS_GATE_OVERLAY, matchesRoutePrefix } from '@/lib/overlaySequence'
-import { clearPushAsk, markPushAskDone, pushAskDone, shouldShowPushAsk, usePendingPushAsk } from '@/lib/pushAsk'
+import { IS_NATIVE } from '@/lib/isNative'
+import { PUSH_ASK_ENTRY_DELAY_MS, clearPushAsk, markPushAskDone, pushAskDone, requestPushAsk, shouldShowPushAsk, usePendingPushAsk } from '@/lib/pushAsk'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import {
@@ -35,11 +36,13 @@ export const PUSH_ASK_TITLE = 'Stay in the loop'
 export const PUSH_ASK_BODY = 'Get notified about messages, applications and opportunities, even when the app is closed.'
 
 /**
- * The notification ask (design audit 2026-10-21, A1). A bottom sheet (r28)
- * that opens once per member, only after a moment of intent (a successful
- * Apply, posting a role, a first message: `lib/pushAsk.ts`). As a modal
- * sheet it never sits on top of a sticky action bar. Turn on, Not now or
- * closing it all count as seen: it never comes back for this member.
+ * The notification ask (design audit 2026-10-21, A1; ask on entry and retry,
+ * founder 2026-12-10). A bottom sheet (r28) that opens on a moment
+ * (`lib/pushAsk.ts`): a successful Apply, posting a role, a first message,
+ * or, in the native apps, shortly after a signed-in member opens the app.
+ * As a modal sheet it never sits on top of a sticky action bar. Each time it
+ * opens counts as one ask; Not now brings it back after two weeks, three
+ * asks at most.
  * The permission and subscription logic is unchanged (usePushSubscription).
  */
 export default function PushPrompt() {
@@ -73,6 +76,16 @@ export default function PushPrompt() {
 
   useBottomPrompt('push', visible || open)
 
+  // Native apps: ask shortly after a signed-in member opens the app, without
+  // waiting for a moment of intent (most members never reached one).
+  const canAskOnEntry = IS_NATIVE && Boolean(userId) && onboarded && !done && !moment && !open
+    && push.isSupported && !push.isSubscribed && push.permission === 'default'
+  useEffect(() => {
+    if (!canAskOnEntry) return
+    const timer = setTimeout(() => requestPushAsk('entry'), PUSH_ASK_ENTRY_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [canAskOnEntry])
+
   // A moment that can't be asked about (already done, already subscribed,
   // denied) is dropped, so it never pops up later out of context.
   useEffect(() => {
@@ -93,7 +106,7 @@ export default function PushPrompt() {
   }, [visible, open, userId])
 
   const close = () => {
-    markPushAskDone(userId)
+    // The ask was already counted when it opened.
     clearPushAsk()
     setOpen(false)
   }

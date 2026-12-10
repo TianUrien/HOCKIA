@@ -119,7 +119,9 @@ export function usePushSubscription() {
         const { PushNotifications } = await import('@capacitor/push-notifications')
 
         let permResult = await PushNotifications.checkPermissions()
-        if (permResult.receive === 'prompt') {
+        // Android answers 'prompt-with-rationale' after one refusal: the
+        // system dialog can still be shown once more, so ask then too.
+        if (permResult.receive === 'prompt' || permResult.receive === 'prompt-with-rationale') {
           permResult = await PushNotifications.requestPermissions()
         }
 

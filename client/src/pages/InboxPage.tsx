@@ -6,6 +6,7 @@ import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
 import { IconButton } from '@/components/ui/IconButton'
 import { InboxMessages } from '@/components/inbox/InboxMessages'
 import { InboxActivity } from '@/components/inbox/InboxActivity'
+import { PushNudgeRow } from '@/components/inbox/PushNudgeRow'
 import { InboxRequestsSegment, InboxSegmentControl } from '@/components/inbox/InboxSegments'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
@@ -58,6 +59,8 @@ function PhoneInbox() {
         <div className="px-5 pb-2 pt-0.5">
           <InboxSegmentControl value={active} onChange={setSegment} />
         </div>
+
+        <PushNudgeRow />
 
         {active === 'messages' && <InboxMessages onCompose={() => setComposeOpen(true)} />}
         {active === 'requests' && <InboxRequestsSegment />}

@@ -423,7 +423,7 @@ export function trackMediaUpload(mediaType: 'photo' | 'video'): void {
 }
 
 /** Track push notification subscription */
-export function trackPushSubscribe(source: 'settings' | 'prompt'): void {
+export function trackPushSubscribe(source: 'settings' | 'prompt' | 'inbox'): void {
   trackEvent({
     action: 'push_subscribe',
     category: 'notifications',

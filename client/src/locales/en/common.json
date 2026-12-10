@@ -143,7 +143,11 @@
     "title": "Stay in the loop",
     "body": "Get notified about messages, applications and opportunities, even when the app is closed.",
     "enable": "Turn on notifications",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "rowTitle": "Turn on notifications",
+    "rowBody": "Know right away when someone messages you or replies to an application.",
+    "rowBlocked": "Notifications are off for Hockia in your phone settings. Turn them on there to hear about messages and replies.",
+    "rowEnable": "Turn on"
   },
   "toast": {
     "close": "Close notification"
