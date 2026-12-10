@@ -662,6 +662,7 @@ export default function ClubDashboard({
                 Opportunities + Comments always render for clubs. */}
             <PortfolioSectionNav
               hasPreviewBanner={readOnly && isOwnProfile}
+              previewBannerFixedOnPhone
               sections={[
                 ...((memberCount ?? 0) > 0
                   ? [{ id: 'portfolio-members', label: t('dashboard.nav.members') }]
