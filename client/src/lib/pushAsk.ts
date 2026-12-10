@@ -1,19 +1,29 @@
 import { useEffect, useReducer } from 'react'
 
 /**
- * The notification ask (design audit 2026-10-21, Batch A1, founder approved).
+ * The notification ask (design audit 2026-10-21, Batch A1; founder ruling
+ * 2026-12-10: ask on entry and retry, too few phones had push on).
  *
- * The "Stay in the loop" sheet is shown ONCE per member, and only right after
- * a moment of intent: a successful Apply, posting a role, or sending a first
- * message. It is never a floating card over a screen (it used to cover the
- * sticky Apply / Add friend / Shortlist bars). Once shown, turned on or
- * dismissed, it never comes back for that member on this device.
+ * The "Stay in the loop" sheet opens on a moment: a successful Apply, posting
+ * a role, sending a first message, or, in the native apps, a few seconds
+ * after a signed-in member opens the app ('entry'). It is a modal sheet,
+ * never a floating card over a screen (that used to cover the sticky Apply /
+ * Add friend / Shortlist bars).
  *
- * Moments are in-memory (a fresh session never opens with the ask); the
- * "done" flag is per member in localStorage. There is no server preference
- * for this today.
+ * A member who says Not now (or closes it) is asked again after
+ * PUSH_ASK_RETRY_DAYS, at most PUSH_ASK_MAX times on this device. Members who
+ * saw the old once-only ask count as asked once, long ago.
+ *
+ * Moments are in-memory; the ask record is per member in localStorage
+ * ('1' = the old once-only flag, otherwise {"n": asks, "at": ms}). There is
+ * no server preference for this today.
  */
-export type PushAskMoment = 'apply' | 'role_posted' | 'first_message'
+export type PushAskMoment = 'apply' | 'role_posted' | 'first_message' | 'entry'
+
+export const PUSH_ASK_MAX = 3
+export const PUSH_ASK_RETRY_DAYS = 14
+/** How long after the app opens the entry ask waits, so it never beats the first paint. */
+export const PUSH_ASK_ENTRY_DELAY_MS = 2500
 
 const DONE_KEY_PREFIX = 'hockia-push-ask-done:'
 
@@ -41,22 +51,42 @@ function doneKey(userId: string) {
   return `${DONE_KEY_PREFIX}${userId}`
 }
 
-/** True once this member has seen the ask (turned on, Not now, or closed it). */
-export function pushAskDone(userId: string | null | undefined): boolean {
+interface AskRecord { n: number; at: number }
+
+function readRecord(userId: string): AskRecord {
+  const raw = localStorage.getItem(doneKey(userId))
+  if (!raw) return { n: 0, at: 0 }
+  if (raw === '1') return { n: 1, at: 0 }
+  try {
+    const v = JSON.parse(raw) as Partial<AskRecord>
+    return { n: Number(v.n) || 0, at: Number(v.at) || 0 }
+  } catch {
+    return { n: 1, at: 0 }
+  }
+}
+
+/**
+ * True while this member must not be asked: asked PUSH_ASK_MAX times, or
+ * asked less than PUSH_ASK_RETRY_DAYS ago.
+ */
+export function pushAskDone(userId: string | null | undefined, now: number = Date.now()): boolean {
   if (!userId) return false
   try {
-    return localStorage.getItem(doneKey(userId)) === '1'
+    const { n, at } = readRecord(userId)
+    if (n >= PUSH_ASK_MAX) return true
+    return n > 0 && now - at < PUSH_ASK_RETRY_DAYS * 86_400_000
   } catch {
     // Storage blocked: never nag. Treat as done.
     return true
   }
 }
 
-/** Records that this member has seen the ask; it never shows again. */
-export function markPushAskDone(userId: string | null | undefined): void {
+/** Records one ask for this member (call once per time the ask is shown). */
+export function markPushAskDone(userId: string | null | undefined, now: number = Date.now()): void {
   if (!userId) return
   try {
-    localStorage.setItem(doneKey(userId), '1')
+    const { n } = readRecord(userId)
+    localStorage.setItem(doneKey(userId), JSON.stringify({ n: n + 1, at: now }))
   } catch {
     /* storage blocked: pushAskDone already reads as done */
   }

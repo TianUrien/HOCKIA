@@ -138,6 +138,16 @@ async function signInAs(lab, ctx, { email, password }, label) {
       await sleep(1500)
     }
   }
+  // The native apps ask for notifications a few seconds after sign-in
+  // (lib/pushAsk.ts 'entry'). Record the asks as used up on this device so
+  // the sheet never covers a journey; nothing is written to the database.
+  try {
+    await lab.eval((k) => {
+      let id = null
+      try { id = JSON.parse(localStorage.getItem(k) || 'null')?.user?.id ?? null } catch { /* no session yet */ }
+      if (id) localStorage.setItem(`hockia-push-ask-done:${id}`, JSON.stringify({ n: 99, at: Date.now() }))
+    }, AUTH_KEY)
+  } catch { /* window changing */ }
   const url = await lab.url()
   await ctx.shot('after-signin')
   if (url.startsWith('/signin')) throw new Error('still on /signin after submitting')

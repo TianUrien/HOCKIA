@@ -143,7 +143,11 @@
     "title": "Novedades al momento",
     "body": "Recibe avisos de mensajes, postulaciones y oportunidades, incluso con la app cerrada.",
     "enable": "Activar notificaciones",
-    "notNow": "Ahora no"
+    "notNow": "Ahora no",
+    "rowTitle": "Activa las notificaciones",
+    "rowBody": "Entérate al momento cuando alguien te escribe o responde a una postulación.",
+    "rowBlocked": "Las notificaciones de Hockia están desactivadas en los ajustes del teléfono. Actívalas ahí para enterarte de mensajes y respuestas.",
+    "rowEnable": "Activar"
   },
   "toast": {
     "close": "Cerrar la notificación"
