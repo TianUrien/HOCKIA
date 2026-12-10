@@ -8,9 +8,12 @@ import { useProfileT } from '@/i18n/ns/profile'
  *
  * Each dashboard passes ONLY the sections it actually rendered (same gate
  * conditions as the wrappers), so a chip can never point at a missing
- * anchor. Pins directly below the fixed Header (76px content height +
- * native safe-area, mirroring Header.tsx's py-4 + 44px controls); the
- * portfolio anchors use scroll-mt-32 so a jump lands below BOTH bars.
+ * anchor. Desktop: pins directly below the fixed Header (76px content
+ * height + native safe-area, mirroring Header.tsx's py-4 + 44px controls).
+ * Phone: the app header is not rendered (Header is `hidden lg:block`), so
+ * the bar pins to the top of the screen under the safe area; reserving the
+ * 76px there left it floating over the content with an empty band above.
+ * The portfolio anchors use scroll-mt-32 so a jump lands below BOTH bars.
  *
  * Active-section tracking is IntersectionObserver-based and purely
  * cosmetic — in environments without IO callbacks (vitest stub) the bar
@@ -33,6 +36,12 @@ interface PortfolioSectionNavProps {
    * mobile (see PublicViewBanner's own h-[132px] sm:h-[68px] spacer).
    */
   hasPreviewBanner?: boolean
+  /**
+   * True when that banner is also the fixed one on a phone (club pages).
+   * Player and coach pages show it as a slim in-flow bar there
+   * (`compactOnPhone`), which scrolls away, so nothing is reserved for it.
+   */
+  previewBannerFixedOnPhone?: boolean
 }
 
 // One or two sections don't need a map; the bar earns its pixels at 3+.
@@ -41,6 +50,7 @@ const MIN_SECTIONS = 3
 export default function PortfolioSectionNav({
   sections,
   hasPreviewBanner = false,
+  previewBannerFixedOnPhone = false,
 }: PortfolioSectionNavProps) {
   const t = useProfileT()
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -91,9 +101,11 @@ export default function PortfolioSectionNav({
       data-testid="portfolio-section-nav"
       className={cn(
         'sticky z-30 -mx-4 border-b border-gray-100 bg-gray-50/95 px-4 py-2 backdrop-blur md:-mx-6 md:px-6',
-        hasPreviewBanner
-          ? 'top-[calc(200px+env(safe-area-inset-top))] sm:top-[calc(148px+env(safe-area-inset-top))]'
-          : 'top-[calc(76px+env(safe-area-inset-top))]',
+        !hasPreviewBanner
+          ? 'top-[env(safe-area-inset-top)] lg:top-[calc(76px+env(safe-area-inset-top))]'
+          : previewBannerFixedOnPhone
+            ? 'top-[calc(200px+env(safe-area-inset-top))] sm:top-[calc(148px+env(safe-area-inset-top))]'
+            : 'top-[env(safe-area-inset-top)] lg:top-[calc(148px+env(safe-area-inset-top))]',
       )}
     >
       <div className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
