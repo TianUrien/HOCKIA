@@ -47,6 +47,7 @@ import { recruiterMinorMessage, recruiterCannotStartWith } from '@/lib/recruiter
 import type { KeyFactsViewer } from '@/lib/keyFacts'
 import type { PlayerProfileShape } from '@/pages/PlayerDashboard'
 import { useProfileT } from '@/i18n/ns/profile'
+import { startCreate } from '@/components/create/createStartStore'
 
 // `?section=` query param → DOM anchor id. Drives the deep-link scroll
 // for notifications and shareable URLs. Mirrors PlayerDashboard so
@@ -542,8 +543,8 @@ export default function CoachDashboard({
         return
       }
     }
-    // The three-step Post flow (PostRoleScreen), as for clubs.
-    navigate('/dashboard/opportunities/new')
+    // The start sheet on a phone, then the three-step Post flow, as for clubs.
+    startCreate('opportunity', navigate)
   }
 
 

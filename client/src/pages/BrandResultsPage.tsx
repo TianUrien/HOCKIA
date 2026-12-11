@@ -23,6 +23,7 @@ import {
 } from '@/lib/brandResults'
 import { brandCount } from '@/lib/brandOffers'
 import { useBrandsT } from '@/i18n/ns/brands'
+import { goOrStartCreate } from '@/components/create/createStartStore'
 
 const card = 'rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(15,15,20,0.06)]'
 const eyebrow = 'text-caption font-semibold uppercase tracking-[0.06em] text-brand-primary'
@@ -67,7 +68,7 @@ export default function BrandResultsPage() {
 
         {q.isLoading ? <div className={cn(card, 'h-40 animate-pulse')} /> : null}
         {q.isError ? <div className={card}><p className="text-row text-ink-2">{t('results.error')}</p></div> : null}
-        {r ? <ResultsBody r={r} countryName={countryName} onGo={(to) => navigate(to)} /> : null}
+        {r ? <ResultsBody r={r} countryName={countryName} onGo={(to) => goOrStartCreate(to, navigate)} /> : null}
       </main>
     </div>
   )

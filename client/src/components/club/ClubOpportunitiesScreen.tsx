@@ -17,7 +17,6 @@ import { shortDayOf } from '@/lib/signing'
 import { isFirstRunOpportunities } from '@/lib/clubEdit'
 import { cn } from '@/lib/utils'
 import { RoleActions } from './RoleActions'
-import { PostRoleStartSheet } from './PostRoleStartSheet'
 import { useYourReplies } from '@/hooks/useYourReplies'
 import { yourRepliesCopy } from '@/lib/yourReplies'
 import { ClubRoleCardSkeleton } from '@/components/ScreenSkeletons'
@@ -25,6 +24,7 @@ import { tClub, useClubT } from '@/i18n/ns/club'
 import { RoleOutcomePrompt } from './RoleOutcomePrompt'
 import { StillOpenPrompt } from './StillOpenPrompt'
 import { ReportProblemLink } from '@/components/ReportProblemLink'
+import { startCreate } from '@/components/create/createStartStore'
 
 
 /**
@@ -363,9 +363,9 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
 export default function ClubOpportunitiesScreen() {
   const profile = useAuthStore((s) => s.profile)
   const data = useClubRoles(profile?.id)
-  // Club speed CS1: "+" asks how to start — Hockia AI or from scratch.
-  const [starting, setStarting] = useState(false)
-  const postRole = () => setStarting(true)
+  // "+" asks how to start: Hockia AI, post again or from scratch (one start sheet everywhere).
+  const navigate = useNavigate()
+  const postRole = () => startCreate('opportunity', navigate)
   const t = useClubT()
   return (
     <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)] pb-28 lg:hidden" data-testid="club-opportunities-screen">
@@ -378,7 +378,6 @@ export default function ClubOpportunitiesScreen() {
         )}
       />
       <RecruiterRoles data={data} onPostRole={postRole} />
-      <PostRoleStartSheet open={starting} onClose={() => setStarting(false)} />
     </div>
   )
 }

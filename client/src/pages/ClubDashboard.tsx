@@ -35,6 +35,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useClubT } from '@/i18n/ns/club'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { startCreate } from '@/components/create/createStartStore'
 // Club v2 phone screens: own chunks, so desktop never downloads them.
 const ClubProfileV2 = lazyWithRetry(() => import('@/components/profile/v2/ClubProfileV2'))
 const ClubLeagueScreen = lazyWithRetry(() => import('@/components/profile/mobile/ClubLeagueScreen'))
@@ -522,8 +523,8 @@ export default function ClubDashboard({
   }
 
   const handleCreateOpportunity = () => {
-    // The Post a role flow (Figma 04 Club 330:318) on every width (desktop: rebrand page 27).
-    navigate('/dashboard/opportunities/new')
+    // The start sheet on a phone; the Post flow straight away on desktop (rebrand page 27).
+    startCreate('opportunity', navigate)
   }
 
   const isLanding = activeTab === 'profile'

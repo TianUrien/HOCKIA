@@ -501,20 +501,6 @@
     "whoNone": "Prefiero no decirlo",
     "privateNote": "Solo tú y Hockia ven esta respuesta. No se publica nada."
   },
-  "postRoleStart": {
-    "title": "Publicar una oportunidad",
-    "aiTitle": "Empezar con Hockia AI",
-    "aiSub": "Beta. Con tus propias palabras",
-    "aiPlaceholder": "Lateral izquierdo para la primera de caballeros, pago, con vivienda, desde enero",
-    "aiAria": "Describe la oportunidad con tus palabras",
-    "drafting": "Armando tu oportunidad…",
-    "draft": "Armar mi oportunidad",
-    "aiNote": "Hockia AI completa la oportunidad, la oferta y la descripción. No se publica nada hasta que lo revises.",
-    "postAgain": "Volver a publicar",
-    "againRow": "{{title}}, equipo {{team}}",
-    "scratch": "Empezar desde cero",
-    "scratchSub": "Los tres pasos, vacíos"
-  },
   "rolePosted": {
     "close": "Cerrar",
     "pushBody": "Una notificación por cada postulación y antes de que una se cierre.",

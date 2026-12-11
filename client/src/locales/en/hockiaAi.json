@@ -632,5 +632,39 @@
     "unavailable": "I couldn’t write a draft from that right now. You can try again or write it yourself.",
     "openEditor": "Open the editor",
     "tryAgain": "Try again"
+  },
+  "createStart": {
+    "aiTitle": "Tell Hockia AI",
+    "aiSub": "Say it in your own words. I fill it in, you check it.",
+    "fill": "Fill it in for me",
+    "tryAgain": "Try again",
+    "failed": "I could not fill this in right now.",
+    "limitSub": "Back tomorrow",
+    "scratch": "Start from scratch",
+    "opportunity": {
+      "title": "Post an opportunity",
+      "placeholder": "Left back for our men’s 1st team, paid, with housing, from January",
+      "aria": "Describe the opportunity in your own words",
+      "drafting": "Drafting your opportunity. This takes a few seconds.",
+      "failedNote": "Your words are safe. If you start from scratch, they go in “About the opportunity”.",
+      "limitBody": "You have used today’s drafts with Hockia AI. You can post again or start from scratch now, and I can draft for you again tomorrow.",
+      "again": "Post again",
+      "againRole": "{{title}}, {{team}} team",
+      "againSub": "{{role}}, closed {{date}}",
+      "scratchSub": "The three steps, empty"
+    },
+    "campaign": {
+      "title": "New campaign",
+      "placeholder": "15% off sticks for players in Europe, for two weeks, code HOCKIA15",
+      "aria": "Describe the campaign in your own words",
+      "drafting": "Drafting your campaign. This takes a few seconds.",
+      "failedNote": "Your words are safe here. Try again, or start from scratch.",
+      "limitBody": "You have used today’s drafts with Hockia AI. You can run a campaign again or start from scratch now, and I can draft for you again tomorrow.",
+      "again": "Run again",
+      "againSub": "{{title}}, ended {{date}}",
+      "untitled": "Your last campaign",
+      "againFailed": "That campaign could not be copied. Try again.",
+      "scratchSub": "Fill in the campaign yourself"
+    }
   }
 }

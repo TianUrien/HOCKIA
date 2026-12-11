@@ -58,6 +58,7 @@ import { loadOpportunityDetail } from '@/lib/prefetchRole'
 import { tCommon } from '@/i18n/ns/common'
 import { useRevealFocusedField } from '@/hooks/useKeyboardInset'
 import { PageSpinner } from '@/components/ui/PageSpinner'
+import { CreateStartHost } from '@/components/create/CreateStartHost'
 
 // Lazy load heavy components
 // Neither is on a first-paint path: Settings sits behind the profile gear,
@@ -425,6 +426,7 @@ function App() {
           <ScrollToTop />
           <KeyboardShortcutsManager />
           <GlobalHockiaAiSheet />
+          <CreateStartHost />
           <GetReadySheet />
           {import.meta.env.DEV && <SentryTestButton />}
           <ShortLinkGate>

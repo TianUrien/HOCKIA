@@ -5,6 +5,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { agoLine, fetchBrandResults, nextStep } from '@/lib/brandResults'
 import { useHomeT } from '@/i18n/ns/home'
+import { goOrStartCreate } from '@/components/create/createStartStore'
 
 /**
  * A brand opens Home on its own business first (founder ruling 2026-11-07):
@@ -58,7 +59,7 @@ export function BrandHomeSummary() {
         {step ? (
           <div className="mt-3 rounded-[14px] bg-brand-soft p-3">
             <p className="text-row text-brand-primary">{step.text}</p>
-            <button type="button" onClick={() => navigate(step.to)} className="mt-2 text-row font-semibold text-brand-primary">{step.action} ›</button>
+            <button type="button" onClick={() => goOrStartCreate(step.to, navigate)} className="mt-2 text-row font-semibold text-brand-primary">{step.action} ›</button>
           </div>
         ) : null}
       </div>

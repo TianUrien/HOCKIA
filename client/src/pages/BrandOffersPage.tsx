@@ -16,6 +16,7 @@ import { OfferRow } from '@/components/brands/offers/OfferParts'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { OfferEditor } from '@/components/brands/offers/OfferEditor'
 import { useQuery } from '@tanstack/react-query'
+import { startCreate } from '@/components/create/createStartStore'
 import { logger } from '@/lib/logger'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { fetchMyItemNeeds, setOfferNeed, type Need } from '@/lib/marketplace'
@@ -108,7 +109,8 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   if (profile && profile.role !== 'brand') return <Navigate to="/dashboard/profile" replace />
   if (!brandLoading && !brand) return <Navigate to="/brands/onboarding" replace />
 
-  const openNew = () => (isPhone ? navigate('/dashboard/offers/new') : setDeskOpen('new'))
+  // Phone: the start sheet (Tell Hockia AI, Run again, Start from scratch); desktop keeps its editor.
+  const openNew = () => (isPhone ? startCreate('campaign', navigate) : setDeskOpen('new'))
   const openEdit = (o: BrandOffer) => (isPhone ? navigate(`/dashboard/offers/${o.id}/edit`) : setDeskOpen(o.id))
   const openReport = (o: BrandOffer) => navigate(`/dashboard/offers/${o.id}/report`)
   // An ended campaign cannot be edited: its row opens what it did.
