@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Header } from '@/components'
@@ -15,6 +15,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import type { HomeFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { usePostDraftHandoff } from '@/lib/postDraft'
 
 // The composer is only needed after a tap on "+" (spec: lazy-loaded).
 const PostComposerModal = lazyWithRetry(() => import('@/components/home/PostComposerModal').then((m) => ({ default: m.PostComposerModal })))
@@ -38,6 +39,16 @@ export default function HomePage() {
   const queryClient = useQueryClient()
   const prependItemRef = useRef<((item: HomeFeedItem) => void) | null>(null)
   const [composing, setComposing] = useState(false)
+  // "Write a post with me" (Hockia AI): the post it wrote opens here, filled; empty for "Write it myself".
+  const [writtenPost, setWrittenPost] = useState<string | null>(null)
+  const handed = usePostDraftHandoff((s) => s.text)
+  useEffect(() => {
+    if (handed === null) return
+    const text = usePostDraftHandoff.getState().take()
+    if (text === null) return
+    setWrittenPost(text)
+    setComposing(true)
+  }, [handed])
 
   const handleRefresh = useCallback(async () => {
     await Promise.all([
@@ -50,7 +61,7 @@ export default function HomePage() {
   // point at /home?tab=pulse: that lives in Inbox › Activity now.
   if (params.get('tab') === 'pulse') return <Navigate to="/inbox/activity" replace />
 
-  const openComposer = () => setComposing(true)
+  const openComposer = () => { setWrittenPost(null); setComposing(true) }
 
   return (
     <div className="min-h-screen bg-white">
@@ -92,8 +103,9 @@ export default function HomePage() {
         <Suspense fallback={null}>
           <PostComposerModal
             isOpen
-            onClose={() => setComposing(false)}
+            onClose={() => { setComposing(false); setWrittenPost(null) }}
             onPostCreated={(item) => prependItemRef.current?.(item)}
+            initialText={writtenPost}
           />
         </Suspense>
       )}
