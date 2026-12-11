@@ -405,16 +405,28 @@ export function offerStatusLine(o: BrandOffer, now: Date = new Date()): string {
 
 /**
  * The shorter line on the phone's Campaigns and results rows (export 97):
- * live reads "158 shown, 12 went to your store. 3 days left" (contacted
- * instead of the store when the campaign has no store link); a draft says only
- * the owner sees it; the rest keep the list's line.
+ * live and ended show only what happened (no zeros, at most two numbers, or
+ * "No member saw it"); a draft says only the owner sees it; the rest keep the
+ * list's line.
  */
 export function offerShortLine(o: BrandOffer, now: Date = new Date()): string {
-  if (o.status === 'live') {
-    const counts = isSmallAudience(o)
-      ? tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })
-      : [countPart('shown', o.shown), linkOptional(o.objective) && !(o.store_visits ?? 0) ? countPart('contacted', o.contacted) : countPart('storeVisits', o.store_visits ?? 0)].join(', ')
-    return [counts, daysLeftLine(o, now)].filter(Boolean).join('. ')
+  if (o.status === 'live' || o.status === 'ended') {
+    // Only what happened: zeros left out, at most two numbers (export 97).
+    const parts = isSmallAudience(o)
+      ? [tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })]
+      : ([
+          { key: 'shown', n: o.shown },
+          { key: 'storeVisits', n: o.store_visits ?? 0 },
+          { key: 'contacted', n: o.contacted },
+        ] as { key: 'shown' | 'storeVisits' | 'contacted'; n: number }[])
+          .filter((p) => p.n > 0)
+          .slice(0, 2)
+          .map((p) => countPart(p.key, p.n))
+    if (o.status === 'live') {
+      const counts = parts.length ? parts.join(', ') : tBrands('campaignsHub.noneLive')
+      return [counts, daysLeftLine(o, now)].filter(Boolean).join('. ')
+    }
+    return tBrands('offers.status.ended', { date: shortDate(o.ended_at ?? o.updated_at), counts: `${parts.length ? parts.join(', ') : tBrands('campaignsHub.noneEnded')}.` })
   }
   if (o.status === 'draft' || o.status === 'in_review') return tBrands('campaignsHub.draftLine')
   return offerStatusLine(o, now)

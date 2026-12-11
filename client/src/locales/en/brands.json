@@ -1206,6 +1206,8 @@
     "newCampaign": "New campaign",
     "resultsError": "Results could not load. Your campaigns are below.",
     "period_one": "{{count}} day",
-    "period_other": "{{count}} days"
+    "period_other": "{{count}} days",
+    "noneLive": "No member has seen it yet",
+    "noneEnded": "No member saw it"
   }
 }

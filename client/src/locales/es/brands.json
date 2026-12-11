@@ -1253,6 +1253,8 @@
     "period_one": "{{count}} día",
     "period_other": "{{count}} días",
     "waiting_many": "{{n}} personas esperan tu respuesta",
-    "period_many": "{{count}} días"
+    "period_many": "{{count}} días",
+    "noneLive": "Ningún miembro la vio todavía",
+    "noneEnded": "Ningún miembro la vio"
   }
 }
