@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -121,17 +122,17 @@ describe('which question is shown', () => {
 
 describe('the card on the publisher’s list', () => {
   it('no question, or a failed read: nothing is shown', async () => {
-    const { rerender } = render(<StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={() => undefined} />)
+    const { rerender } = render(<MemoryRouter><StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={() => undefined} /></MemoryRouter>)
     await waitFor(() => expect(screen.queryByTestId('still-open-prompt')).toBeNull())
     h.questionsFail = true
-    rerender(<StillOpenPrompt recruiterId="club-2" open={[role('a')]} onChanged={() => undefined} />)
+    rerender(<MemoryRouter><StillOpenPrompt recruiterId="club-2" open={[role('a')]} onChanged={() => undefined} /></MemoryRouter>)
     await waitFor(() => expect(screen.queryByTestId('still-open-prompt')).toBeNull())
   })
 
   it('shows one card: the question, the opportunity named in full, two buttons side by side', async () => {
     h.questions = [{ opportunity_id: 'a', reason: 'start_date', asked_at: '2026-12-10T07:45:00Z' }, { opportunity_id: 'b', reason: 'age', asked_at: '2026-12-11T07:45:00Z' }]
     const long = 'Assistant coach for the second team with responsibility for the under 21 goalkeepers'
-    render(<StillOpenPrompt recruiterId="club-1" open={[role('b'), role('a', { title: long, start_date: '2026-09-15' })]} onChanged={() => undefined} />)
+    render(<MemoryRouter><StillOpenPrompt recruiterId="club-1" open={[role('b'), role('a', { title: long, start_date: '2026-09-15' })]} onChanged={() => undefined} /></MemoryRouter>)
     const card = await screen.findByTestId('still-open-prompt')
     expect(screen.getAllByTestId('still-open-prompt')).toHaveLength(1)
     expect(card.textContent).toContain('Is this one still open?')
@@ -153,10 +154,21 @@ describe('the card on the publisher’s list', () => {
     expect(card.innerHTML).not.toContain('bg-hockia-primary')
   })
 
+  it('tells same-titled opportunities apart: team, city and posted day, and opens the opportunity', async () => {
+    h.questions = [{ opportunity_id: 'a', reason: 'age', asked_at: '2026-12-10T07:45:00Z' }]
+    render(<MemoryRouter><StillOpenPrompt recruiterId="club-1" open={[role('a', { title: 'Midfielder', gender: 'Women', location_city: 'Dublin' })]} onChanged={() => undefined} /></MemoryRouter>)
+    const which = await screen.findByTestId('still-open-which')
+    expect(which.textContent).toContain('Women')
+    expect(which.textContent).toContain('Dublin')
+    expect(which.textContent).toMatch(/Posted 1 Sep/)
+    expect(which.tagName).toBe('BUTTON')
+    expect(which.className).toContain('min-h-[44px]')
+  })
+
   it('"Still open" answers on the server, says so, removes the card and reloads the list', async () => {
     h.questions = [{ opportunity_id: 'a', reason: 'age', asked_at: '2026-12-10T07:45:00Z' }]
     const onChanged = vi.fn()
-    render(<StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={onChanged} />)
+    render(<MemoryRouter><StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={onChanged} /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Still open' }))
     await waitFor(() => expect(screen.queryByTestId('still-open-prompt')).toBeNull())
     expect(h.rpcCalls).toEqual([{ fn: 'confirm_opportunity_still_open', args: { p_opportunity_id: 'a' } }])
@@ -168,7 +180,7 @@ describe('the card on the publisher’s list', () => {
     h.questions = [{ opportunity_id: 'a', reason: 'age', asked_at: '2026-12-10T07:45:00Z' }]
     h.rpcError = { message: 'boom' }
     const onChanged = vi.fn()
-    render(<StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={onChanged} />)
+    render(<MemoryRouter><StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={onChanged} /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Still open' }))
     await waitFor(() => expect(h.toasts).toEqual([{ message: 'That did not save. Try again.', type: 'error' }]))
     expect(screen.getByTestId('still-open-prompt')).toBeInTheDocument()
@@ -177,7 +189,7 @@ describe('the card on the publisher’s list', () => {
 
   it('"Close it" opens the usual close confirmation and answers nothing by itself', async () => {
     h.questions = [{ opportunity_id: 'a', reason: 'age', asked_at: '2026-12-10T07:45:00Z' }]
-    render(<StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={() => undefined} />)
+    render(<MemoryRouter><StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={() => undefined} /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Close it' }))
     await waitFor(() => expect(screen.getByTestId('close-role-sheet')).toBeInTheDocument())
     expect(h.rpcCalls).toEqual([])

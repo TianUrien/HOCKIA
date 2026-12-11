@@ -661,14 +661,7 @@ export default function OpportunitiesPage() {
                 <span className="relative mr-1">
                   <HockiaAiButton onClick={openAi} />
                 </span>
-              ) : (
-                <IconButton label={t('list.filters')} onClick={() => setFiltersOpen(true)}>
-                  <span className="relative">
-                    <SlidersHorizontal className="h-6 w-6" strokeWidth={1.8} />
-                    {activeRoleFilterCount > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-hockia-primary ring-2 ring-white" />}
-                  </span>
-                </IconButton>
-              )}
+              ) : undefined /* Signed out: the Filters chip is the one way into the sheet (design review 2026-12-11). */}
             />
             {/* One-time tip (rebrand PR 4): in the flow under the mascot, right-aligned,
                 so it never covers the tabs, chips or tab bar. Shown once, gone on tap or after 6 s. */}
@@ -1086,7 +1079,7 @@ export default function OpportunitiesPage() {
                     )}
                     {/* A coach with the alert on has no "Alert on" card while coaching opportunities are listed:
                         a quiet row says so and lets them turn it off (founder 2026-12-11). */}
-                    {candidateCoach && settings.read('notify_opportunities', true) && (
+                    {profile?.role === 'coach' && settings.read('notify_opportunities', true) && (
                       <div className="mx-5 mt-5 flex items-center gap-3 border-t border-line pt-3" data-testid="coach-alert-row">
                         <p className="min-w-0 flex-1 text-secondary text-ink-2">{t('coachEmpty.listRow')}</p>
                         <button type="button" disabled={settings.busy === 'notify_opportunities'} onClick={() => void settings.toggle('notify_opportunities', true)} className="flex min-h-[44px] shrink-0 items-center px-1 text-row font-semibold text-hockia-primary disabled:opacity-50" data-testid="coach-alert-row-off">

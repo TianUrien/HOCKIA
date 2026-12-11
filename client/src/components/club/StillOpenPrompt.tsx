@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import { useToastStore } from '@/lib/toast'
-import { roleTitle } from '@/lib/opportunityCopy'
+import { genderPill, roleTitle } from '@/lib/opportunityCopy'
+import { shortDayOf } from '@/lib/signing'
 import { cn } from '@/lib/utils'
 import { useClubT } from '@/i18n/ns/club'
 import { confirmStillOpen, fetchStillOpenQuestions, nextStillOpenQuestion, stillOpenBody, type StillOpenQuestion } from '@/lib/opportunityFreshness'
@@ -12,7 +15,8 @@ import { CloseRoleSheet } from './CloseRoleSheet'
  * has passed or 60 days after posting; no answer in 7 days closes the
  * opportunity. One card at a time, oldest first. Amber because the publisher
  * must act. The body names the opportunity in full and wraps; the two buttons
- * stay side by side. "Still open" answers and removes the card; "Close it"
+ * stay side by side. A row under the body tells same-titled opportunities
+ * apart (team, city, posted day) and opens the opportunity. "Still open" answers and removes the card; "Close it"
  * opens the usual close confirmation.
  */
 export interface StillOpenRole {
@@ -23,6 +27,8 @@ export interface StillOpenRole {
   position?: string | null
   opportunity_type?: string | null
   start_date?: string | null
+  gender?: string | null
+  location_city?: string | null
   published_at?: string | null
   created_at?: string | null
 }
@@ -39,6 +45,7 @@ interface Props {
 export function StillOpenPrompt({ recruiterId, open, onChanged, className }: Props) {
   const t = useClubT()
   const addToast = useToastStore((s) => s.addToast)
+  const navigate = useNavigate()
   const [questions, setQuestions] = useState<StillOpenQuestion[]>([])
   const [busy, setBusy] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -54,6 +61,8 @@ export function StillOpenPrompt({ recruiterId, open, onChanged, className }: Pro
   if (!next || !recruiterId) return null
   const { question, role } = next
   const title = roleTitle({ position: role.position ?? null, title: role.title, opportunity_type: role.opportunity_type ?? null })
+  const postedOn = shortDayOf(role.published_at ?? role.created_at)
+  const which = [genderPill(role.gender)?.label ?? null, role.location_city?.trim() || null, postedOn ? t('clubRoles.posted', { date: postedOn }) : null].filter(Boolean).join(', ')
   const answered = () => setQuestions((rows) => rows.filter((q) => q.opportunityId !== question.opportunityId))
 
   const stillOpen = async () => {
@@ -73,6 +82,12 @@ export function StillOpenPrompt({ recruiterId, open, onChanged, className }: Pro
         <div>
           <h2 id="still-open-title" className="text-[17px] font-semibold leading-[22px] text-ink-1">{t('stillOpen.title')}</h2>
           <p className="mt-1 break-words text-secondary text-ink-1" data-testid="still-open-body">{stillOpenBody(title, role, question.reason)}</p>
+          {which && (
+            <button type="button" onClick={() => navigate(`/opportunities/${role.id}`)} className="-mx-1 mt-1 flex min-h-[44px] w-[calc(100%+8px)] items-center gap-1 rounded-[12px] px-1 text-left text-secondary font-semibold text-ink-1 active:bg-black/5" data-testid="still-open-which">
+              <span className="min-w-0 flex-1 break-words">{which}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-ink-2" strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
         </div>
         <div className="flex gap-2.5">
           <button type="button" disabled={busy} onClick={() => void stillOpen()} className="flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-ink-1 px-3 text-[16px] font-semibold text-white disabled:opacity-50" data-testid="still-open-confirm">

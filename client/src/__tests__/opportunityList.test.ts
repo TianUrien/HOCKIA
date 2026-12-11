@@ -110,6 +110,15 @@ describe('sections', () => {
     expect(new Set([...forYou, ...more].map((v) => v.id)).size).toBe(3)
   })
 
+  it('a posting of your own is never For you (design review 2026-12-11)', () => {
+    const coach = { id: 'co1', role: 'coach', coach_recruits_for_team: true } as unknown as Profile
+    const own = vac({ club_id: 'co1', opportunity_type: 'coach' })
+    const theirs = vac({ club_id: 'c9', opportunity_type: 'coach' })
+    const { forYou, more } = splitSections([own, theirs], { profile: coach, countries: [] }, new Set())
+    expect(forYou.map((v) => v.id)).not.toContain(own.id)
+    expect(more.map((v) => v.id)).toContain(own.id)
+  })
+
   it('no For you without a position, for guests or for umpires', () => {
     const list = [mine, other]
     expect(splitSections(list, { profile: { ...player, position: null } as Profile, countries: [] }, new Set()).forYou).toEqual([])
