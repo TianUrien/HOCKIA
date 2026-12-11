@@ -663,6 +663,35 @@
     "saveAsDraft": {
       "title": "¿Guardar como borrador?",
       "body": "Lo que escribiste se guarda y puedes terminar la oportunidad más tarde desde Oportunidades."
+    },
+    "phone": {
+      "title1": "¿A quién buscas?",
+      "moreDetail": "Agregar más detalles",
+      "moreDetailPlayer": "Título, nivel, habilidades, foto de portada",
+      "moreDetailCoach": "Título, nivel, foto de portada",
+      "detailTitle": "Más detalles",
+      "done": "Listo",
+      "change": "Cambiar",
+      "starts": "Empieza",
+      "included": "Qué incluye",
+      "mustTitle": "¿Qué es imprescindible?",
+      "mustNote": "Quienes cumplen lo imprescindible aparecen primero. Nunca oculta a nadie.",
+      "mustAdd": "Agrega {{items}} en el paso 1 o 2 para usarlo aquí.",
+      "mustPay": "pago",
+      "mustLevel": "nivel",
+      "mustSkills": "habilidades",
+      "chipSkills": "Habilidades",
+      "chipLevel": "Nivel",
+      "chipPay": "Pago",
+      "chipLocation": "Ubicación",
+      "chipStart": "Fecha de inicio",
+      "aboutPlaceholder": "Unas líneas sobre el equipo y la temporada",
+      "startsOn": "Empieza el {{date}}",
+      "startsNow": "Empieza de inmediato",
+      "autosaving": "Guardando…",
+      "autosaved": "Guardado",
+      "autosaveFailed": "Sin guardar",
+      "autosaveRetry": "Sin guardar. Toca para intentarlo de nuevo."
     }
   },
   "recruitingCopy": {
@@ -835,7 +864,14 @@
     "postRole": "Publicar una oportunidad",
     "noClosed": "Todavía no hay oportunidades cerradas.",
     "findPlayers": "Buscar jugadores/as para esta oportunidad",
-    "shortlist": "Preselección"
+    "shortlist": "Preselección",
+    "draftMore": "Más acciones para {{title}}",
+    "deleteTitle": "¿Eliminar este borrador?",
+    "deleteBody": "“{{title}}” nunca se publicó. Eliminarlo no se puede deshacer.",
+    "deleteConfirm": "Eliminar borrador",
+    "deleteKeep": "Conservarlo",
+    "deleteFailed": "No se pudo eliminar el borrador. Intenta de nuevo.",
+    "deleted": "Borrador eliminado"
   },
   "dashboard": {
     "docTitle": {
