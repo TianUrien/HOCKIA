@@ -652,6 +652,35 @@
     "saveAsDraft": {
       "title": "Save as draft?",
       "body": "Keep what you’ve written and finish the opportunity later from Opportunities."
+    },
+    "phone": {
+      "title1": "Who are you looking for?",
+      "moreDetail": "Add more detail",
+      "moreDetailPlayer": "Title, level, skills, cover photo",
+      "moreDetailCoach": "Title, level, cover photo",
+      "detailTitle": "More detail",
+      "done": "Done",
+      "change": "Change",
+      "starts": "Starts",
+      "included": "What is included",
+      "mustTitle": "What is a must?",
+      "mustNote": "Players who match a must rank first. It never hides anyone.",
+      "mustAdd": "Add {{items}} in step 1 or 2 to use them here.",
+      "mustPay": "pay",
+      "mustLevel": "level",
+      "mustSkills": "skills",
+      "chipSkills": "Skills",
+      "chipLevel": "Level",
+      "chipPay": "Pay",
+      "chipLocation": "Location",
+      "chipStart": "Start date",
+      "aboutPlaceholder": "A few lines about the team and the season",
+      "startsOn": "Starts {{date}}",
+      "startsNow": "Starts immediately",
+      "autosaving": "Saving…",
+      "autosaved": "Saved",
+      "autosaveFailed": "Not saved",
+      "autosaveRetry": "Not saved. Tap to try again."
     }
   },
   "recruitingCopy": {
@@ -813,7 +842,14 @@
     "postRole": "Post an opportunity",
     "noClosed": "No closed opportunities yet.",
     "findPlayers": "Find players for this opportunity",
-    "shortlist": "Shortlist"
+    "shortlist": "Shortlist",
+    "draftMore": "More actions for {{title}}",
+    "deleteTitle": "Delete this draft?",
+    "deleteBody": "“{{title}}” was never posted. Deleting it cannot be undone.",
+    "deleteConfirm": "Delete draft",
+    "deleteKeep": "Keep it",
+    "deleteFailed": "The draft could not be deleted. Try again.",
+    "deleted": "Draft deleted"
   },
   "dashboard": {
     "docTitle": {

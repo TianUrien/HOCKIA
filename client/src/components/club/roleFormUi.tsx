@@ -64,7 +64,8 @@ export function Segments<T extends string>({ value, options, onChange, label }: 
   )
 }
 
-export function Chips({ values, options, onToggle, label }: { values: string[]; options: { value: string; label: string }[]; onToggle: (v: string) => void; label: string }) {
+/** `large`: 44 pt chips (the phone create flow, where every chip is a tap target). */
+export function Chips({ values, options, onToggle, label, large = false }: { values: string[]; options: { value: string; label: string }[]; onToggle: (v: string) => void; label: string; large?: boolean }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((o) => {
@@ -75,7 +76,7 @@ export function Chips({ values, options, onToggle, label }: { values: string[]; 
             type="button"
             aria-pressed={on}
             onClick={() => onToggle(o.value)}
-            className={cn('flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[15px]', chipTone(on), on && 'font-medium')}
+            className={cn('flex items-center gap-1.5 rounded-full px-3.5 text-[15px]', large ? 'h-11' : 'h-9', chipTone(on), on && 'font-medium')}
           >
             {on && <Check className="h-4 w-4" strokeWidth={2.2} />}
             {o.label}

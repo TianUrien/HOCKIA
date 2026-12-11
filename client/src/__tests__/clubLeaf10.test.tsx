@@ -93,6 +93,11 @@ vi.mock('@/lib/supabase', () => ({
         }
       }
       return {
+        delete: () => {
+          db.calls.push(`${table}-delete`)
+          const chain = { eq: (col: string, val: string) => { db.calls.push(`eq:${col}=${val}`); return Object.assign(Promise.resolve({ error: null }), chain) } }
+          return chain
+        },
         update: (patch: unknown) => {
           db.update(table, patch)
           return { eq: (col: string, val: string) => { db.eq(col, val); return Promise.resolve({ error: null }) } }
@@ -314,6 +319,21 @@ describe('ClubOpportunitiesScreen first run (D1.25)', () => {
     useCreateStart.getState().close()
     fireEvent.click(screen.getByRole('button', { name: /Find players now/ }))
     expect(navigateMock).toHaveBeenLastCalledWith('/dashboard/find-players?context=none')
+  })
+
+  it('a draft card deletes the draft after a confirm (export 32): drafts only, then the list reloads', async () => {
+    const refresh = vi.fn()
+    roles.state = { loading: false, open: [{ id: 'd1', club_id: 'club-1', status: 'draft', title: '', position: 'midfielder', opportunity_type: 'player', gender: 'Women', created_at: '2026-12-01', application_deadline: null, pipeline: { toReview: 0, shortlisted: 0, declined: 0, closed: 0, total: 0 }, pendingAppliedAt: [] }], closed: [], expiryDays: 14, refresh }
+    renderOpps()
+    fireEvent.click(screen.getByTestId('club-draft-more'))
+    expect(screen.getByRole('heading', { name: 'Delete this draft?' })).toBeTruthy()
+    expect(screen.getByTestId('delete-draft-sheet').textContent).toContain('was never posted. Deleting it cannot be undone.')
+    fireEvent.click(screen.getByTestId('delete-draft-keep'))
+    expect(db.calls).not.toContain('opportunities-delete')
+    fireEvent.click(screen.getByTestId('club-draft-more'))
+    fireEvent.click(screen.getByTestId('delete-draft-confirm'))
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(db.calls).toEqual(expect.arrayContaining(['opportunities-delete', 'eq:id=d1', 'eq:club_id=club-1', 'eq:status=draft']))
   })
 
   it('while loading, and once any role exists, the normal screen shows', () => {

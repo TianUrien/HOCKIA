@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Calendar, Camera, Check, ChevronDown, Lock, MapPin, Sparkles } from 'lucide-react'
+import { Calendar, Camera, Check, ChevronDown, ChevronRight, Lock, MapPin, Sparkles } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import type { Vacancy } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
@@ -28,6 +28,7 @@ import { deleteStorageObject } from '@/lib/storage'
 import { categoryFamily } from '@/lib/opportunityCopy'
 import { positionLabel } from '@/lib/identity'
 import { cn } from '@/lib/utils'
+import { chipTone } from '@/components/ui/chipClasses'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { MascotAvatar } from '@/components/hockiaAi/mascot'
@@ -148,6 +149,14 @@ export default function PostRoleScreen({ draftId }: Props) {
   // Rebrand page 27 · Web · Post an opportunity: the same three steps on
   // desktop, the form in a card and a live "How players see it" column.
   const isDesktop = useMediaQuery('(min-width: 1024px)')
+  // Create with Hockia AI, slice 2 (exports 28 to 32): the phone gets the simpler
+  // three steps and autosave; desktop keeps today's form until the web design has its go.
+  const phone = !isDesktop
+  const [detailOpen, setDetailOpen] = useState(false)
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>(draftId ? 'saved' : 'idle')
+  const idRef = useRef<string | null>(null)
+  const inflight = useRef<Promise<string | null> | null>(null)
+  const failedSnapshot = useRef<string | null>(null)
 
   // A new role: prefill Where from the club profile as it loads (profile,
   // then the countries list), until the club changes anything.
@@ -209,14 +218,16 @@ export default function PostRoleScreen({ draftId }: Props) {
   const dirty = loaded && JSON.stringify(draft) !== initial.current
   const isPlayer = draft.type === 'player'
 
-  const save = async (status: 'draft' | 'open'): Promise<string | null> => {
+  const save = async (status: 'draft' | 'open', d: PostRoleDraft = draft): Promise<string | null> => {
     if (!profile?.id) return null
-    const row = draftToRow(draft, profile.id, status)
+    const row = draftToRow(d, profile.id, status)
     if (status === 'open') row.published_at = new Date().toISOString()
-    if (draft.id) {
-      const { error } = await supabase.from('opportunities').update(row as never).eq('id', draft.id).eq('club_id', profile.id)
+    // An autosave may have created the row before React has the id in the draft.
+    const existingId = d.id ?? idRef.current
+    if (existingId) {
+      const { error } = await supabase.from('opportunities').update(row as never).eq('id', existingId).eq('club_id', profile.id)
       if (error) throw error
-      return draft.id
+      return existingId
     }
     if (isCoachPublisher) {
       // The opportunities INSERT policy needs coach_recruits_for_team (as the old form did).
@@ -232,6 +243,7 @@ export default function PostRoleScreen({ draftId }: Props) {
     const { data, error } = await supabase.from('opportunities').insert(row as never).select('id').single()
     if (error) throw error
     const id = (data as { id: string }).id
+    idRef.current = id
     trackDbEvent('opportunity_create', 'vacancy', id, { type: row.opportunity_type, source: 'post_role_v2' })
     trackVacancyCreate(row.position || row.opportunity_type || 'unknown')
     return id
@@ -252,6 +264,51 @@ export default function PostRoleScreen({ draftId }: Props) {
     } finally {
       setSaving(null)
     }
+  }
+
+  // Phone autosave (drafts only): a live opportunity never changes without a tap.
+  const autosave = phone && !editing && loaded
+  const autoSave = (): Promise<string | null> => {
+    if (inflight.current) return inflight.current
+    const snapshot = draft
+    setSaveState('saving')
+    const run = (async () => {
+      try {
+        const id = await save('draft', snapshot)
+        if (!id) throw new Error('autosave returned no id')
+        initial.current = JSON.stringify({ ...snapshot, id })
+        failedSnapshot.current = null
+        setDraft((d) => (d.id ? d : { ...d, id }))
+        setSaveState('saved')
+        return id
+      } catch (err) {
+        logger.error('[PostRole] autosave failed', err)
+        failedSnapshot.current = JSON.stringify(snapshot)
+        setSaveState('failed')
+        return null
+      } finally {
+        inflight.current = null
+      }
+    })()
+    inflight.current = run
+    return run
+  }
+  useEffect(() => {
+    if (!autosave || !dirty || saving || inflight.current) return
+    // A failed save is tried again on the next change, or on a tap on "Not saved".
+    if (failedSnapshot.current === JSON.stringify(draft)) return
+    const timer = setTimeout(() => { void autoSave() }, 1200)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- autoSave reads the current draft
+  }, [draft, autosave, dirty, saving, saveState])
+  // Cancel on the phone: what is typed is already a draft (saved first if a change is pending).
+  const leave = async () => {
+    let id = draft.id ?? idRef.current
+    if (dirty) {
+      id = await autoSave()
+      if (!id) { addToast(t('postRole.toasts.draftFailed'), 'error'); return }
+    }
+    navigate(rolesHome, id ? { state: { highlight: id } } : undefined)
   }
 
   // Scope Find players / Find coaches to this role (DEV NOTE 330:781), then
@@ -303,6 +360,8 @@ export default function PostRoleScreen({ draftId }: Props) {
     if (saving) return
     setSaving('post')
     try {
+      // A pending autosave may be creating the row: post that row, never a second one.
+      if (inflight.current) await inflight.current
       const id = await save('open')
       if (!id) return
       initial.current = JSON.stringify(draft)
@@ -320,6 +379,7 @@ export default function PostRoleScreen({ draftId }: Props) {
   }
 
   const next = () => {
+    if (detailOpen) { setDetailOpen(false); return }
     const p = stepProblem(draft, step)
     if (p) { setProblem(p); return }
     setProblem(null)
@@ -330,7 +390,9 @@ export default function PostRoleScreen({ draftId }: Props) {
   const aiCheck = checkMode && step === 3
   const back = () => {
     setProblem(null)
+    if (detailOpen) { setDetailOpen(false); return }
     if (step > 1 && !aiCheck) { setStep((s) => (s - 1) as Step); return }
+    if (autosave) { void leave(); return }
     if (dirty) setConfirmCancel(true)
     else navigate(rolesHome)
   }
@@ -373,7 +435,8 @@ export default function PostRoleScreen({ draftId }: Props) {
   const steps = stepCopy(t)
   const baseCopy = step === 3 ? { ...steps[3], title: editing ? t('postRole.steps.title3Edit') : steps[3].title, sub: checkStepCopy(draft.type).sub } : steps[step]
   // The AI check screen (Figma CS2) is reached from the start sheet: its way out is Cancel.
-  const copy = aiCheck ? { ...baseCopy, back: null } : baseCopy
+  const phoneCopy = phone && step === 1 ? { ...baseCopy, title: detailOpen ? t('postRole.phone.detailTitle') : t('postRole.phone.title1'), back: detailOpen ? baseCopy.part : null } : baseCopy
+  const copy = aiCheck ? { ...phoneCopy, back: null } : phoneCopy
   const fromClub = (() => { const c = locationFromClub(defaults); return c.city === draft.city && c.country === draft.country && Boolean(c.city) })()
   const flag = countries.find((c) => c.name === draft.country)?.flag_emoji ?? null
   // Live cover preview (Figma O4): the club's colours from its crest, the team chip, the role.
@@ -410,6 +473,230 @@ export default function PostRoleScreen({ draftId }: Props) {
     />
   ) : null
 
+  // The cover photo with its live preview (Figma O4): step 1 on desktop, "Add more detail" on the phone.
+  const coverSection = (
+    <section className="px-5 pt-5" data-testid="post-role-cover-preview">
+      <div className="flex items-center justify-between">
+        <span className="text-micro font-semibold uppercase tracking-[0.02em] text-ink-3">{t('postRole.cover.label')}</span>
+        <span className="text-secondary text-ink-3">{t('postRole.preview.live')}</span>
+      </div>
+      <RoleCover coverUrl={draft.coverUrl} crestUrl={cover.crestUrl} palette={cover.palette} scrim="card" className="mt-2 h-[196px] rounded-[20px]">
+        {previewPill && previewFamily && <span className="absolute left-3 top-3"><GlassChip dotClass={CATEGORY_DOT_ON_PHOTO_CLASSES[previewFamily]}>{previewPill.label}</GlassChip></span>}
+        {/* Add photo / Change (Figma 158:426 / 158:506): a glass pill on the preview. */}
+        <button
+          type="button"
+          onClick={() => coverInput.current?.click()}
+          disabled={coverBusy}
+          className="absolute right-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 px-3.5 text-secondary font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px] disabled:opacity-60"
+          style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}
+          data-testid="post-role-cover-add"
+        >
+          <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          {coverBusy ? t('postRole.cover.uploading') : draft.coverUrl ? t('postRole.cover.change') : t('postRole.cover.add')}
+        </button>
+        <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => void uploadCover(e.target.files?.[0])} data-testid="post-role-cover-input" />
+        <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-center gap-2.5">
+          <CrestTile src={cover.crestUrl} name={previewClub} size={36} radius={10} />
+          <span className="min-w-0">
+            <span className="block truncate text-[16px] font-semibold leading-[21px] text-white">{previewTitle}</span>
+            <span className="block truncate text-caption text-white/80">{[previewClub, draft.country.trim() || null].filter(Boolean).join(', ')}</span>
+          </span>
+        </div>
+      </RoleCover>
+      {draft.coverUrl ? (
+        <>
+          <p className="mt-2 text-secondary text-ink-2">{t('postRole.cover.hasPhoto')}</p>
+          <button type="button" onClick={removeCover} className="mt-1 h-9 text-secondary font-semibold text-status-danger" data-testid="post-role-cover-remove">{t('postRole.cover.remove')}</button>
+        </>
+      ) : (
+        <p className="mt-2 text-secondary text-ink-2">{isCoachPublisher ? t('postRole.cover.noPhotoCoach') : t('postRole.cover.noPhotoClub')}</p>
+      )}
+    </section>
+  )
+
+  // ── Phone views (exports 28 to 31) ─────────────────────────────────────
+  // Plain team names on the chips (Men, Women, Mixed), as export 28 draws them.
+  const teamOptions = teamsFor(draft.type)
+  const onBehalfSection = isCoachPublisher ? (
+    <Section label={t('postRole.form.onBehalf')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={t('postRole.form.onBehalfHint')}>
+      <input
+        value={draft.organizationName}
+        onChange={(e) => set('organizationName', e.target.value.slice(0, 120))}
+        placeholder={t('postRole.form.onBehalfPlaceholder')}
+        aria-label={t('postRole.form.onBehalf')}
+        autoCapitalize="words"
+        className="h-12 w-full rounded-[12px] bg-surface-grouped px-4 text-[17px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
+        data-testid="post-role-organization"
+      />
+    </Section>
+  ) : null
+  const phoneStep1 = (
+    <div data-testid="post-role-phone-step1">
+      <div className="px-5 pt-4">
+        <Segments label={t('postRole.form.type')} value={draft.type} options={[{ value: 'player', label: t('postRole.form.typePlayer') }, { value: 'coach', label: t('postRole.form.typeCoach') }]} onChange={(v) => { touched.current = true; setProblem(null); setDraft((d) => switchRoleType(d, v)) }} />
+      </div>
+      <Section label={isPlayer ? t('postRole.form.position') : t('postRole.form.role')}>
+        <Chips
+          large
+          label={isPlayer ? t('postRole.form.position') : t('postRole.form.role')}
+          values={draft.position ? [draft.position] : []}
+          options={isPlayer ? PLAYER_POSITIONS : COACH_POSITIONS}
+          onToggle={(v) => { touched.current = true; setProblem(null); setDraft((d) => ({ ...d, position: v as PostRoleDraft['position'], skills: v === 'goalkeeper' ? d.skills : d.skills.filter((x) => x !== 'sweeper_keeper') })) }}
+        />
+      </Section>
+      {/* Selectable chips are soft violet (selected-chip rule); the category colour returns on the read-only tag in step 3. */}
+      <Section label={t('postRole.form.team')} hint={isPlayer ? t('postRole.form.teamHint') : coachTeamHint()}>
+        <Chips large label={t('postRole.form.team')} values={draft.gender ? [draft.gender] : []} options={teamOptions} onToggle={(v) => set('gender', v as PostRoleDraft['gender'])} />
+      </Section>
+      {onBehalfSection}
+      <div className="px-5 pt-5">
+        <button type="button" onClick={() => setDetailOpen(true)} className="flex min-h-[64px] w-full items-center gap-3 rounded-[16px] bg-surface-grouped px-4 py-3 text-left active:bg-surface-muted-pressed" data-testid="post-role-more-detail">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[17px] font-semibold leading-[22px] text-ink-1">{t('postRole.phone.moreDetail')}</span>
+            <span className="block text-secondary text-ink-2">{isPlayer ? t('postRole.phone.moreDetailPlayer') : t('postRole.phone.moreDetailCoach')}</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-ink-3" strokeWidth={2} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  )
+  const phoneDetail = (
+    <div data-testid="post-role-phone-detail">
+      <Section label={t('postRole.form.title')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={t('postRole.form.titleHint', { max: TITLE_MAX })}>
+        <input
+          value={draft.title}
+          onChange={(e) => set('title', e.target.value.slice(0, TITLE_MAX))}
+          placeholder={isPlayer ? t('postRole.form.titlePlaceholderPlayer') : t('postRole.form.titlePlaceholderCoach')}
+          aria-label={t('postRole.form.title')}
+          maxLength={TITLE_MAX}
+          className="h-12 w-full rounded-[12px] bg-surface-grouped px-4 text-[17px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
+        />
+      </Section>
+      <Section label={t('postRole.form.level')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={levelHint(draft.type)}>
+        <Segments label={t('postRole.form.level')} value={draft.level} options={LEVELS} onChange={(v) => set('level', draft.level === v ? null : v)} />
+      </Section>
+      {isPlayer && (
+        <Section label={t('postRole.form.skills')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={t('postRole.form.skillsHint')}>
+          <Chips large label={t('postRole.form.skills')} values={draft.skills} options={skillsFor(draft.position)} onToggle={(v) => toggleIn('skills', v)} />
+        </Section>
+      )}
+      {coverSection}
+    </div>
+  )
+  const whereLine = [draft.city, draft.country].filter(Boolean).join(', ')
+  const phoneStep2 = (
+    <div data-testid="post-role-phone-step2">
+      <div className="px-5 pt-4">
+        <button type="button" onClick={() => { setWhereText(whereLine); setWhereOpen(true) }} className="flex min-h-[64px] w-full items-center gap-3 rounded-[16px] border border-line px-4 py-3 text-left" data-testid="post-role-where">
+          <span className="min-w-0 flex-1">
+            <span className="block text-caption text-ink-2">{t('postRole.form.where')}</span>
+            <span className={cn('block truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-4')}>{whereLine || t('postRole.form.addCity')}</span>
+          </span>
+          <span className="shrink-0 text-secondary font-semibold text-brand-primary">{t('postRole.phone.change')}</span>
+        </button>
+        {fromClub && <p className="mt-2 text-[13px] leading-[17px] text-ink-3">{t('postRole.form.fromClub')}</p>}
+      </div>
+      <Section label={t('postRole.form.when')}>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="relative block min-h-[60px] rounded-[16px] border border-line px-4 py-2.5">
+            <span className="block text-caption text-ink-2">{t('postRole.phone.starts')}</span>
+            {/* "Immediately" is a real value (step 3 says it), so it reads in ink; only "Choose" is a placeholder. */}
+            <span className="block truncate text-[17px] text-ink-1" data-testid="post-role-starts">{startLabel(draft.startDate) ?? t('postRole.form.immediately')}</span>
+            <input type="date" aria-label={t('postRole.form.startDate')} value={draft.startDate ?? ''} onChange={(e) => set('startDate', e.target.value || null)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+          </label>
+          <label className="relative block min-h-[60px] rounded-[16px] border border-line px-4 py-2.5">
+            <span className="block text-caption text-ink-2">{t('postRole.form.length')}</span>
+            <span className={cn('block truncate text-[17px]', draft.duration ? 'text-ink-1' : 'text-ink-4')}>{draft.duration ? durationLabel(draft.duration) : t('postRole.form.choose')}</span>
+            <select aria-label={t('postRole.form.length')} value={draft.duration ?? ''} onChange={(e) => set('duration', e.target.value || null)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+              <option value="">{t('postRole.form.notSet')}</option>
+              {(draft.duration && !DURATION_OPTIONS.includes(draft.duration) ? [draft.duration, ...DURATION_OPTIONS] : DURATION_OPTIONS).map((o) => <option key={o} value={o}>{durationLabel(o)}</option>)}
+            </select>
+          </label>
+        </div>
+      </Section>
+      <Section label={t('postRole.form.pay')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
+        <Segments label={t('postRole.form.pay')} value={draft.pay} options={PAY_OPTIONS} onChange={(v) => set('pay', draft.pay === v ? null : v)} />
+      </Section>
+      <Section label={t('postRole.phone.included')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
+        <Chips large label={t('postRole.phone.included')} values={draft.benefits} options={PACKAGE_KEYS.map((k) => ({ value: k, label: BENEFIT_TILES[k].label }))} onToggle={(v) => toggleIn('benefits', v)} />
+      </Section>
+      <section className="px-5 pt-5">
+        <div className="flex min-h-11 items-center gap-3">
+          <p className="min-w-0 flex-1 text-body font-semibold text-ink-1">{t('postRole.form.euPassport')}</p>
+          <SettingsSwitch label={t('postRole.form.euPassport')} checked={draft.euPassport} onChange={() => set('euPassport', !draft.euPassport)} />
+        </div>
+      </section>
+    </div>
+  )
+  // "What is a must?": only criteria that have a value, position on by default (exports 30).
+  const mustChips: { key: string; label: string; on: boolean; toggle: () => void }[] = isPlayer ? [
+    draft.position ? { key: 'position', label: positionLabel(draft.position) ?? t('postRole.form.position'), on: draft.positionRequired, toggle: () => set('positionRequired', !draft.positionRequired) } : null,
+    draft.skills.length > 0 ? { key: 'skills', label: t('postRole.phone.chipSkills'), on: draft.skillsRequired, toggle: () => set('skillsRequired', !draft.skillsRequired) } : null,
+    draft.level ? { key: 'level', label: t('postRole.phone.chipLevel'), on: draft.levelRequired, toggle: () => set('levelRequired', !draft.levelRequired) } : null,
+    draft.pay ? { key: 'pay', label: t('postRole.phone.chipPay'), on: draft.payRequired, toggle: () => set('payRequired', !draft.payRequired) } : null,
+    draft.city ? { key: 'location', label: t('postRole.phone.chipLocation'), on: draft.locationRequired, toggle: () => set('locationRequired', !draft.locationRequired) } : null,
+    draft.startDate ? { key: 'start', label: t('postRole.phone.chipStart'), on: draft.availabilityRequired, toggle: () => set('availabilityRequired', !draft.availabilityRequired) } : null,
+  ].filter((c): c is { key: string; label: string; on: boolean; toggle: () => void } => c !== null) : []
+  const mustMissing = isPlayer ? [
+    draft.pay ? null : t('postRole.phone.mustPay'),
+    draft.level ? null : t('postRole.phone.mustLevel'),
+    draft.skills.length > 0 ? null : t('postRole.phone.mustSkills'),
+  ].filter((x): x is string => x !== null) : []
+  const listOr = (items: string[]) => new Intl.ListFormat(currentLanguage(), { style: 'long', type: 'disjunction' }).format(items)
+  const whenLine = (() => {
+    const starts = draft.startDate ? t('postRole.phone.startsOn', { date: startLabel(draft.startDate) }) : t('postRole.phone.startsNow')
+    return draft.duration ? `${starts}, ${durationLabel(draft.duration).toLocaleLowerCase(currentLanguage())}` : starts
+  })()
+  const summaryLines = [
+    [whereLine, whenLine].filter(Boolean).map((x) => `${x}.`).join(' '),
+    draft.benefits.length > 0 ? draft.benefits.map((k) => BENEFIT_TILES[k as keyof typeof BENEFIT_TILES]?.label ?? k).join(', ') : null,
+  ].filter((x): x is string => Boolean(x))
+  const phoneStep3 = (
+    <div data-testid="post-role-phone-step3">
+      <div className="px-5 pt-4">
+        <div className="rounded-[16px] border border-line px-4 py-3" data-testid="post-role-summary">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[17px] font-semibold leading-[22px] text-ink-1">{previewTitle}</h2>
+            {previewPill && <span className={cn('inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold', previewPill.className)}>{previewPill.label}</span>}
+          </div>
+          {summaryLines.map((line, i) => <p key={i} className="mt-1 text-secondary text-ink-2">{line}</p>)}
+        </div>
+      </div>
+      {isPlayer && mustChips.length > 0 && (
+        <section className="px-5 pt-5" data-testid="post-role-must">
+          <h2 className="mb-2 text-body font-semibold text-ink-1">{t('postRole.phone.mustTitle')}</h2>
+          <div role="group" aria-label={t('postRole.phone.mustTitle')} className="flex flex-wrap gap-2">
+            {mustChips.map((c) => (
+              <button key={c.key} type="button" aria-pressed={c.on} onClick={c.toggle} className={cn('flex h-11 items-center gap-1.5 rounded-full px-3.5 text-[15px]', chipTone(c.on), c.on && 'font-medium')} data-testid={`must-${c.key}`}>
+                {c.on && <Check className="h-4 w-4" strokeWidth={2.2} />}
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[13px] leading-[17px] text-ink-3">
+            {t('postRole.phone.mustNote')}{mustMissing.length > 0 ? ` ${t('postRole.phone.mustAdd', { items: listOr(mustMissing) })}` : ''}
+          </p>
+        </section>
+      )}
+      <Section label={t('postRole.form.about')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
+        <div className="rounded-[16px] border border-line px-4 py-3">
+          <textarea
+            value={draft.description}
+            onChange={(e) => set('description', e.target.value.slice(0, DESCRIPTION_MAX))}
+            placeholder={t('postRole.phone.aboutPlaceholder')}
+            aria-label={t('postRole.form.about')}
+            rows={Math.min(12, Math.max(2, draft.description.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 36)), 0)))}
+            className="w-full resize-none bg-transparent text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none"
+          />
+          <button type="button" onClick={() => void draftWithAI()} disabled={drafting} className="-mb-1 flex min-h-11 items-center gap-1.5 text-secondary font-semibold text-brand-primary disabled:opacity-50" data-testid="post-role-draft-ai">
+            {drafting ? t('postRole.ai.drafting') : draft.description.trim() ? t('postRole.ai.redraft') : t('postRole.ai.draft')}
+          </button>
+        </div>
+      </Section>
+    </div>
+  )
+
+
   return (
     <div className="flex h-app-screen flex-col bg-white pt-[env(safe-area-inset-top)] lg:h-auto lg:min-h-screen lg:bg-surface-subtle lg:pt-0" data-testid="post-role-screen">
       {isDesktop && <Header />}
@@ -429,7 +716,17 @@ export default function PostRoleScreen({ draftId }: Props) {
             // One line between the side buttons: "Nueva oportunidad" wrapped at 320 px; a step smaller below 360 px.
             <span className="pointer-events-none absolute inset-x-[5.5rem] truncate whitespace-nowrap text-center text-body font-semibold text-ink-1 max-[359px]:text-[15px]">{editing ? t('postRole.editTitle') : t('postRole.newTitle')}</span>
           )}
-          {editing ? <span aria-hidden="true" /> : (
+          {editing ? <span aria-hidden="true" /> : phone ? (
+            saveState === 'failed' ? (
+              <button type="button" onClick={() => { failedSnapshot.current = null; void autoSave() }} aria-label={t('postRole.phone.autosaveRetry')} className="flex h-11 items-center text-secondary text-status-danger" data-testid="post-role-save-state" data-state="failed">
+                {t('postRole.phone.autosaveFailed')}
+              </button>
+            ) : (
+              <span role="status" aria-live="polite" className="flex h-11 items-center text-secondary text-ink-3" data-testid="post-role-save-state" data-state={saveState}>
+                {saveState === 'saving' ? t('postRole.phone.autosaving') : saveState === 'saved' ? t('postRole.phone.autosaved') : null}
+              </span>
+            )
+          ) : (
             <button type="button" onClick={() => void saveDraft()} disabled={!loaded || saving !== null} aria-label={t('postRole.saveDraft')} className="flex h-11 items-center text-body text-hockia-primary disabled:opacity-40">
               {/* The short label: "Guardar borrador" ran into the centred title at 393 px. */}
               {saving === 'draft' ? t('postRole.saving') : t('postRole.saveDraftShort')}
@@ -476,49 +773,17 @@ export default function PostRoleScreen({ draftId }: Props) {
           <div className="px-5 pt-4 lg:pt-5">
             <h1 className="text-title-xl text-ink-1 lg:hidden">{copy.title}</h1>
             {copy.title !== copy.part && <h2 className="hidden font-display text-[24px] font-bold leading-[1.2] text-ink-1 lg:block">{copy.title}</h2>}
-            <p className="mt-1 text-secondary text-ink-2 lg:hidden">{copy.sub}</p>
+            {!phone && <p className="mt-1 text-secondary text-ink-2 lg:hidden">{copy.sub}</p>}
           </div>
         )}
 
-        {step === 1 && (
+        {step === 1 && phone && !detailOpen && phoneStep1}
+        {step === 1 && phone && detailOpen && phoneDetail}
+        {step === 2 && phone && phoneStep2}
+        {step === 3 && phone && !aiCheck && phoneStep3}
+        {step === 1 && !phone && (
           <>
-            <section className="px-5 pt-5" data-testid="post-role-cover-preview">
-              <div className="flex items-center justify-between">
-                <span className="text-micro font-semibold uppercase tracking-[0.02em] text-ink-3">{t('postRole.cover.label')}</span>
-                <span className="text-secondary text-ink-3">{t('postRole.preview.live')}</span>
-              </div>
-              <RoleCover coverUrl={draft.coverUrl} crestUrl={cover.crestUrl} palette={cover.palette} scrim="card" className="mt-2 h-[196px] rounded-[20px]">
-                {previewPill && previewFamily && <span className="absolute left-3 top-3"><GlassChip dotClass={CATEGORY_DOT_ON_PHOTO_CLASSES[previewFamily]}>{previewPill.label}</GlassChip></span>}
-                {/* Add photo / Change (Figma 158:426 / 158:506): a glass pill on the preview. */}
-                <button
-                  type="button"
-                  onClick={() => coverInput.current?.click()}
-                  disabled={coverBusy}
-                  className="absolute right-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 px-3.5 text-secondary font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px] disabled:opacity-60"
-                  style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}
-                  data-testid="post-role-cover-add"
-                >
-                  <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                  {coverBusy ? t('postRole.cover.uploading') : draft.coverUrl ? t('postRole.cover.change') : t('postRole.cover.add')}
-                </button>
-                <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => void uploadCover(e.target.files?.[0])} data-testid="post-role-cover-input" />
-                <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-center gap-2.5">
-                  <CrestTile src={cover.crestUrl} name={previewClub} size={36} radius={10} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[16px] font-semibold leading-[21px] text-white">{previewTitle}</span>
-                    <span className="block truncate text-caption text-white/80">{[previewClub, draft.country.trim() || null].filter(Boolean).join(', ')}</span>
-                  </span>
-                </div>
-              </RoleCover>
-              {draft.coverUrl ? (
-                <>
-                  <p className="mt-2 text-secondary text-ink-2">{t('postRole.cover.hasPhoto')}</p>
-                  <button type="button" onClick={removeCover} className="mt-1 h-9 text-secondary font-semibold text-status-danger" data-testid="post-role-cover-remove">{t('postRole.cover.remove')}</button>
-                </>
-              ) : (
-                <p className="mt-2 text-secondary text-ink-2">{isCoachPublisher ? t('postRole.cover.noPhotoCoach') : t('postRole.cover.noPhotoClub')}</p>
-              )}
-            </section>
+            {coverSection}
             <div className="px-5 pt-5">
               <Segments label={t('postRole.form.type')} value={draft.type} options={[{ value: 'player', label: t('postRole.form.typePlayer') }, { value: 'coach', label: t('postRole.form.typeCoach') }]} onChange={(v) => { touched.current = true; setProblem(null); setDraft((d) => switchRoleType(d, v)) }} />
             </div>
@@ -574,7 +839,7 @@ export default function PostRoleScreen({ draftId }: Props) {
           </>
         )}
 
-        {step === 2 && (
+        {step === 2 && !phone && (
           <>
             <Section
               label={t('postRole.form.when')}
@@ -647,7 +912,7 @@ export default function PostRoleScreen({ draftId }: Props) {
           </>
         )}
 
-        {step === 3 && profile && (
+        {step === 3 && profile && (!phone || aiCheck) && (
           <>
             <div className="px-5 pt-5 lg:hidden" aria-label={t('postRole.preview.label')} data-testid="post-role-preview">
               <div className="pointer-events-none">
@@ -736,7 +1001,7 @@ export default function PostRoleScreen({ draftId }: Props) {
         <button type="button" onClick={next} disabled={!loaded || saving !== null} className="flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white active:opacity-90 disabled:opacity-60 lg:h-[52px] lg:w-auto lg:px-6 lg:shadow-glow-brand">
           {step === 3
             ? (editing ? (saving === 'post' ? t('postRole.saving') : t('postRole.saveChanges')) : (saving === 'post' ? t('postRole.posting') : t('postRole.post')))
-            : t('postRole.continue')}
+            : detailOpen ? t('postRole.phone.done') : t('postRole.continue')}
         </button>
       </div>
       </div>

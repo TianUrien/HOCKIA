@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronRight, Info, Plus } from 'lucide-react'
+import { ChevronRight, Info, MoreHorizontal, Plus } from 'lucide-react'
 import { categoryFamily, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
 import { GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { useOwnerCrest, type OwnerCrest } from '@/hooks/useOwnerCrest'
@@ -25,6 +25,10 @@ import { RoleOutcomePrompt } from './RoleOutcomePrompt'
 import { StillOpenPrompt } from './StillOpenPrompt'
 import { ReportProblemLink } from '@/components/ReportProblemLink'
 import { startCreate } from '@/components/create/createStartStore'
+import { BottomSheet } from '@/components/ui/BottomSheet'
+import { supabase } from '@/lib/supabase'
+import { logger } from '@/lib/logger'
+import { useToastStore } from '@/lib/toast'
 
 
 /**
@@ -51,17 +55,50 @@ function closedLabel(r: ClubRole): { label: string; tone: 'positive' | 'grey' } 
   return { label: tClub('clubRoles.outcome.closed'), tone: 'grey' }
 }
 
-/** Draft card (Figma O5 162:542): dashed outline, Draft pill, the title, Continue. */
-function DraftCard({ role, onContinue }: { role: ClubRole; onContinue: () => void }) {
+/** Draft card (Figma O5 162:542): dashed outline, Draft pill, the title, Continue,
+ *  and "…" to delete it (export 32: confirm, Destructive "Delete draft", "Keep it"). */
+function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue: () => void; onChanged: () => void }) {
   const t = useClubT()
+  const addToast = useToastStore((s) => s.addToast)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const title = roleTitle(role)
+  const remove = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      // Drafts only: a posted opportunity is closed, never deleted from here.
+      const { error } = await supabase.from('opportunities').delete().eq('id', role.id).eq('club_id', role.club_id).eq('status', 'draft')
+      if (error) throw error
+      setConfirming(false)
+      addToast(t('clubRoles.deleted'), 'success')
+      onChanged()
+    } catch (err) {
+      logger.error('[ClubOpportunities] delete draft failed', err)
+      addToast(t('clubRoles.deleteFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <article className="flex w-full flex-col gap-1.5 self-start rounded-[24px] border border-dashed border-line px-4 py-3.5" data-testid="club-draft-card">
       <div className="flex items-center gap-2">
         <span className="shrink-0 rounded-full bg-surface-muted px-2 py-[3px] text-caption font-semibold text-ink-2">{t('clubRoles.draft')}</span>
-        <h3 className="min-w-0 flex-1 truncate text-[16px] font-semibold leading-[21px] text-ink-1">{roleTitle(role)}</h3>
+        <h3 className="min-w-0 flex-1 truncate text-[16px] font-semibold leading-[21px] text-ink-1">{title}</h3>
         <button type="button" onClick={onContinue} className="-my-3 flex min-h-[44px] shrink-0 items-center pl-2 text-[16px] font-semibold leading-[21px] text-brand-primary">{t('clubRoles.continue')}</button>
+        <button type="button" onClick={() => setConfirming(true)} aria-label={t('clubRoles.draftMore', { title })} aria-haspopup="dialog" className="-my-3 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2" data-testid="club-draft-more">
+          <MoreHorizontal className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+        </button>
       </div>
       <p className="text-secondary text-ink-2">{t('clubRoles.draftHint')}</p>
+      <BottomSheet open={confirming} onClose={() => { if (!busy) setConfirming(false) }} ariaLabel={t('clubRoles.deleteTitle')} initialFocus="panel">
+        <div className="flex flex-col gap-3 px-5 pb-[max(env(safe-area-inset-bottom),1rem)] pt-1" data-testid="delete-draft-sheet">
+          <h2 className="text-[20px] font-bold leading-[25px] text-ink-1">{t('clubRoles.deleteTitle')}</h2>
+          <p className="text-row text-ink-2">{t('clubRoles.deleteBody', { title })}</p>
+          <button type="button" onClick={() => void remove()} disabled={busy} className="flex h-[52px] items-center justify-center rounded-full bg-status-danger text-body font-semibold text-white disabled:opacity-60" data-testid="delete-draft-confirm">{t('clubRoles.deleteConfirm')}</button>
+          <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="flex h-[52px] items-center justify-center rounded-full border border-line bg-white text-body font-semibold text-ink-1" data-testid="delete-draft-keep">{t('clubRoles.deleteKeep')}</button>
+        </div>
+      </BottomSheet>
     </article>
   )
 }
@@ -332,7 +369,7 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
           : <div className="flex flex-col gap-3.5" data-testid="club-roles-loading"><ClubRoleCardSkeleton /><ClubRoleCardSkeleton /></div>)}
         {(() => {
           const cards = roles.map((r) => (r.status === 'draft'
-            ? <DraftCard key={r.id} role={r} onContinue={() => editRole(r)} />
+            ? <DraftCard key={r.id} role={r} onContinue={() => editRole(r)} onChanged={data.refresh} />
             : <RoleCard key={r.id} role={r} expiryDays={data.expiryDays} cover={cover} onReview={() => navigate(applicantsPath(r.id), { state: { from } })} onChanged={data.refresh} onEdit={onEditRole ? () => onEditRole(r) : undefined} onPostAgain={onPostAgainRole ? () => onPostAgainRole(r) : undefined} />
           ))
           return desktop
