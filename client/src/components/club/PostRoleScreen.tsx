@@ -600,7 +600,8 @@ export default function PostRoleScreen({ draftId }: Props) {
         <div className="grid grid-cols-2 gap-3">
           <label className="relative block min-h-[60px] rounded-[16px] border border-line px-4 py-2.5">
             <span className="block text-caption text-ink-2">{t('postRole.phone.starts')}</span>
-            <span className={cn('block truncate text-[17px]', draft.startDate ? 'text-ink-1' : 'text-ink-4')}>{startLabel(draft.startDate) ?? t('postRole.form.immediately')}</span>
+            {/* "Immediately" is a real value (step 3 says it), so it reads in ink; only "Choose" is a placeholder. */}
+            <span className="block truncate text-[17px] text-ink-1" data-testid="post-role-starts">{startLabel(draft.startDate) ?? t('postRole.form.immediately')}</span>
             <input type="date" aria-label={t('postRole.form.startDate')} value={draft.startDate ?? ''} onChange={(e) => set('startDate', e.target.value || null)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
           </label>
           <label className="relative block min-h-[60px] rounded-[16px] border border-line px-4 py-2.5">

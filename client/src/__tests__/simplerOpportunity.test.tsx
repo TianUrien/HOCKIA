@@ -111,6 +111,8 @@ describe('Simpler opportunity on the phone (Create with Hockia AI, slice 2)', ()
     expect(screen.getByRole('heading', { level: 1, name: 'What do you offer?' })).toBeTruthy()
     expect(screen.getByTestId('post-role-where')).toBeTruthy()
     expect(screen.getByText('What is included')).toBeTruthy()
+    // Immediately is a set value: ink, not placeholder grey.
+    expect(screen.getByTestId('post-role-starts').className).toContain('text-ink-1')
     fireEvent.click(screen.getByRole('button', { name: 'Housing' }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Check and post' })).toBeTruthy()
