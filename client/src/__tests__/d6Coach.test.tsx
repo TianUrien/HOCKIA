@@ -104,6 +104,7 @@ import {
   isRecruitingCoach, recruitingForLine, startOfYearIso,
 } from '@/lib/coachRoles'
 import { pipelineOf } from '@/lib/clubRecruiting'
+import { useCreateStart } from '@/components/create/createStartStore'
 
 const NOW = new Date('2026-10-04T12:00:00Z')
 
@@ -364,7 +365,9 @@ describe('Opportunities · My opportunities (coach who recruits)', () => {
     expect(screen.getByText('Review 1 applicant')).toBeInTheDocument()
     // Coaches post in the three-step flow, as clubs do (no more create modal here).
     fireEvent.click(screen.getByRole('button', { name: 'Post an opportunity' }))
-    expect(navigateSpy).toHaveBeenCalledWith('/dashboard/opportunities/new')
+    // The one start sheet opens over the page (Create with Hockia AI, slice 1).
+    expect(useCreateStart.getState().kind).toBe('opportunity')
+    useCreateStart.getState().close()
   })
 
   it('a candidate coach cannot reach My opportunities by URL', async () => {

@@ -28,7 +28,7 @@ describe('Club speed CS3 · Post again', () => {
   })
   it('is offered on the closed role sheet, the start sheet and desktop (desktop and coaches open the Post flow with postAgainId)', () => {
     expect(read('../components/club/RoleActions.tsx')).toContain('data-testid="role-actions-post-again"')
-    expect(read('../components/club/PostRoleStartSheet.tsx')).toContain("go({ postAgainId: r.id }, 'post_again')")
+    expect(read('../components/create/CreateStartSheet.tsx')).toContain("goOpportunity({ postAgainId: again.id }, 'post_again')")
     expect(read('../pages/OpportunitiesPage.tsx')).toContain("navigate('/dashboard/opportunities/new', { state: { postAgainId: role.id } })")
   })
 })

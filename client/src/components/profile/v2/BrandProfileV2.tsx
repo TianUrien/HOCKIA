@@ -45,6 +45,7 @@ import RolePlaceholder from '@/components/RolePlaceholder'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { formatNumber, isEnglish } from '@/i18n/format'
 import { countryLabel } from '@/i18n/countryNames'
+import { startCreate } from '@/components/create/createStartStore'
 
 /**
  * Profile v2 — brand, phone (Figma PR9 public 111:446 · PR13 own 116:654 ·
@@ -413,7 +414,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
           <div className="mt-6 grid grid-cols-[minmax(0,1fr)_360px] items-start gap-6 min-[1440px]:grid-cols-[minmax(0,1fr)_416px]">
             <div className="flex min-w-0 flex-col gap-6">
               {!myOffers.isLoading && (
-                <OffersCard desktop offers={myOffers.offers} totals={offerTotals} onCreate={() => navigate('/dashboard/offers/new')} onOpen={() => navigate('/dashboard/offers')} onResults={() => navigate('/dashboard/results')} />
+                <OffersCard desktop offers={myOffers.offers} totals={offerTotals} onCreate={() => startCreate('campaign', navigate)} onOpen={() => navigate('/dashboard/offers')} onResults={() => navigate('/dashboard/results')} />
               )}
               {showInvites && invitesCard}
               <GoalCard />
@@ -548,7 +549,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
             <OffersCard
               offers={myOffers.offers}
               totals={offerTotals}
-              onCreate={() => navigate('/dashboard/offers/new')}
+              onCreate={() => startCreate('campaign', navigate)}
               onOpen={() => navigate('/dashboard/offers')}
               onResults={() => navigate('/dashboard/results')}
             />

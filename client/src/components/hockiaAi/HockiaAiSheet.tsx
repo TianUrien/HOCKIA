@@ -43,6 +43,7 @@ import { registerBackOverlay } from '@/lib/nativeBack'
 import { useBottomPrompt } from '@/lib/bottomPrompt'
 import { HOCKIA_AI_SHEET_OVERLAY } from '@/lib/overlaySequence'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { goOrStartCreate, startCreate } from '@/components/create/createStartStore'
 
 const FeedbackModal = lazyWithRetry(() => import('@/components/FeedbackModal'))
 
@@ -328,6 +329,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     else if (o.action.type === 'builder') startBuilder()
     else if (o.action.type === 'campaigns') { void hapticSelection(); setDeskFocus(null); setMode('campaigns') }
     else if (o.action.type === 'campaignDraft') { void hapticSelection(); setMode('campaignDraft') }
+    else if (o.action.type === 'createOpportunity') { close(); startCreate('opportunity', navigate) }
     else { close(); navigate(o.action.to) }
   }
   const optionRows = roleOptions?.map((o) => ({ eyebrow: o.eyebrow, label: o.label, run: () => runOption(o) })) ?? null
@@ -445,7 +447,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
             onFindSimilar={(q, shown) => { setMode('chat'); setTimeout(() => send(q, shown), 0) }}
           />
         ) : campaigning ? (
-          <CampaignDesk focusId={deskFocus} onGo={(to) => { close(); navigate(to) }} />
+          <CampaignDesk focusId={deskFocus} onGo={(to) => { close(); goOrStartCreate(to, navigate) }} />
         ) : composing ? (
           <CampaignComposer onGo={(to) => { close(); navigate(to) }} />
         ) : builder ? <ProfileBuilder onClose={close} /> : (<>

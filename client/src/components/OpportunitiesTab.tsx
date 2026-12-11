@@ -26,6 +26,7 @@ import { positionLabel } from '@/lib/identity'
 import { tOpportunities, useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { isEnglish } from '@/i18n/format'
 import { countryLabel } from '@/i18n/countryNames'
+import { startCreate } from '@/components/create/createStartStore'
 
 type VacancyWithCount = Vacancy & { applicant_count: number | null }
 
@@ -374,7 +375,7 @@ export default function VacanciesTab({ profileId, readOnly = false, triggerCreat
   useEffect(() => {
     if (triggerCreate) {
       onCreateTriggered?.()
-      if (isPublisher) { navigate('/dashboard/opportunities/new'); return }
+      if (isPublisher) { startCreate('opportunity', navigate); return }
       setShowModal(true)
       setEditingVacancy(null)
     }
@@ -472,7 +473,7 @@ export default function VacanciesTab({ profileId, readOnly = false, triggerCreat
   }
 
   const handleCreateNew = async () => {
-    if (isPublisher) { navigate('/dashboard/opportunities/new'); return }
+    if (isPublisher) { startCreate('opportunity', navigate); return }
     setEditingVacancy(null)
     setShowModal(true)
   }

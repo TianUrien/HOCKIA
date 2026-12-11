@@ -657,5 +657,39 @@
     "unavailable": "No pude escribir un borrador con eso en este momento. Puedes intentar de nuevo o escribirla por tu cuenta.",
     "openEditor": "Abrir el editor",
     "tryAgain": "Intentar de nuevo"
+  },
+  "createStart": {
+    "aiTitle": "Cuéntale a Hockia AI",
+    "aiSub": "Dilo con tus palabras. Yo lo completo y tú lo revisas.",
+    "fill": "Complétalo por mí",
+    "tryAgain": "Intentar de nuevo",
+    "failed": "No pude completarlo en este momento.",
+    "limitSub": "Vuelvo mañana",
+    "scratch": "Empezar desde cero",
+    "opportunity": {
+      "title": "Publicar una oportunidad",
+      "placeholder": "Lateral izquierdo para nuestro primer equipo masculino, pago, con alojamiento, desde enero",
+      "aria": "Describe la oportunidad con tus palabras",
+      "drafting": "Redactando tu oportunidad. Tarda unos segundos.",
+      "failedNote": "Tus palabras están a salvo. Si empiezas desde cero, van en “Sobre la oportunidad”.",
+      "limitBody": "Ya usaste los borradores de hoy con Hockia AI. Puedes volver a publicar o empezar desde cero ahora, y mañana puedo redactar de nuevo por ti.",
+      "again": "Volver a publicar",
+      "againRole": "{{title}}, equipo {{team}}",
+      "againSub": "{{role}}, cerrada el {{date}}",
+      "scratchSub": "Los tres pasos, vacíos"
+    },
+    "campaign": {
+      "title": "Nueva campaña",
+      "placeholder": "15% de descuento en palos para jugadores/as en Europa, por dos semanas, código HOCKIA15",
+      "aria": "Describe la campaña con tus palabras",
+      "drafting": "Redactando tu campaña. Tarda unos segundos.",
+      "failedNote": "Tus palabras siguen aquí. Intenta de nuevo o empieza desde cero.",
+      "limitBody": "Ya usaste los borradores de hoy con Hockia AI. Puedes repetir una campaña o empezar desde cero ahora, y mañana puedo redactar de nuevo por ti.",
+      "again": "Repetir",
+      "againSub": "{{title}}, terminó el {{date}}",
+      "untitled": "Tu última campaña",
+      "againFailed": "No se pudo copiar esa campaña. Intenta de nuevo.",
+      "scratchSub": "Completa la campaña tú"
+    }
   }
 }

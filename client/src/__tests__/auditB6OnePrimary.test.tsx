@@ -18,7 +18,6 @@ vi.mock('@/hooks/useScouting', () => ({ useScoutingContext: () => ({ ctx: null, 
 vi.mock('@/hooks/useRecruitingContext', () => ({ useRecruitingViewKind: vi.fn() }))
 vi.mock('@/hooks/useYourReplies', () => ({ useYourReplies: () => null }))
 vi.mock('@/components/club/RoleActions', () => ({ RoleActions: () => null }))
-vi.mock('@/components/club/PostRoleStartSheet', () => ({ PostRoleStartSheet: () => null }))
 
 import { RecruiterRoles } from '@/components/club/ClubOpportunitiesScreen'
 import type { ClubRolesData } from '@/hooks/useClubRoles'

@@ -25,6 +25,7 @@ import {
 } from '@/lib/memberGoals'
 import { useHomeT } from '@/i18n/ns/home'
 import { countryLabel } from '@/i18n/countryNames'
+import { goOrStartCreate } from '@/components/create/createStartStore'
 
 /**
  * "What's your goal?" (Figma page 02, YG: G1–G5; founder 2026-10-25). Since
@@ -108,7 +109,7 @@ function SetCard({ role, parts, rows, onChange }: { role: GoalRole; parts: Retur
               <button
                 key={r.key}
                 type="button"
-                onClick={() => { trackGoal('goal_action', { goal: r.goal, action: r.key, role }); navigate(r.to) }}
+                onClick={() => { trackGoal('goal_action', { goal: r.goal, action: r.key, role }); goOrStartCreate(r.to, navigate) }}
                 className="flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-subtle"
                 data-testid={`home-goal-row-${r.key}`}
               >

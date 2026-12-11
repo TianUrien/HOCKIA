@@ -54,6 +54,7 @@ import Skeleton from '@/components/Skeleton'
 import { MyApplicationsList } from '@/components/opportunities/MyApplicationsList'
 import { RAILS_THRESHOLD, buildQuickFilters, loosenedSets, ownTeam, splitSections, toggleQuickFilter, type QuickFilter } from '@/lib/opportunityList'
 import { PACKAGE_FILTER_LABELS } from '@/lib/opportunityCopy'
+import { startCreate } from '@/components/create/createStartStore'
 
 // Coach v2 · My roles (recruiting coaches, phones): the Club v2 panel in its
 // own chunk, so players and candidate coaches never download it.
@@ -126,7 +127,7 @@ export default function OpportunitiesPage() {
   const [activeApplicationCount, setActiveApplicationCount] = useState(0)
   // Clubs and coaches post, edit and post again in the three-step flow
   // (PostRoleScreen) on every width; the old create modal is gone from here.
-  const postNew = () => navigate('/dashboard/opportunities/new')
+  const postNew = () => startCreate('opportunity', navigate)
   const editRole = useCallback((role: { id: string }) => navigate(`/dashboard/opportunities/${role.id}/edit`), [navigate])
   const postAgain = useCallback((role: { id: string }) => navigate('/dashboard/opportunities/new', { state: { postAgainId: role.id } }), [navigate])
 
@@ -640,7 +641,7 @@ export default function OpportunitiesPage() {
               layout="desktop"
               subtitle={profile?.full_name ? t('list.clubSubtitleNamed', { name: profile.full_name }) : t('list.clubSubtitle')}
               // Rebrand page 27: desktop clubs post and edit in the same three-step flow as phones.
-              onPostRole={() => navigate('/dashboard/opportunities/new')}
+              onPostRole={postNew}
               onEditRole={(role: ClubRole) => navigate(`/dashboard/opportunities/${role.id}/edit`)}
               onPostAgainRole={(role: ClubRole) => navigate('/dashboard/opportunities/new', { state: { postAgainId: role.id } })}
             />

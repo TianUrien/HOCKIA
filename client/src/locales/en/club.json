@@ -490,20 +490,6 @@
     "whoNone": "Prefer not to say",
     "privateNote": "Only you and Hockia see this answer. Nothing is published."
   },
-  "postRoleStart": {
-    "title": "Post an opportunity",
-    "aiTitle": "Start with Hockia AI",
-    "aiSub": "Beta. Say it in your own words",
-    "aiPlaceholder": "Left back for our men’s 1st team, paid, with housing, from January",
-    "aiAria": "Describe the opportunity in your own words",
-    "drafting": "Drafting your opportunity…",
-    "draft": "Draft my opportunity",
-    "aiNote": "Hockia AI fills in the opportunity, the offer and the description. Nothing is posted until you check it.",
-    "postAgain": "Post again",
-    "againRow": "{{title}}, {{team}} team",
-    "scratch": "Start from scratch",
-    "scratchSub": "The three steps, empty"
-  },
   "rolePosted": {
     "close": "Close",
     "pushBody": "A notification for each applicant and before one closes.",
@@ -824,7 +810,7 @@
     "postOpportunity": "Post an opportunity",
     "repliesHeading": "Your replies in the last 30 days",
     "repliesAria": "Applicants answered",
-    "postRole": "Post a role",
+    "postRole": "Post an opportunity",
     "noClosed": "No closed opportunities yet.",
     "findPlayers": "Find players for this opportunity",
     "shortlist": "Shortlist"

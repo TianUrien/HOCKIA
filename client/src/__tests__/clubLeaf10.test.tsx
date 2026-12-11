@@ -305,11 +305,13 @@ describe('ClubOpportunitiesScreen first run (D1.25)', () => {
     expect(posts).toHaveLength(2)
     for (const b of posts) {
       navigateMock.mockClear()
+      useCreateStart.getState().close()
       fireEvent.click(b)
-      expect(screen.getByTestId('post-role-start')).toBeTruthy()
-      fireEvent.click(screen.getByTestId('post-role-scratch'))
-      expect(navigateMock).toHaveBeenCalledWith('/dashboard/opportunities/new')
+      // The one start sheet (mounted once for the app) opens over the screen; nothing navigates yet.
+      expect(useCreateStart.getState().kind).toBe('opportunity')
+      expect(navigateMock).not.toHaveBeenCalled()
     }
+    useCreateStart.getState().close()
     fireEvent.click(screen.getByRole('button', { name: /Find players now/ }))
     expect(navigateMock).toHaveBeenLastCalledWith('/dashboard/find-players?context=none')
   })
@@ -333,6 +335,7 @@ vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.phone }))
 
 import { Route, Routes } from 'react-router-dom'
 import { ClubEditEntry } from '@/pages/ClubRecruitingRoutes'
+import { useCreateStart } from '@/components/create/createStartStore'
 
 const renderEntry = () => render(
   <MemoryRouter initialEntries={['/dashboard/club/edit']}>
