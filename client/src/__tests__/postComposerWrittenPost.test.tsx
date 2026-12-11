@@ -1,0 +1,30 @@
+import { describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+
+vi.mock('@/lib/supabase', () => ({ supabase: { rpc: () => Promise.resolve({ data: true, error: null }), from: vi.fn() } }))
+vi.mock('@/lib/auth', () => ({
+  useAuthStore: Object.assign(
+    () => ({ user: { id: 'u1' }, profile: { id: 'u1', role: 'player', full_name: 'Sam Lee', avatar_url: null } }),
+    { getState: () => ({ user: { id: 'u1' } }) },
+  ),
+}))
+vi.mock('@/hooks/useUserPosts', () => ({ useUserPosts: () => ({ createPost: vi.fn(), createTransferPost: vi.fn(), createSigningPost: vi.fn(), updatePost: vi.fn() }) }))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
+vi.mock('@/components', () => ({ Avatar: () => null, RoleBadge: () => null }))
+vi.mock('@/lib/composerDraft', () => ({ getDraft: () => 'My saved draft', saveDraft: vi.fn(), clearDraft: vi.fn() }))
+
+import { PostComposerModal } from '@/components/home/PostComposerModal'
+
+/** "Write a post with me": the post Hockia AI wrote opens in the composer, filled; without one, the saved draft. */
+describe('PostComposerModal with a written post', () => {
+  it('opens with the written post instead of the saved draft', () => {
+    render(<PostComposerModal isOpen onClose={vi.fn()} onPostCreated={vi.fn()} initialText="We won 3-1 today." />)
+    expect(screen.getByDisplayValue('We won 3-1 today.')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('My saved draft')).toBeNull()
+  })
+
+  it('an empty hand-over ("Write it myself") keeps the saved draft', () => {
+    render(<PostComposerModal isOpen onClose={vi.fn()} onPostCreated={vi.fn()} initialText="" />)
+    expect(screen.getByDisplayValue('My saved draft')).toBeInTheDocument()
+  })
+})

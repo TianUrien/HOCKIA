@@ -38,6 +38,9 @@ interface PostComposerModalProps {
   initialImageFiles?: File[]
   /** "Share on Home?" for a profile video: uploaded as a Home video post on open. */
   initialVideoFile?: File | null
+  /** A post Hockia AI wrote ("Write a post with me"): the composer opens with it
+   *  instead of the saved draft. New posts only; nothing is posted until Post. */
+  initialText?: string | null
 }
 
 interface ClubSearchResult {
@@ -76,6 +79,7 @@ export function PostComposerModal({
   editingPost,
   initialImageFiles,
   initialVideoFile,
+  initialText,
 }: PostComposerModalProps) {
   const t = useHomeT()
   const { user, profile } = useAuthStore()
@@ -225,8 +229,9 @@ export function PostComposerModal({
       // up whatever the user left the modal in last session — e.g.
       // 'transfer' — and load the wrong slot for a flash before the
       // mode-change effect corrects it.
-      const restored = getDraft(user?.id, 'post')
-      setContent(restored)
+      const written = initialText?.trim() ? initialText.trim().slice(0, MAX_CONTENT_LENGTH) : ''
+      const restored = written ? '' : getDraft(user?.id, 'post')
+      setContent(written || restored)
       setDraftRestored(restored.length > 0)
       setMedia([])
     }

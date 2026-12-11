@@ -54,7 +54,8 @@
     "brandWriteOffer": "Escribir una campaña nueva para integrantes",
     "umpireAddMatch": "Agregar mi último partido",
     "umpireMissing": "¿Qué le falta a mi trayectoria?",
-    "umpireCountry": "¿Qué árbitros/as hay en mi país?"
+    "umpireCountry": "¿Qué árbitros/as hay en mi país?",
+    "writePost": "Escribe un post conmigo"
   },
   "eyebrow": {
     "find": "BUSCAR",
@@ -72,7 +73,8 @@
     "role": "Pregúntame lo que quieras sobre esta oportunidad. Ya la tengo abierta.",
     "plan": "Puedo terminar tu perfil contigo. Yo hago el trabajo; tú eliges.",
     "goalOn": "Pregúntame lo que quieras sobre tu hockey. Veo tu perfil y tu objetivo.",
-    "goalOff": "Pregúntame lo que quieras sobre tu hockey. Veo tu perfil."
+    "goalOff": "Pregúntame lo que quieras sobre tu hockey. Veo tu perfil.",
+    "home": "¿Quieres compartir algo de tu hockey? Cuéntame qué pasó y escribo el post contigo. Tú lo publicas."
   },
   "context": {
     "chipLabel": "{{topic}}: {{fact}}",
@@ -691,5 +693,17 @@
       "againFailed": "No se pudo copiar esa campaña. Intenta de nuevo.",
       "scratchSub": "Completa la campaña tú"
     }
+  },
+  "postDraft": {
+    "ask": "¿Qué pasó? Cuéntamelo con tus palabras.",
+    "askNote": "Escribo el post y te lo abro en Inicio. Puedes cambiar lo que quieras antes de publicarlo.",
+    "placeholder": "Ganamos 3-1 el primer partido de la temporada, jugué todo el partido de defensa",
+    "inputLabel": "Qué pasó",
+    "send": "Escribir mi post",
+    "myself": "Lo escribo yo",
+    "writing": "Escribiendo tu post…",
+    "maxReached": "Es lo máximo que puedo leer ({{max}} caracteres).",
+    "limit": "Hoy ya escribiste muchos posts conmigo. Vuelve a intentarlo mañana o escribe este tú.",
+    "unavailable": "Esta vez no pude escribirlo. Vuelve a intentarlo o escríbelo tú."
   }
 }

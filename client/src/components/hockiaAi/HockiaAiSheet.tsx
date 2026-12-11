@@ -4,14 +4,14 @@ import type { ReactNode } from 'react'
 import { BetaPill } from './BetaPill'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { ArrowUp, ArrowUpRight, Check, ChevronRight, Flag, History, Loader2, MessageSquare, MoreHorizontal, SquarePen, UserRoundPen, X } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useDiscoverChat } from '@/hooks/useDiscover'
 import DiscoverChat from '@/components/DiscoverChat'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { useAuthStore } from '@/lib/auth'
 import { greetingName } from '@/lib/profile'
-import { COMPOSER_MAX_LENGTH, HOCKIA_AI_TITLE, aiIntroFor, checkProfileAgainstRole, exampleQueriesFor, eyebrowLabel, isRecruiterProfile, roleOptionsFor, type RoleOption } from '@/lib/hockiaAi'
+import { COMPOSER_MAX_LENGTH, HOCKIA_AI_TITLE, aiIntroFor, checkProfileAgainstRole, exampleQueriesFor, eyebrowLabel, isRecruiterProfile, postDraftOption, roleOptionsFor, type RoleOption } from '@/lib/hockiaAi'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { useRecruitingContext } from '@/hooks/useRecruitingContext'
 import { SPRING, cssSpring, prefersReducedMotion } from '@/lib/spring'
@@ -24,6 +24,8 @@ import { ProfileBuilder } from './ProfileBuilder'
 import { ApplyFlow } from './ApplyFlow'
 import { CampaignDesk } from './CampaignDesk'
 import { CampaignComposer } from './CampaignComposer'
+import { PostDraftComposer } from './PostDraftComposer'
+import { usePostDraftHandoff } from '@/lib/postDraft'
 import { ChatHistory } from './ChatHistory'
 import { NextStepPlan, NextSteps } from './NextSteps'
 import { useNextSteps } from './useNextSteps'
@@ -73,6 +75,9 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   const signedIn = useAuthStore((s) => Boolean(s.user))
   const userId = useAuthStore((s) => s.user?.id ?? null)
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const entry = useHockiaAiSheet((s) => s.entry)
+  const handPost = usePostDraftHandoff((s) => s.hand)
   const t = useHockiaAiT()
   const [input, setInput] = useState('')
   // Brand offer under a finished answer (Figma 08 · Brands P2 H3): only an
@@ -136,10 +141,14 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   // Next steps (founder, 2026-10-18): Hockia AI proposes what helps the profile most.
   const { facts, steps: nextSteps } = useNextSteps(open && canBuild)
   const stepping = mode === 'steps' && canBuild && step !== null
-  const plan = canBuild && !roleContext && nextSteps && nextSteps.length > 0 ? nextSteps : null
+  // "Write a post with me" (founder decision 3, 2026-12-11): every role that posts on Home, offered on Home.
+  const onHome = pathname === '/home' || entry === 'home'
+  // On Home the post row leads (Figma 19): the profile plan waits for the other screens.
+  const plan = canBuild && !roleContext && !onHome && nextSteps && nextSteps.length > 0 ? nextSteps : null
   const campaigning = mode === 'campaigns' && signedIn && profile?.role === 'brand'
   const composing = mode === 'campaignDraft' && signedIn && profile?.role === 'brand'
-  const special = builder || applying || history || stepping || campaigning || composing
+  const posting = mode === 'postDraft' && signedIn && Boolean(profile)
+  const special = builder || applying || history || stepping || campaigning || composing || posting
   // What lit the dot (founder 2026-11-21): shown first, with the one action that deals with it.
   const news = useHockiaAiSuggestion((s) => s.shown)
   const actOnNews = () => {
@@ -298,6 +307,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   ) : null
   const goalChip = contextChip?.kind === 'goal'
   const intro = roleContext ? t('intro.role')
+    : onHome && roleOptions ? t('intro.home')
     : plan ? t('intro.plan')
     : goalChip ? goalIntro(!contextOff)
     : aiIntroFor(profile ? { role: profile.role, coach_recruits_for_team: profile.coach_recruits_for_team } : null)
@@ -330,9 +340,14 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     else if (o.action.type === 'campaigns') { void hapticSelection(); setDeskFocus(null); setMode('campaigns') }
     else if (o.action.type === 'campaignDraft') { void hapticSelection(); setMode('campaignDraft') }
     else if (o.action.type === 'createOpportunity') { close(); startCreate('opportunity', navigate) }
+    else if (o.action.type === 'postDraft') { void hapticSelection(); setMode('postDraft') }
     else { close(); navigate(o.action.to) }
   }
-  const optionRows = roleOptions?.map((o) => ({ eyebrow: o.eyebrow, label: o.label, run: () => runOption(o) })) ?? null
+  // On Home the post row leads and two of the role's rows follow (Figma 19).
+  const shownOptions = roleOptions && onHome ? [postDraftOption(), ...roleOptions.slice(0, 2)] : roleOptions
+  const optionRows = shownOptions?.map((o) => ({ eyebrow: o.eyebrow, label: o.label, run: () => runOption(o) })) ?? null
+  // The post opens in the Home composer; from anywhere else, Home opens first.
+  const toComposer = (text: string) => { handPost(text); close(); if (pathname !== '/home') navigate('/home') }
   // OPEN rows leave the chat for a screen: arrow-up-right instead of the chevron (design 2026-11-06).
   const optionRow = (r: { eyebrow: RoleOption['eyebrow']; label: string; run: () => void }, i: number) => {
     const Trail = r.eyebrow === 'OPEN' ? ArrowUpRight : ChevronRight
@@ -450,6 +465,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
           <CampaignDesk focusId={deskFocus} onGo={(to) => { close(); goOrStartCreate(to, navigate) }} />
         ) : composing ? (
           <CampaignComposer onGo={(to) => { close(); navigate(to) }} />
+        ) : posting ? (
+          <PostDraftComposer onWritten={(post) => toComposer(post)} onWriteMyself={() => toComposer('')} />
         ) : builder ? <ProfileBuilder onClose={close} /> : (<>
         <div ref={mediumScrollRef} onScroll={checkMoreBelow} data-more-below={!large && moreBelow ? '' : undefined} className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', panel ? 'px-6' : 'px-4', !large && moreBelow && '[mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]')}>
           {(!large || (panel && !hasMessages)) && (

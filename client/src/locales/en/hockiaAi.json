@@ -53,7 +53,8 @@
     "brandWriteOffer": "Write a new campaign for members",
     "umpireAddMatch": "Add my latest match",
     "umpireMissing": "What is missing from my record?",
-    "umpireCountry": "Who are the umpires based in my country?"
+    "umpireCountry": "Who are the umpires based in my country?",
+    "writePost": "Write a post with me"
   },
   "eyebrow": {
     "find": "FIND",
@@ -71,7 +72,8 @@
     "role": "Ask me anything about this opportunity. I already have it open.",
     "plan": "I can finish your profile with you. I do the work; you choose.",
     "goalOn": "Ask me anything about your hockey. I can see your profile and your goal.",
-    "goalOff": "Ask me anything about your hockey. I can see your profile."
+    "goalOff": "Ask me anything about your hockey. I can see your profile.",
+    "home": "Want to share something from your hockey? Tell me what happened and I write the post with you. You post it."
   },
   "context": {
     "chipLabel": "{{topic}}: {{fact}}",
@@ -666,5 +668,17 @@
       "againFailed": "That campaign could not be copied. Try again.",
       "scratchSub": "Fill in the campaign yourself"
     }
+  },
+  "postDraft": {
+    "ask": "What happened? Tell me in your own words.",
+    "askNote": "I write the post and open it for you on Home. You can change anything before you post it.",
+    "placeholder": "We won our first game of the season 3-1, I played the full match in defence",
+    "inputLabel": "What happened",
+    "send": "Write my post",
+    "myself": "Write it myself",
+    "writing": "Writing your post…",
+    "maxReached": "That’s the most I can read ({{max}} characters).",
+    "limit": "You’ve written a lot of posts with me today. Try again tomorrow, or write this one yourself.",
+    "unavailable": "I couldn’t write it this time. Try again, or write it yourself."
   }
 }

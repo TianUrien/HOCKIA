@@ -123,7 +123,7 @@ const CANDIDATE_COACH_EXAMPLES = ['examples.coach1', 'examples.coach2', 'example
 type AiViewer = { role?: string | null; coach_recruits_for_team?: boolean | null } | null | undefined
 
 /** What a role option does: ask Hockia AI, open the profile builder, or open the screen where it happens. */
-export type RoleOptionAction = /** The create start sheet: "Tell Hockia AI" drafts from the member's own words (from_text). */ { type: 'createOpportunity' } | { type: 'ask'; query: string; /** The same prompt in the member's language, for their chat bubble. */ shown: string } | { type: 'builder' } | { type: 'go'; to: string } | /** A brand's campaigns as cards in the chat, read from its results (no model, no invented numbers). */ { type: 'campaigns' } | /** A campaign drafted from one sentence, reviewed in the chat and finished in the editor. */ { type: 'campaignDraft' }
+export type RoleOptionAction = /** The create start sheet: "Tell Hockia AI" drafts from the member's own words (from_text). */ { type: 'createOpportunity' } | /** Home: "Write a post with me" (post-draft), the post opens in the composer. */ { type: 'postDraft' } | { type: 'ask'; query: string; /** The same prompt in the member's language, for their chat bubble. */ shown: string } | { type: 'builder' } | { type: 'go'; to: string } | /** A brand's campaigns as cards in the chat, read from its results (no model, no invented numbers). */ { type: 'campaigns' } | /** A campaign drafted from one sentence, reviewed in the chat and finished in the editor. */ { type: 'campaignDraft' }
 export interface RoleOption {
   /** FIND / LEARN / ASK: Hockia AI answers. DO IT FOR ME: the builder. OPEN: a screen, no AI answer. Translate with `eyebrowLabel`. */
   eyebrow: 'FIND' | 'LEARN' | 'ASK' | 'DO IT FOR ME' | 'OPEN'
@@ -195,6 +195,11 @@ export function roleOptionsFor(profile: AiViewer, activeRoleTitle?: string | nul
     default:
       return null
   }
+}
+
+/** Home, first (Create with Hockia AI, founder decision 3, 2026-12-11): the member says what happened, the post opens in the composer. */
+export function postDraftOption(): RoleOption {
+  return { eyebrow: 'DO IT FOR ME', label: tx('options.writePost'), action: { type: 'postDraft' } }
 }
 
 export function isRecruiterProfile(profile: AiViewer): boolean {
