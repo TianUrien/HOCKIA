@@ -23,6 +23,7 @@ import { yourRepliesCopy } from '@/lib/yourReplies'
 import { ClubRoleCardSkeleton } from '@/components/ScreenSkeletons'
 import { tClub, useClubT } from '@/i18n/ns/club'
 import { RoleOutcomePrompt } from './RoleOutcomePrompt'
+import { StillOpenPrompt } from './StillOpenPrompt'
 import { ReportProblemLink } from '@/components/ReportProblemLink'
 
 
@@ -293,6 +294,11 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
             <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" strokeWidth={2} />
           </button>
         </div>
+      )}
+
+      {/* "Is this one still open?" Applications waiting go first (founder 2026-12-11), then this. */}
+      {segment === 'open' && (
+        <StillOpenPrompt recruiterId={owner?.id} open={data.open} onChanged={data.refresh} className={desktop ? 'mb-5 max-w-[560px]' : 'mx-4 mb-3.5'} />
       )}
 
       {/* Roles that closed on their own: did the recruiter fill the place? One per visit, private. */}

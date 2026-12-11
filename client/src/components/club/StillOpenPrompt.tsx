@@ -1,0 +1,94 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useToastStore } from '@/lib/toast'
+import { roleTitle } from '@/lib/opportunityCopy'
+import { cn } from '@/lib/utils'
+import { useClubT } from '@/i18n/ns/club'
+import { confirmStillOpen, fetchStillOpenQuestions, nextStillOpenQuestion, stillOpenBody, type StillOpenQuestion } from '@/lib/opportunityFreshness'
+import { CloseRoleSheet } from './CloseRoleSheet'
+
+/**
+ * "Is this one still open?" (Opportunities redesign, founder rulings of
+ * 2026-12-11; Figma export 44). The publisher is asked when the start date
+ * has passed or 60 days after posting; no answer in 7 days closes the
+ * opportunity. One card at a time, oldest first. Amber because the publisher
+ * must act. The body names the opportunity in full and wraps; the two buttons
+ * stay side by side. "Still open" answers and removes the card; "Close it"
+ * opens the usual close confirmation.
+ */
+export interface StillOpenRole {
+  id: string
+  club_id: string
+  title: string
+  status?: string | null
+  position?: string | null
+  opportunity_type?: string | null
+  start_date?: string | null
+  published_at?: string | null
+  created_at?: string | null
+}
+
+interface Props {
+  recruiterId: string | null | undefined
+  /** The recruiter's open list (drafts included; only open ones are asked about). */
+  open: StillOpenRole[]
+  /** After an answer or a close landed, so the host reloads its list. */
+  onChanged: () => void
+  className?: string
+}
+
+export function StillOpenPrompt({ recruiterId, open, onChanged, className }: Props) {
+  const t = useClubT()
+  const addToast = useToastStore((s) => s.addToast)
+  const [questions, setQuestions] = useState<StillOpenQuestion[]>([])
+  const [busy, setBusy] = useState(false)
+  const [closing, setClosing] = useState(false)
+
+  useEffect(() => {
+    if (!recruiterId) return
+    let cancelled = false
+    void fetchStillOpenQuestions(recruiterId).then((rows) => { if (!cancelled) setQuestions(rows) })
+    return () => { cancelled = true }
+  }, [recruiterId])
+
+  const next = useMemo(() => nextStillOpenQuestion(questions, open), [questions, open])
+  if (!next || !recruiterId) return null
+  const { question, role } = next
+  const title = roleTitle({ position: role.position ?? null, title: role.title, opportunity_type: role.opportunity_type ?? null })
+  const answered = () => setQuestions((rows) => rows.filter((q) => q.opportunityId !== question.opportunityId))
+
+  const stillOpen = async () => {
+    if (busy) return
+    setBusy(true)
+    const ok = await confirmStillOpen(role.id)
+    setBusy(false)
+    if (!ok) { addToast(t('stillOpen.failed'), 'error'); return }
+    answered()
+    addToast(t('stillOpen.confirmed'), 'success')
+    onChanged()
+  }
+
+  return (
+    <>
+      <section className={cn('flex flex-col gap-3 rounded-[20px] bg-status-warning-soft p-4', className)} aria-labelledby="still-open-title" data-testid="still-open-prompt">
+        <div>
+          <h2 id="still-open-title" className="text-[17px] font-semibold leading-[22px] text-ink-1">{t('stillOpen.title')}</h2>
+          <p className="mt-1 break-words text-secondary text-ink-1" data-testid="still-open-body">{stillOpenBody(title, role, question.reason)}</p>
+        </div>
+        <div className="flex gap-2.5">
+          <button type="button" disabled={busy} onClick={() => void stillOpen()} className="flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-ink-1 px-3 text-[16px] font-semibold text-white disabled:opacity-50" data-testid="still-open-confirm">
+            {t('stillOpen.stillOpen')}
+          </button>
+          <button type="button" disabled={busy} onClick={() => setClosing(true)} className="flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-line bg-white px-3 text-[16px] font-semibold text-ink-1 disabled:opacity-50" data-testid="still-open-close">
+            {t('stillOpen.closeIt')}
+          </button>
+        </div>
+      </section>
+      <CloseRoleSheet
+        open={closing}
+        role={role}
+        onCancel={() => setClosing(false)}
+        onClosed={() => { setClosing(false); answered(); onChanged() }}
+      />
+    </>
+  )
+}

@@ -680,6 +680,7 @@ export type Database = {
           club_reminders_enabled: boolean
           digest_enabled: boolean
           expiry_days: number
+          freshness_enabled: boolean
           hygiene_enabled: boolean
           id: boolean
           launch_date: string | null
@@ -693,6 +694,7 @@ export type Database = {
           club_reminders_enabled?: boolean
           digest_enabled?: boolean
           expiry_days?: number
+          freshness_enabled?: boolean
           hygiene_enabled?: boolean
           id?: boolean
           launch_date?: string | null
@@ -706,6 +708,7 @@ export type Database = {
           club_reminders_enabled?: boolean
           digest_enabled?: boolean
           expiry_days?: number
+          freshness_enabled?: boolean
           hygiene_enabled?: boolean
           id?: boolean
           launch_date?: string | null
@@ -3436,6 +3439,7 @@ export type Database = {
           specialists_required: boolean
           start_date: string | null
           status: Database["public"]["Enums"]["opportunity_status"]
+          still_open_confirmed_at: string | null
           title: string
           updated_at: string
           version: number
@@ -3480,6 +3484,7 @@ export type Database = {
           specialists_required?: boolean
           start_date?: string | null
           status?: Database["public"]["Enums"]["opportunity_status"]
+          still_open_confirmed_at?: string | null
           title: string
           updated_at?: string
           version?: number
@@ -3524,6 +3529,7 @@ export type Database = {
           specialists_required?: boolean
           start_date?: string | null
           status?: Database["public"]["Enums"]["opportunity_status"]
+          still_open_confirmed_at?: string | null
           title?: string
           updated_at?: string
           version?: number
@@ -3628,6 +3634,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      opportunity_freshness_prompts: {
+        Row: {
+          asked_at: string
+          opportunity_id: string
+          publisher_id: string
+          reason: string
+          reminded_at: string | null
+        }
+        Insert: {
+          asked_at?: string
+          opportunity_id: string
+          publisher_id: string
+          reason: string
+          reminded_at?: string | null
+        }
+        Update: {
+          asked_at?: string
+          opportunity_id?: string
+          publisher_id?: string
+          reason?: string
+          reminded_at?: string | null
+        }
+        Relationships: []
       }
       opportunity_first_publications: {
         Row: {
@@ -9189,6 +9219,10 @@ export type Database = {
         Returns: number
       }
       close_expired_opportunities: { Args: never; Returns: number }
+      confirm_opportunity_still_open: {
+        Args: { p_opportunity_id: string }
+        Returns: string
+      }
       club_has_applicant: {
         Args: { p_club_id: string; p_player_id: string }
         Returns: boolean
@@ -10764,6 +10798,7 @@ export type Database = {
         Returns: Json
       }
       revoke_club_invite_link: { Args: never; Returns: Json }
+      run_opportunity_freshness: { Args: { p_now?: string }; Returns: Json }
       role_organisation: {
         Args: { p_opportunity_id: string }
         Returns: {
@@ -11110,6 +11145,9 @@ export type Database = {
         | "recruiting_update"
         | "applicants_closing_soon"
         | "applicant_last_call"
+        | "opportunity_still_open_prompt"
+        | "opportunity_still_open_last_call"
+        | "opportunity_closed_unconfirmed"
         | "signing_tagged"
         | "content_removed"
         | "brand_offer_approved"
@@ -11339,6 +11377,9 @@ export const Constants = {
         "recruiting_update",
         "applicants_closing_soon",
         "applicant_last_call",
+        "opportunity_still_open_prompt",
+        "opportunity_still_open_last_call",
+        "opportunity_closed_unconfirmed",
         "signing_tagged",
         "content_removed",
         "brand_offer_approved",

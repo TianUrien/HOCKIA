@@ -1084,6 +1084,16 @@ export default function OpportunitiesPage() {
                         <button type="button" onClick={() => setRoleFilters(EMPTY_ROLE_FILTERS)} className="mx-auto flex min-h-[44px] items-center px-3 text-row font-semibold text-hockia-primary" data-testid="opportunities-see-all">{t('list.seeAllCount', { count: phoneBase.length })}</button>
                       </div>
                     )}
+                    {/* A coach with the alert on has no "Alert on" card while coaching opportunities are listed:
+                        a quiet row says so and lets them turn it off (founder 2026-12-11). */}
+                    {candidateCoach && settings.read('notify_opportunities', true) && (
+                      <div className="mx-5 mt-5 flex items-center gap-3 border-t border-line pt-3" data-testid="coach-alert-row">
+                        <p className="min-w-0 flex-1 text-secondary text-ink-2">{t('coachEmpty.listRow')}</p>
+                        <button type="button" disabled={settings.busy === 'notify_opportunities'} onClick={() => void settings.toggle('notify_opportunities', true)} className="flex min-h-[44px] shrink-0 items-center px-1 text-row font-semibold text-hockia-primary disabled:opacity-50" data-testid="coach-alert-row-off">
+                          {t('coachEmpty.turnOff')}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )
               })()}

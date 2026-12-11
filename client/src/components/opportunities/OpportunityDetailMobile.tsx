@@ -48,6 +48,7 @@ import { useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { askWhenApplying, asksHeading, messageLabel, offersHeading, onBehalfNote, reviewsLine, roleIdentity, wordsHeading, type RoleIdentity } from '@/lib/opportunityIdentity'
 import { daysUntil, isRelevantForViewer, postedAgo, roleStatus } from '@/lib/opportunityRails'
+import { confirmedOpenLine } from '@/lib/opportunityFreshness'
 import { SimilarOpportunities } from '@/components/opportunities/SimilarOpportunities'
 import { CrestTile, GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { countryLabel } from '@/i18n/countryNames'
@@ -134,6 +135,7 @@ export function OpportunityDetailMobile({
   const viewerGate = roleViewerGate({ viewerRole: profile?.role, roleType: vacancy.opportunity_type, isPublisher, signedIn: Boolean(profile) })
   const showApplyCopy = viewerGate.applyCopy || hasApplied
   const closed = closedView !== 'open'
+  const confirmedOpen = confirmedOpenLine(vacancy.still_open_confirmed_at)
   const roleStat = closed ? null : roleStatus(vacancy)
   const deadlineDays = daysUntil(vacancy.application_deadline)
   const [wordsOpen, setWordsOpen] = useState(false)
@@ -302,6 +304,11 @@ export function OpportunityDetailMobile({
       {/* How long it has been up (founder 2026-12-11): one quiet line, open opportunities only. */}
       {!closed && vacancy.created_at && (
         <p className="px-4 pt-3 text-secondary text-ink-2" data-testid="role-posted">{t('list.posted', { when: postedAgo(vacancy.created_at) })}</p>
+      )}
+
+      {/* Only after the publisher has said so (opportunity freshness, founder 2026-12-11). */}
+      {!closed && confirmedOpen && (
+        <p className="px-4 pt-1 text-secondary text-ink-2" data-testid="role-confirmed-open">{confirmedOpen}</p>
       )}
 
       {closedView === 'applicant' && status && (

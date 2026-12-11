@@ -894,6 +894,17 @@
     "signInConnectionsNoName": "Inicia sesión para ver las conexiones de este club.",
     "signInButton": "Iniciar sesión"
   },
+  "stillOpen": {
+    "title": "¿Esta sigue abierta?",
+    "bodyStartDate": "{{title}} iba a empezar en {{month}}. Si no respondes en 7 días se cierra sola.",
+    "bodyAge_one": "{{title}} se publicó hace {{count}} día. Si no respondes en 7 días se cierra sola.",
+    "bodyAge_many": "{{title}} se publicó hace {{count}} días. Si no respondes en 7 días se cierra sola.",
+    "bodyAge_other": "{{title}} se publicó hace {{count}} días. Si no respondes en 7 días se cierra sola.",
+    "stillOpen": "Sigue abierta",
+    "closeIt": "Cerrarla",
+    "confirmed": "Sigue abierta. Te preguntaremos otra vez en 60 días.",
+    "failed": "No se guardó. Inténtalo de nuevo."
+  },
   "roleOutcome": {
     "banner": "Se cerró. ¿Cubriste el puesto?",
     "answer": "Responder",

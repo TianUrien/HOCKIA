@@ -61,12 +61,15 @@ const FULL_METADATA = {
 }
 
 describe('the enum is the source of the list', () => {
-  it('has the 33 kinds this release ships with (update the tests below when one is added)', () => {
+  it('has the 36 kinds this release ships with (update the tests below when one is added)', () => {
     // 25 + B2 club reminders (20261009100000): applicants_closing_soon, applicant_last_call.
     // + Home v1 (20261011150100): congrats_received, feed_item_comment_received, signing_tagged.
     // + admin takedown notice (20261011150600): content_removed.
     // + brand offers (20261023160000): brand_offer_approved, brand_offer_not_approved.
-    expect(KINDS.length).toBe(33)
+    // + opportunity freshness (20261211100000): opportunity_still_open_prompt,
+    //   opportunity_still_open_last_call, opportunity_closed_unconfirmed.
+    expect(KINDS.length).toBe(36)
+    expect(KINDS).toContain('opportunity_still_open_prompt')
     expect(KINDS).toContain('signing_tagged')
     expect(KINDS).toContain('applicants_closing_soon')
     expect(KINDS).toContain('applicant_last_call')
