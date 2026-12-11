@@ -129,6 +129,15 @@ describe('Create start sheet: one sheet on every create entry', () => {
   })
 })
 
+describe('No keyboard on open', () => {
+  it('the sheet panel takes focus, not the text field (jsdom skips the field, so check the source)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const src = readFileSync(resolve(__dirname, '../components/create/CreateStartSheet.tsx'), 'utf8')
+    expect(src).toContain('<BottomSheet open onClose={close} ariaLabel={title} initialFocus="panel">')
+  })
+})
+
 describe('createStartStore', () => {
   it('phone opens the sheet; the plain "new" addresses open it, other addresses are followed', () => {
     const nav = vi.fn()

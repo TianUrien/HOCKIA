@@ -170,7 +170,8 @@ export function CreateStartSheet({ kind, onClose }: { kind: CreateKind; onClose:
   const title = t(`createStart.${k}.title`)
 
   return (
-    <BottomSheet open onClose={close} ariaLabel={title}>
+    // The panel takes focus, not the text field: a raised keyboard would hide "Post again" and "Start from scratch".
+    <BottomSheet open onClose={close} ariaLabel={title} initialFocus="panel">
       <div className="flex flex-col gap-3 px-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-1" data-testid="create-start" data-kind={kind}>
         <h2 className="text-[22px] font-bold leading-[27px] tracking-[-0.13px] text-ink-1">{title}</h2>
         <section className="flex flex-col gap-3 rounded-[20px] bg-brand-soft p-3.5" data-testid="create-start-ai" data-state={ai}>
