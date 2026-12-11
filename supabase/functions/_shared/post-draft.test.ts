@@ -52,3 +52,11 @@ Deno.test('post-draft: Spanish prompt swaps only the language line', () => {
   assert(es.includes('The language is Spanish'))
   assert(!es.includes('The language is English'))
 })
+
+Deno.test('post-draft: the prompt forbids adding what the member did not say, in both languages', () => {
+  for (const lang of ['en', 'es'] as const) {
+    const sys = postDraftSystem(lang)
+    assert(sys.includes('Never add details, opinions, feelings or wishes the member did not say'))
+    assert(sys.includes('if they wrote one sentence, the post may be one sentence'))
+  }
+})
