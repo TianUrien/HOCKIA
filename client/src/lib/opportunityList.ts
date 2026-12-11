@@ -88,7 +88,7 @@ export interface ListSections { forYou: Vacancy[]; more: Vacancy[] }
 
 /**
  * "For you" = what matches the member's position, team and passports and they
- * have not applied to yet (founder 2026-12-11); everything else, applied ones
+ * have not applied to yet, and did not post themselves (founder 2026-12-11); everything else, applied ones
  * included, is "More opportunities". No "For you" without a position on the
  * profile, for guests, or for roles that cannot apply.
  */
@@ -98,7 +98,8 @@ export function splitSections(list: Vacancy[], ctx: RelevanceContext, appliedIds
   if (!canHaveForYou) return { forYou: [], more: list }
   const forYou: Vacancy[] = []
   const more: Vacancy[] = []
-  for (const v of list) (!appliedIds.has(v.id) && isRelevantForViewer(v, ctx) ? forYou : more).push(v)
+  // A member's own posting lives under Mine, never under "For you" (design review 2026-12-11).
+  for (const v of list) (v.club_id !== p.id && !appliedIds.has(v.id) && isRelevantForViewer(v, ctx) ? forYou : more).push(v)
   return { forYou, more }
 }
 

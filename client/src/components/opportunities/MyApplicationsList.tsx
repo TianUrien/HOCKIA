@@ -43,7 +43,9 @@ export function MyApplicationsList({ variant, initialSegment = 'active', onBrows
   const waitingLongest = active.find((r) => r.status === 'pending' && applicationStatusPill(r.status, r.appliedAt, r.roleOpen).waitingLong === true)
 
   const renderRow = (r: MyApplicationRow) => {
-    const pill = applicationStatusPill(r.status, r.appliedAt, r.roleOpen)
+    const live = applicationStatusPill(r.status, r.appliedAt, r.roleOpen)
+    // Archived outcomes are grey whatever the status was (approved rule; design review 2026-12-11).
+    const pill = r.active ? live : { ...live, tone: 'grey' as const }
     // Title first, then position · team (the role title was missing, so two
     // roles for the same position read identically).
     const role = r.title ? roleHeadline({ position: r.position, title: r.title, opportunity_type: r.opportunityType ?? 'player', gender: r.gender }) : null

@@ -352,6 +352,14 @@ describe('My applications rows (List item / Application)', () => {
     expect(document.body.textContent).not.toMatch(/Declined/)
   })
 
+  it('an archived Shortlisted is grey, never green (design review 2026-12-11)', () => {
+    applications = [app({ id: 'a5', status: 'shortlisted', roleOpen: false, active: false })]
+    render(withQuery(<MyApplicationsPage />, '/opportunities/applications?segment=closed'))
+    const status = screen.getByTestId('application-status')
+    expect(status.className).toContain('text-ink-2')
+    expect(status.className).not.toMatch(/positive/)
+  })
+
   it('the help card’s "Message <club>" is a Link button', () => {
     applications = [app({ id: 'a5', status: 'pending', appliedAt: new Date(Date.now() - 16 * 86_400_000).toISOString(), club: { id: 'club-3', name: 'CASI', avatarUrl: null, role: 'club' } })]
     render(withQuery(<MyApplicationsPage />, '/opportunities/applications'))
