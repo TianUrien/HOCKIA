@@ -121,6 +121,16 @@ describe('a campaign that is not in the list loaded earlier', () => {
     expect(h.refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('phone: the row "…" opens the actions as cards (export 98), the draft order of today kept', async () => {
+    h.phone = true
+    renderAt('/dashboard/offers')
+    const menu = await screen.findByTestId('campaigns-hub-row-menu')
+    await act(async () => { menu.click() })
+    const sheet = await screen.findByTestId('offer-actions')
+    expect(sheet.querySelector('h2')?.textContent).toBe('Kit')
+    expect([...sheet.querySelectorAll('[data-testid^="offer-action-"]')].map((b) => b.getAttribute('data-testid'))).toEqual(['offer-action-edit', 'offer-action-dup', 'offer-action-delete'])
+  })
+
   it('desktop: never an empty editor in its place', async () => {
     h.phone = false
     const view = renderAt('/dashboard/offers/o2/edit')
