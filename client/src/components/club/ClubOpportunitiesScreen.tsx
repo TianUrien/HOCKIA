@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight, Info, MoreHorizontal, Plus } from 'lucide-react'
 import { categoryFamily, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
@@ -39,7 +39,8 @@ import { useToastStore } from '@/lib/toast'
  * applications that closed without a reply, and "Review N applicants".
  * Applicant counts live here, on the club's own surface only.
  */
-type Segment = 'open' | 'closed'
+/** Drafts is a phone segment only, shown while at least one draft exists (Addendum 6, export 44). */
+type Segment = 'open' | 'drafts' | 'closed'
 
 // Dates read day first app-wide ("2 Oct"), the one format the signing road uses.
 const monthDay = (iso: string | null | undefined) => shortDayOf(iso)
@@ -239,12 +240,23 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
   const cover = useOwnerCrest(owner)
   const highlight = (location.state as { highlight?: string } | null)?.highlight ?? null
   // Land on Opportunities with the role just posted or saved on top (DEV NOTE 330:781).
+  // Phone: drafts get their own segment (Addendum 6, export 44); web keeps them in the Open grid.
+  const drafts = useMemo(() => (desktop ? [] : data.open.filter((r) => r.status === 'draft')), [desktop, data.open])
+  const hasDrafts = drafts.length > 0
+  const shown: Segment = segment === 'drafts' && !hasDrafts ? 'open' : segment
+  // A draft just saved lands on Drafts, with it on top.
+  const landedOnDraft = useRef(false)
+  useEffect(() => {
+    if (landedOnDraft.current || !highlight || !drafts.some((r) => r.id === highlight)) return
+    landedOnDraft.current = true
+    setSegment('drafts')
+  }, [highlight, drafts])
   const roles = useMemo(() => {
-    const list = segment === 'open' ? data.open : data.closed
+    const list = shown === 'closed' ? data.closed : shown === 'drafts' ? drafts : desktop ? data.open : data.open.filter((r) => r.status !== 'draft')
     if (!highlight) return list
     const hit = list.find((r) => r.id === highlight)
     return hit ? [hit, ...list.filter((r) => r.id !== highlight)] : list
-  }, [segment, data.open, data.closed, highlight])
+  }, [shown, desktop, data.open, data.closed, drafts, highlight])
   const postRole = onPostRole
   const editRole = (r: ClubRole) => (onEditRole ? onEditRole(r) : navigate(`/dashboard/opportunities/${r.id}/edit`))
   // "Open · N" counts published open roles only — drafts are listed under Open
@@ -274,7 +286,19 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
 
   const firstRun = isFirstRunOpportunities(data.loading, data.open, data.closed)
 
-  const showSegment = statusSegment === 'always' || data.closed.length > 0
+  const showSegment = statusSegment === 'always' || data.closed.length > 0 || hasDrafts
+  const segmentOptions: { value: Segment; label: string; count: number }[] = [
+    { value: 'open', label: t('clubRoles.segment.open'), count: publishedOpen },
+    ...(hasDrafts ? [{ value: 'drafts' as const, label: t('clubRoles.segment.drafts'), count: drafts.length }] : []),
+    { value: 'closed', label: t('clubRoles.segment.closed'), count: data.closed.length },
+  ]
+  // At most one prompt above the list, in this order (Addendum 6): applications
+  // waiting, then "Is this one still open?", then "Closed. Did you fill it?".
+  // A prompt held back waits for a later visit. "Your replies" is information, not a prompt.
+  const waitingShown = shown === 'open' && Boolean(notice)
+  const [stillOpenShowing, setStillOpenShowing] = useState(false)
+  const stillOpenHeld = shown !== 'open' || waitingShown
+  const outcomeHeld = shown === 'drafts' || waitingShown || (!stillOpenHeld && stillOpenShowing)
 
   if (firstRun) {
     // Find players now opens Find players with "No context" active.
@@ -294,10 +318,10 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
             <div className="shrink-0">
               <SegmentedControl<Segment>
                 ariaLabel={t('clubRoles.statusAria')}
-                value={segment}
+                value={shown}
                 onChange={setSegment}
                 className="[&_button]:whitespace-nowrap [&_button]:px-4"
-                options={[{ value: 'open', label: t('clubRoles.segment.open'), count: publishedOpen }, { value: 'closed', label: t('clubRoles.segment.closed'), count: data.closed.length }]}
+                options={segmentOptions}
               />
             </div>
           )}
@@ -312,14 +336,14 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
         <div className="px-4 pb-3.5 pt-1">
           <SegmentedControl<Segment>
             ariaLabel={t('clubRoles.statusAria')}
-            value={segment}
+            value={shown}
             onChange={setSegment}
-            options={[{ value: 'open', label: t('clubRoles.segment.open'), count: publishedOpen }, { value: 'closed', label: t('clubRoles.segment.closed'), count: data.closed.length }]}
+            options={segmentOptions}
           />
         </div>
       )}
 
-      {segment === 'open' && notice && (
+      {waitingShown && notice && (
         <div className={desktop ? 'pb-5' : 'px-4 pb-3.5'}>
           {/* Amber only because the viewer must act (Figma O5 162:477). */}
           <button type="button" onClick={openNotice} className="flex w-full items-center gap-3 rounded-[16px] bg-status-warning-soft py-3 pl-3.5 pr-3 text-left" data-testid="club-waiting-notice">
@@ -334,14 +358,12 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
       )}
 
       {/* "Is this one still open?" Applications waiting go first (founder 2026-12-11), then this. */}
-      {segment === 'open' && (
-        <StillOpenPrompt recruiterId={owner?.id} open={data.open} onChanged={data.refresh} className={desktop ? 'mb-5 max-w-[560px]' : 'mx-4 mb-3.5'} />
-      )}
+      <StillOpenPrompt recruiterId={owner?.id} open={data.open} onChanged={data.refresh} held={stillOpenHeld} onShowing={setStillOpenShowing} className={desktop ? 'mb-5 max-w-[560px]' : 'mx-4 mb-3.5'} />
 
       {/* Roles that closed on their own: did the recruiter fill the place? One per visit, private. */}
-      <RoleOutcomePrompt recruiterId={owner?.id} closed={data.closed} className={desktop ? 'mb-5' : 'mx-4 mb-3.5'} />
+      <RoleOutcomePrompt recruiterId={owner?.id} closed={data.closed} held={outcomeHeld} className={desktop ? 'mb-5' : 'mx-4 mb-3.5'} />
 
-      {segment === 'open' && replies && (
+      {shown === 'open' && replies && (
         <div className={desktop ? 'pb-5' : 'px-4 pb-3.5'}>
           {/* Figma 05 CS8 205:5742: neutral surface, the club's own last 30 days, from 5 applicants. */}
           <div className="flex flex-col gap-2 rounded-[16px] bg-surface-subtle px-4 py-3.5" data-testid="your-replies">
@@ -357,7 +379,7 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
 
       <div className={desktop ? 'flex flex-col gap-5' : 'flex flex-col gap-3.5 px-4'}>
         {!data.loading && roles.length === 0 && (
-          segment === 'open' ? (
+          shown === 'open' ? (
             <button type="button" onClick={postRole} className="flex h-[52px] w-full items-center justify-between rounded-card bg-surface-grouped px-4 text-row text-ink-2">
               {t('clubRoles.postRole')} <Plus className="h-4 w-4 text-hockia-primary" strokeWidth={2.2} />
             </button>
@@ -377,7 +399,7 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
             : cards
         })()}
 
-        {segment === 'open' && (
+        {shown === 'open' && (
           <div className={cn('overflow-hidden rounded-[16px] bg-surface-subtle', desktop ? 'mt-2' : 'mt-1.5')} data-testid="club-scouting-group">
             <button type="button" onClick={() => navigate(findPlayersPath)} className="flex min-h-[48px] w-full items-center gap-2 py-3 pl-3.5 pr-3 text-left active:bg-surface-muted-pressed">
               <span className="flex-1 text-[16px] leading-[22px] text-ink-1">{t('clubRoles.findPlayers')}</span>

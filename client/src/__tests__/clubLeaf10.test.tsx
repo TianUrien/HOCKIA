@@ -321,10 +321,30 @@ describe('ClubOpportunitiesScreen first run (D1.25)', () => {
     expect(navigateMock).toHaveBeenLastCalledWith('/dashboard/find-players?context=none')
   })
 
+  it('phone: drafts get their own segment, shown only while one exists; Open counts published roles only (Addendum 6)', () => {
+    const refresh = vi.fn()
+    roles.state = { loading: false, open: [{ id: 'd1', club_id: 'club-1', status: 'draft', title: '', position: 'midfielder', opportunity_type: 'player', gender: 'Women', created_at: '2026-12-01', application_deadline: null, pipeline: { toReview: 0, shortlisted: 0, declined: 0, closed: 0, total: 0 }, pendingAppliedAt: [] }], closed: [], expiryDays: 14, refresh }
+    renderOpps()
+    const tabs = screen.getAllByRole('tab').map((el) => el.textContent)
+    expect(tabs).toHaveLength(3)
+    expect(tabs[1]).toMatch(/^Drafts.*1/)
+    // Open counts published roles only: the draft does not make it "Open 1".
+    expect(tabs[0]).toMatch(/^Open/)
+    expect(tabs[0]).not.toMatch(/1/)
+    // Open lists no draft card; Drafts does.
+    expect(screen.queryByTestId('club-draft-more')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: /Drafts/ }))
+    expect(screen.getByTestId('club-draft-more')).toBeTruthy()
+    // Drafts carries no prompts and no scouting rows.
+    expect(screen.queryByTestId('club-scouting-group')).toBeNull()
+  })
+
   it('a draft card deletes the draft after a confirm (export 32): drafts only, then the list reloads', async () => {
     const refresh = vi.fn()
     roles.state = { loading: false, open: [{ id: 'd1', club_id: 'club-1', status: 'draft', title: '', position: 'midfielder', opportunity_type: 'player', gender: 'Women', created_at: '2026-12-01', application_deadline: null, pipeline: { toReview: 0, shortlisted: 0, declined: 0, closed: 0, total: 0 }, pendingAppliedAt: [] }], closed: [], expiryDays: 14, refresh }
     renderOpps()
+    // Phone: drafts have their own segment (Addendum 6).
+    fireEvent.click(screen.getByRole('tab', { name: /Drafts/ }))
     fireEvent.click(screen.getByTestId('club-draft-more'))
     expect(screen.getByRole('heading', { name: 'Delete this draft?' })).toBeTruthy()
     expect(screen.getByTestId('delete-draft-sheet').textContent).toContain('was never posted. Deleting it cannot be undone.')

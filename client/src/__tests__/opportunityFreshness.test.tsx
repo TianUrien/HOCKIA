@@ -207,6 +207,21 @@ describe('where it sits', () => {
     expect(waiting).toBeGreaterThan(0)
     expect(prompt).toBeGreaterThan(waiting)
     expect(outcome).toBeGreaterThan(prompt)
-    expect(src.slice(prompt - 60, prompt)).toContain("segment === 'open'")
+    // Addendum 6: at most one prompt above the list. Waiting applications hold this one; this one holds the next.
+    expect(src).toContain("const stillOpenHeld = shown !== 'open' || waitingShown")
+    expect(src).toContain('const outcomeHeld = shown === \'drafts\' || waitingShown || (!stillOpenHeld && stillOpenShowing)')
+    expect(src.slice(prompt, prompt + 260)).toContain('held={stillOpenHeld}')
+    expect(src.slice(outcome, outcome + 200)).toContain('held={outcomeHeld}')
+  })
+
+  it('held: the card waits (nothing shown) and says so to the host; released, it shows', async () => {
+    h.questions = [{ opportunity_id: 'a', reason: 'age', asked_at: '2026-12-10T07:45:00Z' }]
+    const showing = vi.fn()
+    const { rerender } = render(<MemoryRouter><StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={() => undefined} held onShowing={showing} /></MemoryRouter>)
+    await waitFor(() => expect(showing).toHaveBeenCalledWith(false))
+    expect(screen.queryByTestId('still-open-prompt')).toBeNull()
+    rerender(<MemoryRouter><StillOpenPrompt recruiterId="club-1" open={[role('a')]} onChanged={() => undefined} held={false} onShowing={showing} /></MemoryRouter>)
+    expect(await screen.findByTestId('still-open-prompt')).toBeTruthy()
+    await waitFor(() => expect(showing).toHaveBeenLastCalledWith(true))
   })
 })

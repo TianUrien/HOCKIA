@@ -37,10 +37,12 @@ function markAskedThisSession(): void {
 interface Props {
   recruiterId: string | null | undefined
   closed: OutcomePromptRole[]
+  /** Another prompt is showing above the list (Addendum 6): this one waits for a later visit. */
+  held?: boolean
   className?: string
 }
 
-export function RoleOutcomePrompt({ recruiterId, closed, className }: Props) {
+export function RoleOutcomePrompt({ recruiterId, closed, held = false, className }: Props) {
   const t = useClubT()
   const [states, setStates] = useState<Map<string, RoleOutcomeState> | null>(null)
   // One question per app session: answering or closing one role never chains into the next.
@@ -60,7 +62,8 @@ export function RoleOutcomePrompt({ recruiterId, closed, className }: Props) {
     return () => { cancelled = true }
   }, [recruiterId])
 
-  const role = useMemo(() => (states && !doneThisVisit ? nextRoleToAsk(closed, states) : null), [states, closed, doneThisVisit])
+  // Held: not asked, not counted as asked, and its applicants are not read.
+  const role = useMemo(() => (states && !doneThisVisit && !held ? nextRoleToAsk(closed, states) : null), [states, closed, doneThisVisit, held])
   const roleId = role?.id ?? null
 
   useEffect(() => {
