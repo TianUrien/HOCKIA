@@ -4,6 +4,7 @@ import type { Country } from '@/hooks/useCountries'
 import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
 import { closesLabel, deadlineDaysLeft, isPaid } from '@/lib/opportunityCopy'
 import { tOpportunities } from '@/i18n/ns/opportunities'
+import { dayFirst } from '@/lib/dayFirst'
 
 /**
  * Opportunities v2 list structure (founder ruling 3 + 16 Oct 2026 answers):
@@ -51,6 +52,32 @@ export function roleStatus(v: Pick<Vacancy, 'created_at' | 'application_deadline
   }
   if (isNewRole(v, now)) return { label: tOpportunities('list.newTag'), tone: 'brand' }
   return null
+}
+
+/** "3 weeks ago", "2 months ago": how long an opportunity has been posted. */
+export function postedAgo(createdAt: string, now = new Date()): string {
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(createdAt).getTime()) / DAY))
+  if (days < 1) return tOpportunities('list.ago.today')
+  if (days < 14) return tOpportunities('list.ago.days', { count: days })
+  if (days < 60) return tOpportunities('list.ago.weeks', { count: Math.floor(days / 7) })
+  return tOpportunities('list.ago.months', { count: Math.floor(days / 30) })
+}
+
+export type CardFooterTone = 'brand' | 'ink' | 'amber' | 'quiet'
+
+/**
+ * The card footer is never empty (founder 2026-12-11): "Applied 21 Nov" once
+ * the member applied, else New / "Closes in N days" (amber at 5 days or
+ * less), else "Posted 3 weeks ago".
+ */
+export function cardFooterStatus(v: Pick<Vacancy, 'created_at' | 'application_deadline'>, appliedAt: string | null | undefined, now = new Date()): { label: string; tone: CardFooterTone } {
+  if (appliedAt !== undefined && appliedAt !== null) {
+    const day = appliedAt ? dayFirst(appliedAt, { now }) : null
+    return { label: day ? tOpportunities('list.appliedOn', { date: day }) : tOpportunities('list.appliedTag'), tone: 'quiet' }
+  }
+  const status = roleStatus(v, now)
+  if (status) return status
+  return { label: tOpportunities('list.posted', { when: postedAgo(v.created_at, now) }), tone: 'quiet' }
 }
 
 export function isRelevantForViewer(v: Vacancy, ctx: RelevanceContext): boolean {

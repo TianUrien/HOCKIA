@@ -184,7 +184,10 @@
     "show_one": "Mostrar {{count}} oportunidad",
     "show_other": "Mostrar {{count}} oportunidades",
     "show_many": "Mostrar {{count}} oportunidades",
-    "passportHint": "{{nationality}}: {{eligible}} de {{total}} oportunidades abiertas"
+    "passportHint": "{{nationality}}: {{eligible}} de {{total}} oportunidades abiertas",
+    "countryHeading": "País",
+    "countryAny": "Cualquiera",
+    "teamHeading": "Equipo"
   },
   "roleLifecycle": {
     "closed": "Oportunidad cerrada.",
@@ -445,7 +448,64 @@
     "sortClosingSoon": "Cierran pronto",
     "sortNewest": "Más recientes",
     "noMatch": "Ninguna oportunidad coincide con estos filtros",
-    "resetFilters": "Restablecer filtros"
+    "resetFilters": "Restablecer filtros",
+    "appliedOn": "Postulaste el {{date}}",
+    "posted": "Publicada {{when}}",
+    "ago": {
+      "today": "hoy",
+      "days_one": "hace {{count}} día",
+      "days_other": "hace {{count}} días",
+      "weeks_one": "hace {{count}} semana",
+      "weeks_other": "hace {{count}} semanas",
+      "months_one": "hace {{count}} mes",
+      "months_other": "hace {{count}} meses",
+      "days_many": "hace {{count}} días",
+      "weeks_many": "hace {{count}} semanas",
+      "months_many": "hace {{count}} meses"
+    },
+    "forYou": "Para ti",
+    "forYouSubtitle": "Coinciden con tu posición, equipo y pasaporte",
+    "more": "Más oportunidades",
+    "moreSubtitleTeam": {
+      "Women": "Todo lo demás en equipos femeninos",
+      "Men": "Todo lo demás en equipos masculinos",
+      "Mixed": "Todo lo demás en equipos mixtos"
+    },
+    "sortBy": "Ordenar por",
+    "sortAria": "Ordenar por: {{current}}",
+    "showing": {
+      "Women_one": "Equipos femeninos, {{count}} abierta.",
+      "Women_other": "Equipos femeninos, {{count}} abiertas.",
+      "Men_one": "Equipos masculinos, {{count}} abierta.",
+      "Men_other": "Equipos masculinos, {{count}} abiertas.",
+      "Mixed_one": "Equipos mixtos, {{count}} abierta.",
+      "Mixed_other": "Equipos mixtos, {{count}} abiertas.",
+      "Women_many": "Equipos femeninos, {{count}} abiertas.",
+      "Men_many": "Equipos masculinos, {{count}} abiertas.",
+      "Mixed_many": "Equipos mixtos, {{count}} abiertas."
+    },
+    "seeAllCount": "Ver las {{count}}",
+    "noMatchTitle": "Ahora no hay nada abierto con estos filtros",
+    "noMatchBody": "Estas son las más cercanas que están abiertas.",
+    "loosened": {
+      "no-country": "Cualquier país",
+      "no-position": "Cualquier posición",
+      "team-only": {
+        "Women": "Todos los equipos femeninos",
+        "Men": "Todos los equipos masculinos",
+        "Mixed": "Todos los equipos mixtos",
+        "any": "Todas las oportunidades"
+      },
+      "positionAnyCountry": "{{position}}, cualquier país",
+      "anyPositionIn": "Cualquier posición en {{country}}"
+    },
+    "openCount_one": "{{count}} abierta",
+    "openCount_other": "{{count}} abiertas",
+    "chipCount": "{{label}} {{count}}",
+    "noMatchPositionCountry": "Ahora no hay oportunidades de {{position}} en {{country}}",
+    "noMatchPosition": "Ahora no hay oportunidades de {{position}}",
+    "noMatchCountry": "Ahora no hay oportunidades en {{country}}",
+    "openCount_many": "{{count}} abiertas"
   },
   "sent": {
     "title": "Postulación enviada",
@@ -544,7 +604,8 @@
     "wordsMore": "Más",
     "messageClubAria": "Escribir al club",
     "apply": "Postularse",
-    "backToList": "Oportunidades"
+    "backToList": "Oportunidades",
+    "similarTitle": "Oportunidades similares"
   },
   "timeline": {
     "applied": "Postulación enviada",

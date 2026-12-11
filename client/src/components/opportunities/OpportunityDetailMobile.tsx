@@ -47,7 +47,8 @@ import {
 import { useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { askWhenApplying, asksHeading, messageLabel, offersHeading, onBehalfNote, reviewsLine, roleIdentity, wordsHeading, type RoleIdentity } from '@/lib/opportunityIdentity'
-import { daysUntil, isRelevantForViewer, roleStatus } from '@/lib/opportunityRails'
+import { daysUntil, isRelevantForViewer, postedAgo, roleStatus } from '@/lib/opportunityRails'
+import { SimilarOpportunities } from '@/components/opportunities/SimilarOpportunities'
 import { CrestTile, GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { countryLabel } from '@/i18n/countryNames'
 
@@ -298,6 +299,11 @@ export function OpportunityDetailMobile({
         <section className="px-4 pt-3">{ownApplicationSlot}</section>
       )}
 
+      {/* How long it has been up (founder 2026-12-11): one quiet line, open opportunities only. */}
+      {!closed && vacancy.created_at && (
+        <p className="px-4 pt-3 text-secondary text-ink-2" data-testid="role-posted">{t('list.posted', { when: postedAgo(vacancy.created_at) })}</p>
+      )}
+
       {closedView === 'applicant' && status && (
         <section className="px-4 pt-3" data-testid="own-application">
           <div className="rounded-card border border-line bg-white p-3.5">
@@ -432,6 +438,8 @@ export function OpportunityDetailMobile({
       </section>
       )}
       </div>
+
+      {!closed && !isPublisher && <SimilarOpportunities vacancy={vacancy} viewerId={userId} />}
 
       {!isPublisher && !closed && (canApply || hasApplied) && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/92 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="role-action-bar">

@@ -33,7 +33,10 @@
     "passportsOnly": "Only opportunities my passports qualify for",
     "show_one": "Show {{count}} opportunity",
     "show_other": "Show {{count}} opportunities",
-    "passportHint": "{{nationality}}: {{eligible}} of {{total}} open opportunities"
+    "passportHint": "{{nationality}}: {{eligible}} of {{total}} open opportunities",
+    "countryHeading": "Country",
+    "countryAny": "Any",
+    "teamHeading": "Team"
   },
   "roleLifecycle": {
     "closed": "Opportunity closed.",
@@ -260,7 +263,57 @@
     "sortClosingSoon": "Closing soon",
     "sortNewest": "Newest",
     "noMatch": "No opportunities match these filters",
-    "resetFilters": "Reset filters"
+    "resetFilters": "Reset filters",
+    "appliedOn": "Applied {{date}}",
+    "posted": "Posted {{when}}",
+    "ago": {
+      "today": "today",
+      "days_one": "{{count}} day ago",
+      "days_other": "{{count}} days ago",
+      "weeks_one": "{{count}} week ago",
+      "weeks_other": "{{count}} weeks ago",
+      "months_one": "{{count}} month ago",
+      "months_other": "{{count}} months ago"
+    },
+    "forYou": "For you",
+    "forYouSubtitle": "Match your position, team and passport",
+    "more": "More opportunities",
+    "moreSubtitleTeam": {
+      "Women": "Everything else in women’s teams",
+      "Men": "Everything else in men’s teams",
+      "Mixed": "Everything else in mixed teams"
+    },
+    "sortBy": "Sort by",
+    "sortAria": "Sort by: {{current}}",
+    "showing": {
+      "Women_one": "Showing women’s teams, {{count}} open.",
+      "Women_other": "Showing women’s teams, {{count}} open.",
+      "Men_one": "Showing men’s teams, {{count}} open.",
+      "Men_other": "Showing men’s teams, {{count}} open.",
+      "Mixed_one": "Showing mixed teams, {{count}} open.",
+      "Mixed_other": "Showing mixed teams, {{count}} open."
+    },
+    "seeAllCount": "See all {{count}}",
+    "noMatchTitle": "Nothing open matches these filters right now",
+    "noMatchBody": "These are the closest ones that are open.",
+    "loosened": {
+      "no-country": "Any country",
+      "no-position": "Any position",
+      "team-only": {
+        "Women": "All women’s teams",
+        "Men": "All men’s teams",
+        "Mixed": "All mixed teams",
+        "any": "All opportunities"
+      },
+      "positionAnyCountry": "{{position}}, any country",
+      "anyPositionIn": "Any position in {{country}}"
+    },
+    "openCount_one": "{{count}} open",
+    "openCount_other": "{{count}} open",
+    "chipCount": "{{label}} {{count}}",
+    "noMatchPositionCountry": "No {{position}} opportunities in {{country}} right now",
+    "noMatchPosition": "No {{position}} opportunities right now",
+    "noMatchCountry": "No opportunities in {{country}} right now"
   },
   "sent": {
     "title": "Application sent",
@@ -358,7 +411,8 @@
     "wordsMore": "More",
     "messageClubAria": "Message club",
     "apply": "Apply",
-    "backToList": "Opportunities"
+    "backToList": "Opportunities",
+    "similarTitle": "Similar opportunities"
   },
   "timeline": {
     "applied": "You applied",

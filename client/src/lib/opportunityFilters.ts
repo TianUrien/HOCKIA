@@ -13,12 +13,14 @@ export interface RoleFilters {
   eligibleOnly: boolean
   /** Quick chip "No EU passport needed": roles with eu_passport_required = false. */
   noEuPassport?: boolean
+  /** Country name as stored on the opportunity (location_country); '' = any. */
+  country?: string
 }
 
 export const EMPTY_ROLE_FILTERS: RoleFilters = { type: 'all', position: '', gender: '', package: [], eligibleOnly: false }
 
 export function countActiveRoleFilters(f: RoleFilters): number {
-  return (f.type !== 'all' ? 1 : 0) + (f.position ? 1 : 0) + (f.gender ? 1 : 0) + f.package.length + (f.eligibleOnly ? 1 : 0) + (f.noEuPassport ? 1 : 0)
+  return (f.type !== 'all' ? 1 : 0) + (f.position ? 1 : 0) + (f.gender ? 1 : 0) + f.package.length + (f.eligibleOnly ? 1 : 0) + (f.noEuPassport ? 1 : 0) + (f.country ? 1 : 0)
 }
 
 export function applyRoleFilters(list: Vacancy[], f: RoleFilters, viewerIsEuEligible: boolean): Vacancy[] {
@@ -34,6 +36,7 @@ export function applyRoleFilters(list: Vacancy[], f: RoleFilters, viewerIsEuElig
     }
     if (f.eligibleOnly && v.eu_passport_required && !viewerIsEuEligible) return false
     if (f.noEuPassport && v.eu_passport_required) return false
+    if (f.country && (v.location_country ?? '').trim().toLowerCase() !== f.country.trim().toLowerCase()) return false
     return true
   })
 }
@@ -81,4 +84,18 @@ export function toggleQuickChip(f: RoleFilters, key: QuickChipKey): RoleFilters 
       return { ...f, package: f.package.includes(pkg) ? f.package.filter((p) => p !== pkg) : [...f.package, pkg] }
     }
   }
+}
+
+/** Countries that have results, most first; the same country spelled in another case counts once. */
+export function countryCounts(list: Vacancy[]): [string, number][] {
+  const tally = new Map<string, [string, number]>()
+  for (const v of list) {
+    const name = v.location_country?.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    const seen = tally.get(key)
+    if (seen) seen[1] += 1
+    else tally.set(key, [name, 1])
+  }
+  return [...tally.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 }
