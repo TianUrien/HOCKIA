@@ -1,5 +1,5 @@
 import type { Profile, Vacancy } from '@/lib/supabase'
-import { applyRoleFilters, type RoleFilters } from '@/lib/opportunityFilters'
+import { applyRoleFilters, countryCounts, type RoleFilters } from '@/lib/opportunityFilters'
 import { isRelevantForViewer, type RelevanceContext } from '@/lib/opportunityRails'
 
 /**
@@ -24,20 +24,6 @@ export function ownTeam(profile: Pick<Profile, 'role' | 'gender'> | null | undef
 }
 
 const sameCountry = (a: string | null | undefined, b: string | null | undefined) => !!b && (a ?? '').trim().toLowerCase() === b.trim().toLowerCase()
-
-/** Countries that have results, most first; the same country spelled in another case counts once. */
-export function countryCounts(list: Vacancy[]): [string, number][] {
-  const tally = new Map<string, [string, number]>()
-  for (const v of list) {
-    const name = v.location_country?.trim()
-    if (!name) continue
-    const key = name.toLowerCase()
-    const seen = tally.get(key)
-    if (seen) seen[1] += 1
-    else tally.set(key, [name, 1])
-  }
-  return [...tally.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-}
 
 export type QuickFilter =
   | { kind: 'team'; key: string; value: TeamValue; selected: boolean; count: number | null }

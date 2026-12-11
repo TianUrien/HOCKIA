@@ -85,3 +85,17 @@ export function toggleQuickChip(f: RoleFilters, key: QuickChipKey): RoleFilters 
     }
   }
 }
+
+/** Countries that have results, most first; the same country spelled in another case counts once. */
+export function countryCounts(list: Vacancy[]): [string, number][] {
+  const tally = new Map<string, [string, number]>()
+  for (const v of list) {
+    const name = v.location_country?.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    const seen = tally.get(key)
+    if (seen) seen[1] += 1
+    else tally.set(key, [name, 1])
+  }
+  return [...tally.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+}
