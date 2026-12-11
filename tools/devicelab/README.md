@@ -15,6 +15,15 @@ npm run run -- --device iphone-max,android-phone --scenario opportunities-role-a
 
 Reports land in `report/<timestamp>/REPORT.md` with one screenshot folder per device.
 
+## Notification ask journey
+
+```bash
+LAB_PUSH_ALLOW=1 npm run run -- --device iphone-max --scenario sign-in,push-ask-entry
+LAB_NO_GRANT=1 LAB_PUSH_ALLOW=1 npm run run -- --device android-small --scenario sign-in,push-ask-entry
+```
+
+Checks the ask on entry, Not now, the Inbox reminder and the repeat ask for members who saw the old once-only ask. `LAB_NO_GRANT=1` stops the Android session from granting every permission at install, so the system dialog really appears. With `LAB_PUSH_ALLOW=1` it also taps "Turn on": on Android the device registers on staging (one `push_subscriptions` row for the QA account); the iOS simulator build is unsigned, so Apple gives it no token and the journey stops at "permission granted".
+
 ## Club speed journeys
 
 ```bash

@@ -77,7 +77,9 @@ function capabilitiesFor(device) {
       'appium:appWaitActivity': '*',
       'appium:avdLaunchTimeout': 300000,
       'appium:avdReadyTimeout': 300000,
-      'appium:autoGrantPermissions': true,
+      // LAB_NO_GRANT=1: leave runtime permissions ungranted, so the app's own
+      // notification ask can be exercised (push-ask-entry).
+      'appium:autoGrantPermissions': process.env.LAB_NO_GRANT !== '1',
       'appium:chromedriverAutodownload': true,
       'appium:newCommandTimeout': 600,
       'appium:avdArgs': '-no-snapshot-load -no-boot-anim',
