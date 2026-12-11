@@ -2,7 +2,7 @@ import type { Vacancy } from '@/lib/supabase'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { CrestTile } from '@/components/opportunities/RoleCover'
 import { CATEGORY_DOT_CLASSES, categoryFamily, genderPill, isPaid, roleBenefits, roleHeadline, whenLine } from '@/lib/opportunityCopy'
-import { roleStatus } from '@/lib/opportunityRails'
+import { cardFooterStatus } from '@/lib/opportunityRails'
 import { usePressSpring } from '@/hooks/usePressSpring'
 import { useRolePrefetch } from '@/hooks/useRolePrefetch'
 import { getImageUrl } from '@/lib/imageUrl'
@@ -18,8 +18,10 @@ export interface RoleCardProps {
   publisherRole: string | null | undefined
   countryFlag: string | null
   league: string | null
-  /** The viewer already applied: a neutral "Applied" tag after the team tag. */
+  /** The viewer already applied: the footer status reads "Applied 21 Nov". */
   applied: boolean
+  /** When they applied (ISO); without it the footer says just "Applied". */
+  appliedAt?: string | null
   /** The whole card opens the role detail; Apply lives only in the detail bottom bar. */
   onOpen: () => void
   /** A coach who posted for the club (lib/opportunityIdentity): the "Posted by" capsule. */
@@ -27,19 +29,19 @@ export interface RoleCardProps {
   now?: Date
 }
 
-const MAX_PACKAGE_CHIPS = 3
-
 /**
  * Card / Opportunity (Figma 146:104, Opportunities v2): crest tile 52 ·
  * role title 17 · "Club · 🇮🇪 City · league", then the "Posted by" capsule
  * when a coach posted for the club, the category chip (dot + label, the
  * team's own colour; Girls/Boys = outline) and up to three package chips,
- * and a footer "Starts … · duration" + status (New / Closes in N days /
- * Closes 30 Nov). One tap target (founder ruling 2026-10-04): the card
+ * and a footer "Starts …, duration" + a status that is never empty (Applied
+ * 21 Nov / New / Closes in N days / Posted 3 weeks ago). Long content
+ * (founder 2026-12-11): title two lines, club line one, chips two rows at
+ * most, and the status on the right is never cut. One tap target (founder ruling 2026-10-04): the card
  * opens the detail, Apply lives there. No save (ruling 2026-09-20, kept
  * 16 Oct 2026). No level, no counts, no reply time.
  */
-export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFlag, league, applied, onOpen, postedBy = null, now }: RoleCardProps) {
+export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFlag, league, applied, appliedAt = null, onOpen, postedBy = null, now }: RoleCardProps) {
   const t = useOpportunitiesT()
   const press = usePressSpring<HTMLButtonElement>()
   const prefetch = useRolePrefetch(vacancy.id, press.ref)
@@ -50,9 +52,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
   const city = vacancy.location_city?.trim() || countryLabel(vacancy.location_country?.trim()) || ''
   const subline = [clubName, countryFlag && city ? `${countryFlag} ${city}` : city, league].filter(Boolean).join(', ')
   const packageChips = [...(isPaid(vacancy) ? [t('list.paidChip')] : []), ...roleBenefits(vacancy).map((b) => b.label), ...(vacancy.custom_benefits ?? [])]
-  const shown = packageChips.slice(0, MAX_PACKAGE_CHIPS)
-  const more = packageChips.length - shown.length
-  const status = roleStatus(vacancy, now)
+  const status = cardFooterStatus(vacancy, applied ? appliedAt ?? '' : null, now)
   const isCoachCircle = publisherRole === 'coach'
 
   return (
@@ -72,7 +72,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
             ? <EntityAvatar src={clubLogo} name={clubName} role="coach" size={52} />
             : <CrestTile src={clubLogo} name={clubName} size={52} radius={14} />}
           <div className="min-w-0 flex-1 pt-0.5">
-            <p className="truncate text-body font-semibold text-ink-1">{headline.title}</p>
+            <p className="line-clamp-2 break-words text-body font-semibold text-ink-1">{headline.title}</p>
             <p className="truncate text-secondary text-ink-2" data-testid="role-card-subline">{subline}</p>
           </div>
         </div>
@@ -87,36 +87,32 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
           </span>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="role-card-package">
+        {/* Two rows of chips at most: what does not fit is on the detail page. */}
+        {(pill || packageChips.length > 0) && (
+        <div className="mt-3 flex max-h-[60px] flex-wrap items-center gap-1.5 overflow-hidden" data-testid="role-card-package">
           {pill && family && (
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-secondary font-semibold ${youth ? `border-[1.25px] ${pill.className.split(' ').filter((c) => c.startsWith('text-')).join(' ')} border-current` : pill.className}`}
+              className={`inline-flex h-[27px] items-center gap-1.5 rounded-full px-2.5 text-secondary font-semibold ${youth ? `border-[1.25px] ${pill.className.split(' ').filter((c) => c.startsWith('text-')).join(' ')} border-current` : pill.className}`}
               data-testid="category-tag"
             >
               <span aria-hidden="true" className={`h-[7px] w-[7px] rounded-full ${CATEGORY_DOT_CLASSES[family]}`} />
               {pill.label}
             </span>
           )}
-          {applied && <span className="rounded-full bg-surface-muted px-2.5 py-1 text-secondary font-semibold text-ink-2" data-testid="applied-tag">{t('list.appliedTag')}</span>}
-          {shown.map((label, i) => {
-            const chip = <span key={label} className="rounded-full bg-surface-muted px-2 py-[3px] text-caption text-ink-2">{label}</span>
-            // "+N" travels with the last chip, so it never sits alone on a second line.
-            return more > 0 && i === shown.length - 1
-              ? <span key={label} className="inline-flex max-w-full items-center gap-1.5">{chip}<span className="shrink-0 rounded-full bg-surface-muted px-2 py-[3px] text-caption text-ink-2">+{more}</span></span>
-              : chip
-          })}
+          {packageChips.map((label) => (
+            <span key={label} className="inline-flex h-[27px] max-w-full items-center truncate rounded-full bg-surface-muted px-2.5 text-caption text-ink-2">{label}</span>
+          ))}
         </div>
+        )}
 
-        <div className="mt-3 flex items-center gap-2 text-caption">
+        <div className="mt-3 flex items-center gap-2 border-t border-line pt-3 text-caption">
           <span className="min-w-0 flex-1 truncate text-ink-3">{whenLine(vacancy)}</span>
-          {status && (
-            <span
-              className={`shrink-0 ${status.tone === 'brand' ? 'font-semibold text-brand-primary' : status.tone === 'amber' ? 'font-semibold text-status-warning' : 'text-ink-1'}`}
-              data-testid={vacancy.application_deadline ? 'role-card-apply-by' : 'role-card-status'}
-            >
-              {status.label}
-            </span>
-          )}
+          <span
+            className={`shrink-0 whitespace-nowrap ${status.tone === 'brand' ? 'font-semibold text-brand-primary' : status.tone === 'amber' ? 'font-semibold text-status-warning' : status.tone === 'quiet' ? 'text-ink-2' : 'text-ink-1'}`}
+            data-testid={applied ? 'role-card-applied' : vacancy.application_deadline ? 'role-card-apply-by' : 'role-card-status'}
+          >
+            {status.label}
+          </span>
         </div>
       </button>
     </article>

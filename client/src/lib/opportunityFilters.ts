@@ -13,12 +13,14 @@ export interface RoleFilters {
   eligibleOnly: boolean
   /** Quick chip "No EU passport needed": roles with eu_passport_required = false. */
   noEuPassport?: boolean
+  /** Country name as stored on the opportunity (location_country); '' = any. */
+  country?: string
 }
 
 export const EMPTY_ROLE_FILTERS: RoleFilters = { type: 'all', position: '', gender: '', package: [], eligibleOnly: false }
 
 export function countActiveRoleFilters(f: RoleFilters): number {
-  return (f.type !== 'all' ? 1 : 0) + (f.position ? 1 : 0) + (f.gender ? 1 : 0) + f.package.length + (f.eligibleOnly ? 1 : 0) + (f.noEuPassport ? 1 : 0)
+  return (f.type !== 'all' ? 1 : 0) + (f.position ? 1 : 0) + (f.gender ? 1 : 0) + f.package.length + (f.eligibleOnly ? 1 : 0) + (f.noEuPassport ? 1 : 0) + (f.country ? 1 : 0)
 }
 
 export function applyRoleFilters(list: Vacancy[], f: RoleFilters, viewerIsEuEligible: boolean): Vacancy[] {
@@ -34,6 +36,7 @@ export function applyRoleFilters(list: Vacancy[], f: RoleFilters, viewerIsEuElig
     }
     if (f.eligibleOnly && v.eu_passport_required && !viewerIsEuEligible) return false
     if (f.noEuPassport && v.eu_passport_required) return false
+    if (f.country && (v.location_country ?? '').trim().toLowerCase() !== f.country.trim().toLowerCase()) return false
     return true
   })
 }

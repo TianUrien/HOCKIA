@@ -71,29 +71,25 @@ export function ConversationSkeleton() {
  *  with break-inside-avoid + mb-4; OpportunitiesTab uses a gap grid). */
 export function OpportunityCardSkeleton() {
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-5">
-      {/* Header: opening type · country */}
-      <div className="flex items-center justify-between">
-        <Skeleton width={110} height={12} />
-        <Skeleton width={72} height={24} className="rounded-full" />
-      </div>
-      {/* Identity: logo + title + creator */}
-      <div className="mt-4 flex items-start gap-3.5">
-        <Skeleton width={56} height={56} className="rounded-2xl" />
-        <div className="flex-1 space-y-2">
-          <Skeleton width="85%" height={18} />
-          <Skeleton width="55%" height={18} />
-          <Skeleton width="45%" height={13} />
+    <div className="rounded-[24px] border-[0.5px] border-[rgba(15,15,20,0.06)] bg-white px-4 pb-3.5 pt-4" data-testid="opportunity-card-skeleton">
+      {/* Crest + title + club line */}
+      <div className="flex items-start gap-3">
+        <Skeleton width={52} height={52} className="rounded-[14px]" />
+        <div className="flex-1 space-y-2 pt-1">
+          <Skeleton width="80%" height={17} />
+          <Skeleton width="55%" height={13} />
         </div>
       </div>
-      {/* Meta */}
-      <div className="my-3.5 border-t border-gray-100" />
-      <Skeleton width="65%" height={13} />
-      {/* Perk pills */}
-      <div className="flex gap-1.5 mt-3">
-        <Skeleton width={72} height={26} className="rounded-full" />
-        <Skeleton width={60} height={26} className="rounded-full" />
-        <Skeleton width={66} height={26} className="rounded-full" />
+      {/* Team and package chips */}
+      <div className="mt-3 flex gap-1.5">
+        <Skeleton width={78} height={27} className="rounded-full" />
+        <Skeleton width={64} height={27} className="rounded-full" />
+        <Skeleton width={72} height={27} className="rounded-full" />
+      </div>
+      {/* Footer: starts + status */}
+      <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
+        <Skeleton width="42%" height={12} />
+        <Skeleton width={64} height={12} />
       </div>
     </div>
   )
