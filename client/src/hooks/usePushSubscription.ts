@@ -50,17 +50,30 @@ export function usePushSubscription() {
     }
 
     if (isNative) {
-      // For native, check if we have an FCM token stored in the database
+      // Native: this DEVICE is subscribed when the phone allows notifications
+      // and the account has a token for this platform. A token from another
+      // phone must not count: it hid the ask on every new device.
       let cancelled = false
-      supabase
-        .from('push_subscriptions')
-        .select('id')
-        .eq('profile_id', user.id)
-        .not('fcm_token', 'is', null)
-        .limit(1)
-        .then(({ data }) => {
-          if (!cancelled) setIsSubscribed(!!data && data.length > 0)
-        })
+      void (async () => {
+        try {
+          const { PushNotifications } = await import('@capacitor/push-notifications')
+          const { receive } = await PushNotifications.checkPermissions()
+          if (receive !== 'granted') {
+            if (!cancelled) setIsSubscribed(false)
+            return
+          }
+        } catch {
+          // Plugin unavailable: fall through to the stored-token check.
+        }
+        const { data } = await supabase
+          .from('push_subscriptions')
+          .select('id')
+          .eq('profile_id', user.id)
+          .eq('platform', Capacitor.getPlatform())
+          .not('fcm_token', 'is', null)
+          .limit(1)
+        if (!cancelled) setIsSubscribed(!!data && data.length > 0)
+      })()
       return () => { cancelled = true }
     }
 

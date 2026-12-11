@@ -138,6 +138,22 @@ async function signInAs(lab, ctx, { email, password }, label) {
       await sleep(1500)
     }
   }
+  // The app can leave /signin before the Terms gate was marked above (the loop
+  // stops on the first non-sign-in path): mark it here too.
+  try {
+    const late = await lab.eval((k) => {
+      let id = null
+      try { id = JSON.parse(localStorage.getItem(k) || 'null')?.user?.id ?? null } catch { /* no session yet */ }
+      if (!id || localStorage.getItem(`hockia-terms-${id}-1.1`) === 'accepted') return false
+      for (const v of ['1.0', '1.1']) localStorage.setItem(`hockia-terms-${id}-${v}`, 'accepted')
+      return true
+    }, AUTH_KEY)
+    if (late) {
+      ctx.note('Terms gate marked as seen after leaving sign-in')
+      try { await lab.go('/home') } catch { /* the app redirects on its own */ }
+      await sleep(1500)
+    }
+  } catch { /* window changing */ }
   // The native apps ask for notifications a few seconds after sign-in
   // (lib/pushAsk.ts 'entry'). Record the asks as used up on this device so
   // the sheet never covers a journey; nothing is written to the database.
@@ -188,6 +204,106 @@ async function layoutFacts(lab, scope) {
 export const scenarios = {
   async 'sign-in'(lab, ctx) {
     await signInAs(lab, ctx, qaCredentials(), 'player')
+  },
+
+  /**
+   * The notification ask on entry (founder 2026-12-10). Needs the phone's
+   * notification permission still unanswered: on Android run it with
+   * LAB_NO_GRANT=1 (the lab otherwise grants every permission at install).
+   * Checks: the sheet opens a few seconds after the app opens with no moment
+   * of intent; Not now counts one ask and closes it; the Inbox shows the
+   * reminder row; a member who saw the old once-only ask is asked again.
+   * With LAB_PUSH_ALLOW=1 it then taps "Turn on" in the Inbox row, answers
+   * the system dialog and expects the row to go once this device is
+   * registered (that writes this device's push_subscriptions row on staging).
+   */
+  async 'push-ask-entry'(lab, ctx) {
+    const key = await lab.eval((k) => {
+      let id = null
+      try { id = JSON.parse(localStorage.getItem(k) || 'null')?.user?.id ?? null } catch { /* no session */ }
+      return id ? `hockia-push-ask-done:${id}` : null
+    }, AUTH_KEY)
+    if (!key) throw new Error('push ask: not signed in')
+    const record = () => lab.eval((k) => localStorage.getItem(k), key)
+    const sheetUp = () => lab.eval(() => !!document.querySelector('[data-testid="push-ask-sheet"]'))
+    const waitSheet = async () => { for (let i = 0; i < 16; i++) { if (await sheetUp()) return true; await sleep(500) } return false }
+    const notNow = () => lab.eval(() => { const b = [...document.querySelectorAll('[data-testid="push-ask-sheet"] button')].find((x) => /^(not now|ahora no)$/i.test(x.textContent?.trim() || '')); b?.click(); return !!b })
+    try {
+      // 1. Never asked: the sheet opens on entry.
+      await lab.eval((k) => localStorage.removeItem(k), key)
+      await lab.go('/home')
+      if (!(await waitSheet())) throw new Error('push ask: the sheet did not open on entry (is the notification permission already answered on this device?)')
+      await sleep(600)
+      await ctx.shot('entry-ask')
+      if (!(await notNow())) throw new Error('push ask: no Not now button')
+      await sleep(800)
+      if (await sheetUp()) throw new Error('push ask: the sheet stayed open after Not now')
+      const first = JSON.parse((await record()) || '{}')
+      if (first.n !== 1) throw new Error(`push ask: expected one ask recorded, got ${JSON.stringify(first)}`)
+      ctx.note('sheet opened on entry; Not now closed it and recorded one ask')
+
+      // 2. Inside the retry window: no second ask; the Inbox shows the reminder.
+      await lab.go('/inbox')
+      await lab.waitFor('[data-testid="inbox-push-nudge"]', 15000)
+      await sleep(4000)
+      if (await sheetUp()) throw new Error('push ask: asked again inside the retry window')
+      await ctx.shot('inbox-reminder')
+      ctx.note(`Inbox reminder: "${await lab.eval(() => document.querySelector('[data-testid="inbox-push-nudge"]')?.textContent?.trim().slice(0, 140))}"`)
+
+      // 3. A member who saw the old once-only ask is asked again.
+      await lab.eval((k) => localStorage.setItem(k, '1'), key)
+      await lab.go('/home')
+      if (!(await waitSheet())) throw new Error('push ask: a member with the old once-only flag was not asked again')
+      await notNow()
+      await sleep(800)
+      const second = JSON.parse((await record()) || '{}')
+      if (second.n !== 2) throw new Error(`push ask: expected two asks after the legacy flag, got ${JSON.stringify(second)}`)
+      ctx.note('legacy once-only flag: asked again, now two asks recorded')
+
+      // 4. Optional: turn it on from the Inbox row and answer the system dialog.
+      if (process.env.LAB_PUSH_ALLOW === '1') {
+        await lab.go('/inbox')
+        await lab.waitFor('[data-testid="inbox-push-nudge"] button', 15000)
+        await lab.tap('[data-testid="inbox-push-nudge"] button')
+        await sleep(2500)
+        await ctx.shot('system-dialog')
+        if (lab.device.platform === 'android') {
+          await lab.native()
+          const allow = await lab.driver.$('id=com.android.permissioncontroller:id/permission_allow_button')
+          if (await allow.isExisting()) { await allow.click(); ctx.note('Android: system permission dialog shown and allowed') }
+          else ctx.note('Android: no system permission dialog appeared')
+        } else ctx.note('iOS: the session accepts the system dialog by itself (autoAcceptAlerts)')
+        let gone = false
+        for (let i = 0; i < 40 && !gone; i++) { await sleep(500); gone = await lab.eval(() => !document.querySelector('[data-testid="inbox-push-nudge"]')) }
+        await ctx.shot('after-turn-on')
+        if (!gone) {
+          // Say why: ask the push plugin directly what the phone answers.
+          try {
+            await lab.eval(() => {
+              const P = window.Capacitor?.Plugins?.PushNotifications
+              window.__pushProbe = { perm: null, out: P ? null : 'no push plugin' }
+              if (!P) return
+              P.checkPermissions().then((r) => { window.__pushProbe.perm = r.receive })
+              P.addListener('registration', (tk) => { window.__pushProbe.out = `token of ${String(tk.value).length} chars` })
+              P.addListener('registrationError', (e) => { window.__pushProbe.out = `registrationError: ${String(e.error).slice(0, 200)}` })
+              P.register()
+            })
+            let probe = null
+            for (let i = 0; i < 24; i++) { await sleep(500); probe = await lab.eval(() => window.__pushProbe); if (probe?.out) break }
+            const why = `permission ${probe?.perm}; register → ${probe?.out ?? 'no answer in 12 s'}`
+            ctx.note(`push plugin: ${why}`)
+            // The simulator build is unsigned, so Apple gives it no token: the
+            // permission was granted, which is all a simulator can show.
+            if (probe?.perm === 'granted' && /aps-environment/.test(probe?.out ?? '')) { ctx.note('permission granted; no token on an unsigned simulator build (expected)'); return }
+          } catch (e) { ctx.note(`push plugin probe failed: ${e.message.slice(0, 120)}`) }
+        }
+        if (!gone) throw new Error(`push ask: the reminder stayed after Turn on (row now says "${await lab.eval(() => document.querySelector('[data-testid="inbox-push-nudge"]')?.textContent?.trim().slice(0, 140))}")`)
+        ctx.note('Turn on: permission granted and this device registered; the reminder is gone')
+      }
+    } finally {
+      // Leave the asks used up so the sheet never covers a later journey.
+      try { await lab.eval((k) => localStorage.setItem(k, JSON.stringify({ n: 99, at: Date.now() })), key) } catch { /* window changing */ }
+    }
   },
 
   async 'home-feed'(lab, ctx) {
