@@ -112,12 +112,23 @@ describe('a campaign that is not in the list loaded earlier', () => {
   it('phone: an address that leads nowhere goes back to the list after that one read', async () => {
     const view = renderAt('/dashboard/offers/nope/edit')
     expect(h.refetch).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('offer-row')).toBeNull()
+    expect(screen.queryByTestId('campaigns-hub-row')).toBeNull()
     await act(async () => { h.answer() })
     view.rerender(tree('/dashboard/offers/nope/edit'))
-    expect(await screen.findByTestId('offer-row')).toBeTruthy()
+    // The phone list is Campaigns and results (slice 4).
+    expect(await screen.findByTestId('campaigns-hub-row')).toBeTruthy()
     expect(screen.queryByTestId('editor-stub')).toBeNull()
     expect(h.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('phone: the row "…" opens the actions as cards (export 98), the draft order of today kept', async () => {
+    h.phone = true
+    renderAt('/dashboard/offers')
+    const menu = await screen.findByTestId('campaigns-hub-row-menu')
+    await act(async () => { menu.click() })
+    const sheet = await screen.findByTestId('offer-actions')
+    expect(sheet.querySelector('h2')?.textContent).toBe('Kit')
+    expect([...sheet.querySelectorAll('[data-testid^="offer-action-"]')].map((b) => b.getAttribute('data-testid'))).toEqual(['offer-action-edit', 'offer-action-dup', 'offer-action-delete'])
   })
 
   it('desktop: never an empty editor in its place', async () => {

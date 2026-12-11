@@ -1192,5 +1192,22 @@
     "linkOnly": "It has not been shown inside Hockia yet. The members counted here opened it from a link.",
     "closingLinkOnly_one": "It was not shown inside Hockia; {{n}} member opened it from a link.",
     "closingLinkOnly_other": "It was not shown inside Hockia; {{n}} members opened it from a link."
+  },
+  "campaignsHub": {
+    "title": "Campaigns and results",
+    "periodAria": "Results period",
+    "contacted": "Contacted",
+    "seeAll": "See all results",
+    "waiting_one": "{{n}} person is waiting for your reply",
+    "waiting_other": "{{n}} people are waiting for your reply",
+    "reply": "Reply",
+    "section": "Your campaigns, {{live}} of {{limit}} live",
+    "draftLine": "Only you can see this",
+    "newCampaign": "New campaign",
+    "resultsError": "Results could not load. Your campaigns are below.",
+    "period_one": "{{count}} day",
+    "period_other": "{{count}} days",
+    "noneLive": "No member has seen it yet",
+    "noneEnded": "No member saw it"
   }
 }

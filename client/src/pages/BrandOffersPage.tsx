@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import Header from '@/components/Header'
 import { useAuthStore } from '@/lib/auth'
 import { useMyBrand } from '@/hooks/useMyBrand'
@@ -15,6 +15,7 @@ import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { OfferRow } from '@/components/brands/offers/OfferParts'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { OfferEditor } from '@/components/brands/offers/OfferEditor'
+import { CampaignsAndResults } from '@/components/brands/offers/CampaignsAndResults'
 import { useQuery } from '@tanstack/react-query'
 import { startCreate } from '@/components/create/createStartStore'
 import { logger } from '@/lib/logger'
@@ -267,6 +268,41 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
 
   const body = loading ? <ListSkeleton /> : offers.length === 0 ? empty : list
 
+  const sheets = (
+    <>
+      <ActionsSheet
+        offer={menuFor}
+        countries={menuFor ? names(offerShownFields(menuFor).country_ids).join(', ') : ''}
+        onClose={() => setMenuFor(null)}
+        onEdit={(o) => { setMenuFor(null); openEdit(o) }}
+        onReport={(o) => { setMenuFor(null); openReport(o) }}
+        onDuplicate={(o) => { setMenuFor(null); void runDuplicate(o) }}
+        onResume={(o) => { setMenuFor(null); void runState(o, 'resume').catch(() => undefined) }}
+        onConfirm={(o, action) => { setMenuFor(null); setConfirm({ offer: o, action }) }}
+        cards={isPhone}
+      />
+
+      <OfferConfirmSheet confirm={confirm} onClose={() => setConfirm(null)} onConfirm={(c) => runState(c.offer, c.action)} />
+
+      <LimitSheet
+        open={limitDraft !== null}
+        onClose={() => setLimitDraft(null)}
+        onChoose={() => { setLimitDraft(null); setDeskOpen(null) }}
+        onDraft={() => void saveLimitDraft()}
+      />
+    </>
+  )
+
+  // Phone: Campaigns and results on one screen (Create with Hockia AI slice 4).
+  if (isPhone) {
+    return (
+      <>
+        <CampaignsAndResults offers={offers} loading={loading} empty={empty} onOpen={openRow} onMenu={setMenuFor} onNew={openNew} />
+        {sheets}
+      </>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-surface-subtle" data-testid="brand-offers">
       <Header mobileHidden />
@@ -336,25 +372,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
         )}
       </main>
 
-      <ActionsSheet
-        offer={menuFor}
-        countries={menuFor ? names(offerShownFields(menuFor).country_ids).join(', ') : ''}
-        onClose={() => setMenuFor(null)}
-        onEdit={(o) => { setMenuFor(null); openEdit(o) }}
-        onReport={(o) => { setMenuFor(null); openReport(o) }}
-        onDuplicate={(o) => { setMenuFor(null); void runDuplicate(o) }}
-        onResume={(o) => { setMenuFor(null); void runState(o, 'resume').catch(() => undefined) }}
-        onConfirm={(o, action) => { setMenuFor(null); setConfirm({ offer: o, action }) }}
-      />
-
-      <OfferConfirmSheet confirm={confirm} onClose={() => setConfirm(null)} onConfirm={(c) => runState(c.offer, c.action)} />
-
-      <LimitSheet
-        open={limitDraft !== null}
-        onClose={() => setLimitDraft(null)}
-        onChoose={() => { setLimitDraft(null); setDeskOpen(null) }}
-        onDraft={() => void saveLimitDraft()}
-      />
+      {sheets}
     </div>
   )
 }
@@ -377,10 +395,12 @@ interface ActionsSheetProps {
   onDuplicate: (o: BrandOffer) => void
   onResume: (o: BrandOffer) => void
   onConfirm: (o: BrandOffer, action: 'pause' | 'end' | 'delete') => void
+  /** Phone (export 98): the title, then each action as a card with a chevron. */
+  cards?: boolean
 }
 
 /** B3 / B3-paused: what the brand can do with one offer. */
-function ActionsSheet({ offer, countries, onClose, onEdit, onReport, onDuplicate, onResume, onConfirm }: ActionsSheetProps) {
+function ActionsSheet({ offer, countries, onClose, onEdit, onReport, onDuplicate, onResume, onConfirm, cards = false }: ActionsSheetProps) {
   const t = useBrandsT()
   if (!offer) return null
   const title = offerShownFields(offer).title || t('offersPage.actions.untitled')
@@ -408,6 +428,30 @@ function ActionsSheet({ offer, countries, onClose, onEdit, onReport, onDuplicate
             : [edit, dup, end]
   // Anything that has gone live has something to report.
   const items = offer.live_at ? [report, ...base] : base
+
+  if (cards) {
+    // Export 98 look; the actions and their order stay today's (Addendum 2).
+    return (
+      <BottomSheet open onClose={onClose} ariaLabel={t('offersPage.actions.aria', { title })}>
+        <div className="px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)]" data-testid="offer-actions">
+          <h2 className="px-1 text-[20px] font-bold leading-[25px] text-ink-1">{title}</h2>
+          <ul className="mt-3 space-y-2.5">
+            {items.map((it) => (
+              <li key={it.key}>
+                <button type="button" onClick={it.run} className="flex min-h-[64px] w-full items-center gap-3 rounded-[16px] border border-line bg-white px-4 py-3 text-left active:bg-surface-subtle" data-testid={`offer-action-${it.key}`}>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-body font-semibold ${it.danger ? 'text-status-danger' : 'text-ink-1'}`}>{it.label}</span>
+                    <span className="mt-0.5 block text-secondary text-ink-2">{it.hint}</span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-ink-3" strokeWidth={2} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </BottomSheet>
+    )
+  }
 
   return (
     <BottomSheet open onClose={onClose} ariaLabel={t('offersPage.actions.aria', { title })}>
