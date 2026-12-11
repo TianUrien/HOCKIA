@@ -112,10 +112,11 @@ describe('a campaign that is not in the list loaded earlier', () => {
   it('phone: an address that leads nowhere goes back to the list after that one read', async () => {
     const view = renderAt('/dashboard/offers/nope/edit')
     expect(h.refetch).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('offer-row')).toBeNull()
+    expect(screen.queryByTestId('campaigns-hub-row')).toBeNull()
     await act(async () => { h.answer() })
     view.rerender(tree('/dashboard/offers/nope/edit'))
-    expect(await screen.findByTestId('offer-row')).toBeTruthy()
+    // The phone list is Campaigns and results (slice 4).
+    expect(await screen.findByTestId('campaigns-hub-row')).toBeTruthy()
     expect(screen.queryByTestId('editor-stub')).toBeNull()
     expect(h.refetch).toHaveBeenCalledTimes(1)
   })

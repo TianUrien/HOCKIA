@@ -15,6 +15,7 @@ import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { OfferRow } from '@/components/brands/offers/OfferParts'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { OfferEditor } from '@/components/brands/offers/OfferEditor'
+import { CampaignsAndResults } from '@/components/brands/offers/CampaignsAndResults'
 import { useQuery } from '@tanstack/react-query'
 import { startCreate } from '@/components/create/createStartStore'
 import { logger } from '@/lib/logger'
@@ -267,6 +268,40 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
 
   const body = loading ? <ListSkeleton /> : offers.length === 0 ? empty : list
 
+  const sheets = (
+    <>
+      <ActionsSheet
+        offer={menuFor}
+        countries={menuFor ? names(offerShownFields(menuFor).country_ids).join(', ') : ''}
+        onClose={() => setMenuFor(null)}
+        onEdit={(o) => { setMenuFor(null); openEdit(o) }}
+        onReport={(o) => { setMenuFor(null); openReport(o) }}
+        onDuplicate={(o) => { setMenuFor(null); void runDuplicate(o) }}
+        onResume={(o) => { setMenuFor(null); void runState(o, 'resume').catch(() => undefined) }}
+        onConfirm={(o, action) => { setMenuFor(null); setConfirm({ offer: o, action }) }}
+      />
+
+      <OfferConfirmSheet confirm={confirm} onClose={() => setConfirm(null)} onConfirm={(c) => runState(c.offer, c.action)} />
+
+      <LimitSheet
+        open={limitDraft !== null}
+        onClose={() => setLimitDraft(null)}
+        onChoose={() => { setLimitDraft(null); setDeskOpen(null) }}
+        onDraft={() => void saveLimitDraft()}
+      />
+    </>
+  )
+
+  // Phone: Campaigns and results on one screen (Create with Hockia AI slice 4).
+  if (isPhone) {
+    return (
+      <>
+        <CampaignsAndResults offers={offers} loading={loading} empty={empty} onOpen={openRow} onMenu={setMenuFor} onNew={openNew} />
+        {sheets}
+      </>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-surface-subtle" data-testid="brand-offers">
       <Header mobileHidden />
@@ -336,25 +371,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
         )}
       </main>
 
-      <ActionsSheet
-        offer={menuFor}
-        countries={menuFor ? names(offerShownFields(menuFor).country_ids).join(', ') : ''}
-        onClose={() => setMenuFor(null)}
-        onEdit={(o) => { setMenuFor(null); openEdit(o) }}
-        onReport={(o) => { setMenuFor(null); openReport(o) }}
-        onDuplicate={(o) => { setMenuFor(null); void runDuplicate(o) }}
-        onResume={(o) => { setMenuFor(null); void runState(o, 'resume').catch(() => undefined) }}
-        onConfirm={(o, action) => { setMenuFor(null); setConfirm({ offer: o, action }) }}
-      />
-
-      <OfferConfirmSheet confirm={confirm} onClose={() => setConfirm(null)} onConfirm={(c) => runState(c.offer, c.action)} />
-
-      <LimitSheet
-        open={limitDraft !== null}
-        onClose={() => setLimitDraft(null)}
-        onChoose={() => { setLimitDraft(null); setDeskOpen(null) }}
-        onDraft={() => void saveLimitDraft()}
-      />
+      {sheets}
     </div>
   )
 }

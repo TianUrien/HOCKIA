@@ -1237,5 +1237,22 @@
     "closingLinkOnly_one": "No se mostró dentro de Hockia; {{n}} integrante la abrió desde un enlace.",
     "closingLinkOnly_other": "No se mostró dentro de Hockia; {{n}} integrantes la abrieron desde un enlace.",
     "closingLinkOnly_many": "No se mostró dentro de Hockia; {{n}} integrantes la abrieron desde un enlace."
+  },
+  "campaignsHub": {
+    "title": "Campañas y resultados",
+    "periodAria": "Período de resultados",
+    "contacted": "Te escribieron",
+    "seeAll": "Ver todos los resultados",
+    "waiting_one": "{{n}} persona espera tu respuesta",
+    "waiting_other": "{{n}} personas esperan tu respuesta",
+    "reply": "Responder",
+    "section": "Tus campañas, {{live}} de {{limit}} activas",
+    "draftLine": "Solo tú puedes verla",
+    "newCampaign": "Nueva campaña",
+    "resultsError": "No se pudieron cargar los resultados. Tus campañas están abajo.",
+    "period_one": "{{count}} día",
+    "period_other": "{{count}} días",
+    "waiting_many": "{{n}} personas esperan tu respuesta",
+    "period_many": "{{count}} días"
   }
 }

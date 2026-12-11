@@ -403,6 +403,29 @@ export function offerStatusLine(o: BrandOffer, now: Date = new Date()): string {
   }
 }
 
+/**
+ * The shorter line on the phone's Campaigns and results rows (export 97):
+ * live reads "158 shown, 12 went to your store. 3 days left" (contacted
+ * instead of the store when the campaign has no store link); a draft says only
+ * the owner sees it; the rest keep the list's line.
+ */
+export function offerShortLine(o: BrandOffer, now: Date = new Date()): string {
+  if (o.status === 'live') {
+    const counts = isSmallAudience(o)
+      ? tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })
+      : [countPart('shown', o.shown), linkOptional(o.objective) && !(o.store_visits ?? 0) ? countPart('contacted', o.contacted) : countPart('storeVisits', o.store_visits ?? 0)].join(', ')
+    return [counts, daysLeftLine(o, now)].filter(Boolean).join('. ')
+  }
+  if (o.status === 'draft' || o.status === 'in_review') return tBrands('campaignsHub.draftLine')
+  return offerStatusLine(o, now)
+}
+
+/** Phone order (export 97): live, drafts, paused, taken down, ended. */
+export function hubOrder(o: Pick<BrandOffer, 'status' | 'pending_status'>): number {
+  if (o.status === 'not_approved' || o.pending_status === 'not_approved') return 3
+  return { live: 0, draft: 1, in_review: 1, paused: 2, ended: 4 }[o.status as 'live'] ?? 4
+}
+
 /** The offer as members will see it: a pending change wins over the live copy. */
 export function offerShownFields(o: BrandOffer): OfferFields {
   return { ...pickFields(o), ...(o.pending ?? {}) } as OfferFields

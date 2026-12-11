@@ -93,6 +93,8 @@ export default function MobileBottomNav() {
       /^\/dashboard\/opportunities\/[^/]+\/applicants\/[^/]+$/.test(location.pathname) ||
       // Brand offer editor: Cancel / Save draft with its own Send bar (Figma 08 Brands B2).
       /^\/offers\/[^/]+$/.test(location.pathname) ||
+      // Campaigns and results (Create with Hockia AI slice 4, export 4): a pushed screen with its own New campaign bar.
+      location.pathname === '/dashboard/offers' ||
       location.pathname === '/dashboard/offers/new' || /^\/dashboard\/offers\/[^/]+\/edit$/.test(location.pathname) ||
       // Edit club profile: back / Done, no tab bar (Figma 04 Club D1.27).
       location.pathname === '/dashboard/club/edit' ||
