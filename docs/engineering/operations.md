@@ -222,6 +222,20 @@ reminders are dispatched through database webhooks to the `notify-*`
 functions. A cron that invokes an HTTP function must use a cooldown shorter
 than its cadence or it will skip runs (2026-07 recap fix).
 
+`opportunity_freshness_daily` (07:45 UTC, added 2026-12-11) runs
+`run_opportunity_freshness()`. It does nothing until
+`application_response_settings.freshness_enabled` is true (ships false).
+When on: a publisher is asked "is this one still open?" about one open
+opportunity at a time, the oldest first, when its start date has passed or
+60 days have gone by since it was published or last confirmed; a reminder
+goes on day 6 and the opportunity closes by itself on day 7
+(`closed_reason = 'expired'`, `auto_closed_at` set). In-app and push only,
+no email. Arming it is a founder decision per project: on the first run
+every publisher with a due opportunity gets one question (7 publishers in
+production when measured 2026-12-11). Turn off by setting the switch back
+to false; pending questions then stay as they are and nothing closes.
+Push texts live in `send-push`, which must be deployed with the migration.
+
 ## 7. Known traps
 
 - **Wrong project linked**: check `supabase/.temp/project-ref` before every

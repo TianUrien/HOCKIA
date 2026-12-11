@@ -334,9 +334,14 @@
     "backToRole": "Back to the opportunity"
   },
   "coachEmpty": {
-    "title": "No coaching opportunities open right now",
-    "alertsTitle": "Coaching opportunity alerts",
-    "alertsDescription": "Push and email when an opportunity fits you",
+    "title": "No coaching opportunities right now",
+    "body": "Clubs post them through the year. Get a notification when the next one is posted.",
+    "notifyMe": "Notify me",
+    "alertOn": "Alert on",
+    "alertOnTitle": "We will tell you about the next one",
+    "alertOnBody": "You get a notification when a club posts a coaching opportunity.",
+    "turnOff": "Turn off alert",
+    "listRow": "You get a notification when a club posts a coaching opportunity.",
     "beReady": "Be ready for the next one",
     "careerTitle": "Add your coaching career",
     "careerDetail": "Clubs read career first. You have none yet.",
@@ -412,7 +417,10 @@
     "messageClubAria": "Message club",
     "apply": "Apply",
     "backToList": "Opportunities",
-    "similarTitle": "Similar opportunities"
+    "similarTitle": "Similar opportunities",
+    "confirmedOpenToday": "Confirmed open by the club today",
+    "confirmedOpen_one": "Confirmed open by the club {{count}} day ago",
+    "confirmedOpen_other": "Confirmed open by the club {{count}} days ago"
   },
   "timeline": {
     "applied": "You applied",

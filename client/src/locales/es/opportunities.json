@@ -527,9 +527,14 @@
     "backToRole": "Volver a la oportunidad"
   },
   "coachEmpty": {
-    "title": "No hay oportunidades abiertas para entrenadores/as en este momento",
-    "alertsTitle": "Alertas de oportunidades para entrenadores/as",
-    "alertsDescription": "Notificación y email cuando una oportunidad encaja con tu perfil",
+    "title": "No hay oportunidades para entrenadores/as ahora",
+    "body": "Los clubes las publican durante todo el año. Recibe una notificación cuando se publique la próxima.",
+    "notifyMe": "Avisarme",
+    "alertOn": "Alerta activada",
+    "alertOnTitle": "Te avisaremos de la próxima",
+    "alertOnBody": "Recibes una notificación cuando un club publica una oportunidad para entrenadores/as.",
+    "turnOff": "Desactivar alerta",
+    "listRow": "Recibes una notificación cuando un club publica una oportunidad para entrenadores/as.",
     "beReady": "Prepárate para la próxima",
     "careerTitle": "Sumar tu trayectoria como entrenador/a",
     "careerDetail": "Los clubes miran primero la trayectoria. Todavía no cargaste nada.",
@@ -605,7 +610,11 @@
     "messageClubAria": "Escribir al club",
     "apply": "Postularse",
     "backToList": "Oportunidades",
-    "similarTitle": "Oportunidades similares"
+    "similarTitle": "Oportunidades similares",
+    "confirmedOpenToday": "El club confirmó hoy que sigue abierta",
+    "confirmedOpen_one": "El club confirmó hace {{count}} día que sigue abierta",
+    "confirmedOpen_many": "El club confirmó hace {{count}} días que sigue abierta",
+    "confirmedOpen_other": "El club confirmó hace {{count}} días que sigue abierta"
   },
   "timeline": {
     "applied": "Postulación enviada",

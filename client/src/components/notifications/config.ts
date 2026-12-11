@@ -400,6 +400,44 @@ const notificationConfigs: Partial<Record<NotificationKind, NotificationRenderCo
     getDescription: (notification) => getMetadataString(notification, 'summary') || tNotifications('kinds.applicantsClosingSoon.description'),
     getRoute: clubReminderRoute,
   },
+  // Opportunity freshness (20261211100000): the publisher is asked whether an
+  // opportunity is still open, reminded on day 6, and told when it closed by
+  // itself on day 7. Amber only while the publisher must act; the closed
+  // notice is grey. All three open the publisher's Opportunities, where the
+  // question (or the closed opportunity) is.
+  opportunity_still_open_prompt: {
+    icon: Hourglass,
+    get badgeText() { return tNotifications('kinds.opportunityStillOpenPrompt.badge') },
+    accentClassName: 'bg-status-warning-soft text-status-warning',
+    getTitle: (notification) => {
+      const title = getMetadataString(notification, 'opportunity_title')
+      return title ? tNotifications('kinds.opportunityStillOpenPrompt.title', { title }) : tNotifications('kinds.opportunityStillOpenPrompt.titleNoRole')
+    },
+    getDescription: () => tNotifications('kinds.opportunityStillOpenPrompt.description'),
+    getRoute: () => '/opportunities',
+  },
+  opportunity_still_open_last_call: {
+    icon: Hourglass,
+    get badgeText() { return tNotifications('kinds.opportunityStillOpenLastCall.badge') },
+    accentClassName: 'bg-status-warning-soft text-status-warning',
+    getTitle: (notification) => {
+      const title = getMetadataString(notification, 'opportunity_title')
+      return title ? tNotifications('kinds.opportunityStillOpenLastCall.title', { title }) : tNotifications('kinds.opportunityStillOpenLastCall.titleNoRole')
+    },
+    getDescription: () => tNotifications('kinds.opportunityStillOpenLastCall.description'),
+    getRoute: () => '/opportunities',
+  },
+  opportunity_closed_unconfirmed: {
+    icon: Briefcase,
+    get badgeText() { return tNotifications('kinds.opportunityClosedUnconfirmed.badge') },
+    accentClassName: 'bg-gray-100 text-gray-600',
+    getTitle: (notification) => {
+      const title = getMetadataString(notification, 'opportunity_title')
+      return title ? tNotifications('kinds.opportunityClosedUnconfirmed.title', { title }) : tNotifications('kinds.opportunityClosedUnconfirmed.titleNoRole')
+    },
+    getDescription: () => tNotifications('kinds.opportunityClosedUnconfirmed.description'),
+    getRoute: () => '/opportunities',
+  },
   profile_completed: {
     icon: CheckCircle2,
     get badgeText() { return tNotifications('kinds.profileCompleted.badge') },

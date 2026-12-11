@@ -594,6 +594,49 @@ export function buildPushPayload(
       }
     }
 
+    // ── Opportunity freshness (20261211100000) ──
+    // The publisher is asked whether an opportunity is still open, reminded on
+    // day 6 and told when it closed by itself. All three open the publisher's
+    // Opportunities. Mirrors client components/notifications/config.ts. The
+    // tag is keyed by the opportunity id, never its title (see above).
+    case 'opportunity_still_open_prompt':
+    case 'opportunity_still_open_last_call':
+    case 'opportunity_closed_unconfirmed': {
+      const title = getString(metadata, 'opportunity_title')
+      const opportunityId = getString(metadata, 'opportunity_id')
+      const tag = opportunityId ? `opportunity-freshness-${opportunityId}` : 'opportunity-freshness'
+      if (kind === 'opportunity_still_open_prompt') {
+        return {
+          title: es
+            ? (title ? `¿${title} sigue abierta?` : '¿Tu oportunidad sigue abierta?')
+            : (title ? `Is ${title} still open?` : 'Is your opportunity still open?'),
+          body: es ? 'Responde en 7 días o se cierra sola.' : 'Answer in 7 days or it closes by itself.',
+          url: '/opportunities',
+          tag,
+        }
+      }
+      if (kind === 'opportunity_still_open_last_call') {
+        return {
+          title: es
+            ? (title ? `Último día para confirmar ${title}` : 'Último día para confirmar tu oportunidad')
+            : (title ? `Last day to confirm ${title}` : 'Last day to confirm your opportunity'),
+          body: es ? 'Se cierra mañana si no dices que sigue abierta.' : 'It closes tomorrow unless you say it is still open.',
+          url: '/opportunities',
+          tag,
+        }
+      }
+      return {
+        title: es
+          ? (title ? `${title} se cerró` : 'Tu oportunidad se cerró')
+          : (title ? `${title} was closed` : 'Your opportunity was closed'),
+        body: es
+          ? 'No hubo respuesta en 7 días. Puedes publicarla de nuevo cuando quieras.'
+          : 'There was no answer in 7 days. You can post it again any time.',
+        url: '/opportunities',
+        tag,
+      }
+    }
+
     // ── Milestones ──
     case 'profile_completed':
       return {

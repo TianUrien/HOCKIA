@@ -203,11 +203,13 @@ describe('Opportunities · no coaching role open', () => {
     wrap(<OpportunitiesPage />)
     await waitFor(() => expect(screen.getByTestId('coach-roles-empty')).toBeInTheDocument())
     expect(screen.queryByTestId('role-card')).toBeNull()
-    expect(screen.getByText('No coaching opportunities open right now')).toBeInTheDocument()
+    // The alert reads the existing setting, on by default: the card says so (founder 2026-12-11).
+    expect(screen.getByTestId('coach-alert-on').textContent).toBe('Alert on')
+    expect(screen.getByText('We will tell you about the next one')).toBeInTheDocument()
+    expect(screen.getByText('You get a notification when a club posts a coaching opportunity.')).toBeInTheDocument()
     expect(screen.getByTestId('coach-roles-posted-line').textContent).toBe('4 coaching opportunities were posted on Hockia this year')
     expect(screen.getByTestId('coach-roles-open-line').textContent).toBe('Coaching opportunities: 0 open')
-    const alerts = screen.getByRole('switch', { name: 'Coaching opportunity alerts' })
-    expect(alerts).toHaveAttribute('aria-checked', 'true')
+    const alerts = screen.getByRole('button', { name: 'Turn off alert' })
     fireEvent.click(alerts)
     expect(toggleSpy).toHaveBeenCalledWith('notify_opportunities', true)
     fireEvent.click(screen.getByTestId('coach-ready-career'))
@@ -220,6 +222,26 @@ describe('Opportunities · no coaching role open', () => {
     postedThisYear: 4, recentlyClosed: closed, ownStatuses: {}, careerEntryCount: 0, acceptedReferenceCount: 0,
     alertsOn: false, onToggleAlerts: vi.fn(), onAddCareer: vi.fn(), onAskReference: vi.fn(), onOpenRole: vi.fn(), now: NOW,
   }
+
+  it('alert off: says nothing is open and offers "Notify me"; alert on: "Alert on" and "Turn off alert"', () => {
+    const onToggleAlerts = vi.fn()
+    const { rerender } = render(<CoachRolesEmptyState {...base} onToggleAlerts={onToggleAlerts} />)
+    expect(screen.getByText('No coaching opportunities right now')).toBeInTheDocument()
+    expect(screen.getByText('Clubs post them through the year. Get a notification when the next one is posted.')).toBeInTheDocument()
+    expect(screen.queryByTestId('coach-alert-on')).toBeNull()
+    const notify = screen.getByRole('button', { name: 'Notify me' })
+    expect(notify.className).toContain('h-[52px]')
+    fireEvent.click(notify)
+    expect(onToggleAlerts).toHaveBeenCalledTimes(1)
+    rerender(<CoachRolesEmptyState {...base} alertsOn onToggleAlerts={onToggleAlerts} />)
+    expect(screen.getByTestId('coach-alert-on').textContent).toBe('Alert on')
+    expect(screen.queryByText('No coaching opportunities right now')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off alert' }))
+    expect(onToggleAlerts).toHaveBeenCalledTimes(2)
+    // While the write is in flight the button cannot be tapped twice.
+    rerender(<CoachRolesEmptyState {...base} alertsOn alertsBusy onToggleAlerts={onToggleAlerts} />)
+    expect(screen.getByRole('button', { name: 'Turn off alert' })).toBeDisabled()
+  })
 
   it('the year line hides when the count is unreadable or 0', () => {
     const { rerender } = render(<CoachRolesEmptyState {...base} postedThisYear={null} />)
@@ -260,10 +282,11 @@ describe('Opportunities · no coaching role open', () => {
     expect(base.onOpenRole).toHaveBeenCalledWith('c1')
   })
 
-  it('no pill on a closed role the coach did not apply to; no switch state leak', () => {
+  it('no pill on a closed role the coach did not apply to; no alert state leak', () => {
     render(<CoachRolesEmptyState {...base} />)
     expect(screen.queryByTestId('coach-closed-role-status')).toBeNull()
-    expect(screen.getByRole('switch', { name: 'Coaching opportunity alerts' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByTestId('coach-alert-on')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Notify me' })).toBeInTheDocument()
   })
 
   it('helpers', () => {

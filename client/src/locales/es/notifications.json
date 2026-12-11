@@ -121,6 +121,24 @@
       "title": "Último día para responder una postulación",
       "description": "Una postulación se cierra mañana."
     },
+    "opportunityStillOpenPrompt": {
+      "badge": "¿Sigue abierta?",
+      "title": "¿{{title}} sigue abierta?",
+      "titleNoRole": "¿Tu oportunidad sigue abierta?",
+      "description": "Responde en 7 días o se cierra sola."
+    },
+    "opportunityStillOpenLastCall": {
+      "badge": "Último aviso",
+      "title": "Último día para confirmar {{title}}",
+      "titleNoRole": "Último día para confirmar tu oportunidad",
+      "description": "Se cierra mañana si no dices que sigue abierta."
+    },
+    "opportunityClosedUnconfirmed": {
+      "badge": "Oportunidad cerrada",
+      "title": "{{title}} se cerró",
+      "titleNoRole": "Tu oportunidad se cerró",
+      "description": "No hubo respuesta en 7 días. Puedes publicarla de nuevo cuando quieras."
+    },
     "applicantsClosingSoon": {
       "badge": "Cierre próximo",
       "title": "Hay deportistas esperando tu respuesta",

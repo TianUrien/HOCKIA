@@ -872,6 +872,16 @@
     "signInConnectionsNoName": "Sign in to see this club's connections.",
     "signInButton": "Sign in"
   },
+  "stillOpen": {
+    "title": "Is this one still open?",
+    "bodyStartDate": "{{title}} was due to start in {{month}}. If you do not answer in 7 days it closes by itself.",
+    "bodyAge_one": "{{title}} was posted {{count}} day ago. If you do not answer in 7 days it closes by itself.",
+    "bodyAge_other": "{{title}} was posted {{count}} days ago. If you do not answer in 7 days it closes by itself.",
+    "stillOpen": "Still open",
+    "closeIt": "Close it",
+    "confirmed": "It stays open. We will ask again in 60 days.",
+    "failed": "That did not save. Try again."
+  },
   "roleOutcome": {
     "banner": "Closed. Did you fill it?",
     "answer": "Answer",
