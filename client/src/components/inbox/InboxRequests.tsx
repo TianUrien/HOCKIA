@@ -139,7 +139,7 @@ export function InboxRequests({
                         type="button"
                         disabled={busy}
                         onClick={() => void act(request, 'accept')}
-                        className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' })}
+                        className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' }) + " relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"}
                       >
                         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label={t('requests.accepting')} /> : t('requests.accept')}
                       </button>
@@ -251,7 +251,7 @@ function ClubInvitationRow({ invite, busy, respond }: {
             type="button"
             disabled={busy}
             onClick={() => void respond(invite.clubMemberId, 'accept')}
-            className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' })}
+            className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' }) + " relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"}
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label={t('requests.clubAccepting')} /> : t('requests.clubAccept')}
           </button>

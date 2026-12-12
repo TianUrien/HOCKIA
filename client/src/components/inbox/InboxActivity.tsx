@@ -13,6 +13,8 @@ import { trackDbEvent } from '@/lib/trackDbEvent'
 import { friendRequestToastType } from '@/lib/friendshipErrors'
 import { useRespondToClubInvite } from '@/hooks/useRespondToClubInvite'
 import { ActivityCards } from '@/components/pulse/ActivityCards'
+import { MESSAGE_NOTIFICATION_KINDS } from '@/lib/inboxSegmentDots'
+
 import { useInboxT } from '@/i18n/ns/inbox'
 
 const GROUP_KEYS = {
@@ -21,6 +23,8 @@ const GROUP_KEYS = {
   Earlier: 'activity.groups.earlier',
 } as const
 
+
+const isRequestKind = (kind: string) => kind === 'friend_request_received' || kind === 'club_invitation_received'
 /**
  * Inbox › Activity (Figma 100:531): profile views, club replies, expired
  * applications, references — one list, newest first. Rows are List item /
@@ -53,7 +57,10 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
     () =>
       notifications
         .filter((n) => !n.clearedAt)
-        .filter((n) => !(hideIds && n.sourceEntityId && (n.kind === 'friend_request_received' || n.kind === 'club_invitation_received') && hideIds.has(n.sourceEntityId)))
+        // Messages have their own tab and dot (nav v2).
+        .filter((n) => !MESSAGE_NOTIFICATION_KINDS.has(n.kind))
+        // Phone: a request still waiting shows once, in the Requests block.
+        .filter((n) => !(hideIds && n.sourceEntityId && isRequestKind(n.kind) && hideIds.has(n.sourceEntityId)))
         .slice()
         .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
     [notifications, hideIds],
@@ -88,13 +95,6 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
       {/* What needs you first, then what happened (founder 2026-11-24). */}
       <ActivityCards cap={cardCap} />
       {requestsBlock}
-      {unreadCount > 0 && (
-        <div className="flex justify-end px-5 pb-1">
-          <button type="button" onClick={() => void markAllRead()} className="flex h-9 items-center text-secondary font-semibold text-hockia-primary">
-            {t('activity.markAllRead')}
-          </button>
-        </div>
-      )}
       {rows.length === 0 ? (
         <p className="px-5 py-8 text-center text-row text-ink-2">{t('activity.empty')}</p>
       ) : (
@@ -110,10 +110,13 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
             const name = actor?.fullName || actor?.username || t('activity.memberFallback')
             const description = config.getDescription?.(notification)
             const route = resolveNotificationRoute(notification)
-            const isFriendRequest = notification.kind === 'friend_request_received'
+            // With the pending set known (phone), a request row is history: it
+            // never shows Accept or Decline once it is no longer pending.
+            const actionable = !hideIds
+            const isFriendRequest = actionable && notification.kind === 'friend_request_received'
             // Squad invitations answer inline too (same buttons as a friend
             // request); the row itself still opens the club profile.
-            const isClubInvite = notification.kind === 'club_invitation_received' && Boolean(notification.sourceEntityId)
+            const isClubInvite = actionable && notification.kind === 'club_invitation_received' && Boolean(notification.sourceEntityId)
             const busy = isClubInvite
               ? clubInvite.pendingId === notification.sourceEntityId
               : pendingFriendshipId === notification.sourceEntityId
@@ -123,7 +126,17 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
             }
             return (
               <li key={notification.id}>
-                {header && <h3 className="px-5 pb-1 pt-4 text-micro font-semibold uppercase tracking-[0.06em] text-ink-3" data-testid="activity-group">{t(GROUP_KEYS[group])}</h3>}
+                {header && (
+                  // "Mark all as read" sits on the first day header's line (UX 2026-12-12), 44 pt tall.
+                  <div className="flex items-center justify-between px-5 pt-2">
+                    <h3 className="py-3 text-micro font-semibold uppercase tracking-[0.06em] text-ink-3" data-testid="activity-group">{t(GROUP_KEYS[group])}</h3>
+                    {index === 0 && unreadCount > 0 && (
+                      <button type="button" onClick={() => void markAllRead()} className="-mr-2 flex h-11 items-center px-2 text-secondary font-semibold text-hockia-primary" data-testid="activity-mark-all-read">
+                        {t('activity.markAllRead')}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <ActivityRow
                   className={lastInGroup ? 'is-last' : undefined}
                   leading={
