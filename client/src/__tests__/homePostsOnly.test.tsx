@@ -36,6 +36,15 @@ describe('PostEntry', () => {
     expect(onCompose).toHaveBeenCalledTimes(1)
   })
 
+  it('the photo icon picks photos and hands them to the composer (nav v2 decision 7)', async () => {
+    const onPhotos = vi.fn()
+    render(<PostEntry onCompose={vi.fn()} onPhotos={onPhotos} />)
+    expect(screen.getByRole('button', { name: 'Add photos' })).toBeInTheDocument()
+    const file = new File(['x'], 'pitch.jpg', { type: 'image/jpeg' })
+    await userEvent.upload(screen.getByTestId('home-post-entry-photo-input'), file)
+    expect(onPhotos).toHaveBeenCalledWith([file])
+  })
+
   it('speaks to a club as a club', () => {
     auth.profile.role = 'club'
     render(<PostEntry onCompose={vi.fn()} />)

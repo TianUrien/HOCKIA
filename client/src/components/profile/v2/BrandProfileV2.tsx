@@ -29,6 +29,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet'
 import { BlurImage } from '@/components/home/v1/BlurImage'
 import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import { cn } from '@/lib/utils'
+import { DrawerMenuButton } from '@/components/nav/NavDrawer'
 import { useQueuedToggle } from '@/hooks/useQueuedToggle'
 import pitchHorizontal from '@/assets/community/pitch-full-horizontal.svg'
 import { CompactHeader, SectionAnchors } from './ProfileChrome'
@@ -501,9 +502,10 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
           <div className="absolute inset-x-4 top-[max(env(safe-area-inset-top),12px)] flex items-center justify-between pt-1">
             {owner
               // With no cover the "Add a cover" circle is the one camera action.
-              ? (cover ? <button type="button" onClick={props.onEdit} aria-label={t('profile.hero.editCover')} className={GLASS_BTN}><Camera className="h-[22px] w-[22px]" strokeWidth={1.6} /></button> : <span />)
+              ? <DrawerMenuButton className={GLASS_BTN} />
               : <button type="button" onClick={back} aria-label={t('profile.hero.back')} className={cn(GLASS_BTN, 'lg:invisible')}><BackGlyph className="h-[22px] w-[22px]" strokeWidth={1.8} /></button>}
             <div className="flex items-center gap-2">
+              {owner && cover && <button type="button" onClick={props.onEdit} aria-label={t('profile.hero.editCover')} className={GLASS_BTN}><Camera className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>}
               <button type="button" onClick={() => void share()} aria-label={t('profile.hero.share')} className={GLASS_BTN}><Share className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>
               {owner
                 ? <button type="button" onClick={() => navigate('/settings')} aria-label={t('profile.hero.settings')} className={GLASS_BTN}><Settings className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>

@@ -44,6 +44,8 @@ export default function HomePage() {
   const [composing, setComposing] = useState(false)
   // "Write a post with me" (Hockia AI): the post it wrote opens here, filled; empty for "Write it myself".
   const [writtenPost, setWrittenPost] = useState<string | null>(null)
+  // Photos picked from the post entry's photo icon, handed to the composer on open.
+  const [seedPhotos, setSeedPhotos] = useState<File[] | undefined>(undefined)
   const handed = usePostDraftHandoff((s) => s.text)
   useEffect(() => {
     if (handed === null) return
@@ -64,7 +66,8 @@ export default function HomePage() {
   // point at /home?tab=pulse: that lives in Inbox › Activity now.
   if (params.get('tab') === 'pulse') return <Navigate to="/inbox/activity" replace />
 
-  const openComposer = () => { setWrittenPost(null); setComposing(true) }
+  const openComposer = () => { setWrittenPost(null); setSeedPhotos(undefined); setComposing(true) }
+  const composeWithPhotos = (files: File[]) => { setWrittenPost(null); setSeedPhotos(files); setComposing(true) }
 
   return (
     <div className="min-h-screen bg-white">
@@ -88,7 +91,7 @@ export default function HomePage() {
             header={
               <>
                 {/* Posting is the first thing Home offers (founder 2026-11-24). */}
-                <PostEntry onCompose={openComposer} />
+                <PostEntry onCompose={openComposer} onPhotos={composeWithPhotos} />
                 {/* No country on the profile: ask first, everything below picks by place (2026-11-07). */}
                 <CountryConfirmCard />
                 {/* Brands: their own results first, the feed below (2026-11-07). */}
@@ -106,9 +109,10 @@ export default function HomePage() {
         <Suspense fallback={null}>
           <PostComposerModal
             isOpen
-            onClose={() => { setComposing(false); setWrittenPost(null) }}
+            onClose={() => { setComposing(false); setWrittenPost(null); setSeedPhotos(undefined) }}
             onPostCreated={(item) => prependItemRef.current?.(item)}
             initialText={writtenPost}
+            initialImageFiles={seedPhotos}
           />
         </Suspense>
       )}

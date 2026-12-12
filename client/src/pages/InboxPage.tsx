@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Pencil } from 'lucide-react'
 import { Header, NewMessageModal } from '@/components'
+import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
 import { IconButton } from '@/components/ui/IconButton'
 import { InboxMessages } from '@/components/inbox/InboxMessages'
@@ -54,7 +55,7 @@ function PhoneInbox() {
     <div className="min-h-screen bg-white">
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24">
-        <LargeTitleBar title={t('page.title')} trailing={newMessageButton} />
+        <LargeTitleBar title={t('page.title')} leading={<DrawerAvatarButton />} trailing={newMessageButton} />
 
         <div className="px-5 pb-2 pt-0.5">
           <InboxSegmentControl value={active} onChange={setSegment} />

@@ -111,7 +111,9 @@
     "mainLabel": "Principal",
     "guestLabel": "Explorar Hockia",
     "createProfile": "Crear un perfil",
-    "join": "Unirse"
+    "join": "Unirse",
+    "activity": "Actividad",
+    "messages": "Mensajes"
   },
   "modal": {
     "close": "Cerrar la ventana"
@@ -389,5 +391,45 @@
     "question": "¿Tienes una duda?",
     "ask": "Pregunta a Hockia",
     "draft": "Necesito ayuda en esta pantalla: {{screen}}"
+  },
+  "navDrawer": {
+    "label": "Menú",
+    "open": "Abrir menú",
+    "viewProfile": "Ver perfil",
+    "viewClubProfile": "Ver perfil del club",
+    "viewBrandProfile": "Ver perfil de la marca",
+    "inPlace": "en {{place}}",
+    "groups": {
+      "recruiting": "Reclutamiento",
+      "yourHockey": "Tu hockey",
+      "yourBrand": "Tu marca",
+      "explore": "Explorar"
+    },
+    "rows": {
+      "findPlayers": "Buscar jugadores",
+      "postOpportunity": "Publicar una oportunidad",
+      "squad": "Plantel e invitaciones",
+      "clubLeague": "Club y liga",
+      "viewers": "Quién vio tu club",
+      "applied": "Postulaciones",
+      "availability": "Disponibilidad",
+      "passports": "Pasaportes y permisos",
+      "references": "Referencias",
+      "friends": "Amigos",
+      "partnerships": "Acuerdos con marcas",
+      "openToCoach": "Disponible para entrenar",
+      "myOpportunities": "Mis oportunidades",
+      "campaigns": "Campañas y resultados",
+      "ambassadors": "Embajadores",
+      "followers": "Seguidores",
+      "products": "Productos",
+      "openToPartners": "Abierta a acuerdos",
+      "matches": "Partidos dirigidos",
+      "levelFederation": "Nivel y federación",
+      "marketplace": "Marketplace",
+      "world": "Mundo",
+      "settings": "Configuración",
+      "help": "Ayuda y comentarios"
+    }
   }
 }

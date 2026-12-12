@@ -10,9 +10,9 @@ import { useSettingsT } from '@/i18n/ns/settings'
  * Notifications · Privacy): caps section label, white rounded group with
  * hairline rows, footnote under a group, and the green switch.
  */
-export function SettingsGroup({ label, footer, trailingLabels, children }: { label?: string; footer?: ReactNode; trailingLabels?: string[]; children: ReactNode }) {
+export function SettingsGroup({ label, footer, trailingLabels, children, id }: { label?: string; footer?: ReactNode; trailingLabels?: string[]; children: ReactNode; id?: string }) {
   return (
-    <section className="mt-6 first:mt-2">
+    <section id={id} className="mt-6 scroll-mt-20 first:mt-2">
       {(label || trailingLabels) && (
         <div className="flex items-end justify-between px-4 pb-2">
           <h2 className="text-caption font-semibold uppercase tracking-[0.06em] text-ink-3">{label}</h2>

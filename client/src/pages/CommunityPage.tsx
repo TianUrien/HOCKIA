@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { Search, SlidersHorizontal, Loader2, X, ChevronDown } from 'lucide-react'
 import { Header } from '@/components'
+import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { PullToRefresh } from '@/components/PullToRefresh'
 import {
   CommunitySegments,
@@ -373,7 +374,10 @@ export default function CommunityPage() {
           {/* Title row: "Community" + the filters button (members only).
               The badge shows how many filters are narrowing the grid. */}
           <div className="mb-2 flex items-center justify-between lg:mb-3">
-            <h1 ref={titleRef} className="text-large-title text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
+            <div className="flex min-w-0 items-center gap-2">
+              {isPhone && viewerProfile && <DrawerAvatarButton className="-ml-1.5" />}
+              <h1 ref={titleRef} className="text-large-title text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
+            </div>
             {isMembers && (
               <button
                 type="button"

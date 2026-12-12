@@ -1,14 +1,13 @@
 import { useEffect, useState, useRef } from 'react'
 import { UserPlus } from 'lucide-react'
-import { CommunityIcon, HomeIcon, InboxIcon, OpportunitiesIcon } from '@/components/icons/HockiaIcons'
-import Avatar from './Avatar'
+import { CommunityIcon, HomeIcon, MessagesIcon, NotificationsIcon, OpportunitiesIcon } from '@/components/icons/HockiaIcons'
 import { useNavigation } from '@/hooks/useNavigation'
 import { hapticSelection } from '@/lib/haptics'
 import { trackSignupCtaClick } from '@/lib/analytics'
 import { useAuthStore } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useInboxSegmentDots } from '@/hooks/useInboxSegmentDots'
-import { inboxTabDot } from '@/lib/inboxSegmentDots'
+import { tabForPath, type TabId } from '@/lib/navDrawer'
 import { useNavChrome } from '@/lib/navChrome'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
@@ -48,7 +47,7 @@ export default function MobileBottomNav() {
   const { user, profile, location, isActive, handleNavigate } = useNavigation()
   const t = useCommonT()
   const pointerTapRef = useRef(false)
-  const inboxDot = inboxTabDot(useInboxSegmentDots())
+  const inboxDots = useInboxSegmentDots()
   const authLoading = useAuthStore((s) => s.loading)
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
   const [isHidden, setIsHidden] = useState(false)
@@ -227,64 +226,62 @@ export default function MobileBottomNav() {
     )
   }
 
-  const navItems: NavItem[] = [
-    { id: 'home', label: t('bottomNav.home'), path: '/home', icon: HomeIcon },
-    { id: 'community', label: t('bottomNav.community'), path: '/community', icon: CommunityIcon },
-    { id: 'opportunities', label: t('bottomNav.opportunities'), path: '/opportunities', icon: OpportunitiesIcon },
-    // On whenever any Inbox segment (Messages / Requests / Activity) has a
-    // dot — the same rule as the segment dots (lib/inboxSegmentDots).
-    { id: 'inbox', label: t('bottomNav.inbox'), path: '/inbox', icon: InboxIcon, dot: inboxDot },
+  // Phone navigation v2 (founder 2026-12-10, decision 2): a floating pill,
+  // the same on iOS and Android and for every role. Five icons, no labels
+  // (each keeps its accessible name), a violet dot for unread, no counts.
+  // Activity opens today's Inbox › Activity and Messages today's Inbox, until
+  // slice 2 makes them their own roots. Profile left the bar for the drawer.
+  const segmentDots = inboxDots
+  const navItems: (NavItem & { tab: TabId })[] = [
+    { id: 'home', tab: 'home', label: t('bottomNav.home'), path: '/home', icon: HomeIcon },
+    { id: 'community', tab: 'community', label: t('bottomNav.community'), path: '/community', icon: CommunityIcon },
+    { id: 'opportunities', tab: 'opportunities', label: t('bottomNav.opportunities'), path: '/opportunities', icon: OpportunitiesIcon },
+    { id: 'activity', tab: 'activity', label: t('bottomNav.activity'), path: '/inbox/activity', icon: NotificationsIcon, dot: segmentDots.activity || segmentDots.requests },
+    { id: 'messages', tab: 'messages', label: t('bottomNav.messages'), path: '/inbox', icon: MessagesIcon, dot: segmentDots.messages },
   ]
-
-  // A role's applicants and reviews live under /dashboard/opportunities but
-  // belong to the Opportunities tab (Figma 04 Club · Applicants).
-  const onClubRecruiting = location.pathname.startsWith('/dashboard/opportunities')
-  const onProfile = location.pathname.startsWith('/dashboard') && !onClubRecruiting
-  const initials =
-    (profile?.full_name ?? '')
-      .trim()
-      .split(' ')
-      .filter(Boolean)
-      .map((p) => p[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase() || '?'
+  const current = tabForPath(location.pathname)
 
   return (
     <>
-      {/* Spacer so content never ends behind the fixed bar */}
-      <div className="h-20 lg:hidden" aria-hidden="true" />
+      {/* Spacer so content never ends behind the floating bar */}
+      <div className="h-24 lg:hidden" aria-hidden="true" />
 
-      <nav className={barClassName} aria-label={t('bottomNav.mainLabel')}>
-        <div className={rowClassName}>
-          {navItems.map((item) => renderTab(item, isActive(item.path) || (item.id === 'inbox' && isActive('/messages')) || (item.id === 'opportunities' && onClubRecruiting)))}
-
-          {/* Profile = the member's own avatar (Figma tab/Profile). On iOS
-              the selected avatar wears a purple ring; on Android the pill
-              behind it is the indicator (Figma P14 24:1212). */}
-          <button
-            type="button"
-            onClick={() => handleNavigate('/dashboard/profile')}
-            aria-label={t('bottomNav.profile')}
-            aria-current={onProfile ? 'page' : undefined}
-            className={tabClassName(onProfile)}
-          >
-            {iconSlot(
-              <Avatar
-                src={profile?.avatar_url}
-                initials={initials}
-                size="sm"
-                loading="eager"
-                role={profile?.role}
-                className={cn(
-                  ANDROID_CHROME ? '!h-6 !w-6' : '!h-[26px] !w-[26px]',
-                  onProfile && !ANDROID_CHROME && 'ring-2 ring-hockia-primary ring-offset-1',
-                )}
-              />,
-              onProfile,
-            )}
-            <span className={labelClassName}>{t('bottomNav.profile')}</span>
-          </button>
+      {/* Soft fade to the surface behind the pill (decision 10). */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t from-white via-white/70 to-transparent lg:hidden" />
+      <nav
+        aria-label={t('bottomNav.mainLabel')}
+        // Clears the iOS home indicator and the Android gesture bar: the
+        // WebView is not edge-to-edge, so the inset is 0 there and the 12 pt floor applies.
+        className="fixed inset-x-4 bottom-[max(env(safe-area-inset-bottom),12px)] z-40 mx-auto max-w-[420px] rounded-full bg-white/95 shadow-[0_8px_28px_rgba(17,12,34,0.14),0_0_0_1px_rgba(17,12,34,0.05)] backdrop-blur-xl [transform:translate3d(0,0,0)] [backface-visibility:hidden] lg:hidden"
+        data-testid="tab-bar-pill"
+      >
+        <div className="flex h-16 items-center justify-between px-2">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const active = current === item.tab
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onPointerDown={() => { pointerTapRef.current = true }}
+                onClick={(e) => {
+                  void hapticSelection()
+                  if (pointerTapRef.current) e.currentTarget.blur()
+                  pointerTapRef.current = false
+                  handleNavigate(item.path)
+                }}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
+                className={cn('flex h-12 w-14 items-center justify-center rounded-full transition-colors', TAB_FOCUS, active ? 'bg-hockia-soft text-brand-primary' : 'text-ink-2')}
+                data-testid={`tab-${item.id}`}
+              >
+                <span className="relative flex h-6 w-6 items-center justify-center">
+                  <Icon className="h-6 w-6" strokeWidth={active ? 2 : 1.75} />
+                  {item.dot && <span aria-label={t('bottomNav.unread')} className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-brand-primary ring-2 ring-white" />}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </nav>
     </>

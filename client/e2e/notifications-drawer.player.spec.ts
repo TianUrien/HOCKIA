@@ -43,11 +43,12 @@ test.describe('notifications drawer probe', () => {
     test.skip(!isMobile, 'desktop uses the bell drawer: covered above')
 
     await page.goto('/home')
-    await expect(page.getByTestId('header-new-post')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByTestId('home-post-entry-button')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toHaveCount(0)
 
-    await page.getByRole('navigation').getByRole('button', { name: /^Inbox/ }).click()
+    // Nav v2: the Messages tab opens today's Inbox until slice 2.
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Messages', exact: true }).click()
     await expect(page).toHaveURL(/\/inbox$/)
 
     const activity = page.getByRole('tablist', { name: 'Inbox sections' }).getByRole('tab', { name: /^Activity/ })

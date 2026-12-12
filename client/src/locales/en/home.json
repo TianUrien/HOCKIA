@@ -648,7 +648,8 @@
   },
   "postEntry": {
     "member": "Share something from your hockey",
-    "club": "Share news from your club"
+    "club": "Share news from your club",
+    "addPhoto": "Add photos"
   },
   "cardMenu": {
     "fallbackName": "this member",
