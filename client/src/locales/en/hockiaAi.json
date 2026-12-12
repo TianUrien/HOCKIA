@@ -60,7 +60,10 @@
     "applicantsSummarise": "Summarise the applicants to review",
     "applicantsWaiting": "Who is waiting for my reply?",
     "clubOffers": "What does the club offer?",
-    "clubOffersQuery": "What does the club offer with this opportunity?"
+    "clubOffersQuery": "What does the club offer with this opportunity?",
+    "fillFromWords": "Fill this in from my words",
+    "playersAskFirst": "What do players ask first?",
+    "membersSeeCampaign": "How do members see a campaign?"
   },
   "eyebrow": {
     "find": "FIND",
@@ -709,5 +712,9 @@
     "opportunity": "Ask about this opportunity",
     "newOpportunity": "Describe the opportunity",
     "newCampaign": "Describe the campaign"
+  },
+  "screenFill": {
+    "nothing": "I could not add anything new from that. Your words are still here: add a detail and try again.",
+    "limit": "You have used today’s drafts with Hockia AI. Keep filling it in yourself, and I can draft for you again tomorrow."
   }
 }

@@ -56,6 +56,43 @@ export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft): PostRoleDraf
   }
 }
 
+/**
+ * "Fill this in from my words" on the open form (Create with Hockia AI,
+ * slice 5; design rule 2026-12-12): Hockia AI fills only the fields that are
+ * still empty and never overwrites what the member typed or chose. The type
+ * (player or coach) follows the draft only while nothing type-specific is
+ * set. `filled` counts the fields it set; 0 means nothing could be filled.
+ */
+export function fillEmptyFromAi(base: PostRoleDraft, ai: AiRoleDraft): { draft: PostRoleDraft; filled: number } {
+  const typeFree = base.position === null && base.level === null && base.skills.length === 0
+  const type = typeFree ? ai.type : base.type
+  const sameType = ai.type === type
+  const player = type === 'player'
+  const d: PostRoleDraft = { ...base, type }
+  let filled = 0
+  const put = <K extends keyof PostRoleDraft>(key: K, empty: boolean, value: PostRoleDraft[K] | null | undefined) => {
+    if (!empty || value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) return
+    d[key] = value as PostRoleDraft[K]
+    filled++
+  }
+  if (sameType) {
+    put('position', base.position === null, ai.position as RolePosition | null)
+    if (player) {
+      put('level', base.level === null, ai.level as RoleLevel | null)
+      put('skills', base.skills.length === 0, ai.skills)
+    }
+  }
+  put('gender', base.gender === null, ai.team as RoleGender | null)
+  put('title', !base.title.trim(), ai.title.slice(0, TITLE_MAX))
+  put('startDate', base.startDate === null, ai.startDate)
+  put('duration', base.duration === null, ai.duration)
+  put('pay', base.pay === null, ai.pay as RolePay | null)
+  put('benefits', base.benefits.length === 0, ai.package.filter((k) => k in BENEFIT_TILES))
+  put('euPassport', !base.euPassport, ai.euPassport ? true : null)
+  put('description', !base.description.trim(), ai.description.slice(0, DESCRIPTION_MAX))
+  return { draft: d, filled }
+}
+
 export interface SummarySection {
   key: 'role' | 'who' | 'offer' | 'where' | 'about'
   label: string

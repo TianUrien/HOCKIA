@@ -58,3 +58,41 @@ describe('useAiScreen', () => {
     expect(useHockiaAiSheet.getState().screen).toEqual({ kind: 'applicants', label: 'Midfielder' })
   })
 })
+
+describe('fillEmptyFromAi (fill only empty fields, design rule 2026-12-12)', () => {
+  const ai = {
+    type: 'player' as const, position: 'defender', team: 'women', title: 'Left back', level: 'national', skills: ['tackling'],
+    startDate: '2027-01-01', duration: 'season', pay: 'paid', package: ['housing'], euPassport: true, description: 'From the club',
+  }
+  it('fills an empty draft and counts what it set', async () => {
+    const { emptyDraft } = await import('@/lib/postRole')
+    const { fillEmptyFromAi } = await import('@/lib/postRoleAi')
+    const { draft, filled } = fillEmptyFromAi(emptyDraft({ baseLocation: null } as never), ai as never)
+    expect(draft.title).toBe('Left back')
+    expect(draft.description).toBe('From the club')
+    expect(filled).toBeGreaterThan(5)
+  })
+  it('never overwrites what the member typed or chose', async () => {
+    const { emptyDraft } = await import('@/lib/postRole')
+    const { fillEmptyFromAi } = await import('@/lib/postRoleAi')
+    const base = { ...emptyDraft({ baseLocation: null } as never), title: 'My title', description: 'My words', pay: 'unpaid' as never }
+    const { draft } = fillEmptyFromAi(base, ai as never)
+    expect(draft.title).toBe('My title')
+    expect(draft.description).toBe('My words')
+    expect(draft.pay).toBe('unpaid')
+  })
+  it('reports nothing when every field it knows is already set', async () => {
+    const { emptyDraft } = await import('@/lib/postRole')
+    const { fillEmptyFromAi } = await import('@/lib/postRoleAi')
+    const first = fillEmptyFromAi(emptyDraft({ baseLocation: null } as never), ai as never).draft
+    expect(fillEmptyFromAi(first, ai as never).filled).toBe(0)
+  })
+})
+
+describe('screenOptionsFor, create screens', () => {
+  it('New opportunity leads with filling the form from the member’s words', () => {
+    const rows = screenOptionsFor('newOpportunity', { role: 'club' })!
+    expect(rows[0].action).toEqual({ type: 'fillForm' })
+    expect(rows[0].label).toBe('Fill this in from my words')
+  })
+})

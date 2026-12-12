@@ -30,7 +30,11 @@ export interface AiScreen {
   kind: AiScreenKind
   /** What the chip names after "You are on:" when the screen has its own name (an opportunity's position and team). */
   label?: string | null
+  /** New opportunity and New campaign: "Fill this in from my words" fills the open form's empty fields. */
+  fill?: ((text: string) => Promise<AiFillResult>) | null
 }
+/** filled: at least one field set. nothing: the draft added nothing new. failed / limit: as the start sheet. */
+export type AiFillResult = 'filled' | 'nothing' | 'failed' | 'limit'
 
 interface HockiaAiSheetState {
   open: boolean

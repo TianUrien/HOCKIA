@@ -61,7 +61,10 @@
     "applicantsSummarise": "Resumir los postulantes por revisar",
     "applicantsWaiting": "¿Quién espera mi respuesta?",
     "clubOffers": "¿Qué ofrece el club?",
-    "clubOffersQuery": "¿Qué ofrece el club con esta oportunidad?"
+    "clubOffersQuery": "¿Qué ofrece el club con esta oportunidad?",
+    "fillFromWords": "Completar esto con mis palabras",
+    "playersAskFirst": "¿Qué preguntan primero los jugadores/as?",
+    "membersSeeCampaign": "¿Cómo ven los integrantes una campaña?"
   },
   "eyebrow": {
     "find": "BUSCAR",
@@ -734,5 +737,9 @@
     "opportunity": "Pregunta sobre esta oportunidad",
     "newOpportunity": "Describe la oportunidad",
     "newCampaign": "Describe la campaña"
+  },
+  "screenFill": {
+    "nothing": "No pude agregar nada nuevo con eso. Tus palabras siguen aquí: agrega un detalle y vuelve a intentarlo.",
+    "limit": "Ya usaste los borradores de hoy con Hockia AI. Sigue completándolo tú, y mañana puedo volver a redactar por ti."
   }
 }

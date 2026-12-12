@@ -101,6 +101,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     if (topic) setAiOffer({ answerId: answer.id, topic })
   }, [revealId, isPending, messages, aiOffer])
   const [moreOpen, setMoreOpen] = useState(false)
+  const [fillState, setFillState] = useState<'idle' | 'drafting' | 'nothing' | 'failed' | 'limit'>('idle')
+  useEffect(() => { setFillState('idle') }, [screen])
   // The campaign the dot announced: it must be among the cards when the brand taps through.
   const [deskFocus, setDeskFocus] = useState<string | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -187,7 +189,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   const kb = useKeyboardInset(open)
   // The server reads the private goal only while the goal chip shows.
   // The screen chip replaces the goal chip (slice 5): the goal is read only while its chip shows.
-  const goalInUse = contextChip?.kind === 'goal' && !contextOff && !roleContext && !screen
+  // Home keeps the goal chip (design 2026-12-12): the goal belongs there; other declared screens replace it.
+  const goalInUse = contextChip?.kind === 'goal' && !contextOff && !roleContext && (!screen || screen.kind === 'home')
   useEffect(() => { setGoalOn(goalInUse) }, [goalInUse, setGoalOn])
 
   useEffect(() => { if (open) void hapticLight() }, [open])
@@ -278,7 +281,19 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   if (!open && !leaving) return null
   const askFromPlan = (text: string, shown?: string) => { setMode('chat'); setTimeout(() => send(text, shown), 0) }
   const planCard = plan ? <NextStepPlan steps={plan} question={t('sheet.planQuestion')} onPick={startStep} onOther={askFromPlan} /> : null
-  const canSend = input.trim().length > 0 && !isPending
+  // New opportunity / New campaign (exports 2, 6): the composer's words fill the open form's empty fields.
+  const fillKind = !roleContext && !contextOff && screen?.fill && (screen.kind === 'newOpportunity' || screen.kind === 'newCampaign') ? (screen.kind === 'newOpportunity' ? 'opportunity' : 'campaign') : null
+  const canSend = input.trim().length > 0 && !isPending && fillState !== 'drafting'
+  const runFill = async (text: string) => {
+    const words = text.trim()
+    if (words.length < 3 || fillState === 'drafting' || !screen?.fill) return
+    setFillState('drafting')
+    const result = await screen.fill(words).catch(() => 'failed' as const)
+    if (result === 'filled') { setFillState('idle'); setInput(''); close(); return }
+    // The words stay in the composer (export 15).
+    setFillState(result)
+  }
+  const submit = (text: string) => { if (fillKind) void runFill(text); else send(text) }
   const buildChip = canBuild ? (
     <button type="button" onClick={startBuilder} className="flex min-h-[48px] w-full items-center gap-3 rounded-[16px] border border-brand-primary/30 bg-brand-soft px-4 py-3 text-left" data-testid="hockia-ai-fill-profile">
       <UserRoundPen className="h-5 w-5 shrink-0 text-brand-primary" strokeWidth={1.9} />
@@ -324,7 +339,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     : aiIntroFor(profile ? { role: profile.role, coach_recruits_for_team: profile.coach_recruits_for_team } : null)
   // "You are on: <screen>" (exports 2, 6, 10, 19 to 21): soft violet, it names the screen, not a filter.
   const screenName = roleContext ? roleContext.label
-    : !screen || contextOff ? null
+    : !screen || contextOff || screen.kind === 'home' ? null
     : screen.kind === 'applicants' ? (screen.label ? t('screen.applicants', { label: screen.label }) : t('screen.applicantsPlain'))
     : screen.kind === 'opportunity' ? screen.label ?? null
     : t(`screen.${screen.kind}` as 'screen.home')
@@ -372,6 +387,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     else if (o.action.type === 'createOpportunity') { close(); startCreate('opportunity', navigate) }
     else if (o.action.type === 'postDraft') { void hapticSelection(); setMode('postDraft') }
     else if (o.action.type === 'step') { void hapticSelection(); startStep(o.action.step) }
+    else if (o.action.type === 'fillForm') { void hapticSelection(); setDetent('large'); inputRef.current?.focus() }
     else { close(); navigate(o.action.to) }
   }
   // On Home the post row leads and two of the role's rows follow (Figma 19).
@@ -577,6 +593,12 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
         <div className={cn('shrink-0 pt-2', panel ? 'px-6 pb-4' : 'px-4 pb-[max(env(safe-area-inset-bottom),12px)]')} style={kb.inset ? { paddingBottom: 12 } : undefined}>
           {roleContext && large && hasMessages && <div className="mb-2 flex">{roleChip}</div>}
           {chip && large && hasMessages && <div className="mb-2 flex">{chip}</div>}
+          {fillKind && fillState !== 'idle' && (
+            <p role="status" aria-live="polite" className="mb-2 flex items-center gap-2 px-1 text-secondary text-ink-2" data-testid="hockia-ai-fill-state" data-state={fillState}>
+              {fillState === 'drafting' && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand-primary" aria-hidden="true" />}
+              {fillState === 'drafting' ? t(`createStart.${fillKind}.drafting`) : fillState === 'limit' ? t('screenFill.limit') : fillState === 'nothing' ? t('screenFill.nothing') : t('createStart.failed')}
+            </p>
+          )}
           <div className="flex items-end gap-2 rounded-[28px] border border-line bg-white p-1.5 pl-4 shadow-[0_2px_10px_rgba(15,15,20,0.06)]">
             <label className="min-w-0 flex-1">
               <span className="sr-only">{t('sheet.composerLabel')}</span>
@@ -584,8 +606,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
                 ref={inputRef}
                 value={input}
                 rows={1}
-                onChange={(e) => { if (e.target.value.length <= COMPOSER_MAX_LENGTH) setInput(e.target.value) }}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) } }}
+                onChange={(e) => { if (e.target.value.length <= COMPOSER_MAX_LENGTH) setInput(e.target.value); if (fillState === 'nothing' || fillState === 'failed') setFillState('idle') }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(input) } }}
                 onFocus={() => { if (!large) setDetent('large') }}
                 placeholder={placeholderKey ? t(`screenPlaceholder.${placeholderKey}` as 'screenPlaceholder.ownProfile') : t('sheet.placeholder')}
                 className="block max-h-[120px] min-h-[40px] w-full resize-none bg-transparent py-[9px] text-[17px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none"
@@ -593,7 +615,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
                 data-testid="hockia-ai-composer"
               />
             </label>
-            <button type="button" onClick={() => send(input)} disabled={!canSend} aria-label={t('sheet.send')} className={cn("relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-hockia-primary text-white transition-opacity before:absolute before:-inset-0.5 before:content-['']", !canSend && 'opacity-40')} data-testid="hockia-ai-send">
+            <button type="button" onClick={() => submit(input)} disabled={!canSend} aria-label={t('sheet.send')} className={cn("relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-hockia-primary text-white transition-opacity before:absolute before:-inset-0.5 before:content-['']", !canSend && 'opacity-40')} data-testid="hockia-ai-send">
               <ArrowUp className="h-5 w-5" strokeWidth={2.25} />
             </button>
           </div>
