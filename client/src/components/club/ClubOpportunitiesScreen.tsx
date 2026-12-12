@@ -6,6 +6,7 @@ import { GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { useOwnerCrest, type OwnerCrest } from '@/hooks/useOwnerCrest'
 import { usePressSpring } from '@/hooks/usePressSpring'
 import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
+import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { useAuthStore } from '@/lib/auth'
 import { useRoleShortlist, useScoutingContext } from '@/hooks/useScouting'
@@ -427,9 +428,10 @@ export default function ClubOpportunitiesScreen() {
   const postRole = () => startCreate('opportunity', navigate)
   const t = useClubT()
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)] pb-28 lg:hidden" data-testid="club-opportunities-screen">
+    <div className="min-h-screen bg-white pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-28 lg:hidden" data-testid="club-opportunities-screen">
       <LargeTitleBar
         title={t('clubRoles.opportunities')}
+        leading={<DrawerAvatarButton />}
         trailing={(
           <button type="button" onClick={postRole} aria-label={t('clubRoles.postOpportunity')} className="mr-2 flex h-11 w-11 items-center justify-center rounded-full bg-brand-primary text-white active:opacity-90">
             <Plus className="h-6 w-6" strokeWidth={2.2} />

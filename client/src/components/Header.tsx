@@ -155,7 +155,7 @@ export default function Header({ mobileHidden = false, onNewPost, hideOnScroll =
                   <h1 className="text-[17px] font-semibold leading-[22px] text-ink-1" data-testid="root-top-bar-title">{phoneTitle}</h1>
                 ) : (
                   <button type="button" onClick={() => handleNavigate('/home')} className="pointer-events-auto flex min-h-[44px] items-center" aria-label={t('nav.goHome')}>
-                    <img src="/brand/wordmark/hockia-wordmark-black.svg" alt="" className="h-7" />
+                    <img src="/brand/wordmark/hockia-wordmark-black.svg" alt="" className="h-6" />
                   </button>
                 )}
               </div>
@@ -193,10 +193,9 @@ export default function Header({ mobileHidden = false, onNewPost, hideOnScroll =
               Notifications and messages moved into the Inbox tab; settings
               live on the Profile screen. */}
           {user && profile && (
-            <div className="flex lg:hidden items-center">
-              {/* Hockia AI: the mascot beside Search, for every role (founder
-                  2026-10-22); opens the one Hockia AI sheet over this screen. */}
-              <HockiaAiButton onClick={openHockiaAi} testId="header-hockia-ai" />
+            // Order (nav v2, UX 2026-12-12): "+" and Search, then Hockia AI at the far
+            // right, so slice 3 can drop the first two without moving anything else.
+            <div className="-mr-1.5 flex items-center gap-1 lg:hidden">
               {onNewPost && (
                 <button
                   type="button"
@@ -218,6 +217,8 @@ export default function Header({ mobileHidden = false, onNewPost, hideOnScroll =
               >
                 <Search className="w-[22px] h-[22px]" strokeWidth={1.75} />
               </button>
+              {/* Hockia AI: the mascot, for every role (founder 2026-10-22); opens the one Hockia AI sheet over this screen. */}
+              <HockiaAiButton onClick={openHockiaAi} testId="header-hockia-ai" />
             </div>
           )}
 
