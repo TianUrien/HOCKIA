@@ -16,6 +16,7 @@ import type { HomeFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { usePostDraftHandoff } from '@/lib/postDraft'
+import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 
 // The composer is only needed after a tap on "+" (spec: lazy-loaded).
 const PostComposerModal = lazyWithRetry(() => import('@/components/home/PostComposerModal').then((m) => ({ default: m.PostComposerModal })))
@@ -35,6 +36,8 @@ export default function HomePage() {
   const t = useHomeT()
   useScrollRestore()
   useDocumentTitle(t('page.documentTitle'))
+  // Hockia AI opened on Home: "You are on: Home" (slice 5, export 19).
+  useAiScreen('home')
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
   const prependItemRef = useRef<((item: HomeFeedItem) => void) | null>(null)

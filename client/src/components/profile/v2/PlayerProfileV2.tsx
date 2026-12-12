@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Check, ExternalLink, MessageCircle, Play, Plus, Sparkles, Star, UserPlus } from 'lucide-react'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
+import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
@@ -120,6 +121,9 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   const ambassador = useAmbassadorInvite(personGate.inviteAmbassador && readOnly && !isOwnProfile ? profile.id : null, addToast)
   const signedIn = useAuthStore((s) => Boolean(s.user))
   const owner = !readOnly
+  // Hockia AI opened on the member's own profile: "You are on: Your profile" (slice 5, export 10).
+  // `owner` (not read-only) is the member's own profile: the player dashboard never passes isOwnProfile.
+  useAiScreen(owner ? 'ownProfile' : null)
   const visitor = readOnly && !isOwnProfile
   const profileId = profile.id ?? null
   const { countries } = useCountries()
@@ -459,6 +463,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           onShare={() => void share()}
           onCamera={() => props.onOpenSection('media')}
           onSettings={() => navigate('/settings')}
+          onAi={() => showAi('header')}
           moreMenu={moreMenu(cn('flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] text-white', GLASS))}
         />
       </div>}>

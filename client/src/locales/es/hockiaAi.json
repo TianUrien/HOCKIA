@@ -55,7 +55,16 @@
     "umpireAddMatch": "Agregar mi último partido",
     "umpireMissing": "¿Qué le falta a mi trayectoria?",
     "umpireCountry": "¿Qué árbitros/as hay en mi país?",
-    "writePost": "Escribe un post conmigo"
+    "writePost": "Escribe un post conmigo",
+    "writeBio": "Escribir mi biografía conmigo",
+    "profileMissing": "¿Qué le falta a mi perfil?",
+    "applicantsSummarise": "Resumir los postulantes por revisar",
+    "applicantsWaiting": "¿Quién espera mi respuesta?",
+    "clubOffers": "¿Qué ofrece el club?",
+    "clubOffersQuery": "¿Qué ofrece el club con esta oportunidad?",
+    "fillFromWords": "Completar esto con mis palabras",
+    "playersAskFirst": "¿Qué preguntan primero los jugadores/as?",
+    "membersSeeCampaign": "¿Cómo ven los integrantes una campaña?"
   },
   "eyebrow": {
     "find": "BUSCAR",
@@ -705,5 +714,36 @@
     "maxReached": "Es lo máximo que puedo leer ({{max}} caracteres).",
     "limit": "Hoy ya escribiste muchos posts conmigo. Vuelve a intentarlo mañana o escribe este tú.",
     "unavailable": "Esta vez no pude escribirlo. Vuelve a intentarlo o escríbelo tú."
+  },
+  "screen": {
+    "youAreOn": "Estás en: {{screen}}",
+    "home": "Inicio",
+    "ownProfile": "Tu perfil",
+    "newOpportunity": "Nueva oportunidad",
+    "newCampaign": "Nueva campaña",
+    "applicants": "Postulantes, {{label}}",
+    "applicantsPlain": "Postulantes"
+  },
+  "screenIntro": {
+    "ownProfile": "Envíame tu CV, fotos o enlaces, o cuéntame con tus palabras, y completo tu perfil. No se guarda nada hasta que lo confirmes.",
+    "applicants": "Puedo resumir lo que escribieron los postulantes y lo que muestran sus perfiles. Sin puntajes ni rankings. Tú decides.",
+    "opportunity": "Puedo comparar tu perfil con esta oportunidad o preparar tu postulación. No se envía nada hasta que toques Enviar postulación.",
+    "newOpportunity": "Cuéntame qué buscas y completo esta oportunidad. Tú revisas cada campo. No se publica nada hasta que toques Publicar oportunidad.",
+    "newCampaign": "Cuéntame qué quieres que hagan los integrantes y para quién, y completo esta campaña. Tú revisas cada campo. No se publica nada hasta que toques Publicar."
+  },
+  "screenPlaceholder": {
+    "ownProfile": "Cuéntame sobre tu hockey",
+    "applicants": "Pregunta sobre estos postulantes",
+    "opportunity": "Pregunta sobre esta oportunidad",
+    "newOpportunity": "Describe la oportunidad",
+    "newCampaign": "Describe la campaña"
+  },
+  "screenFill": {
+    "nothing": "No pude agregar nada nuevo con eso. Tus palabras siguen aquí: agrega un detalle y vuelve a intentarlo.",
+    "limit": "Ya usaste los borradores de hoy con Hockia AI. Sigue completándolo tú, y mañana puedo volver a redactar por ti.",
+    "filled_one": "Completé {{count}} campo. Revísalo antes de publicar.",
+    "filled_other": "Completé {{count}} campos. Revísalos antes de publicar.",
+    "filled_many": "Completé {{count}} campos. Revísalos antes de publicar.",
+    "kept": "Lo que elegiste tú queda como estaba."
   }
 }

@@ -6,11 +6,14 @@ import { useOwnerCrest } from '@/hooks/useOwnerCrest'
 import { CATEGORY_DOT_CLASSES, categoryFamily } from '@/lib/opportunityCopy'
 import { Chip } from '@/components/ui/Chip'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
+import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { FitBadge } from '@/components/ui/FitBadge'
 import { UndoToast } from './UndoToast'
 import { BulkDeclineSheet } from './BulkDeclineSheet'
 import { ApplicantsAiSummary } from './ApplicantsAiSummary'
+import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 import { useBulkDecisions } from '@/hooks/useBulkDecisions'
 import { firstWord } from '@/lib/declineNotes'
 import { RoleActions } from './RoleActions'
@@ -64,6 +67,9 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
   const home = recruiterRolesHome(owner)
   const coachOwner = isRecruitingCoach(owner)
   const data = useRoleApplicants(roleId, clubId)
+  // Hockia AI opened here: "You are on: Applicants, <position>" (slice 5, export 21).
+  useAiScreen('applicants', data.role ? roleTitle(data.role) : null)
+  const showAi = useHockiaAiSheet((st) => st.show)
   const cover = useOwnerCrest(owner)
   const { countries } = useCountries()
   const [chip, setChip] = useState<Chip>('pending')
@@ -135,7 +141,10 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
         parent={home.label}
         fallbackPath={home.path}
         onBack={() => navigate(home.path)}
-        trailing={role && clubId && role.club_id === clubId && role.status !== 'draft'
+        // Hockia AI first, then the ⋯ menu (slice 5, design 2026-12-12): the applicants context needs an entry.
+        trailing={<div className="flex items-center">
+          <HockiaAiButton onClick={() => showAi('header')} hasSuggestion={false} testId="applicants-hockia-ai" />
+          {role && clubId && role.club_id === clubId && role.status !== 'draft'
           ? (
             <RoleActions
               role={role}
@@ -144,7 +153,8 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
               className="flex h-11 w-11 items-center justify-center rounded-full text-hockia-primary"
             />
           )
-          : undefined}
+          : null}
+        </div>}
       />
       )}
       {role && (

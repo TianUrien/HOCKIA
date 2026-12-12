@@ -14,6 +14,7 @@
  */
 
 import { renderFeatureKnowledge } from './hockia-features.ts'
+import { screenContextLine, type ScreenKind } from './screen-context.ts'
 import { currentAiLanguage, inCurrentLanguage, SPANISH_OUTPUT_INSTRUCTION } from './ai-language.ts'
 import { labelFor, labelForInline, scrubInternalValues } from './display-labels.ts'
 import {
@@ -301,6 +302,9 @@ export interface UserContext {
   /** The member's private goal ("Play abroad · Get a sponsor"); absent when
    *  unset or when the member removed it from this chat (context chip ✕). */
   goal?: string | null
+  /** The screen Hockia AI was opened on (slice 5); absent for old clients
+   *  and when the member removed the context chip. */
+  screen?: ScreenKind | null
 }
 
 /** Build the CURRENT USER CONTEXT block injected at the end of SYSTEM_PROMPT.
@@ -435,6 +439,10 @@ function buildUserContextBlock(ctx: UserContext): string {
   if (ctx.goal) {
     lines.push(`- Their goal on HOCKIA (private, from their Home goal card): "${ctx.goal}". Use it to choose which suggestions come first when it is relevant; it is not their only interest, and never repeat it as something other people can see.`)
   }
+
+  // The screen the sheet was opened on (Create with Hockia AI, slice 5).
+  const screenLine = screenContextLine(ctx.screen)
+  if (screenLine) lines.push(screenLine)
 
   // Missing fields — single source of truth for improvement suggestions
   if (ctx.missing_fields.length > 0) {

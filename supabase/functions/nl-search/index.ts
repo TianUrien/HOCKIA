@@ -29,6 +29,7 @@
  */
 
 import { goalSummary } from '../_shared/member-goal.ts'
+import { parseScreenKind } from '../_shared/screen-context.ts'
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { currentAiLanguage, inCurrentLanguage, resolveAiLanguage, runWithAiLanguage, setCurrentAiLanguage, type AiLanguageHolder } from '../_shared/ai-language.ts'
@@ -3114,6 +3115,8 @@ async function handleRequestInner(req: Request): Promise<Response> {
           const goal = goalRow as { options?: string[] | null; other_text?: string | null } | null
           userContext.goal = goalSummary(goal?.options, goal?.other_text, currentAiLanguage())
         }
+        // The screen the sheet was opened on (slice 5). Allowlisted; old clients send none.
+        userContext.screen = parseScreenKind(body?.screen)
       }
     } catch (ctxError) {
       // Non-fatal: AI works generically without user context

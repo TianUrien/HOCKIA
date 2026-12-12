@@ -32,7 +32,10 @@ import { chipTone } from '@/components/ui/chipClasses'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { MascotAvatar } from '@/components/hockiaAi/mascot'
-import { applyAiDraft, checkSummary, type PostRoleStartState } from '@/lib/postRoleAi'
+import { AI_TEXT_MAX, applyAiDraft, checkSummary, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
+import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
+import { useHockiaAiSheet, type AiFillResult } from '@/components/hockiaAi/hockiaAiSheetStore'
+import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 import { postAgainDraft } from '@/lib/postAgain'
 import { roleIdentity } from '@/lib/opportunityIdentity'
 import { Header } from '@/components'
@@ -161,6 +164,36 @@ export default function PostRoleScreen({ draftId }: Props) {
   // A new role: prefill Where from the club profile as it loads (profile,
   // then the countries list), until the club changes anything.
   const touched = useRef(false)
+
+  // Hockia AI on the open form (slice 5, export 2): the member's words fill
+  // the fields that are still empty, never what they typed or chose
+  // (design rule 2026-12-12). Nothing is posted; autosave keeps the draft.
+  const draftRef = useRef<PostRoleDraft | null>(null)
+  const showAi = useHockiaAiSheet((st) => st.show)
+  const fillFromWords = async (text: string): Promise<AiFillResult> => {
+    try {
+      const { data, error } = await supabase.functions.invoke('role-description-draft', { body: { mode: 'from_text', text: text.slice(0, AI_TEXT_MAX), locale: currentLanguage() } })
+      if (error) throw error
+      const res = data as { draft?: AiRoleDraft | null; reason?: string } | null
+      trackDbEvent('hockia_ai_form_fill', 'opportunity', undefined, { result: res?.draft ? 'draft' : res?.reason ?? 'failed' })
+      if (!res?.draft) return res?.reason === 'limit' ? 'limit' : 'failed'
+      const base = draftRef.current
+      if (!base) return 'failed'
+      const { draft: next, filled, kept } = fillEmptyFromAi(base, res.draft)
+      if (filled === 0) return 'nothing'
+      touched.current = true
+      setProblem(null)
+      setDraft(next)
+      addToast(formFillToast(filled, kept), 'success')
+      return 'filled'
+    } catch (err) {
+      logger.error('[PostRole] fill from words failed', err)
+      return 'failed'
+    }
+  }
+  useEffect(() => { draftRef.current = draft }, [draft])
+  // A new opportunity on the phone: "You are on: New opportunity". Editing a live one is not this screen.
+  useAiScreen(phone && !editing ? 'newOpportunity' : null, null, fillFromWords)
   useEffect(() => {
     if (draftId !== null || touched.current || !profile || againMode) return
     const fresh = emptyDraft(defaults)
@@ -717,15 +750,8 @@ export default function PostRoleScreen({ draftId }: Props) {
             <span className="pointer-events-none absolute inset-x-[5.5rem] truncate whitespace-nowrap text-center text-body font-semibold text-ink-1 max-[359px]:text-[15px]">{editing ? t('postRole.editTitle') : t('postRole.newTitle')}</span>
           )}
           {editing ? <span aria-hidden="true" /> : phone ? (
-            saveState === 'failed' ? (
-              <button type="button" onClick={() => { failedSnapshot.current = null; void autoSave() }} aria-label={t('postRole.phone.autosaveRetry')} className="flex h-11 items-center text-secondary text-status-danger" data-testid="post-role-save-state" data-state="failed">
-                {t('postRole.phone.autosaveFailed')}
-              </button>
-            ) : (
-              <span role="status" aria-live="polite" className="flex h-11 items-center text-secondary text-ink-3" data-testid="post-role-save-state" data-state={saveState}>
-                {saveState === 'saving' ? t('postRole.phone.autosaving') : saveState === 'saved' ? t('postRole.phone.autosaved') : null}
-              </span>
-            )
+            // Hockia AI on the form (slice 5, export 2; design 2026-12-12): the mascot in the right slot, no unread dot.
+            <HockiaAiButton onClick={() => showAi('header')} hasSuggestion={false} className="-mr-1.5" testId="post-role-hockia-ai" />
           ) : (
             <button type="button" onClick={() => void saveDraft()} disabled={!loaded || saving !== null} aria-label={t('postRole.saveDraft')} className="flex h-11 items-center text-body text-hockia-primary disabled:opacity-40">
               {/* The short label: "Guardar borrador" ran into the centred title at 393 px. */}
@@ -736,6 +762,20 @@ export default function PostRoleScreen({ draftId }: Props) {
         <div className="flex gap-1.5 px-5 pb-1 pt-1" aria-hidden="true">
           {[1, 2, 3].map((n) => <span key={n} className={cn('h-[3px] flex-1 rounded-full', n <= step ? 'bg-hockia-primary' : 'bg-line')} />)}
         </div>
+        {/* "Saved" sits under the progress bar since the right slot holds Hockia AI (design 2026-12-12). */}
+        {!editing && phone && (
+          <div className="flex h-5 items-center justify-end px-5">
+            {saveState === 'failed' ? (
+              <button type="button" onClick={() => { failedSnapshot.current = null; void autoSave() }} aria-label={t('postRole.phone.autosaveRetry')} className="relative text-caption text-status-danger before:absolute before:-inset-x-2 before:-inset-y-3 before:content-['']" data-testid="post-role-save-state" data-state="failed">
+                {t('postRole.phone.autosaveFailed')}
+              </button>
+            ) : (
+              <span role="status" aria-live="polite" className="text-caption text-ink-2" data-testid="post-role-save-state" data-state={saveState}>
+                {saveState === 'saving' ? t('postRole.phone.autosaving') : saveState === 'saved' ? t('postRole.phone.autosaved') : null}
+              </span>
+            )}
+          </div>
+        )}
       </header>
 
       {isDesktop && (

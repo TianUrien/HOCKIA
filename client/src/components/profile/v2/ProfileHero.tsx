@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { Camera, Instagram, Settings, Share } from 'lucide-react'
 import { getImageUrl, getLqipUrl } from '@/lib/imageUrl'
 import { GLASS, roleGradient, type CommunityRole } from '@/lib/communityCard'
@@ -43,6 +44,8 @@ export interface ProfileHeroProps {
   moreMenu?: ReactNode
   onCamera?: () => void
   onSettings?: () => void
+  /** Owner only: the Hockia AI mascot, first in the top bar (slice 5, design 2026-12-12). */
+  onAi?: () => void
   /** Glass pill above the name, e.g. "Recruiting players" (coach_recruits_for_team). */
   badge?: string | null
   /** Owner with a gap in the role line: "Add your umpire level →" opens the editor. */
@@ -54,7 +57,7 @@ const SCRIM =
 
 const GLASS_BTN = cn('flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] text-white', GLASS)
 
-export function ProfileHero({ photos, name, age, roleLine, place, nationalities = [], instagram, role, owner, fitPill, onBack, onShare, moreMenu, onCamera, onSettings, badge, roleLineAction }: ProfileHeroProps) {
+export function ProfileHero({ photos, name, age, roleLine, place, nationalities = [], instagram, role, owner, fitPill, onBack, onShare, moreMenu, onCamera, onSettings, onAi, badge, roleLineAction }: ProfileHeroProps) {
   const t = useProfileT()
   const [index, setIndex] = useState(0)
   const count = photos.length
@@ -104,6 +107,7 @@ export function ProfileHero({ photos, name, age, roleLine, place, nationalities 
           <button type="button" onClick={onBack} aria-label={t('profileHero.back')} className={cn(GLASS_BTN, 'lg:invisible')}><BackGlyph className="h-[22px] w-[22px]" strokeWidth={1.8} /></button>
         )}
         <div className="flex items-center gap-2">
+          {owner && onAi ? <HockiaAiButton onClick={onAi} hasSuggestion={false} glass testId="profile-hockia-ai" /> : null}
           <button type="button" onClick={onShare} aria-label={t('profileHero.share')} className={GLASS_BTN}><Share className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>
           {owner
             ? <button type="button" onClick={onSettings} aria-label={t('profileHero.settings')} className={GLASS_BTN}><Settings className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>
