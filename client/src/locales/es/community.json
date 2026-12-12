@@ -840,7 +840,10 @@
       "leftReference": "{{name}} te dejó una referencia",
       "receivedReference": "Recibiste una referencia",
       "emptyTitle": "Nada nuevo esta semana",
-      "emptyBody": "Acá aparecen oportunidades, visitas y referencias."
+      "emptyBody": "Acá aparecen oportunidades, visitas y referencias.",
+      "showMore_one": "Ver {{count}} más",
+      "showMore_other": "Ver {{count}} más",
+      "showMore_many": "Ver {{count}} más"
     },
     "replies": {
       "title": "Respondiste {{answered}} de {{total}} postulaciones",

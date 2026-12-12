@@ -108,23 +108,15 @@ beforeEach(() => {
 
 // ── A. Inbox ─────────────────────────────────────────────────────────────
 describe('Inbox header + segments', () => {
-  it('large title, one edit action, and a DOT (never a number) on Requests', () => {
-    render(withQuery(<InboxPage />, '/inbox/requests'))
-    expect(screen.getAllByRole('heading', { name: 'Inbox' }).length).toBeGreaterThan(0)
+  // Nav v2 (decision 3): Messages is its own root on phones; the segments
+  // live on desktop only and unread is a dot on the pill bar.
+  it('Messages root: large title, one edit action, no segments', () => {
+    render(withQuery(<InboxPage />, '/inbox'))
+    expect(screen.getAllByRole('heading', { name: 'Messages' }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole('button', { name: 'New message' }).length).toBeGreaterThan(0)
-    const tabs = screen.getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Messages', 'Requests', 'Activity'])
-    const requests = tabs[1]
-    expect(within(requests).getByTestId('segment-dot-requests')).toBeInTheDocument()
-    expect(requests.textContent).not.toMatch(/\d/)
-    expect(screen.queryByTestId('segment-dot-messages')).toBeNull()
-    expect(screen.queryByTestId('segment-dot-activity')).toBeNull()
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
   })
-  it('no dot when nothing is pending', () => {
-    dots = { messages: false, requests: false, activity: false }
-    render(withQuery(<InboxPage />, '/inbox/requests'))
-    expect(screen.queryByTestId('segment-dot-requests')).toBeNull()
-  })
+  // The Activity and Requests screens are covered by auditB4DesktopInbox (routed).
 })
 
 describe('Inbox › Messages rows', () => {
@@ -187,6 +179,17 @@ describe('Inbox › Requests rows (List item / Request)', () => {
     renderRequests({ outgoing: [req('f9', person('p9', 'North East H.C.', 'club', null))] })
     expect(screen.getByTestId('requests-explainer')).toHaveTextContent('Friends can message you, see your full media and write you a reference.')
     expect(screen.getByRole('heading', { name: 'Sent' })).toBeInTheDocument()
+  })
+
+  it('Activity block (nav v2): at most two rows, no explainer, no Sent list', () => {
+    renderRequests({
+      limit: 2,
+      incoming: [req('f1', person('p1', 'A')), req('f2', person('p2', 'B')), req('f3', person('p3', 'C'))],
+      outgoing: [req('f9', person('p9', 'North East H.C.', 'club', null))],
+    })
+    expect(screen.getAllByTestId('request-row')).toHaveLength(2)
+    expect(screen.queryByTestId('requests-explainer')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Sent' })).toBeNull()
   })
 
   it('Incoming: "role · position", mutual friends, Primary Small Accept + Muted ✕', () => {

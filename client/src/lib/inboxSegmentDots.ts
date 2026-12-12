@@ -15,6 +15,12 @@ export interface InboxDotNotification {
   clearedAt: string | null
 }
 
+/**
+ * Message notifications belong to Messages, which has its own tab and dot
+ * (nav v2, UX 2026-12-12): Activity neither lists them nor dots for them.
+ */
+export const MESSAGE_NOTIFICATION_KINDS: ReadonlySet<string> = new Set(['message_received', 'conversation_started'])
+
 interface RequestSeenInput {
   /** profile_friendships ids of the pending requests the viewer RECEIVED. */
   pendingRequestIds: Iterable<string>
@@ -81,7 +87,7 @@ export function computeInboxSegmentDots({
   return {
     messages: unreadMessages > 0,
     requests: unseenRequestNotificationIds({ pendingRequestIds, clubInvitationIds, notifications }).length > 0,
-    activity: notifications.some((n) => !n.readAt && !n.clearedAt),
+    activity: notifications.some((n) => !n.readAt && !n.clearedAt && !MESSAGE_NOTIFICATION_KINDS.has(n.kind)),
   }
 }
 

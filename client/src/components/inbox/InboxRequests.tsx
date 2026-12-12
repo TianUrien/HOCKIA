@@ -23,6 +23,8 @@ interface InboxRequestsProps {
   clubInvitations?: MyClubInvitation[]
   clubInvitePendingId?: string | null
   respondToClubInvite?: (clubMemberId: string, action: 'accept' | 'decline') => Promise<boolean>
+  /** Activity's Requests block (nav v2): at most this many rows, club invitations first, no explainer, no Sent list. */
+  limit?: number
 }
 
 type Resolved = 'accepted' | 'declined'
@@ -45,7 +47,9 @@ export function InboxRequests({
   clubInvitations = [],
   clubInvitePendingId = null,
   respondToClubInvite,
+  limit,
 }: InboxRequestsProps) {
+  const compact = limit !== undefined
   const t = useInboxT()
   // Rows the member has just acted on stay visible with their outcome until
   // the next visit (design note: "the row becomes a quiet confirmation").
@@ -60,10 +64,12 @@ export function InboxRequests({
   }
 
   const liveIds = new Set(incoming.map((r) => r.friendshipId))
-  const rows: FriendRequest[] = [
+  const allRows: FriendRequest[] = [
     ...incoming,
     ...Object.values(snapshot).filter((r) => !liveIds.has(r.friendshipId) && resolved[r.friendshipId]),
   ]
+  const invites = compact ? clubInvitations.slice(0, limit) : clubInvitations
+  const rows = compact ? allRows.slice(0, Math.max(0, limit - invites.length)) : allRows
 
   if (loading) {
     return (
@@ -76,16 +82,18 @@ export function InboxRequests({
 
   return (
     <section aria-label={t('requests.label')}>
-      <p className="px-5 pb-1 pt-1 text-secondary text-ink-2" data-testid="requests-explainer">
-        {t('requests.explainer')}
-      </p>
+      {!compact && (
+        <p className="px-5 pb-1 pt-1 text-secondary text-ink-2" data-testid="requests-explainer">
+          {t('requests.explainer')}
+        </p>
+      )}
 
       {/* Squad invitations sit at the top while pending, read or not (Figma D1
           DEV NOTE: the invitee accepts in Inbox › Requests). Accept or Decline
           removes the row; the toast confirms. */}
-      {clubInvitations.length > 0 && respondToClubInvite && (
+      {invites.length > 0 && respondToClubInvite && (
         <ul aria-label={t('requests.clubInvitationsLabel')} data-testid="inbox-club-invitations">
-          {clubInvitations.map((invite) => (
+          {invites.map((invite) => (
             <ClubInvitationRow
               key={invite.clubMemberId}
               invite={invite}
@@ -97,7 +105,7 @@ export function InboxRequests({
       )}
 
       {rows.length === 0 ? (
-        clubInvitations.length > 0 ? null : <p className="px-5 py-8 text-center text-row text-ink-2">{t('requests.empty')}</p>
+        clubInvitations.length > 0 || compact ? null : <p className="px-5 py-8 text-center text-row text-ink-2">{t('requests.empty')}</p>
       ) : (
         <ul>
           {rows.map((request) => {
@@ -131,7 +139,7 @@ export function InboxRequests({
                         type="button"
                         disabled={busy}
                         onClick={() => void act(request, 'accept')}
-                        className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' })}
+                        className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' }) + " relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"}
                       >
                         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label={t('requests.accepting')} /> : t('requests.accept')}
                       </button>
@@ -147,7 +155,7 @@ export function InboxRequests({
         </ul>
       )}
 
-      {outgoing.length > 0 && (
+      {!compact && outgoing.length > 0 && (
         <>
           <h2 className="px-5 pb-1 pt-5 text-title text-ink-1">{t('requests.sentTitle')}</h2>
           <ul>
@@ -243,7 +251,7 @@ function ClubInvitationRow({ invite, busy, respond }: {
             type="button"
             disabled={busy}
             onClick={() => void respond(invite.clubMemberId, 'accept')}
-            className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' })}
+            className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' }) + " relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"}
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label={t('requests.clubAccepting')} /> : t('requests.clubAccept')}
           </button>

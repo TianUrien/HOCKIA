@@ -22,6 +22,11 @@ const SEEN = '2026-10-09T09:00:00Z'
 const base = { unreadMessages: 0, pendingRequestIds: [] as string[], notifications: [] as InboxDotNotification[] }
 
 describe('computeInboxSegmentDots', () => {
+  it('message notifications never dot Activity (they belong to Messages, nav v2)', () => {
+    const notes = [note(null, null, { kind: 'message_received' }), note(null, null, { kind: 'conversation_started' })]
+    expect(computeInboxSegmentDots({ ...base, notifications: notes }).activity).toBe(false)
+    expect(computeInboxSegmentDots({ ...base, notifications: [...notes, note(null)] }).activity).toBe(true)
+  })
   it('shows no dots when nothing is unread', () => {
     expect(computeInboxSegmentDots({ ...base, notifications: [note(SEEN)] })).toEqual({ messages: false, requests: false, activity: false })
   })
