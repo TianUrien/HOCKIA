@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
+import { registerDetailBack } from '@/lib/edgeBack'
 
 interface DetailNavBarProps {
   /** Name of the screen the chevron returns to ("Opportunities", "Home"). */
@@ -49,6 +50,10 @@ export function DetailNavBar({
       if (window.history.length > 1) navigate(-1)
       else navigate(fallbackPath)
     })
+  // The iOS edge swipe (IosEdgeBack) goes back the same way as the chevron.
+  const backRef = useRef(back)
+  backRef.current = back
+  useEffect(() => registerDetailBack(() => backRef.current()), [])
 
   return (
     <div className={cn('relative flex h-[52px] items-center justify-between px-2', !alwaysVisible && 'lg:hidden', className)}>

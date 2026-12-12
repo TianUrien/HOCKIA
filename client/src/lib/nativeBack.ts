@@ -65,7 +65,7 @@ export function backOverlayCount(): number {
   return activeFocusTrapCount() + overlaysWithoutTrap
 }
 
-function pressEscape(): void {
+export function pressEscape(): void {
   // From the focused element (inside the top overlay) so element-level and
   // document-level key handlers both see it.
   const target = document.activeElement instanceof HTMLElement ? document.activeElement : document.body
