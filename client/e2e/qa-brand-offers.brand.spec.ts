@@ -34,59 +34,50 @@ async function shot(page: Page, name: string, fullPage = false) {
   if (QA_PROBE) await page.screenshot({ path: `${OUT}/${name}`, fullPage })
 }
 
-async function fillOffer(page: Page, title: string) {
-  // A campaign starts from what the brand wants members to do (2026-11-21).
-  await page.getByTestId('offer-objective-offer').click()
-  await page.getByLabel('Title').fill(title)
-  await page.getByLabel('What members get').fill('A free grip fitting at your club, for the best price in town.')
-  await page.getByLabel('Link').fill('example.com/hockia')
-  await page.getByTestId('offer-add-country').click()
-  await page.getByLabel('Search countries').fill('Netherl')
-  await page.getByRole('button', { name: 'Netherlands' }).first().click()
-  await page.getByRole('button', { name: 'Players' }).click()
-}
-
 test.describe('brand offers QA', () => {
   test.skip(!process.env.E2E_ALLOW_WRITES, 'writes to staging')
 
-  test('phone: list, editor, draft actions, delete draft', async ({ page }) => {
+  test('phone: three steps, missing items at once, autosaved draft, delete draft', async ({ page }) => {
     await page.setViewportSize(PHONE)
-    await page.goto('/dashboard/offers')
-    await expect(page.getByTestId('brand-offers')).toBeVisible({ timeout: 20_000 })
-    await settle(page)
-    await shot(page, 'phone-01-list.png')
-
+    await page.goto('/dashboard/offers/new')
+    await expect(page.getByTestId('campaign-steps')).toBeVisible({ timeout: 20_000 })
     const draftTitle = `QA test offer ${RUN}`
-    await page.getByTestId('offers-new').click()
-    await expect(page.getByTestId('offer-editor')).toBeVisible()
-    await fillOffer(page, draftTitle)
-    await page.getByRole('button', { name: 'Coaches' }).click()
-    await shot(page, 'phone-02-editor.png', true)
-    // Viewport-only: the sticky bars must not cover fields on a real phone.
-    await page.getByLabel('Title').focus()
-    await page.waitForTimeout(600)
-    await shot(page, 'phone-02a-editor-viewport-top.png')
-    await page.getByLabel('Starts').focus()
-    await page.waitForTimeout(600)
-    await shot(page, 'phone-02b-editor-viewport-dates.png')
-    await expect(page.getByLabel('Starts')).toBeInViewport()
-    // A photo is required to publish (2026-11-07). Without one, Publish
-    // names what is missing and nothing is sent: the editor stays open.
-    await page.getByTestId('offer-send').click()
+
+    // Step 1: Continue without a goal names it, and the step stays.
+    await page.getByTestId('campaign-continue').click()
+    await expect(page.getByTestId('campaign-missing')).toBeVisible()
+    await expect(page.getByTestId('campaign-steps')).toHaveAttribute('data-step', '1')
+    await page.getByTestId('campaign-goal-offer').click()
+    await shot(page, 'phone-01-step-goal.png')
+    await page.getByTestId('campaign-continue').click()
+
+    // Step 2: every missing item at once (photo, title, line, link).
+    await expect(page.getByTestId('campaign-steps')).toHaveAttribute('data-step', '2')
+    await page.getByTestId('campaign-continue').click()
+    await expect(page.getByTestId('campaign-missing').locator('li')).toHaveCount(4)
+    await page.getByTestId('campaign-title').fill(draftTitle)
+    await page.getByTestId('campaign-body').fill('A free grip fitting at your club, for the best price in town.')
+    await expect(page.getByTestId('campaign-claim')).toBeVisible()
+    await page.getByTestId('campaign-link').fill('example.com/hockia')
+    await page.getByTestId('campaign-continue').click()
+    // Only the photo is left: no photo, no step 3, and nothing is published.
+    await expect(page.getByTestId('campaign-missing').locator('li')).toHaveCount(1)
     await expect(page.getByText('Add a photo', { exact: true })).toBeVisible()
     await expect(page).toHaveURL(/\/dashboard\/offers\/new$/)
+    await shot(page, 'phone-02-step-card-missing.png', true)
 
-    await page.getByTestId('offer-save-draft').click()
+    // The draft saved itself.
+    await expect(page.getByTestId('campaign-save-state')).toHaveAttribute('data-state', 'saved', { timeout: 15_000 })
+    await page.getByTestId('campaign-steps-back').click()
+    await page.getByTestId('campaign-steps-back').click()
     await expect(page).toHaveURL(/\/dashboard\/offers$/)
     const row = page.getByTestId('offer-row').filter({ hasText: draftTitle })
-    await expect(row).toBeVisible()
+    await expect(row).toBeVisible({ timeout: 15_000 })
     await settle(page)
     await shot(page, 'phone-03-list-with-draft.png', true)
 
     await row.getByTestId('offer-row-menu').click()
     await expect(page.getByTestId('offer-actions')).toBeVisible()
-    // The "Draft saved" toast is cleared when the sheet opens (it must never cover sheet buttons).
-    await expect(page.getByText('Draft saved')).toHaveCount(0)
     await shot(page, 'phone-04-actions.png')
 
     await page.getByTestId('offer-action-delete').click()

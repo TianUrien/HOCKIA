@@ -170,3 +170,61 @@ Deno.test('a draft that loses a line, or all of them, logs which check did it an
   assertEquals(await (await silent.call()).json(), { draft: null, reason: 'unavailable' })
   assertEquals(silent.seen.logs, ['[campaign-draft] no tool call (stop_reason end_turn, blocks text)'])
 })
+
+// ── mode 'need' (slice 3): the three-step editor asks where members find the campaign ──
+const needReply = (need: unknown) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'pick_need', input: { need } }], usage: { input_tokens: 300, output_tokens: 20 } })
+const needWorld = (answer: () => Response, over: Partial<CampaignDraftDeps> = {}) => {
+  const limits: string[] = []
+  const w = world({
+    answer,
+    takeSlot: () => { limits.push('draft'); return Promise.resolve({ allowed: true, retryAfter: null, error: null }) },
+    takeNeedSlot: () => { limits.push('need'); return Promise.resolve({ allowed: true, retryAfter: null, error: null }) },
+    ...over,
+  })
+  return { ...w, limits }
+}
+const NEED_BODY = { mode: 'need', title: '15% off sticks for players', body: 'Composite sticks, all sizes.' }
+
+Deno.test('need: returns one of the four needs, uses its own allowance and logs as campaign-need', async () => {
+  const w = needWorld(() => Response.json(needReply('gear')))
+  const res = await w.call(NEED_BODY)
+  assertEquals(await res.json(), { need: 'gear', source: 'ai' })
+  assertEquals(w.limits, ['need'])
+  assertEquals(w.seen.usage[0].function, 'campaign-need')
+  const sent = JSON.stringify(w.seen.modelBodies[0])
+  assertEquals(sent.includes('pick_need'), true)
+  assertEquals(sent.includes('fill_campaign'), false)
+})
+
+Deno.test('need: a value outside the four, or null, is no need', async () => {
+  for (const need of ['shoes', null, 42]) {
+    const w = needWorld(() => Response.json(needReply(need)))
+    assertEquals(await (await w.call(NEED_BODY)).json(), { need: null, reason: 'none' })
+  }
+})
+
+Deno.test('need: nothing to sort is 400 before the allowance; limit and failures never throw', async () => {
+  const empty = needWorld(() => Response.json(needReply('gear')))
+  assertEquals((await empty.call({ mode: 'need', title: ' ', body: '' })).status, 400)
+  assertEquals(empty.limits, [])
+  const limited = needWorld(() => Response.json(needReply('gear')), { takeNeedSlot: () => Promise.resolve({ allowed: false, retryAfter: 60, error: null }) })
+  assertEquals(await (await limited.call(NEED_BODY)).json(), { need: null, reason: 'limit' })
+  assertEquals(limited.seen.calls.includes('model'), false)
+  const down = needWorld(() => new Response('x', { status: 529 }))
+  assertEquals(await (await down.call(NEED_BODY)).json(), { need: null, reason: 'unavailable' })
+  const noLimiter = needWorld(() => Response.json(needReply('gear')), { takeNeedSlot: undefined })
+  assertEquals(await (await noLimiter.call(NEED_BODY)).json(), { need: null, reason: 'unavailable' })
+})
+
+Deno.test('need: a non-brand is refused exactly as for a draft', async () => {
+  const w = needWorld(() => Response.json(needReply('gear')), { profile: () => Promise.resolve({ role: 'player' }) })
+  assertEquals((await w.call(NEED_BODY)).status, 403)
+  assertEquals(w.limits, [])
+})
+
+Deno.test('without mode the call is today\'s sentence draft (installed apps unchanged)', async () => {
+  const w = needWorld(() => Response.json(reply()))
+  const res = await w.call({ text: SENTENCE })
+  assertEquals(((await res.json()) as { draft: unknown }).draft !== null, true)
+  assertEquals(w.limits, ['draft'])
+})

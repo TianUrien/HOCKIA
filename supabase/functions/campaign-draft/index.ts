@@ -27,6 +27,7 @@ import { checkUserRateLimit } from '../_shared/rate-limit.ts'
 import { recordAiUsage } from '../_shared/aiUsage.ts'
 import { captureException, setSentryUser } from '../_shared/sentry.ts'
 import { CAMPAIGN_DRAFT_LIMIT_PER_DAY, handleCampaignDraft } from '../_shared/campaign-draft-handler.ts'
+import { CAMPAIGN_NEED_LIMIT_PER_DAY } from '../_shared/campaign-need.ts'
 
 const MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6'
 
@@ -50,6 +51,7 @@ Deno.serve(async (req) => {
         return data as { role?: string; is_blocked?: boolean | null } | null
       },
       takeSlot: (userId) => checkUserRateLimit(supabase, userId, 'campaign_draft_text', CAMPAIGN_DRAFT_LIMIT_PER_DAY, 86_400, 'closed'),
+      takeNeedSlot: (userId) => checkUserRateLimit(supabase, userId, 'campaign_need', CAMPAIGN_NEED_LIMIT_PER_DAY, 86_400, 'closed'),
       recordUsage: (row) => recordAiUsage(supabase, row),
     })
   } catch (err) {

@@ -15,6 +15,7 @@ import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { OfferRow } from '@/components/brands/offers/OfferParts'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { OfferEditor } from '@/components/brands/offers/OfferEditor'
+import { CampaignSteps } from '@/components/brands/offers/CampaignSteps'
 import { CampaignsAndResults } from '@/components/brands/offers/CampaignsAndResults'
 import { useQuery } from '@tanstack/react-query'
 import { startCreate } from '@/components/create/createStartStore'
@@ -122,7 +123,8 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
     if (isPhone || mode !== 'list') navigate('/dashboard/offers', { replace: true })
   }
 
-  const doSave = async (id: string | null, current: BrandOffer | null, fields: OfferFields, submit: boolean) => {
+  // `need` (the three-step editor): its own need, inferred or chosen, in place of needDraft.
+  const doSave = async (id: string | null, current: BrandOffer | null, fields: OfferFields, submit: boolean, need?: Need | null) => {
     // A new go-live would pass the limit: say so before sending (B1-limit).
     const goesLiveLater = submit && current?.status !== 'live' && current?.status !== 'paused'
     if (goesLiveLater && live >= OFFER_LIVE_LIMIT) {
@@ -132,8 +134,9 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
     setSaving(submit ? 'submit' : 'draft')
     try {
       const savedId = await save.mutateAsync({ id, fields, submit })
-      if (needDraft && needDraft !== (id ? needs.get(id) : null)) {
-        try { await setOfferNeed(savedId, needDraft); void refetchNeeds() } catch (err) { logger.error('[BrandOffers] need not saved', err) }
+      const wantNeed = need !== undefined ? need : needDraft
+      if (wantNeed && wantNeed !== (id ? needs.get(id) : null)) {
+        try { await setOfferNeed(savedId, wantNeed); void refetchNeeds() } catch (err) { logger.error('[BrandOffers] need not saved', err) }
       }
       addToast(submit ? t('offersPage.toasts.live') : t('offersPage.toasts.draftSaved'), 'success')
       closeEditor()
@@ -197,19 +200,20 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
     if (mode === 'edit' && !editing) return <Navigate to="/dashboard/offers" replace />
     return (
       <>
-        <OfferEditor
+        {/* Create with Hockia AI, slice 3: the phone editor in three steps; desktop keeps OfferEditor. */}
+        <CampaignSteps
           key={editing?.id ?? 'new'}
           offer={editing}
           initial={editing ? offerShownFields(editing) : EMPTY_OFFER}
-          brandName={brandName}
+          brandCountryId={brand?.country_id ?? null}
           openToPartners={Boolean(brand?.open_to_partners)}
           userId={user.id}
-          saving={saving}
-          onSave={(fields, submit) => void doSave(editing?.id ?? null, editing, fields, submit)}
-          need={needDraft ?? (editing ? needs.get(editing.id) ?? null : null)}
-          onNeedChange={setNeedDraft}
+          offers={offers}
+          savedNeed={editing ? needs.get(editing.id) ?? null : null}
+          publishing={saving === 'submit'}
+          saveDraft={(id, fields) => save.mutateAsync({ id, fields, submit: false })}
+          onPublish={(id, fields, need) => void doSave(id, id ? offers.find((o) => o.id === id) ?? editing : null, fields, true, need)}
           onCancel={closeEditor}
-          layout="phone"
         />
         <LimitSheet
           open={limitDraft !== null}
