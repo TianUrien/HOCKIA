@@ -94,8 +94,9 @@ export default function HomePage() {
                 <PostEntry onCompose={openComposer} onPhotos={composeWithPhotos} />
                 {/* No country on the profile: ask first, everything below picks by place (2026-11-07). */}
                 <CountryConfirmCard />
-                {/* Brands: their own results first, the feed below (2026-11-07). */}
-                <BrandHomeSummary />
+                {/* Brands: their own results first, the feed below (2026-11-07). Desktop
+                    only since nav v2: on phones it opens Activity (decision 7). */}
+                <div className="hidden lg:block"><BrandHomeSummary /></div>
               </>
             }
           />

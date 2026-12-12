@@ -446,6 +446,7 @@
     "label": "Activity",
     "markAllRead": "Mark all as read",
     "empty": "Nothing new yet. Profile views, club replies and references land here.",
+    "emptyBrand": "Nothing new yet. Campaign replies, followers and references land here.",
     "memberFallback": "Hockia member",
     "requestFailed": "Could not update the request. Please try again.",
     "accept": "Accept",

@@ -10,6 +10,7 @@ import { InboxActivity } from '@/components/inbox/InboxActivity'
 import { PushNudgeRow } from '@/components/inbox/PushNudgeRow'
 import { ActivityRequestsBlock, InboxRequestsSegment } from '@/components/inbox/InboxSegments'
 import { useInboxRequests, usePendingRequestIds } from '@/hooks/useInboxRequests'
+import { BrandHomeSummary } from '@/components/home/BrandHomeSummary'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
@@ -93,6 +94,8 @@ function PhoneActivity() {
           trailing={<HockiaAiButton onClick={() => showAi('header')} testId="activity-hockia-ai" className="mr-1" />}
         />
         <PushNudgeRow />
+        {/* Brands: replies owed and the last 30 days at the top (decision 8). Renders nothing for other roles. */}
+        <div className="pb-3 empty:hidden"><BrandHomeSummary /></div>
         <InboxActivity
           cardCap={2}
           hideIds={pendingIds}
