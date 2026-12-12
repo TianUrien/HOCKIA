@@ -59,7 +59,7 @@ describe('Home and Inbox on desktop', () => {
   it('Home: one place to post on desktop, the post entry, and it is not a Primary', () => {
     const home = read('pages/HomePage.tsx')
     expect(home).not.toContain('data-testid="home-new-post"')
-    expect(home).toContain('<PostEntry onCompose={openComposer} />')
+    expect(home).toContain('<PostEntry onCompose={openComposer} onPhotos={composeWithPhotos} />')
     const entry = read('components/home/v1/PostEntry.tsx')
     expect(entry).toContain('bg-surface-subtle')
     expect(entry).not.toContain('bg-hockia-primary')

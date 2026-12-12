@@ -691,7 +691,8 @@
   },
   "postEntry": {
     "member": "Comparte algo de tu hockey",
-    "club": "Comparte novedades de tu club"
+    "club": "Comparte novedades de tu club",
+    "addPhoto": "Agregar fotos"
   },
   "cardMenu": {
     "fallbackName": "esta persona",
