@@ -160,7 +160,7 @@ describe('the card on the publisher’s list', () => {
     const which = await screen.findByTestId('still-open-which')
     expect(which.textContent).toContain('Women')
     expect(which.textContent).toContain('Dublin')
-    expect(which.textContent).toMatch(/Posted 1 Sep/)
+    expect(which.textContent).toMatch(/Posted 1\u00a0Sep/)
     expect(which.tagName).toBe('BUTTON')
     expect(which.className).toContain('min-h-[44px]')
   })

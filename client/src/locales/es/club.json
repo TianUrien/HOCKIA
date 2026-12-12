@@ -822,7 +822,7 @@
   },
   "clubRoles": {
     "starts": "Inicio: {{date}}",
-    "startsNow": "Inicio inmediato",
+    "startsNow": "Empieza de inmediato",
     "outcome": {
       "filledHockia": "Cubierta a través de Hockia",
       "filled": "Cubierta",

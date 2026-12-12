@@ -134,6 +134,10 @@ export function formatDurationText(raw: string | null | undefined): string | nul
   if (months) {
     return tOpportunities('dates.months', { count: Number(months[1]) })
   }
+  // The Post a role picker saves these two in English; read them in the reader's
+  // language (same words as the picker, lib/postRole durationLabel).
+  if (t === 'Full season') return tOpportunities('dates.fullSeason')
+  if (t === 'Permanent') return tOpportunities('dates.permanent')
   return t
 }
 
