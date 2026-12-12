@@ -12,7 +12,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
 import { useCommonT } from '@/i18n/ns/common'
 import { roleLabel } from '@/lib/identity'
-import { DRAWER_FOOTER, drawerGroups, isDrawerRole, viewProfileKey, type DrawerIcon, type DrawerRow } from '@/lib/navDrawer'
+import { DRAWER_FOOTER, drawerGroups, drawerSwipeCloses, isDrawerRole, viewProfileKey, type DrawerIcon, type DrawerRow } from '@/lib/navDrawer'
 import { SPRING, animateSpring, prefersReducedMotion, springValue, stopSpring } from '@/lib/spring'
 import { cn } from '@/lib/utils'
 import { useNavDrawer } from './navDrawerStore'
@@ -53,7 +53,8 @@ const ICONS: Record<DrawerIcon, IconC> = {
  * Explore, and Settings + Help and feedback at the foot. Phones only.
  *
  * Opens by tap only (no edge swipe, so it never fights the iOS back swipe).
- * Scrim, Escape and Android Back close it: it holds a focus trap, which is
+ * A right-to-left drag moves it with the finger and closes it past a third
+ * of its width or on a fast flick (UX 2026-12-12). Scrim, Escape and Android Back close it: it holds a focus trap, which is
  * what lib/nativeBack counts as an open overlay. Reduce Motion: it fades in
  * instead of sliding.
  */
@@ -69,6 +70,10 @@ export default function NavDrawer() {
   const panelRef = useRef<HTMLDivElement>(null)
   const scrimRef = useRef<HTMLDivElement>(null)
   useFocusTrap({ containerRef: panelRef, isActive: open })
+  // Swipe to close: where the drag started, and whether it reads as horizontal.
+  const drag = useRef<{ x: number; y: number; t: number; dx: number; horizontal: boolean | null } | null>(null)
+  // A drag is never a tap: the click that follows a horizontal drag is swallowed.
+  const draggedAt = useRef(0)
   useBodyScrollLock(open)
 
   // Any navigation (a row, Back, a link elsewhere) closes it.
@@ -113,6 +118,42 @@ export default function NavDrawer() {
   const role = profile.role
   const groups = drawerGroups(role, { recruits: Boolean((profile as { coach_recruits_for_team?: boolean | null }).coach_recruits_for_team) })
   const go = (to: string) => { close(); handleNavigate(to) }
+
+  const setOffset = (off: number) => {
+    const panel = panelRef.current
+    if (!panel) return
+    const width = panel.getBoundingClientRect().width || 320
+    panel.style.transform = off === 0 ? '' : `translate3d(${off.toFixed(2)}px, 0, 0)`
+    if (scrimRef.current) scrimRef.current.style.opacity = off === 0 ? '' : String(Math.max(0, 1 + off / width))
+  }
+  const onTouchStart = (e: React.TouchEvent) => {
+    const p = e.touches[0]
+    drag.current = { x: p.clientX, y: p.clientY, t: performance.now(), dx: 0, horizontal: null }
+  }
+  const onTouchMove = (e: React.TouchEvent) => {
+    const d = drag.current
+    if (!d) return
+    const p = e.touches[0]
+    const dx = p.clientX - d.x
+    const dy = p.clientY - d.y
+    // Decide once, after 8 px: a leftward horizontal drag moves the drawer; anything else scrolls it.
+    if (d.horizontal === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) d.horizontal = Math.abs(dx) > Math.abs(dy) && dx < 0
+    if (!d.horizontal) return
+    d.dx = Math.min(0, dx)
+    setOffset(d.dx)
+  }
+  const onTouchEnd = () => {
+    const d = drag.current
+    drag.current = null
+    if (!d?.horizontal) return
+    draggedAt.current = performance.now()
+    const width = panelRef.current?.getBoundingClientRect().width || 320
+    if (drawerSwipeCloses(d.dx, performance.now() - d.t, width)) { close(); return }
+    if (prefersReducedMotion()) { setOffset(0); return }
+    // Not far enough: spring back to open.
+    const value = springValue(-d.dx / width, (p) => setOffset(p <= 0.0005 ? 0 : -p * width))
+    animateSpring(value, 0, SPRING.sheetOpen)
+  }
   const place = (profile as { base_location?: string | null }).base_location
   const position = role === 'player' || role === 'coach' ? (profile as { position?: string | null }).position : null
   const roleLine = [roleLabel(role), position || (role === 'club' && place ? t('navDrawer.inPlace', { place }) : null)].filter(Boolean).join(role === 'club' ? ' ' : ', ')
@@ -135,7 +176,17 @@ export default function NavDrawer() {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[9000] lg:hidden" role="presentation">
+    <div
+      className="fixed inset-0 z-[9000] lg:hidden"
+      role="presentation"
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
+      onClickCapture={(e) => {
+        if (performance.now() - draggedAt.current < 500) { e.preventDefault(); e.stopPropagation() }
+      }}
+    >
       <div ref={scrimRef} className="absolute inset-0 bg-black/40" onClick={close} aria-hidden="true" data-testid="nav-drawer-scrim" />
       <div
         ref={panelRef}

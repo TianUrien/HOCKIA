@@ -153,3 +153,15 @@ export function isRootPath(pathname: string): boolean {
   const p = pathname.replace(/\/+$/, '') || '/'
   return ['/home', '/community', '/opportunities', '/inbox', '/inbox/activity', '/inbox/requests', '/inbox/messages'].includes(p) || /^\/community\/[^/]+$/.test(p)
 }
+
+/**
+ * Swipe to close (UX 2026-12-12): the drawer follows a right-to-left drag and
+ * closes past a third of its width or on a fast flick (over 0.5 px/ms).
+ * `dx` is the horizontal travel (negative = towards the left edge).
+ */
+export function drawerSwipeCloses(dx: number, ms: number, width: number): boolean {
+  if (dx >= 0) return false
+  const travel = -dx
+  return travel > width / 3 || (travel > 24 && travel / Math.max(ms, 1) > 0.5)
+}
+
