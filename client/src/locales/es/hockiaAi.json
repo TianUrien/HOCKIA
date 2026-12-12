@@ -353,7 +353,10 @@
     "euPassport": "Pasaporte de la UE",
     "back": "Volver",
     "bioOffer": "Tu biografía sigue vacía. Puedo escribirla contigo a partir de tu perfil.",
-    "writeBio": "Escribir mi biografía"
+    "writeBio": "Escribir mi biografía",
+    "passportsLeftOut_one": "Dejé afuera {{left}}. Tu perfil ya tiene {{owned}} y admite dos pasaportes. Puedes cambiarlos en Editar perfil.",
+    "passportsLeftOut_many": "Dejé afuera {{left}}. Tu perfil ya tiene {{owned}} y admite dos pasaportes. Puedes cambiarlos en Editar perfil.",
+    "passportsLeftOut_other": "Dejé afuera {{left}}. Tu perfil ya tiene {{owned}} y admite dos pasaportes. Puedes cambiarlos en Editar perfil."
   },
   "builderLib": {
     "cvNotPdf": "Adjunta tu CV en PDF.",

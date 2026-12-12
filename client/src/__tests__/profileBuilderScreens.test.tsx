@@ -89,4 +89,22 @@ describe('give files, then check what I found', () => {
     expect((screen.getByTestId('builder-send') as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByTestId('builder-composer') as HTMLTextAreaElement).value).toBe('HC Bologna since 2023')
   })
+
+  it('a passport past the free slots is named back, never dropped silently (UX 2026-12-12)', async () => {
+    h.read.mockResolvedValue({ ok: true, draft: { ...DRAFT, passports: [DRAFT.passports[1]], passports_left_out: ['Italy'], passports_owned: ['Australia'] }, steps: [] })
+    draw()
+    fireEvent.change(screen.getByTestId('builder-composer'), { target: { value: 'Argentina and Italy' } })
+    await act(async () => { fireEvent.click(screen.getByTestId('builder-send')) })
+    expect(screen.getByTestId('builder-passports-left-out').textContent).toBe('I left out Italy. Your profile already has Australia, and it holds two passports. You can change them in Edit profile.')
+  })
+
+  it('with no free slot the card shows only the note, with no X', async () => {
+    h.read.mockResolvedValue({ ok: true, draft: { ...DRAFT, career: [], position: null, photos: [], passports: [], passports_left_out: ['Argentina', 'Italy'], passports_owned: ['Australia', 'Spain'] }, steps: [] })
+    draw()
+    fireEvent.change(screen.getByTestId('builder-composer'), { target: { value: 'Argentina and Italy' } })
+    await act(async () => { fireEvent.click(screen.getByTestId('builder-send')) })
+    expect(screen.getByTestId('builder-passports-left-out').textContent).toBe('I left out Argentina and Italy. Your profile already has Australia and Spain, and it holds two passports. You can change them in Edit profile.')
+    expect(screen.queryByLabelText(/^Remove /)).toBeNull()
+    expect(screen.queryByTestId('builder-nothing')).toBeNull()
+  })
 })

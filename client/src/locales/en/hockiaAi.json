@@ -341,7 +341,9 @@
     "euPassport": "EU passport",
     "back": "Go back",
     "bioOffer": "Your bio is still empty. I can write it with you from what is on your profile.",
-    "writeBio": "Write my bio"
+    "writeBio": "Write my bio",
+    "passportsLeftOut_one": "I left out {{left}}. Your profile already has {{owned}}, and it holds two passports. You can change them in Edit profile.",
+    "passportsLeftOut_other": "I left out {{left}}. Your profile already has {{owned}}, and it holds two passports. You can change them in Edit profile."
   },
   "builderLib": {
     "cvNotPdf": "Please attach your CV as a PDF.",

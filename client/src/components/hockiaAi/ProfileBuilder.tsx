@@ -31,6 +31,10 @@ type Phase = 'intro' | 'reading' | 'review' | 'saving' | 'saved' | 'error'
 
 const SOCIAL_LABEL: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', twitter: 'X', linkedin: 'LinkedIn' }
 /** saveProfileDraft's part tokens → catalog keys. */
+/** "Italy", "Italy and Spain", "Italy, Spain and Peru" in the member's language. */
+function listOf(names: string[]): string {
+  try { return new Intl.ListFormat(isEnglish() ? 'en-GB' : intlLocale(), { style: 'long', type: 'conjunction' }).format(names) } catch { return names.join(', ') }
+}
 const FAILED_PART_KEYS = { career: 'builder.failedCareer', profile: 'builder.failedProfile', 'date of birth': 'builder.failedDob', photos: 'builder.failedPhotos' } as const
 const EMPTY: BuilderAttachments = { cv: null, photos: [], links: [] }
 
@@ -150,6 +154,8 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
   const removeCareer = (key: string) => setDraft((d) => d && { ...d, career: d.career.filter((c) => c.key !== key) })
   const editCareer = (key: string, patch: Partial<CareerDraft>) => setDraft((d) => d && { ...d, career: d.career.map((c) => (c.key === key ? { ...c, ...patch, ...(patch.club_name ? { world_club_id: null, matched: false } : {}) } : c)) })
   const count = draft ? draftItemCount(draft, keptPhotos.length) : 0
+  // The left-out passport note is something to show, even with nothing to save.
+  const showsSomething = count > 0 || Boolean(draft?.passports_left_out?.length)
 
   const saveAll = async () => {
     if (!draft || !profile?.id || !count) return
@@ -181,6 +187,7 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
   const readingKey = readingCaptionKey(sent?.att ?? att)
   const sourceKey = sourceChipKey(sent)
   const leftOut = draft ? draft.photos.filter((x) => !x.ok).length : 0
+  const passportsLeftOut = draft?.passports_left_out ?? []
   const showPosition = !coach && Boolean(draft?.position || draft?.secondary_position)
 
   return (
@@ -280,7 +287,7 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
             <span className="mt-2 inline-flex rounded-full bg-brand-soft px-3 py-1 text-caption font-medium text-brand-primary" data-testid="builder-source">{t(sourceKey)}</span>
             <h1 id="builder-check-title" className="mt-2.5 text-[26px] font-bold leading-[32px] text-ink-1">{t('builder.checkTitle')}</h1>
-            {count === 0 ? (
+            {!showsSomething ? (
               <p className="mt-3 text-[16px] leading-[22px] text-ink-1" data-testid="builder-nothing">{t('builder.nothingNew')}</p>
             ) : (
               <div className="mt-3 flex flex-col gap-3">
@@ -310,11 +317,12 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
                   </Group>
                 )}
 
-                {draft.passports.length > 0 && (
+                {(draft.passports.length > 0 || passportsLeftOut.length > 0) && (
                   <Group label={t('builder.groupPassports')}>
                     {draft.passports.map((x) => (
                       <Row key={x.country_id} title={`${x.flag ?? ''} ${x.name}`.trim()} sub={isEuCountryCode(x.code) ? t('builder.euPassport') : null} onRemove={() => setDraft((d) => d && { ...d, passports: d.passports.filter((y) => y.country_id !== x.country_id) })} />
                     ))}
+                    {passportsLeftOut.length > 0 && <p className="rounded-[14px] bg-surface-subtle px-3 py-2.5 text-secondary text-ink-1" data-testid="builder-passports-left-out">{t('builder.passportsLeftOut', { count: passportsLeftOut.length, left: listOf(passportsLeftOut), owned: listOf(draft.passports_owned ?? []) })}</p>}
                   </Group>
                 )}
 
