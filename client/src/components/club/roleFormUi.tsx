@@ -27,11 +27,11 @@ export function HardnessPill({ on, onToggle, label }: { on: boolean; onToggle: (
   )
 }
 
-export function Section({ label, trailing, hint, children }: { label: string; trailing?: ReactNode; hint?: ReactNode; children: ReactNode }) {
+export function Section({ label, trailing, hint, mark, children }: { label: string; trailing?: ReactNode; hint?: ReactNode; /** e.g. "Filled by Hockia AI" beside the label. */ mark?: ReactNode; children: ReactNode }) {
   return (
     <section className="px-5 pt-5">
       <div className="mb-2 flex min-h-6 items-center justify-between gap-3">
-        <h2 className="text-body font-semibold text-ink-1">{label}</h2>
+        <div className="flex min-w-0 flex-wrap items-center gap-2"><h2 className="text-body font-semibold text-ink-1">{label}</h2>{mark}</div>
         {trailing}
       </div>
       {children}

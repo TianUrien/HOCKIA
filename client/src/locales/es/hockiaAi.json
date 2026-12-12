@@ -745,5 +745,22 @@
     "filled_other": "Completé {{count}} campos. Revísalos antes de publicar.",
     "filled_many": "Completé {{count}} campos. Revísalos antes de publicar.",
     "kept": "Lo que elegiste tú queda como estaba."
+  },
+  "revise": {
+    "placeholder": "Dile a Hockia AI qué cambiar",
+    "send": "Enviar",
+    "working": "Cambiándolo…",
+    "done": "Listo. Revísalo antes de seguir.",
+    "failed": "No pude cambiar eso. Prueba con otras palabras, o toca Editar y cámbialo tú.",
+    "limit": "Ya usaste los cambios de hoy con Hockia AI. Toca Editar para cambiarlo tú."
+  },
+  "filled": {
+    "mark": "Rellenado por Hockia AI",
+    "bannerHere_one": "Rellené {{count}} campo. Revísalo antes de publicar.",
+    "bannerHere_many": "Rellené {{count}} campos. Revísalos antes de publicar.",
+    "bannerHere_other": "Rellené {{count}} campos. Revísalos antes de publicar.",
+    "bannerAcross_one": "Rellené {{count}} campo en los pasos. Revísalo a medida que avanzas.",
+    "bannerAcross_many": "Rellené {{count}} campos en los pasos. Revísalos a medida que avanzas.",
+    "bannerAcross_other": "Rellené {{count}} campos en los pasos. Revísalos a medida que avanzas."
   }
 }

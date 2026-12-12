@@ -719,5 +719,20 @@
     "filled_one": "I filled in {{count}} field. Check it before you post.",
     "filled_other": "I filled in {{count}} fields. Check them before you post.",
     "kept": "Your own choices stay as they were."
+  },
+  "revise": {
+    "placeholder": "Tell Hockia AI what to change",
+    "send": "Send",
+    "working": "Changing it…",
+    "done": "Changed. Check it before you go on.",
+    "failed": "I could not change that. Try other words, or tap Edit and change it yourself.",
+    "limit": "You have used today’s changes with Hockia AI. Tap Edit to change it yourself."
+  },
+  "filled": {
+    "mark": "Filled by Hockia AI",
+    "bannerHere_one": "I filled in {{count}} field. Check it before you post.",
+    "bannerHere_other": "I filled in {{count}} fields. Check them before you post.",
+    "bannerAcross_one": "I filled in {{count}} field across the steps. Check it as you go.",
+    "bannerAcross_other": "I filled in {{count}} fields across the steps. Check them as you go."
   }
 }

@@ -79,7 +79,7 @@ describe('campaign composer', () => {
     expect(h.rpc).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByTestId('hockia-ai-campaign-continue'))
-    await waitFor(() => expect(onGo).toHaveBeenCalledWith('/dashboard/offers/new-id/edit'))
+    await waitFor(() => expect(onGo).toHaveBeenCalledWith('/dashboard/offers/new-id/edit', { aiCheck: true }))
     const save = h.rpc.mock.calls.find((c) => c[0] === 'save_brand_offer')![1]
     expect(save).toMatchObject({ p_offer_id: null, p_submit: false, p_objective: 'ask', p_title: DRAFT.title, p_everywhere: true, p_link_url: '' })
     expect(h.rpc).toHaveBeenCalledWith('set_brand_offer_need', { p_offer_id: 'new-id', p_need: 'gear' })
@@ -220,7 +220,7 @@ describe('found before production, 2026-11-22', () => {
     write('questions about sticks')
     fireEvent.click(screen.getByTestId('hockia-ai-campaign-send'))
     fireEvent.click(await screen.findByTestId('hockia-ai-campaign-continue'))
-    await waitFor(() => expect(onGo).toHaveBeenCalledWith('/dashboard/offers/new-id/edit'))
+    await waitFor(() => expect(onGo).toHaveBeenCalledWith('/dashboard/offers/new-id/edit', { aiCheck: true }))
     expect(h.refetch).toHaveBeenCalledWith({ queryKey: ['brand-offers', 'mine'] })
     expect(h.order).toEqual(['refetch', 'go'])
   })
@@ -234,7 +234,7 @@ describe('found before production, 2026-11-22', () => {
     write('questions about sticks')
     fireEvent.click(screen.getByTestId('hockia-ai-campaign-send'))
     fireEvent.click(await screen.findByTestId('hockia-ai-campaign-continue'))
-    await waitFor(() => expect(onGo).toHaveBeenCalledWith('/dashboard/offers/new-id/edit'))
+    await waitFor(() => expect(onGo).toHaveBeenCalledWith('/dashboard/offers/new-id/edit', { aiCheck: true }))
   })
 
   it('choosing another objective and coming back restores the perk, the code and who it is for', async () => {

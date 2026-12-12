@@ -228,3 +228,46 @@ Deno.test('without mode the call is today\'s sentence draft (installed apps unch
   assertEquals(((await res.json()) as { draft: unknown }).draft !== null, true)
   assertEquals(w.limits, ['draft'])
 })
+
+// ── mode 'revise' (slice 6): "Tell Hockia AI what to change" on Check your campaign ──
+const CURRENT = { objective: 'offer', title: '15% off sticks for players', body: '15% off any stick, for two weeks.', need: 'gear', roles: ['player'], place: 'everywhere', perk: '15% off', promo_code: 'HOCKIA15' }
+const reviseWorld = (input: Record<string, unknown>, over: Partial<CampaignDraftDeps> = {}) => {
+  const limits: string[] = []
+  const w = world({
+    answer: () => Response.json({ stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'fill_campaign', input }], usage: { input_tokens: 800, output_tokens: 90 } }),
+    takeSlot: () => { limits.push('draft'); return Promise.resolve({ allowed: true, retryAfter: null, error: null }) },
+    takeReviseSlot: () => { limits.push('revise'); return Promise.resolve({ allowed: true, retryAfter: null, error: null }) },
+    ...over,
+  })
+  return { ...w, limits }
+}
+
+Deno.test('revise: the change comes back as a whole draft, on its own allowance, logged as campaign-revise', async () => {
+  const w = reviseWorld({ ...CURRENT, roles: ['player', 'coach'] })
+  const res = await w.call({ mode: 'revise', draft: CURRENT, instruction: 'Also for coaches' })
+  const out = (await res.json()) as { draft: { roles: string[]; promo_code: string } }
+  assertEquals(out.draft.roles, ['player', 'coach'])
+  assertEquals(out.draft.promo_code, 'HOCKIA15')
+  assertEquals(w.limits, ['revise'])
+  assertEquals(w.seen.usage[0].function, 'campaign-revise')
+  const sent = JSON.stringify(w.seen.modelBodies[0])
+  assertEquals(sent.includes('Also for coaches'), true)
+  assertEquals(sent.includes('HOCKIA15'), true)
+})
+
+Deno.test('revise: a number or code the brand never wrote is still dropped', async () => {
+  const w = reviseWorld({ ...CURRENT, perk: '30% off', promo_code: 'FREE30' })
+  const out = (await (await w.call({ mode: 'revise', draft: CURRENT, instruction: 'Make it shorter' })).json()) as { draft: { perk: string | null; promo_code: string | null } }
+  assertEquals(out.draft.perk, null)
+  assertEquals(out.draft.promo_code, null)
+})
+
+Deno.test('revise: no goal or no change is 400 before the allowance; limit answers limit', async () => {
+  const a = reviseWorld(CURRENT)
+  assertEquals((await a.call({ mode: 'revise', draft: { title: 'x' }, instruction: 'shorter' })).status, 400)
+  assertEquals((await a.call({ mode: 'revise', draft: CURRENT, instruction: ' ' })).status, 400)
+  assertEquals(a.limits, [])
+  const b = reviseWorld(CURRENT, { takeReviseSlot: () => Promise.resolve({ allowed: false, retryAfter: 60, error: null }) })
+  assertEquals(await (await b.call({ mode: 'revise', draft: CURRENT, instruction: 'shorter' })).json(), { draft: null, reason: 'limit' })
+  assertEquals(b.seen.calls.includes('model'), false)
+})

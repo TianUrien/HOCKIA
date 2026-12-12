@@ -511,7 +511,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
         ) : campaigning ? (
           <CampaignDesk focusId={deskFocus} onGo={(to) => { close(); goOrStartCreate(to, navigate) }} />
         ) : composing ? (
-          <CampaignComposer onGo={(to) => { close(); navigate(to) }} />
+          <CampaignComposer onGo={(to, state) => { close(); navigate(to, state ? { state } : undefined) }} />
         ) : posting ? (
           <PostDraftComposer onWritten={(post) => toComposer(post)} onWriteMyself={() => toComposer('')} />
         ) : builder ? <ProfileBuilder onClose={close} /> : (<>

@@ -153,3 +153,39 @@ export async function inferCampaignNeed(title: string, body: string): Promise<{ 
   const res = data as { need?: Need | null; reason?: string } | null
   return { need: res?.need ?? null, reason: res?.reason }
 }
+
+/**
+ * "Tell Hockia AI what to change" on Check your campaign (slice 6, export 7):
+ * campaign-draft mode 'revise' with the campaign as the brand sees it. The
+ * place is sent as everywhere or my country; a chosen list of countries is
+ * kept unless the change moves it.
+ */
+export async function reviseCampaign(f: OfferFields, need: Need | null, brandCountryId: number | null, instruction: string): Promise<{ draft: CampaignDraft; sentPlace: CampaignDraft['place'] } | { draft: null; reason: 'limit' | 'unavailable' }> {
+  const sentPlace: CampaignDraft['place'] = placeMode(f, brandCountryId) === 'my_country' ? 'my_country' : 'everywhere'
+  const draft: CampaignDraft = { objective: f.objective ?? 'offer', title: f.title ?? '', body: f.body ?? '', need, roles: f.roles, place: sentPlace, perk: f.perk || null, promo_code: f.promo_code || null }
+  const { data, error } = await supabase.functions.invoke('campaign-draft', { body: { mode: 'revise', draft, instruction } })
+  if (error) return { draft: null, reason: 'unavailable' }
+  const res = data as { draft?: CampaignDraft | null; reason?: string } | null
+  return res?.draft ? { draft: res.draft, sentPlace } : { draft: null, reason: res?.reason === 'limit' ? 'limit' : 'unavailable' }
+}
+
+/** The revised draft over the campaign: photo, link, dates and a chosen audience stay. */
+export function applyRevisedCampaign(f: OfferFields, d: CampaignDraft, sentPlace: CampaignDraft['place'], brandCountryId: number | null): OfferFields {
+  const offer = d.objective === 'offer'
+  const next: OfferFields = {
+    ...f,
+    objective: d.objective,
+    title: d.title || f.title,
+    body: d.body || f.body,
+    roles: d.objective === 'ambassador' ? ['player'] : d.roles.length ? d.roles : f.roles,
+    perk: offer ? d.perk ?? '' : '',
+    promo_code: offer ? d.promo_code ?? '' : '',
+  }
+  if (d.place !== sentPlace) {
+    const own = d.place === 'my_country' && brandCountryId != null
+    next.everywhere = !own
+    next.country_ids = own ? [brandCountryId] : []
+    next.regions = []
+  }
+  return next
+}

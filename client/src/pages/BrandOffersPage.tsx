@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChevronRight, Plus } from 'lucide-react'
 import Header from '@/components/Header'
 import { useAuthStore } from '@/lib/auth'
@@ -50,6 +50,8 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   const navigate = useNavigate()
   const t = useBrandsT()
   const { offerId } = useParams()
+  // A campaign Hockia AI drafted opens on "Check your campaign" (slice 6).
+  const aiCheck = Boolean((useLocation().state as { aiCheck?: boolean } | null)?.aiCheck)
   const { user, profile } = useAuthStore()
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const { brand, isLoading: brandLoading } = useMyBrand()
@@ -214,6 +216,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
           saveDraft={(id, fields) => save.mutateAsync({ id, fields, submit: false })}
           onPublish={(id, fields, need) => void doSave(id, id ? offers.find((o) => o.id === id) ?? editing : null, fields, true, need)}
           onCancel={closeEditor}
+          aiCheck={aiCheck}
         />
         <LimitSheet
           open={limitDraft !== null}

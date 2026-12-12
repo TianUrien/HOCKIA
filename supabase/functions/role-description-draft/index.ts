@@ -15,6 +15,12 @@
 // (role_draft_text); it never uses the member's Hockia AI questions (those
 // count nl-search only). No template fallback: { draft: null, reason } and
 // the client starts from scratch with the sentence kept.
+//
+// mode 'revise' (Create with Hockia AI slice 6, 2026-12-12): { mode, draft,
+// instruction } → { draft } | { draft: null, reason }. The draft being checked
+// plus the club's change returns a whole new draft, same shape and checks as
+// from_text (_shared/role-draft-revise.ts). Clubs only, its own daily limit
+// (role_draft_revise).
 // =========================================================================
 
 import { getCorsHeaders } from '../_shared/cors.ts'
@@ -25,6 +31,7 @@ import { checkUserRateLimit } from '../_shared/rate-limit.ts'
 import { recordAiUsage } from '../_shared/aiUsage.ts'
 import { captureException, setSentryUser } from '../_shared/sentry.ts'
 import { cleanRoleText, ROLE_DRAFT_SYSTEM, ROLE_DRAFT_TOOL, validateRoleDraft } from '../_shared/role-draft-from-text.ts'
+import { ROLE_REVISE_LIMIT_PER_DAY, ROLE_REVISE_SYSTEM, cleanRoleInstruction, currentRoleDraft, roleReviseMessage } from '../_shared/role-draft-revise.ts'
 
 const MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6'
 const MAX_CHARS = 700
@@ -54,7 +61,7 @@ Deno.serve(async (req) => {
     const p = prof as { role?: string; full_name?: string | null; mens_league_division?: string | null; womens_league_division?: string | null } | null
     if (!p || (p.role !== 'club' && p.role !== 'coach')) return json({ error: 'forbidden' }, 403)
 
-    let body: { answers?: unknown; mode?: unknown; text?: unknown; locale?: unknown }
+    let body: { answers?: unknown; mode?: unknown; text?: unknown; locale?: unknown; draft?: unknown; instruction?: unknown }
     try {
       body = (await req.json()) as typeof body
     } catch {
@@ -64,6 +71,10 @@ Deno.serve(async (req) => {
     if (body?.mode === 'from_text') {
       if (p.role !== 'club') return json({ error: 'forbidden' }, 403)
       return await draftFromText(supabase, userId, cleanRoleText(body.text), json, lang)
+    }
+    if (body?.mode === 'revise') {
+      if (p.role !== 'club') return json({ error: 'forbidden' }, 403)
+      return await reviseDraft(supabase, userId, body.draft, cleanRoleInstruction(body.instruction), json, lang)
     }
     const answers: Answers = sanitizeAnswers(body?.answers)
     const clubName = clean(p.full_name) || (lang === 'es' ? 'Nuestro club' : 'Our club')
@@ -128,11 +139,13 @@ Deno.serve(async (req) => {
 
 type Json = (body: unknown, status?: number) => Response
 
-async function draftFromText(supabase: ReturnType<typeof getServiceClient>, userId: string, text: string, json: Json, lang: MemberLanguage = 'en'): Promise<Response> {
-  if (text.length < 3) return json({ error: 'text_required' }, 400)
+async function draftFromText(supabase: ReturnType<typeof getServiceClient>, userId: string, text: string, json: Json, lang: MemberLanguage = 'en', revise?: { current: Record<string, unknown> }): Promise<Response> {
+  if (text.length < (revise ? 2 : 3)) return json({ error: revise ? 'instruction_required' : 'text_required' }, 400)
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
   if (!apiKey) return json({ draft: null, reason: 'unavailable' })
-  const limit = await checkUserRateLimit(supabase, userId, 'role_draft_text', FROM_TEXT_LIMIT_PER_DAY, 86_400)
+  const limit = revise
+    ? await checkUserRateLimit(supabase, userId, 'role_draft_revise', ROLE_REVISE_LIMIT_PER_DAY, 86_400)
+    : await checkUserRateLimit(supabase, userId, 'role_draft_text', FROM_TEXT_LIMIT_PER_DAY, 86_400)
   if (limit.error) console.warn('[role-description-draft] from_text rate limit check failed', limit.error)
   if (!limit.allowed) return json({ draft: null, reason: 'limit' })
 
@@ -145,10 +158,10 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
       body: JSON.stringify({
         model: MODEL,
         max_tokens: 900,
-        system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: withOutputLanguage(ROLE_DRAFT_SYSTEM, lang) }],
+        system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: withOutputLanguage(revise ? ROLE_REVISE_SYSTEM : ROLE_DRAFT_SYSTEM, lang) }],
         tools: [ROLE_DRAFT_TOOL],
         tool_choice: { type: 'tool', name: ROLE_DRAFT_TOOL.name },
-        messages: [{ role: 'user', content: `Today is ${today.toISOString().slice(0, 10)}.\nThe club wrote:\n"""${text}"""` }],
+        messages: [{ role: 'user', content: revise ? roleReviseMessage(revise.current, text, today) : `Today is ${today.toISOString().slice(0, 10)}.\nThe club wrote:\n"""${text}"""` }],
       }),
       signal: AbortSignal.timeout(ANTHROPIC_TIMEOUT_MS),
     })
@@ -177,4 +190,11 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
       })
     }
   }
+}
+
+/** mode 'revise': the from_text path with the draft being checked and the club's change. */
+function reviseDraft(supabase: ReturnType<typeof getServiceClient>, userId: string, rawDraft: unknown, instruction: string, json: Json, lang: MemberLanguage): Promise<Response> {
+  const current = currentRoleDraft(rawDraft, new Date())
+  if (!current) return Promise.resolve(json({ error: 'draft_required' }, 400))
+  return draftFromText(supabase, userId, instruction, json, lang, { current })
 }

@@ -1242,6 +1242,26 @@
     "twoWeeks": "2 weeks",
     "runsHint": "Starts when you publish and stops by itself.",
     "runsHintLive": "Counted from when it went live. It stops by itself.",
-    "noteNew": "Members see it right away."
+    "noteNew": "Members see it right away.",
+    "check": {
+      "pill": "Filled in by Hockia AI",
+      "title": "Check your campaign",
+      "campaignCard": "The campaign",
+      "whoCard": "Who sees it",
+      "goal": "Goal",
+      "membersGet": "What members get",
+      "perk": "Perk",
+      "where": "Where",
+      "who": "Who",
+      "foundIn": "Members find it in",
+      "ownTitleTwo": "Two things only you can add",
+      "ownTitleOne": "One thing only you can add",
+      "ownHint": "Hockia AI never picks a photo or a link for you.",
+      "missingPhoto": "Add a photo to publish.",
+      "missingLink": "Add the link to publish.",
+      "missingBoth": "Add a photo and the link to publish.",
+      "ownDoneTwo": "Photo and link",
+      "ownDoneOne": "Photo"
+    }
   }
 }

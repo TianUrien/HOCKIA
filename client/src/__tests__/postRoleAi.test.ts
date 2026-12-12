@@ -20,7 +20,8 @@ describe('Club speed CS2 · Start with Hockia AI', () => {
 
   it('summarises the five parts, with Not set · optional and Needed', () => {
     const [role, who, offer, where, about] = checkSummary(applyAiDraft(base, ai), { fromClub: true })
-    expect(role.lines[0]).toBe("Defender, Left back, Men's team")
+    expect(role.lines).toEqual(['Left back', "Defender, Men's team"])
+    expect(role.secondaryFrom).toBe(1)
     expect(role.optionalMissing).toEqual([])
     expect(who.lines).toEqual([])
     expect(who.optionalMissing).toEqual(['level', 'skills'])
