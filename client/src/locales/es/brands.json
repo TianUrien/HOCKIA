@@ -1307,7 +1307,9 @@
       "ownHint": "Hockia AI nunca elige una foto ni un enlace por ti.",
       "missingPhoto": "Añade una foto para publicar.",
       "missingLink": "Añade el enlace para publicar.",
-      "missingBoth": "Añade una foto y el enlace para publicar."
+      "missingBoth": "Añade una foto y el enlace para publicar.",
+      "ownDoneTwo": "Foto y enlace",
+      "ownDoneOne": "Foto"
     }
   }
 }

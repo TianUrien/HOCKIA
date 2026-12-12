@@ -107,6 +107,8 @@ export interface SummarySection {
   optionalMissing: string[]
   /** Needed before posting — position, team. */
   neededMissing: string[]
+  /** Lines from this index on are secondary (ink-2): the title leads "The opportunity". */
+  secondaryFrom?: number
 }
 
 const join = (xs: (string | null | undefined | false)[]) => xs.filter(Boolean).join(', ')
@@ -132,7 +134,9 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean }): Sum
     {
       key: 'role',
       label: tHockiaAi('postRole.sectionRole'),
-      lines: [join([pos, title && title.toLowerCase() !== (pos ?? '').toLowerCase() ? title : null, team ? tHockiaAi('postRole.teamLine', { team }) : null])].filter(Boolean),
+      // The title on its own line, then position and team once each (UX review 2026-12-12).
+      lines: [title || null, join([pos, team ? tHockiaAi('postRole.teamLine', { team }) : null])].filter((x): x is string => Boolean(x)),
+      secondaryFrom: title ? 1 : undefined,
       optionalMissing: [],
       neededMissing: [!d.position ? (player ? tHockiaAi('postRole.missingPosition') : tHockiaAi('postRole.missingRole')) : null, !d.gender ? tHockiaAi('postRole.missingTeam') : null].filter((x): x is string => Boolean(x)),
     },

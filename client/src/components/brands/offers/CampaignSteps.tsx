@@ -279,13 +279,16 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   const photoMissing = !f.image_url
   const linkMissing = needsLink && !normalizeOfferLink(f.link_url)
   const ownMissing = photoMissing || linkMissing
-  // Shown while something is missing, so typing the link does not hide its own field mid-edit.
-  const [ownOpen, setOwnOpen] = useState(true)
-  // Gone once both are added (UX: not turned green); back if one is removed again.
-  useEffect(() => {
-    if (ownMissing) setOwnOpen(true)
-    else if (document.activeElement?.id !== 'campaign-check-link') setOwnOpen(false)
-  }, [ownMissing])
+  // Amber while something only the brand can add is missing; a plain "Photo and link" section after (UX review 2026-12-12).
+  const ownRef = useRef<HTMLElement>(null)
+  // The caption under the disabled Publish takes the brand to what blocks it.
+  const showMissing = () => {
+    const box = ownRef.current
+    if (!box) return
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const target = photoMissing ? box.querySelector<HTMLElement>('button') : box.querySelector<HTMLElement>('#campaign-check-link')
+    target?.focus({ preventScroll: true })
+  }
   const missingCaption = photoMissing && linkMissing ? t('campaignSteps.check.missingBoth') : photoMissing ? t('campaignSteps.check.missingPhoto') : t('campaignSteps.check.missingLink')
   const roleNames = f.objective === 'ambassador' ? [OFFER_ROLES.find((r) => r.value === 'player')?.label ?? ''] : OFFER_ROLES.filter((r) => f.roles.includes(r.value)).map((r) => r.label)
   const placeText = !f.everywhere && f.country_ids.length ? names(f.country_ids).join(', ') : t('offerEditor.everywhere')
@@ -331,7 +334,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         </div>
       </header>
 
-      <main className="flex-1 space-y-6 px-5 pb-44 pt-2">
+      <main className={cn('flex-1 space-y-6 px-5 pt-2', checkView ? 'pb-64' : 'pb-44')}>
         <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.02em] text-ink-1">{stepTitle}</h1>
 
         {aiBanner && aiBanner.step === step && !checkView ? <AiFilledBanner count={aiBanner.count} here={aiBanner.here} kept={aiBanner.kept} /> : null}
@@ -364,21 +367,23 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
               <CheckRow label={t('campaignSteps.runsFor')} value={runs === 7 ? t('campaignSteps.oneWeek') : t('campaignSteps.twoWeeks')} />
               {need.need ? <CheckRow label={t('campaignSteps.check.foundIn')} value={needLabel(need.need)} /> : null}
             </CheckCard>
-            {ownOpen ? (
-            <section className="space-y-3 rounded-[20px] bg-status-warning-soft p-4" data-testid="campaign-check-own">
-              <div>
-                <p className="text-body font-semibold text-ink-1">{needsLink ? t('campaignSteps.check.ownTitleTwo') : t('campaignSteps.check.ownTitleOne')}</p>
-                <p className="mt-0.5 text-row text-ink-2">{t('campaignSteps.check.ownHint')}</p>
-              </div>
+            <section ref={ownRef} className={cn('scroll-mt-24 space-y-3 rounded-[20px] p-4', ownMissing ? 'bg-status-warning-soft' : 'bg-surface-subtle')} data-testid="campaign-check-own" data-state={ownMissing ? 'missing' : 'done'}>
+              {ownMissing ? (
+                <div>
+                  <p className="text-body font-semibold text-ink-1">{needsLink ? t('campaignSteps.check.ownTitleTwo') : t('campaignSteps.check.ownTitleOne')}</p>
+                  <p className="mt-0.5 text-row text-ink-2">{t('campaignSteps.check.ownHint')}</p>
+                </div>
+              ) : (
+                <p className="text-body font-semibold text-ink-1">{needsLink ? t('campaignSteps.check.ownDoneTwo') : t('campaignSteps.check.ownDoneOne')}</p>
+              )}
               <PhotoField url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
               {needsLink ? (
                 <div>
                   <label htmlFor="campaign-check-link" className={fieldLabel}>{t('campaignSteps.linkLabel')}</label>
-                  <input id="campaign-check-link" type="url" inputMode="url" autoCapitalize="none" value={f.link_url ?? ''} placeholder={t('offerEditor.linkPlaceholder')} onChange={(e) => set('link_url', e.target.value)} onBlur={() => { if (!ownMissing) setOwnOpen(false) }} className={cn(fieldInput, 'bg-white')} data-testid="campaign-check-link" />
+                  <input id="campaign-check-link" type="url" inputMode="url" autoCapitalize="none" value={f.link_url ?? ''} placeholder={t('offerEditor.linkPlaceholder')} onChange={(e) => set('link_url', e.target.value)} className={cn(fieldInput, 'bg-white')} data-testid="campaign-check-link" />
                 </div>
               ) : null}
             </section>
-            ) : null}
           </div>
         ) : null}
 
@@ -566,7 +571,11 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
             <Button className="h-[52px] w-full rounded-full" onClick={publish} loading={publishing} disabled={publishing || ownMissing} data-testid="offer-send">
               {t('offerEditor.publish')}
             </Button>
-            <p className="mt-2 text-center text-caption text-ink-3">{ownMissing ? missingCaption : t('campaignSteps.noteNew')}</p>
+            {ownMissing ? (
+              <button type="button" onClick={showMissing} className="mt-1 flex min-h-11 w-full items-center justify-center text-caption font-semibold text-brand-primary underline underline-offset-2" data-testid="campaign-check-missing">{missingCaption}</button>
+            ) : (
+              <p className="mt-2 text-center text-caption text-ink-3">{t('campaignSteps.noteNew')}</p>
+            )}
           </>
         ) : step < 3 ? (
           <Button className="h-[52px] w-full rounded-full" onClick={next} data-testid="campaign-continue">{t('campaignSteps.continue')}</Button>

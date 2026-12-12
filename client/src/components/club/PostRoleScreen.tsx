@@ -1032,7 +1032,7 @@ export default function PostRoleScreen({ draftId }: Props) {
                       </button>
                     </div>
                     {sec.key === 'about' && aboutOpen ? null : sec.lines.map((line, i) => (
-                      <p key={i} className={cn('text-body text-ink-1', sec.key === 'about' && 'line-clamp-3')}>{line}</p>
+                      <p key={i} className={cn('text-body', sec.secondaryFrom !== undefined && i >= sec.secondaryFrom ? 'text-ink-2' : 'text-ink-1', sec.key === 'about' && 'line-clamp-3')}>{line}</p>
                     ))}
                     {sec.note && <p className="text-secondary text-ink-2" data-testid="ai-summary-who-note">{sec.note}</p>}
                     {sec.neededMissing.length > 0 && <p className="text-secondary font-semibold text-status-warning">{t('postRole.check.needed', { items: sec.neededMissing.join(', ') })}</p>}
