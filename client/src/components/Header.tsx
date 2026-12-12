@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Users, Briefcase, Bell, Search, SquarePlus } from 'lucide-react'
+import { Users, Briefcase, Bell, Search } from 'lucide-react'
 import AvatarMenu from '@/components/AvatarMenu'
 import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { tabForPath } from '@/lib/navDrawer'
@@ -21,7 +21,8 @@ function NavDot({ className }: { className: string }) {
 
 /** `mobileHidden`: screens that carry their own title row (the Profile
  *  screen, founder ruling 2026-09-19) drop the app header below lg.
- *  `onNewPost`: Home v1 (Figma 60:131) — "+" New post and Search on phones. */
+ *  `onNewPost`: kept for callers; phones no longer show "+" or Search in the
+ *  header (nav v2, founder 2026-12-12): posting starts from Home's post entry. */
 /**
  * Home v1 motion (95:1012 §1): on phones the header slides away when the page
  * scrolls down > 8 pt and returns on any scroll up > 4 pt; always shown within
@@ -58,7 +59,7 @@ function useHideOnScroll(enabled: boolean) {
   return { hidden: enabled && hidden, edge: enabled ? edge : 0 }
 }
 
-export default function Header({ mobileHidden = false, onNewPost, hideOnScroll = false }: { mobileHidden?: boolean; onNewPost?: () => void; hideOnScroll?: boolean } = {}) {
+export default function Header({ mobileHidden = false, hideOnScroll = false }: { mobileHidden?: boolean; onNewPost?: () => void; hideOnScroll?: boolean } = {}) {
   const t = useCommonT()
   const { hidden, edge } = useHideOnScroll(hideOnScroll)
   const {
@@ -155,7 +156,7 @@ export default function Header({ mobileHidden = false, onNewPost, hideOnScroll =
                   <h1 className="text-[17px] font-semibold leading-[22px] text-ink-1" data-testid="root-top-bar-title">{phoneTitle}</h1>
                 ) : (
                   <button type="button" onClick={() => handleNavigate('/home')} className="pointer-events-auto flex min-h-[44px] items-center" aria-label={t('nav.goHome')}>
-                    <img src="/brand/wordmark/hockia-wordmark-black.svg" alt="" className="h-6" />
+                    <img src="/brand/wordmark/hockia-wordmark-black.svg" alt="" className="h-7" />
                   </button>
                 )}
               </div>
@@ -189,34 +190,11 @@ export default function Header({ mobileHidden = false, onNewPost, hideOnScroll =
             
           </div>
 
-          {/* Mobile header (Figma 03 Player, Home v2): wordmark + Search only.
-              Notifications and messages moved into the Inbox tab; settings
-              live on the Profile screen. */}
           {user && profile && (
-            // Order (nav v2, UX 2026-12-12): "+" and Search, then Hockia AI at the far
-            // right, so slice 3 can drop the first two without moving anything else.
-            <div className="-mr-1.5 flex items-center gap-1 lg:hidden">
-              {onNewPost && (
-                <button
-                  type="button"
-                  onClick={onNewPost}
-                  className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-gray-900 hover:bg-gray-100 transition-colors"
-                  aria-label={t('nav.newPost')}
-                  data-testid="header-new-post"
-                >
-                  <SquarePlus className="w-6 h-6" strokeWidth={1.8} />
-                </button>
-              )}
-              {/* Search v2 (founder rulings 2026-10-03): the icon opens the
-                  /search screen on every page, not only where the Home
-                  overlay happens to be mounted. */}
-              <button
-                onClick={() => handleNavigate('/search')}
-                className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-gray-900 hover:bg-gray-100 transition-colors"
-                aria-label={t('nav.search')}
-              >
-                <Search className="w-[22px] h-[22px]" strokeWidth={1.75} />
-              </button>
+            // Root top bar (nav v2 capture 1, founder 2026-12-12): avatar, centred
+            // wordmark, Hockia AI. Nothing else: posting starts from the post entry,
+            // create entries live in the drawer, search lives in Community.
+            <div className="-mr-1.5 flex items-center lg:hidden">
               {/* Hockia AI: the mascot, for every role (founder 2026-10-22); opens the one Hockia AI sheet over this screen. */}
               <HockiaAiButton onClick={openHockiaAi} testId="header-hockia-ai" />
             </div>
