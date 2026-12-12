@@ -35,7 +35,7 @@ import { MascotAvatar } from '@/components/hockiaAi/mascot'
 import { AI_TEXT_MAX, applyAiDraft, checkSummary, draftToAi, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
 import { ReviseBar, type ReviseResult } from '@/components/hockiaAi/ReviseBar'
 import { AiQuestionCard, type AnswerResult } from '@/components/hockiaAi/AiQuestionCard'
-import { answerRole, roleQuestions, takeRoleAnswer, type AiQuestion, type RoleQuestionKey } from '@/lib/aiQuestions'
+import { answerInstruction, answerRole, roleQuestions, takeRoleAnswer, type AiQuestion, type RoleQuestionKey } from '@/lib/aiQuestions'
 import { AiFilledBanner, AiFilledMark } from '@/components/hockiaAi/AiFilledMark'
 import { stillFilled } from '@/lib/aiFilled'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
@@ -1114,7 +1114,7 @@ export default function PostRoleScreen({ draftId }: Props) {
             index={(questions ?? []).indexOf(openQuestion)}
             total={(questions ?? []).length}
             onChip={(v) => { touched.current = true; setProblem(null); setDraft((d) => answerRole(d, openQuestion.key, v)); answered(openQuestion.key, 'chip') }}
-            onTyped={async (text) => { const key = openQuestion.key; const res = await revise(`${openQuestion.text} ${text}`, (cur, ai) => takeRoleAnswer(cur, key, ai)); if (res === 'done') answered(key, 'typed'); return res }}
+            onTyped={async (text) => { const key = openQuestion.key; const res = await revise(answerInstruction(openQuestion.text, text), (cur, ai) => takeRoleAnswer(cur, key, ai)); if (res === 'done') answered(key, 'typed'); return res }}
             onSkip={() => answered(openQuestion.key, 'skip')}
           />
         ) : <ReviseBar onRevise={(i) => revise(i).then((r): ReviseResult => (r === 'unusable' ? 'failed' : r))} testId="post-role-revise" />)}

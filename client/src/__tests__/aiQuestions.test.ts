@@ -55,4 +55,13 @@ describe('a typed answer takes only the asked field', () => {
     expect(moved?.country_ids).toEqual([7])
     expect(moved?.roles).toEqual(['player'])
   })
+
+  it('"How long is it?" takes the start and the length it returns, and never writes null over a start', () => {
+    const both = takeRoleAnswer(role, 'length', { ...ai, duration: '6 months', startDate: '2027-03-01' })
+    expect(both?.duration).toBe('6 months')
+    expect(both?.startDate).toBe('2027-03-01')
+    const kept = takeRoleAnswer({ ...role, startDate: '2027-01-10' }, 'length', { ...ai, duration: '6 months', startDate: null })
+    expect(kept?.duration).toBe('6 months')
+    expect(kept?.startDate).toBe('2027-01-10')
+  })
 })

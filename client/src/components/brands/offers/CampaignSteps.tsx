@@ -55,7 +55,7 @@ import { OfferThumb } from './OfferParts'
 import { PhotoField, PlaceField, ReachLine } from './OfferEditor'
 import { ReviseBar, type ReviseResult } from '@/components/hockiaAi/ReviseBar'
 import { AiQuestionCard, type AnswerResult } from '@/components/hockiaAi/AiQuestionCard'
-import { campaignQuestions, takeCampaignAnswer, type CampaignQuestionKey } from '@/lib/aiQuestions'
+import { answerInstruction, campaignQuestions, takeCampaignAnswer, type CampaignQuestionKey } from '@/lib/aiQuestions'
 import { AiFilledBanner, AiFilledMark } from '@/components/hockiaAi/AiFilledMark'
 import { stillFilled } from '@/lib/aiFilled'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
@@ -606,7 +606,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
                 index={questions.indexOf(openQuestion)}
                 total={questions.length}
                 onChip={(v) => answerChip(openQuestion.key, v)}
-                onTyped={(text) => answerTyped(openQuestion.key, `${openQuestion.text} ${text}`)}
+                onTyped={(text) => answerTyped(openQuestion.key, answerInstruction(openQuestion.text, text))}
                 onSkip={() => answered(openQuestion.key, 'skip')}
               />
             ) : <ReviseBar onRevise={revise} testId="campaign-revise" />}

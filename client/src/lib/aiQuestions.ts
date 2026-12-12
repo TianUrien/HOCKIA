@@ -56,6 +56,14 @@ export function answerRole(d: PostRoleDraft, key: RoleQuestionKey, value: string
   }
 }
 
+/**
+ * What revise is told for a typed answer: the question and the answer, and to
+ * use all of it (a "How long is it?" answer can also give the start date).
+ */
+export function answerInstruction(question: string, answer: string): string {
+  return `The member answers "${question}": ${answer}. Set every field this answer gives, such as both the start date and the length.`
+}
+
 export type CampaignQuestionKey = 'who' | 'where'
 
 /**
