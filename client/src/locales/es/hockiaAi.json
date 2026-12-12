@@ -762,5 +762,27 @@
     "bannerAcross_one": "Rellené {{count}} campo en los pasos. Revísalo a medida que avanzas.",
     "bannerAcross_many": "Rellené {{count}} campos en los pasos. Revísalos a medida que avanzas.",
     "bannerAcross_other": "Rellené {{count}} campos en los pasos. Revísalos a medida que avanzas."
+  },
+  "questions": {
+    "asks": "Hockia AI pregunta, {{n}} de {{total}}",
+    "skip": "Saltar",
+    "typePlaceholder": "O escribe tu respuesta",
+    "position": "¿Qué posición?",
+    "coachRole": "¿Qué rol de entrenador?",
+    "team": "¿Qué equipo?",
+    "pay": "¿Es remunerado?",
+    "length": "¿Cuánto dura?",
+    "travel": "¿Ofrecen vivienda o vuelos?",
+    "housing": "Vivienda",
+    "flights": "Vuelos",
+    "both": "Ambos",
+    "neither": "Ninguno",
+    "who": "¿Para quién es?",
+    "everyone": "Para todos",
+    "where": "¿Dónde viven?",
+    "everywhere": "En todas partes",
+    "myCountry": "Mi país",
+    "chooseCountries": "Elegir países",
+    "unusable": "No pude usar eso. Elige una opción o prueba con otras palabras."
   }
 }
