@@ -11,6 +11,9 @@ import { tabForPath, type TabId } from '@/lib/navDrawer'
 import { useNavChrome } from '@/lib/navChrome'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
+import { useHideOnScroll } from '@/hooks/useHideOnScroll'
+
+const HIDE_ON_SCROLL_TABS = new Set(['home', 'community', 'opportunities'])
 
 interface NavItem {
   id: string
@@ -45,6 +48,9 @@ const TAB_FOCUS = 'focus:outline-none focus-visible:outline focus-visible:outlin
  */
 export default function MobileBottomNav() {
   const { user, profile, location, isActive, handleNavigate } = useNavigation()
+  // Decision 10: the pill slides away on scroll down on Home, Community and
+  // Opportunities, and returns on scroll up; fixed on Activity, Messages and forms.
+  const { hidden: scrolledAway } = useHideOnScroll(HIDE_ON_SCROLL_TABS.has(tabForPath(location.pathname) ?? ''))
   const t = useCommonT()
   const pointerTapRef = useRef(false)
   const inboxDots = useInboxSegmentDots()
@@ -247,12 +253,14 @@ export default function MobileBottomNav() {
       <div className="h-24 lg:hidden" aria-hidden="true" />
 
       {/* Soft fade to the surface behind the pill (decision 10). */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t from-white via-white/70 to-transparent lg:hidden" />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t from-white via-white/70 to-transparent transition-opacity duration-[250ms] lg:hidden" style={{ opacity: scrolledAway ? 0 : 1 }} />
       <nav
         aria-label={t('bottomNav.mainLabel')}
         // Clears the iOS home indicator and the Android gesture bar: the
         // WebView is not edge-to-edge, so the inset is 0 there and the 12 pt floor applies.
-        className="fixed inset-x-4 bottom-[max(env(safe-area-inset-bottom),12px)] z-40 mx-auto max-w-[420px] rounded-full bg-white/95 shadow-[0_8px_28px_rgba(17,12,34,0.14),0_0_0_1px_rgba(17,12,34,0.05)] backdrop-blur-xl [transform:translate3d(0,0,0)] [backface-visibility:hidden] lg:hidden"
+        className="fixed inset-x-4 bottom-[max(env(safe-area-inset-bottom),12px)] z-40 mx-auto max-w-[420px] rounded-full bg-white/95 shadow-[0_8px_28px_rgba(17,12,34,0.14),0_0_0_1px_rgba(17,12,34,0.05)] backdrop-blur-xl [backface-visibility:hidden] transition-transform duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] lg:hidden"
+        style={{ transform: scrolledAway ? 'translate3d(0, calc(100% + 24px + env(safe-area-inset-bottom)), 0)' : 'translate3d(0, 0, 0)' }}
+        data-hidden={scrolledAway || undefined}
         data-testid="tab-bar-pill"
       >
         <div className="flex h-16 items-center justify-between px-2">

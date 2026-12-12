@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Users, Briefcase, Bell, Search } from 'lucide-react'
 import AvatarMenu from '@/components/AvatarMenu'
 import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
@@ -10,6 +10,7 @@ import { inboxTabDot } from '@/lib/inboxSegmentDots'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useHockiaAiSuggestion } from '@/components/hockiaAi/hockiaAiSuggestionStore'
+import { useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { useCommonT } from '@/i18n/ns/common'
 
 /** Unread indicator — a red dot, never a number (founder rule: no counts), the
@@ -23,42 +24,6 @@ function NavDot({ className }: { className: string }) {
  *  screen, founder ruling 2026-09-19) drop the app header below lg.
  *  `onNewPost`: kept for callers; phones no longer show "+" or Search in the
  *  header (nav v2, founder 2026-12-12): posting starts from Home's post entry. */
-/**
- * Home v1 motion (95:1012 §1): on phones the header slides away when the page
- * scrolls down > 8 pt and returns on any scroll up > 4 pt; always shown within
- * 48 pt of the top. Transform only, one passive listener, rAF-throttled.
- * Reduce Motion: the header stays put.
- */
-function useHideOnScroll(enabled: boolean) {
-  const [hidden, setHidden] = useState(false)
-  const [edge, setEdge] = useState(0)
-  useEffect(() => {
-    if (!enabled || typeof window === 'undefined') return
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    let last = window.scrollY
-    let anchor = last // where the current scroll direction started
-    let dir = 0
-    let frame = 0
-    const onScroll = () => {
-      if (frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        const y = Math.max(0, window.scrollY)
-        setEdge(Math.min(1, y / 24))
-        const d = Math.sign(y - last)
-        if (d !== 0 && d !== dir) { dir = d; anchor = last }
-        if (y <= 48) setHidden(false)
-        else if (dir > 0 && y - anchor > 8) setHidden(true)
-        else if (dir < 0 && anchor - y > 4) setHidden(false)
-        last = y
-      })
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
-  }, [enabled])
-  return { hidden: enabled && hidden, edge: enabled ? edge : 0 }
-}
-
 export default function Header({ mobileHidden = false, hideOnScroll = false }: { mobileHidden?: boolean; onNewPost?: () => void; hideOnScroll?: boolean } = {}) {
   const t = useCommonT()
   const { hidden, edge } = useHideOnScroll(hideOnScroll)

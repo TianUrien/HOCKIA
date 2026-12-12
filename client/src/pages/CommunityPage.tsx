@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { Search, SlidersHorizontal, Loader2, X, ChevronDown } from 'lucide-react'
 import { Header } from '@/components'
+import { useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { PullToRefresh } from '@/components/PullToRefresh'
 import {
@@ -341,6 +342,7 @@ export default function CommunityPage() {
   // scrolled away (Figma Community P2 — inset + 44, blur, 1 px hairline).
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [compactHeader, setCompactHeader] = useState(false)
+  const { hidden: compactHidden } = useHideOnScroll(isPhone)
   useEffect(() => {
     const el = titleRef.current
     if (!el || !isPhone || typeof IntersectionObserver === 'undefined') { setCompactHeader(false); return }
@@ -359,10 +361,17 @@ export default function CommunityPage() {
           opens on its own title row, like Profile. Desktop keeps it. */}
       <Header mobileHidden />
 
+      {isPhone && compactHeader && (
+        // Same safe-area strip as Home: when the compact bar slides away, content
+        // never runs under the status bar without a surface (blur 20, surface 80 %).
+        <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[29] h-[env(safe-area-inset-top)] bg-white/80 backdrop-blur-[20px]" data-testid="community-safe-area-strip" />
+      )}
       {isPhone && (
         <div
           aria-hidden={!compactHeader}
-          className={`fixed inset-x-0 top-0 z-30 border-b border-line bg-surface-base/[0.92] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-opacity duration-150 ${compactHeader ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          className={`fixed inset-x-0 top-0 z-30 border-b border-line bg-surface-base/[0.92] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] ${compactHeader ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          // Decision 10: the compact bar slides away on scroll down and returns on scroll up.
+          style={{ transform: compactHidden ? 'translate3d(0, -100%, 0)' : 'translate3d(0, 0, 0)' }}
           data-testid="community-compact-header"
         >
           <p className="flex h-11 items-center justify-center text-[17px] font-semibold text-ink-1">{t('page.compactTitle')}</p>
