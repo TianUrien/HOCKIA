@@ -12,6 +12,7 @@ import { activityGroup, formatActivityAge } from '@/lib/inboxTime'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { friendRequestToastType } from '@/lib/friendshipErrors'
 import { useRespondToClubInvite } from '@/hooks/useRespondToClubInvite'
+import { useAuthStore } from '@/lib/auth'
 import { ActivityCards } from '@/components/pulse/ActivityCards'
 import { MESSAGE_NOTIFICATION_KINDS } from '@/lib/inboxSegmentDots'
 
@@ -52,6 +53,7 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
   const respondToFriendRequest = useNotificationStore((s) => s.respondToFriendRequest)
   const pendingFriendshipId = useNotificationStore((s) => s.pendingFriendshipId)
   const clubInvite = useRespondToClubInvite()
+  const role = useAuthStore((st) => st.profile?.role)
 
   const rows = useMemo(
     () =>
@@ -96,7 +98,7 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
       <ActivityCards cap={cardCap} />
       {requestsBlock}
       {rows.length === 0 ? (
-        <p className="px-5 py-8 text-center text-row text-ink-2">{t('activity.empty')}</p>
+        <p className="px-5 py-8 text-center text-row text-ink-2">{t(role === 'brand' ? 'activity.emptyBrand' : 'activity.empty')}</p>
       ) : (
         <ul>
           {rows.map((notification, index) => {

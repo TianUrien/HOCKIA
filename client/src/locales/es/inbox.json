@@ -451,6 +451,7 @@
     "label": "Actividad",
     "markAllRead": "Marcar todo como leído",
     "empty": "Todavía no hay novedades. Acá aparecen las visitas al perfil, las respuestas de clubes y las referencias.",
+    "emptyBrand": "Todavía no hay novedades. Acá aparecen las respuestas a tus campañas, los nuevos seguidores y las referencias.",
     "memberFallback": "Integrante de Hockia",
     "requestFailed": "No se pudo actualizar la solicitud. Intenta de nuevo.",
     "accept": "Aceptar",

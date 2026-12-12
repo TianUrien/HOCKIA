@@ -27,6 +27,7 @@ vi.mock('@/components/inbox/InboxSegments', () => ({
 vi.mock('@/hooks/useInboxRequests', () => ({ useInboxRequests: () => ({}), usePendingRequestIds: () => new Set() }))
 vi.mock('@/components/hockiaAi/HockiaAiButton', () => ({ HockiaAiButton: () => <button type="button">Hockia AI</button> }))
 vi.mock('@/components/inbox/PushNudgeRow', () => ({ PushNudgeRow: () => null }))
+vi.mock('@/components/home/BrandHomeSummary', () => ({ BrandHomeSummary: () => <div data-testid="brand-home-summary" /> }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: (sel?: (s: unknown) => unknown) => { const s = { profile: { id: 'v1', role: 'player' } }; return sel ? sel(s) : s } }))
 vi.mock('@/hooks/friendshipEdgeCache', () => ({ loadFriendshipEdges: vi.fn(async () => {}) }))
 vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined }))
@@ -80,6 +81,8 @@ describe('inbox routes', () => {
     const activity = at('/inbox/activity')
     expect(screen.getByTestId('activity-root')).toBeInTheDocument()
     expect(screen.getByTestId('phone-activity')).toBeInTheDocument()
+    // Brands: the summary sits at the top of Activity (nav v2 decision 8); it renders nothing for other roles.
+    expect(screen.getByTestId('brand-home-summary')).toBeInTheDocument()
     expect(screen.queryByTestId('phone-messages')).toBeNull()
     activity.unmount()
     at('/inbox/requests')

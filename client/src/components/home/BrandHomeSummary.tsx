@@ -35,7 +35,8 @@ export function BrandHomeSummary() {
         </button>
       ) : null}
       <div className="rounded-[20px] border border-line bg-white p-4">
-        <button type="button" onClick={() => navigate('/dashboard/results')} className="flex w-full items-center justify-between text-left" data-testid="brand-home-results">
+        {/* 44 pt hit areas, same look (UX 2026-12-12): the header row is 42 tall, the next-step link 20. */}
+        <button type="button" onClick={() => navigate('/dashboard/results')} className="relative flex w-full items-center justify-between text-left after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']" data-testid="brand-home-results">
           <span>
             <span className="block text-body font-semibold text-ink-1">{t('brandSummary.offersTitle')}</span>
             <span className="block text-row text-ink-2">
@@ -59,7 +60,7 @@ export function BrandHomeSummary() {
         {step ? (
           <div className="mt-3 rounded-[14px] bg-brand-soft p-3">
             <p className="text-row text-brand-primary">{step.text}</p>
-            <button type="button" onClick={() => goOrStartCreate(step.to, navigate)} className="mt-2 text-row font-semibold text-brand-primary">{step.action} ›</button>
+            <button type="button" onClick={() => goOrStartCreate(step.to, navigate)} className="relative mt-2 text-row font-semibold text-brand-primary after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']" data-testid="brand-home-next-step">{step.action} ›</button>
           </div>
         ) : null}
       </div>
