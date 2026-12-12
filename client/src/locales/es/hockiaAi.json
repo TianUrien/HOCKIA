@@ -740,6 +740,10 @@
   },
   "screenFill": {
     "nothing": "No pude agregar nada nuevo con eso. Tus palabras siguen aquí: agrega un detalle y vuelve a intentarlo.",
-    "limit": "Ya usaste los borradores de hoy con Hockia AI. Sigue completándolo tú, y mañana puedo volver a redactar por ti."
+    "limit": "Ya usaste los borradores de hoy con Hockia AI. Sigue completándolo tú, y mañana puedo volver a redactar por ti.",
+    "filled_one": "Completé {{count}} campo. Revísalo antes de publicar.",
+    "filled_other": "Completé {{count}} campos. Revísalos antes de publicar.",
+    "filled_many": "Completé {{count}} campos. Revísalos antes de publicar.",
+    "kept": "Lo que elegiste tú queda como estaba."
   }
 }

@@ -81,6 +81,16 @@ describe('fillEmptyFromAi (fill only empty fields, design rule 2026-12-12)', () 
     expect(draft.description).toBe('My words')
     expect(draft.pay).toBe('unpaid')
   })
+  it('counts the member\u2019s own choices it kept, for the toast', async () => {
+    const { emptyDraft } = await import('@/lib/postRole')
+    const { fillEmptyFromAi, formFillToast } = await import('@/lib/postRoleAi')
+    const base = { ...emptyDraft({ baseLocation: null } as never), position: 'forward' as never }
+    const { draft, filled, kept } = fillEmptyFromAi(base, ai as never)
+    expect(draft.position).toBe('forward')
+    expect(kept).toBe(1)
+    expect(formFillToast(filled, kept)).toBe(`I filled in ${filled} fields. Check them before you post. Your own choices stay as they were.`)
+    expect(formFillToast(1, 0)).toBe('I filled in 1 field. Check it before you post.')
+  })
   it('reports nothing when every field it knows is already set', async () => {
     const { emptyDraft } = await import('@/lib/postRole')
     const { fillEmptyFromAi } = await import('@/lib/postRoleAi')

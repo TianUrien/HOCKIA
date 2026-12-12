@@ -715,6 +715,9 @@
   },
   "screenFill": {
     "nothing": "I could not add anything new from that. Your words are still here: add a detail and try again.",
-    "limit": "You have used today’s drafts with Hockia AI. Keep filling it in yourself, and I can draft for you again tomorrow."
+    "limit": "You have used today’s drafts with Hockia AI. Keep filling it in yourself, and I can draft for you again tomorrow.",
+    "filled_one": "I filled in {{count}} field. Check it before you post.",
+    "filled_other": "I filled in {{count}} fields. Check them before you post.",
+    "kept": "Your own choices stay as they were."
   }
 }

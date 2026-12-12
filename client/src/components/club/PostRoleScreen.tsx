@@ -32,7 +32,7 @@ import { chipTone } from '@/components/ui/chipClasses'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { MascotAvatar } from '@/components/hockiaAi/mascot'
-import { AI_TEXT_MAX, applyAiDraft, checkSummary, fillEmptyFromAi, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
+import { AI_TEXT_MAX, applyAiDraft, checkSummary, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useHockiaAiSheet, type AiFillResult } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
@@ -179,11 +179,12 @@ export default function PostRoleScreen({ draftId }: Props) {
       if (!res?.draft) return res?.reason === 'limit' ? 'limit' : 'failed'
       const base = draftRef.current
       if (!base) return 'failed'
-      const { draft: next, filled } = fillEmptyFromAi(base, res.draft)
+      const { draft: next, filled, kept } = fillEmptyFromAi(base, res.draft)
       if (filled === 0) return 'nothing'
       touched.current = true
       setProblem(null)
       setDraft(next)
+      addToast(formFillToast(filled, kept), 'success')
       return 'filled'
     } catch (err) {
       logger.error('[PostRole] fill from words failed', err)

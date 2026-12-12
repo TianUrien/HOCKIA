@@ -462,6 +462,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           onShare={() => void share()}
           onCamera={() => props.onOpenSection('media')}
           onSettings={() => navigate('/settings')}
+          onAi={isOwnProfile ? () => showAi('header') : undefined}
           moreMenu={moreMenu(cn('flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] text-white', GLASS))}
         />
       </div>}>
