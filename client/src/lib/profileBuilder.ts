@@ -48,6 +48,9 @@ export interface PhotoCheck { index: number; ok: boolean }
 export interface ProfileDraft {
   career: CareerDraft[]
   passports: PassportDraft[]
+  /** Countries the reader found past the two passport slots, and the ones the profile already has (named back, never dropped silently). */
+  passports_left_out?: string[]
+  passports_owned?: string[]
   date_of_birth: string | null
   dob_note: 'already_set' | 'under_18' | null
   position: string | null
