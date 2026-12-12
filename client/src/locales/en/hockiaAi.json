@@ -54,7 +54,13 @@
     "umpireAddMatch": "Add my latest match",
     "umpireMissing": "What is missing from my record?",
     "umpireCountry": "Who are the umpires based in my country?",
-    "writePost": "Write a post with me"
+    "writePost": "Write a post with me",
+    "writeBio": "Write my bio with me",
+    "profileMissing": "What is missing on my profile?",
+    "applicantsSummarise": "Summarise the applicants to review",
+    "applicantsWaiting": "Who is waiting for my reply?",
+    "clubOffers": "What does the club offer?",
+    "clubOffersQuery": "What does the club offer with this opportunity?"
   },
   "eyebrow": {
     "find": "FIND",
@@ -680,5 +686,28 @@
     "maxReached": "That’s the most I can read ({{max}} characters).",
     "limit": "You’ve written a lot of posts with me today. Try again tomorrow, or write this one yourself.",
     "unavailable": "I couldn’t write it this time. Try again, or write it yourself."
+  },
+  "screen": {
+    "youAreOn": "You are on: {{screen}}",
+    "home": "Home",
+    "ownProfile": "Your profile",
+    "newOpportunity": "New opportunity",
+    "newCampaign": "New campaign",
+    "applicants": "Applicants, {{label}}",
+    "applicantsPlain": "Applicants"
+  },
+  "screenIntro": {
+    "ownProfile": "Send me your CV, photos or links, or tell me in your own words, and I fill in your profile. Nothing is saved until you confirm.",
+    "applicants": "I can summarise what the applicants wrote and what their profiles show. No scores and no rankings. You decide.",
+    "opportunity": "I can check your profile against this opportunity or prepare your application. Nothing is sent until you tap Send application.",
+    "newOpportunity": "Tell me what you are looking for and I fill in this opportunity. You check every field. Nothing is posted until you tap Post opportunity.",
+    "newCampaign": "Tell me what you want members to do and for whom, and I fill in this campaign. You check every field. Nothing is published until you tap Publish."
+  },
+  "screenPlaceholder": {
+    "ownProfile": "Tell me about your hockey",
+    "applicants": "Ask about these applicants",
+    "opportunity": "Ask about this opportunity",
+    "newOpportunity": "Describe the opportunity",
+    "newCampaign": "Describe the campaign"
   }
 }

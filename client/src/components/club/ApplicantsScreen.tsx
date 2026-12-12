@@ -11,6 +11,7 @@ import { FitBadge } from '@/components/ui/FitBadge'
 import { UndoToast } from './UndoToast'
 import { BulkDeclineSheet } from './BulkDeclineSheet'
 import { ApplicantsAiSummary } from './ApplicantsAiSummary'
+import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 import { useBulkDecisions } from '@/hooks/useBulkDecisions'
 import { firstWord } from '@/lib/declineNotes'
 import { RoleActions } from './RoleActions'
@@ -64,6 +65,8 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
   const home = recruiterRolesHome(owner)
   const coachOwner = isRecruitingCoach(owner)
   const data = useRoleApplicants(roleId, clubId)
+  // Hockia AI opened here: "You are on: Applicants, <position>" (slice 5, export 21).
+  useAiScreen('applicants', data.role ? roleTitle(data.role) : null)
   const cover = useOwnerCrest(owner)
   const { countries } = useCountries()
   const [chip, setChip] = useState<Chip>('pending')

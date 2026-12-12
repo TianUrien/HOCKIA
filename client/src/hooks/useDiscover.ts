@@ -5,6 +5,7 @@ import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { useAuthStore } from '@/lib/auth'
 import { currentLanguage } from '@/i18n'
 import { allDone, applyStep, streamNlSearch, type AiStep } from '@/lib/aiStream'
+import { useHockiaAiSheet, type AiScreen, type AiScreenKind } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { chatKind, chatSummary, chatTitle, forStorage, loadChat, saveChat } from '@/lib/aiChats'
 
 /** Invoke nl-search, refreshing the session ONCE on a 401 then retrying. A native
@@ -34,6 +35,13 @@ const APPLICANTS_PATH = /^\/dashboard\/opportunities\/([^/]+)\/applicants(?:\/[^
 export function applicantsContextFor(pathname: string): { applicants_context?: { opportunity_id: string } } {
   const m = APPLICANTS_PATH.exec(pathname)
   return m ? { applicants_context: { opportunity_id: decodeURIComponent(m[1]) } } : {}
+}
+/** The screen the sheet is opened over (slice 5), sent while the context chip is on. Old servers ignore it. */
+export function screenField(screen: AiScreen | null): { screen?: AiScreenKind } {
+  return screen ? { screen: screen.kind } : {}
+}
+function currentScreenField() {
+  return screenField(useHockiaAiSheet.getState().screen)
 }
 function currentApplicantsContext() {
   return typeof window === 'undefined' ? {} : applicantsContextFor(window.location.pathname)
@@ -483,7 +491,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
       // Live steps over Server-Sent Events (2026-10-17); a function without
       // the stream mode answers plain JSON and the same envelope is read.
       const { data, error } = await streamNlSearch(
-        { query: trimmed, history, recovery_context: recoveryContext, excluded_ids: excludedIds, ...goalField(get().goalOn), ...(get().contextOff ? {} : currentApplicantsContext()), ...(extra ?? {}) },
+        { query: trimmed, history, recovery_context: recoveryContext, excluded_ids: excludedIds, ...goalField(get().goalOn), ...(get().contextOff ? {} : { ...currentApplicantsContext(), ...currentScreenField() }), ...(extra ?? {}) },
         (e) => set(s => ({ steps: applyStep(s.steps, e) })),
       )
 
@@ -610,7 +618,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
         offset,
         excluded_ids: excludedIds,
         ...goalField(get().goalOn),
-        ...(get().contextOff ? {} : currentApplicantsContext()),
+        ...(get().contextOff ? {} : { ...currentApplicantsContext(), ...currentScreenField() }),
       })
       if (error) throw new Error(error.message || 'Failed to load more results')
 

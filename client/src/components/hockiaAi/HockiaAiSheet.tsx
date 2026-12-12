@@ -11,7 +11,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { useAuthStore } from '@/lib/auth'
 import { greetingName } from '@/lib/profile'
-import { COMPOSER_MAX_LENGTH, HOCKIA_AI_TITLE, aiIntroFor, checkProfileAgainstRole, exampleQueriesFor, eyebrowLabel, isRecruiterProfile, postDraftOption, roleOptionsFor, type RoleOption } from '@/lib/hockiaAi'
+import { COMPOSER_MAX_LENGTH, HOCKIA_AI_TITLE, aiIntroFor, checkProfileAgainstRole, exampleQueriesFor, eyebrowLabel, isRecruiterProfile, postDraftOption, roleOptionsFor, screenOptionsFor, type RoleOption } from '@/lib/hockiaAi'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { useRecruitingContext } from '@/hooks/useRecruitingContext'
 import { SPRING, cssSpring, prefersReducedMotion } from '@/lib/spring'
@@ -77,6 +77,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const entry = useHockiaAiSheet((s) => s.entry)
+  // The screen under the sheet (slice 5): "You are on: ...", its rows, its intro.
+  const screen = useHockiaAiSheet((s) => s.screen)
   const handPost = usePostDraftHandoff((s) => s.hand)
   const t = useHockiaAiT()
   const [input, setInput] = useState('')
@@ -130,6 +132,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   }, [profile, activeRoleTitle])
   // Signed-in members get their role's three choices (rebrand page 17); visitors keep the examples.
   const roleOptions = useMemo(() => (signedIn && profile ? roleOptionsFor({ role: profile.role, coach_recruits_for_team: profile.coach_recruits_for_team }, activeRoleTitle) : null), [signedIn, profile, activeRoleTitle])
+  // The screen's own rows (own profile, applicants) replace the role's; null keeps them.
+  const screenOptions = useMemo(() => (signedIn && profile && screen ? screenOptionsFor(screen.kind, { role: profile.role, coach_recruits_for_team: profile.coach_recruits_for_team }) : null), [signedIn, profile, screen])
   const firstName = greetingName(profile)
   // "Fill my profile for me" (handoff P0–P3): players and coaches (ruling 2026-10-18).
   const canBuild = profile?.role === 'player' || profile?.role === 'coach'
@@ -144,7 +148,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   // "Write a post with me" (founder decision 3, 2026-12-11): every role that posts on Home, offered on Home.
   const onHome = pathname === '/home' || entry === 'home'
   // On Home the post row leads (Figma 19): the profile plan waits for the other screens.
-  const plan = canBuild && !roleContext && !onHome && nextSteps && nextSteps.length > 0 ? nextSteps : null
+  // A screen with its own rows (own profile, applicants) shows them instead of the plan (export 10).
+  const plan = canBuild && !roleContext && !onHome && !screenOptions && nextSteps && nextSteps.length > 0 ? nextSteps : null
   const campaigning = mode === 'campaigns' && signedIn && profile?.role === 'brand'
   const composing = mode === 'campaignDraft' && signedIn && profile?.role === 'brand'
   const posting = mode === 'postDraft' && signedIn && Boolean(profile)
@@ -181,7 +186,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   // iOS lays the keyboard over the page: lift the sheet so the composer stays in view.
   const kb = useKeyboardInset(open)
   // The server reads the private goal only while the goal chip shows.
-  const goalInUse = contextChip?.kind === 'goal' && !contextOff && !roleContext
+  // The screen chip replaces the goal chip (slice 5): the goal is read only while its chip shows.
+  const goalInUse = contextChip?.kind === 'goal' && !contextOff && !roleContext && !screen
   useEffect(() => { setGoalOn(goalInUse) }, [goalInUse, setGoalOn])
 
   useEffect(() => { if (open) void hapticLight() }, [open])
@@ -285,9 +291,11 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   ) : null
   // Figma B4 178:603: three suggestions for the open role. The prompts Hockia AI reads stay English.
   const city = roleContext?.city
+  // Export 20 (slice 5): Prepare my application leads, then the two questions.
   const roleSuggestions: { eyebrow: RoleOption['eyebrow']; label: string; run: () => void }[] = roleContext ? [
-    { eyebrow: 'ASK', label: checkProfileAgainstRole(), run: () => send(checkProfileAgainstRole({ lng: 'en' }), checkProfileAgainstRole()) },
     ...(canBuild && !applyRoleMismatch(roleContext.opportunityType, profile?.role) ? [{ eyebrow: 'DO IT FOR ME' as const, label: t('sheet.rolePrepare'), run: () => prepareApplication(roleContext) }] : []),
+    { eyebrow: 'ASK', label: checkProfileAgainstRole(), run: () => send(checkProfileAgainstRole({ lng: 'en' }), checkProfileAgainstRole()) },
+    { eyebrow: 'ASK', label: t('options.clubOffers'), run: () => send(t('options.clubOffersQuery', { lng: 'en' }), t('options.clubOffers')) },
     { eyebrow: 'LEARN', label: city ? t('sheet.roleLifeIn', { city }) : t('sheet.roleAskClub'), run: () => send(city ? t('sheet.roleLifeIn', { city, lng: 'en' }) : t('sheet.roleAskClubQuery', { lng: 'en' }), city ? t('sheet.roleLifeIn', { city }) : t('sheet.roleAskClubQuery')) },
   ] : []
   // Thumbs under every finished answer (not while its words are still coming in, not on a failed one).
@@ -306,19 +314,41 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     </span>
   ) : null
   const goalChip = contextChip?.kind === 'goal'
-  const intro = roleContext ? t('intro.role')
+  const screenIntroKey = roleContext ? (canBuild && !applyRoleMismatch(roleContext.opportunityType, profile?.role) ? 'opportunity' : null)
+    : screen && (screenOptions || screen.kind === 'newOpportunity' || screen.kind === 'newCampaign') ? screen.kind : null
+  const intro = screenIntroKey ? t(`screenIntro.${screenIntroKey}` as 'screenIntro.ownProfile')
+    : roleContext ? t('intro.role')
     : onHome && roleOptions ? t('intro.home')
     : plan ? t('intro.plan')
     : goalChip ? goalIntro(!contextOff)
     : aiIntroFor(profile ? { role: profile.role, coach_recruits_for_team: profile.coach_recruits_for_team } : null)
-  const chip = contextChip && !contextOff && !roleContext ? (
+  // "You are on: <screen>" (exports 2, 6, 10, 19 to 21): soft violet, it names the screen, not a filter.
+  const screenName = roleContext ? roleContext.label
+    : !screen || contextOff ? null
+    : screen.kind === 'applicants' ? (screen.label ? t('screen.applicants', { label: screen.label }) : t('screen.applicantsPlain'))
+    : screen.kind === 'opportunity' ? screen.label ?? null
+    : t(`screen.${screen.kind}` as 'screen.home')
+  // The composer names what to type on the screen (exports 2, 6, 10, 20, 21).
+  const placeholderKey = roleContext ? 'opportunity' : screenName && screen && screen.kind !== 'home' && (screenOptions || screen.kind === 'newOpportunity' || screen.kind === 'newCampaign') ? screen.kind : null
+  const screenChip = screenName ? (
+    <span className="flex max-w-full items-center gap-1 self-start rounded-full bg-brand-soft py-1 pl-3 pr-1" data-testid="hockia-ai-screen-chip" data-screen={roleContext ? 'opportunity' : screen?.kind}>
+      <span className="truncate py-0.5 text-caption font-medium text-brand-primary">{t('screen.youAreOn', { screen: screenName })}</span>
+      {roleContext ? (
+        <button type="button" onClick={clearRole} aria-label={t('sheet.stopAskingRole')} className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-brand-primary before:absolute before:-inset-2.5 before:content-['']" data-testid="hockia-ai-role-chip-remove"><X className="h-3.5 w-3.5" strokeWidth={2} /></button>
+      ) : (
+        // Removing it is this chat only, as with today's chip: Hockia AI then answers about all of Hockia.
+        <button type="button" onClick={() => { void hapticSelection(); setContextOff(true) }} aria-label={t('sheet.removeContext')} className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-brand-primary before:absolute before:-inset-2.5 before:content-['']" data-testid="hockia-ai-context-chip-remove"><X className="h-3.5 w-3.5" strokeWidth={2} /></button>
+      )}
+    </span>
+  ) : null
+  const chip = screenChip ?? (contextChip && !contextOff && !roleContext ? (
     <span className="flex max-w-full items-center gap-2 self-start rounded-full border border-line bg-white py-1.5 pl-3 pr-2.5" data-testid="hockia-ai-context-chip">
       <span className="truncate text-caption text-ink-1">{aiContextChipLabel(contextChip)}</span>
       <button type="button" onClick={() => { void hapticSelection(); setContextOff(true) }} aria-label={t('sheet.removeContext')} className="relative flex h-4 w-4 shrink-0 items-center justify-center text-ink-3 before:absolute before:-inset-3.5 before:content-['']" data-testid="hockia-ai-context-chip-remove">
         <X className="h-3.5 w-3.5" strokeWidth={2} />
       </button>
     </span>
-  ) : null
+  ) : null)
   const roleSuggestion = (r: { eyebrow: RoleOption['eyebrow']; label: string; run: () => void }) => (
     <button key={r.label} type="button" onClick={() => { void hapticSelection(); r.run() }} className="flex min-h-[48px] w-full items-center gap-3 rounded-[16px] border border-line bg-white px-4 py-3 text-left transition-colors hover:bg-surface-subtle" data-testid="hockia-ai-role-suggestion">
       <span className={cn('shrink-0 text-caption font-semibold tracking-[0.04em]', r.eyebrow === 'DO IT FOR ME' ? 'text-brand-primary' : 'text-ink-3')}>{eyebrowLabel(r.eyebrow)}</span>
@@ -341,10 +371,11 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     else if (o.action.type === 'campaignDraft') { void hapticSelection(); setMode('campaignDraft') }
     else if (o.action.type === 'createOpportunity') { close(); startCreate('opportunity', navigate) }
     else if (o.action.type === 'postDraft') { void hapticSelection(); setMode('postDraft') }
+    else if (o.action.type === 'step') { void hapticSelection(); startStep(o.action.step) }
     else { close(); navigate(o.action.to) }
   }
   // On Home the post row leads and two of the role's rows follow (Figma 19).
-  const shownOptions = roleOptions && onHome ? [postDraftOption(), ...roleOptions.slice(0, 2)] : roleOptions
+  const shownOptions = screenOptions ?? (roleOptions && onHome ? [postDraftOption(), ...roleOptions.slice(0, 2)] : roleOptions)
   const optionRows = shownOptions?.map((o) => ({ eyebrow: o.eyebrow, label: o.label, run: () => runOption(o) })) ?? null
   // The post opens in the Home composer; from anywhere else, Home opens first.
   const toComposer = (text: string) => { handPost(text); close(); if (pathname !== '/home') navigate('/home') }
@@ -487,8 +518,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
               {newsCard}
               {roleContext ? (
                 <>
-                  {roleChip}
-                  {roleSuggestions.map(roleSuggestion)}
+                  {roleSuggestions.slice(0, 3).map(roleSuggestion)}
                 </>
               ) : (
                 optionRows ? (
@@ -514,7 +544,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
               <p className="mt-2 max-w-[340px] text-[16px] leading-[22px] text-ink-2">{t('sheet.tagline')}</p>
               {chip && <div className="mt-4 flex justify-center">{chip}</div>}
               {newsCard && <div className="mt-5 w-full">{newsCard}</div>}
-              {roleContext && <div className="mt-5 flex w-full flex-col gap-2.5">{roleChip}{roleSuggestions.map(roleSuggestion)}</div>}
+              {roleContext && <div className="mt-5 flex w-full flex-col gap-2.5">{roleSuggestions.map(roleSuggestion)}</div>}
               {!roleContext && (planCard ?? (optionRows ? null : buildChip)) && <div className="mt-5 w-full text-left">{planCard ?? buildChip}</div>}
               {!roleContext && optionRows && <div className={cn('flex w-full flex-col gap-2.5 text-left', planCard ? 'mt-2.5' : 'mt-5')} data-testid="hockia-ai-options">{optionRows.map(optionRow)}</div>}
               <div className={cn('grid w-full grid-cols-2 gap-2.5', (roleContext || optionRows) && 'hidden', buildChip ? 'mt-2.5' : 'mt-5')}>
@@ -557,7 +587,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
                 onChange={(e) => { if (e.target.value.length <= COMPOSER_MAX_LENGTH) setInput(e.target.value) }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) } }}
                 onFocus={() => { if (!large) setDetent('large') }}
-                placeholder={t('sheet.placeholder')}
+                placeholder={placeholderKey ? t(`screenPlaceholder.${placeholderKey}` as 'screenPlaceholder.ownProfile') : t('sheet.placeholder')}
                 className="block max-h-[120px] min-h-[40px] w-full resize-none bg-transparent py-[9px] text-[17px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none"
                 enterKeyHint="send"
                 data-testid="hockia-ai-composer"
