@@ -32,7 +32,11 @@ import { chipTone } from '@/components/ui/chipClasses'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { MascotAvatar } from '@/components/hockiaAi/mascot'
-import { AI_TEXT_MAX, applyAiDraft, checkSummary, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
+import { AI_TEXT_MAX, applyAiDraft, checkSummary, draftToAi, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
+import { ReviseBar, type ReviseResult } from '@/components/hockiaAi/ReviseBar'
+import { AiFilledBanner, AiFilledMark } from '@/components/hockiaAi/AiFilledMark'
+import { stillFilled } from '@/lib/aiFilled'
+import { tHockiaAi } from '@/i18n/ns/hockiaAi'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useHockiaAiSheet, type AiFillResult } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
@@ -69,6 +73,10 @@ function stepCopy(t: ReturnType<typeof useClubT>): Record<Step, StepCopy> {
     3: { title: t('postRole.steps.title3'), sub: t('postRole.steps.sub3'), back: t('postRole.steps.back3'), part: t('postRole.steps.title3') },
   }
 }
+
+/** Which phone step shows each field the fill can write. */
+const STEP_OF: Partial<Record<keyof PostRoleDraft, number>> = { position: 1, gender: 1, title: 1, level: 1, skills: 1, startDate: 2, duration: 2, pay: 2, benefits: 2, euPassport: 2, description: 3 }
+const FILL_KEYS: (keyof PostRoleDraft)[] = ['type', 'position', 'gender', 'title', 'level', 'skills', 'startDate', 'duration', 'pay', 'benefits', 'euPassport', 'description']
 
 export default function PostRoleScreen({ draftId }: Props) {
   const t = useClubT()
@@ -135,7 +143,9 @@ export default function PostRoleScreen({ draftId }: Props) {
     organizationName: isCoachPublisher ? profile?.current_club ?? null : null,
   }), [profile?.base_location, clubCountry?.name, isCoachPublisher, profile?.current_club])
 
+  const stepRef = useRef(1)
   const [step, setStep] = useState<Step>(checkMode ? 3 : 1)
+  stepRef.current = step
   const [draft, setDraft] = useState<PostRoleDraft>(() => seed(emptyDraft(defaults)))
   const [loaded, setLoaded] = useState(draftId === null && !start?.postAgainId)
   // Set when editing a role that is already live: its status is kept as is.
@@ -169,6 +179,10 @@ export default function PostRoleScreen({ draftId }: Props) {
   // the fields that are still empty, never what they typed or chose
   // (design rule 2026-12-12). Nothing is posted; autosave keeps the draft.
   const draftRef = useRef<PostRoleDraft | null>(null)
+  const [aiWritten, setAiWritten] = useState<Partial<Record<keyof PostRoleDraft, string>>>({})
+  const aiWrittenRef = useRef(aiWritten)
+  aiWrittenRef.current = aiWritten
+  const [aiBanner, setAiBanner] = useState<{ count: number; step: number; here: boolean; kept: boolean } | null>(null)
   const showAi = useHockiaAiSheet((st) => st.show)
   const fillFromWords = async (text: string): Promise<AiFillResult> => {
     try {
@@ -182,9 +196,16 @@ export default function PostRoleScreen({ draftId }: Props) {
       const { draft: next, filled, kept } = fillEmptyFromAi(base, res.draft)
       if (filled === 0) return 'nothing'
       touched.current = true
+      // "Filled by Hockia AI" marks and the banner (slice 6, export 17).
+      const written: Partial<Record<keyof PostRoleDraft, string>> = { ...aiWrittenRef.current }
+      for (const k of FILL_KEYS) if (JSON.stringify(next[k]) !== JSON.stringify(base[k])) written[k] = JSON.stringify(next[k])
+      setAiWritten(written)
+      const here = FILL_KEYS.every((k) => JSON.stringify(next[k]) === JSON.stringify(base[k]) || k === 'type' || STEP_OF[k] === stepRef.current)
+      setAiBanner({ count: filled, step: stepRef.current, here, kept: kept > 0 })
       setProblem(null)
       setDraft(next)
-      addToast(formFillToast(filled, kept), 'success')
+      // The banner is the one message for this fill on the phone steps; the toast only where no banner shows.
+      if (!phone || checkMode) addToast(formFillToast(filled, kept), 'success')
       return 'filled'
     } catch (err) {
       logger.error('[PostRole] fill from words failed', err)
@@ -192,6 +213,30 @@ export default function PostRoleScreen({ draftId }: Props) {
     }
   }
   useEffect(() => { draftRef.current = draft }, [draft])
+  // The banner belongs to the step the fill ran on: leaving it hides the banner (the marks stay).
+  useEffect(() => { setAiBanner((b) => (b && b.step !== step ? null : b)) }, [step])
+  // "Tell Hockia AI what to change" on Check your opportunity (slice 6, export 3):
+  // the draft as the club sees it plus its words → a whole new draft, applied
+  // over the drafted fields. Location, cover and requirements stay. Nothing is posted.
+  const revise = async (instruction: string): Promise<ReviseResult> => {
+    const base = draftRef.current
+    if (!base) return 'failed'
+    try {
+      const { data, error } = await supabase.functions.invoke('role-description-draft', { body: { mode: 'revise', draft: draftToAi(base), instruction, locale: currentLanguage() } })
+      if (error) throw error
+      const res = data as { draft?: AiRoleDraft | null; reason?: string } | null
+      trackDbEvent('hockia_ai_revise', 'opportunity', undefined, { result: res?.draft ? 'draft' : res?.reason ?? 'failed' })
+      if (!res?.draft) return res?.reason === 'limit' ? 'limit' : 'failed'
+      touched.current = true
+      setProblem(null)
+      setDraft((cur) => applyAiDraft(cur, res.draft as AiRoleDraft))
+      addToast(tHockiaAi('revise.done'), 'success')
+      return 'done'
+    } catch (err) {
+      logger.error('[PostRole] revise failed', err)
+      return 'failed'
+    }
+  }
   // A new opportunity on the phone: "You are on: New opportunity". Editing a live one is not this screen.
   useAiScreen(phone && !editing ? 'newOpportunity' : null, null, fillFromWords)
   useEffect(() => {
@@ -563,12 +608,15 @@ export default function PostRoleScreen({ draftId }: Props) {
       />
     </Section>
   ) : null
+  const filledNow = stillFilled(draft, aiWritten)
+  const markFor = (...keys: (keyof PostRoleDraft)[]) => (keys.some((k) => filledNow.has(k)) ? <AiFilledMark /> : null)
+  const fillBanner = aiBanner && aiBanner.step === step && phone && !aiCheck ? <div className="px-5 pt-3"><AiFilledBanner count={aiBanner.count} here={aiBanner.here} kept={aiBanner.kept} /></div> : null
   const phoneStep1 = (
     <div data-testid="post-role-phone-step1">
       <div className="px-5 pt-4">
         <Segments label={t('postRole.form.type')} value={draft.type} options={[{ value: 'player', label: t('postRole.form.typePlayer') }, { value: 'coach', label: t('postRole.form.typeCoach') }]} onChange={(v) => { touched.current = true; setProblem(null); setDraft((d) => switchRoleType(d, v)) }} />
       </div>
-      <Section label={isPlayer ? t('postRole.form.position') : t('postRole.form.role')}>
+      <Section label={isPlayer ? t('postRole.form.position') : t('postRole.form.role')} mark={markFor('position')}>
         <Chips
           large
           label={isPlayer ? t('postRole.form.position') : t('postRole.form.role')}
@@ -578,7 +626,7 @@ export default function PostRoleScreen({ draftId }: Props) {
         />
       </Section>
       {/* Selectable chips are soft violet (selected-chip rule); the category colour returns on the read-only tag in step 3. */}
-      <Section label={t('postRole.form.team')} hint={isPlayer ? t('postRole.form.teamHint') : coachTeamHint()}>
+      <Section label={t('postRole.form.team')} mark={markFor('gender')} hint={isPlayer ? t('postRole.form.teamHint') : coachTeamHint()}>
         <Chips large label={t('postRole.form.team')} values={draft.gender ? [draft.gender] : []} options={teamOptions} onToggle={(v) => set('gender', v as PostRoleDraft['gender'])} />
       </Section>
       {onBehalfSection}
@@ -595,7 +643,7 @@ export default function PostRoleScreen({ draftId }: Props) {
   )
   const phoneDetail = (
     <div data-testid="post-role-phone-detail">
-      <Section label={t('postRole.form.title')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={t('postRole.form.titleHint', { max: TITLE_MAX })}>
+      <Section label={t('postRole.form.title')} mark={markFor('title')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={t('postRole.form.titleHint', { max: TITLE_MAX })}>
         <input
           value={draft.title}
           onChange={(e) => set('title', e.target.value.slice(0, TITLE_MAX))}
@@ -605,11 +653,11 @@ export default function PostRoleScreen({ draftId }: Props) {
           className="h-12 w-full rounded-[12px] bg-surface-grouped px-4 text-[17px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
         />
       </Section>
-      <Section label={t('postRole.form.level')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={levelHint(draft.type)}>
+      <Section label={t('postRole.form.level')} mark={markFor('level')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={levelHint(draft.type)}>
         <Segments label={t('postRole.form.level')} value={draft.level} options={LEVELS} onChange={(v) => set('level', draft.level === v ? null : v)} />
       </Section>
       {isPlayer && (
-        <Section label={t('postRole.form.skills')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={t('postRole.form.skillsHint')}>
+        <Section label={t('postRole.form.skills')} mark={markFor('skills')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={t('postRole.form.skillsHint')}>
           <Chips large label={t('postRole.form.skills')} values={draft.skills} options={skillsFor(draft.position)} onToggle={(v) => toggleIn('skills', v)} />
         </Section>
       )}
@@ -629,7 +677,7 @@ export default function PostRoleScreen({ draftId }: Props) {
         </button>
         {fromClub && <p className="mt-2 text-[13px] leading-[17px] text-ink-3">{t('postRole.form.fromClub')}</p>}
       </div>
-      <Section label={t('postRole.form.when')}>
+      <Section label={t('postRole.form.when')} mark={markFor('startDate', 'duration')}>
         <div className="grid grid-cols-2 gap-3">
           <label className="relative block min-h-[60px] rounded-[16px] border border-line px-4 py-2.5">
             <span className="block text-caption text-ink-2">{t('postRole.phone.starts')}</span>
@@ -647,10 +695,10 @@ export default function PostRoleScreen({ draftId }: Props) {
           </label>
         </div>
       </Section>
-      <Section label={t('postRole.form.pay')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
+      <Section label={t('postRole.form.pay')} mark={markFor('pay')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
         <Segments label={t('postRole.form.pay')} value={draft.pay} options={PAY_OPTIONS} onChange={(v) => set('pay', draft.pay === v ? null : v)} />
       </Section>
-      <Section label={t('postRole.phone.included')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
+      <Section label={t('postRole.phone.included')} mark={markFor('benefits', 'euPassport')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
         <Chips large label={t('postRole.phone.included')} values={draft.benefits} options={PACKAGE_KEYS.map((k) => ({ value: k, label: BENEFIT_TILES[k].label }))} onToggle={(v) => toggleIn('benefits', v)} />
       </Section>
       <section className="px-5 pt-5">
@@ -711,7 +759,7 @@ export default function PostRoleScreen({ draftId }: Props) {
           </p>
         </section>
       )}
-      <Section label={t('postRole.form.about')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
+      <Section label={t('postRole.form.about')} mark={markFor('description')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
         <div className="rounded-[16px] border border-line px-4 py-3">
           <textarea
             value={draft.description}
@@ -817,6 +865,7 @@ export default function PostRoleScreen({ draftId }: Props) {
           </div>
         )}
 
+        {fillBanner}
         {step === 1 && phone && !detailOpen && phoneStep1}
         {step === 1 && phone && detailOpen && phoneDetail}
         {step === 2 && phone && phoneStep2}
@@ -1033,6 +1082,7 @@ export default function PostRoleScreen({ draftId }: Props) {
 
       <div className="shrink-0 border-t border-line bg-white px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2.5 lg:flex lg:items-center lg:justify-end lg:gap-3 lg:border-t-0 lg:px-5 lg:pb-0 lg:pt-5">
         {problem && <p role="alert" className="pb-2 text-center text-secondary text-status-danger lg:mr-auto lg:pb-0 lg:text-left">{problem}</p>}
+        {aiCheck && aiMode && phone && !editing && <ReviseBar onRevise={revise} testId="post-role-revise" />}
         {isDesktop && (
           <button type="button" onClick={back} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full' })}>
             {copy.back ? t('postRole.back') : t('postRole.cancel')}

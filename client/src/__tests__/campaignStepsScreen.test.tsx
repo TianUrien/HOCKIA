@@ -77,4 +77,19 @@ describe('three-step campaign screen (slice 3)', () => {
     fireEvent.click(screen.getByTestId('offer-send'))
     expect(props.onPublish).toHaveBeenCalledWith('d1', expect.objectContaining({ objective: 'ask' }), 'gear')
   })
+
+  it('Hockia AI path opens on Check your campaign; Publish waits for the photo and the link (slice 6)', () => {
+    window.scrollTo = vi.fn()
+    infer.mockReset().mockResolvedValue({ need: null })
+    const drafted = { ...EMPTY_OFFER, objective: 'offer' as const, title: 'Sticks 15% off', body: 'Any stick for two weeks.', everywhere: true, roles: ['player' as const], ends_at: null }
+    draw({ offer: { id: 'd1', status: 'draft' } as never, initial: drafted, savedNeed: 'gear', aiCheck: true })
+    expect(screen.getByTestId('campaign-check')).toBeTruthy()
+    expect(screen.getByTestId('campaign-check-own').textContent).toContain('Two things only you can add')
+    expect(screen.getByTestId('campaign-revise')).toBeTruthy()
+    expect((screen.getByTestId('offer-send') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Add a photo and the link to publish.')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('campaign-check-who-edit'))
+    expect(screen.queryByTestId('campaign-check')).toBeNull()
+    expect(step()).toBe('3')
+  })
 })

@@ -178,3 +178,21 @@ export function formFillToast(filled: number, kept: number): string {
 export function aiDraftFailedCopy(reason: string | null | undefined): string {
   return reason === 'limit' ? tHockiaAi('postRole.draftLimit') : tHockiaAi('postRole.draftFailed')
 }
+
+/** The fields Hockia AI drafts, read back from the form (the inverse of applyAiDraft). */
+export function draftToAi(d: PostRoleDraft): AiRoleDraft {
+  return {
+    type: d.type,
+    position: d.position,
+    team: d.gender,
+    title: d.title,
+    level: d.level,
+    skills: d.skills,
+    startDate: d.startDate,
+    duration: d.duration,
+    pay: d.pay,
+    package: d.benefits,
+    euPassport: d.euPassport,
+    description: d.description,
+  }
+}

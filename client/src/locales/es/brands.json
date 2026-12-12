@@ -1290,6 +1290,24 @@
     "twoWeeks": "2 semanas",
     "runsHint": "Empieza cuando publicas y termina sola.",
     "runsHintLive": "Se cuenta desde que se publicó. Termina sola.",
-    "noteNew": "Los miembros la ven enseguida."
+    "noteNew": "Los miembros la ven enseguida.",
+    "check": {
+      "pill": "Rellenado por Hockia AI",
+      "title": "Revisa tu campaña",
+      "campaignCard": "La campaña",
+      "whoCard": "Quién la ve",
+      "goal": "Objetivo",
+      "membersGet": "Qué reciben los miembros",
+      "perk": "Beneficio",
+      "where": "Dónde",
+      "who": "Quién",
+      "foundIn": "Los miembros la encuentran en",
+      "ownTitleTwo": "Dos cosas que solo tú puedes añadir",
+      "ownTitleOne": "Una cosa que solo tú puedes añadir",
+      "ownHint": "Hockia AI nunca elige una foto ni un enlace por ti.",
+      "missingPhoto": "Añade una foto para publicar.",
+      "missingLink": "Añade el enlace para publicar.",
+      "missingBoth": "Añade una foto y el enlace para publicar."
+    }
   }
 }
