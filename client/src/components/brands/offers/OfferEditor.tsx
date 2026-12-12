@@ -429,7 +429,8 @@ export function PhotoField({ url, userId, onChange }: { url: string | null; user
           type="button"
           onClick={() => input.current?.click()}
           disabled={busy}
-          className="absolute bottom-3 left-3 inline-flex h-9 items-center gap-2 rounded-full bg-black/40 px-4 text-row font-semibold text-white backdrop-blur-sm"
+          // 36 pt to look at, 44 pt to tap (design review 2026-12-12): the ::before reaches 4 pt past each edge.
+          className="absolute bottom-3 left-3 inline-flex h-9 items-center gap-2 rounded-full bg-black/40 px-4 text-row font-semibold text-white backdrop-blur-sm before:absolute before:-inset-1 before:content-['']"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
           {url ? t('offerEditor.changePhoto') : t('offerEditor.addPhoto')}
