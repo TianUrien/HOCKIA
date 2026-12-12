@@ -45,7 +45,7 @@
     "newMessagesToast_many": "{{label}} mensajes nuevos",
     "empty": "Todavía no hay mensajes. Envía un saludo.",
     "header": {
-      "backDefault": "Inbox",
+      "backDefault": "Mensajes",
       "memberFallback": "Integrante de Hockia",
       "viewProfile": "Ver perfil",
       "markUnread": "Marcar como no leída",
@@ -509,7 +509,8 @@
   },
   "messagesPage": {
     "back": {
-      "inbox": "Inbox",
+      "inbox": "Mensajes",
+      "activity": "Actividad",
       "profile": "Perfil",
       "opportunity": "Oportunidad",
       "opportunities": "Oportunidades",

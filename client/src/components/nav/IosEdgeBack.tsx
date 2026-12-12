@@ -52,7 +52,6 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       root.style.position = 'relative'
       root.style.zIndex = '1'
       root.style.background = getComputedStyle(document.body).backgroundColor || '#fff'
-      root.style.boxShadow = '-8px 0 24px rgba(0,0,0,0.12)'
     }
 
     const setOffset = (off: number) => {
@@ -61,6 +60,8 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       root.style.transform = off > 0 ? `translate3d(${off}px,0,0)` : ''
       if (peek) peek.style.transform = `translate3d(${-30 * (1 - p)}%,0,0)`
       if (under) under.style.background = `rgba(0,0,0,${0.1 * (1 - p)})`
+      // The page lifts off: a soft shadow on its left edge that fades out as it commits.
+      root.style.boxShadow = off > 0 ? `0 0 24px rgba(0,0,0,${(0.12 * (1 - p)).toFixed(3)})` : ''
     }
 
     const reset = () => {
