@@ -1,7 +1,7 @@
 # Product rulings by area (dated; newer wins)
 
 ## Navigation
-- Tab bar: Home · Community · **Opportunities (centre)** · Inbox · Profile. Hockia AI is not a tab while it is beta (2026-10-16).
+- Tab bar (phones, navigation v2, 2026-12-10, supersedes the 2026-10-16 bar with Profile as fifth tab): a floating icon-only pill, Home, Community, Opportunities, Activity, Messages, for every role and on iOS and Android; a violet dot for unread, no counts. Profile, the role's tools and Settings live in the left drawer opened by the avatar on the root tabs (menu icon on the own Profile). Hockia AI is not a tab; it sits in the top bar.
 - Root tabs use a large title; pushed screens use the nav bar with a back label.
 
 ## Nationality and location (2026-10-16; shipped)

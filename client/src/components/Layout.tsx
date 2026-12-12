@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import MobileBottomNav from './MobileBottomNav'
 import NotificationBridge from './NotificationBridge'
 import NotificationsDrawer from './NotificationsDrawer'
+import NavDrawer from './nav/NavDrawer'
 
 interface LayoutProps {
   children: ReactNode
@@ -16,6 +17,7 @@ export default function Layout({ children, className = '' }: LayoutProps) {
     <div className="flex min-h-screen-dvh flex-col">
       <NotificationBridge />
       {!IS_PRERENDER && <NotificationsDrawer />}
+      {!IS_PRERENDER && <NavDrawer />}
       {/* Main content area */}
       <main className={`flex flex-1 min-h-0 flex-col ${className}`}>
         {children}

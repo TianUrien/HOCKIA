@@ -10,6 +10,7 @@ import { GLASS, crestGradient } from '@/lib/communityCard'
 import { BlurImage } from '@/components/home/v1/BlurImage'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { cn } from '@/lib/utils'
+import { DrawerMenuButton } from '@/components/nav/NavDrawer'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { useWorldT } from '@/i18n/ns/world'
 
@@ -80,11 +81,12 @@ export function ClubHero(props: ClubHeroProps) {
 
       <div className="absolute inset-x-4 top-[max(env(safe-area-inset-top),12px)] flex items-center justify-between pt-1">
         {owner ? (
-          <button type="button" onClick={props.onEditCover} aria-label={t('club.hero.editCover')} className={GLASS_BTN}><Camera className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>
+          <DrawerMenuButton className={GLASS_BTN} />
         ) : (
           <button type="button" onClick={props.onBack} aria-label={t('club.hero.back')} className={cn(GLASS_BTN, 'lg:invisible')}><BackGlyph className="h-[22px] w-[22px]" strokeWidth={1.8} /></button>
         )}
         <div className="flex items-center gap-2">
+          {owner && <button type="button" onClick={props.onEditCover} aria-label={t('club.hero.editCover')} className={GLASS_BTN}><Camera className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>}
           <button type="button" onClick={props.onShare} aria-label={t('club.hero.share')} className={GLASS_BTN}><Share className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>
           {owner ? (
             <button type="button" onClick={props.onSettings} aria-label={t('club.hero.settings')} className={GLASS_BTN}><Settings className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>

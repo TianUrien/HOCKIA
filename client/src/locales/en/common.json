@@ -111,7 +111,9 @@
     "mainLabel": "Main",
     "guestLabel": "Explore Hockia",
     "createProfile": "Create a profile",
-    "join": "Join"
+    "join": "Join",
+    "activity": "Activity",
+    "messages": "Messages"
   },
   "modal": {
     "close": "Close modal"
@@ -385,5 +387,45 @@
     "question": "Have a question?",
     "ask": "Ask Hockia",
     "draft": "I need help on this screen: {{screen}}"
+  },
+  "navDrawer": {
+    "label": "Menu",
+    "open": "Open menu",
+    "viewProfile": "View profile",
+    "viewClubProfile": "View club profile",
+    "viewBrandProfile": "View brand profile",
+    "inPlace": "in {{place}}",
+    "groups": {
+      "recruiting": "Recruiting",
+      "yourHockey": "Your hockey",
+      "yourBrand": "Your brand",
+      "explore": "Explore"
+    },
+    "rows": {
+      "findPlayers": "Find players",
+      "postOpportunity": "Post an opportunity",
+      "squad": "Squad and invites",
+      "clubLeague": "Club and league",
+      "viewers": "Who viewed your club",
+      "applied": "Applied",
+      "availability": "Availability",
+      "passports": "Passports and permits",
+      "references": "References",
+      "friends": "Friends",
+      "partnerships": "Brand partnerships",
+      "openToCoach": "Open to coach",
+      "myOpportunities": "My opportunities",
+      "campaigns": "Campaigns and results",
+      "ambassadors": "Ambassadors",
+      "followers": "Followers",
+      "products": "Products",
+      "openToPartners": "Open to partners",
+      "matches": "Matches officiated",
+      "levelFederation": "Level and federation",
+      "marketplace": "Marketplace",
+      "world": "World",
+      "settings": "Settings",
+      "help": "Help and feedback"
+    }
   }
 }

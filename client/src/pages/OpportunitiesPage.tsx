@@ -5,6 +5,7 @@ import { Check, ChevronDown, ChevronRight, Shield, Plus, SlidersHorizontal } fro
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../lib/auth'
 import type { Vacancy } from '../lib/supabase'
+import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import Header from '../components/Header'
 import Button from '../components/Button'
 import { OpportunityCardSkeleton } from '../components/Skeleton'
@@ -653,6 +654,7 @@ export default function OpportunitiesPage() {
           <div>
             <LargeTitleBar
               title={t('list.title')}
+              leading={user ? <DrawerAvatarButton /> : undefined}
               trailing={showMyRoles ? (
                 <IconButton label={t('list.postOpportunity')} onClick={postNew}>
                   <Plus className="h-6 w-6" strokeWidth={2} />

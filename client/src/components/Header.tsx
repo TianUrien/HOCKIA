@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Users, Briefcase, Bell, Search, SquarePlus } from 'lucide-react'
 import AvatarMenu from '@/components/AvatarMenu'
+import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
+import { tabForPath } from '@/lib/navDrawer'
 import { useNavigation } from '@/hooks/useNavigation'
 import { useAuthStore } from '@/lib/auth'
 import { useInboxSegmentDots } from '@/hooks/useInboxSegmentDots'
@@ -65,6 +67,7 @@ export default function Header({ mobileHidden = false, onNewPost, hideOnScroll =
     isActive,
     handleNavigate,
     toggleNotificationDrawer,
+    location,
   } = useNavigation()
   // Same dots as the phone: Inbox = any Inbox segment has something new;
   // the bell = the Activity segment's dot. Opportunities carries none.
@@ -78,6 +81,9 @@ export default function Header({ mobileHidden = false, onNewPost, hideOnScroll =
   const hockiaAiHasNews = useHockiaAiSuggestion((s) => s.fresh !== null)
   const authLoading = useAuthStore((s) => s.loading)
   const headerRef = useRef<HTMLElement>(null)
+  // Root top bar title (phones): Home shows the wordmark; the other tabs their name.
+  const phoneTab = tabForPath(location?.pathname ?? '')
+  const phoneTitle = phoneTab && phoneTab !== 'home' ? t(`bottomNav.${phoneTab}` as never) as string : null
 
   useEffect(() => {
     if (typeof window === 'undefined' || !headerRef.current) {
@@ -137,10 +143,27 @@ export default function Header({ mobileHidden = false, onNewPost, hideOnScroll =
       className={`${mobileHidden ? 'hidden lg:block ' : ''}fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200 pt-[env(safe-area-inset-top)] [backface-visibility:hidden] transition-transform duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] lg:!transform-none`}
       style={{ transform: hidden ? 'translate3d(0, -100%, 0)' : 'translate3d(0, 0, 0)' }}
     >
-      <nav className="max-w-7xl mx-auto px-4 md:px-6 py-4">
-        <div className="flex items-center justify-between">
+      <nav className="max-w-7xl mx-auto px-4 md:px-6 py-4 max-lg:pb-1 max-lg:pt-3">
+        <div className="relative flex items-center justify-between">
+          {/* Phone, signed in (navigation v2, decision 5): the avatar opens the
+              drawer; the wordmark (Home) or the tab's title sits centred. */}
+          {user && profile && (
+            <>
+              <DrawerAvatarButton className="-ml-1.5 lg:hidden" />
+              <div className="pointer-events-none absolute inset-x-0 flex justify-center lg:hidden">
+                {phoneTitle ? (
+                  <h1 className="text-[17px] font-semibold leading-[22px] text-ink-1" data-testid="root-top-bar-title">{phoneTitle}</h1>
+                ) : (
+                  <button type="button" onClick={() => handleNavigate('/home')} className="pointer-events-auto flex min-h-[44px] items-center" aria-label={t('nav.goHome')}>
+                    <img src="/brand/wordmark/hockia-wordmark-black.svg" alt="" className="h-7" />
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
           {/* Logo */}
-          <div className="flex shrink-0 items-center gap-3 lg:mr-8">
+          <div className={`${user && profile ? 'hidden lg:flex' : 'flex'} shrink-0 items-center gap-3 lg:mr-8`}>
             <button
               type="button"
               onClick={() => handleNavigate(user ? '/home' : '/')}

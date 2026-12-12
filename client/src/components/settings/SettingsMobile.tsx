@@ -1,6 +1,6 @@
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Check, ChevronRight, FileText, HelpCircle, Lock, MessageSquare } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
@@ -131,6 +131,13 @@ function Screen({ id, parent, title, onBack, children }: { id: string; parent: s
 }
 
 function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
+  // The phone drawer links to a group (#availability, #support): open the hub scrolled to it.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!hash) return
+    const id = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }), 50)
+    return () => window.clearTimeout(id)
+  }, [hash])
   const navigate = useNavigate()
   const t = useSettingsT()
   const tc = useCommonT()
@@ -188,7 +195,7 @@ function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
       )}
 
       {recruitable && (
-      <SettingsGroup label={t('availability.label')} footer={t('availability.footer')}>
+      <SettingsGroup id="availability" label={t('availability.label')} footer={t('availability.footer')}>
         {isPlayer ? (
           // D2.4: players set Open to play on its own screen (switch + when + consent).
           <SettingsRow title={t('availability.openToPlay')} subtitle={t('availability.openToPlayBody')} value={read('open_to_play', false) ? t('availability.on') : t('availability.off')} onClick={() => navigate('/dashboard/profile/open-to-play')} />
@@ -220,7 +227,7 @@ function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
         {!isClub && languages.length > 0 && <SettingsRow title={t('accountGroup.languages')} subtitle={languageList} />}
       </SettingsGroup>
 
-      <SettingsGroup label={t('support.label')}>
+      <SettingsGroup id="support" label={t('support.label')}>
         <SettingsRow title={t('support.help')} icon={<HelpCircle className="h-4 w-4" strokeWidth={2} />} onClick={() => { window.location.href = 'mailto:team@inhockia.com' }} />
         <SettingsRow title={t('support.feedback')} icon={<MessageSquare className="h-4 w-4" strokeWidth={2} />} onClick={() => setFeedback(true)} />
         <SettingsRow title={t('support.legal')} icon={<FileText className="h-4 w-4" strokeWidth={2} />} onClick={() => setLegal(true)} />
