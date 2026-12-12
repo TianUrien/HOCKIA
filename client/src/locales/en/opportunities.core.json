@@ -66,6 +66,8 @@
     "months_one": "{{count}} month",
     "months_other": "{{count}} months",
     "startsImmediately": "Starts immediately",
+    "fullSeason": "Full season",
+    "permanent": "Permanent",
     "startsOn": "Starts {{date}}",
     "postedToday": "Posted today",
     "postedYesterday": "Posted yesterday",

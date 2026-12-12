@@ -67,6 +67,8 @@
     "months_other": "{{count}} meses",
     "months_many": "{{count}} meses",
     "startsImmediately": "Empieza de inmediato",
+    "fullSeason": "Temporada completa",
+    "permanent": "Permanente",
     "startsOn": "Empieza el {{date}}",
     "postedToday": "Publicada hoy",
     "postedYesterday": "Publicada ayer",
