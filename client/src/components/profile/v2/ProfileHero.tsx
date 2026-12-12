@@ -107,7 +107,7 @@ export function ProfileHero({ photos, name, age, roleLine, place, nationalities 
           <button type="button" onClick={onBack} aria-label={t('profileHero.back')} className={cn(GLASS_BTN, 'lg:invisible')}><BackGlyph className="h-[22px] w-[22px]" strokeWidth={1.8} /></button>
         )}
         <div className="flex items-center gap-2">
-          {owner && onAi ? <HockiaAiButton onClick={onAi} hasSuggestion={false} testId="profile-hockia-ai" /> : null}
+          {owner && onAi ? <HockiaAiButton onClick={onAi} hasSuggestion={false} glass testId="profile-hockia-ai" /> : null}
           <button type="button" onClick={onShare} aria-label={t('profileHero.share')} className={GLASS_BTN}><Share className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>
           {owner
             ? <button type="button" onClick={onSettings} aria-label={t('profileHero.settings')} className={GLASS_BTN}><Settings className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>
