@@ -39,10 +39,14 @@ interface Props {
   open: StillOpenRole[]
   /** After an answer or a close landed, so the host reloads its list. */
   onChanged: () => void
+  /** Another prompt is showing above the list (Addendum 6): this one waits, nothing is lost. */
+  held?: boolean
+  /** Tells the host whether a question is on screen, so the next prompt waits its turn. */
+  onShowing?: (showing: boolean) => void
   className?: string
 }
 
-export function StillOpenPrompt({ recruiterId, open, onChanged, className }: Props) {
+export function StillOpenPrompt({ recruiterId, open, onChanged, held = false, onShowing, className }: Props) {
   const t = useClubT()
   const addToast = useToastStore((s) => s.addToast)
   const navigate = useNavigate()
@@ -58,7 +62,9 @@ export function StillOpenPrompt({ recruiterId, open, onChanged, className }: Pro
   }, [recruiterId])
 
   const next = useMemo(() => nextStillOpenQuestion(questions, open), [questions, open])
-  if (!next || !recruiterId) return null
+  const showing = Boolean(next && recruiterId && !held)
+  useEffect(() => { onShowing?.(showing) }, [showing, onShowing])
+  if (!next || !recruiterId || held) return null
   const { question, role } = next
   const title = roleTitle({ position: role.position ?? null, title: role.title, opportunity_type: role.opportunity_type ?? null })
   const postedOn = shortDayOf(role.published_at ?? role.created_at)

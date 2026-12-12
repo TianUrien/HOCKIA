@@ -856,7 +856,8 @@
     "statusAria": "Estado de la oportunidad",
     "segment": {
       "open": "Abiertas",
-      "closed": "Cerradas"
+      "closed": "Cerradas",
+      "drafts": "Borradores"
     },
     "postOpportunity": "Publicar una oportunidad",
     "repliesHeading": "Tus respuestas en los últimos 30 días",

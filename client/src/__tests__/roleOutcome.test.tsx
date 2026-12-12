@@ -108,6 +108,13 @@ describe('the question after a role closed on its own', () => {
     expect(h.upserts).toHaveLength(0)
   })
 
+  it('held while another prompt shows: no banner, not counted as asked (Addendum 6)', async () => {
+    render(<RoleOutcomePrompt recruiterId="club-1" closed={closed} held />)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('role-outcome-banner')).toBeNull()
+    expect(h.events.filter((e) => e.name === 'role_outcome_asked')).toEqual([])
+  })
+
   it('saves the answer and does not chain into the next role', async () => {
     render(<RoleOutcomePrompt recruiterId="club-1" closed={closed} />)
     fireEvent.click(await screen.findByTestId('role-outcome-answer'))

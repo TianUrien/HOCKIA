@@ -834,7 +834,8 @@
     "statusAria": "Opportunity status",
     "segment": {
       "open": "Open",
-      "closed": "Closed"
+      "closed": "Closed",
+      "drafts": "Drafts"
     },
     "postOpportunity": "Post an opportunity",
     "repliesHeading": "Your replies in the last 30 days",
