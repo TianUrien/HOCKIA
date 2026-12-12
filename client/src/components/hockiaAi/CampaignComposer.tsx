@@ -42,7 +42,7 @@ function Turn({ children, thinking = false }: { children: React.ReactNode; think
  * the draft that came back for it are kept while the app is open, so closing
  * Hockia AI, even mid-request, loses neither.
  */
-export function CampaignComposer({ onGo }: { onGo: (to: string) => void }) {
+export function CampaignComposer({ onGo }: { onGo: (to: string, state?: unknown) => void }) {
   const t = useHockiaAiT()
   const tb = useBrandsT()
   const { brand } = useMyBrand()
@@ -98,7 +98,8 @@ export function CampaignComposer({ onGo }: { onGo: (to: string) => void }) {
       keepDraft(owner, '', null)
       // The campaigns page opens a draft from its list: a list loaded before this save does not have it yet.
       try { await qc.refetchQueries({ queryKey: MY_OFFERS }) } catch (err) { logger.error('[CampaignComposer] list not refreshed', err) }
-      onGo(`/dashboard/offers/${id}/edit`)
+      // Opens on "Check your campaign" (slice 6, export 7), not step 3.
+      onGo(`/dashboard/offers/${id}/edit`, { aiCheck: true })
     } catch (err) {
       logger.error('[CampaignComposer] save failed', err)
       setSaveFailed(true)

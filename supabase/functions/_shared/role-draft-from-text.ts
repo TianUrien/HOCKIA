@@ -73,6 +73,7 @@ export const ROLE_DRAFT_SYSTEM = [
   'Leave a field null when the club did not say it. A missing field is fine; a guessed one is not.',
   'Players: goalkeeper, defender (full back, centre back, left/right back, sweeper), midfielder, forward (striker, winger).',
   'Under-18 player roles do not exist: a player role is Men, Women or Mixed only.',
+  'Write the title in sentence case: capital first letter and proper names only ("Goalkeeper for our women\'s first team", not "Women\'s First Team").',
   'The description is "About the role": first person plural, warm and plain, 3–5 short sentences, under 600 characters, no emoji, no placeholders.',
   'Never use em dashes (—) in your answers; use a period, a colon, a comma or parentheses.',
 ].join('\n')
