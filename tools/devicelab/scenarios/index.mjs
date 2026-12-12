@@ -794,6 +794,12 @@ export const scenarios = {
     try {
       await lab.go('/dashboard/opportunities/new')
       await lab.waitFor('[data-testid="post-role-screen"]', 20000)
+      // Phone layout: the cover photo sits behind "Add more detail" (step 1); desktop shows it on step 1 directly.
+      await lab.waitFor('[data-testid="post-role-cover-add"], [data-testid="post-role-more-detail"]', 15000)
+      if (await lab.eval(() => !document.querySelector('[data-testid="post-role-cover-add"]'))) {
+        await lab.tap('[data-testid="post-role-more-detail"]')
+        await lab.waitFor('[data-testid="post-role-phone-detail"]', 10000)
+      }
       await lab.waitFor('[data-testid="post-role-cover-add"]', 15000)
       await sleep(800)
       await ctx.shot('cover-section')
