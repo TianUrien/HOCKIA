@@ -7,7 +7,8 @@ import { trackSignupCtaClick } from '@/lib/analytics'
 import { useAuthStore } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useInboxSegmentDots } from '@/hooks/useInboxSegmentDots'
-import { tabForPath, type TabId } from '@/lib/navDrawer'
+import { isRootPath, tabForPath, type TabId } from '@/lib/navDrawer'
+import { StatusBarStrip } from '@/components/nav/StatusBarStrip'
 import { useNavChrome } from '@/lib/navChrome'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
@@ -251,6 +252,10 @@ export default function MobileBottomNav() {
     <>
       {/* Spacer so content never ends behind the floating bar */}
       <div className="h-24 lg:hidden" aria-hidden="true" />
+
+      {/* Strip under the clock on the root tabs once content scrolls under it.
+          Home's header draws its own; detail screens carry their own top bars. */}
+      <StatusBarStrip enabled={current !== null && current !== 'home' && isRootPath(location.pathname)} />
 
       {/* Soft fade to the surface behind the pill (decision 10). */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t from-white via-white/70 to-transparent transition-opacity duration-[250ms] lg:hidden" style={{ opacity: scrolledAway ? 0 : 1 }} />

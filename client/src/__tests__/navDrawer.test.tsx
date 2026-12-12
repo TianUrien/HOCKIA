@@ -91,4 +91,27 @@ describe('NavDrawer', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByTestId('nav-drawer')).toBeNull()
   })
+
+  it('a right-to-left swipe closes it; a vertical drag or a short slow one keeps it open (UX 2026-12-12)', () => {
+    render(<NavDrawer />)
+    act(() => useNavDrawer.getState().show())
+    const panel = screen.getByTestId('nav-drawer')
+    // A slow drag: 600 ms from touch-down to lift-off.
+    let now = 1000
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const swipe = (dx: number, dy = 0) => {
+      fireEvent.touchStart(panel, { touches: [{ clientX: 250, clientY: 400 }] })
+      now += 600
+      fireEvent.touchMove(panel, { touches: [{ clientX: 250 + dx, clientY: 400 + dy }] })
+      fireEvent.touchEnd(panel, { touches: [] })
+    }
+    swipe(0, -200) // scrolling the drawer
+    expect(screen.queryByTestId('nav-drawer')).not.toBeNull()
+    swipe(-40) // short slow drag: springs back, and the click that follows is not a tap on a row
+    fireEvent.click(screen.getByTestId('nav-drawer-view-profile'))
+    expect(screen.queryByTestId('nav-drawer')).not.toBeNull()
+    swipe(-200) // past a third of the width
+    expect(screen.queryByTestId('nav-drawer')).toBeNull()
+    clock.mockRestore()
+  })
 })

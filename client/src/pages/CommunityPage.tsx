@@ -361,11 +361,7 @@ export default function CommunityPage() {
           opens on its own title row, like Profile. Desktop keeps it. */}
       <Header mobileHidden />
 
-      {isPhone && compactHeader && (
-        // Same safe-area strip as Home: when the compact bar slides away, content
-        // never runs under the status bar without a surface (blur 20, surface 80 %).
-        <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[29] h-[env(safe-area-inset-top)] bg-white/80 backdrop-blur-[20px]" data-testid="community-safe-area-strip" />
-      )}
+      {/* The strip under the clock comes from the tab bar (StatusBarStrip), from the first point of scroll. */}
       {isPhone && (
         <div
           aria-hidden={!compactHeader}
