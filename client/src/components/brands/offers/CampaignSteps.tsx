@@ -267,6 +267,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
       trackDbEvent('hockia_ai_revise', 'brand_offer', draftId ?? undefined, { result: res.draft ? 'draft' : res.reason })
       if (!res.draft) return res.reason === 'limit' ? 'limit' : 'failed'
       const next = applyRevisedCampaign(f, res.draft, res.sentPlace, brandCountryId)
+      // Nothing changed: say so, never "Changed" (UX 2026-12-12).
+      if (JSON.stringify(next) === JSON.stringify(f) && !(res.draft.need && res.draft.need !== need.need && !need.byBrand)) return 'failed'
       setF(next)
       setPlace(placeMode(next, brandCountryId))
       if (res.draft.need && !need.byBrand) setNeed({ status: 'done', need: res.draft.need, byBrand: false, text: '' })

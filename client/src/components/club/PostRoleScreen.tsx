@@ -238,9 +238,12 @@ export default function PostRoleScreen({ draftId }: Props) {
         setDraft(next)
         return 'done'
       }
+      const next = applyAiDraft(base, res.draft)
+      // Nothing changed (e.g. "remove housing" when it is the only item, which the server keeps): say so, never "Changed".
+      if (JSON.stringify(next) === JSON.stringify(base)) return 'failed'
       touched.current = true
       setProblem(null)
-      setDraft((cur) => applyAiDraft(cur, res.draft as AiRoleDraft))
+      setDraft(next)
       addToast(tHockiaAi('revise.done'), 'success')
       return 'done'
     } catch (err) {
