@@ -181,7 +181,6 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
   const readingKey = readingCaptionKey(sent?.att ?? att)
   const sourceKey = sourceChipKey(sent)
   const leftOut = draft ? draft.photos.filter((x) => !x.ok).length : 0
-  const passportsEu = draft?.passports.some((x) => isEuCountryCode(x.code)) ?? false
   const showPosition = !coach && Boolean(draft?.position || draft?.secondary_position)
 
   return (
@@ -313,7 +312,9 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
 
                 {draft.passports.length > 0 && (
                   <Group label={t('builder.groupPassports')}>
-                    <Row title={draft.passports.map((x) => x.name).join(', ')} sub={passportsEu ? t('builder.euPassport') : null} onRemove={() => setDraft((d) => d && { ...d, passports: [] })} />
+                    {draft.passports.map((x) => (
+                      <Row key={x.country_id} title={`${x.flag ?? ''} ${x.name}`.trim()} sub={isEuCountryCode(x.code) ? t('builder.euPassport') : null} onRemove={() => setDraft((d) => d && { ...d, passports: d.passports.filter((y) => y.country_id !== x.country_id) })} />
+                    ))}
                   </Group>
                 )}
 
