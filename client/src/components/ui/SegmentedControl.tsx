@@ -65,7 +65,10 @@ export function SegmentedControl<T extends string>({
             aria-label={option.dot ? t('segmented.newLabel', { label }) : option.shortLabel ? label : undefined}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex h-10 min-w-0 items-center justify-center whitespace-nowrap rounded-full font-medium leading-[18px] transition-colors',
+              // 44 pt tap area (design rule) with the approved look: the pill stays 40
+              // high in the 48 track, and the tap area reaches 2 pt into the track's
+              // padding above and below. No visual change, no layout shift.
+              "relative flex h-10 min-w-0 items-center justify-center after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-[''] whitespace-nowrap rounded-full font-medium leading-[18px] transition-colors",
               many ? 'flex-auto px-2 text-[13px] min-[430px]:px-3.5 min-[430px]:text-[14px]' : 'px-3.5 text-[14px]',
               active
                 ? 'bg-white text-ink-1 shadow-[0_1px_2px_rgba(30,10,60,0.04),0_8px_24px_rgba(30,10,60,0.08)]'
