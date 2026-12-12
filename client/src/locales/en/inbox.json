@@ -454,7 +454,8 @@
       "today": "Today",
       "thisWeek": "This week",
       "earlier": "Earlier"
-    }
+    },
+    "seeAllRequests": "See all"
   },
   "messages": {
     "label": "Messages",
@@ -538,7 +539,10 @@
   "page": {
     "documentTitle": "Inbox",
     "newMessage": "New message",
-    "title": "Inbox"
+    "title": "Inbox",
+    "messagesTitle": "Messages",
+    "activityTitle": "Activity",
+    "requestsTitle": "Requests"
   },
   "newMessage": {
     "recentFailed": "Could not load recent contacts. You can still search by name.",

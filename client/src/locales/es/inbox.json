@@ -459,7 +459,8 @@
       "today": "Hoy",
       "thisWeek": "Esta semana",
       "earlier": "Anteriores"
-    }
+    },
+    "seeAllRequests": "Ver todas"
   },
   "messages": {
     "label": "Mensajes",
@@ -544,7 +545,10 @@
   "page": {
     "documentTitle": "Inbox",
     "newMessage": "Nuevo mensaje",
-    "title": "Inbox"
+    "title": "Inbox",
+    "messagesTitle": "Mensajes",
+    "activityTitle": "Actividad",
+    "requestsTitle": "Solicitudes"
   },
   "newMessage": {
     "recentFailed": "No se pudieron cargar los contactos recientes. Igual puedes buscar por nombre.",

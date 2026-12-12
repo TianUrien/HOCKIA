@@ -24,7 +24,9 @@ test.describe('Messages Page - Authenticated', () => {
     await page.goto('/messages')
   })
 
-  test('displays the inbox with its three segments', async ({ page }) => {
+  test('displays the inbox with its three segments', async ({ page, isMobile }) => {
+    // Phones: Messages and Activity are two tabs of the pill bar (nav v2), no segments.
+    test.skip(isMobile, 'phone Inbox has no segments since nav v2')
     await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible({ timeout: 20000 })
 
     const segments = page.getByRole('tablist', { name: 'Inbox sections' })

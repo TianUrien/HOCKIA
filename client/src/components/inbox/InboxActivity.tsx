@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ActivityListSkeleton } from '@/components/ScreenSkeletons'
 import { useNotificationStore } from '@/lib/notifications'
@@ -29,7 +29,14 @@ const GROUP_KEYS = {
  * row leads somewhere, and a purple dot while unread. Same store the notifications drawer reads (profile_notifications),
  * so nothing is fetched twice.
  */
-export function InboxActivity() {
+export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
+  /** Phone Activity (nav v2 decision 8): the Requests block between the cards and the notifications. */
+  requestsBlock?: ReactNode
+  /** Requests shown in that block: their notification rows would repeat them. */
+  hideIds?: Set<string>
+  /** At most this many "what needs you" cards, then "Show N more". */
+  cardCap?: number
+} = {}) {
   const t = useInboxT()
   const navigate = useNavigate()
   const addToast = useToastStore((s) => s.addToast)
@@ -46,9 +53,10 @@ export function InboxActivity() {
     () =>
       notifications
         .filter((n) => !n.clearedAt)
+        .filter((n) => !(hideIds && n.sourceEntityId && (n.kind === 'friend_request_received' || n.kind === 'club_invitation_received') && hideIds.has(n.sourceEntityId)))
         .slice()
         .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
-    [notifications],
+    [notifications, hideIds],
   )
 
   const open = (notification: NotificationRecord) => {
@@ -68,7 +76,8 @@ export function InboxActivity() {
   if (loading && rows.length === 0) {
     return (
       <>
-        <ActivityCards />
+        <ActivityCards cap={cardCap} />
+        {requestsBlock}
         <ActivityListSkeleton />
       </>
     )
@@ -77,7 +86,8 @@ export function InboxActivity() {
   return (
     <section aria-label={t('activity.label')}>
       {/* What needs you first, then what happened (founder 2026-11-24). */}
-      <ActivityCards />
+      <ActivityCards cap={cardCap} />
+      {requestsBlock}
       {unreadCount > 0 && (
         <div className="flex justify-end px-5 pb-1">
           <button type="button" onClick={() => void markAllRead()} className="flex h-9 items-center text-secondary font-semibold text-hockia-primary">

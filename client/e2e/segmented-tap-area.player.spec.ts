@@ -4,13 +4,14 @@ import { test, expect } from './fixtures'
  * The shared segmented control keeps its approved look (40 pt pills in a
  * 48 pt track) but every segment takes taps over 44 pt: the tap area reaches
  * 2 pt above and below the pill into the track padding (design rule: tap
- * targets of at least 44 pt). Checked on Inbox, which uses the shared control.
+ * targets of at least 44 pt). Checked on the player's Opportunities (Open roles,
+ * Applied); the phone Inbox has no segments since nav v2.
  */
 test.describe('@smoke segmented control tap area', () => {
   test.use({ viewport: { width: 393, height: 852 } })
 
   test('a tap just above or below a segment lands on it (44 pt tap area)', async ({ page }) => {
-    await page.goto('/inbox')
+    await page.goto('/opportunities')
     const tabs = page.getByRole('tablist').first().getByRole('tab')
     await expect(tabs.first()).toBeVisible({ timeout: 15000 })
     const hits = await tabs.first().evaluate((el) => {

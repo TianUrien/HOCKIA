@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Shield } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
@@ -35,7 +35,8 @@ const TIP_KEYS = new Set(['photo', 'career', 'complete', 'crest', 'umpire'])
  * step card on Home; /pulse now redirects here. Renders nothing when there is
  * nothing to act on, so the list of activity below keeps its own empty state.
  */
-export function ActivityCards() {
+/** `cap`: nav v2 Activity shows at most this many cards, then "Show N more". */
+export function ActivityCards({ cap }: { cap?: number } = {}) {
   const location = useLocation()
   const navigate = useNavigate()
   const t = useCommunityT()
@@ -55,6 +56,7 @@ export function ActivityCards() {
     viewersSource.current = 'inbox_activity'
   }, [showViewers, profile])
   const [busy, setBusy] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(false)
 
   const checkIn = steps.find((s) => s.action === 'confirm_availability')
   const primary = steps.filter((s) => s !== checkIn && !TIP_KEYS.has(s.key) && s.key !== 'views' && s.key !== 'week')
@@ -81,10 +83,8 @@ export function ActivityCards() {
 
   if (nothing || (loading && steps.length === 0 && views === 0 && !reference)) return null
 
-  return (
-    <div data-testid="activity-cards">
-      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-3 pt-1">
-        {primary.map((s, i) => (
+  const cards: ReactNode[] = []
+  cards.push(...primary.map((s, i) => (
           <SquircleBox key={s.key} radius={20} className={i === 0 ? 'bg-hockia-soft' : 'bg-surface-subtle'}>
             <button type="button" onClick={() => go(s)} className="flex w-full items-center gap-3 px-4 py-4 text-left active:opacity-80">
               <Stack visual={s.visual} />
@@ -94,10 +94,10 @@ export function ActivityCards() {
               </span>
             </button>
           </SquircleBox>
-        ))}
+  )))
 
-        {checkIn && (
-          <SquircleBox radius={20} className="bg-surface-subtle px-4 py-4" >
+  if (checkIn) cards.push(
+          <SquircleBox key="check-in" radius={20} className="bg-surface-subtle px-4 py-4" >
             <div className="flex gap-3" data-testid="activity-check-in">
               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#e8f7ee]">
                 <span className="h-5 w-5 rounded-full bg-gradient-to-b from-[#34c759] to-[#1f9d45] shadow-[inset_0_1px_1px_rgba(255,255,255,0.5)]" />
@@ -116,10 +116,10 @@ export function ActivityCards() {
               </span>
             </div>
           </SquircleBox>
-        )}
+  )
 
-        {views > 0 && (
-          <SquircleBox radius={20} className="bg-surface-subtle">
+  if (views > 0) cards.push(
+          <SquircleBox key="views" radius={20} className="bg-surface-subtle">
             <button type="button" onClick={() => setShowViewers((v) => !v)} aria-expanded={showViewers} className="flex w-full items-center gap-3 px-4 py-4 text-left">
               {/* Masked viewers: a generic placeholder, never a blurred crest (ruling 11 Oct). */}
               <span className="relative h-10 w-[72px] shrink-0" aria-hidden="true">
@@ -140,10 +140,10 @@ export function ActivityCards() {
               <div className="pb-3"><WhoLookedAtYou rows={viewers.viewers} /></div>
             )}
           </SquircleBox>
-        )}
+  )
 
-        {reference && (
-          <SquircleBox radius={20} className="bg-gold-soft">
+  if (reference) cards.push(
+          <SquircleBox key="reference" radius={20} className="bg-gold-soft">
             <Link to={REFERENCES_PATH} className="flex items-center gap-3 px-4 py-4" data-testid="activity-reference">
               <EntityAvatar
                 src={getImageUrl(reference.profile?.avatarUrl, 'avatar-md') ?? reference.profile?.avatarUrl}
@@ -159,9 +159,9 @@ export function ActivityCards() {
               </span>
             </Link>
           </SquircleBox>
-        )}
+  )
 
-        {tips.map((s) => (
+  cards.push(...tips.map((s) => (
           <SquircleBox key={s.key} radius={20} className="bg-surface-subtle">
             <button type="button" onClick={() => go(s)} className="flex w-full items-center gap-3 px-4 py-4 text-left">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-hockia-soft text-[18px]" aria-hidden="true">✨</span>
@@ -171,7 +171,19 @@ export function ActivityCards() {
               </span>
             </button>
           </SquircleBox>
-        ))}
+  )))
+
+  const hidden = cap !== undefined && !expanded ? Math.max(0, cards.length - cap) : 0
+  const shown = hidden > 0 ? cards.slice(0, cap) : cards
+  return (
+    <div data-testid="activity-cards">
+      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-3 pt-1">
+        {shown}
+        {hidden > 0 && (
+          <button type="button" onClick={() => setExpanded(true)} className="flex h-11 items-center justify-center text-secondary font-semibold text-hockia-primary" data-testid="activity-cards-more">
+            {t('pulse.activity.showMore', { count: hidden })}
+          </button>
+        )}
       </div>
     </div>
   )

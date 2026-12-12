@@ -49,6 +49,7 @@
 - Desktop: content max 1200; list = wide featured + 4-up rails + 3-column list; role detail = page with a sticky left cover column (Apply, Message, Ask Hockia AI); applicants = master-detail with inline decisions. Filters on desktop = the phone filters sheet shown as a centred dialog; desktop role detail reuses the phone copy (no desktop-only copy). Hockia AI: mascot button in the Opportunities header and "Ask Hockia AI about this role" in the role detail (shipped).
 
 ## Inbox and chat
+- Phones (nav v2, 2026-12-12): Messages (/inbox) and Activity (/inbox/activity) are two roots of the pill bar, no segments. Activity is one scroll: at most two "what needs you" cards then "Show N more", a Requests block (two rows and "See all" to /inbox/requests), then notifications by day; a pending request shows once, in the block, not again as a notification. Desktop keeps the segmented master-detail inbox.
 - Conversation rows: amber dot only when the viewer owes a first reply; offer and invitation cards keep a stable height; offer deadline amber only for the player in the last 5 days.
 - Chat header may show activity only if the user allows it.
 
