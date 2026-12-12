@@ -31,6 +31,15 @@ type Phase = 'intro' | 'reading' | 'review' | 'saving' | 'saved' | 'error'
 
 const SOCIAL_LABEL: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', twitter: 'X', linkedin: 'LinkedIn' }
 /** saveProfileDraft's part tokens → catalog keys. */
+/**
+ * A local preview of a photo the member picked: always a blob: URL made by
+ * the browser, never text from the file (its name or contents), so nothing
+ * from the file can reach the src attribute as markup.
+ */
+function previewUrl(file: File): string {
+  const u = URL.createObjectURL(file)
+  return /^blob:/.test(u) ? u : ''
+}
 /** "Italy", "Italy and Spain", "Italy, Spain and Peru" in the member's language. */
 function listOf(names: string[]): string {
   try { return new Intl.ListFormat(isEnglish() ? 'en-GB' : intlLocale(), { style: 'long', type: 'conjunction' }).format(names) } catch { return names.join(', ') }
@@ -104,8 +113,8 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
   }, [profileId, entry])
   const trackAttach = (kind: 'cv' | 'photos' | 'link', count = 1) => { if (profileId) trackDbEvent('profile_builder_attach', 'profile', profileId, { kind, count }) }
 
-  const urls = useMemo(() => (sent?.att.photos ?? []).map((f) => URL.createObjectURL(f)), [sent])
-  const trayUrls = useMemo(() => att.photos.map((f) => URL.createObjectURL(f)), [att.photos])
+  const urls = useMemo(() => (sent?.att.photos ?? []).map(previewUrl), [sent])
+  const trayUrls = useMemo(() => att.photos.map(previewUrl), [att.photos])
   useEffect(() => () => { urls.forEach(URL.revokeObjectURL) }, [urls])
   useEffect(() => () => { trayUrls.forEach(URL.revokeObjectURL) }, [trayUrls])
 
