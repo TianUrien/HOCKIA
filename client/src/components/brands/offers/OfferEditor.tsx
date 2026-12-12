@@ -393,7 +393,7 @@ const toDateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : '')
 /** A day picked in the date field: starts at 00:00, ends at 23:59 (UTC). */
 const fromDateInput = (day: string, end: boolean) => (day ? `${day}T${end ? '23:59:59' : '00:00:00'}Z` : null)
 
-function PhotoField({ url, userId, onChange }: { url: string | null; userId: string; onChange: (url: string | null) => void }) {
+export function PhotoField({ url, userId, onChange }: { url: string | null; userId: string; onChange: (url: string | null) => void }) {
   const t = useBrandsT()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -442,7 +442,7 @@ function PhotoField({ url, userId, onChange }: { url: string | null; userId: str
 }
 
 /** "Where members live" (2026-11-07): Everywhere, whole regions, or countries. */
-function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRegions, onCountries }: {
+export function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRegions, onCountries, hideEverywhere = false, hint }: {
   everywhere: boolean
   regions: string[]
   countryIds: number[]
@@ -450,6 +450,10 @@ function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRe
   onEverywhere: (on: boolean) => void
   onRegions: (regions: string[]) => void
   onCountries: (ids: number[]) => void
+  /** The three-step editor picks Everywhere in its own segments (export 39). */
+  hideEverywhere?: boolean
+  /** A hint in place of the default one. */
+  hint?: string
 }) {
   const t = useBrandsT()
   const { countries } = useCountries()
@@ -462,11 +466,11 @@ function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRe
 
   return (
     <div>
-      <p className={fieldLabel}>{t('offerEditor.placeLabel')}</p>
+      {hideEverywhere ? null : <p className={fieldLabel}>{t('offerEditor.placeLabel')}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={everywhere} onClick={() => onEverywhere(!everywhere)} className={cn('h-9 rounded-full px-4 text-row font-semibold', chipTone(everywhere))} data-testid="offer-everywhere">
+        {hideEverywhere ? null : <button type="button" aria-pressed={everywhere} onClick={() => onEverywhere(!everywhere)} className={cn('h-9 rounded-full px-4 text-row font-semibold', chipTone(everywhere))} data-testid="offer-everywhere">
           {t('offerEditor.everywhere')}
-        </button>
+        </button>}
         {everywhere ? null : (
           <>
             {regions.map((r) => (
@@ -499,9 +503,9 @@ function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRe
         )}
       </div>
       <p className="mt-1.5 text-caption text-ink-3">
-        {everywhere
+        {hint ?? (everywhere
           ? t('offerEditor.placeHintEverywhere')
-          : t('offerEditor.placeHint')}
+          : t('offerEditor.placeHint'))}
       </p>
 
       <BottomSheet open={open === 'region'} onClose={close} ariaLabel={t('offerEditor.addRegion')}>
@@ -544,7 +548,7 @@ function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRe
 }
 
 /** How many members the offer reaches today, before publishing (counts under 5 hidden). */
-function ReachLine({ fields }: { fields: OfferFields }) {
+export function ReachLine({ fields, className }: { fields: OfferFields; className?: string }) {
   const t = useBrandsT()
   const key = {
     everywhere: fields.everywhere ?? false,
@@ -570,7 +574,7 @@ function ReachLine({ fields }: { fields: OfferFields }) {
   if (!ready) return null
   const text = q.isError ? null : reachLine(q.data ?? null, debounced.roles as OfferRole[])
   return (
-    <p className="-mt-2 rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-row text-ink-1" aria-live="polite" data-testid="offer-reach">
+    <p className={cn('-mt-2 rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-row text-ink-1', className)} aria-live="polite" data-testid="offer-reach">
       {q.isLoading ? t('offerEditor.counting') : text ?? t('offerEditor.reachUnavailable')}
     </p>
   )

@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/trackDbEvent', () => ({ trackDbEvent: vi.fn() }))
+vi.mock('@/components/hockiaAi/HockiaAiButton', () => ({ HockiaAiButton: ({ testId }: { testId: string }) => <button data-testid={testId} /> }))
+vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
+const infer = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/campaignSteps', async (orig) => ({ ...(await orig<typeof import('@/lib/campaignSteps')>()), inferCampaignNeed: infer }))
+
+import { CampaignSteps } from '@/components/brands/offers/CampaignSteps'
+import { EMPTY_OFFER } from '@/lib/brandOffers'
+
+const draw = (over: Partial<Parameters<typeof CampaignSteps>[0]> = {}) => {
+  const props = {
+    offer: null, initial: EMPTY_OFFER, brandCountryId: 7, openToPartners: false, userId: 'u1', offers: [], savedNeed: null, publishing: false,
+    saveDraft: vi.fn(() => Promise.resolve('d1')), onPublish: vi.fn(), onCancel: vi.fn(), ...over,
+  }
+  render(<QueryClientProvider client={new QueryClient()}><CampaignSteps {...props} /></QueryClientProvider>)
+  return props
+}
+const step = () => screen.getByTestId('campaign-steps').getAttribute('data-step')
+
+describe('three-step campaign screen (slice 3)', () => {
+  it('Continue names what is missing and stays; a goal moves on', () => {
+    window.scrollTo = vi.fn()
+    draw()
+    fireEvent.click(screen.getByTestId('campaign-continue'))
+    expect(screen.getByTestId('campaign-missing')).toBeTruthy()
+    expect(step()).toBe('1')
+    fireEvent.click(screen.getByTestId('campaign-goal-ask'))
+    fireEvent.click(screen.getByTestId('campaign-continue'))
+    expect(step()).toBe('2')
+    // Ask needs no link: photo, title and line are the three missing items.
+    fireEvent.click(screen.getByTestId('campaign-continue'))
+    expect(screen.getByTestId('campaign-missing').querySelectorAll('li')).toHaveLength(3)
+  })
+
+  it('a draft saves itself; nothing is saved before a goal', async () => {
+    vi.useFakeTimers()
+    const props = draw()
+    await act(async () => { vi.advanceTimersByTime(2000) })
+    expect(props.saveDraft).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('campaign-goal-product'))
+    await act(async () => { vi.advanceTimersByTime(2000) })
+    expect(props.saveDraft).toHaveBeenCalledWith(null, expect.objectContaining({ objective: 'product' }))
+    vi.useRealTimers()
+  })
+
+  it('an existing campaign opens on step 3 with its need and the brand can change it', () => {
+    window.scrollTo = vi.fn()
+    const live = { ...EMPTY_OFFER, objective: 'ask' as const, title: 'T', body: 'B', image_url: 'https://x.test/p.jpg', everywhere: true, roles: ['player' as const] }
+    draw({ offer: { id: 'o1', status: 'draft' } as never, initial: live, savedNeed: 'gear' })
+    expect(step()).toBe('3')
+    expect(screen.getByTestId('campaign-need').textContent).toContain('Gear')
+    fireEvent.click(screen.getByTestId('campaign-need-change'))
+    fireEvent.click(screen.getByTestId('campaign-need-for_clubs'))
+    expect(screen.getByTestId('campaign-need').textContent).toContain('For clubs')
+    expect(infer).not.toHaveBeenCalled()
+  })
+
+  it('an inferred need shows on step 3; none found is listed when publishing', async () => {
+    window.scrollTo = vi.fn()
+    const ready = { ...EMPTY_OFFER, objective: 'ask' as const, title: 'Questions about sticks', body: 'Write to us.', image_url: 'https://x.test/p.jpg', everywhere: true, roles: ['player' as const], ends_at: null }
+    infer.mockReset().mockResolvedValue({ need: null })
+    const props = draw({ offer: { id: 'd1', status: 'draft' } as never, initial: ready })
+    await act(async () => {})
+    expect(infer).toHaveBeenCalledWith('Questions about sticks', 'Write to us.')
+    expect(screen.getByTestId('campaign-need').textContent).toContain('Choose where members find it')
+    fireEvent.click(screen.getByTestId('campaign-runs-7'))
+    fireEvent.click(screen.getByTestId('offer-send'))
+    expect(props.onPublish).not.toHaveBeenCalled()
+    expect(screen.getByTestId('campaign-missing').textContent).toContain('Choose where members find it')
+    fireEvent.click(screen.getByTestId('campaign-need-change'))
+    fireEvent.click(screen.getByTestId('campaign-need-gear'))
+    fireEvent.click(screen.getByTestId('offer-send'))
+    expect(props.onPublish).toHaveBeenCalledWith('d1', expect.objectContaining({ objective: 'ask' }), 'gear')
+  })
+})

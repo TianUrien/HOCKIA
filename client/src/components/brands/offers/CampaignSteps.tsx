@@ -1,0 +1,514 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronRight } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { logger } from '@/lib/logger'
+import { trackDbEvent } from '@/lib/trackDbEvent'
+import { Button } from '@/components/ui/Button'
+import { BackGlyph } from '@/components/ui/BackGlyph'
+import { BottomSheet } from '@/components/ui/BottomSheet'
+import { chipTone } from '@/components/ui/chipClasses'
+import { fieldInput, fieldLabel, fieldLabelRow, fieldOptionalTag } from '@/components/ui/fieldClasses'
+import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
+import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
+import { useHockiaAiSheet, type AiFillResult } from '@/components/hockiaAi/hockiaAiSheetStore'
+import { useToastStore } from '@/lib/toast'
+import { useCountryNames } from '@/hooks/useCountryNames'
+import { useBrandsT } from '@/i18n/ns/brands'
+import {
+  OFFER_BODY_MAX,
+  OFFER_OBJECTIVES,
+  OFFER_PERK_MAX,
+  OFFER_ROLES,
+  OFFER_TITLE_MAX,
+  campaignStart,
+  freshWindow,
+  linkOptional,
+  unprovableClaim,
+  type BrandOffer,
+  type OfferFields,
+  type OfferObjective,
+  type OfferRole,
+} from '@/lib/brandOffers'
+import { draftCampaign } from '@/lib/campaignDraft'
+import { formFillToast } from '@/lib/postRoleAi'
+import { NEEDS, needLabel, type Need } from '@/lib/marketplace'
+import {
+  audienceEmpty,
+  cardSummary,
+  endForRun,
+  fillEmptyCampaign,
+  inferCampaignNeed,
+  lastAudience,
+  placeMode,
+  runsFor,
+  stepProblems,
+  type CampaignStep,
+  type PlaceMode,
+  type RunsFor,
+  type StepField,
+  type StepProblem,
+} from '@/lib/campaignSteps'
+import { OfferThumb } from './OfferParts'
+import { PhotoField, PlaceField, ReachLine } from './OfferEditor'
+
+type SaveState = 'idle' | 'saving' | 'saved' | 'failed'
+type NeedState = { status: 'idle' | 'finding' | 'done'; need: Need | null; byBrand: boolean; text: string }
+
+interface CampaignStepsProps {
+  /** The campaign being edited; null for a new one. */
+  offer: BrandOffer | null
+  initial: OfferFields
+  brandCountryId: number | null
+  openToPartners: boolean
+  userId: string
+  /** The brand's campaigns, for "Same as your last campaign". */
+  offers: BrandOffer[]
+  /** The need saved for this campaign, if any. */
+  savedNeed: Need | null
+  publishing: boolean
+  /** Saves a draft without leaving (autosave); returns the campaign's id. */
+  saveDraft: (id: string | null, fields: OfferFields) => Promise<string>
+  /** Publish (or publish changes); the page shows the limit sheet and the toast. */
+  onPublish: (id: string | null, fields: OfferFields, need: Need | null) => void
+  onCancel: () => void
+}
+
+const AUTOSAVE_MS = 1200
+
+/**
+ * Create with Hockia AI, slice 3 (exports 25 to 27, 35, 36, 38, 39): the
+ * phone campaign editor in three steps. Step 1 the goal, step 2 what members
+ * see, step 3 who sees it. Every missing item of a step shows at once on
+ * Continue or Publish; helpers show only on focus or error; a draft saves by
+ * itself. A live or paused campaign keeps "Publish changes" and saves nothing
+ * until then. Desktop keeps OfferEditor.
+ */
+export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, userId, offers, savedNeed, publishing, saveDraft, onPublish, onCancel }: CampaignStepsProps) {
+  const t = useBrandsT()
+  const addToast = useToastStore((s) => s.addToast)
+  const showAi = useHockiaAiSheet((s) => s.show)
+  const names = useCountryNames()
+  const isChange = offer?.status === 'live' || offer?.status === 'paused'
+  const anchor = isChange && offer?.ends_at ? offer.starts_at ?? offer.live_at : null
+
+  const [f, setF] = useState<OfferFields>(() => freshWindow(initial, isChange))
+  const [step, setStep] = useState<CampaignStep>(() => (offer ? 3 : 1))
+  const [shown, setShown] = useState<Record<CampaignStep, boolean>>({ 1: false, 2: false, 3: false })
+  const [focus, setFocus] = useState<string | null>(null)
+  const [needOpen, setNeedOpen] = useState(false)
+  const [need, setNeed] = useState<NeedState>(() => ({ status: savedNeed ? 'done' : 'idle', need: savedNeed, byBrand: Boolean(savedNeed), text: '' }))
+  const [place, setPlace] = useState<PlaceMode | null>(() => placeMode(initial, brandCountryId))
+  const set = <K extends keyof OfferFields>(key: K, value: OfferFields[K]) => setF((prev) => ({ ...prev, [key]: value }))
+
+  // ── Autosave (drafts only) ────────────────────────────────────────────────
+  const [draftId, setDraftId] = useState<string | null>(offer?.id ?? null)
+  const [saveState, setSaveState] = useState<SaveState>('idle')
+  const lastSaved = useRef(JSON.stringify(initial))
+  const saving = useRef(false)
+  const autosave = useCallback(async (fields: OfferFields) => {
+    if (isChange || !fields.objective || saving.current) return
+    const snapshot = JSON.stringify(fields)
+    if (snapshot === lastSaved.current) return
+    saving.current = true
+    setSaveState('saving')
+    try {
+      const id = await saveDraft(draftId, fields)
+      setDraftId(id)
+      lastSaved.current = snapshot
+      setSaveState('saved')
+    } catch (err) {
+      logger.error('[CampaignSteps] autosave failed', err)
+      setSaveState('failed')
+    } finally {
+      saving.current = false
+    }
+  }, [isChange, saveDraft, draftId])
+  useEffect(() => {
+    if (isChange) return
+    const timer = window.setTimeout(() => { void autosave(f) }, AUTOSAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [f, autosave, isChange])
+
+  // ── Where members find it (need inference, founder decision 2) ───────────
+  const needText = `${(f.title ?? '').trim()}\n${(f.body ?? '').trim()}`
+  const findNeed = useCallback(async () => {
+    if (need.byBrand || need.text === needText || needText.trim().length < 3) return
+    setNeed((n) => ({ ...n, status: 'finding', text: needText }))
+    const res = await inferCampaignNeed(f.title ?? '', f.body ?? '').catch(() => ({ need: null }))
+    trackDbEvent('hockia_ai_campaign_need', undefined, undefined, { result: res.need ? 'need' : 'none' })
+    setNeed((n) => (n.byBrand ? n : { status: 'done', need: res.need, byBrand: false, text: needText }))
+  }, [need.byBrand, need.text, needText, f.title, f.body])
+  // Each arrival at step 3 asks again while the need is still Hockia's, so it follows the latest words (UX 2026-12-12).
+  useEffect(() => { if (step === 3) void findNeed() }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pickNeed = (n: Need) => { setNeed({ status: 'done', need: n, byBrand: true, text: needText }); setNeedOpen(false) }
+
+  // ── Steps and what is missing ─────────────────────────────────────────────
+  // Waiting or failed counts as missing: Publish lists it with the rest (UX 2026-12-12).
+  const needForCheck = need.need
+  const problems = useMemo(() => stepProblems(f, step, { liveAt: anchor, openToPartners, need: needForCheck }), [f, step, anchor, openToPartners, needForCheck])
+  const shownProblems: StepProblem[] = shown[step] ? problems : []
+  const errorFor = (field: StepField) => shownProblems.filter((p) => p.field === field).map((p) => p.message)
+  const next = () => {
+    if (problems.length) { setShown((s) => ({ ...s, [step]: true })); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
+    setStep((s) => (s < 3 ? ((s + 1) as CampaignStep) : s))
+    window.scrollTo({ top: 0 })
+  }
+  const back = () => (step === 1 || (offer && step === 3) ? onCancel() : setStep((s) => (s - 1) as CampaignStep))
+  const publish = () => {
+    // Every step, so an Edit from the summary that broke step 2 is caught too.
+    for (const s of [1, 2, 3] as CampaignStep[]) {
+      if (stepProblems(f, s, { liveAt: anchor, openToPartners, need: needForCheck }).length) {
+        setShown((x) => ({ ...x, [s]: true }))
+        setStep(s)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return
+      }
+    }
+    // A draft goes live now: its window starts today (the server's rule).
+    const days = runsFor(f, anchor) ?? 14
+    const fields = isChange ? f : { ...f, starts_at: null, ends_at: endForRun(new Date(), days) }
+    onPublish(draftId, fields, need.need)
+  }
+
+  // ── Fields ────────────────────────────────────────────────────────────────
+  const pickObjective = (o: OfferObjective) => setF((prev) => ({
+    ...prev,
+    objective: o,
+    roles: o === 'ambassador' ? ['player'] : prev.roles,
+    perk: o === 'offer' ? prev.perk : '',
+    promo_code: o === 'offer' ? prev.promo_code : '',
+    ends_at: prev.ends_at ?? endForRun(campaignStart({ starts_at: null }), 14),
+  }))
+  const runs = runsFor(f, anchor)
+  const setRuns = (d: RunsFor) => set('ends_at', endForRun(campaignStart({ starts_at: isChange ? f.starts_at : null }, anchor), d))
+  const setPlaceMode = (m: PlaceMode) => {
+    setPlace(m)
+    if (m === 'everywhere') setF((p) => ({ ...p, everywhere: true, country_ids: [], regions: [] }))
+    else if (m === 'my_country' && brandCountryId != null) setF((p) => ({ ...p, everywhere: false, country_ids: [brandCountryId], regions: [] }))
+    else setF((p) => ({ ...p, everywhere: false, country_ids: p.country_ids.filter((id) => id !== brandCountryId || (p.regions ?? []).length > 0) }))
+  }
+  const previous = useMemo(() => lastAudience(offers, offer?.id), [offers, offer?.id])
+  const samePrevious = previous && [...previous.roles].sort().join() === [...f.roles].sort().join()
+    && previous.everywhere === (f.everywhere ?? false)
+    && [...previous.country_ids].sort().join() === [...f.country_ids].sort().join()
+    && [...(previous.regions ?? [])].sort().join() === [...(f.regions ?? [])].sort().join()
+  const applyPrevious = () => {
+    if (!previous) return
+    const roles = f.objective === 'ambassador' ? ['player' as OfferRole] : previous.roles
+    setF((p) => ({ ...p, ...previous, roles }))
+    setPlace(placeMode(previous, brandCountryId))
+  }
+  // A new campaign starts with the audience of the last one (spec rule).
+  const seeded = useRef(false)
+  useEffect(() => {
+    if (seeded.current || offer || !previous || step !== 3) return
+    seeded.current = true
+    if (audienceEmpty(f)) applyPrevious()
+    // applyPrevious only reads state that this effect is gated on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, offer, previous])
+
+  // ── Hockia AI: "Fill this in from my words" (empty fields only) ───────────
+  const fill = useCallback(async (text: string): Promise<AiFillResult> => {
+    try {
+      const res = await draftCampaign(text)
+      if (!res.draft) return res.reason === 'limit' ? 'limit' : 'failed'
+      const out = fillEmptyCampaign(f, res.draft, brandCountryId)
+      trackDbEvent('hockia_ai_form_fill', undefined, undefined, { screen: 'newCampaign', filled: out.filled, kept: out.kept })
+      if (!out.filled && !(res.draft.need && !need.need)) return 'nothing'
+      setF(out.fields)
+      setPlace(placeMode(out.fields, brandCountryId))
+      if (res.draft.need && !need.need) setNeed({ status: 'done', need: res.draft.need, byBrand: false, text: '' })
+      addToast(formFillToast(out.filled, out.kept), 'success')
+      return 'filled'
+    } catch (err) {
+      logger.error('[CampaignSteps] fill failed', err)
+      return 'failed'
+    }
+  }, [f, brandCountryId, need.need, addToast])
+  useAiScreen(isChange ? null : 'newCampaign', null, fill)
+
+  const claim = unprovableClaim(`${f.title ?? ''} ${f.body ?? ''}`)
+  const objKey = f.objective ?? 'offer'
+  const hint = (id: string, text: string, errors: string[] = []) => (
+    errors.length
+      ? <p className="mt-1.5 text-caption text-status-danger">{errors.join(' ')}</p>
+      : focus === id ? <p className="mt-1.5 text-caption text-ink-3">{text}</p> : null
+  )
+  const focusProps = (id: string) => ({ onFocus: () => setFocus(id), onBlur: () => setFocus((x) => (x === id ? null : x)) })
+  const headTitle = isChange ? t('offerEditor.titleEdit') : t('offerEditor.titleNew')
+  const stepTitle = { 1: t('campaignSteps.step1Title'), 2: t('campaignSteps.step2Title'), 3: t('campaignSteps.step3Title') }[step]
+  const countryNames = names(f.country_ids)
+
+  return (
+    <div className="flex min-h-screen flex-col bg-white pt-[env(safe-area-inset-top)]" data-testid="campaign-steps" data-step={step}>
+      <header className="sticky top-[env(safe-area-inset-top)] z-10 shrink-0 bg-white/95 backdrop-blur">
+        <div className="relative flex h-11 items-center justify-between px-4">
+          <button type="button" onClick={back} className="flex h-11 items-center gap-0.5 text-body text-brand-primary" data-testid="campaign-steps-back">
+            {step > 1 && !(offer && step === 3) ? <BackGlyph className="-ml-1.5 h-6 w-6" strokeWidth={2} /> : null}
+            {step > 1 && !(offer && step === 3) ? t('campaignSteps.back') : t('offerEditor.cancel')}
+          </button>
+          <span className="pointer-events-none absolute inset-x-[5.5rem] truncate whitespace-nowrap text-center text-body font-semibold text-ink-1">{headTitle}</span>
+          {isChange ? <span aria-hidden="true" className="w-8" /> : (
+            <HockiaAiButton onClick={() => showAi('header')} hasSuggestion={false} className="-mr-1.5" testId="campaign-hockia-ai" />
+          )}
+        </div>
+        <div className="flex gap-1.5 px-5 pb-1 pt-1" aria-hidden="true">
+          {[1, 2, 3].map((n) => <span key={n} className={cn('h-[3px] flex-1 rounded-full', n <= step ? 'bg-brand-primary' : 'bg-line')} />)}
+        </div>
+        <div className="flex h-5 items-center justify-end px-5">
+          {saveState === 'failed' ? (
+            <button type="button" onClick={() => { lastSaved.current = ''; void autosave(f) }} className="relative text-caption text-status-danger before:absolute before:-inset-x-2 before:-inset-y-3 before:content-['']" data-testid="campaign-save-state" data-state="failed">
+              {t('campaignSteps.saveFailed')}
+            </button>
+          ) : (
+            <span role="status" aria-live="polite" className="text-caption text-ink-2" data-testid="campaign-save-state" data-state={saveState}>
+              {saveState === 'saving' ? t('offerEditor.saving') : saveState === 'saved' ? t('campaignSteps.saved') : null}
+            </span>
+          )}
+        </div>
+      </header>
+
+      <main className="flex-1 space-y-6 px-5 pb-44 pt-2">
+        <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.02em] text-ink-1">{stepTitle}</h1>
+
+        {shownProblems.length ? (
+          <div role="alert" className="rounded-[14px] bg-status-danger-soft px-4 py-3" data-testid="campaign-missing">
+            <p className="text-row font-semibold text-status-danger">{t('campaignSteps.missingTitle', { count: shownProblems.length })}</p>
+            <ul className="mt-1 list-disc pl-5 text-row text-ink-1">
+              {shownProblems.map((p) => <li key={p.message}>{p.message}</li>)}
+            </ul>
+          </div>
+        ) : null}
+
+        {step === 1 ? (
+          <div className="space-y-3">
+            <div role="radiogroup" aria-label={t('offerEditor.objectiveLabel')} className="space-y-3">
+              {OFFER_OBJECTIVES.map((o) => {
+                const on = f.objective === o.value
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => pickObjective(o.value)}
+                    className={cn('flex w-full items-center gap-3 rounded-[18px] px-4 py-3.5 text-left ring-1 ring-inset', on ? 'bg-brand-soft ring-brand-primary' : 'bg-white ring-line')}
+                    data-testid={`campaign-goal-${o.value}`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className={cn('block text-body font-semibold', on ? 'text-brand-primary' : 'text-ink-1')}>{o.label}</span>
+                      <span className="mt-0.5 block text-row text-ink-2">{o.hint}</span>
+                    </span>
+                    {on ? <Check className="h-5 w-5 shrink-0 text-brand-primary" aria-hidden="true" /> : null}
+                  </button>
+                )
+              })}
+            </div>
+            {isChange ? null : (
+              <button type="button" onClick={() => showAi('header')} className="flex h-12 w-full items-center justify-between rounded-[14px] px-1 text-body font-semibold text-brand-primary" data-testid="campaign-tell-ai">
+                {t('campaignSteps.tellAi')}
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        ) : null}
+
+        {step === 2 ? (
+          <div className="space-y-6">
+            <div>
+              <PhotoField url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
+            </div>
+            <div>
+              <label htmlFor="campaign-title" className={fieldLabel}>{t('offerEditor.titleLabel')}</label>
+              <input id="campaign-title" value={f.title ?? ''} maxLength={OFFER_TITLE_MAX + 20} placeholder={t(`offerEditor.titlePlaceholders.${objKey}`)} onChange={(e) => set('title', e.target.value)} className={cn(fieldInput, errorFor('card').length && !(f.title ?? '').trim() ? 'ring-status-danger' : '')} {...focusProps('title')} data-testid="campaign-title" />
+            </div>
+            <div>
+              <label htmlFor="campaign-body" className={fieldLabel}>{f.objective === 'ask' ? t('offerEditor.bodyLabelAsk') : t('offerEditor.bodyLabel')}</label>
+              <textarea id="campaign-body" rows={3} value={f.body ?? ''} placeholder={t(`offerEditor.bodyPlaceholders.${objKey}`)} onChange={(e) => set('body', e.target.value)} className={cn(fieldInput, 'h-auto py-3')} {...focusProps('body')} data-testid="campaign-body" />
+              {claim ? <p className="mt-1.5 text-caption text-status-warning" data-testid="campaign-claim">{t('offerEditor.claimWarning', { claim })}</p> : hint('body', f.objective === 'ask' ? t('offerEditor.bodyHintAsk') : t('offerEditor.bodyHint'), errorFor('card'))}
+              <p className="mt-1 text-right text-caption text-ink-3">{(f.body ?? '').trim().length}/{OFFER_BODY_MAX}</p>
+            </div>
+            {f.objective === 'offer' ? (
+              <div className="space-y-4">
+                <div>
+                  <div className={fieldLabelRow}><label htmlFor="campaign-perk">{t('offerEditor.perkLabel')}</label><span className={fieldOptionalTag}>{t('offerEditor.optional')}</span></div>
+                  <input id="campaign-perk" value={f.perk ?? ''} maxLength={OFFER_PERK_MAX + 10} placeholder={t('offerEditor.perkPlaceholder')} onChange={(e) => set('perk', e.target.value)} className={fieldInput} {...focusProps('perk')} />
+                  {hint('perk', t('offerEditor.perkHint'), errorFor('perk'))}
+                </div>
+                <div>
+                  <div className={fieldLabelRow}><label htmlFor="campaign-code">{t('offerEditor.codeLabel')}</label><span className={fieldOptionalTag}>{t('offerEditor.optional')}</span></div>
+                  <input id="campaign-code" value={f.promo_code ?? ''} autoCapitalize="characters" onChange={(e) => set('promo_code', e.target.value)} className={fieldInput} {...focusProps('code')} />
+                  {hint('code', t('offerEditor.codeHint'), errorFor('code'))}
+                </div>
+              </div>
+            ) : null}
+            <div>
+              <div className={fieldLabelRow}>
+                <label htmlFor="campaign-link">{linkOptional(f.objective) ? t('campaignSteps.linkLabelOptional') : t('campaignSteps.linkLabel')}</label>
+                {linkOptional(f.objective) ? <span className={fieldOptionalTag}>{t('offerEditor.optional')}</span> : null}
+              </div>
+              <input id="campaign-link" type="url" inputMode="url" autoCapitalize="none" value={f.link_url ?? ''} placeholder={t('offerEditor.linkPlaceholder')} onChange={(e) => set('link_url', e.target.value)} className={fieldInput} {...focusProps('link')} data-testid="campaign-link" />
+              {hint('link', linkOptional(f.objective) ? t('offerEditor.linkHintOptional') : t('offerEditor.linkHint'), errorFor('link'))}
+            </div>
+          </div>
+        ) : null}
+
+        {step === 3 ? (
+          <div className="space-y-7">
+            <section className="rounded-[20px] bg-surface-subtle p-3" data-testid="campaign-summary">
+              <div className="flex items-start gap-3">
+                <OfferThumb url={f.image_url} className="h-16 w-16 shrink-0 rounded-[14px]" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-body font-semibold text-ink-1">{f.title}</p>
+                  <p className="line-clamp-2 text-row text-ink-2">{f.body}</p>
+                  <p className="mt-1 text-caption text-ink-3">{cardSummary(f)}</p>
+                </div>
+                <button type="button" onClick={() => setStep(2)} className="flex h-11 shrink-0 items-center px-2 text-row font-semibold text-brand-primary" data-testid="campaign-summary-edit">{t('campaignSteps.edit')}</button>
+              </div>
+            </section>
+            <div className="-mt-4 flex min-h-11 items-center justify-between gap-3 px-1" data-testid="campaign-need" data-state={need.status}>
+              <p className={cn('text-row', errorFor('need').length ? 'text-status-danger' : 'text-ink-2')}>
+                {need.need ? t('campaignSteps.needLine', { need: needLabel(need.need) }) : t('campaignSteps.needChoose')}
+              </p>
+              <button type="button" onClick={() => setNeedOpen(true)} className="flex h-11 shrink-0 items-center px-1 text-row font-semibold text-brand-primary" data-testid="campaign-need-change">
+                {need.need ? t('campaignSteps.change') : t('campaignSteps.choose')}
+              </button>
+            </div>
+
+            <fieldset>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <legend className="text-body font-semibold text-ink-1">{t('offerEditor.whoFor')}</legend>
+                {previous && !samePrevious && f.objective !== 'ambassador' ? (
+                  <button type="button" onClick={applyPrevious} className="flex h-11 items-center text-row font-semibold text-brand-primary" data-testid="campaign-same-as-last">{t('campaignSteps.sameAsLast')}</button>
+                ) : null}
+              </div>
+              {f.objective === 'ambassador' ? (
+                <p className={cn('text-row', errorFor('partners').length ? 'text-status-danger' : 'text-ink-2')} data-testid="offer-ambassador-note">
+                  {openToPartners ? t('offerEditor.ambassadorPlayersOnly') : t('offerEditor.ambassadorNeedsOpen')}
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {OFFER_ROLES.map((r) => {
+                    const on = f.roles.includes(r.value)
+                    return (
+                      <button key={r.value} type="button" aria-pressed={on} onClick={() => set('roles', on ? f.roles.filter((x) => x !== r.value) : [...f.roles, r.value])} className={cn('h-11 rounded-full px-4 text-row font-semibold', chipTone(on))} data-testid={`campaign-role-${r.value}`}>
+                        {r.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              {errorFor('who').length ? <p className="mt-1.5 text-caption text-status-danger">{errorFor('who').join(' ')}</p> : null}
+            </fieldset>
+
+            <div>
+              <p className="mb-2 text-body font-semibold text-ink-1">{t('offerEditor.placeLabel')}</p>
+              <Choice
+                label={t('offerEditor.placeLabel')}
+                value={place}
+                options={[
+                  { value: 'everywhere', label: t('offerEditor.everywhere') },
+                  ...(brandCountryId != null ? [{ value: 'my_country' as PlaceMode, label: t('campaignSteps.myCountry') }] : []),
+                  { value: 'choose', label: t('campaignSteps.choosePlace') },
+                ]}
+                onChange={setPlaceMode}
+                testId="campaign-place"
+              />
+              {place === 'choose' ? (
+                <div className="mt-3 space-y-3">
+                  <PlaceField
+                    everywhere={false}
+                    regions={f.regions ?? []}
+                    countryIds={f.country_ids}
+                    names={countryNames}
+                    onEverywhere={() => setPlaceMode('everywhere')}
+                    onRegions={(regions) => set('regions', regions)}
+                    onCountries={(ids) => set('country_ids', ids)}
+                    hideEverywhere
+                    hint={t('campaignSteps.placeHint')}
+                  />
+                  <div>
+                    <div className={fieldLabelRow}><label htmlFor="campaign-area">{t('campaignSteps.areaLabel')}</label><span className={fieldOptionalTag}>{t('offerEditor.optional')}</span></div>
+                    <input id="campaign-area" value={f.area ?? ''} placeholder={t('offerEditor.areaPlaceholder')} onChange={(e) => set('area', e.target.value)} className={fieldInput} />
+                  </div>
+                </div>
+              ) : place ? (
+                <p className="mt-1.5 text-caption text-ink-3">{t('campaignSteps.placeHint')}</p>
+              ) : null}
+              {errorFor('where').length ? <p className="mt-1.5 text-caption text-status-danger">{errorFor('where').join(' ')}</p> : null}
+            </div>
+
+            <div>
+              <p className="mb-2 text-body font-semibold text-ink-1">{t('campaignSteps.runsFor')}</p>
+              <Choice
+                label={t('campaignSteps.runsFor')}
+                value={runs === 7 ? '7' : runs === 14 ? '14' : null}
+                options={[{ value: '7', label: t('campaignSteps.oneWeek') }, { value: '14', label: t('campaignSteps.twoWeeks') }]}
+                onChange={(v) => setRuns(v === '7' ? 7 : 14)}
+                testId="campaign-runs"
+              />
+              <p className={cn('mt-1.5 text-caption', errorFor('runs').length ? 'text-status-danger' : 'text-ink-3')}>
+                {errorFor('runs').length ? errorFor('runs').join(' ') : isChange ? t('campaignSteps.runsHintLive') : t('campaignSteps.runsHint')}
+              </p>
+            </div>
+
+            <ReachLine fields={f} className="mt-0" />
+          </div>
+        ) : null}
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 px-5 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
+        {step < 3 ? (
+          <Button className="h-[52px] w-full rounded-full" onClick={next} data-testid="campaign-continue">{t('campaignSteps.continue')}</Button>
+        ) : (
+          <>
+            <Button className="h-[52px] w-full rounded-full" onClick={publish} loading={publishing} disabled={publishing} data-testid="offer-send">
+              {isChange ? t('offerEditor.publishChanges') : t('offerEditor.publish')}
+            </Button>
+            <p className="mt-2 text-center text-caption text-ink-3">{isChange ? t('offerEditor.noteChangesPhone') : t('campaignSteps.noteNew')}</p>
+          </>
+        )}
+      </div>
+
+      <BottomSheet open={needOpen} onClose={() => setNeedOpen(false)} ariaLabel={t('campaignSteps.needSheetTitle')}>
+        <div className="px-5 pb-2 pt-1">
+          <h2 className="text-title text-ink-1">{t('campaignSteps.needSheetTitle')}</h2>
+          <p className="mt-1 text-row text-ink-2">{t('campaignSteps.needSheetHint')}</p>
+        </div>
+        <ul className="px-2 pb-[max(env(safe-area-inset-bottom),12px)]" role="radiogroup" aria-label={t('campaignSteps.needSheetTitle')}>
+          {NEEDS.map((n) => {
+            const on = need.need === n.key
+            return (
+              <li key={n.key}>
+                <button type="button" role="radio" aria-checked={on} onClick={() => pickNeed(n.key)} className={cn('flex min-h-14 w-full items-center gap-3 rounded-[12px] px-3 py-2 text-left', on ? 'bg-brand-soft' : 'active:bg-surface-muted')} data-testid={`campaign-need-${n.key}`}>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn('block text-body font-semibold', on ? 'text-brand-primary' : 'text-ink-1')}>{n.label}</span>
+                    <span className="block text-row text-ink-2">{n.subtitle}</span>
+                  </span>
+                  {on ? <Check className="h-5 w-5 text-brand-primary" aria-hidden="true" /> : null}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </BottomSheet>
+    </div>
+  )
+}
+
+/** Segments with 44 pt targets (export 27). */
+function Choice<T extends string>({ label, value, options, onChange, testId }: { label: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void; testId: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-[14px] bg-surface-subtle p-1" data-testid={testId}>
+      {options.map((o) => {
+        const on = o.value === value
+        return (
+          <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)} className={cn('flex h-11 min-w-0 flex-1 items-center justify-center rounded-[10px] px-2 text-row', on ? 'bg-white font-semibold text-ink-1 shadow-[0_1px_3px_rgba(0,0,0,0.10)]' : 'text-ink-2')} data-testid={`${testId}-${o.value}`}>
+            <span className="truncate">{o.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}

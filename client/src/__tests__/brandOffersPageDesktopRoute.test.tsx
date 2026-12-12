@@ -27,6 +27,10 @@ vi.mock('@/hooks/useBrandOffers', () => ({
 vi.mock('@/components/brands/offers/OfferEditor', () => ({
   OfferEditor: ({ offer, layout }: { offer: { id: string } | null; layout: string }) => <div data-testid="editor-stub" data-offer={offer?.id ?? 'new'} data-layout={layout} />,
 }))
+// Phones get the three-step editor (slice 3).
+vi.mock('@/components/brands/offers/CampaignSteps', () => ({
+  CampaignSteps: ({ offer }: { offer: { id: string } | null }) => <div data-testid="editor-stub" data-offer={offer?.id ?? 'new'} data-layout="phone" />,
+}))
 
 import BrandOffersPage from '@/pages/BrandOffersPage'
 
