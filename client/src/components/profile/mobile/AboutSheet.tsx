@@ -5,6 +5,7 @@ import { buttonClassName } from '@/components/ui/buttonClasses'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
+import { useToastStore } from '@/lib/toast'
 import { invalidateProfile } from '@/lib/profile'
 import { hapticSuccess } from '@/lib/haptics'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
@@ -25,10 +26,10 @@ interface AboutSheetProps {
  */
 export function AboutSheet({ open, onClose, onSaved }: AboutSheetProps) {
   const t = useProfileEditT()
-  const { user, profile, refreshProfile } = useAuthStore()
+  const { user, profile, refreshProfile, setProfile } = useAuthStore()
+  const addToast = useToastStore((st) => st.addToast)
   const saved = profile?.bio ?? ''
   const [text, setText] = useState(saved)
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const boxRef = useRef<HTMLTextAreaElement>(null)
 
@@ -51,44 +52,51 @@ export function AboutSheet({ open, onClose, onSaved }: AboutSheetProps) {
   const changed = text.trim() !== saved.trim()
 
   const close = () => {
-    if (saving) return
     if (changed) aboutDrafts.set(user.id, text)
     else aboutDrafts.clear(user.id)
     onClose()
   }
 
+  // Optimistic (UX lead, 2026-12-13): the new bio is on the profile before
+  // the sheet starts closing, so the member never sees old, then blank, then
+  // new. The field blurs first so the keyboard goes down with the sheet. If
+  // the write fails, the old bio comes back, the text stays as a draft and a
+  // toast says so.
   const save = async () => {
     const bio = text.trim()
     if (bio.length > BIO_MAX) { setError(t('mobileEdit.errors.bioTooLong', { max: BIO_MAX })); return }
-    setSaving(true)
-    setError(null)
+    boxRef.current?.blur()
+    const before = profile
+    aboutDrafts.clear(user.id)
+    // Keep About where the member left it (simulator, 2026-12-13): About ends
+    // the profile, and a bio can be shorter than the empty "Write a short bio"
+    // card, so the page got shorter and WebKit clamped the scroll 44 pt.
+    // Hold its height (it may still grow), and follow any re-layout above it
+    // (the next-step card changes once a bio exists).
+    const about = document.getElementById('about')
+    if (about instanceof HTMLElement) {
+      // flow-root keeps the empty card's bottom margin inside the section,
+      // so the held height counts it (it leaked 8 pt otherwise).
+      about.style.display = 'flow-root'
+      about.style.minHeight = `${about.offsetHeight}px`
+    }
+    holdInView(about)
+    if (before) setProfile({ ...before, bio: bio || null })
+    onClose()
+    onSaved?.()
     try {
       const { error: updateError } = await supabase.from('profiles').update({ bio: bio || null } as never).eq('id', user.id)
       if (updateError) throw updateError
-      aboutDrafts.clear(user.id)
-      // Keep About where the member left it (simulator, 2026-12-13): About ends
-      // the profile, and the bio is shorter than the empty "Write a short bio"
-      // card, so the page got shorter and WebKit clamped the scroll 44 pt.
-      // Hold its height (it may still grow), and follow any re-layout above it
-      // (the next-step card changes once a bio exists).
-      const about = document.getElementById('about')
-      if (about instanceof HTMLElement) {
-        // flow-root keeps the empty card's bottom margin inside the section,
-        // so the held height counts it (it leaked 8 pt otherwise).
-        about.style.display = 'flow-root'
-        about.style.minHeight = `${about.offsetHeight}px`
-      }
-      holdInView(about)
-      invalidateProfile({ userId: user.id, reason: 'edit-profile-field' })
       void hapticSuccess()
-      onClose()
-      onSaved?.()
+      invalidateProfile({ userId: user.id, reason: 'edit-profile-field' })
       await refreshProfile()
     } catch (err) {
       logger.error('[AboutSheet] save failed', err)
-      setError(t('mobileEdit.errors.saveFailed'))
-    } finally {
-      setSaving(false)
+      // Roll back only if nothing newer replaced the optimistic bio.
+      const now = useAuthStore.getState().profile
+      if (before && now && (now.bio ?? '') === bio) setProfile({ ...now, bio: before.bio })
+      if (bio !== (before?.bio ?? '').trim()) aboutDrafts.set(user.id, text)
+      addToast(t('mobileEdit.errors.saveFailed'), 'error')
     }
   }
 
@@ -116,11 +124,11 @@ export function AboutSheet({ open, onClose, onSaved }: AboutSheetProps) {
           <button
             type="button"
             onClick={() => void save()}
-            disabled={saving || !changed}
+            disabled={!changed}
             data-testid="about-sheet-save"
             className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full', block: true })}
           >
-            {saving ? t('mobileEdit.screen.saving') : t('mobileEdit.screen.save')}
+            {t('mobileEdit.screen.save')}
           </button>
         </div>
       </div>

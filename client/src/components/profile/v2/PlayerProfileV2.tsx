@@ -361,9 +361,13 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
 
   // ── About ───────────────────────────────────────────────────────────────
   const bio = profile.bio?.trim() || null
-  // A bio saved from the About sheet fades in where the empty card was (200 ms).
+  // A first bio fades in where the empty card was (200 ms); a replaced bio
+  // just swaps its text (UX lead, 2026-12-13).
   const firstBio = useRef(bio)
-  const bioIsNew = bio !== firstBio.current
+  // The first bio written in this visit; later edits of it just swap.
+  const [fadeBio] = useState<{ text: string | null }>({ text: null })
+  if (!firstBio.current && bio && fadeBio.text === null) fadeBio.text = bio
+  const bioIsNew = bio !== null && bio === fadeBio.text
   const [bioOpen, setBioOpen] = useState(false)
   const relocation = profile.relocation_willingness ? RELOCATION_LABEL[profile.relocation_willingness] ?? null : null
 

@@ -14,15 +14,23 @@ const haptic = vi.fn()
 vi.mock('@/lib/haptics', () => ({ hapticSuccess: () => haptic() }))
 const refreshProfile = vi.fn(async () => {})
 let bio: string | null = 'Old bio'
-vi.mock('@/lib/auth', () => ({
-  useAuthStore: () => ({ user: { id: 'u1' }, profile: { id: 'u1', bio }, refreshProfile }),
-}))
+let storeProfile: { id: string; bio: string | null } = { id: 'u1', bio }
+const setProfile = vi.fn((p: { id: string; bio: string | null }) => { storeProfile = p })
+vi.mock('@/lib/auth', () => {
+  const useAuthStore = () => ({ user: { id: 'u1' }, profile: { id: 'u1', bio }, refreshProfile, setProfile })
+  useAuthStore.getState = () => ({ profile: storeProfile })
+  return { useAuthStore }
+})
+const addToast = vi.fn()
+vi.mock('@/lib/toast', () => ({ useToastStore: (sel: (s: { addToast: typeof addToast }) => unknown) => sel({ addToast }) }))
 
 beforeEach(() => {
   aboutDrafts.reset()
   update.mockClear(); eq.mockReset(); haptic.mockClear()
   eq.mockResolvedValue({ error: null })
   bio = 'Old bio'
+  storeProfile = { id: 'u1', bio }
+  setProfile.mockClear(); addToast.mockClear()
 })
 
 const box = () => screen.getByTestId('about-sheet-text') as HTMLTextAreaElement
@@ -61,13 +69,29 @@ describe('AboutSheet (About in place, design spec 2026-12-13)', () => {
     expect(aboutDrafts.get('u1')).toBeUndefined()
   })
 
-  it('stays open with an error when the save fails', async () => {
+  it('puts the new bio on the profile before the sheet closes', () => {
+    let pending: (v: { error: null }) => void = () => {}
+    eq.mockReturnValue(new Promise((r) => { pending = r }))
+    const onClose = vi.fn()
+    render(<AboutSheet open onClose={onClose} />)
+    fireEvent.change(box(), { target: { value: 'New bio' } })
+    fireEvent.click(save())
+    // Synchronously, before the write answers.
+    expect(setProfile).toHaveBeenCalledWith({ id: 'u1', bio: 'New bio' })
+    expect(setProfile.mock.invocationCallOrder[0]).toBeLessThan(onClose.mock.invocationCallOrder[0])
+    pending({ error: null })
+  })
+
+  it('rolls back, keeps the text as a draft and shows a toast when the save fails', async () => {
     eq.mockResolvedValue({ error: { message: 'nope' } })
     const onClose = vi.fn()
     render(<AboutSheet open onClose={onClose} />)
     fireEvent.change(box(), { target: { value: 'New bio' } })
     fireEvent.click(save())
-    await screen.findByRole('alert')
-    expect(onClose).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalled()
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith(expect.any(String), 'error'))
+    expect(storeProfile.bio).toBe('Old bio')
+    expect(aboutDrafts.get('u1')).toBe('New bio')
+    expect(haptic).not.toHaveBeenCalled()
   })
 })

@@ -142,9 +142,13 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   const available = Boolean((profile as { available_for_appointments?: boolean | null }).available_for_appointments)
   const languages = (profile.languages ?? []).filter(Boolean)
   const bio = profile.bio?.trim() || null
-  // A bio saved from the About sheet fades in where the empty card was (200 ms).
+  // A first bio fades in where the empty card was (200 ms); a replaced bio
+  // just swaps its text (UX lead, 2026-12-13).
   const firstBio = useRef(bio)
-  const bioIsNew = bio !== firstBio.current
+  // The first bio written in this visit; later edits of it just swap.
+  const [fadeBio] = useState<{ text: string | null }>({ text: null })
+  if (!firstBio.current && bio && fadeBio.text === null) fadeBio.text = bio
+  const bioIsNew = bio !== null && bio === fadeBio.text
   const apptCount = profile.umpire_appointment_count ?? appts.appointments.length
   const referenceCount = profile.accepted_reference_count ?? acceptedReferences.length
   const friendCount = profile.accepted_friend_count ?? 0
