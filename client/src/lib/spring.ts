@@ -31,6 +31,8 @@ export const SPRING = {
   release: { response: 0.45, damping: 0.62 },
   sheetOpen: { response: 0.48, damping: 0.86 },
   sheetClose: { response: 0.42, damping: 1.0 },
+  /** Sheet inset riding the iOS keyboard (design spec 2026-12-13). */
+  keyboard: { response: 0.38, damping: 1.0 },
   send: { response: 0.42, damping: 0.7 },
   default: { response: 0.42, damping: 0.82 },
 } as const
