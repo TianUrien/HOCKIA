@@ -62,10 +62,11 @@ describe('Club speed CS2 · Start with Hockia AI', () => {
   describe('Where: a city in the club\'s words wins over the profile city', () => {
     const profile = { baseLocation: 'Manchester', countryName: 'England' }
     const fresh = emptyDraft(profile)
+    const countryNames = ['England', 'France', 'Scotland']
     const midfielder: AiRoleDraft = { ...ai, position: 'midfielder', team: 'Women', title: 'Midfielder for our women\'s first team', description: 'We need a midfielder for our women\'s first team in London.' }
 
     it('"in London" gives London, England, without the profile label', () => {
-      const d = applyAiDraft(fresh, { ...midfielder, city: 'London', country: 'England' })
+      const d = applyAiDraft(fresh, { ...midfielder, city: 'London', country: 'England' }, countryNames)
       expect(d.city).toBe('London')
       expect(d.country).toBe('England')
       const fromClub = locationIsFromClub(profile, d)
@@ -75,7 +76,7 @@ describe('Club speed CS2 · Start with Hockia AI', () => {
 
     it('with no city in the text, keeps the profile city and says so', () => {
       for (const noCity of [{}, { city: null, country: null }, { city: '  ', country: 'France' }]) {
-        const d = applyAiDraft(fresh, { ...midfielder, description: 'We need a midfielder for our women\'s first team.', ...noCity })
+        const d = applyAiDraft(fresh, { ...midfielder, description: 'We need a midfielder for our women\'s first team.', ...noCity }, countryNames)
         expect(d.city).toBe('Manchester')
         expect(d.country).toBe('England')
         const fromClub = locationIsFromClub(profile, d)
@@ -84,9 +85,23 @@ describe('Club speed CS2 · Start with Hockia AI', () => {
       }
     })
 
+    it('a country that is not a countries row ("UK") keeps the profile location and its label', () => {
+      for (const country of ['UK', 'United Kingdom', null]) {
+        const d = applyAiDraft(fresh, { ...midfielder, city: 'London', country }, countryNames)
+        expect([d.city, d.country]).toEqual(['Manchester', 'England'])
+        const fromClub = locationIsFromClub(profile, d)
+        expect(fromClub).toBe(true)
+        expect(checkSummary(d, { fromClub })[3].lines).toEqual(['Manchester, England, from your club profile'])
+      }
+      // Before the countries list loads nothing matches, so the profile location stays too.
+      expect(applyAiDraft(fresh, { ...midfielder, city: 'London', country: 'England' }).city).toBe('Manchester')
+      // Case is forgiven; the row's own spelling is kept.
+      expect(applyAiDraft(fresh, { ...midfielder, city: 'Edinburgh', country: 'scotland' }, countryNames).country).toBe('Scotland')
+    })
+
     it('a revise that names no city keeps the city the club already has', () => {
-      const london = applyAiDraft(fresh, { ...midfielder, city: 'London', country: 'England' })
-      const revised = applyAiDraft(london, { ...midfielder, pay: 'paid', city: null, country: null })
+      const london = applyAiDraft(fresh, { ...midfielder, city: 'London', country: 'England' }, countryNames)
+      const revised = applyAiDraft(london, { ...midfielder, pay: 'paid', city: null, country: null }, countryNames)
       expect([revised.city, revised.country]).toEqual(['London', 'England'])
     })
   })

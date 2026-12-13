@@ -41,17 +41,31 @@ export interface PostRoleStartState {
 export const AI_TEXT_MAX = 500
 
 /**
+ * The drafted city and country, kept only when the country is a row of the
+ * countries list (the form and the flag look it up by exact name). "UK" or
+ * "United Kingdom" match nothing, so they give null and the profile location
+ * stays (design review of PR 833). Case is forgiven; the row's own name is kept.
+ */
+export function draftedPlace(ai: Pick<AiRoleDraft, 'city' | 'country'>, countryNames: readonly string[]): { city: string; country: string } | null {
+  const city = ai.city?.trim()
+  const wanted = ai.country?.trim().toLowerCase()
+  if (!city || !wanted) return null
+  const country = countryNames.find((n) => n.toLowerCase() === wanted)
+  return country ? { city, country } : null
+}
+
+/**
  * Merge the drafted fields into a fresh draft (keeps its cover and defaults).
  * A city named in the club's words wins over the profile city already in the
- * draft; with none named the profile location stays, and only then does the
- * check say "from your club profile".
+ * draft when its country is in `countryNames`; otherwise the location stays,
+ * and only the profile's own location says "from your club profile".
  */
-export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft): PostRoleDraft {
+export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft, countryNames: readonly string[] = []): PostRoleDraft {
   const player = ai.type === 'player'
-  const city = ai.city?.trim()
+  const place = draftedPlace(ai, countryNames)
   return {
     ...base,
-    ...(city ? { city, country: ai.country?.trim() ?? '' } : {}),
+    ...(place ?? {}),
     type: ai.type,
     position: (ai.position as RolePosition | null) ?? null,
     gender: (ai.team as RoleGender | null) ?? null,
