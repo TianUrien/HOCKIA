@@ -204,15 +204,19 @@ export default function OpportunitiesPage() {
   // Opportunities v2 (phone and desktop): filters sheet + quick chips + role
   // cards, applied client-side on top of the open list. A card opens the
   // role page (/opportunities/:id) on every width (desktop ruling 16 Oct 2026).
-  const [roleFilters, setRoleFilters] = useState<RoleFilters>(EMPTY_ROLE_FILTERS)
+  // A player's own team is preselected once on phones; they can turn it off.
+  // Set in the first render when the profile is already known, so a list
+  // painted from the cache is already the filtered one (design review of
+  // PR 834: the first frame showed every team, then swapped to Women's).
+  const myTeam = ownTeam(profile)
+  const teamPreselected = useRef(Boolean(isPhone && myTeam))
+  const [roleFilters, setRoleFilters] = useState<RoleFilters>(() => (isPhone && myTeam ? { ...EMPTY_ROLE_FILTERS, gender: myTeam } : EMPTY_ROLE_FILTERS))
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [sortOpen, setSortOpen] = useState(false)
   // Phone: Applied is a tab in place (founder 2026-12-11), not a separate page.
   // ?tab=applied and the old ?applied=mine link both land on it.
   const [phoneTab, setPhoneTab] = useState<'open' | 'applied'>(() => (searchParams.get('tab') === 'applied' || searchParams.get('applied') === 'mine' ? 'applied' : 'open'))
-  // A player's own team is preselected once, when the profile is known; they can turn it off.
-  const myTeam = ownTeam(profile)
-  const teamPreselected = useRef(false)
+  // Profile known only after mount: preselect then.
   useEffect(() => {
     if (teamPreselected.current || !isPhone || !myTeam) return
     teamPreselected.current = true

@@ -165,6 +165,12 @@ export default function CommunityPage() {
     setTotalCount(null)
     setFilteredCount(null)
   }, [activeTab])
+  // The grid cross-fades when the segment or a refresh swaps it, never when
+  // the tab opens: on a tab switch the fade washed the cards out (design
+  // review of PR 834). Compared with the key the page opened on, so a
+  // re-render never adds the class to the grid already on screen.
+  const openedOn = useRef(`${activeTab}-${refreshKey}`)
+  const swapFade = `${activeTab}-${refreshKey}` !== openedOn.current ? 'animate-fade-in' : undefined
 
   // Unknown /community/<garbage> redirects to /community instead of
   // silently rendering the All grid under a stale URL. QA flagged
@@ -558,7 +564,7 @@ export default function CommunityPage() {
               )}
 
               {/* All Members grid */}
-              <div key={`${activeTab}-${refreshKey}`} className="animate-fade-in">
+              <div key={`${activeTab}-${refreshKey}`} className={swapFade}>
                 {memberRoleFilter === 'brand' ? (
                   <BrandOffersSection>
                     <PeopleListView
@@ -592,7 +598,7 @@ export default function CommunityPage() {
               <div className="mb-4">
                 <CommunitySegments activeTab={activeTab} />
               </div>
-              <div className="animate-fade-in">
+              <div className={swapFade}>
                 <QuestionsListView />
               </div>
             </>
