@@ -9,7 +9,7 @@ import { useSquircle } from '@/lib/squircle'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { SPRING, animateSpring, prefersReducedMotion, springValue, stopSpring } from '@/lib/spring'
 import type { SpringValue } from '@/lib/spring'
-import { SHEET_DRAG_SLOP, scrollerWithin, sheetDragCloses, startsSheetDrag } from '@/lib/sheetDrag'
+import { SHEET_DRAG_SLOP, SHEET_VELOCITY_WINDOW_MS, sheetDragVelocity, scrollerWithin, sheetDragCloses, startsSheetDrag } from '@/lib/sheetDrag'
 
 interface BottomSheetProps {
   open: boolean
@@ -94,6 +94,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     let dragging: boolean | null = null
     let dy = 0
     let last = { y: 0, t: 0 }
+    let samples: Array<{ y: number; t: number }> = []
     let velocity = 0
     let height = 0
     let settle: SpringValue | null = null
@@ -110,6 +111,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
       dy = 0
       velocity = 0
       last = { y: t.clientY, t: performance.now() }
+      samples = [last]
     }
     const onMove = (e: TouchEvent) => {
       const t = e.touches[0]
@@ -131,10 +133,13 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
         start.y = t.clientY - Math.max(0, my - SHEET_DRAG_SLOP)
       }
       e.preventDefault()
-      const now = performance.now()
-      const dt = now - last.t
-      if (dt > 0) velocity = ((t.clientY - last.y) / dt) * 1000
-      last = { y: t.clientY, t: now }
+      last = { y: t.clientY, t: performance.now() }
+      // Speed over the last ~100 ms, not the last frame: a thumb flick slows
+      // in its final frame, and that alone read as too slow to close
+      // (founder's iPhone, 2026-12-13: a 70 px flick stayed open 2 runs in 3).
+      samples.push(last)
+      while (samples.length > 2 && last.t - samples[1].t >= SHEET_VELOCITY_WINDOW_MS) samples.shift()
+      velocity = sheetDragVelocity(samples)
       dy = Math.max(0, t.clientY - start.y)
       if (!prefersReducedMotion()) paint(dy)
     }

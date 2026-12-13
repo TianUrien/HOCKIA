@@ -16,6 +16,20 @@ export const SHEET_CLOSE_FRACTION = 0.25
 export const SHEET_CLOSE_VELOCITY = 600
 
 /** True when a release at `dy` px down, moving at `velocity` px/s, should close the sheet. */
+/** Release speed is measured over the last ~100 ms of the drag (the horizon
+ *  Android's VelocityTracker uses), so a flick that slows in its final frame
+ *  still reads as a flick. */
+export const SHEET_VELOCITY_WINDOW_MS = 100
+
+/** px/s from the first to the last of the recent touch samples. */
+export function sheetDragVelocity(samples: ReadonlyArray<{ y: number; t: number }>): number {
+  if (samples.length < 2) return 0
+  const a = samples[0]
+  const b = samples[samples.length - 1]
+  const dt = b.t - a.t
+  return dt > 0 ? ((b.y - a.y) / dt) * 1000 : 0
+}
+
 export function sheetDragCloses(dy: number, height: number, velocity: number): boolean {
   if (dy <= 0) return false
   if (velocity > SHEET_CLOSE_VELOCITY) return true

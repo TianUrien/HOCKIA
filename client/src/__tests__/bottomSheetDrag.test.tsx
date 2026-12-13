@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
-import { sheetDragCloses, startsSheetDrag } from '@/lib/sheetDrag'
+import { SHEET_CLOSE_VELOCITY, SHEET_VELOCITY_WINDOW_MS, sheetDragCloses, sheetDragVelocity, startsSheetDrag } from '@/lib/sheetDrag'
 
 describe('sheetDragCloses (motion spec: close below 75 % or > 600 pt/s)', () => {
   it('closes past a quarter of the height', () => {
@@ -46,6 +46,23 @@ function drag(el: Element, from: number, to: number, x = 100) {
   fireEvent.touchMove(el, touch(to, x))
   fireEvent.touchEnd(el, { touches: [] })
 }
+
+describe('sheetDragVelocity', () => {
+  it('reads a flick that slows in its last frame as fast (founder iPhone 2026-12-13)', () => {
+    // The real touch samples of the 70 px flick that stayed open: last frame alone is ~290 px/s.
+    const moves = [[0, 4], [13, 15], [29, 27], [46, 39], [63, 50], [79, 61], [96, 66]]
+    const samples: Array<{ y: number; t: number }> = []
+    for (const [t, y] of moves) {
+      samples.push({ y, t })
+      while (samples.length > 2 && t - samples[1].t >= SHEET_VELOCITY_WINDOW_MS) samples.shift()
+    }
+    expect(sheetDragVelocity(samples)).toBeGreaterThan(SHEET_CLOSE_VELOCITY)
+  })
+
+  it('is 0 with fewer than two samples', () => {
+    expect(sheetDragVelocity([{ y: 10, t: 0 }])).toBe(0)
+  })
+})
 
 describe('BottomSheet drag to close (founder 2026-12-13: the country sheet would not swipe down)', () => {
   it('a downward swipe on the sheet closes it', () => {
