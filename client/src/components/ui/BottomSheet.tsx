@@ -121,6 +121,10 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
         dragging = startsSheetDrag(mx, my, start.scroller ? start.scroller.scrollTop : null)
         if (!dragging) { start = null; return }
         height = panel.getBoundingClientRect().height
+        // iOS sheets drop the keyboard as the drag begins, so the sheet never
+        // slides under it (design spec 2026-12-13, about-sheet).
+        const focused = document.activeElement
+        if (focused instanceof HTMLElement && panel.contains(focused)) focused.blur()
         if (openSpring.current) stopSpring(openSpring.current)
         if (settle) { stopSpring(settle); settle = null }
         // Fold the slop in so the sheet starts under the finger, not 8 px behind it.
@@ -142,14 +146,8 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
       // A finger that stopped before lifting has no speed left.
       if (performance.now() - last.t > 80) velocity = 0
       const close = sheetDragCloses(dy, height, velocity)
-      // The keyboard goes down with the sheet, not a second later over an
-      // empty page (founder's recording 2026-12-13, About sheet).
-      if (close) {
-        const focused = document.activeElement
-        if (focused instanceof HTMLElement && panel.contains(focused)) focused.blur()
-        // The page under a closing sheet takes taps at once.
-        if (panel.parentElement) panel.parentElement.style.pointerEvents = 'none'
-      }
+      // The page under a closing sheet takes taps at once.
+      if (close && panel.parentElement) panel.parentElement.style.pointerEvents = 'none'
       if (prefersReducedMotion()) { if (close) onCloseRef.current(); return }
       if (close) {
         // Close as soon as the sheet is out of sight: a critically damped

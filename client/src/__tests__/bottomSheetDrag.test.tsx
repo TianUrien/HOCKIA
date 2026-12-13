@@ -66,6 +66,18 @@ describe('BottomSheet drag to close (founder 2026-12-13: the country sheet would
     expect(document.activeElement).not.toBe(box)
   })
 
+  it('a drag that springs back still drops the keyboard (blurs at drag start)', () => {
+    reduce = false
+    const onClose = vi.fn()
+    render(<BottomSheet open onClose={onClose} ariaLabel="About"><textarea aria-label="bio" /></BottomSheet>)
+    const box = screen.getByLabelText('bio')
+    box.focus()
+    fireEvent.touchStart(box, touch(300))
+    fireEvent.touchMove(box, touch(312))
+    expect(document.activeElement).not.toBe(box)
+    fireEvent.touchEnd(box, { touches: [] })
+  })
+
   it('an upward swipe does nothing', () => {
     const onClose = vi.fn()
     render(<BottomSheet open onClose={onClose} ariaLabel="Sheet"><p>Row</p></BottomSheet>)
