@@ -282,7 +282,7 @@ export default function LocationAutocomplete({
             isField ? 'border-line' : 'border-gray-200',
           )}
         >
-          <ul className={cn('overflow-y-auto overscroll-contain py-1', suggestionsPlacement === 'inline' ? 'max-h-[min(50dvh,20rem)]' : 'max-h-60')} role="listbox">
+          <ul className={cn('overflow-y-auto overscroll-contain py-1', suggestionsPlacement === 'inline' ? 'max-h-[min(calc(var(--sheet-vh,1dvh)*50),20rem)]' : 'max-h-60')} role="listbox">
             {predictions.map((prediction, index) => (
               <li
                 key={prediction.placeId}

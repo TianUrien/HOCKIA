@@ -41,6 +41,10 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
   // iOS app: pinned to the full screen height and lifted with the keyboard as
   // it moves, so the web view shrinking under it never moves the sheet
   // (design spec 2026-12-13). Web: lifted by the visual-viewport inset.
+  // Content sized in viewport units must use --sheet-vh instead of dvh
+  // (`max-h-[calc(var(--sheet-vh,1dvh)*50)]`): dvh changes when the web view
+  // shrinks, 0.2 s after the keyboard, and the sheet would resize then;
+  // --sheet-vh is already the settled height while the keyboard rises.
   const sheetFrame: CSSProperties | undefined = kb.keyboard
     ? { height: kb.screen, bottom: 'auto', paddingBottom: kb.keyboard }
     : kb.inset ? { paddingBottom: kb.inset } : undefined
@@ -211,7 +215,9 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
         aria-label={ariaLabel}
         tabIndex={-1}
         // With the keyboard up: fit what's visible and drop the home-indicator padding.
-        style={kb.keyboard || kb.inset ? { maxHeight: `calc(${kb.visible}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8 } : undefined}
+        style={kb.keyboard
+          ? { maxHeight: `calc(${kb.settled}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8, ['--sheet-vh' as string]: `${kb.settled / 100}px` }
+          : kb.inset ? { maxHeight: `calc(${kb.visible}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8 } : undefined}
         className={cn(
           'relative flex max-h-[88dvh] w-full flex-col rounded-t-sheet bg-white pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] focus:outline-none sm:max-w-md sm:rounded-sheet sm:pb-2',
           className,

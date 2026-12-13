@@ -204,7 +204,7 @@ export function CommentsPreview({ profileId, profileRole, owner }: { profileId: 
           </button>
         )}
       </div>
-      <BottomSheet open={open} onClose={() => { setOpen(false); setNonce((n) => n + 1) }} ariaLabel={t('profileSections.commentsSheet')} className="min-h-[55dvh]">
+      <BottomSheet open={open} onClose={() => { setOpen(false); setNonce((n) => n + 1) }} ariaLabel={t('profileSections.commentsSheet')} className="min-h-[calc(var(--sheet-vh,1dvh)*55)]">
         <div className="px-4 pb-4">
           <Suspense fallback={<div className="h-40" />}>
             <CommentsTab profileId={profileId} profileRole={profileRole as never} />

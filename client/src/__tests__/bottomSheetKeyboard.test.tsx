@@ -59,10 +59,16 @@ describe('BottomSheet rides the iOS keyboard in the app (design spec 2026-12-13)
     // Pinned to the full screen height, lifted by the keyboard.
     expect(root().style.paddingBottom).toBe('336px')
     expect(root().style.height).toBe('800px')
+    // Sized for the settled keyboard from the first frame: content in
+    // --sheet-vh does not resize when the web view shrinks.
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.style.maxHeight).toBe('calc(452px - env(safe-area-inset-top))')
+    expect(dialog.style.getPropertyValue('--sheet-vh')).toBe('4.64px')
     // 0.2 s after the animation the plugin shrinks the web view by the keyboard height.
     act(() => { Object.defineProperty(window, 'innerHeight', { configurable: true, value: 464 }); window.dispatchEvent(new Event('resize')) })
     expect(root().style.paddingBottom).toBe('336px')
     expect(root().style.height).toBe('800px')
+    expect(dialog.style.getPropertyValue('--sheet-vh')).toBe('4.64px')
     act(() => kbEvent('keyboardWillHide'))
     act(() => { Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 }); window.dispatchEvent(new Event('resize')) })
     expect(root().style.paddingBottom).toBe('')

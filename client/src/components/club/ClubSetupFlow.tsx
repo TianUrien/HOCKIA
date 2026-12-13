@@ -250,7 +250,7 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
       {/* Tall sheet (onboarding QA 2026-10-04): the picker used to be a
           dropdown inside a ~144 px sheet, so its list opened below the screen
           edge. Now the search is pinned and the list scrolls in the sheet. */}
-      <BottomSheet open={sheet === 'country'} onClose={() => setSheet(null)} ariaLabel={t('clubSetup.sheets.country')} className="h-[85dvh]">
+      <BottomSheet open={sheet === 'country'} onClose={() => setSheet(null)} ariaLabel={t('clubSetup.sheets.country')} className="h-[calc(var(--sheet-vh,1dvh)*85)]">
         <div className="px-5 pb-6 pt-2">
           <h2 className="mb-1 text-[20px] font-bold leading-[25px] text-ink-1">{t('clubSetup.sheets.country')}</h2>
           <CountrySelect presentation="list" appearance="field" value={draft.countryId} onChange={(id) => { set({ countryId: id }); setSheet(null) }} />

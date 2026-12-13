@@ -14,9 +14,12 @@ export interface KeyboardInset {
    *  shrinks, so it needs no hand-over. 0 when not in the app. */
   keyboard: number
   screen: number
+  /** iOS app only: the height left above the keyboard once it has finished
+   *  rising (the target, not the moving value). 0 otherwise. */
+  settled: number
 }
 
-const NONE: KeyboardInset = { inset: 0, visible: 0, keyboard: 0, screen: 0 }
+const NONE: KeyboardInset = { inset: 0, visible: 0, keyboard: 0, screen: 0, settled: 0 }
 
 // ── Native iOS ─────────────────────────────────────────────────────────────
 // With Keyboard.resize 'native' the plugin shrinks the WKWebView only 0.2 s
@@ -104,8 +107,9 @@ function useNativeKeyboardInset(active: boolean, enabled: boolean): KeyboardInse
       const shrink = Math.max(0, fullHeight - height)
       const inset = Math.max(0, Math.round(shown - shrink))
       const keyboard = Math.max(0, Math.round(shown))
-      const next = keyboard > 0 ? { inset, visible: Math.round(fullHeight - keyboard), keyboard, screen: Math.round(fullHeight) } : NONE
-      setState((prev) => (prev.inset === next.inset && prev.visible === next.visible && prev.keyboard === next.keyboard && prev.screen === next.screen ? prev : next))
+      const settled = keyboardTarget > 0 ? Math.round(fullHeight - keyboardTarget) : Math.round(fullHeight)
+      const next = keyboard > 0 ? { inset, visible: Math.round(fullHeight - keyboard), keyboard, screen: Math.round(fullHeight), settled } : NONE
+      setState((prev) => (prev.inset === next.inset && prev.visible === next.visible && prev.keyboard === next.keyboard && prev.screen === next.screen && prev.settled === next.settled ? prev : next))
     }
     const value = springValue(shown, (x) => { shown = x; paint() })
     const onChange = () => {
@@ -129,7 +133,7 @@ function useViewportKeyboardInset(active: boolean, enabled: boolean): KeyboardIn
     if (!active || !viewport) { setState(NONE); return }
     const update = () => {
       const raw = window.innerHeight - viewport.height - Math.max(0, viewport.offsetTop)
-      const next = raw > KEYBOARD_MIN_PX ? { inset: Math.round(raw), visible: Math.round(viewport.height), keyboard: 0, screen: 0 } : NONE
+      const next = raw > KEYBOARD_MIN_PX ? { inset: Math.round(raw), visible: Math.round(viewport.height), keyboard: 0, screen: 0, settled: 0 } : NONE
       setState((prev) => (prev.inset === next.inset && prev.visible === next.visible ? prev : next))
     }
     update()

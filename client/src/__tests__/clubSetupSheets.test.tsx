@@ -75,7 +75,7 @@ describe('ClubSetupFlow step 1 sheets', () => {
     render(<ClubSetupFlow onFinished={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Country:/ }))
     const sheet = screen.getByRole('dialog', { name: 'Country' })
-    expect(sheet.className).toContain('h-[85dvh]')
+    expect(sheet.className).toContain('h-[calc(var(--sheet-vh,1dvh)*85)]')
 
     const search = within(sheet).getByPlaceholderText('Search countries...')
     expect(search.closest('.sticky')).not.toBeNull()
