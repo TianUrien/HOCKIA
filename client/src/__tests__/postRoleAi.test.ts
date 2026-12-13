@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyDraft } from '@/lib/postRole'
+import { emptyDraft, locationIsFromClub } from '@/lib/postRole'
 import { aiDraftFailedCopy, applyAiDraft, checkSummary, type AiRoleDraft } from '@/lib/postRoleAi'
 
 const base = emptyDraft({ baseLocation: 'Rome', countryName: 'Italy' })
@@ -57,6 +57,38 @@ describe('Club speed CS2 · Start with Hockia AI', () => {
     expect(d.level).toBeNull()
     expect(d.skills).toEqual([])
     expect(d.gender).toBe('Girls')
+  })
+
+  describe('Where: a city in the club\'s words wins over the profile city', () => {
+    const profile = { baseLocation: 'Manchester', countryName: 'England' }
+    const fresh = emptyDraft(profile)
+    const midfielder: AiRoleDraft = { ...ai, position: 'midfielder', team: 'Women', title: 'Midfielder for our women\'s first team', description: 'We need a midfielder for our women\'s first team in London.' }
+
+    it('"in London" gives London, England, without the profile label', () => {
+      const d = applyAiDraft(fresh, { ...midfielder, city: 'London', country: 'England' })
+      expect(d.city).toBe('London')
+      expect(d.country).toBe('England')
+      const fromClub = locationIsFromClub(profile, d)
+      expect(fromClub).toBe(false)
+      expect(checkSummary(d, { fromClub })[3].lines).toEqual(['London, England'])
+    })
+
+    it('with no city in the text, keeps the profile city and says so', () => {
+      for (const noCity of [{}, { city: null, country: null }, { city: '  ', country: 'France' }]) {
+        const d = applyAiDraft(fresh, { ...midfielder, description: 'We need a midfielder for our women\'s first team.', ...noCity })
+        expect(d.city).toBe('Manchester')
+        expect(d.country).toBe('England')
+        const fromClub = locationIsFromClub(profile, d)
+        expect(fromClub).toBe(true)
+        expect(checkSummary(d, { fromClub })[3].lines).toEqual(['Manchester, England, from your club profile'])
+      }
+    })
+
+    it('a revise that names no city keeps the city the club already has', () => {
+      const london = applyAiDraft(fresh, { ...midfielder, city: 'London', country: 'England' })
+      const revised = applyAiDraft(london, { ...midfielder, pay: 'paid', city: null, country: null })
+      expect([revised.city, revised.country]).toEqual(['London', 'England'])
+    })
   })
 
   it('says why it could not draft, and that the words were kept', () => {

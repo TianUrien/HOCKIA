@@ -6,9 +6,10 @@ import { DESCRIPTION_MAX, LEVELS, PAY_OPTIONS, SKILLS, TITLE_MAX, hardnessFootno
 /**
  * Club speed CS1–CS2 · Start with Hockia AI (Figma 05 204:892 / 204:981).
  * The club's sentence → role-description-draft (mode 'from_text') → the
- * validated fields below, merged into a new draft whose location already
- * comes from the club profile. Nothing is posted until "Post role"; whatever
- * the club didn't say stays empty and reads "Not set · optional".
+ * validated fields below, merged into a new draft. A city the club's words
+ * name ("in London") is the location; otherwise it stays the club profile's.
+ * Nothing is posted until "Post role"; whatever the club didn't say stays
+ * empty and reads "Not set · optional".
  */
 export interface AiRoleDraft {
   type: 'player' | 'coach'
@@ -23,6 +24,9 @@ export interface AiRoleDraft {
   package: string[]
   euPassport: boolean
   description: string
+  /** Only when the club's words name a city. Absent from older server answers. */
+  city?: string | null
+  country?: string | null
 }
 
 /** Router state handed from the start sheet to Post a role. */
@@ -36,11 +40,18 @@ export interface PostRoleStartState {
 
 export const AI_TEXT_MAX = 500
 
-/** Merge the drafted fields into a fresh draft (keeps its location, cover and defaults). */
+/**
+ * Merge the drafted fields into a fresh draft (keeps its cover and defaults).
+ * A city named in the club's words wins over the profile city already in the
+ * draft; with none named the profile location stays, and only then does the
+ * check say "from your club profile".
+ */
 export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft): PostRoleDraft {
   const player = ai.type === 'player'
+  const city = ai.city?.trim()
   return {
     ...base,
+    ...(city ? { city, country: ai.country?.trim() ?? '' } : {}),
     type: ai.type,
     position: (ai.position as RolePosition | null) ?? null,
     gender: (ai.team as RoleGender | null) ?? null,

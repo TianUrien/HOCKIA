@@ -2,9 +2,9 @@
 // The club writes one sentence; the model fills the structured fields of
 // Post a role steps 1–3 through a forced tool call, and everything it returns
 // is checked here against the same vocabularies the form offers. Anything
-// unknown is dropped (left "Not set"), never guessed. Location is NOT drafted:
-// the form fills it from the club profile. Kept in _shared so the deno test
-// suite covers it.
+// unknown is dropped (left "Not set"), never guessed. Location is drafted only
+// when the club's words name a city ("in London"); otherwise the form keeps
+// the club profile's city. Kept in _shared so the deno test suite covers it.
 
 export const PLAYER_POSITIONS = ['goalkeeper', 'defender', 'midfielder', 'forward'] as const
 export const COACH_POSITIONS = [
@@ -27,6 +27,7 @@ export const DURATIONS = [
 export const TEXT_MAX = 500
 export const TITLE_MAX = 120
 export const DESCRIPTION_MAX = 2000
+export const PLACE_MAX = 80
 
 export interface RoleDraftFromText {
   type: 'player' | 'coach'
@@ -41,6 +42,9 @@ export interface RoleDraftFromText {
   package: string[]
   euPassport: boolean
   description: string
+  /** Where the opportunity is, only when the club named a city. */
+  city: string | null
+  country: string | null
 }
 
 /** The forced tool the model fills. Enums mirror the form; every field may be null. */
@@ -62,6 +66,8 @@ export const ROLE_DRAFT_TOOL = {
       package: { type: 'array', items: { type: 'string', enum: [...PACKAGE] } },
       eu_passport: { type: ['boolean', 'null'], description: 'true only when the club asks for an EU passport' },
       description: { type: ['string', 'null'], description: '"About the role": 3–5 short sentences as the club ("we"), only facts the club gave.' },
+      city: { type: ['string', 'null'], description: 'The city where the role is, only when the club names one ("in London" → "London"). null otherwise; never the club\'s home city unless written.' },
+      country: { type: ['string', 'null'], description: 'Country of that city in English. For the UK use England, Scotland, Wales or Northern Ireland. null when no city is named.' },
     },
     required: ['type'],
   },
@@ -75,6 +81,7 @@ export const ROLE_DRAFT_SYSTEM = [
   'Under-18 player roles do not exist: a player role is Men, Women or Mixed only.',
   'Write the title in sentence case: capital first letter and proper names only ("Goalkeeper for our women\'s first team", not "Women\'s First Team").',
   'The description is "About the role": first person plural, warm and plain, 3–5 short sentences, under 600 characters, no emoji, no placeholders.',
+  'Location: fill city and country only when the club names a city. Otherwise leave both null; the form uses the club profile.',
   'Never use em dashes (—) in your answers; use a period, a colon, a comma or parentheses.',
 ].join('\n')
 
@@ -83,6 +90,12 @@ const pick = <T extends string>(v: unknown, allowed: readonly T[]): T | null =>
   typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : null
 const pickAll = <T extends string>(v: unknown, allowed: readonly T[]): T[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is T => typeof x === 'string' && (allowed as readonly string[]).includes(x)))] : []
+
+/** A city or country name: plain text, no digits or markup, else null. */
+function place(v: unknown): string | null {
+  const s = str(v, PLACE_MAX)
+  return s && !/[\d<>{}[\]@/\\]/.test(s) ? s : null
+}
 
 /** YYYY-MM-DD between today and two years ahead (the deadline rule's window), else null. */
 export function validStart(v: unknown, today: Date): string | null {
@@ -101,6 +114,7 @@ export function validateRoleDraft(raw: unknown, today = new Date()): RoleDraftFr
   const position = pick(r.position, type === 'player' ? PLAYER_POSITIONS : COACH_POSITIONS)
   const team = pick(r.team, type === 'player' ? PLAYER_TEAMS : COACH_TEAMS)
   const description = str(r.description, DESCRIPTION_MAX)
+  const city = place(r.city)
   return {
     type,
     position,
@@ -115,6 +129,9 @@ export function validateRoleDraft(raw: unknown, today = new Date()): RoleDraftFr
     euPassport: r.eu_passport === true,
     // Same no-placeholder rule as "Draft it with Hockia AI".
     description: /[[\]{}]|_{2,}|\bTBD\b|\bXX+\b/i.test(description) ? '' : description,
+    // A country without a city says nothing the profile doesn't: both or neither.
+    city,
+    country: city ? place(r.country) : null,
   }
 }
 

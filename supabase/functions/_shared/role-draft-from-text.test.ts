@@ -53,3 +53,17 @@ Deno.test('descriptions with placeholders are dropped; garbage input is safe', (
   assertEquals(cleanRoleText('  a   b  '), 'a b')
   assertEquals(cleanRoleText(42), '')
 })
+
+Deno.test('a city the club names is drafted with its country; none named stays null', () => {
+  const london = validateRoleDraft({ type: 'player', position: 'midfielder', team: 'Women', city: ' London ', country: 'England' }, today)
+  assertEquals(london.city, 'London')
+  assertEquals(london.country, 'England')
+  const none = validateRoleDraft({ type: 'player', position: 'midfielder', team: 'Women' }, today)
+  assertEquals(none.city, null)
+  assertEquals(none.country, null)
+  // A country with no city says nothing the club profile doesn't.
+  assertEquals(validateRoleDraft({ type: 'player', city: null, country: 'France' }, today).country, null)
+  // Not a place: dropped, never guessed.
+  assertEquals(validateRoleDraft({ type: 'player', city: 'https://x.test/<b>', country: 'England' }, today).city, null)
+  assertEquals(validateRoleDraft({ type: 'player', city: 42 }, today).city, null)
+})

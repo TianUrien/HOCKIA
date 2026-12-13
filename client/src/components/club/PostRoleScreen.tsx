@@ -16,7 +16,7 @@ import { SettingsSwitch } from '@/components/settings/settingsUi'
 import { BENEFIT_TILES, genderPill, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
 import {
   COACH_POSITIONS, coachTeamHint, DESCRIPTION_MAX, DURATION_OPTIONS, durationLabel, LEVELS, PACKAGE_KEYS, PAY_OPTIONS, PLAYER_POSITIONS, TITLE_MAX,
-  checkStepCopy, draftAsVacancy, draftFromRow, draftToEditPatch, draftToRow, emptyDraft, hardnessFootnote, locationFromClub, recruitingTarget, roleChecklist, rolePostedPath,
+  checkStepCopy, draftAsVacancy, draftFromRow, draftToEditPatch, draftToRow, emptyDraft, hardnessFootnote, locationIsFromClub, recruitingTarget, roleChecklist, rolePostedPath,
   levelHint, offerStepCopy, skillsFor, startLabel, stepProblem, switchRoleType, teamsFor, type PostRoleDraft, type Step,
 } from '@/lib/postRole'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
@@ -515,7 +515,7 @@ export default function PostRoleScreen({ draftId }: Props) {
   // The AI check screen (Figma CS2) is reached from the start sheet: its way out is Cancel.
   const phoneCopy = phone && step === 1 ? { ...baseCopy, title: detailOpen ? t('postRole.phone.detailTitle') : t('postRole.phone.title1'), back: detailOpen ? baseCopy.part : null } : baseCopy
   const copy = aiCheck ? { ...phoneCopy, back: null } : phoneCopy
-  const fromClub = (() => { const c = locationFromClub(defaults); return c.city === draft.city && c.country === draft.country && Boolean(c.city) })()
+  const fromClub = locationIsFromClub(defaults, draft)
   const flag = countries.find((c) => c.name === draft.country)?.flag_emoji ?? null
   // Live cover preview (Figma O4): the club's colours from its crest, the team chip, the role.
   const previewPill = genderPill(draft.gender)
