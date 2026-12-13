@@ -8,7 +8,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useSquircle } from '@/lib/squircle'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { SPRING, animateSpring, prefersReducedMotion, springValue, stopSpring } from '@/lib/spring'
-import { slideOutGhost } from '@/lib/sheetGhost'
+import { SHEET_OVERSHOOT_PX, SHEET_SHADOW_PX, slideOutGhost } from '@/lib/sheetGhost'
 import type { SpringValue } from '@/lib/spring'
 import { SHEET_DRAG_SLOP, SHEET_VELOCITY_WINDOW_MS, sheetDragVelocity, scrollerWithin, sheetDragCloses, startsSheetDrag } from '@/lib/sheetDrag'
 
@@ -146,13 +146,17 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     // Off the bottom of the screen, keyboard lift included.
     const rect = panel.getBoundingClientRect()
     const screenBottom = Math.max(window.innerHeight, kbScreenRef.current)
-    const target = offsetRef.current + Math.max(rect.height, screenBottom - rect.top)
+    // Gone once its top (and shadow) is below the screen. The spring aims
+    // past that point: a critically damped spring crawls its last pixels,
+    // and the sheet's top edge hung over the tab bar for ~0.3 s.
+    const gone = offsetRef.current + Math.max(rect.height, screenBottom - rect.top) + SHEET_SHADOW_PX
+    const target = gone + SHEET_OVERSHOOT_PX
     const startScrim = scrim ? Number(scrim.style.opacity || 1) : 1
     const value = springValue(offsetRef.current, (y) => {
       offsetRef.current = y
       panel.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`
-      if (scrim) scrim.style.opacity = String(Math.max(0, startScrim * (1 - y / target)))
-      if (y >= target - 2) finish()
+      if (scrim) scrim.style.opacity = String(Math.max(0, startScrim * (1 - y / gone)))
+      if (y >= gone - 2) finish()
     })
     animateSpring(value, target, { ...SPRING.sheetClose, onDone: finish })
     return () => {

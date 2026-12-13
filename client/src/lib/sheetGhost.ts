@@ -1,5 +1,11 @@
 import { SPRING, animateSpring, springValue } from '@/lib/spring'
 
+/** The sheet's drop shadow reaches this far above its top edge. */
+export const SHEET_SHADOW_PX = 30
+/** How far past "out of sight" a closing sheet's spring aims, so it leaves
+ *  at speed instead of crawling its last pixels in view. */
+export const SHEET_OVERSHOOT_PX = 120
+
 /**
  * Slide a static copy of a sheet off the bottom of the screen after its owner
  * unmounted it (UX lead, 2026-12-13: every app-triggered close slides down).
@@ -41,13 +47,14 @@ export function slideOutGhost(panel: HTMLElement, scrim: HTMLElement | null, opt
     window.setTimeout(() => copy.remove(), 220)
     return
   }
-  const target = opts.offset + Math.max(rect.height, opts.screen - rect.top)
+  const gone = opts.offset + Math.max(rect.height, opts.screen - rect.top) + SHEET_SHADOW_PX
+  const target = gone + SHEET_OVERSHOOT_PX
   let done = false
   const finish = () => { if (done) return; done = true; copy.remove() }
   const value = springValue(opts.offset, (y) => {
     ghostPanel.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`
-    if (ghostScrim) ghostScrim.style.opacity = String(Math.max(0, startScrim * (1 - y / target)))
-    if (y >= target - 2) finish()
+    if (ghostScrim) ghostScrim.style.opacity = String(Math.max(0, startScrim * (1 - y / gone)))
+    if (y >= gone - 2) finish()
   })
   value.onUpdate(opts.offset)
   animateSpring(value, target, { ...SPRING.sheetClose, onDone: finish })
