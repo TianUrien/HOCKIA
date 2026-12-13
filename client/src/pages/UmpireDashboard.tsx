@@ -60,6 +60,7 @@ import ProfileActionMenu from '@/components/ProfileActionMenu'
 import ProfilePostsTab from '@/components/ProfilePostsTab'
 import MediaTab from '@/components/MediaTab'
 import UmpireProfileV2 from '@/components/profile/v2/UmpireProfileV2'
+import { AboutSheet } from '@/components/profile/mobile/AboutSheet'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import SignInPromptModal from '@/components/SignInPromptModal'
 import { useAuthStore } from '@/lib/auth'
@@ -135,6 +136,8 @@ export default function UmpireDashboard({
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const [searchParams, setSearchParams] = useSearchParams()
   const [showEditModal, setShowEditModal] = useState(false)
+  // About opens in place over the profile on phones (design spec 2026-12-13).
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [sendingMessage, setSendingMessage] = useState(false)
 
   // ?action=edit deep-link from Home cards (AvailabilityCheckIn 'Not now')
@@ -301,11 +304,13 @@ export default function UmpireDashboard({
         {activeTab === 'profile' ? (
           // Profile v2 — umpire, phone (Figma PR23 / PR25 empty state).
           <div className="-mx-4 sm:-mx-6">
+            {!readOnly && isPhone && <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />}
             <UmpireProfileV2
               profile={profile}
               readOnly={readOnly}
               isOwnProfile={isOwnProfile}
               onEdit={() => setShowEditModal(true)}
+              onEditAbout={isPhone ? () => setAboutOpen(true) : undefined}
               onMessage={() => void handleSendMessage()}
               sendingMessage={sendingMessage}
               onViewPublic={() => navigate(`/umpires/id/${profile.id}?view=public`)}

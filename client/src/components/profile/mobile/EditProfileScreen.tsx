@@ -41,6 +41,7 @@ import { useProfileEditT } from '@/i18n/ns/profileEdit'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { dayFirst } from '@/lib/dayFirst'
 import { placeText } from '@/i18n/countryNames'
+import { BIO_MAX } from '@/lib/aboutDraft'
 
 /**
  * Edit profile (Figma 101:585): everything the profile shows, as one grouped
@@ -67,7 +68,6 @@ interface EditProfileScreenProps {
 
 const POSITIONS = ['goalkeeper', 'defender', 'midfielder', 'forward'] as const
 const NAME_MAX = 80
-const BIO_MAX = 1500
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** "Oct 2026" in English; the interface language's short month and year otherwise. */
 const monthYear = (iso: string | null | undefined) => {
