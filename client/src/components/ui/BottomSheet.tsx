@@ -142,16 +142,38 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
       // A finger that stopped before lifting has no speed left.
       if (performance.now() - last.t > 80) velocity = 0
       const close = sheetDragCloses(dy, height, velocity)
-      if (prefersReducedMotion()) { if (close) onCloseRef.current(); return }
-      const value = springValue(dy, paint)
-      settle = value
+      // The keyboard goes down with the sheet, not a second later over an
+      // empty page (founder's recording 2026-12-13, About sheet).
       if (close) {
-        animateSpring(value, height, { ...SPRING.sheetClose, v: Math.max(0, velocity), onDone: () => {
+        const focused = document.activeElement
+        if (focused instanceof HTMLElement && panel.contains(focused)) focused.blur()
+        // The page under a closing sheet takes taps at once.
+        if (panel.parentElement) panel.parentElement.style.pointerEvents = 'none'
+      }
+      if (prefersReducedMotion()) { if (close) onCloseRef.current(); return }
+      if (close) {
+        // Close as soon as the sheet is out of sight: a critically damped
+        // spring crawls its last pixels for ~1 s, and an invisible sheet
+        // there would swallow the next tap (design review of PR 835).
+        let done = false
+        const finish = () => {
+          if (done) return
+          done = true
+          if (settle) { stopSpring(settle); settle = null }
           onCloseRef.current()
           // A sheet whose owner kept it open comes back instead of staying off screen.
-          requestAnimationFrame(() => { if (panel.isConnected) paint(0) })
-        } })
+          requestAnimationFrame(() => {
+            if (!panel.isConnected) return
+            paint(0)
+            if (panel.parentElement) panel.parentElement.style.pointerEvents = ''
+          })
+        }
+        const value = springValue(dy, (y) => { paint(y); if (y >= height - 2) finish() })
+        settle = value
+        animateSpring(value, height, { ...SPRING.sheetClose, v: Math.max(0, velocity), onDone: finish })
       } else {
+        const value = springValue(dy, paint)
+        settle = value
         animateSpring(value, 0, { ...SPRING.sheetOpen, v: velocity, onDone: () => paint(0) })
       }
     }

@@ -55,6 +55,17 @@ describe('BottomSheet drag to close (founder 2026-12-13: the country sheet would
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('closing by swipe drops the keyboard with the sheet (blurs its text field)', () => {
+    const onClose = vi.fn()
+    render(<BottomSheet open onClose={onClose} ariaLabel="About"><textarea aria-label="bio" /></BottomSheet>)
+    const box = screen.getByLabelText('bio')
+    box.focus()
+    expect(document.activeElement).toBe(box)
+    drag(box, 300, 600)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).not.toBe(box)
+  })
+
   it('an upward swipe does nothing', () => {
     const onClose = vi.fn()
     render(<BottomSheet open onClose={onClose} ariaLabel="Sheet"><p>Row</p></BottomSheet>)
