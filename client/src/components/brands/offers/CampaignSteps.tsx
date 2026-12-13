@@ -54,6 +54,8 @@ import {
 import { OfferThumb } from './OfferParts'
 import { PhotoField, PlaceField, ReachLine } from './OfferEditor'
 import { ReviseBar, type ReviseResult } from '@/components/hockiaAi/ReviseBar'
+import { AiQuestionCard, type AnswerResult } from '@/components/hockiaAi/AiQuestionCard'
+import { answerInstruction, campaignQuestions, takeCampaignAnswer, type CampaignQuestionKey } from '@/lib/aiQuestions'
 import { AiFilledBanner, AiFilledMark } from '@/components/hockiaAi/AiFilledMark'
 import { stillFilled } from '@/lib/aiFilled'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
@@ -265,6 +267,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
       trackDbEvent('hockia_ai_revise', 'brand_offer', draftId ?? undefined, { result: res.draft ? 'draft' : res.reason })
       if (!res.draft) return res.reason === 'limit' ? 'limit' : 'failed'
       const next = applyRevisedCampaign(f, res.draft, res.sentPlace, brandCountryId)
+      // Nothing changed: say so, never "Changed" (UX 2026-12-12).
+      if (JSON.stringify(next) === JSON.stringify(f) && !(res.draft.need && res.draft.need !== need.need && !need.byBrand)) return 'failed'
       setF(next)
       setPlace(placeMode(next, brandCountryId))
       if (res.draft.need && !need.byBrand) setNeed({ status: 'done', need: res.draft.need, byBrand: false, text: '' })
@@ -274,6 +278,37 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
       logger.error('[CampaignSteps] revise failed', err)
       return 'failed'
     }
+  }
+  // Hockia AI asks (slice 7, export 9): worked out once from the drafted campaign.
+  const [questions] = useState(() => (aiCheck && !isChange ? campaignQuestions(initial, brandCountryId) : []))
+  const [doneQuestions, setDoneQuestions] = useState<CampaignQuestionKey[]>([])
+  const openQuestion = questions.find((q) => !doneQuestions.includes(q.key) && (q.key !== 'who' || f.roles.length === 0)) ?? null
+  const answered = (key: CampaignQuestionKey, how: 'chip' | 'typed' | 'skip') => {
+    setDoneQuestions((xs) => [...xs, key])
+    trackDbEvent('hockia_ai_question', 'brand_offer', draftId ?? undefined, { key, how })
+  }
+  // A typed answer keeps only the asked field from the revised draft (UX 2026-12-12).
+  const answerTyped = async (key: CampaignQuestionKey, instruction: string): Promise<AnswerResult> => {
+    try {
+      const res = await reviseCampaign(f, need.need, brandCountryId, instruction)
+      trackDbEvent('hockia_ai_revise', 'brand_offer', draftId ?? undefined, { result: res.draft ? 'draft' : res.reason, question: key })
+      if (!res.draft) return res.reason === 'limit' ? 'limit' : 'failed'
+      const next = takeCampaignAnswer(f, key, res.draft, res.sentPlace, brandCountryId)
+      if (!next) return 'unusable'
+      setF(next)
+      setPlace(placeMode(next, brandCountryId))
+      answered(key, 'typed')
+      return 'done'
+    } catch (err) {
+      logger.error('[CampaignSteps] answer failed', err)
+      return 'failed'
+    }
+  }
+  const answerChip = (key: CampaignQuestionKey, value: string) => {
+    if (key === 'who') set('roles', value === 'all' ? OFFER_ROLES.map((r) => r.value) : [value as OfferRole])
+    else if (value === 'choose') { setChecking(false); setPlaceMode('choose') }
+    else setPlaceMode(value as PlaceMode)
+    answered(key, 'chip')
   }
   const needsLink = !linkOptional(f.objective)
   const photoMissing = !f.image_url
@@ -567,7 +602,16 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 px-5 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
         {checkView ? (
           <>
-            <ReviseBar onRevise={revise} testId="campaign-revise" />
+            {openQuestion ? (
+              <AiQuestionCard
+                question={openQuestion}
+                index={questions.indexOf(openQuestion)}
+                total={questions.length}
+                onChip={(v) => answerChip(openQuestion.key, v)}
+                onTyped={(text) => answerTyped(openQuestion.key, answerInstruction(openQuestion.text, text))}
+                onSkip={() => answered(openQuestion.key, 'skip')}
+              />
+            ) : <ReviseBar onRevise={revise} testId="campaign-revise" />}
             <Button className="h-[52px] w-full rounded-full" onClick={publish} loading={publishing} disabled={publishing || ownMissing} data-testid="offer-send">
               {t('offerEditor.publish')}
             </Button>

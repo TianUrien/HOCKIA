@@ -200,7 +200,7 @@
       "closingSoonSubtitle_one": "Apply in the next {{count}} day",
       "closingSoonSubtitle_other": "Apply in the next {{count}} days"
     },
-    "paidChip": "€ Paid",
+    "paidChip": "Paid",
     "featuredEyebrow": "FEATURED OPPORTUNITY",
     "featuredAria": "Featured opportunity: {{title}} at {{club}}",
     "cardAria": "{{title}} at {{club}}",

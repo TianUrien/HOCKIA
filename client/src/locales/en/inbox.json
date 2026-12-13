@@ -44,7 +44,7 @@
     "newMessagesToast_other": "{{label}} new messages",
     "empty": "No messages yet. Say hello.",
     "header": {
-      "backDefault": "Inbox",
+      "backDefault": "Messages",
       "memberFallback": "Hockia Member",
       "viewProfile": "View profile",
       "markUnread": "Mark as unread",
@@ -503,7 +503,8 @@
   },
   "messagesPage": {
     "back": {
-      "inbox": "Inbox",
+      "inbox": "Messages",
+      "activity": "Activity",
       "profile": "Profile",
       "opportunity": "Opportunity",
       "opportunities": "Opportunities",

@@ -3,6 +3,7 @@ import MobileBottomNav from './MobileBottomNav'
 import NotificationBridge from './NotificationBridge'
 import NotificationsDrawer from './NotificationsDrawer'
 import NavDrawer from './nav/NavDrawer'
+import IosEdgeBack from './nav/IosEdgeBack'
 
 interface LayoutProps {
   children: ReactNode
@@ -18,6 +19,7 @@ export default function Layout({ children, className = '' }: LayoutProps) {
       <NotificationBridge />
       {!IS_PRERENDER && <NotificationsDrawer />}
       {!IS_PRERENDER && <NavDrawer />}
+      {!IS_PRERENDER && <IosEdgeBack />}
       {/* Main content area */}
       <main className={`flex flex-1 min-h-0 flex-col ${className}`}>
         {children}

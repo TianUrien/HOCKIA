@@ -31,7 +31,7 @@ import { checkUserRateLimit } from '../_shared/rate-limit.ts'
 import { recordAiUsage } from '../_shared/aiUsage.ts'
 import { captureException, setSentryUser } from '../_shared/sentry.ts'
 import { cleanRoleText, ROLE_DRAFT_SYSTEM, ROLE_DRAFT_TOOL, validateRoleDraft } from '../_shared/role-draft-from-text.ts'
-import { ROLE_REVISE_LIMIT_PER_DAY, ROLE_REVISE_SYSTEM, cleanRoleInstruction, currentRoleDraft, roleReviseMessage } from '../_shared/role-draft-revise.ts'
+import { ROLE_REVISE_LIMIT_PER_DAY, ROLE_REVISE_SYSTEM, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage } from '../_shared/role-draft-revise.ts'
 
 const MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6'
 const MAX_CHARS = 700
@@ -173,7 +173,8 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
     usage = data.usage ?? null
     const call = data.content.find((c) => c.type === 'tool_use' && c.name === ROLE_DRAFT_TOOL.name)
     if (!call) throw new Error('no tool call')
-    return json({ draft: validateRoleDraft(call.input, today), source: 'ai' })
+    const draft = validateRoleDraft(call.input, today)
+    return json({ draft: revise ? keepSetFields(draft, revise.current) : draft, source: 'ai' })
   } catch (err) {
     console.error('[role-description-draft] from_text', String(err))
     return json({ draft: null, reason: 'unavailable' })

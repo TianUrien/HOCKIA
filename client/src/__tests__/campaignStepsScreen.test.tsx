@@ -7,7 +7,8 @@ vi.mock('@/lib/trackDbEvent', () => ({ trackDbEvent: vi.fn() }))
 vi.mock('@/components/hockiaAi/HockiaAiButton', () => ({ HockiaAiButton: ({ testId }: { testId: string }) => <button data-testid={testId} /> }))
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
 const infer = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/campaignSteps', async (orig) => ({ ...(await orig<typeof import('@/lib/campaignSteps')>()), inferCampaignNeed: infer }))
+const reviseMock = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/campaignSteps', async (orig) => ({ ...(await orig<typeof import('@/lib/campaignSteps')>()), inferCampaignNeed: infer, reviseCampaign: reviseMock }))
 
 import { CampaignSteps } from '@/components/brands/offers/CampaignSteps'
 import { EMPTY_OFFER } from '@/lib/brandOffers'
@@ -85,12 +86,39 @@ describe('three-step campaign screen (slice 3)', () => {
     draw({ offer: { id: 'd1', status: 'draft' } as never, initial: drafted, savedNeed: 'gear', aiCheck: true })
     expect(screen.getByTestId('campaign-check')).toBeTruthy()
     expect(screen.getByTestId('campaign-check-own').textContent).toContain('Two things only you can add')
-    expect(screen.getByTestId('campaign-revise')).toBeTruthy()
+    expect(screen.getByTestId('ai-question')).toBeTruthy()
     expect((screen.getByTestId('offer-send') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByTestId('campaign-check-missing').textContent).toBe('Add a photo and the link to publish.')
     expect(screen.getByTestId('campaign-check-own').getAttribute('data-state')).toBe('missing')
     fireEvent.click(screen.getByTestId('campaign-check-who-edit'))
     expect(screen.queryByTestId('campaign-check')).toBeNull()
     expect(step()).toBe('3')
+  })
+
+  it('Hockia AI asks where they live on the check screen; a chip answers it (slice 7)', () => {
+    window.scrollTo = vi.fn()
+    infer.mockReset().mockResolvedValue({ need: null })
+    const drafted = { ...EMPTY_OFFER, objective: 'offer' as const, title: 'Sticks 15% off', body: 'Any stick.', everywhere: true, roles: ['player' as const], ends_at: null }
+    draw({ offer: { id: 'd1', status: 'draft' } as never, initial: drafted, savedNeed: 'gear', aiCheck: true })
+    expect(screen.getByTestId('ai-question').getAttribute('data-key')).toBe('where')
+    expect(screen.queryByTestId('campaign-revise')).toBeNull()
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByTestId('ai-question-chip-my_country'))
+    expect(screen.getByTestId('ai-question-chip-my_country').getAttribute('aria-pressed')).toBe('true')
+    act(() => { vi.advanceTimersByTime(300) })
+    vi.useRealTimers()
+    expect(screen.queryByTestId('ai-question')).toBeNull()
+    expect(screen.getByTestId('campaign-revise')).toBeTruthy()
+  })
+
+  it('a revise that changes nothing says it could not, never "Changed" (UX 2026-12-12)', async () => {
+    window.scrollTo = vi.fn()
+    infer.mockReset().mockResolvedValue({ need: null })
+    const drafted = { ...EMPTY_OFFER, objective: 'offer' as const, title: 'Sticks 15% off', body: 'Any stick.', everywhere: true, roles: ['player' as const], perk: '', promo_code: '', ends_at: null }
+    reviseMock.mockReset().mockResolvedValue({ draft: { objective: 'offer', title: 'Sticks 15% off', body: 'Any stick.', need: null, roles: ['player'], place: 'everywhere', perk: null, promo_code: null }, sentPlace: 'everywhere' })
+    draw({ offer: { id: 'd1', status: 'draft' } as never, initial: drafted, brandCountryId: null, savedNeed: 'gear', aiCheck: true })
+    fireEvent.change(screen.getByTestId('campaign-revise-input'), { target: { value: 'remove the perk' } })
+    await act(async () => { fireEvent.click(screen.getByTestId('campaign-revise-send')) })
+    expect(screen.getByTestId('campaign-revise-state').textContent).toContain('I could not change that')
   })
 })
