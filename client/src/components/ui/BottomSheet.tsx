@@ -65,6 +65,14 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     : kb.inset ? { paddingBottom: kb.inset } : undefined
   const kbScreenRef = useRef(0)
   kbScreenRef.current = kb.screen
+  // While closing, the layout is frozen at its last open frame: the real
+  // keyboard drops faster than the sheet starts to move, and the page showed
+  // through between them (UX review, 2026-12-13). The frame fills the screen,
+  // the panel's white grows down over the keyboard's place, and the slide
+  // carries it all off.
+  const closeLayoutRef = useRef<{ screen: number; lift: number; panelPad: number; height: number; vh: string } | null>(null)
+  if (open) closeLayoutRef.current = null
+  const frozen = closeLayoutRef.current
   const floatingRef = useRef(floating)
   floatingRef.current = floating
   useSquircle(panelRef, floating ? 28 : { tl: 28, tr: 28 }, 0.6, present)
@@ -128,6 +136,16 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     const focused = document.activeElement
     if (focused instanceof HTMLElement && panel.contains(focused)) focused.blur()
     if (frame) frame.style.pointerEvents = 'none'
+    if (frame && !floating) {
+      const screen = Math.max(window.innerHeight, kbScreenRef.current)
+      const lift = parseFloat(getComputedStyle(frame).paddingBottom) || 0
+      const panelPad = parseFloat(getComputedStyle(panel).paddingBottom) || 0
+      const height = panel.getBoundingClientRect().height
+      const layout = { screen, lift, panelPad, height, vh: panel.style.getPropertyValue('--sheet-vh') }
+      closeLayoutRef.current = layout
+      Object.assign(frame.style, { top: '0px', bottom: 'auto', height: `${screen}px`, paddingBottom: '0px' })
+      if (lift > 0) Object.assign(panel.style, { paddingBottom: `${panelPad + lift}px`, maxHeight: `${height + lift}px` })
+    }
     let done = false
     const finish = () => { if (done) return; done = true; setPresent(false) }
     const reset = () => {
@@ -135,6 +153,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
       panel.style.opacity = ''
       if (scrim) { scrim.style.transition = ''; scrim.style.opacity = '' }
       if (frame) frame.style.pointerEvents = ''
+      closeLayoutRef.current = null
     }
     if (floating || prefersReducedMotion()) {
       panel.style.transition = 'opacity 200ms ease'
@@ -299,7 +318,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     <div
       className="fixed inset-0 z-[10000] flex items-end justify-center sm:items-center"
       role="presentation"
-      style={sheetFrame}
+      style={frozen ? { top: 0, bottom: 'auto', height: frozen.screen, paddingBottom: 0 } : sheetFrame}
       data-keyboard-inset={(kb.keyboard || kb.inset) || undefined}
       // A closing sheet is gone for assistive tech and taps at once; only its
       // picture slides away.
@@ -315,7 +334,9 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
         aria-label={ariaLabel}
         tabIndex={-1}
         // With the keyboard up: fit what's visible and drop the home-indicator padding.
-        style={kb.keyboard
+        style={frozen
+          ? (frozen.lift > 0 ? { paddingBottom: frozen.panelPad + frozen.lift, maxHeight: frozen.height + frozen.lift, ...(frozen.vh ? { ['--sheet-vh' as string]: frozen.vh } : {}) } : undefined)
+          : kb.keyboard
           ? { maxHeight: `calc(${kb.settled}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8, ['--sheet-vh' as string]: `${kb.settled / 100}px` }
           : kb.inset ? { maxHeight: `calc(${kb.visible}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8 } : undefined}
         className={cn(

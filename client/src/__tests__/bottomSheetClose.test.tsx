@@ -56,3 +56,16 @@ describe('BottomSheet animated close', () => {
     await waitFor(() => expect(document.querySelector('[data-sheet-ghost]')).toBeNull(), { timeout: 3000 })
   })
 })
+
+describe('springToward', () => {
+  it('reaches the stop point and starts at rest', async () => {
+    const { springToward } = await import('@/lib/sheetGhost')
+    const { duration, easing } = springToward({ response: 0.42, damping: 1 }, 0, 800, 920)
+    expect(duration).toBeGreaterThan(200)
+    expect(duration).toBeLessThan(700)
+    const pts = easing.slice(7, -1).split(', ').map(Number)
+    expect(pts[0]).toBe(0)
+    expect(pts[pts.length - 1]).toBe(1)
+    for (let i = 1; i < pts.length; i++) expect(pts[i]).toBeGreaterThanOrEqual(pts[i - 1])
+  })
+})
