@@ -210,6 +210,12 @@ export function locationFromClub({ baseLocation, countryName }: ClubDefaults): {
   return { city, country }
 }
 
+/** True only while the draft's location is still the club profile's (the "from your club profile" label). */
+export function locationIsFromClub(defaults: ClubDefaults, d: Pick<PostRoleDraft, 'city' | 'country'>): boolean {
+  const c = locationFromClub(defaults)
+  return Boolean(c.city) && c.city === d.city && c.country === d.country
+}
+
 export function emptyDraft(defaults: ClubDefaults): PostRoleDraft {
   const { city, country } = locationFromClub(defaults)
   return {

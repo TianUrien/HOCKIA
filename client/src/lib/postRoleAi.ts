@@ -6,9 +6,10 @@ import { DESCRIPTION_MAX, LEVELS, PAY_OPTIONS, SKILLS, TITLE_MAX, hardnessFootno
 /**
  * Club speed CS1–CS2 · Start with Hockia AI (Figma 05 204:892 / 204:981).
  * The club's sentence → role-description-draft (mode 'from_text') → the
- * validated fields below, merged into a new draft whose location already
- * comes from the club profile. Nothing is posted until "Post role"; whatever
- * the club didn't say stays empty and reads "Not set · optional".
+ * validated fields below, merged into a new draft. A city the club's words
+ * name ("in London") is the location; otherwise it stays the club profile's.
+ * Nothing is posted until "Post role"; whatever the club didn't say stays
+ * empty and reads "Not set · optional".
  */
 export interface AiRoleDraft {
   type: 'player' | 'coach'
@@ -23,6 +24,9 @@ export interface AiRoleDraft {
   package: string[]
   euPassport: boolean
   description: string
+  /** Only when the club's words name a city. Absent from older server answers. */
+  city?: string | null
+  country?: string | null
 }
 
 /** Router state handed from the start sheet to Post a role. */
@@ -36,11 +40,32 @@ export interface PostRoleStartState {
 
 export const AI_TEXT_MAX = 500
 
-/** Merge the drafted fields into a fresh draft (keeps its location, cover and defaults). */
-export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft): PostRoleDraft {
+/**
+ * The drafted city and country, kept only when the country is a row of the
+ * countries list (the form and the flag look it up by exact name). "UK" or
+ * "United Kingdom" match nothing, so they give null and the profile location
+ * stays (design review of PR 833). Case is forgiven; the row's own name is kept.
+ */
+export function draftedPlace(ai: Pick<AiRoleDraft, 'city' | 'country'>, countryNames: readonly string[]): { city: string; country: string } | null {
+  const city = ai.city?.trim()
+  const wanted = ai.country?.trim().toLowerCase()
+  if (!city || !wanted) return null
+  const country = countryNames.find((n) => n.toLowerCase() === wanted)
+  return country ? { city, country } : null
+}
+
+/**
+ * Merge the drafted fields into a fresh draft (keeps its cover and defaults).
+ * A city named in the club's words wins over the profile city already in the
+ * draft when its country is in `countryNames`; otherwise the location stays,
+ * and only the profile's own location says "from your club profile".
+ */
+export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft, countryNames: readonly string[] = []): PostRoleDraft {
   const player = ai.type === 'player'
+  const place = draftedPlace(ai, countryNames)
   return {
     ...base,
+    ...(place ?? {}),
     type: ai.type,
     position: (ai.position as RolePosition | null) ?? null,
     gender: (ai.team as RoleGender | null) ?? null,

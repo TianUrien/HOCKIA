@@ -16,7 +16,7 @@ import { SettingsSwitch } from '@/components/settings/settingsUi'
 import { BENEFIT_TILES, genderPill, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
 import {
   COACH_POSITIONS, coachTeamHint, DESCRIPTION_MAX, DURATION_OPTIONS, durationLabel, LEVELS, PACKAGE_KEYS, PAY_OPTIONS, PLAYER_POSITIONS, TITLE_MAX,
-  checkStepCopy, draftAsVacancy, draftFromRow, draftToEditPatch, draftToRow, emptyDraft, hardnessFootnote, locationFromClub, recruitingTarget, roleChecklist, rolePostedPath,
+  checkStepCopy, draftAsVacancy, draftFromRow, draftToEditPatch, draftToRow, emptyDraft, hardnessFootnote, locationIsFromClub, recruitingTarget, roleChecklist, rolePostedPath,
   levelHint, offerStepCopy, skillsFor, startLabel, stepProblem, switchRoleType, teamsFor, type PostRoleDraft, type Step,
 } from '@/lib/postRole'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
@@ -87,8 +87,8 @@ export default function PostRoleScreen({ draftId }: Props) {
   // Club speed CS1–CS2: a new role started with Hockia AI (or from scratch
   // after it couldn't draft) arrives with router state from the start sheet.
   const start = draftId === null ? ((location.state as PostRoleStartState | null) ?? null) : null
-  const seed = (fresh: PostRoleDraft): PostRoleDraft =>
-    start?.ai ? applyAiDraft(fresh, start.ai.draft) : start?.scratchText ? { ...fresh, description: start.scratchText } : fresh
+  const seed = (fresh: PostRoleDraft, countryNames: readonly string[]): PostRoleDraft =>
+    start?.ai ? applyAiDraft(fresh, start.ai.draft, countryNames) : start?.scratchText ? { ...fresh, description: start.scratchText } : fresh
   const [aiMode] = useState(Boolean(start?.ai))
   const [againMode] = useState(Boolean(start?.postAgainId))
   // Both open on the summary check screen (Figma CS2 / CS3).
@@ -99,6 +99,10 @@ export default function PostRoleScreen({ draftId }: Props) {
   const refreshProfile = useAuthStore((s) => s.refreshProfile)
   const addToast = useToastStore((s) => s.addToast)
   const { countries, getCountryById } = useCountries()
+  // A drafted city counts only when its country is one of these rows (PR 833 review).
+  // Keyed on the names, not the array, so a new array with the same rows never re-seeds the draft.
+  const countryKey = countries.map((c) => c.name).join('\n')
+  const countryNames = useMemo(() => (countryKey ? countryKey.split('\n') : []), [countryKey])
   const cover = useOwnerCrest(profile)
   // Cover photo (Figma O4a/O4b, ruling 4): optional, uploaded to role-covers/<club>/…,
   // written as opportunities.cover_url on save. A replaced or removed photo is
@@ -148,7 +152,7 @@ export default function PostRoleScreen({ draftId }: Props) {
   const stepRef = useRef(1)
   const [step, setStep] = useState<Step>(checkMode ? 3 : 1)
   stepRef.current = step
-  const [draft, setDraft] = useState<PostRoleDraft>(() => seed(emptyDraft(defaults)))
+  const [draft, setDraft] = useState<PostRoleDraft>(() => seed(emptyDraft(defaults), countryNames))
   const [loaded, setLoaded] = useState(draftId === null && !start?.postAgainId)
   // Set when editing a role that is already live: its status is kept as is.
   const [liveStatus, setLiveStatus] = useState<'open' | 'closed' | null>(null)
@@ -238,7 +242,7 @@ export default function PostRoleScreen({ draftId }: Props) {
         setDraft(next)
         return 'done'
       }
-      const next = applyAiDraft(base, res.draft)
+      const next = applyAiDraft(base, res.draft, countryNames)
       // Nothing changed (e.g. "remove housing" when it is the only item, which the server keeps): say so, never "Changed".
       if (JSON.stringify(next) === JSON.stringify(base)) return 'failed'
       touched.current = true
@@ -271,11 +275,11 @@ export default function PostRoleScreen({ draftId }: Props) {
   useEffect(() => {
     if (draftId !== null || touched.current || !profile || againMode) return
     const fresh = emptyDraft(defaults)
-    setDraft(seed(fresh))
+    setDraft(seed(fresh, countryNames))
     // Measured against the empty form, so a drafted role counts as changes (Cancel offers Save draft).
     initial.current = JSON.stringify(fresh)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed reads the router state once per new role
-  }, [draftId, defaults, profile])
+  }, [draftId, defaults, profile, countryNames])
 
   // Post again (CS3): the club's own closed role → a new draft with fresh dates.
   const postAgainId = start?.postAgainId ?? null
@@ -544,7 +548,7 @@ export default function PostRoleScreen({ draftId }: Props) {
   // The AI check screen (Figma CS2) is reached from the start sheet: its way out is Cancel.
   const phoneCopy = phone && step === 1 ? { ...baseCopy, title: detailOpen ? t('postRole.phone.detailTitle') : t('postRole.phone.title1'), back: detailOpen ? baseCopy.part : null } : baseCopy
   const copy = aiCheck ? { ...phoneCopy, back: null } : phoneCopy
-  const fromClub = (() => { const c = locationFromClub(defaults); return c.city === draft.city && c.country === draft.country && Boolean(c.city) })()
+  const fromClub = locationIsFromClub(defaults, draft)
   const flag = countries.find((c) => c.name === draft.country)?.flag_emoji ?? null
   // Live cover preview (Figma O4): the club's colours from its crest, the team chip, the role.
   const previewPill = genderPill(draft.gender)
