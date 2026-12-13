@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
@@ -8,6 +8,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useSquircle } from '@/lib/squircle'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { SPRING, animateSpring, prefersReducedMotion, springValue, stopSpring } from '@/lib/spring'
+import { slideOutGhost } from '@/lib/sheetGhost'
 import type { SpringValue } from '@/lib/spring'
 import { SHEET_DRAG_SLOP, SHEET_VELOCITY_WINDOW_MS, sheetDragVelocity, scrollerWithin, sheetDragCloses, startsSheetDrag } from '@/lib/sheetDrag'
 
@@ -32,12 +33,26 @@ interface BottomSheetProps {
  */
 export function BottomSheet({ open, onClose, ariaLabel, children, className, initialFocus = 'first' }: BottomSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  // Closing slides down (UX lead, 2026-12-13): after `open` turns false the
+  // sheet stays mounted, with the children it last had, until the close
+  // spring is out of sight. A drag that already took it off screen skips it.
+  const [present, setPresent] = useState(open)
+  if (open && !present) setPresent(true)
+  const openRef = useRef(open)
+  openRef.current = open
+  const lastChildren = useRef(children)
+  if (open) lastChildren.current = children
+  /** Where the panel sits now, px below its rest position. */
+  const offsetRef = useRef(0)
+  /** The drag already moved it off screen: unmount without a second slide. */
+  const offscreenRef = useRef(false)
   useFocusTrap({ containerRef: panelRef, isActive: open, initialFocusRef: initialFocus === 'panel' ? panelRef : undefined })
   useBodyScrollLock(open)
   // Continuous corners: top only on phones, all four where it floats centred.
   const floating = useMediaQuery('(min-width: 640px)')
   // iOS lays the keyboard over the page: lift the sheet so a text field in it stays in view.
-  const kb = useKeyboardInset(open)
+  // `present`, not `open`: a closing sheet follows the keyboard down.
+  const kb = useKeyboardInset(present)
   // iOS app: pinned to the full screen height and lifted with the keyboard as
   // it moves, so the web view shrinking under it never moves the sheet
   // (design spec 2026-12-13). Web: lifted by the visual-viewport inset.
@@ -48,7 +63,11 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
   const sheetFrame: CSSProperties | undefined = kb.keyboard
     ? { height: kb.screen, bottom: 'auto', paddingBottom: kb.keyboard }
     : kb.inset ? { paddingBottom: kb.inset } : undefined
-  useSquircle(panelRef, floating ? 28 : { tl: 28, tr: 28 }, 0.6, open)
+  const kbScreenRef = useRef(0)
+  kbScreenRef.current = kb.screen
+  const floatingRef = useRef(floating)
+  floatingRef.current = floating
+  useSquircle(panelRef, floating ? 28 : { tl: 28, tr: 28 }, 0.6, present)
 
   useEffect(() => {
     if (!open) return
@@ -76,7 +95,9 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     const scrim = scrimRef.current
     if (!panel) return
     const from = panel.getBoundingClientRect().height || 320
+    offscreenRef.current = false
     const value = springValue(1, (p) => {
+      offsetRef.current = Math.max(0, p * from)
       panel.style.transform = p <= 0.0005 ? '' : `translate3d(0, ${(p * from).toFixed(2)}px, 0)`
       if (scrim) scrim.style.opacity = String(1 - Math.min(1, Math.max(0, p)))
     })
@@ -86,10 +107,72 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     return () => {
       stopSpring(value)
       openSpring.current = null
+      // Closing: the close spring takes over from where the panel is.
+      if (!openRef.current) return
       panel.style.transform = ''
       if (scrim) scrim.style.opacity = ''
     }
   }, [open])
+
+  // Every close the app triggers (Save, Cancel, Done, a row, the scrim,
+  // Escape) slides the panel down with sheetClose and fades the scrim with it
+  // (UX lead, 2026-12-13). The page takes taps at once; a focused field blurs
+  // so the keyboard goes down with the sheet; it unmounts within 2 px of off
+  // screen. Reduce Motion, and the floating desktop dialog: a 200 ms fade.
+  useLayoutEffect(() => {
+    if (open || !present) return
+    const panel = panelRef.current
+    const scrim = scrimRef.current
+    const frame = panel?.parentElement
+    if (!panel || offscreenRef.current) { offscreenRef.current = false; setPresent(false); return }
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && panel.contains(focused)) focused.blur()
+    if (frame) frame.style.pointerEvents = 'none'
+    let done = false
+    const finish = () => { if (done) return; done = true; setPresent(false) }
+    const reset = () => {
+      panel.style.transition = ''
+      panel.style.opacity = ''
+      if (scrim) { scrim.style.transition = ''; scrim.style.opacity = '' }
+      if (frame) frame.style.pointerEvents = ''
+    }
+    if (floating || prefersReducedMotion()) {
+      panel.style.transition = 'opacity 200ms ease'
+      panel.style.opacity = '0'
+      if (scrim) { scrim.style.transition = 'opacity 200ms ease'; scrim.style.opacity = '0' }
+      const id = window.setTimeout(finish, 200)
+      return () => { window.clearTimeout(id); if (!done) reset() }
+    }
+    // Off the bottom of the screen, keyboard lift included.
+    const rect = panel.getBoundingClientRect()
+    const screenBottom = Math.max(window.innerHeight, kbScreenRef.current)
+    const target = offsetRef.current + Math.max(rect.height, screenBottom - rect.top)
+    const startScrim = scrim ? Number(scrim.style.opacity || 1) : 1
+    const value = springValue(offsetRef.current, (y) => {
+      offsetRef.current = y
+      panel.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`
+      if (scrim) scrim.style.opacity = String(Math.max(0, startScrim * (1 - y / target)))
+      if (y >= target - 2) finish()
+    })
+    animateSpring(value, target, { ...SPRING.sheetClose, onDone: finish })
+    return () => {
+      stopSpring(value)
+      if (done) return
+      // Opened again mid-close: the open spring rises from here.
+      reset()
+    }
+  }, [open, present, floating])
+
+  // A sheet whose owner unmounts it outright (it renders only while open)
+  // can't stay mounted: a static copy of the panel and scrim slides down in
+  // its place, so those sheets close the same way.
+  const presentRef = useRef(present)
+  presentRef.current = present
+  useLayoutEffect(() => () => {
+    const panel = panelRef.current
+    if (!presentRef.current || !panel || offscreenRef.current || typeof document === 'undefined') return
+    slideOutGhost(panel, scrimRef.current, { offset: offsetRef.current, screen: Math.max(window.innerHeight, kbScreenRef.current), fade: floatingRef.current || prefersReducedMotion() })
+  }, [])
 
   // Drag down to close (phones). The grabber has always promised it; before
   // 2026-12 no sheet answered the swipe. lib/sheetDrag.ts has the rules.
@@ -109,6 +192,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     let height = 0
     let settle: SpringValue | null = null
     const paint = (y: number) => {
+      offsetRef.current = Math.max(0, y)
       panel.style.transform = y > 0.5 ? `translate3d(0, ${y.toFixed(2)}px, 0)` : ''
       if (scrim) scrim.style.opacity = String(1 - Math.min(1, Math.max(0, y / (height || 1))))
     }
@@ -163,7 +247,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
       const close = sheetDragCloses(dy, height, velocity)
       // The page under a closing sheet takes taps at once.
       if (close && panel.parentElement) panel.parentElement.style.pointerEvents = 'none'
-      if (prefersReducedMotion()) { if (close) onCloseRef.current(); return }
+      if (prefersReducedMotion()) { if (close) { offscreenRef.current = true; onCloseRef.current() } return }
       if (close) {
         // Close as soon as the sheet is out of sight: a critically damped
         // spring crawls its last pixels for ~1 s, and an invisible sheet
@@ -173,10 +257,12 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
           if (done) return
           done = true
           if (settle) { stopSpring(settle); settle = null }
+          offscreenRef.current = true
           onCloseRef.current()
           // A sheet whose owner kept it open comes back instead of staying off screen.
           requestAnimationFrame(() => {
-            if (!panel.isConnected) return
+            if (!panel.isConnected || !openRef.current) return
+            offscreenRef.current = false
             paint(0)
             if (panel.parentElement) panel.parentElement.style.pointerEvents = ''
           })
@@ -203,11 +289,21 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     }
   }, [open, floating])
 
-  if (!open || typeof document === 'undefined') return null
+  if (!present || typeof document === 'undefined') return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[10000] flex items-end justify-center sm:items-center" role="presentation" style={sheetFrame} data-keyboard-inset={(kb.keyboard || kb.inset) || undefined}>
-      <div ref={scrimRef} className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
+    <div
+      className="fixed inset-0 z-[10000] flex items-end justify-center sm:items-center"
+      role="presentation"
+      style={sheetFrame}
+      data-keyboard-inset={(kb.keyboard || kb.inset) || undefined}
+      // A closing sheet is gone for assistive tech and taps at once; only its
+      // picture slides away.
+      aria-hidden={open ? undefined : true}
+      inert={open ? undefined : true}
+      data-closing={open ? undefined : ''}
+    >
+      <div ref={scrimRef} className="absolute inset-0 bg-black/40" onClick={open ? onClose : undefined} aria-hidden="true" />
       <div
         ref={panelRef}
         role="dialog"
@@ -227,7 +323,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
           {/* No grabber on desktop dialogs (design audit B5). */}
           <span className="h-[5px] w-9 rounded-full bg-ink-4 lg:hidden" />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{open ? children : lastChildren.current}</div>
       </div>
     </div>,
     document.body,
