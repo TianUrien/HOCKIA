@@ -105,6 +105,8 @@ function backLabelFor(state: { returnTo?: unknown; from?: unknown; backLabel?: u
   if (/^\/opportunities\/[^/]+/.test(path)) return tInbox('messagesPage.back.opportunity')
   if (/^\/opportunities\b/.test(path)) return tInbox('messagesPage.back.opportunities')
   if (/^\/community\b/.test(path)) return tInbox('messagesPage.back.community')
+  // Phone tabs (nav v2): /inbox is Messages, /inbox/activity and /inbox/requests are Activity.
+  if (/^\/(inbox\/(activity|requests)|notifications)\b/.test(path)) return tInbox('messagesPage.back.activity')
   if (/^\/inbox\b/.test(path)) return tInbox('messagesPage.back.inbox')
   if (/^\/home\b/.test(path)) return tInbox('messagesPage.back.home')
   return tInbox('messagesPage.back.fallback')
