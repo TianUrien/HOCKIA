@@ -1,3 +1,4 @@
+import { holdInView } from '@/lib/holdInView'
 import { useEffect, useRef, useState } from 'react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { buttonClassName } from '@/components/ui/buttonClasses'
@@ -65,6 +66,19 @@ export function AboutSheet({ open, onClose, onSaved }: AboutSheetProps) {
       const { error: updateError } = await supabase.from('profiles').update({ bio: bio || null } as never).eq('id', user.id)
       if (updateError) throw updateError
       aboutDrafts.clear(user.id)
+      // Keep About where the member left it (simulator, 2026-12-13): About ends
+      // the profile, and the bio is shorter than the empty "Write a short bio"
+      // card, so the page got shorter and WebKit clamped the scroll 44 pt.
+      // Hold its height (it may still grow), and follow any re-layout above it
+      // (the next-step card changes once a bio exists).
+      const about = document.getElementById('about')
+      if (about instanceof HTMLElement) {
+        // flow-root keeps the empty card's bottom margin inside the section,
+        // so the held height counts it (it leaked 8 pt otherwise).
+        about.style.display = 'flow-root'
+        about.style.minHeight = `${about.offsetHeight}px`
+      }
+      holdInView(about)
       invalidateProfile({ userId: user.id, reason: 'edit-profile-field' })
       void hapticSuccess()
       onClose()
