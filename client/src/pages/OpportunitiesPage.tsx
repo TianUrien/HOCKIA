@@ -89,6 +89,31 @@ const isSortValue = (v: string | null): v is SortValue =>
   v !== null && (SORT_VALUES as readonly string[]).includes(v)
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
+/** Filters as the URL sets them when the page mounts. */
+function filtersFromParams(searchParams: URLSearchParams): FiltersState {
+  const roleParam = searchParams.get('role')
+  // The dropdown is labelled "Category"; the canonical param stays
+  // `gender` for backward compatibility, but `?category=` is accepted
+  // as an alias so the label and the shareable URL agree.
+  const genderParam = searchParams.get('gender') ?? searchParams.get('category')
+  const appliedParam = searchParams.get('applied')
+  return {
+    country: searchParams.get('country') || '',
+    role: (roleParam === 'player' || roleParam === 'coach') ? roleParam : 'all',
+    gender: isGenderFilterValue(genderParam) ? genderParam : 'all',
+    position: searchParams.get('position') || '',
+    euPassport: searchParams.get('eu_passport') === 'true',
+    applied: appliedParam === 'mine' ? 'mine' : 'all',
+  }
+}
+
+const vacancyFilterKey = (f: FiltersState) => `${f.role}-${f.gender}-${f.position}-${f.euPassport}`
+
+type ClubSummary = { id: string; full_name: string; avatar_url: string | null; role: string | null; current_club: string | null; coach_current_role?: string | null; womens_league_division: string | null; mens_league_division: string | null }
+type WorldClubSummary = { id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagueName: string | null }
+type OpenFeed = { vacanciesData: Vacancy[]; clubsMap: Record<string, ClubSummary>; wcMap: Record<string, WorldClubSummary> }
+type AppliedRow = { opportunity_id: string; status: string | null; applied_at: string | null; opportunities: { status: string | null } | null }
+
 export default function OpportunitiesPage() {
   const t = useOpportunitiesT()
   // On /opportunities/in/<country> the head is the country's, the one the
@@ -117,15 +142,21 @@ export default function OpportunitiesPage() {
   const canPostOpportunity = profile?.role === 'club'
     || (profile?.role === 'coach' && profile?.coach_recruits_for_team === true)
 
-  const [vacancies, setVacancies] = useState<Vacancy[]>([])
-  const [clubs, setClubs] = useState<Record<string, { id: string; full_name: string; avatar_url: string | null; role: string | null; current_club: string | null; coach_current_role?: string | null; womens_league_division: string | null; mens_league_division: string | null }>>({})
-  const [worldClubsMap, setWorldClubsMap] = useState<Record<string, { id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagueName: string | null }>>({})
-  const [userApplications, setUserApplications] = useState<string[]>([])
+  // Back on the tab: paint what the app already loaded in this session at
+  // once (no skeleton), then refresh it quietly (founder, 2026-12-13).
+  const [cached] = useState(() => ({
+    feed: queryClient.getQueryData<OpenFeed>(qk.openVacancies(isCurrentUserTestAccount ? 'test' : 'std', vacancyFilterKey(filtersFromParams(searchParams)))),
+    apps: user ? queryClient.getQueryData<AppliedRow[]>(qk.userApplications(user.id)) : undefined,
+  }))
+  const [vacancies, setVacancies] = useState<Vacancy[]>(() => cached.feed?.vacanciesData ?? [])
+  const [clubs, setClubs] = useState<Record<string, ClubSummary>>(() => cached.feed?.clubsMap ?? {})
+  const [worldClubsMap, setWorldClubsMap] = useState<Record<string, WorldClubSummary>>(() => cached.feed?.wcMap ?? {})
+  const [userApplications, setUserApplications] = useState<string[]>(() => cached.apps?.map((a) => a.opportunity_id) ?? [])
   // The viewer's own status per applied role — the preview shows the real
   // status (No reply, Shortlisted…) instead of a generic "submitted".
-  const [applicationStatuses, setApplicationStatuses] = useState<Record<string, string>>({})
-  const [appliedAt, setAppliedAt] = useState<Record<string, string>>({})
-  const [activeApplicationCount, setActiveApplicationCount] = useState(0)
+  const [applicationStatuses, setApplicationStatuses] = useState<Record<string, string>>(() => Object.fromEntries((cached.apps ?? []).filter((a) => a.status).map((a) => [a.opportunity_id, a.status as string])))
+  const [appliedAt, setAppliedAt] = useState<Record<string, string>>(() => Object.fromEntries((cached.apps ?? []).filter((a) => a.applied_at).map((a) => [a.opportunity_id, a.applied_at as string])))
+  const [activeApplicationCount, setActiveApplicationCount] = useState(() => (cached.apps ?? []).filter((a) => isActiveApplication(a.status, a.opportunities?.status === 'open')).length)
   // Clubs and coaches post, edit and post again in the three-step flow
   // (PostRoleScreen) on every width; the old create modal is gone from here.
   const postNew = () => startCreate('opportunity', navigate)
@@ -173,21 +204,25 @@ export default function OpportunitiesPage() {
   // Opportunities v2 (phone and desktop): filters sheet + quick chips + role
   // cards, applied client-side on top of the open list. A card opens the
   // role page (/opportunities/:id) on every width (desktop ruling 16 Oct 2026).
-  const [roleFilters, setRoleFilters] = useState<RoleFilters>(EMPTY_ROLE_FILTERS)
+  // A player's own team is preselected once on phones; they can turn it off.
+  // Set in the first render when the profile is already known, so a list
+  // painted from the cache is already the filtered one (design review of
+  // PR 834: the first frame showed every team, then swapped to Women's).
+  const myTeam = ownTeam(profile)
+  const teamPreselected = useRef(Boolean(isPhone && myTeam))
+  const [roleFilters, setRoleFilters] = useState<RoleFilters>(() => (isPhone && myTeam ? { ...EMPTY_ROLE_FILTERS, gender: myTeam } : EMPTY_ROLE_FILTERS))
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [sortOpen, setSortOpen] = useState(false)
   // Phone: Applied is a tab in place (founder 2026-12-11), not a separate page.
   // ?tab=applied and the old ?applied=mine link both land on it.
   const [phoneTab, setPhoneTab] = useState<'open' | 'applied'>(() => (searchParams.get('tab') === 'applied' || searchParams.get('applied') === 'mine' ? 'applied' : 'open'))
-  // A player's own team is preselected once, when the profile is known; they can turn it off.
-  const myTeam = ownTeam(profile)
-  const teamPreselected = useRef(false)
+  // Profile known only after mount: preselect then.
   useEffect(() => {
     if (teamPreselected.current || !isPhone || !myTeam) return
     teamPreselected.current = true
     setRoleFilters((f) => (f.gender ? f : { ...f, gender: myTeam }))
   }, [isPhone, myTeam])
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(() => !cached.feed)
   // Hockia AI (beta): the header mascot opens the sheet; a one-time tip says so.
   const showAi = useHockiaAiSheet((st) => st.show)
   const [aiTip, setAiTip] = useState(() => { try { return !localStorage.getItem('hockia-ai-tip-seen') } catch { return false } })
@@ -214,22 +249,7 @@ export default function OpportunitiesPage() {
   useScrollRestore(!isLoading)
 
   // Filters — initialized from URL params
-  const [filters, setFilters] = useState<FiltersState>(() => {
-    const roleParam = searchParams.get('role')
-    // The dropdown is labelled "Category"; the canonical param stays
-    // `gender` for backward compatibility, but `?category=` is accepted
-    // as an alias so the label and the shareable URL agree.
-    const genderParam = searchParams.get('gender') ?? searchParams.get('category')
-    const appliedParam = searchParams.get('applied')
-    return {
-      country: searchParams.get('country') || '',
-      role: (roleParam === 'player' || roleParam === 'coach') ? roleParam : 'all',
-      gender: isGenderFilterValue(genderParam) ? genderParam : 'all',
-      position: searchParams.get('position') || '',
-      euPassport: searchParams.get('eu_passport') === 'true',
-      applied: appliedParam === 'mine' ? 'mine' : 'all',
-    }
-  })
+  const [filters, setFilters] = useState<FiltersState>(() => filtersFromParams(searchParams))
 
   // Sort — newest first by default. Persisted to ?sort= when non-default.
   const [sort, setSort] = useState<SortValue>(() => {
@@ -278,11 +298,11 @@ export default function OpportunitiesPage() {
   // ─── Data Fetching ─────────────────────────────────────────────────────────
 
   const fetchVacancies = useCallback(async (options?: { skipCache?: boolean; silent?: boolean }) => {
-    if (!options?.silent) setIsLoading(true)
+    const queryKey = qk.openVacancies(isCurrentUserTestAccount ? 'test' : 'std', vacancyFilterKey(filters))
+    // A copy already in memory stays on screen while it refreshes.
+    const showSkeleton = !options?.silent && !queryClient.getQueryData(queryKey)
+    if (showSkeleton) setIsLoading(true)
     setFetchError(null)
-
-    const filterKey = `${filters.role}-${filters.gender}-${filters.position}-${filters.euPassport}`
-    const queryKey = qk.openVacancies(isCurrentUserTestAccount ? 'test' : 'std', filterKey)
 
     await monitor.measure('fetch_vacancies', async () => {
       try {

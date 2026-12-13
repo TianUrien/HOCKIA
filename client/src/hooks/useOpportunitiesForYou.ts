@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { Vacancy } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
@@ -76,18 +77,15 @@ export function useOpportunitiesForYou(enabled: boolean, forRole: 'player' | 'co
   const userId = useAuthStore((s) => s.user?.id)
   const profile = useAuthStore((s) => s.profile)
   const { countries, loading: countriesLoading } = useCountries()
-  const [rows, setRows] = useState<RawRow[]>([])
-  const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set())
-  const [loading, setLoading] = useState(enabled)
-
-  useEffect(() => {
-    if (!enabled || !userId) {
-      setRows([])
-      setLoading(false)
-      return
-    }
-    let cancelled = false
-    void (async () => {
+  // Cached per member and role: back on Home the rail paints with the rows
+  // this session already has and refreshes behind them, instead of popping
+  // in late and pushing the feed down (founder, 2026-12-13). staleTime 0
+  // keeps it as fresh as the old fetch-on-mount.
+  const query = useQuery({
+    queryKey: ['opportunities', 'for-you', userId ?? null, forRole] as const,
+    enabled: enabled && !!userId,
+    staleTime: 0,
+    queryFn: async () => {
       const [oppsRes, appliedRes] = await Promise.all([
         supabase
           .from('opportunities')
@@ -98,29 +96,28 @@ export function useOpportunitiesForYou(enabled: boolean, forRole: 'player' | 'co
           .eq('opportunity_type', forRole)
           // A recruiting coach must never be recommended their OWN role
           // (players can't own roles, so this only bites for coaches).
-          .neq('club_id', userId)
+          .neq('club_id', userId as string)
           .order('created_at', { ascending: false })
           .limit(FETCH_POOL),
         supabase
           .from('opportunity_applications')
           .select('opportunity_id')
-          .eq('applicant_id', userId),
+          .eq('applicant_id', userId as string),
       ])
-      if (cancelled) return
       if (oppsRes.error) {
         logger.debug('[opportunities-for-you] fetch failed', oppsRes.error.message)
-        setRows([])
-        setLoading(false)
-        return
+        return { rows: [] as RawRow[], appliedIds: [] as string[] }
       }
-      setRows((oppsRes.data ?? []) as unknown as RawRow[])
-      setAppliedIds(
-        new Set(((appliedRes.data ?? []) as { opportunity_id: string }[]).map((a) => a.opportunity_id)),
-      )
-      setLoading(false)
-    })()
-    return () => { cancelled = true }
-  }, [enabled, userId, forRole])
+      return {
+        rows: (oppsRes.data ?? []) as unknown as RawRow[],
+        appliedIds: ((appliedRes.data ?? []) as { opportunity_id: string }[]).map((a) => a.opportunity_id),
+      }
+    },
+  })
+  const active = enabled && !!userId
+  const rows = useMemo(() => (active ? query.data?.rows ?? [] : []), [active, query.data])
+  const appliedIds = useMemo(() => new Set(active ? query.data?.appliedIds ?? [] : []), [active, query.data])
+  const loading = active && query.isPending
 
   const result = useMemo((): { mode: 'matched' | 'newest'; items: OpportunityForYou[] } => {
     if (!profile) return { mode: 'newest', items: [] }

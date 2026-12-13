@@ -5,7 +5,7 @@
  * Displays a searchable, filterable member directory.
  */
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react'
 import { Loader2, Search, Users } from 'lucide-react'
 import { useNavigationType } from 'react-router-dom'
 import { useOpenRoleCounts } from '@/hooks/useOpenRoleCounts'
@@ -451,17 +451,20 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
     const seq = ++fetchSeqRef.current
     const isLatest = () => seq === fetchSeqRef.current
 
-    // Fastest path: fresh data already in the query cache → hand it
-    // back synchronously, never touch isLoading or measure.
+    // Data already in the query cache → hand it back synchronously, never
+    // touch isLoading. Fresh: done. Older: it stays on screen, undimmed,
+    // while a quiet refetch replaces it (founder, 2026-12-13: back on the
+    // tab, the grid dimmed and faded in again).
     const cachedState = queryClient.getQueryState<Profile[]>(queryKey)
-    if (cachedState?.data !== undefined && Date.now() - cachedState.dataUpdatedAt < 30_000) {
-      setBaseMembers(cachedState.data)
+    const hasCached = cachedState?.data !== undefined
+    if (hasCached) {
+      setBaseMembers(cachedState.data as Profile[])
       setLoadError(false)
       setIsLoading(false)
-      return
+      if (Date.now() - cachedState.dataUpdatedAt < 30_000) return
+    } else {
+      setIsLoading(true)
     }
-
-    setIsLoading(true)
     setLoadError(false)
     try {
       const members = await queryClient.fetchQuery({
@@ -718,8 +721,11 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
     )
   }, [searchQuery, baseMembers])
 
-  // Update grid with client-side results instantly; fall back to server when no matches
-  useEffect(() => {
+  // Update grid with client-side results instantly; fall back to server when no matches.
+  // Layout effects (this one and the displayed-members one below) so the
+  // members → grid steps land before the next paint: no frame with an empty
+  // grid and "No members yet" between them.
+  useLayoutEffect(() => {
     setAllMembers(clientFilteredMembers)
     setIsSearching(false)
 
@@ -1242,7 +1248,7 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
   // flipping the sort dropdown momentarily hid the 13th card until
   // the user scrolled. Preserve the loaded count across resorts by
   // slicing to `page * pageSize` instead of `pageSize`.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isRestoredRef.current) {
       const endIndex = page * pageSize
       setDisplayedMembers(filteredMembers.slice(0, endIndex))
@@ -1354,7 +1360,10 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
     sort: clubView && sort === 'newest' ? t('people.deckSort.bestFit') : t(`people.deckSort.${sortKey}`),
   })
 
-  const isBusy = isLoading || isSearching || authLoading
+  // Members are in but the grid has not caught up yet (the steps above):
+  // busy, so the empty state never flashes for a list that has people.
+  const gridCatchingUp = displayedMembers.length === 0 && (filteredMembers.length > 0 || (allMembers !== clientFilteredMembers && clientFilteredMembers.length > 0))
+  const isBusy = isLoading || isSearching || authLoading || gridCatchingUp
   // A brand never lists itself, so on the Brands tab "No members yet" reads as broken (iOS audit 2026-11-06).
   const brandSeesOnlyItself = roleFilter === 'brand' && currentUserProfile?.role === 'brand'
   const showSkeletons = isBusy && displayedMembers.length === 0

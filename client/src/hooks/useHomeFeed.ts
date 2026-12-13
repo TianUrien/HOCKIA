@@ -100,7 +100,13 @@ export function useHomeFeed(filters?: UseHomeFeedFilters): UseHomeFeedResult {
     // focus closes the gap when the user comes back to web. Global
     // queryClient default is `false` (too aggressive for non-feed
     // queries); enabling it per-feed keeps the rest of the app quiet.
-    refetchOnWindowFocus: true,
+    // 'always': the staleTime below must not weaken that cross-device refresh.
+    refetchOnWindowFocus: 'always',
+    // Coming back to Home from another tab keeps the feed as it was: a
+    // remount refetch inserted new posts on top and pushed the whole feed
+    // down mid-transition (founder, 2026-12-13). New posts still arrive
+    // through the "new posts" pill, pull to refresh and window focus.
+    staleTime: 120_000,
     queryFn: async ({ pageParam }) => {
       const offset = typeof pageParam === 'number' ? pageParam : 0
 
