@@ -34,6 +34,8 @@ import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { MascotAvatar } from '@/components/hockiaAi/mascot'
 import { AI_TEXT_MAX, applyAiDraft, checkSummary, draftToAi, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
 import { ReviseBar, type ReviseResult } from '@/components/hockiaAi/ReviseBar'
+import { AiQuestionCard, type AnswerResult } from '@/components/hockiaAi/AiQuestionCard'
+import { answerInstruction, answerRole, roleQuestions, takeRoleAnswer, type AiQuestion, type RoleQuestionKey } from '@/lib/aiQuestions'
 import { AiFilledBanner, AiFilledMark } from '@/components/hockiaAi/AiFilledMark'
 import { stillFilled } from '@/lib/aiFilled'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
@@ -218,7 +220,8 @@ export default function PostRoleScreen({ draftId }: Props) {
   // "Tell Hockia AI what to change" on Check your opportunity (slice 6, export 3):
   // the draft as the club sees it plus its words → a whole new draft, applied
   // over the drafted fields. Location, cover and requirements stay. Nothing is posted.
-  const revise = async (instruction: string): Promise<ReviseResult> => {
+  // `take`: a question's typed answer keeps only the asked field (slice 7); null means it gave nothing.
+  const revise = async (instruction: string, take?: (cur: PostRoleDraft, ai: AiRoleDraft) => PostRoleDraft | null): Promise<AnswerResult> => {
     const base = draftRef.current
     if (!base) return 'failed'
     try {
@@ -227,16 +230,42 @@ export default function PostRoleScreen({ draftId }: Props) {
       const res = data as { draft?: AiRoleDraft | null; reason?: string } | null
       trackDbEvent('hockia_ai_revise', 'opportunity', undefined, { result: res?.draft ? 'draft' : res?.reason ?? 'failed' })
       if (!res?.draft) return res?.reason === 'limit' ? 'limit' : 'failed'
+      if (take) {
+        const next = take(base, res.draft)
+        if (!next) return 'unusable'
+        touched.current = true
+        setProblem(null)
+        setDraft(next)
+        return 'done'
+      }
+      const next = applyAiDraft(base, res.draft)
+      // Nothing changed (e.g. "remove housing" when it is the only item, which the server keeps): say so, never "Changed".
+      if (JSON.stringify(next) === JSON.stringify(base)) return 'failed'
       touched.current = true
       setProblem(null)
-      setDraft((cur) => applyAiDraft(cur, res.draft as AiRoleDraft))
+      setDraft(next)
       addToast(tHockiaAi('revise.done'), 'success')
       return 'done'
     } catch (err) {
       logger.error('[PostRole] revise failed', err)
       return 'failed'
     }
+  }  // Hockia AI asks (slice 7): worked out once from the draft the club arrives with.
+  const [questions, setQuestions] = useState<AiQuestion<RoleQuestionKey>[] | null>(null)
+  const [doneQuestions, setDoneQuestions] = useState<RoleQuestionKey[]>([])
+  useEffect(() => {
+    // Wait for the drafted fields (seeded from the start sheet once the profile is in).
+    const seeded = Boolean(draft.title.trim() || draft.description.trim() || draft.position)
+    if (questions || !aiMode || !loaded || !seeded) return
+    setQuestions(roleQuestions(draft))
+  }, [questions, aiMode, loaded, draft])
+  const stillOpen = new Set(roleQuestions(draft, true).map((q) => q.key))
+  const openQuestion = (questions ?? []).find((q) => !doneQuestions.includes(q.key) && stillOpen.has(q.key)) ?? null
+  const answered = (key: RoleQuestionKey, how: 'chip' | 'typed' | 'skip') => {
+    setDoneQuestions((xs) => [...xs, key])
+    trackDbEvent('hockia_ai_question', 'opportunity', undefined, { key, how })
   }
+
   // A new opportunity on the phone: "You are on: New opportunity". Editing a live one is not this screen.
   useAiScreen(phone && !editing ? 'newOpportunity' : null, null, fillFromWords)
   useEffect(() => {
@@ -1082,7 +1111,16 @@ export default function PostRoleScreen({ draftId }: Props) {
 
       <div className="shrink-0 border-t border-line bg-white px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2.5 lg:flex lg:items-center lg:justify-end lg:gap-3 lg:border-t-0 lg:px-5 lg:pb-0 lg:pt-5">
         {problem && <p role="alert" className="pb-2 text-center text-secondary text-status-danger lg:mr-auto lg:pb-0 lg:text-left">{problem}</p>}
-        {aiCheck && aiMode && phone && !editing && <ReviseBar onRevise={revise} testId="post-role-revise" />}
+        {aiCheck && aiMode && phone && !editing && (openQuestion ? (
+          <AiQuestionCard
+            question={openQuestion}
+            index={(questions ?? []).indexOf(openQuestion)}
+            total={(questions ?? []).length}
+            onChip={(v) => { touched.current = true; setProblem(null); setDraft((d) => answerRole(d, openQuestion.key, v)); answered(openQuestion.key, 'chip') }}
+            onTyped={async (text) => { const key = openQuestion.key; const res = await revise(answerInstruction(openQuestion.text, text), (cur, ai) => takeRoleAnswer(cur, key, ai)); if (res === 'done') answered(key, 'typed'); return res }}
+            onSkip={() => answered(openQuestion.key, 'skip')}
+          />
+        ) : <ReviseBar onRevise={(i) => revise(i).then((r): ReviseResult => (r === 'unusable' ? 'failed' : r))} testId="post-role-revise" />)}
         {isDesktop && (
           <button type="button" onClick={back} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full' })}>
             {copy.back ? t('postRole.back') : t('postRole.cancel')}
