@@ -39,6 +39,13 @@ const sizeClasses = {
   xl: 'w-24 h-24 text-3xl'
 }
 
+/** Avatar URLs already shown in this session (capped so it stays small). */
+const shownAvatars = new Set<string>()
+function rememberShownAvatar(url: string) {
+  if (shownAvatars.size >= 500) shownAvatars.clear()
+  shownAvatars.add(url)
+}
+
 export default function Avatar({
   src,
   alt,
@@ -52,7 +59,15 @@ export default function Avatar({
   previewInteraction = 'auto',
   role,
 }: AvatarProps) {
-  const [imageLoaded, setImageLoaded] = useState(false)
+  const optimizedSrc = useMemo(
+    () => getImageUrl(src, AVATAR_SIZE_MAP[size] ?? 'avatar-sm'),
+    [src, size]
+  )
+  // A photo this session already showed paints at once, with no grey pulse
+  // and no fade: tab switches re-mount every header and feed avatar
+  // (founder, 2026-12-13: "the photo loads at a different second").
+  const [imageLoaded, setImageLoaded] = useState(() => Boolean(optimizedSrc && shownAvatars.has(optimizedSrc)))
+  const [instant] = useState(imageLoaded)
   const [imageError, setImageError] = useState(false)
   // When the image path doesn't render AND we know the role, swap the
   // generic purple/initials block for a role-tinted SVG placeholder.
@@ -66,11 +81,6 @@ export default function Avatar({
   // A club crest or brand logo is a rounded square on white, never a circle
   // (same tile as OrgLogo). With no image the placeholder keeps its circle.
   const orgImage = Boolean(src && !imageError && (role === 'club' || role === 'brand'))
-
-  const optimizedSrc = useMemo(
-    () => getImageUrl(src, AVATAR_SIZE_MAP[size] ?? 'avatar-sm'),
-    [src, size]
-  )
 
   const triggerPreview = () => {
     if (!canPreview || !src) return
@@ -131,13 +141,13 @@ export default function Avatar({
             alt={alt || tCommon('avatar.alt')}
             className={cn(
               orgImage ? orgImageClass(src) : 'absolute inset-0 h-full w-full object-cover',
-              'transition-opacity duration-200',
+              !instant && 'transition-opacity duration-200',
               imageLoaded ? "opacity-100" : "opacity-0"
             )}
             loading={loading}
             fetchPriority={fetchPriority}
             decoding="async"
-            onLoad={() => setImageLoaded(true)}
+            onLoad={() => { if (optimizedSrc) rememberShownAvatar(optimizedSrc); setImageLoaded(true) }}
             onError={() => setImageError(true)}
           />
           {orgImage && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/10" />}
