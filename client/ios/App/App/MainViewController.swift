@@ -60,6 +60,13 @@ public class AppSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
             }
             webView.backgroundColor = .white
             webView.scrollView.backgroundColor = .white
+            // With Keyboard resize 'native' the web view shrinks above the
+            // keyboard, and for a frame while a sheet and the keyboard go
+            // down together the window behind it showed: black by default.
+            // White = the sheet surface, so such a frame reads as sheet
+            // (UX review on an iPhone 16, 2026-12-14).
+            webView.superview?.backgroundColor = .white
+            webView.window?.backgroundColor = .white
             if #available(iOS 15.0, *) {
                 webView.underPageBackgroundColor = .white
             }

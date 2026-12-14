@@ -26,14 +26,11 @@ import NativeUpdatePrompt from '@/components/NativeUpdatePrompt'
 import UpdateOnNavigate from '@/components/UpdateOnNavigate'
 import AppRatingPrompt from '@/components/AppRatingPrompt'
 import { GlobalHockiaAiSheet } from '@/components/hockiaAi/GlobalHockiaAiSheet'
-import { GetReadySheet } from '@/components/marketplace/GetReadySheet'
 import { DiscoverRedirect } from '@/components/hockiaAi/DiscoverRedirect'
-import ContactModal from '@/components/ContactModal'
 import { useEngagementTracking } from '@/hooks/useEngagementTracking'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { recordEntryTouch } from '@/lib/attribution'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
-import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal'
 import Landing from '@/pages/Landing'
 import NativeWelcome from '@/pages/NativeWelcome'
 import { IS_NATIVE } from '@/lib/isNative'
@@ -51,6 +48,8 @@ import OfflinePage from '@/pages/OfflinePage'
 import TermsGate from '@/components/TermsGate'
 import ShortLinkGate from '@/components/ShortLinkGate'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { useContactModal } from '@/lib/contact'
+import { useGetReady } from '@/components/marketplace/getReadyStore'
 import NativeDeepLinkRouter from '@/components/NativeDeepLinkRouter'
 import NativePushBridge from '@/components/NativePushBridge'
 import AgeGate from '@/components/AgeGate'
@@ -65,6 +64,9 @@ import { CreateStartHost } from '@/components/create/CreateStartHost'
 // Developers behind a footer link. Kept out of the eager shell so the
 // initial-load gzip budget keeps headroom (2026-09-21: 477KB / 480KB).
 const SettingsPage = lazyWithRetry(() => import('@/pages/SettingsPage'))
+const ContactModal = lazyWithRetry(() => import('@/components/ContactModal'))
+const KeyboardShortcutsModal = lazyWithRetry(() => import('@/components/KeyboardShortcutsModal'))
+const GetReadySheet = lazyWithRetry(() => import('@/components/marketplace/GetReadySheet').then((m) => ({ default: m.GetReadySheet })))
 const DevelopersPage = lazyWithRetry(() => import('@/pages/DevelopersPage'))
 const OAuthConsentPage = lazyWithRetry(() => import('@/pages/OAuthConsentPage'))
 const AboutPage = lazyWithRetry(() => import('@/pages/AboutPage'))
@@ -361,7 +363,31 @@ function ScrollToTop() {
 function KeyboardShortcutsManager() {
   const [showHelp, setShowHelp] = useState(false)
   useKeyboardShortcuts({ onShowHelp: () => setShowHelp(true) })
-  return <KeyboardShortcutsModal isOpen={showHelp} onClose={() => setShowHelp(false)} />
+  // Loaded on first use, outside the first-load budget; stays mounted after.
+  const [used, setUsed] = useState(false)
+  if (showHelp && !used) setUsed(true)
+  if (!used) return null
+  return <Suspense fallback={null}><KeyboardShortcutsModal isOpen={showHelp} onClose={() => setShowHelp(false)} /></Suspense>
+}
+
+// The get-ready sheet loads the first time it opens, outside the first-load
+// budget, and stays mounted after so it can slide out.
+function GetReadySheetHost() {
+  const open = useGetReady((s) => s.open)
+  const [used, setUsed] = useState(false)
+  if (open && !used) setUsed(true)
+  if (!used) return null
+  return <Suspense fallback={null}><GetReadySheet /></Suspense>
+}
+
+// The contact dialog loads the first time it opens, outside the first-load
+// budget, and stays mounted after so it can animate out.
+function ContactModalHost() {
+  const isOpen = useContactModal((s) => s.isOpen)
+  const [used, setUsed] = useState(false)
+  if (isOpen && !used) setUsed(true)
+  if (!used) return null
+  return <Suspense fallback={null}><ContactModal /></Suspense>
 }
 
 /** /opportunities/:id is a role; a word there (/opportunities/australia) may be a country. */
@@ -416,7 +442,7 @@ function App() {
           <NativeUpdatePrompt />
           <UpdateOnNavigate />
           <AppRatingPrompt />
-          <ContactModal />
+          <ContactModalHost />
           <EngagementTracker />
           <AnalyticsTracker />
           <NativeDeepLinkRouter />
@@ -427,7 +453,7 @@ function App() {
           <KeyboardShortcutsManager />
           <GlobalHockiaAiSheet />
           <CreateStartHost />
-          <GetReadySheet />
+          <GetReadySheetHost />
           {import.meta.env.DEV && <SentryTestButton />}
           <ShortLinkGate>
           <TermsGate>

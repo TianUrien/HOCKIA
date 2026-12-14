@@ -9,7 +9,7 @@
  * onboarding complete, never a per-device "onboarding completed" flag.
  */
 import type { ReactNode } from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -90,7 +90,8 @@ describe('PushPrompt: after a moment of intent, with a retry', () => {
     requestPushAsk('apply')
     const { unmount } = renderAt('/opportunities/abc')
     fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
-    expect(sheet()).not.toBeInTheDocument()
+    // The closed sheet slides away before it unmounts (UX lead, 2026-12-13).
+    await waitFor(() => expect(sheet()).not.toBeInTheDocument())
     expect(pushAskDone('u1')).toBe(true)
     unmount()
     requestPushAsk('first_message')
