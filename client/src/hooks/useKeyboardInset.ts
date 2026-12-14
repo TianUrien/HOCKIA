@@ -260,18 +260,28 @@ function revealAboveNativeKeyboard(): () => void {
     })
   }
   document.addEventListener('input', onInput)
-  const stop = watchNativeKeyboard((height, target) => {
+  let shown = 0
+  const stop = watchNativeKeyboard((_height, target) => {
     keyboard = target
-    if (target === 0) return
-    // Frame by frame with the keyboard: a page field it would cover scrolls
-    // up with it, so the field never goes under and the page never pans.
+    if (target === shown) return
+    const rising = target > shown
+    shown = target
+    if (!rising) return
+    // Once per keyboard move, as it starts: one smooth scroll that brings a
+    // covered page field above where the keyboard will end, the way iOS
+    // reveals a field. Scrolling a step each frame let WebKit's visual and
+    // layout viewports part and the header jolt (iPhone 16, 2026-12-14).
     // Fields in sheets and the chat are lifted by their own container.
     const el = document.activeElement
     if (!(el instanceof HTMLElement) || !el.matches(EDITABLE) || inFixedLayer(el)) return
-    const over = el.getBoundingClientRect().bottom - (window.innerHeight - height - 16)
+    const over = el.getBoundingClientRect().bottom - (window.innerHeight - target - 16)
     if (over <= 0) return
+    // The room below the page must exist before the scroll, or it clamps.
+    document.documentElement.style.setProperty('--app-keyboard-room', `${target}px`)
+    void document.documentElement.scrollHeight
     const parent = scrollParent(el)
-    scrollUpBy(parent, over)
+    if (parent) parent.scrollTo({ top: parent.scrollTop + over, behavior: 'smooth' })
+    else window.scrollTo({ top: window.scrollY + over, behavior: 'smooth' })
   })
   return () => { stop(); document.removeEventListener('input', onInput) }
 }
@@ -293,29 +303,44 @@ export function useAppKeyboardVar(): void {
     // pans) the page to show a field the keyboard covers, and the page comes
     // back here, with the keyboard, when it goes down (UX review 2026-12-14).
     let before: number | null = null
-    let up = false
-    const back = springValue(0, (y) => window.scrollTo({ top: y, behavior: 'instant' }))
+    let up = 0
+    let room = 0
+    let settle = 0
+    const setRoom = (px: number) => {
+      if (px === room) return
+      room = px
+      root.style.setProperty('--app-keyboard-room', `${px}px`)
+    }
     const onFocus = () => { if (!up) before = window.scrollY }
     document.addEventListener('focusin', onFocus)
     const stop = watchNativeKeyboard((height, target) => {
       root.style.setProperty('--app-keyboard-inset', `${height}px`)
-      // Room for the page: all of it as the keyboard starts up (a field
-      // scrolling with the keyboard never hits the end and pans the window),
-      // and back down with it.
-      root.style.setProperty('--app-keyboard-room', `${Math.max(height, target)}px`)
-      if (target > 0) { up = true; stopSpring(back); return }
-      if (!up) return
-      up = false
+      if (target > 0) {
+        cancelAnimationFrame(settle)
+        up = target
+        // All the room at once as the keyboard starts up: a page scrolled
+        // into it never hits the end and jumps.
+        setRoom(Math.max(room, target))
+        return
+      }
+      if (!up) { setRoom(Math.min(room, height)); return }
+      up = 0
       const to = before
       before = null
-      if (to === null || Math.abs(window.scrollY - to) < 2) return
-      back.x = window.scrollY
-      back.v = 0
-      animateSpring(back, to, SPRING.keyboard)
+      if (to === null || Math.abs(window.scrollY - to) < 2) { setRoom(height); return }
+      // One smooth scroll back to where the page was, as the keyboard goes
+      // down. The room stays until the page is back, so nothing clamps it.
+      window.scrollTo({ top: to, behavior: 'smooth' })
+      const t0 = performance.now()
+      const wait = () => {
+        if (Math.abs(window.scrollY - to) < 1 || performance.now() - t0 > 900) setRoom(0)
+        else settle = requestAnimationFrame(wait)
+      }
+      settle = requestAnimationFrame(wait)
     })
     return () => {
       stop()
-      stopSpring(back)
+      cancelAnimationFrame(settle)
       document.removeEventListener('focusin', onFocus)
       root.style.removeProperty('--app-keyboard-inset')
       root.style.removeProperty('--app-keyboard-room')
