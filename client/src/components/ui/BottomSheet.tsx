@@ -73,6 +73,32 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
   const closeLayoutRef = useRef<{ screen: number; lift: number; panelPad: number; height: number; vh: string } | null>(null)
   if (open) closeLayoutRef.current = null
   const frozen = closeLayoutRef.current
+  // The layout of the last open frame, recorded while open. Measured at close
+  // start it was already the next layout: the keyboard hide and the owner's
+  // re-render had reflowed the panel, and on an iPhone 16 the page showed
+  // for one frame where its bottom had been (UX review, 2026-12-14).
+  const openLayoutRef = useRef<{ screen: number; lift: number; panelPad: number; height: number; vh: string } | null>(null)
+  useLayoutEffect(() => {
+    if (!open || floating) return
+    const panel = panelRef.current
+    const frame = panel?.parentElement
+    if (!panel || !frame) return
+    const record = () => {
+      openLayoutRef.current = {
+        screen: Math.max(window.innerHeight, kbScreenRef.current),
+        lift: parseFloat(getComputedStyle(frame).paddingBottom) || 0,
+        panelPad: parseFloat(getComputedStyle(panel).paddingBottom) || 0,
+        height: panel.getBoundingClientRect().height,
+        vh: panel.style.getPropertyValue('--sheet-vh'),
+      }
+    }
+    record()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(record)
+    ro.observe(panel)
+    ro.observe(frame)
+    return () => ro.disconnect()
+  })
   const floatingRef = useRef(floating)
   floatingRef.current = floating
   useSquircle(panelRef, floating ? 28 : { tl: 28, tr: 28 }, 0.6, present)
@@ -137,14 +163,23 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     if (focused instanceof HTMLElement && panel.contains(focused)) focused.blur()
     if (frame) frame.style.pointerEvents = 'none'
     if (frame && !floating) {
-      const screen = Math.max(window.innerHeight, kbScreenRef.current)
-      const lift = parseFloat(getComputedStyle(frame).paddingBottom) || 0
-      const panelPad = parseFloat(getComputedStyle(panel).paddingBottom) || 0
-      const height = panel.getBoundingClientRect().height
-      const layout = { screen, lift, panelPad, height, vh: panel.style.getPropertyValue('--sheet-vh') }
+      const layout = openLayoutRef.current ?? {
+        screen: Math.max(window.innerHeight, kbScreenRef.current),
+        lift: parseFloat(getComputedStyle(frame).paddingBottom) || 0,
+        panelPad: parseFloat(getComputedStyle(panel).paddingBottom) || 0,
+        height: panel.getBoundingClientRect().height,
+        vh: panel.style.getPropertyValue('--sheet-vh'),
+      }
+      const { screen, lift, panelPad, height } = layout
       closeLayoutRef.current = layout
       Object.assign(frame.style, { top: '0px', bottom: 'auto', height: `${screen}px`, paddingBottom: '0px' })
-      if (lift > 0) Object.assign(panel.style, { paddingBottom: `${panelPad + lift}px`, maxHeight: `${height + lift}px` })
+      // The panel keeps its exact size until it unmounts: at close start the
+      // owner can drop or shorten its content (Save → "Saving…", the editor
+      // closing) and the viewport grows back as the keyboard leaves. On an
+      // iPhone 16 the panel reflowed for one frame and the page showed where
+      // its bottom had been (UX review, 2026-12-14). It only translates now.
+      Object.assign(panel.style, { height: `${height + lift}px`, minHeight: `${height + lift}px`, maxHeight: `${height + lift}px`, overflow: 'hidden' })
+      if (lift > 0) panel.style.paddingBottom = `${panelPad + lift}px`
     }
     let done = false
     const finish = () => { if (done) return; done = true; setPresent(false) }
@@ -153,6 +188,8 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
       panel.style.opacity = ''
       if (scrim) { scrim.style.transition = ''; scrim.style.opacity = '' }
       if (frame) frame.style.pointerEvents = ''
+      // Opened again mid-close: the open layout sizes the panel again.
+      Object.assign(panel.style, { height: '', minHeight: '', overflow: '' })
       closeLayoutRef.current = null
     }
     if (floating || prefersReducedMotion()) {
@@ -361,7 +398,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
         tabIndex={-1}
         // With the keyboard up: fit what's visible and drop the home-indicator padding.
         style={frozen
-          ? (frozen.lift > 0 ? { paddingBottom: frozen.panelPad + frozen.lift, maxHeight: frozen.height + frozen.lift, ...(frozen.vh ? { ['--sheet-vh' as string]: frozen.vh } : {}) } : undefined)
+          ? { height: frozen.height + frozen.lift, minHeight: frozen.height + frozen.lift, maxHeight: frozen.height + frozen.lift, overflow: 'hidden', ...(frozen.lift > 0 ? { paddingBottom: frozen.panelPad + frozen.lift } : {}), ...(frozen.vh ? { ['--sheet-vh' as string]: frozen.vh } : {}) }
           : kb.keyboard
           ? { maxHeight: `calc(${kb.settled}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8, ['--sheet-vh' as string]: `${kb.settled / 100}px` }
           : kb.inset ? { maxHeight: `calc(${kb.visible}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8 } : undefined}
