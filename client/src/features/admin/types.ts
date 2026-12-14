@@ -576,6 +576,12 @@ export interface VacancyDetail {
   }
 }
 
+export interface ApplicationStatusCount {
+  /** application_status enum value */
+  status: string
+  count: number
+}
+
 export interface VacancySearchParams {
   status?: 'draft' | 'open' | 'closed'
   club_id?: string
