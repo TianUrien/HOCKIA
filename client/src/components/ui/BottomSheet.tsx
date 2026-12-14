@@ -7,7 +7,9 @@ import { cn } from '@/lib/utils'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useSquircle } from '@/lib/squircle'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
-import { SPRING, animateSpring, springValue, stopSpring } from '@/lib/spring'
+import { SPRING, animateSpring, prefersReducedMotion, springValue, stopSpring } from '@/lib/spring'
+import type { SpringValue } from '@/lib/spring'
+import { SHEET_DRAG_SLOP, SHEET_VELOCITY_WINDOW_MS, sheetDragVelocity, scrollerWithin, sheetDragCloses, startsSheetDrag } from '@/lib/sheetDrag'
 
 interface BottomSheetProps {
   open: boolean
@@ -57,6 +59,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
   // the panel rises from below its own height while the scrim fades in.
   // Reduce Motion lands instantly (lib/spring).
   const scrimRef = useRef<HTMLDivElement>(null)
+  const openSpring = useRef<SpringValue | null>(null)
   useLayoutEffect(() => {
     if (!open) return
     const panel = panelRef.current
@@ -68,13 +71,127 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
       if (scrim) scrim.style.opacity = String(1 - Math.min(1, Math.max(0, p)))
     })
     value.onUpdate(1)
+    openSpring.current = value
     animateSpring(value, 0, SPRING.sheetOpen)
     return () => {
       stopSpring(value)
+      openSpring.current = null
       panel.style.transform = ''
       if (scrim) scrim.style.opacity = ''
     }
   }, [open])
+
+  // Drag down to close (phones). The grabber has always promised it; before
+  // 2026-12 no sheet answered the swipe. lib/sheetDrag.ts has the rules.
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  useEffect(() => {
+    if (!open || floating) return
+    const panel = panelRef.current
+    if (!panel) return
+    const scrim = scrimRef.current
+    let start: { x: number; y: number; scroller: Element | null } | null = null
+    let dragging: boolean | null = null
+    let dy = 0
+    let last = { y: 0, t: 0 }
+    let samples: Array<{ y: number; t: number }> = []
+    let velocity = 0
+    let height = 0
+    let settle: SpringValue | null = null
+    const paint = (y: number) => {
+      panel.style.transform = y > 0.5 ? `translate3d(0, ${y.toFixed(2)}px, 0)` : ''
+      if (scrim) scrim.style.opacity = String(1 - Math.min(1, Math.max(0, y / (height || 1))))
+    }
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0]
+      if (e.touches.length !== 1 || !t) { start = null; return }
+      if (e.target instanceof Element && e.target.closest('[data-no-sheet-drag], input[type="range"]')) { start = null; return }
+      start = { x: t.clientX, y: t.clientY, scroller: scrollerWithin(e.target instanceof Element ? e.target : null, panel) }
+      dragging = null
+      dy = 0
+      velocity = 0
+      last = { y: t.clientY, t: performance.now() }
+      samples = [last]
+    }
+    const onMove = (e: TouchEvent) => {
+      const t = e.touches[0]
+      if (!start || !t) return
+      const mx = t.clientX - start.x
+      const my = t.clientY - start.y
+      if (dragging === null) {
+        if (Math.abs(mx) < SHEET_DRAG_SLOP && Math.abs(my) < SHEET_DRAG_SLOP) return
+        dragging = startsSheetDrag(mx, my, start.scroller ? start.scroller.scrollTop : null)
+        if (!dragging) { start = null; return }
+        height = panel.getBoundingClientRect().height
+        // iOS sheets drop the keyboard as the drag begins, so the sheet never
+        // slides under it (design spec 2026-12-13, about-sheet).
+        const focused = document.activeElement
+        if (focused instanceof HTMLElement && panel.contains(focused)) focused.blur()
+        if (openSpring.current) stopSpring(openSpring.current)
+        if (settle) { stopSpring(settle); settle = null }
+        // Fold the slop in so the sheet starts under the finger, not 8 px behind it.
+        start.y = t.clientY - Math.max(0, my - SHEET_DRAG_SLOP)
+      }
+      e.preventDefault()
+      last = { y: t.clientY, t: performance.now() }
+      // Speed over the last ~100 ms, not the last frame: a thumb flick slows
+      // in its final frame, and that alone read as too slow to close
+      // (founder's iPhone, 2026-12-13: a 70 px flick stayed open 2 runs in 3).
+      samples.push(last)
+      while (samples.length > 2 && last.t - samples[1].t >= SHEET_VELOCITY_WINDOW_MS) samples.shift()
+      velocity = sheetDragVelocity(samples)
+      dy = Math.max(0, t.clientY - start.y)
+      if (!prefersReducedMotion()) paint(dy)
+    }
+    const onEnd = () => {
+      const was = dragging
+      start = null
+      dragging = null
+      if (!was) return
+      // A finger that stopped before lifting has no speed left.
+      if (performance.now() - last.t > 80) velocity = 0
+      const close = sheetDragCloses(dy, height, velocity)
+      // The page under a closing sheet takes taps at once.
+      if (close && panel.parentElement) panel.parentElement.style.pointerEvents = 'none'
+      if (prefersReducedMotion()) { if (close) onCloseRef.current(); return }
+      if (close) {
+        // Close as soon as the sheet is out of sight: a critically damped
+        // spring crawls its last pixels for ~1 s, and an invisible sheet
+        // there would swallow the next tap (design review of PR 835).
+        let done = false
+        const finish = () => {
+          if (done) return
+          done = true
+          if (settle) { stopSpring(settle); settle = null }
+          onCloseRef.current()
+          // A sheet whose owner kept it open comes back instead of staying off screen.
+          requestAnimationFrame(() => {
+            if (!panel.isConnected) return
+            paint(0)
+            if (panel.parentElement) panel.parentElement.style.pointerEvents = ''
+          })
+        }
+        const value = springValue(dy, (y) => { paint(y); if (y >= height - 2) finish() })
+        settle = value
+        animateSpring(value, height, { ...SPRING.sheetClose, v: Math.max(0, velocity), onDone: finish })
+      } else {
+        const value = springValue(dy, paint)
+        settle = value
+        animateSpring(value, 0, { ...SPRING.sheetOpen, v: velocity, onDone: () => paint(0) })
+      }
+    }
+    panel.addEventListener('touchstart', onStart, { passive: true })
+    panel.addEventListener('touchmove', onMove, { passive: false })
+    panel.addEventListener('touchend', onEnd)
+    panel.addEventListener('touchcancel', onEnd)
+    return () => {
+      if (settle) stopSpring(settle)
+      panel.removeEventListener('touchstart', onStart)
+      panel.removeEventListener('touchmove', onMove)
+      panel.removeEventListener('touchend', onEnd)
+      panel.removeEventListener('touchcancel', onEnd)
+    }
+  }, [open, floating])
 
   if (!open || typeof document === 'undefined') return null
 
