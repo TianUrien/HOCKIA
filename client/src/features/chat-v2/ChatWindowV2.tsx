@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useId, type ReactNode } from 'react'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useChat } from '@/hooks/useChat'
+import { isNativeIOSKeyboard, watchNativeKeyboard } from '@/hooks/useKeyboardInset'
 import { useSafeArea } from '@/hooks/useSafeArea'
 import { useChatScrollController } from '@/hooks/useChatScrollController'
 import { ChatWindowSkeleton } from '@/components/Skeleton'
@@ -301,13 +302,15 @@ export default function ChatWindowV2({
   // user was already near the bottom, follow the viewport down to the
   // latest message so the keyboard never ends up covering it.
   useEffect(() => {
-    const viewport = window.visualViewport
-    if (!viewport) return
     const handleViewportResize = () => {
       if (getDistanceFromBottom() <= 120) {
         scrollToBottom('auto')
       }
     }
+    // iOS app: the keyboard doesn't resize the viewport; follow its height.
+    if (isNativeIOSKeyboard()) return watchNativeKeyboard(handleViewportResize)
+    const viewport = window.visualViewport
+    if (!viewport) return
     viewport.addEventListener('resize', handleViewportResize)
     return () => viewport.removeEventListener('resize', handleViewportResize)
   }, [getDistanceFromBottom, scrollToBottom])

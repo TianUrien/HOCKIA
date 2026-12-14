@@ -50,10 +50,12 @@ const config: CapacitorConfig = {
   },
   plugins: {
     Keyboard: {
-      // The web view shrinks to the space above the keyboard, so fields in
-      // bottom sheets and composers stay in view and iOS doesn't pan the
-      // whole page (founder 2026-11-06: "Other…" goal field was hidden).
-      resize: 'native',
+      // The web view keeps its full height under the keyboard: the app
+      // lifts sheets and composers itself, with the keyboard, from the
+      // plugin's will-show height (hooks/useKeyboardInset). 'native' shrank
+      // the web view instead, and WebKit painted a stale frame of the page
+      // over every sheet closing with the keyboard (issue 841, 2026-12-14).
+      resize: 'none',
       resizeOnFullScreen: true,
     },
     SplashScreen: {

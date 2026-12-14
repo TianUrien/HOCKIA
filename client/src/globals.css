@@ -147,6 +147,15 @@ html {
   #root {
     height: 100%;
   }
+  /* iOS app: the keyboard lies over the full-height web view (issue 841).
+     Room after the last of the page's content, so a last field can scroll
+     up above the keyboard. 0 elsewhere. (#root is 100% tall and the page
+     overflows it, so padding on #root or body would not add room.) */
+  #root::after {
+    content: '';
+    display: block;
+    height: var(--app-keyboard-room, 0px);
+  }
 
   body {
     @apply font-sans leading-normal text-gray-900;

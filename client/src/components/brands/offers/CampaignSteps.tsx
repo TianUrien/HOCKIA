@@ -599,7 +599,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         ) : null}
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 px-5 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] z-20 border-t border-line bg-white/95 px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),12px)] pt-3 backdrop-blur">
         {checkView ? (
           <>
             {openQuestion ? (

@@ -61,7 +61,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
 
   return (
     <form
-      className="relative flex-shrink-0 border-t border-line bg-white px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:px-5"
+      className="relative flex-shrink-0 border-t border-line bg-white px-4 pt-2 pb-[calc(0.5rem+max(0px,calc(env(safe-area-inset-bottom)_-_var(--chat-keyboard-inset,0px))))] md:px-5"
       onSubmit={event => {
         event.preventDefault()
         void onSubmit()

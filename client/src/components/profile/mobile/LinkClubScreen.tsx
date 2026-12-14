@@ -325,7 +325,7 @@ export default function LinkClubScreen({ profile, onCancel, onLinked, mode = 'de
         {error && error !== 'already_linked' && <p className="px-5 pt-3 text-secondary text-red-600" role="alert">{error}</p>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2.5">
+      <div className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] border-t border-line bg-white px-4 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),0.75rem)] pt-2.5">
         <button
           type="button"
           onClick={() => void submit()}
