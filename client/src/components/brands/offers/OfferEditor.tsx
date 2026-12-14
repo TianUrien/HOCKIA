@@ -382,7 +382,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
           {preview}
         </div>
       </div>
-      <div ref={bottomBar} className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] z-20 border-t border-line bg-white/95 px-5 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
+      <div ref={bottomBar} className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] z-20 border-t border-line bg-white/95 px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),12px)] pt-3 backdrop-blur">
         {actions}
       </div>
     </div>

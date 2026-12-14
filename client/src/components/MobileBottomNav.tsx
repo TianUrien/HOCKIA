@@ -13,7 +13,7 @@ import { useNavChrome } from '@/lib/navChrome'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
-import { isNativeIOSKeyboard, watchNativeKeyboard } from '@/hooks/useKeyboardInset'
+import { isNativeIOSKeyboard } from '@/hooks/useKeyboardInset'
 
 const HIDE_ON_SCROLL_TABS = new Set(['home', 'community', 'opportunities'])
 
@@ -65,8 +65,10 @@ export default function MobileBottomNav() {
   // Keyboard detection (iOS): a large visual-viewport shrink means the
   // keyboard is up and the bar would float above it.
   useEffect(() => {
-    // iOS app: the keyboard doesn't resize the viewport; ask the plugin.
-    if (isNativeIOSKeyboard()) return watchNativeKeyboard((_, target) => setIsKeyboardOpen(target > 0))
+    // iOS app: the web view keeps its full height (issue 841), so the
+    // keyboard slides over the bar and off it again, in step, as over a
+    // native tab bar. Unmounting it instead made it pop (UX review 2026-12-14).
+    if (isNativeIOSKeyboard()) return
     const handleResize = () => {
       if (typeof window !== 'undefined' && window.visualViewport) {
         const heightDiff = window.innerHeight - window.visualViewport.height

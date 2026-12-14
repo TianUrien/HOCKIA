@@ -920,7 +920,7 @@ export function PostComposerModal({
     // and other always-on-top UI. Before the portal, the modal was trapped
     // in the sticky parent's stacking context (z-40) and z-50 was relative
     // to that — irrelevant once we render at the root.
-    <div className="fixed inset-0 z-[10000] overflow-y-auto">
+    <div className="fixed inset-0 z-[10000] overflow-y-auto pb-[var(--app-keyboard-inset,0px)]">
       <div className="flex min-h-full items-center justify-center p-0 sm:p-4">
         <div className="fixed inset-0 bg-black/50" onClick={handleClose} />
         <div

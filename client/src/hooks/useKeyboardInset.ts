@@ -219,28 +219,69 @@ export function useRevealFocusedField(): void {
   }, [])
 }
 
-/** iOS app: once the keyboard has risen, a focused field it covers scrolls to
- *  the middle of what's left above it. */
+/** Inside a sheet, dialog or other fixed layer: it lifts itself. */
+function inFixedLayer(el: HTMLElement): boolean {
+  if (el.closest('[role="dialog"]')) return true
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (getComputedStyle(p).position === 'fixed') return true
+  }
+  return false
+}
+
+/** Instant, frame by frame with the keyboard: the page's CSS smooth
+ *  scrolling would trail it. */
+function scrollUpBy(parent: HTMLElement | null, by: number): void {
+  if (parent) parent.scrollTo({ top: parent.scrollTop + by, behavior: 'instant' })
+  else window.scrollTo({ top: window.scrollY + by, behavior: 'instant' })
+}
+
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p)
+    if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight) return p
+  }
+  return null
+}
+
+/** iOS app: a focused page field the keyboard would cover scrolls up with
+ *  the keyboard as it rises; and while typing, a growing text box
+ *  (the Home post composer) keeps its last line above the keyboard: WebKit
+ *  doesn't know about the keyboard here, so it won't (issue 841). */
 function revealAboveNativeKeyboard(): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let keyboard = 0
+  const onInput = (event: Event) => {
+    const el = event.target
+    if (keyboard === 0 || !(el instanceof HTMLElement) || !el.matches(EDITABLE)) return
+    requestAnimationFrame(() => {
+      const over = el.getBoundingClientRect().bottom - (window.innerHeight - keyboard - 12)
+      if (over <= 0) return
+      const parent = scrollParent(el)
+      scrollUpBy(parent, over)
+    })
+  }
+  document.addEventListener('input', onInput)
   const stop = watchNativeKeyboard((height, target) => {
-    if (target === 0 || height !== target) return
-    clearTimeout(timer)
-    timer = setTimeout(() => {
-      const el = document.activeElement
-      if (!(el instanceof HTMLElement) || !el.matches(EDITABLE)) return
-      const visibleBottom = window.innerHeight - target
-      const { top, bottom } = el.getBoundingClientRect()
-      if (bottom > visibleBottom - 8 || top < 0) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    }, 50)
+    keyboard = target
+    if (target === 0) return
+    // Frame by frame with the keyboard: a page field it would cover scrolls
+    // up with it, so the field never goes under and the page never pans.
+    // Fields in sheets and the chat are lifted by their own container.
+    const el = document.activeElement
+    if (!(el instanceof HTMLElement) || !el.matches(EDITABLE) || inFixedLayer(el)) return
+    const over = el.getBoundingClientRect().bottom - (window.innerHeight - height - 16)
+    if (over <= 0) return
+    const parent = scrollParent(el)
+    scrollUpBy(parent, over)
   })
-  return () => { clearTimeout(timer); stop() }
+  return () => { stop(); document.removeEventListener('input', onInput) }
 }
 
 /**
  * Mounted once in App. iOS app: exposes the keyboard's moving height as
  * --app-keyboard-inset on the root, so a bottom bar on a screen with text
- * fields (bottom: var(--app-keyboard-inset, 0px)) rides up with the keyboard.
+ * fields (bottom: var(--app-keyboard-inset, 0px)) rides up with the keyboard
+ * and the page gets that much room below its last field (globals.css), and
+ * puts the page back where it was when the keyboard goes down.
  * The web view no longer shrinks under it (issue 841). Elsewhere it stays 0:
  * the browser handles its own keyboard.
  */
@@ -248,7 +289,36 @@ export function useAppKeyboardVar(): void {
   useEffect(() => {
     if (typeof document === 'undefined' || !isNativeIOSKeyboard()) return
     const root = document.documentElement
-    const stop = watchNativeKeyboard((height) => root.style.setProperty('--app-keyboard-inset', `${height}px`))
-    return () => { stop(); root.style.removeProperty('--app-keyboard-inset') }
+    // Where the page was before a field took the keyboard: iOS scrolls (or
+    // pans) the page to show a field the keyboard covers, and the page comes
+    // back here, with the keyboard, when it goes down (UX review 2026-12-14).
+    let before: number | null = null
+    let up = false
+    const back = springValue(0, (y) => window.scrollTo({ top: y, behavior: 'instant' }))
+    const onFocus = () => { if (!up) before = window.scrollY }
+    document.addEventListener('focusin', onFocus)
+    const stop = watchNativeKeyboard((height, target) => {
+      root.style.setProperty('--app-keyboard-inset', `${height}px`)
+      // Room for the page: all of it as the keyboard starts up (a field
+      // scrolling with the keyboard never hits the end and pans the window),
+      // and back down with it.
+      root.style.setProperty('--app-keyboard-room', `${Math.max(height, target)}px`)
+      if (target > 0) { up = true; stopSpring(back); return }
+      if (!up) return
+      up = false
+      const to = before
+      before = null
+      if (to === null || Math.abs(window.scrollY - to) < 2) return
+      back.x = window.scrollY
+      back.v = 0
+      animateSpring(back, to, SPRING.keyboard)
+    })
+    return () => {
+      stop()
+      stopSpring(back)
+      document.removeEventListener('focusin', onFocus)
+      root.style.removeProperty('--app-keyboard-inset')
+      root.style.removeProperty('--app-keyboard-room')
+    }
   }, [])
 }
