@@ -241,7 +241,7 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
         {error && <p role="alert" className="mt-4 text-secondary text-status-danger">{error}</p>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 bg-white px-6 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2">
+      <div className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] bg-white px-6 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2">
         <button type="button" onClick={() => void saveAbout()} disabled={!ready || saving} className="flex h-[52px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white disabled:opacity-40">
           {saving ? t('clubSetup.saving') : t('clubSetup.continue')}
         </button>

@@ -27,9 +27,11 @@ const NONE: KeyboardInset = { inset: 0, visible: 0, keyboard: 0, screen: 0, sett
 // late too: a sheet with a text field sat under the rising keyboard for
 // ~0.4 s, then jumped (founder's recording 2026-12-13). The plugin announces
 // the final height on `keyboardWillShow`, before the animation, so the inset
-// rides up with the keyboard from the first frame; once the web view shrinks,
-// the inset hands over to it (inset = keyboard − shrink), so nothing moves
-// twice. visualViewport stays the web fallback.
+// rides up with the keyboard from the first frame. Since 2026-12-14 the app
+// runs with resize 'none' (issue 841: the shrink made WebKit paint a stale
+// page frame over closing sheets), so the web view never shrinks and the
+// inset is the keyboard. The shrink hand-over (inset = keyboard − shrink)
+// stays for a build that still shrinks. visualViewport stays the web fallback.
 
 const nativeIOS = (() => {
   try { return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios' } catch { return false }
@@ -123,6 +125,29 @@ function useNativeKeyboardInset(active: boolean, enabled: boolean): KeyboardInse
   return state
 }
 
+/** True in the iOS app, where the keyboard plugin reports the keyboard. */
+export function isNativeIOSKeyboard(): boolean {
+  return nativeIOS || forceNative
+}
+
+/**
+ * iOS app: calls `onFrame` with the keyboard's height as it moves (sprung
+ * from the plugin's will-show / will-hide heights, the same motion as
+ * useKeyboardInset) and its final height, outside React so a full-screen
+ * view can follow it per frame without re-rendering. Returns the unsubscribe.
+ * Since 2026-12-14 the web view keeps its full height under the keyboard
+ * (Keyboard.resize 'none', issue 841): this is the only keyboard measure
+ * there, visualViewport doesn't change.
+ */
+export function watchNativeKeyboard(onFrame: (height: number, target: number) => void): () => void {
+  installNativeKeyboard()
+  const value = springValue(keyboardTarget, (x) => onFrame(Math.max(0, Math.round(x)), keyboardTarget))
+  const onChange = () => { if (value.target !== keyboardTarget) animateSpring(value, keyboardTarget, SPRING.keyboard) }
+  listeners.add(onChange)
+  onFrame(keyboardTarget, keyboardTarget)
+  return () => { listeners.delete(onChange); stopSpring(value) }
+}
+
 // ── Web ────────────────────────────────────────────────────────────────────
 
 function useViewportKeyboardInset(active: boolean, enabled: boolean): KeyboardInset {
@@ -172,7 +197,9 @@ const EDITABLE = 'input:not([type=checkbox]):not([type=radio]):not([type=range])
  */
 export function useRevealFocusedField(): void {
   useEffect(() => {
-    const viewport = typeof window === 'undefined' ? undefined : window.visualViewport
+    if (typeof window === 'undefined') return
+    if (isNativeIOSKeyboard()) return revealAboveNativeKeyboard()
+    const viewport = window.visualViewport
     if (!viewport) return
     let timer: ReturnType<typeof setTimeout> | undefined
     const onFocus = (event: FocusEvent) => {
@@ -189,5 +216,39 @@ export function useRevealFocusedField(): void {
     }
     document.addEventListener('focusin', onFocus)
     return () => { clearTimeout(timer); document.removeEventListener('focusin', onFocus) }
+  }, [])
+}
+
+/** iOS app: once the keyboard has risen, a focused field it covers scrolls to
+ *  the middle of what's left above it. */
+function revealAboveNativeKeyboard(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const stop = watchNativeKeyboard((height, target) => {
+    if (target === 0 || height !== target) return
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      const el = document.activeElement
+      if (!(el instanceof HTMLElement) || !el.matches(EDITABLE)) return
+      const visibleBottom = window.innerHeight - target
+      const { top, bottom } = el.getBoundingClientRect()
+      if (bottom > visibleBottom - 8 || top < 0) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }, 50)
+  })
+  return () => { clearTimeout(timer); stop() }
+}
+
+/**
+ * Mounted once in App. iOS app: exposes the keyboard's moving height as
+ * --app-keyboard-inset on the root, so a bottom bar on a screen with text
+ * fields (bottom: var(--app-keyboard-inset, 0px)) rides up with the keyboard.
+ * The web view no longer shrinks under it (issue 841). Elsewhere it stays 0:
+ * the browser handles its own keyboard.
+ */
+export function useAppKeyboardVar(): void {
+  useEffect(() => {
+    if (typeof document === 'undefined' || !isNativeIOSKeyboard()) return
+    const root = document.documentElement
+    const stop = watchNativeKeyboard((height) => root.style.setProperty('--app-keyboard-inset', `${height}px`))
+    return () => { stop(); root.style.removeProperty('--app-keyboard-inset') }
   }, [])
 }

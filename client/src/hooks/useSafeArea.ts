@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isNativeIOSKeyboard, watchNativeKeyboard } from '@/hooks/useKeyboardInset'
 
 // A software keyboard is always taller than this. Smaller viewport
 // deltas (Safari's collapsing URL bar, safe-area noise) must NOT be
@@ -40,6 +41,18 @@ export function useSafeArea() {
     }
 
     const root = document.documentElement
+    // iOS app: the web view keeps its full height under the keyboard, so the
+    // plugin's moving keyboard height is the inset, frame by frame, and the
+    // composer rises with the keyboard (issue 841).
+    if (isNativeIOSKeyboard()) {
+      root.style.setProperty('--chat-viewport-offset-top', '0px')
+      const stop = watchNativeKeyboard((height) => root.style.setProperty('--chat-keyboard-inset', `${height}px`))
+      return () => {
+        stop()
+        root.style.removeProperty('--chat-keyboard-inset')
+        root.style.removeProperty('--chat-viewport-offset-top')
+      }
+    }
     const viewport = window.visualViewport
 
     const update = () => {

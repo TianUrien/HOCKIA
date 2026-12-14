@@ -55,7 +55,7 @@ import NativePushBridge from '@/components/NativePushBridge'
 import AgeGate from '@/components/AgeGate'
 import { loadOpportunityDetail } from '@/lib/prefetchRole'
 import { tCommon } from '@/i18n/ns/common'
-import { useRevealFocusedField } from '@/hooks/useKeyboardInset'
+import { useAppKeyboardVar, useRevealFocusedField } from '@/hooks/useKeyboardInset'
 import { PageSpinner } from '@/components/ui/PageSpinner'
 import { CreateStartHost } from '@/components/create/CreateStartHost'
 
@@ -400,6 +400,7 @@ function RoleOrCountryRoute() {
 function App() {
   const initRef = useRef(false)
   useRevealFocusedField()
+  useAppKeyboardVar()
 
   useEffect(() => {
     // Initialize Google Analytics

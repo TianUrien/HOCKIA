@@ -149,10 +149,14 @@ continue past a failure.
    - keyboard over sheets (since 1.3.24 / 1.25, 2026-11-06): the goal card's
      "Other…", Hockia AI's composer and "Fill my profile", Edit profile ›
      About, Settings › Send feedback. The field, its button and the sheet's
-     header stay in view. `@capacitor/keyboard` with `resize: 'native'`
-     shrinks the web view to the space above the keyboard; on the web,
-     `useKeyboardInset` lifts bottom sheets and `useRevealFocusedField`
-     (App) scrolls a covered field into view;
+     header stay in view. Since 2026-12-14 (issue 841) `@capacitor/keyboard`
+     uses `resize: 'none'`: the web view keeps its full height and the app
+     lifts sheets (`useKeyboardInset`), the chat composer (`useSafeArea`)
+     and form bottom bars (`--app-keyboard-inset`) with the keyboard, from
+     the plugin's will-show height. Check also: closing a sheet with the
+     keyboard up shows no frame of the page over the sheet, and the bottom
+     nav hides while typing. On the web, `useKeyboardInset` and
+     `useRevealFocusedField` (App) use the visual viewport;
    - deep link into the app;
    - report and block a member;
    - delete account;
