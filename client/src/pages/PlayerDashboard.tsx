@@ -26,6 +26,7 @@ import CareerScreen from '@/components/profile/mobile/CareerScreen'
 import ReferencesScreen from '@/components/profile/mobile/ReferencesScreen'
 import VideosScreen from '@/components/profile/mobile/VideosScreen'
 import EditProfileScreen, { type EditField } from '@/components/profile/mobile/EditProfileScreen'
+import { AboutSheet } from '@/components/profile/mobile/AboutSheet'
 import ManageMediaScreen from '@/components/profile/mobile/ManageMediaScreen'
 import GalleryScreen from '@/components/profile/mobile/GalleryScreen'
 import PlayerCommunityHub from '@/components/community/PlayerCommunityHub'
@@ -254,7 +255,10 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
   const isPhone = useMediaQuery('(max-width: 1023px)')
   // Edit profile: a full-screen leaf on phones, the modal on desktop. `field`
   // opens one editor directly (the Apply sheet's fact rows use it).
+  // About opens in place over the profile on phones (design spec 2026-12-13).
+  const [aboutOpen, setAboutOpen] = useState(false)
   const openEdit = (field?: EditField) => {
+    if (isPhone && field === 'about') { setAboutOpen(true); return }
     if (isPhone) navigate(`/dashboard/profile/edit${field ? `?field=${field}` : ''}`)
     else setShowEditModal(true)
   }
@@ -715,6 +719,7 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
             cards and recruiter actions kept. Desktop keeps the bento for now. */}
         {showPhoneScroll ? (
           <div className="-mx-4 !mt-0 md:-mx-6">
+            {!readOnly && <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />}
             <PlayerProfileV2
               profile={profile}
               readOnly={readOnly}

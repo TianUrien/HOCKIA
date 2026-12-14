@@ -55,6 +55,8 @@ export interface UmpireProfileV2Props {
   readOnly: boolean
   isOwnProfile: boolean
   onEdit: () => void
+  /** Phones: open the About sheet in place instead of the full editor. */
+  onEditAbout?: () => void
   onMessage: () => void
   sendingMessage: boolean
   onViewPublic: () => void
@@ -140,6 +142,13 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   const available = Boolean((profile as { available_for_appointments?: boolean | null }).available_for_appointments)
   const languages = (profile.languages ?? []).filter(Boolean)
   const bio = profile.bio?.trim() || null
+  // A first bio fades in where the empty card was (200 ms); a replaced bio
+  // just swaps its text (UX lead, 2026-12-13).
+  const firstBio = useRef(bio)
+  // The first bio written in this visit; later edits of it just swap.
+  const [fadeBio] = useState<{ text: string | null }>({ text: null })
+  if (!firstBio.current && bio && fadeBio.text === null) fadeBio.text = bio
+  const bioIsNew = bio !== null && bio === fadeBio.text
   const apptCount = profile.umpire_appointment_count ?? appts.appointments.length
   const referenceCount = profile.accepted_reference_count ?? acceptedReferences.length
   const friendCount = profile.accepted_friend_count ?? 0
@@ -351,11 +360,11 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
 
       {/* About */}
       {(owner || bio || languages.length > 0) && (
-        <Section id="about" title={t('umpireProfileV2.about.title')} action={owner ? t('umpireProfileV2.about.edit') : null} onAction={props.onEdit}>
+        <Section id="about" title={t('umpireProfileV2.about.title')} action={owner ? t('umpireProfileV2.about.edit') : null} onAction={props.onEditAbout ?? props.onEdit}>
           <div className="px-4">
             {bio ? (
               <>
-                <p className={cn('whitespace-pre-line text-body text-ink-1', !bioOpen && 'line-clamp-3')}>{bio}</p>
+                <p key={bio} className={cn('whitespace-pre-line text-body text-ink-1', !bioOpen && 'line-clamp-3', bioIsNew && 'animate-fade-in')} style={bioIsNew ? { animationDuration: '200ms' } : undefined}>{bio}</p>
                 {!bioOpen && bio.length > 140 && <button type="button" onClick={() => setBioOpen(true)} className="min-h-[32px] text-secondary font-semibold text-hockia-primary">{t('umpireProfileV2.about.more')}</button>}
               </>
             ) : owner ? <p className="text-body text-ink-3">{t('umpireProfileV2.about.noBio')}</p> : null}
