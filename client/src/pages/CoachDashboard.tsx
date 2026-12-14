@@ -42,6 +42,7 @@ import { useClubViewOfPlayer } from '@/hooks/useClubViewOfPlayer'
 import { KeyFactsGrid } from '@/components/profile/KeyFactsGrid'
 import { ShortlistRoleSheet } from '@/components/profile/ClubViewCards'
 import PlayerProfileV2 from '@/components/profile/v2/PlayerProfileV2'
+import { AboutSheet } from '@/components/profile/mobile/AboutSheet'
 import { isRecruitingViewer } from '@/lib/recruiterAccess'
 import { recruiterMinorMessage, recruiterCannotStartWith } from '@/lib/recruiterMinor'
 import type { KeyFactsViewer } from '@/lib/keyFacts'
@@ -263,6 +264,8 @@ export default function CoachDashboard({
   }, [sectionFromRoute, sectionIsValid, readOnly, routeParams.username, routeParams.id, navigate])
 
   const [showEditModal, setShowEditModal] = useState(false)
+  // About opens in place over the profile on phones (design spec 2026-12-13).
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [showSignInPrompt, setShowSignInPrompt] = useState(false)
 
   // ?action=edit deep-link from Home cards (AvailabilityCheckIn 'Not now')
@@ -564,6 +567,7 @@ export default function CoachDashboard({
         {isLanding ? (
           // Profile v2 — coach, phone (Figma PR8 public / PR12 own).
           <div className="-mx-4 !mt-0 md:-mx-6">
+            {!readOnly && <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />}
             <PlayerProfileV2
               profile={profile as unknown as PlayerProfileShape}
               readOnly={readOnly}
@@ -585,7 +589,7 @@ export default function CoachDashboard({
                   }}
               onMessage={handleSendMessage}
               sendingMessage={sendingMessage}
-              onEdit={() => setShowEditModal(true)}
+              onEdit={(field) => (field === 'about' && isPhone ? setAboutOpen(true) : setShowEditModal(true))}
               onOpenSection={(section) => (section === 'open-to-play' || section === 'passports' ? setShowEditModal(true) : handleTabChange(section as never))}
               onOpenReferences={handleReferencesClick}
               onOpenReference={() => handleReferencesClick()}

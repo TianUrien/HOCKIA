@@ -361,6 +361,13 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
 
   // ── About ───────────────────────────────────────────────────────────────
   const bio = profile.bio?.trim() || null
+  // A first bio fades in where the empty card was (200 ms); a replaced bio
+  // just swaps its text (UX lead, 2026-12-13).
+  const firstBio = useRef(bio)
+  // The first bio written in this visit; later edits of it just swap.
+  const [fadeBio] = useState<{ text: string | null }>({ text: null })
+  if (!firstBio.current && bio && fadeBio.text === null) fadeBio.text = bio
+  const bioIsNew = bio !== null && bio === fadeBio.text
   const [bioOpen, setBioOpen] = useState(false)
   const relocation = profile.relocation_willingness ? RELOCATION_LABEL[profile.relocation_willingness] ?? null : null
 
@@ -682,7 +689,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           <div className="px-4">
             {bio ? (
               <>
-                <p className={cn('whitespace-pre-line text-body text-ink-1', !bioOpen && 'line-clamp-3')}>{bio}</p>
+                <p key={bio} className={cn('whitespace-pre-line text-body text-ink-1', !bioOpen && 'line-clamp-3', bioIsNew && 'animate-fade-in')} style={bioIsNew ? { animationDuration: '200ms' } : undefined}>{bio}</p>
                 {!bioOpen && bio.length > 140 && <button type="button" onClick={() => setBioOpen(true)} className="min-h-[32px] text-secondary font-semibold text-hockia-primary">{t('playerProfileV2.about.more')}</button>}
               </>
             ) : owner ? (step?.key === 'bio' ? <p className="text-body text-ink-3">{t('playerProfileV2.about.noBio')}</p> : dashed(t('playerProfileV2.about.writeBio'), () => props.onEdit('about'))) : null}
