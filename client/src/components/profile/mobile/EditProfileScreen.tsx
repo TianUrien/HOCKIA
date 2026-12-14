@@ -1,3 +1,4 @@
+import { hapticSuccess } from '@/lib/haptics'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { imageKindForRole, uploadIdentityImage } from '@/lib/identityImage'
 import { deleteOrgImage } from '@/lib/orgImageUpload'
@@ -183,8 +184,9 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
   // once and the profile shows the change before the write answers. If the
   // write fails, the old value comes back, a toast says so and the editor
   // reopens with what the member typed.
-  const persistInstantly = (field: EditField, patch: Record<string, unknown>) => {
+  const persistInstantly = (field: EditField, patch: Record<string, unknown>, failedKey: 'mobileEdit.errors.saveFailed' | 'mobileEdit.errors.bioSaveFailed' = 'mobileEdit.errors.saveFailed') => {
     const before = profile
+    void hapticSuccess()
     const typed = draft
     setError(null)
     setProfile({ ...profile, ...patch })
@@ -197,9 +199,18 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
         void refreshProfile()
       } catch (err) {
         logger.error('[EditProfileScreen] instant save failed', err)
-        setProfile(before)
+        // Put back only the fields this save changed, and only if nothing
+        // newer replaced them: other edits made meanwhile stay.
+        const now = useAuthStore.getState().profile
+        if (now) {
+          const restore: Record<string, unknown> = {}
+          for (const key of Object.keys(patch)) {
+            if (now[key as keyof typeof now] === patch[key]) restore[key] = before[key as keyof typeof before]
+          }
+          setProfile({ ...now, ...restore })
+        }
         keepDraft.current = typed
-        addToast(t('mobileEdit.errors.saveFailed'), 'error')
+        addToast(t(failedKey), 'error')
         setEditing(field)
       }
     })()
@@ -266,7 +277,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
       case 'about': {
         const bio = d<string>('bio').trim()
         if (bio.length > BIO_MAX) return setError(t('mobileEdit.errors.bioTooLong', { max: BIO_MAX }))
-        return persistInstantly('about', { bio: bio || null })
+        return persistInstantly('about', { bio: bio || null }, 'mobileEdit.errors.bioSaveFailed')
       }
       case 'availability':
         return persist({ available_from: d<string>('available_from') || null, availability_duration: d<string>('availability_duration') || null })

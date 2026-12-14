@@ -421,6 +421,7 @@
   "mobileEdit": {
     "errors": {
       "saveFailed": "No se pudo guardar. Intenta de nuevo.",
+      "bioSaveFailed": "Tu bio no se guardó. Tu texto sigue aquí, inténtalo de nuevo.",
       "nameRequired": "Tu nombre es obligatorio.",
       "nameTooLong": "Tu nombre puede tener hasta {{max}} caracteres.",
       "positionsSame": "La posición principal y la secundaria tienen que ser distintas.",
