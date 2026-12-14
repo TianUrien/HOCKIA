@@ -127,9 +127,9 @@ export function CommentsSheet({ request, onClose, onCount, onEnabled }: {
 
   return (
     <>
-      <BottomSheet open onClose={onClose} ariaLabel={t('commentsSheet.ariaLabel')} className="min-h-[55dvh]">
+      <BottomSheet open onClose={onClose} ariaLabel={t('commentsSheet.ariaLabel')} className="min-h-[calc(var(--sheet-vh,1dvh)*55)]">
         {/* Fills the sheet (≥ 55 % on open, grows with the thread) so the composer sits at the bottom. */}
-        <div className="flex h-full min-h-[calc(55dvh-24px)] flex-col">
+        <div className="flex h-full min-h-[calc(var(--sheet-vh,1dvh)*55-24px)] flex-col">
           <h2 className="px-4 pb-2 pt-1 text-body font-semibold tabular-nums text-ink-1">
             {t('commentsSheet.count', { count: total })}
           </h2>

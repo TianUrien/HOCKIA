@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
@@ -38,6 +38,16 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
   const floating = useMediaQuery('(min-width: 640px)')
   // iOS lays the keyboard over the page: lift the sheet so a text field in it stays in view.
   const kb = useKeyboardInset(open)
+  // iOS app: pinned to the full screen height and lifted with the keyboard as
+  // it moves, so the web view shrinking under it never moves the sheet
+  // (design spec 2026-12-13). Web: lifted by the visual-viewport inset.
+  // Content sized in viewport units must use --sheet-vh instead of dvh
+  // (`max-h-[calc(var(--sheet-vh,1dvh)*50)]`): dvh changes when the web view
+  // shrinks, 0.2 s after the keyboard, and the sheet would resize then;
+  // --sheet-vh is already the settled height while the keyboard rises.
+  const sheetFrame: CSSProperties | undefined = kb.keyboard
+    ? { height: kb.screen, bottom: 'auto', paddingBottom: kb.keyboard }
+    : kb.inset ? { paddingBottom: kb.inset } : undefined
   useSquircle(panelRef, floating ? 28 : { tl: 28, tr: 28 }, 0.6, open)
 
   useEffect(() => {
@@ -196,7 +206,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
   if (!open || typeof document === 'undefined') return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[10000] flex items-end justify-center sm:items-center" role="presentation" style={kb.inset ? { paddingBottom: kb.inset } : undefined} data-keyboard-inset={kb.inset || undefined}>
+    <div className="fixed inset-0 z-[10000] flex items-end justify-center sm:items-center" role="presentation" style={sheetFrame} data-keyboard-inset={(kb.keyboard || kb.inset) || undefined}>
       <div ref={scrimRef} className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
@@ -205,7 +215,9 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
         aria-label={ariaLabel}
         tabIndex={-1}
         // With the keyboard up: fit what's visible and drop the home-indicator padding.
-        style={kb.inset ? { maxHeight: `calc(${kb.visible}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8 } : undefined}
+        style={kb.keyboard
+          ? { maxHeight: `calc(${kb.settled}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8, ['--sheet-vh' as string]: `${kb.settled / 100}px` }
+          : kb.inset ? { maxHeight: `calc(${kb.visible}px - env(safe-area-inset-top) - 12px)`, paddingBottom: 8 } : undefined}
         className={cn(
           'relative flex max-h-[88dvh] w-full flex-col rounded-t-sheet bg-white pb-[max(env(safe-area-inset-bottom),0.5rem)] shadow-[0_-8px_30px_rgba(0,0,0,0.12)] focus:outline-none sm:max-w-md sm:rounded-sheet sm:pb-2',
           className,

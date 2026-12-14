@@ -117,7 +117,7 @@ export function CountryConfirmCard() {
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('countryConfirm.search')} aria-label={t('countryConfirm.search')} className={cn(fieldInput, 'pl-10')} />
           </div>
         </div>
-        <ul className="max-h-[50dvh] overflow-y-auto px-2 pb-3">
+        <ul className="max-h-[calc(var(--sheet-vh,1dvh)*50)] overflow-y-auto px-2 pb-3">
           {results.map((c) => (
             <li key={c.id}>
               <button type="button" disabled={saving} onClick={() => void save(c.id)} className="flex h-12 w-full items-center rounded-[12px] px-3 text-left text-body text-ink-1 active:bg-surface-muted">

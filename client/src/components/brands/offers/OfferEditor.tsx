@@ -511,7 +511,7 @@ export function PlaceField({ everywhere, regions, countryIds, names, onEverywher
 
       <BottomSheet open={open === 'region'} onClose={close} ariaLabel={t('offerEditor.addRegion')}>
         <div className="px-5 pb-3 pt-1"><h2 className="text-title text-ink-1">{t('offerEditor.addRegion')}</h2></div>
-        <ul className="max-h-[50dvh] overflow-y-auto px-2 pb-3">
+        <ul className="max-h-[calc(var(--sheet-vh,1dvh)*50)] overflow-y-auto px-2 pb-3">
           {OFFER_REGIONS.filter((r) => !regions.includes(r)).map((r) => (
             <li key={r}>
               <button type="button" onClick={() => { onRegions([...regions, r]); close() }} className="flex h-12 w-full items-center rounded-[12px] px-3 text-left text-body text-ink-1 active:bg-surface-muted">
@@ -530,7 +530,7 @@ export function PlaceField({ everywhere, regions, countryIds, names, onEverywher
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('offerEditor.searchCountries')} aria-label={t('offerEditor.searchCountriesLabel')} className={cn(fieldInput, 'pl-10')} />
           </div>
         </div>
-        <ul className="max-h-[50dvh] overflow-y-auto px-2 pb-3">
+        <ul className="max-h-[calc(var(--sheet-vh,1dvh)*50)] overflow-y-auto px-2 pb-3">
           {results.map((c) => (
             <li key={c.id}>
               <button
