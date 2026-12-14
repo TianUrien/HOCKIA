@@ -1,3 +1,4 @@
+import { AboutSheet } from '@/components/profile/mobile/AboutSheet'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { imageKindForRole, uploadIdentityImage } from '@/lib/identityImage'
 import { deleteOrgImage } from '@/lib/orgImageUpload'
@@ -41,7 +42,6 @@ import { useProfileEditT } from '@/i18n/ns/profileEdit'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { dayFirst } from '@/lib/dayFirst'
 import { placeText } from '@/i18n/countryNames'
-import { BIO_MAX } from '@/lib/aboutDraft'
 
 /**
  * Edit profile (Figma 101:585): everything the profile shows, as one grouped
@@ -106,7 +106,10 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
   const { countries, getCountryById } = useCountries()
   const fileRef = useRef<HTMLInputElement | null>(null)
   const requestCrop = useImageCrop()
-  const [editing, setEditing] = useState<EditField | null>(field)
+  // About opens the same instant-save sheet as the profile's About (PR 836):
+  // Save closes it at once, no "Saving…" wait (UX review 2026-12-14).
+  const [editing, setEditing] = useState<EditField | null>(field === 'about' ? null : field)
+  const [aboutOpen, setAboutOpen] = useState(field === 'about')
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -232,11 +235,6 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
       }
       case 'skills':
         return persist({ specialist_skills: pruneSpecialistSkillsForPosition(d<string[]>('specialist_skills'), profile.position ?? '') })
-      case 'about': {
-        const bio = d<string>('bio').trim()
-        if (bio.length > BIO_MAX) return setError(t('mobileEdit.errors.bioTooLong', { max: BIO_MAX }))
-        return persist({ bio: bio || null })
-      }
       case 'availability':
         return persist({ available_from: d<string>('available_from') || null, availability_duration: d<string>('availability_duration') || null })
       case 'relocation': {
@@ -345,7 +343,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
             ? <Row label={t('mobileEdit.rows.league')} value={leagueLine} locked={league?.source === 'club'} onClick={() => setEditing('club')} />
             : null}
           <Row label={t('mobileEdit.rows.skills')} value={(p.specialist_skills ?? []).map((sk) => humanizeToken(sk)).join(', ') || null} onClick={() => setEditing('skills')} />
-          <Row label={t('mobileEdit.rows.about')} value={p.bio?.trim() || null} onClick={() => setEditing('about')} />
+          <Row label={t('mobileEdit.rows.about')} value={p.bio?.trim() || null} onClick={() => setAboutOpen(true)} />
         </Group>
 
         <Group label={t('mobileEdit.screen.availability')}>
@@ -449,13 +447,6 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
 
               {editing === 'skills' && <SpecialistSkillsSelect value={d<string[]>('specialist_skills') ?? []} onChange={(value) => set({ specialist_skills: value })} position={profile.position} />}
 
-              {editing === 'about' && (
-                <>
-                  <textarea autoFocus value={d<string>('bio') ?? ''} maxLength={BIO_MAX} rows={7} onChange={(e) => set({ bio: e.target.value })} aria-label={t('mobileEdit.titles.about')} className="w-full rounded-[12px] bg-surface-muted p-3.5 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:bg-white focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-hockia-primary" placeholder={t('mobileEdit.sheet.aboutPlaceholder')} />
-                  {BIO_MAX - (d<string>('bio') ?? '').length <= 50 && <p className="text-right text-caption text-ink-3">{BIO_MAX - (d<string>('bio') ?? '').length}</p>}
-                </>
-              )}
-
               {editing === 'availability' && (
                 <>
                   <div><label htmlFor="edit-available-from" className={fieldLabel}>{t('mobileEdit.sheet.availableFrom')}</label>
@@ -498,6 +489,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
           </div>
         )}
       </BottomSheet>
+      <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   )
 }
