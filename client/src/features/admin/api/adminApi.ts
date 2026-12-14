@@ -14,6 +14,7 @@ import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { normalizeEmailCampaign } from '../utils/campaigns'
 import type {
+  ApplicationStatusCount,
   RecruitingFunnel,
   ChannelWeekRow,
   DashboardStats,
@@ -387,6 +388,29 @@ export async function getVacancies(params: VacancySearchParams = {}): Promise<{
   const totalCount = vacancies.length > 0 ? vacancies[0].total_count : 0
   
   return { vacancies, totalCount }
+}
+
+/**
+ * Application counts by status across every opportunity that matches the
+ * admin Opportunities filters (not just the page shown). Hidden applicants
+ * are left out server-side. Migration 20261214120000.
+ */
+export async function getApplicationStatusBreakdown(
+  params: Omit<VacancySearchParams, 'limit' | 'offset' | 'club_id'> = {}
+): Promise<ApplicationStatusCount[]> {
+  const { data, error } = await adminRpc('admin_get_application_status_breakdown', {
+    p_status: params.status || null,
+    p_days: params.days || null,
+    p_country: params.country || null,
+    p_opportunity_type: params.opportunity_type || null,
+    p_gender: params.gender || null,
+    p_has_apps: params.has_apps === undefined ? null : params.has_apps,
+  })
+  if (error) throw new Error(`Failed to get application breakdown: ${error.message}`)
+  return ((data ?? []) as { status: string; application_count: number | string }[]).map((r) => ({
+    status: r.status,
+    count: Number(r.application_count) || 0,
+  }))
 }
 
 /**

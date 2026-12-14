@@ -152,3 +152,14 @@ cd client && npm run dev
 ```
 
 Make sure to set your local user's `app_metadata.is_admin = true` in the local Supabase Auth dashboard.
+
+## Opportunities: applications by outcome (2026-12-14)
+
+Admin › Opportunities shows an "Applications by outcome" donut above the table:
+Fit (top pick), Offer or signed, Maybe, Not a fit, Waiting for the club, No reply
+(expired), Withdrawn, Role filled. It uses the page filters (status, period,
+country, type, gender, has applications) and counts every matching opportunity,
+not just the page shown. Data: `admin_get_application_status_breakdown`
+(migration `20261214120000`, admin only, hidden applicants excluded). The
+status → bucket mapping lives in `lib/applicationOutcomes.ts`.
+
