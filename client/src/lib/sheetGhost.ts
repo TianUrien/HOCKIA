@@ -5,6 +5,14 @@ export const SHEET_SHADOW_PX = 30
 /** How far past "out of sight" a closing sheet's spring aims, so it leaves
  *  at speed instead of crawling its last pixels in view. */
 export const SHEET_OVERSHOOT_PX = 120
+/**
+ * The sheetClose spring (cut where the sheet is out of sight) as a
+ * cubic-bezier, least-squares fit to the solver. WebKit runs a transform
+ * animation with a cubic-bezier on the compositor; with a linear() easing it
+ * ran on the main thread, and a busy re-render after Save made the sheet
+ * jump off in one frame (simulator, 2026-12-14).
+ */
+export const SHEET_CLOSE_EASING = 'cubic-bezier(0.2, 0, 0.5, 0.9)'
 
 /**
  * Slide a static copy of a sheet off the bottom of the screen after its owner
@@ -64,10 +72,10 @@ export function slideOutGhost(panel: HTMLElement, scrim: HTMLElement | null, opt
   const finish = () => { if (done) return; done = true; copy.remove() }
   // On the compositor when the web view can: the owner's re-render after a
   // pick holds the main thread for a frame or two, and a rAF slide stood
-  // still that long (UX review, 2026-12-13). The same spring, as linear().
-  if (typeof ghostPanel.animate === 'function' && springEasingSupported()) {
-    const { duration, easing } = springToward(SPRING.sheetClose, opts.offset, gone, target)
-    const timing: KeyframeAnimationOptions = { duration, easing, fill: 'forwards' }
+  // still that long (UX review, 2026-12-13). The same spring, as a cubic-bezier.
+  if (typeof ghostPanel.animate === 'function') {
+    const { duration } = springToward(SPRING.sheetClose, opts.offset, gone, target)
+    const timing: KeyframeAnimationOptions = { duration, easing: SHEET_CLOSE_EASING, fill: 'forwards' }
     const slide = ghostPanel.animate([{ transform: `translate3d(0, ${opts.offset}px, 0)` }, { transform: `translate3d(0, ${gone}px, 0)` }], timing)
     const fade = ghostScrim?.animate([{ opacity: startScrim * (1 - opts.offset / gone) }, { opacity: 0 }], timing)
     // Start the clock now, not at the first paint: the owner's re-render
@@ -87,12 +95,6 @@ export function slideOutGhost(panel: HTMLElement, scrim: HTMLElement | null, opt
   })
   value.onUpdate(opts.offset)
   animateSpring(value, target, { ...SPRING.sheetClose, onDone: finish })
-}
-
-let easingSupport: boolean | null = null
-function springEasingSupported(): boolean {
-  if (easingSupport === null) easingSupport = typeof CSS !== 'undefined' && !!CSS.supports?.('transition-timing-function', 'linear(0, 1)')
-  return easingSupport
 }
 
 /**

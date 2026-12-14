@@ -8,7 +8,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useSquircle } from '@/lib/squircle'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { SPRING, animateSpring, prefersReducedMotion, springValue, stopSpring } from '@/lib/spring'
-import { SHEET_OVERSHOOT_PX, SHEET_SHADOW_PX, slideOutGhost } from '@/lib/sheetGhost'
+import { SHEET_CLOSE_EASING, SHEET_OVERSHOOT_PX, SHEET_SHADOW_PX, slideOutGhost, springToward } from '@/lib/sheetGhost'
 import type { SpringValue } from '@/lib/spring'
 import { SHEET_DRAG_SLOP, SHEET_VELOCITY_WINDOW_MS, sheetDragVelocity, scrollerWithin, sheetDragCloses, startsSheetDrag } from '@/lib/sheetDrag'
 
@@ -171,6 +171,32 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     const gone = offsetRef.current + Math.max(rect.height, screenBottom - rect.top) + SHEET_SHADOW_PX
     const target = gone + SHEET_OVERSHOOT_PX
     const startScrim = scrim ? Number(scrim.style.opacity || 1) : 1
+    // On the compositor, like the copy: on the iPhone the main-thread slide
+    // let the page show through for 1–2 frames as the keyboard went down,
+    // and the copy (already animated this way) never did (UX review,
+    // 2026-12-14).
+    if (typeof panel.animate === 'function') {
+      const from = offsetRef.current
+      const { duration } = springToward(SPRING.sheetClose, from, gone, target)
+      const timing: KeyframeAnimationOptions = { duration, easing: SHEET_CLOSE_EASING, fill: 'forwards' }
+      const slide = panel.animate([{ transform: `translate3d(0, ${from}px, 0)` }, { transform: `translate3d(0, ${gone}px, 0)` }], timing)
+      const fade = scrim?.animate([{ opacity: startScrim * (1 - from / gone) }, { opacity: 0 }], timing)
+      // Its clock starts at the first paint (not now, as the copy's does):
+      // after Save the owner's re-render can hold the main thread for 0.3 s,
+      // and a clock started now had already run out by the first frame.
+      slide.onfinish = finish
+      return () => {
+        if (done) return
+        // Opened again mid-close: hand the current position to the open spring.
+        const y = new DOMMatrixReadOnly(getComputedStyle(panel).transform).m42
+        offsetRef.current = Number.isFinite(y) ? y : from
+        panel.style.transform = `translate3d(0, ${offsetRef.current}px, 0)`
+        if (scrim) scrim.style.opacity = getComputedStyle(scrim).opacity
+        slide.cancel()
+        fade?.cancel()
+        reset()
+      }
+    }
     const value = springValue(offsetRef.current, (y) => {
       offsetRef.current = y
       panel.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`

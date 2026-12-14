@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 
@@ -67,5 +67,35 @@ describe('springToward', () => {
     expect(pts[0]).toBe(0)
     expect(pts[pts.length - 1]).toBe(1)
     for (let i = 1; i < pts.length; i++) expect(pts[i]).toBeGreaterThanOrEqual(pts[i - 1])
+  })
+})
+
+describe('compositor slide', () => {
+  it('closes in place with Web Animations where linear() is supported, then unmounts', async () => {
+    setReduceMotion(false)
+    const calls: Keyframe[][] = []
+    const anims: { onfinish: (() => void) | null }[] = []
+    const animate = vi.fn(function (this: HTMLElement, frames: Keyframe[]) {
+      calls.push(frames)
+      const a = { onfinish: null as (() => void) | null, oncancel: null, startTime: 0, cancel() {} }
+      anims.push(a)
+      return a as unknown as Animation
+    })
+    const prevAnimate = HTMLElement.prototype.animate
+    HTMLElement.prototype.animate = animate as unknown as typeof HTMLElement.prototype.animate
+    const prevCSS = globalThis.CSS
+    globalThis.CSS = { supports: () => true } as unknown as typeof CSS
+    try {
+      const { rerender } = render(<BottomSheet open onClose={() => {}} ariaLabel="Sheet"><p>Body</p></BottomSheet>)
+      rerender(<BottomSheet open={false} onClose={() => {}} ariaLabel="Sheet"><p>Body</p></BottomSheet>)
+      expect(animate).toHaveBeenCalled()
+      expect(String(calls[0][1].transform)).toMatch(/translate3d\(0, \d/)
+      expect(document.querySelector('[data-closing]')).not.toBeNull()
+      anims[0].onfinish?.()
+      await waitFor(() => expect(document.querySelector('[data-closing]')).toBeNull())
+    } finally {
+      HTMLElement.prototype.animate = prevAnimate
+      globalThis.CSS = prevCSS
+    }
   })
 })
