@@ -1,4 +1,5 @@
 import { hapticSuccess } from '@/lib/haptics'
+import { useHideTabBar } from '@/lib/navChrome'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { imageKindForRole, uploadIdentityImage } from '@/lib/identityImage'
 import { deleteOrgImage } from '@/lib/orgImageUpload'
@@ -101,6 +102,8 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function EditProfileScreen({ field = null, onDone, onOpenPassports, onOpenToPlay }: EditProfileScreenProps) {
+  // A pushed edit screen with Back / Done: the floating tab bar would cover its last rows (iOS hides it here too).
+  useHideTabBar(true)
   const t = useProfileEditT()
   const { user, profile, refreshProfile, setProfile } = useAuthStore()
   const addToast = useToastStore((s) => s.addToast)
@@ -353,7 +356,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
   }
 
   return (
-    <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="edit-profile-screen">
+    <div className="min-h-screen bg-white pb-[calc(env(safe-area-inset-bottom)+2rem)] lg:hidden" data-testid="edit-profile-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
         <DetailNavBar parent={t('mobileEdit.screen.parent')} title={t('mobileEdit.screen.title')} onBack={onDone} trailing={<button type="button" onClick={onDone} className="h-11 px-3 text-row font-semibold text-hockia-primary">{t('mobileEdit.screen.done')}</button>} />
       </div>

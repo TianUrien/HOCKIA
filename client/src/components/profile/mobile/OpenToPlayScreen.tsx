@@ -14,6 +14,7 @@ import { formatDay } from '@/lib/keyFacts'
 import { getDobRequiredCopy, getUnder18Copy, openToPlayChecklist, openToPlayConsent, type ChecklistKey } from '@/lib/openToPlayScreen'
 import { tProfileEdit, useProfileEditT } from '@/i18n/ns/profileEdit'
 import { cn } from '@/lib/utils'
+import { useHideTabBar } from '@/lib/navChrome'
 
 /**
  * Open to play (Figma D2.4 395:601) — the one place a player turns Open to
@@ -42,6 +43,8 @@ function saveErrorFor(outcome: string): string | undefined {
 }
 
 export default function OpenToPlayScreen({ onDone, onAdd }: OpenToPlayScreenProps) {
+  // A pushed edit screen with Back / Done: the floating tab bar would cover its last rows (iOS hides it here too).
+  useHideTabBar(true)
   const t = useProfileEditT()
   const profile = useAuthStore((s) => s.profile)
   const signedIn = useAuthStore((s) => Boolean(s.user))

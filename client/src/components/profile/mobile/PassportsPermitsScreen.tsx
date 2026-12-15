@@ -25,6 +25,7 @@ import {
   type WorkPermitStatus,
 } from '@/lib/workPermits'
 import { cn } from '@/lib/utils'
+import { useHideTabBar } from '@/lib/navChrome'
 import { tProfileEdit, useProfileEditT } from '@/i18n/ns/profileEdit'
 import { countryLabel as countryLabelText } from '@/i18n/countryNames'
 
@@ -76,6 +77,8 @@ function permitSubtitle(type: string | null, validFrom: string, expiresOn: strin
 }
 
 export default function PassportsPermitsScreen({ onDone }: PassportsPermitsScreenProps) {
+  // A pushed edit screen with Back / Done: the floating tab bar would cover its last rows (iOS hides it here too).
+  useHideTabBar(true)
   const t = useProfileEditT()
   const { user, profile, refreshProfile } = useAuthStore()
   const addToast = useToastStore((s) => s.addToast)
