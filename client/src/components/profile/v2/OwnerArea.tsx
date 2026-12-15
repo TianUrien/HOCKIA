@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Award, BookOpen, Briefcase, CalendarDays, Camera, ChevronRight, CircleCheck, Crosshair, Eye, FileText, Flag, Image as ImageIcon, Images,
-  Landmark, Link2, Lock, Mail, MapPin, Medal, MessageSquare, Pencil, PenLine, Route, Shield, Sparkles, Trophy, UserPlus, Video,
+  Landmark, Link2, Lock, Mail, MapPin, Medal, MessageSquare, Pencil, PenLine, Plus, Route, Shield, Sparkles, Trophy, UserPlus, Video,
   type LucideIcon,
 } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
@@ -178,15 +178,26 @@ export function RecruitingCard({ pending, openRoleCount, roleNames, hasNextStep,
             </span>
           </span>
         </div>
+        {recruiting && !toReview ? (
+          // No new applicants: the useful next move is posting (Tonal), viewing is
+          // Secondary. Short labels so both sit side by side without wrapping; they
+          // stack only below 340 px.
+          <div className="flex gap-2.5 max-[339px]:flex-col">
+            <button type="button" onClick={onPostRole} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-hockia-soft px-3 text-[16px] font-semibold text-brand-text active:bg-brand-soft-pressed" data-testid="recruiting-new-opportunity">
+              <Plus className="h-[18px] w-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />{t('ownerArea.newOpportunity')}
+            </button>
+            <button type="button" onClick={onReview} className="flex h-11 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-white px-3 text-[16px] font-semibold text-ink-1 ring-1 ring-inset ring-line active:bg-surface-muted" data-testid="recruiting-view-all">
+              {t('ownerArea.viewAll')}
+            </button>
+          </div>
+        ) : (
         <div className="flex gap-2.5">
           {toReview && (
             <button type="button" onClick={onReview} className="flex h-11 flex-1 items-center justify-center rounded-full bg-hockia-primary text-[16px] font-semibold text-white">{t('ownerArea.reviewApplicants')}</button>
           )}
           <button type="button" onClick={onPostRole} className={cn('flex h-11 items-center justify-center rounded-full px-4 text-[16px] font-semibold', toReview ? 'bg-white text-hockia-primary' : hasNextStep ? 'border border-line bg-white text-hockia-primary' : 'flex-1 bg-hockia-primary text-white')}>{t('ownerArea.postOpportunity')}</button>
-          {recruiting && !toReview && (
-            <button type="button" onClick={onReview} className="flex h-11 items-center px-2 text-[16px] font-semibold text-hockia-primary">{t('ownerArea.viewOpportunities')}</button>
-          )}
         </div>
+        )}
       </div>
     </div>
   )

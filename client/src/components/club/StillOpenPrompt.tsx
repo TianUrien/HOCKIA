@@ -97,7 +97,7 @@ export function StillOpenPrompt({ recruiterId, open, onChanged, held = false, on
           )}
         </div>
         <div className="flex gap-2.5">
-          <button type="button" disabled={busy} onClick={() => void stillOpen()} className="flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-ink-1 px-3 text-[16px] font-semibold text-white disabled:opacity-50" data-testid="still-open-confirm">
+          <button type="button" disabled={busy} onClick={() => void stillOpen()} className="flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-soft px-3 text-[16px] font-semibold text-brand-text active:bg-brand-soft-pressed disabled:opacity-50" data-testid="still-open-confirm">
             {t('stillOpen.stillOpen')}
           </button>
           <button type="button" disabled={busy} onClick={() => setClosing(true)} className="flex h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-line bg-white px-3 text-[16px] font-semibold text-ink-1 disabled:opacity-50" data-testid="still-open-close">

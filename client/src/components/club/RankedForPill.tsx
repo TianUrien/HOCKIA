@@ -12,7 +12,7 @@ export function RankedForPill({ label, onClick, testId = 'ranked-for-pill', clas
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-line bg-white py-1.5 pl-3 pr-2.5 text-[13px] leading-[18px] transition-colors hover:border-ink-4 ${className ?? ''}`}
+      className={`relative before:absolute before:content-[''] before:inset-x-0 before:-top-[13px] before:bottom-0 inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-line bg-white py-1.5 pl-3 pr-2.5 text-[13px] leading-[18px] transition-colors hover:border-ink-4 ${className ?? ''}`}
       aria-label={t('rankedForPill.ariaLabel', { label })}
       data-testid={testId}
     >

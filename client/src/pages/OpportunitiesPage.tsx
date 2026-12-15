@@ -690,10 +690,13 @@ export default function OpportunitiesPage() {
                 so it never covers the tabs, chips or tab bar. Shown once, gone on tap or after 6 s. */}
             {aiTipVisible && (
               <div className="flex justify-end px-4 pb-2">
-                <button type="button" onClick={dismissAiTip} className="relative max-w-[260px] truncate rounded-[12px] bg-ink-1 px-3 py-2 text-[13px] font-semibold leading-[18px] text-white shadow-float" data-testid="hockia-ai-tip">
-                  <span aria-hidden="true" className="absolute -top-1 right-5 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-ink-1" />
-                  <span className="relative min-[390px]:hidden">{t('list.aiTipShort')}</span>
-                  <span className="relative hidden min-[390px]:inline">{t('list.aiTip')}</span>
+                {/* The button is a 44 tall hit area (-my/py cancel out); the inner span keeps the 34 tall look. */}
+                <button type="button" onClick={dismissAiTip} className="relative -my-[5px] max-w-[260px] py-[5px]" data-testid="hockia-ai-tip">
+                  <span className="relative block truncate rounded-[12px] bg-ink-1 px-3 py-2 text-[13px] font-semibold leading-[18px] text-white shadow-float">
+                    <span aria-hidden="true" className="absolute -top-1 right-5 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-ink-1" />
+                    <span className="relative min-[390px]:hidden">{t('list.aiTipShort')}</span>
+                    <span className="relative hidden min-[390px]:inline">{t('list.aiTip')}</span>
+                  </span>
                 </button>
               </div>
             )}

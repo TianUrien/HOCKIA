@@ -61,7 +61,7 @@ export function PostInteractionBar({
     }
   }, [user, isLiking, onToggleLike])
 
-  const btn = 'inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 -ml-2 text-[14px] tabular-nums transition-colors'
+  const btn = 'relative before:absolute before:inset-y-0 before:-inset-x-[3px] inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 -ml-2 text-[14px] tabular-nums transition-colors'
   const answersLabel = t('interactions.answerCount', { count: commentCount })
 
   return (

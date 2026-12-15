@@ -150,7 +150,7 @@ export function ProfileHero({ photos, name, age, roleLine, place, nationalities 
                 href={`https://instagram.com/${instagram}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn('pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[rgba(15,15,20,0.35)] px-2 py-[3px] text-caption text-white', GLASS)}
+                className={cn('relative before:absolute before:inset-x-0 before:-inset-y-[11px] pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[rgba(15,15,20,0.35)] px-2 py-[3px] text-caption text-white', GLASS)}
               >
                 <Instagram className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" /> {instagram}
               </a>

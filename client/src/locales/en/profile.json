@@ -779,7 +779,9 @@
     "postToReceive": "Post an opportunity and players can apply",
     "reviewApplicants": "Review applicants",
     "postOpportunity": "+ Post an opportunity",
-    "viewOpportunities": "View opportunities"
+    "viewOpportunities": "View opportunities",
+    "newOpportunity": "New opportunity",
+    "viewAll": "View all"
   },
   "umpireProfileV2": {
     "anchors": {

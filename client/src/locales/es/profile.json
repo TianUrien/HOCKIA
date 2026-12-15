@@ -794,7 +794,9 @@
     "postToReceive": "Publica una oportunidad para que deportistas puedan postularse",
     "reviewApplicants": "Revisar postulaciones",
     "postOpportunity": "+ Publicar una oportunidad",
-    "viewOpportunities": "Ver oportunidades"
+    "viewOpportunities": "Ver oportunidades",
+    "newOpportunity": "Nueva oportunidad",
+    "viewAll": "Ver todas"
   },
   "umpireProfileV2": {
     "anchors": {
