@@ -933,7 +933,8 @@ export function PostComposerModal({
         >
           {/* Nav (Figma Compose): Cancel on the left, the one primary pill on
               the right — Post / Ask / Save / Announce. */}
-          <div className="sticky top-0 z-10 flex h-11 items-center justify-between bg-white px-5 pt-[env(safe-area-inset-top)]">
+          {/* box-content: the inset adds to the 44 pt bar instead of eating it. */}
+          <div className="sticky top-0 z-10 box-content flex h-11 items-center justify-between bg-white px-5 pt-[env(safe-area-inset-top)]">
             <h2 id="post-composer-title" className="sr-only">
               {isEdit ? t('composer.title.edit') : mode === 'transfer' ? (isClubRole ? t('composer.title.signing') : t('composer.title.transfer')) : kind === 'question' ? t('composer.title.question') : t('composer.title.post')}
             </h2>

@@ -184,7 +184,8 @@ export default function LinkClubScreen({ profile, onCancel, onLinked, mode = 'de
 
   return (
     <div className="flex min-h-screen flex-col bg-white lg:hidden" data-testid="link-club-screen">
-      <div className="flex h-11 items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
+      {/* box-content: the inset adds to the 44 pt bar instead of eating it. */}
+      <div className="box-content flex h-11 items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
         {onboarding ? (
           <button type="button" onClick={onCancel} disabled={saving || finishing} aria-label={t('linkClub.header.backAria')} className="-ml-2 flex w-[120px] items-center text-left text-body text-hockia-primary disabled:opacity-60">
             <BackGlyph className="h-6 w-6" strokeWidth={2} />{!ANDROID_CHROME && ` ${t('linkClub.header.back')}`}
