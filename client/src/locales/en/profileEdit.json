@@ -54,6 +54,7 @@
       "parent": "Profile",
       "title": "Career",
       "loadFailed": "Career could not be loaded. Go back and try again.",
+      "refreshFailed": "This list may be out of date. Go back and try again.",
       "emptyOwn": "No career entries yet",
       "emptyPublic": "No career entries to show",
       "emptyHint": "Add the clubs and teams you have played for.",

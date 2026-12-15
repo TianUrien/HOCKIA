@@ -63,17 +63,31 @@ const EMPTY: Omit<ProfileScrollData, 'loading' | 'refresh'> = {
   highlights: [], fullMatches: [], fullGameLinks: [], reels: [], career: [], photos: [], photoCount: 0, posts: [], postCount: 0,
 }
 
-type CareerRow = Database['public']['Tables']['career_history']['Row'] & {
+/** A stored career row with its joined club, the shape both career reads select. */
+export type CareerRow = Database['public']['Tables']['career_history']['Row'] & {
   world_club: { id: string; club_name: string; avatar_url: string | null; country: { flag_emoji: string | null } | null } | null
 }
 
 // One minute of memory per profile: crossing the phone/desktop breakpoint (or
 // coming back from a leaf) remounts this tree, and that must not refetch.
 const TTL = 60_000
-const cache = new Map<string, { at: number; data: typeof EMPTY }>()
+const cache = new Map<string, { at: number; data: typeof EMPTY; careerRows: CareerRow[] }>()
+/** The profile previews this many career entries; the Career screen reads them all. */
+const CAREER_PREVIEW = 4
 
 export function clearProfileScrollCache(profileId: string) {
   cache.delete(profileId)
+}
+
+/**
+ * The career rows the profile already read, for the Career screen to show
+ * while it reads the full timeline. Past the TTL they still count: the caller
+ * always refetches. `partial` = the preview was cut, there may be more. Null
+ * when nothing was loaded (or the read failed), never another profile's rows.
+ */
+export function peekCareerRows(profileId: string): { rows: CareerRow[]; partial: boolean } | null {
+  const rows = cache.get(profileId)?.careerRows ?? []
+  return rows.length > 0 ? { rows, partial: rows.length >= CAREER_PREVIEW } : null
 }
 
 export function useProfileScrollData(profileId: string | null | undefined, enabled = true): ProfileScrollData {
@@ -116,7 +130,7 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
           .eq('user_id', profileId)
           .order('start_date', { ascending: false, nullsFirst: false })
           .order('display_order', { ascending: false })
-          .limit(4),
+          .limit(CAREER_PREVIEW),
         supabase
           .from('gallery_photos')
           .select('id, photo_url, caption, created_at')
@@ -161,7 +175,7 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
         posts: Array.isArray(postsPayload?.items) ? postsPayload!.items : [],
         postCount: postsPayload?.total ?? 0,
       }
-      cache.set(profileId, { at: Date.now(), data: next })
+      cache.set(profileId, { at: Date.now(), data: next, careerRows })
       setData(next)
       setLoading(false)
     })().catch((err) => {
