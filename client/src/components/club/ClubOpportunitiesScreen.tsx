@@ -141,7 +141,7 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
       <RoleCover coverUrl={role.cover_url} crestUrl={cover.crestUrl} palette={cover.palette} scrim="band" className="h-[88px]">
         {pill && family && <span className="absolute left-3 top-3"><GlassChip dotClass={CATEGORY_DOT_ON_PHOTO_CLASSES[family]}>{pill.label}</GlassChip></span>}
         <span className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full text-white backdrop-blur-[8px]" style={{ backgroundColor: 'rgba(0,0,0,0.32)' }}>
-          <RoleActions role={role} onChanged={onChanged} onEdit={onEdit} onPostAgain={onPostAgain} className="flex h-8 w-8 items-center justify-center rounded-full text-white" />
+          <RoleActions role={role} onChanged={onChanged} onEdit={onEdit} onPostAgain={onPostAgain} className="relative before:absolute before:content-[''] before:-inset-1.5 flex h-8 w-8 items-center justify-center rounded-full text-white" />
         </span>
       </RoleCover>
       <div className="flex flex-1 flex-col gap-1 px-4 pb-4 pt-3.5">
