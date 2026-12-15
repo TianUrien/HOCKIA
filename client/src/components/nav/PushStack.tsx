@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { registerEdgeDrag } from '@/lib/edgeBack'
-import { StackCoveredContext, StackLeafContext, markStackNavigation, useNavChrome } from '@/lib/navChrome'
+import { StackCoveredContext, StackLeafContext, markStackNavigation, setStackBaseX, useNavChrome } from '@/lib/navChrome'
 import { animateSpring, prefersReducedMotion, springValue, stopSpring, type SpringValue } from '@/lib/spring'
 
 /**
@@ -84,6 +84,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
   const lastKey = useRef<string | null>(top?.key ?? null)
   const lastDepth = useRef(top?.depth ?? 0)
   const gesturePopped = useRef(false)
+  const barRaf = useRef(0)
 
   const ref = (key: string, part: 'outer' | 'inner') => (el: HTMLDivElement | null) => {
     const cur = els.current.get(key) ?? ({} as LayerEls)
@@ -94,7 +95,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
   const freeze = (key: string, y: number, z: number) => {
     const l = els.current.get(key)
     if (!l?.outer || !l.inner) return
-    l.outer.style.cssText = `position:fixed;inset:0;overflow:hidden;z-index:${z};background:var(--stack-surface,#fff)`
+    l.outer.style.cssText = `position:fixed;inset:0;overflow:hidden;z-index:${z};background:var(--stack-surface,#fff);will-change:transform`
     // An inner box scrolls itself to where the window was, so sticky chips
     // stay stuck where they were (a negative margin left them at their place
     // in the page). The scrolling box is not the moving one: fixed bars
@@ -134,14 +135,21 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
   }
 
   const paint = (over: string, under: string, p: number, kind: Motion) => {
+    // The status bar's glyphs follow whichever screen is under most of it.
+    if (under === 'base') useNavChrome.getState().setLeafOverStatusBar(p > 0.5)
     const o = els.current.get(over)?.outer
     const u = els.current.get(under)?.outer
     const w = window.innerWidth
     if (kind === 'ios') {
-      if (o) { o.style.transform = `translate3d(${(1 - p) * w}px,0,0)`; o.style.boxShadow = `0 0 24px rgba(0,0,0,${(0.12 * p).toFixed(3)})` }
+      // Transforms and opacity only, so a moving frame never repaints a screen.
+      if (o) o.style.transform = `translate3d(${(1 - p) * w}px,0,0)`
       if (u) u.style.transform = `translate3d(${-0.3 * w * p}px,0,0)`
-      if (dim.current) dim.current.style.background = `rgba(0,0,0,${(0.1 * p).toFixed(3)})`
-      document.documentElement.style.setProperty('--stack-base-x', under === 'base' ? `${-0.3 * w * p}px` : '0px')
+      if (dim.current) {
+        dim.current.style.opacity = p.toFixed(3)
+        const edge = dim.current.firstElementChild as HTMLElement
+        edge.style.transform = `translate3d(${(1 - p) * w}px,0,0)`
+      }
+      setStackBaseX(under === 'base' ? -0.3 * w * p : 0)
     } else if (kind === 'android') {
       if (o) { o.style.transform = `translate3d(${30 * (1 - p)}px,0,0)`; o.style.opacity = String(p) }
       if (u) { u.style.transform = `translate3d(${-30 * p}px,0,0)`; u.style.opacity = String(1 - p) }
@@ -150,26 +158,31 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
     }
   }
 
-  const begin = (over: string, under: string, overY: number, underY: number) => {
+  const begin = (over: string, under: string, overY: number, underY: number, showBar = true) => {
     // Under the tab bar (z-40), which slides with the base; the dim and the moving screen go over it.
     freeze(under, underY, 1)
     freeze(over, overY, 43)
     if (!dim.current) {
       dim.current = document.createElement('div')
       dim.current.setAttribute('aria-hidden', 'true')
-      dim.current.style.cssText = 'position:fixed;inset:0;z-index:42;pointer-events:none'
+      dim.current.style.cssText = 'position:fixed;inset:0;z-index:42;pointer-events:none;opacity:0;background:rgba(0,0,0,0.1);will-change:opacity'
+      // The moving screen's soft shadow, a strip that rides along its left edge.
+      const edge = document.createElement('div')
+      edge.style.cssText = 'position:absolute;top:0;bottom:0;left:-24px;width:24px;background:linear-gradient(to left,rgba(0,0,0,0.06),rgba(0,0,0,0));will-change:transform'
+      dim.current.appendChild(edge)
       document.body.appendChild(dim.current)
     }
-    useNavChrome.getState().setStackShowBar(under === 'base')
+    if (showBar) useNavChrome.getState().setStackShowBar(under === 'base')
   }
   const finish = () => {
     dim.current?.remove()
     dim.current = null
-    document.documentElement.style.removeProperty('--stack-base-x')
+    setStackBaseX(0)
     useNavChrome.getState().setStackShowBar(false)
   }
 
-  const run = (from: number, to: number, kind: Motion, onFrame: (p: number) => void, onDone: () => void) => {
+  /** `v`: speed handed over by a finger, in progress per second. */
+  const run = (from: number, to: number, kind: Motion, onFrame: (p: number) => void, onDone: () => void, v = 0) => {
     if (spring.current) stopSpring(spring.current)
     cancelAnimationFrame(fadeRaf.current)
     cancelAnimationFrame(primeRaf.current)
@@ -192,17 +205,19 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
     const end = () => { if (finished) return; finished = true; onDone() }
     const s = springValue(from, (p) => {
       if (finished) return
-      if (Math.abs(p - to) * window.innerWidth < SETTLE_PX) { stopSpring(s); onFrame(to); end(); return }
+      // A fast flick can carry the spring past rest: land there instead.
+      const passed = to > from ? p >= to : p <= to
+      if (passed || Math.abs(p - to) * window.innerWidth < SETTLE_PX) { stopSpring(s); onFrame(to); end(); return }
       onFrame(p)
     })
     spring.current = s
     onFrame(from)
-    animateSpring(s, to, { ...IOS_SPRING, onDone: () => { onFrame(to); end() } })
+    animateSpring(s, to, { ...IOS_SPRING, v, onDone: () => { onFrame(to); end() } })
   }
 
   // Opened straight on a pushed screen (deep link, reload): the base waits underneath.
   useLayoutEffect(() => {
-    if (enabled && top) { freeze('base', 0, 0); hide('base') }
+    if (enabled && top) { freeze('base', 0, 0); hide('base'); useNavChrome.getState().setLeafOverStatusBar(true) }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- first mount only
   }, [])
 
@@ -271,18 +286,53 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
     const over = top.key
     const under = stack.length > 1 ? stack[stack.length - 2].key : 'base'
     let overY = 0
+    let prepared = false
+    // React work (the tab bar, the base's own bar) waits for the frame after
+    // the first moving one: rendering it there froze the swipe's start for 65
+    // to 96 ms on an iPhone 16 (device pass 2026-12-15).
+    let barsPending = false
+    const showBars = () => {
+      cancelAnimationFrame(barRaf.current)
+      if (!barsPending) return
+      barsPending = false
+      useNavChrome.getState().setStackShowBar(under === 'base')
+      if (under === 'base') setCovered(false)
+    }
     return registerEdgeDrag({
+      prepare: () => {
+        const u = els.current.get(under)?.outer
+        const o = els.current.get(over)?.outer
+        // Not while a push or pop still runs: both layers are moving then.
+        if (!u || !o || dim.current || o.style.position === 'fixed') return
+        // Paint the screen underneath now, behind the top one, which stays in
+        // the page's flow so a vertical scroll from the edge still works.
+        o.style.cssText = 'position:relative;z-index:1;background:var(--stack-surface,#fff)'
+        u.style.zIndex = '0'
+        u.style.visibility = 'visible'
+        prepared = true
+      },
+      release: () => {
+        if (!prepared) return
+        prepared = false
+        const o = els.current.get(over)?.outer
+        if (o) o.style.cssText = ''
+        hide(under)
+      },
       begin: () => {
         overY = window.scrollY
         scrolls.current.set(over, overY)
-        begin(over, under, overY, scrolls.current.get(under) ?? 0)
-        if (under === 'base') setCovered(false)
+        prepared = false
+        begin(over, under, overY, scrolls.current.get(under) ?? 0, false)
+        barsPending = true
+        barRaf.current = requestAnimationFrame(() => { barRaf.current = requestAnimationFrame(showBars) })
       },
       move: (dx) => {
         const kind = motionKind()
         paint(over, under, Math.max(0, 1 - dx / window.innerWidth), kind === 'android' ? 'ios' : kind)
       },
-      end: (commit) => {
+      end: (commit, velocity) => {
+        showBars()
+        const v = -velocity / window.innerWidth
         const kind = motionKind() === 'fade' ? 'fade' : 'ios'
         const o = els.current.get(over)?.outer
         const start = kind === 'fade' ? 1 : Math.max(0, 1 - (new DOMMatrix(o?.style.transform || 'none').m41 / window.innerWidth))
@@ -291,7 +341,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
           run(start, 0, kind, (p) => paint(over, under, p, kind), () => {
             gesturePopped.current = true
             top.back()
-          })
+          }, v)
         } else {
           run(start, 1, kind, (p) => paint(over, under, p, kind), () => {
             const u = els.current.get(under)?.outer
@@ -300,7 +350,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
             settle(over, overY)
             finish()
             if (under === 'base') setCovered(true)
-          })
+          }, v)
         }
       },
     })
@@ -310,6 +360,8 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
   useLayoutEffect(() => () => {
     if (spring.current) stopSpring(spring.current)
     cancelAnimationFrame(fadeRaf.current)
+    cancelAnimationFrame(barRaf.current)
+    useNavChrome.getState().setLeafOverStatusBar(false)
     finish()
   }, [])
 

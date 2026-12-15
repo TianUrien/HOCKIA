@@ -16,22 +16,28 @@ interface NavChromeState {
   leafHide: number
   /** A PushStack is animating with the base screen underneath: keep the bar up. */
   stackShowBar: boolean
+  /** A pushed (light) screen covers the status bar of the base screen's hero. */
+  leafOverStatusBar: boolean
   push: () => void
   pop: () => void
   pushLeaf: () => void
   popLeaf: () => void
   setStackShowBar: (on: boolean) => void
+  setLeafOverStatusBar: (on: boolean) => void
 }
 
 export const useNavChrome = create<NavChromeState>((set) => ({
   hideTabBar: 0,
   leafHide: 0,
   stackShowBar: false,
+  leafOverStatusBar: false,
   push: () => set((s) => ({ hideTabBar: s.hideTabBar + 1 })),
   pop: () => set((s) => ({ hideTabBar: Math.max(0, s.hideTabBar - 1) })),
   pushLeaf: () => set((s) => ({ leafHide: s.leafHide + 1 })),
   popLeaf: () => set((s) => ({ leafHide: Math.max(0, s.leafHide - 1) })),
   setStackShowBar: (on) => set({ stackShowBar: on }),
+  // Called on every animation frame: notify only on a change.
+  setLeafOverStatusBar: (on) => set((s) => (s.leafOverStatusBar === on ? s : { leafOverStatusBar: on })),
 }))
 
 /** Whether the tab bar is hidden by a screen right now. */
@@ -81,4 +87,17 @@ export function takeStackNavigation(): boolean {
   const owned = Date.now() < stackNavUntil
   stackNavUntil = 0
   return owned
+}
+
+// How far a PushStack has moved its base screen: the tab bar rides with it.
+// Written straight to the bar's own elements. A CSS variable on <html> did the
+// same job but made WebKit restyle the whole page on every frame of a swipe
+// (10 to 19 ms each on the simulator, 2026-12-15).
+let stackBaseX = 0
+export function placeStackBar(el: HTMLElement | null): void {
+  if (el) el.style.translate = stackBaseX ? `${stackBaseX}px 0` : ''
+}
+export function setStackBaseX(px: number): void {
+  stackBaseX = px
+  document.querySelectorAll<HTMLElement>('[data-stack-bar]').forEach(placeStackBar)
 }

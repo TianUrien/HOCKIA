@@ -40,6 +40,7 @@ describe('PushStack (UX polish I, 2026-12-15)', () => {
     expect(document.querySelector('[data-stack-layer="base"]')?.getAttribute('inert')).toBe('')
     expect(tabBarHidden(useNavChrome.getState())).toBe(true)
     expect(currentEdgeDrag()).not.toBeNull()
+    expect(useNavChrome.getState().leafOverStatusBar).toBe(true)
   })
 
   it('pops back to the base and shows the tab bar again', async () => {
@@ -51,6 +52,34 @@ describe('PushStack (UX polish I, 2026-12-15)', () => {
     expect(document.querySelector('[data-stack-layer="base"]')?.hasAttribute('inert')).toBe(false)
     expect(tabBarHidden(useNavChrome.getState())).toBe(false)
     expect(currentEdgeDrag()).toBeNull()
+    expect(useNavChrome.getState().leafOverStatusBar).toBe(false)
+  })
+
+  it('a touch in the edge zone that is not a swipe leaves both screens as they were', async () => {
+    const { rerender } = render(<Host leaf={null} />)
+    await settle()
+    rerender(<Host leaf="edit" />)
+    await settle()
+    const base = document.querySelector<HTMLElement>('[data-stack-layer="base"]')!
+    const leaf = document.querySelector<HTMLElement>('[data-stack-layer="edit"]')!
+    act(() => currentEdgeDrag()!.prepare())
+    expect(base.style.visibility).toBe('visible')
+    expect(base.hasAttribute('inert')).toBe(true)
+    act(() => currentEdgeDrag()!.release())
+    expect(base.style.visibility).toBe('hidden')
+    expect(leaf.style.cssText).toBe('')
+  })
+
+  it('a cancelled swipe keeps the pushed screen and its status bar', async () => {
+    const { rerender } = render(<Host leaf={null} />)
+    await settle()
+    rerender(<Host leaf="edit" />)
+    await settle()
+    act(() => { const d = currentEdgeDrag()!; d.prepare(); d.begin(); d.move(40); d.end(false, 900) })
+    await settle()
+    expect(document.querySelector<HTMLElement>('[data-stack-layer="base"]')!.style.visibility).toBe('hidden')
+    expect(useNavChrome.getState().leafOverStatusBar).toBe(true)
+    expect(tabBarHidden(useNavChrome.getState())).toBe(true)
   })
 
   it('leaves a screen outside the stack hiding the bar on its own', () => {

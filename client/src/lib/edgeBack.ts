@@ -56,12 +56,18 @@ export function currentDetailBack(): (() => void) | null {
 /**
  * A PushStack takes the edge swipe over while it has a pushed screen: it moves
  * only the top layer, so the real screen underneath shows (not a blank page).
- * `move` gets the finger's offset in px; `end` says whether the swipe commits.
+ * `move` gets the finger's offset in px; `end` says whether the swipe commits
+ * and how fast the finger was moving right at release (px/s).
+ * `prepare` runs when a finger lands in the edge zone, before we know it is a
+ * swipe, so the work of showing the screen underneath is done by the first
+ * moving frame; `release` undoes it when no swipe followed.
  */
 export interface EdgeDrag {
+  prepare: () => void
+  release: () => void
   begin: () => void
   move: (dx: number) => void
-  end: (commit: boolean) => void
+  end: (commit: boolean, velocity: number) => void
 }
 let edgeDrag: EdgeDrag | null = null
 
