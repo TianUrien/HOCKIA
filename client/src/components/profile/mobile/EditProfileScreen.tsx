@@ -1,3 +1,4 @@
+import { hapticSuccess } from '@/lib/haptics'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { imageKindForRole, uploadIdentityImage } from '@/lib/identityImage'
 import { deleteOrgImage } from '@/lib/orgImageUpload'
@@ -101,7 +102,7 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 
 export default function EditProfileScreen({ field = null, onDone, onOpenPassports, onOpenToPlay }: EditProfileScreenProps) {
   const t = useProfileEditT()
-  const { user, profile, refreshProfile } = useAuthStore()
+  const { user, profile, refreshProfile, setProfile } = useAuthStore()
   const addToast = useToastStore((s) => s.addToast)
   const { countries, getCountryById } = useCountries()
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -112,6 +113,9 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
   const [error, setError] = useState<string | null>(null)
   // Draft of the field being edited — reset every time an editor opens.
   const [draft, setDraft] = useState<Record<string, unknown>>({})
+  // Text typed into an editor whose instant save failed: the editor reopens
+  // with it, so nothing the member wrote is lost.
+  const keepDraft = useRef<Record<string, unknown> | null>(null)
   const clubCrest = useWorldClubLogo((draft.current_world_club_id as string | null | undefined) ?? profile?.current_world_club_id ?? null)
   const { league } = usePlayerLeague({
     playerId: profile?.role === 'player' ? profile.id : null,
@@ -148,7 +152,9 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
       relocation_countries_open: profile.relocation_countries_open ?? [],
       contact_email: profile.contact_email ?? '',
       social_links: (profile.social_links ?? {}) as SocialLinks,
+      ...keepDraft.current,
     })
+    keepDraft.current = null
   }, [editing, profile])
 
   if (!profile || !user) return null
@@ -172,6 +178,42 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
     } finally {
       setSaving(false)
     }
+  }
+
+  // Saves without a wait (UX review 2026-12-14): Save closes the sheet at
+  // once and the profile shows the change before the write answers. If the
+  // write fails, the old value comes back, a toast says so and the editor
+  // reopens with what the member typed.
+  const persistInstantly = (field: EditField, patch: Record<string, unknown>, failedKey: 'mobileEdit.errors.saveFailed' | 'mobileEdit.errors.bioSaveFailed' = 'mobileEdit.errors.saveFailed') => {
+    const before = profile
+    void hapticSuccess()
+    const typed = draft
+    setError(null)
+    setProfile({ ...profile, ...patch })
+    setEditing(null)
+    void (async () => {
+      try {
+        const { error: updateError } = await supabase.from('profiles').update(patch as never).eq('id', user.id)
+        if (updateError) throw updateError
+        invalidateProfile({ userId: user.id, reason: 'edit-profile-field' })
+        void refreshProfile()
+      } catch (err) {
+        logger.error('[EditProfileScreen] instant save failed', err)
+        // Put back only the fields this save changed, and only if nothing
+        // newer replaced them: other edits made meanwhile stay.
+        const now = useAuthStore.getState().profile
+        if (now) {
+          const restore: Record<string, unknown> = {}
+          for (const key of Object.keys(patch)) {
+            if (now[key as keyof typeof now] === patch[key]) restore[key] = before[key as keyof typeof before]
+          }
+          setProfile({ ...now, ...restore })
+        }
+        keepDraft.current = typed
+        addToast(t(failedKey), 'error')
+        setEditing(field)
+      }
+    })()
   }
 
   const save = async () => {
@@ -235,7 +277,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
       case 'about': {
         const bio = d<string>('bio').trim()
         if (bio.length > BIO_MAX) return setError(t('mobileEdit.errors.bioTooLong', { max: BIO_MAX }))
-        return persist({ bio: bio || null })
+        return persistInstantly('about', { bio: bio || null }, 'mobileEdit.errors.bioSaveFailed')
       }
       case 'availability':
         return persist({ available_from: d<string>('available_from') || null, availability_duration: d<string>('availability_duration') || null })

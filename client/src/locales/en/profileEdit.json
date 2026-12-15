@@ -412,6 +412,7 @@
   "mobileEdit": {
     "errors": {
       "saveFailed": "Could not save that. Please try again.",
+      "bioSaveFailed": "Your bio didn’t save. Your text is still here, try again.",
       "nameRequired": "Your name is required.",
       "nameTooLong": "Keep your name under {{max}} characters.",
       "positionsSame": "Primary and secondary positions must be different.",
