@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Database } from '@/lib/database.types'
@@ -75,8 +75,34 @@ const cache = new Map<string, { at: number; data: typeof EMPTY; careerRows: Care
 /** The profile previews this many career entries; the Career screen reads them all. */
 const CAREER_PREVIEW = 4
 
+const editListeners = new Map<string, Set<() => void>>()
+
+/**
+ * The profile's content changed (career, photos, videos): drop the copy and
+ * tell any profile still on screen. On the phone the profile stays mounted
+ * under a pushed sub-screen (PushStack), so it never re-reads by itself.
+ */
 export function clearProfileScrollCache(profileId: string) {
   cache.delete(profileId)
+  editListeners.get(profileId)?.forEach((on) => on())
+}
+
+/** Run `on` after an edit to this profile's content. Edits in a row (several photos) count once. */
+export function useProfileEdited(profileId: string | null | undefined, on: () => void) {
+  const latest = useRef(on)
+  useEffect(() => { latest.current = on })
+  useEffect(() => {
+    if (!profileId) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const edited = () => { clearTimeout(timer); timer = setTimeout(() => latest.current(), 150) }
+    const set = editListeners.get(profileId) ?? new Set<() => void>()
+    editListeners.set(profileId, set.add(edited))
+    return () => {
+      clearTimeout(timer)
+      set.delete(edited)
+      if (set.size === 0 && editListeners.get(profileId) === set) editListeners.delete(profileId)
+    }
+  }, [profileId])
 }
 
 /**
@@ -102,13 +128,17 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
     if (profileId) cache.delete(profileId)
     setNonce((n) => n + 1)
   }, [profileId])
+  useProfileEdited(enabled ? profileId : null, refresh)
+  // Whose content is on screen: a re-read of it is quiet, with no placeholders.
+  const shownFor = useRef(fresh(profileId) ? profileId : null)
 
   useEffect(() => {
     if (!profileId || !enabled) return
     const hit = cache.get(profileId)
-    if (hit && Date.now() - hit.at < TTL) { setData(hit.data); setLoading(false); return }
+    if (hit && Date.now() - hit.at < TTL) { shownFor.current = profileId; setData(hit.data); setLoading(false); return }
     let cancelled = false
-    setLoading(true)
+    const quiet = shownFor.current === profileId
+    if (!quiet) setLoading(true)
     void (async () => {
       const [videos, links, career, photos, photoCount, posts] = await Promise.all([
         supabase
@@ -144,6 +174,8 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
       for (const r of [videos, links, career, photos, photoCount, posts]) {
         if (r && 'error' in r && r.error) logger.debug('[useProfileScrollData] read failed', r.error)
       }
+      // A failed quiet re-read keeps what is on screen instead of emptying it.
+      if (quiet && [videos, links, career, photos, photoCount, posts].some((r) => r && 'error' in r && r.error)) return
       const allVideos = ((videos.data ?? []) as Array<{ id: string; title: string; kind: string; visibility: string | null; status: string | null; duration_seconds: number | null }>)
         .filter((v) => v.status === 'ready' || v.status === null)
         .map<ScrollVideo>((v) => ({ id: v.id, title: v.title, kind: v.kind as ScrollVideo['kind'], visibility: v.visibility, status: v.status, durationSeconds: v.duration_seconds }))
@@ -176,6 +208,7 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
         postCount: postsPayload?.total ?? 0,
       }
       cache.set(profileId, { at: Date.now(), data: next, careerRows })
+      shownFor.current = profileId
       setData(next)
       setLoading(false)
     })().catch((err) => {
