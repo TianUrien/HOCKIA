@@ -23,7 +23,7 @@ export function CancelSaveBar({ title, onCancel, onSave, saving, saveDisabled }:
         <button type="button" onClick={onCancel} className="h-11 min-w-11 text-left text-body text-hockia-primary">{t('mobileForm.cancel')}</button>
         <h1 className="pointer-events-none absolute inset-x-[88px] truncate text-center font-display text-[17px] font-bold leading-[21px] tracking-[-0.02em] text-ink-1">{title}</h1>
         {/* "Guardando…" would run into a centred title: a spinner keeps the width. */}
-        <button type="button" onClick={onSave} disabled={saving || saveDisabled} aria-label={saving ? t('mobileForm.saving') : undefined} className="flex h-11 min-w-11 items-center justify-end text-body font-semibold text-hockia-primary disabled:opacity-40">
+        <button type="button" onClick={onSave} disabled={saving || saveDisabled} aria-label={saving ? t('mobileForm.saving') : undefined} className={cn('flex h-11 min-w-11 items-center justify-end text-body font-semibold text-hockia-primary', saveDisabled && !saving && 'opacity-40')}>
           {saving ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : t('mobileForm.save')}
         </button>
       </div>

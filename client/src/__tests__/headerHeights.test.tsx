@@ -1,10 +1,12 @@
 /** Form headers line up with the detail headers, and no bar loses its height to the notch. */
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { CancelSaveBar } from '@/components/profile/mobile/formScreenUi'
+import { SetupSignOut } from '@/components/onboarding/SetupSignOut'
+import { useAuthStore } from '@/lib/auth'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 
 const look = (el: HTMLElement) => ['h-[52px]'].filter((c) => el.parentElement!.classList.contains(c))
@@ -18,10 +20,20 @@ describe('form header', () => {
     expect(form).toEqual(look(screen.getByRole('heading', { name: 'Detail' })))
   })
 
-  it('names the spinner while saving', () => {
-    render(<CancelSaveBar title="Form" onCancel={vi.fn()} onSave={vi.fn()} saving />)
+  it('keeps the spinner at full strength and fades Save only when there is nothing to save', () => {
+    const { rerender } = render(<CancelSaveBar title="Form" onCancel={vi.fn()} onSave={vi.fn()} saving saveDisabled />)
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Saving…' }).className).not.toContain('opacity-40')
+    rerender(<CancelSaveBar title="Form" onCancel={vi.fn()} onSave={vi.fn()} saveDisabled />)
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('opacity-40')
   })
+})
+
+it('signing out from a nav bar keeps the short label, so it never covers the title', () => {
+  vi.spyOn(useAuthStore.getState(), 'signOut').mockReturnValue(new Promise(() => {}))
+  render(<MemoryRouter><SetupSignOut /></MemoryRouter>)
+  fireEvent.click(screen.getByTestId('setup-sign-out'))
+  expect(screen.getByRole('button', { name: 'Signing out…' })).toHaveTextContent('Sign out')
 })
 
 it('a fixed-height bar with the top inset on the same element uses box-content', () => {
