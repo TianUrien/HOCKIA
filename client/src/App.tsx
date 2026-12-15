@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, Suspense } from 'react'
+import { takeStackNavigation } from '@/lib/navChrome'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType, useParams } from 'react-router-dom'
 import { initializeAuth } from '@/lib/auth'
 import { logger } from '@/lib/logger'
@@ -351,6 +352,8 @@ function ScrollToTop() {
   const navigationType = useNavigationType()
   useEffect(() => {
     if (navigationType === 'POP') return
+    // A profile sub-screen pushed or popped by PushStack keeps its own scroll.
+    if (takeStackNavigation()) return
     // behavior: 'instant' overrides `scroll-smooth` on <html> so route
     // changes don't visibly animate scroll-to-top after the new page
     // has already rendered at the previous scroll position.
