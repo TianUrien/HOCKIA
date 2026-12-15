@@ -6,8 +6,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { CancelSaveBar } from '@/components/profile/mobile/formScreenUi'
 import { SetupSignOut } from '@/components/onboarding/SetupSignOut'
-import { useAuthStore } from '@/lib/auth'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+
+// A sign-out that stays busy; the real store needs Supabase settings that CI does not have.
+vi.mock('@/lib/auth', () => ({ useAuthStore: { getState: () => ({ signOut: () => new Promise(() => {}) }) } }))
 
 const look = (el: HTMLElement) => ['h-[52px]'].filter((c) => el.parentElement!.classList.contains(c))
   .concat([...el.classList].filter((c) => /^(font-|text-|leading-|tracking-)/.test(c)).sort())
@@ -30,7 +32,6 @@ describe('form header', () => {
 })
 
 it('signing out from a nav bar keeps the short label, so it never covers the title', () => {
-  vi.spyOn(useAuthStore.getState(), 'signOut').mockReturnValue(new Promise(() => {}))
   render(<MemoryRouter><SetupSignOut /></MemoryRouter>)
   fireEvent.click(screen.getByTestId('setup-sign-out'))
   expect(screen.getByRole('button', { name: 'Signing out…' })).toHaveTextContent('Sign out')
