@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { registerEdgeDrag } from '@/lib/edgeBack'
-import { StackCoveredContext, StackLeafContext, useNavChrome } from '@/lib/navChrome'
+import { StackCoveredContext, StackLeafContext, markStackNavigation, useNavChrome } from '@/lib/navChrome'
 import { animateSpring, prefersReducedMotion, springValue, stopSpring, type SpringValue } from '@/lib/spring'
 
 /**
@@ -40,6 +40,7 @@ export interface StackScreen {
 type Motion = 'ios' | 'android' | 'fade'
 const IOS_SPRING = { response: 0.42, damping: 1 }
 const FADE_MS = 200
+const SETTLE_PX = 4
 
 function motionKind(): Motion {
   if (prefersReducedMotion()) return 'fade'
@@ -79,6 +80,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
   const dim = useRef<HTMLDivElement | null>(null)
   const spring = useRef<SpringValue | null>(null)
   const fadeRaf = useRef(0)
+  const primeRaf = useRef(0)
   const lastKey = useRef<string | null>(top?.key ?? null)
   const lastDepth = useRef(top?.depth ?? 0)
   const gesturePopped = useRef(false)
@@ -93,7 +95,13 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
     const l = els.current.get(key)
     if (!l?.outer || !l.inner) return
     l.outer.style.cssText = `position:fixed;inset:0;overflow:hidden;z-index:${z};background:var(--stack-surface,#fff)`
-    l.inner.style.marginTop = `${-y}px`
+    // An inner box scrolls itself to where the window was, so sticky chips
+    // stay stuck where they were (a negative margin left them at their place
+    // in the page). The scrolling box is not the moving one: fixed bars
+    // inside (the compact header) take the moving box as their frame and
+    // must not scroll away with the content.
+    l.inner.style.cssText = 'position:absolute;inset:0;overflow:hidden'
+    l.inner.scrollTop = y
     l.outer.removeAttribute('inert')
   }
   const hide = (key: string) => {
@@ -118,7 +126,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
     const l = els.current.get(key)
     if (!l?.outer || !l.inner) return
     l.outer.style.cssText = ''
-    l.inner.style.marginTop = ''
+    l.inner.style.cssText = ''
     l.outer.removeAttribute('inert')
     l.outer.removeAttribute('aria-hidden')
     if (Math.round(window.scrollY) !== y) window.scrollTo({ top: y, behavior: 'instant' })
@@ -164,6 +172,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
   const run = (from: number, to: number, kind: Motion, onFrame: (p: number) => void, onDone: () => void) => {
     if (spring.current) stopSpring(spring.current)
     cancelAnimationFrame(fadeRaf.current)
+    cancelAnimationFrame(primeRaf.current)
     if (kind === 'fade') {
       const t0 = performance.now()
       const step = () => {
@@ -176,10 +185,19 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
       fadeRaf.current = requestAnimationFrame(step)
       return
     }
-    const s = springValue(from, onFrame)
+    // Settle once the screen is within ~4 pt of rest: the spring's tail creeps
+    // 1 to 2 px for another ~300 ms, and the screen must take scrolls and
+    // Back as soon as it looks done (UX review 2026-12-15).
+    let finished = false
+    const end = () => { if (finished) return; finished = true; onDone() }
+    const s = springValue(from, (p) => {
+      if (finished) return
+      if (Math.abs(p - to) * window.innerWidth < SETTLE_PX) { stopSpring(s); onFrame(to); end(); return }
+      onFrame(p)
+    })
     spring.current = s
     onFrame(from)
-    animateSpring(s, to, { ...IOS_SPRING, onDone })
+    animateSpring(s, to, { ...IOS_SPRING, onDone: () => { onFrame(to); end() } })
   }
 
   // Opened straight on a pushed screen (deep link, reload): the base waits underneath.
@@ -197,6 +215,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
     lastKey.current = key
     lastDepth.current = top?.depth ?? 0
     if (!enabled) { setCovered(Boolean(top)); return }
+    markStackNavigation()
     const kind = motionKind()
 
     if (top && top.depth > fromDepth) {
@@ -205,7 +224,18 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
       scrolls.current.set(under, window.scrollY)
       begin(top.key, under, 0, window.scrollY)
       scrollAhead(0)
-      run(0, 1, kind, (p) => paint(top.key, under, p, kind), () => {
+      // One frame in place under the old screen first: WebKit decodes an
+      // image only once it is painted on screen, so the photo of a screen
+      // still off to the right showed blank for its first frame in view (UX
+      // review 2026-12-15). Painted once underneath, it arrives decoded.
+      const o = els.current.get(top.key)?.outer
+      if (o) o.style.zIndex = '0'
+      cancelAnimationFrame(primeRaf.current)
+      primeRaf.current = requestAnimationFrame(() => {
+        if (o) o.style.zIndex = '43'
+        startPush()
+      })
+      const startPush = () => run(0, 1, kind, (p) => paint(top.key, under, p, kind), () => {
         const u = els.current.get(under)?.outer
         if (u) { u.style.transform = ''; u.style.opacity = '' }
         hide(under)
@@ -225,10 +255,8 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
       setExiting(null)
       if (!top) setCovered(false)
     }
-    // The edge swipe already slid the screen away. Settle a frame later: the
-    // app's scroll-to-top on navigation (App.tsx ScrollToTop) runs after this
-    // effect and would otherwise undo the restored position.
-    if (gesturePopped.current) { gesturePopped.current = false; requestAnimationFrame(done); return }
+    // The edge swipe already slid the screen away.
+    if (gesturePopped.current) { gesturePopped.current = false; done(); return }
     begin(over, under, window.scrollY, scrolls.current.get(under) ?? 0)
     scrollAhead(scrolls.current.get(under) ?? 0)
     if (!top) setCovered(false)

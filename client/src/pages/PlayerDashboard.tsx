@@ -143,6 +143,10 @@ interface PlayerDashboardProps {
   viewerRole?: string | null
 }
 
+/** Tabs that open a pushed sub-screen on the phone (see phoneLeaf / d2Leaf). */
+const VISITOR_LEAF_TABS = new Set<string>(['friends', 'journey', 'references', 'videos', 'media', 'gallery'])
+const OWNER_LEAF_TABS = new Set<string>([...VISITOR_LEAF_TABS, 'edit', 'passports', 'open-to-play'])
+
 export default function PlayerDashboard({ profileData, readOnly = false, isOwnProfile = false, viewerRole }: PlayerDashboardProps) {
   const t = useProfileT()
   const { profile: authProfile, user } = useAuthStore()
@@ -471,9 +475,12 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
   // the owner the recruiter version. Desktop stays v1.
   const viewAsClub = readOnly && isOwnProfile && searchParams.get('view') === 'club'
   const keyFactsViewer: KeyFactsViewer = !readOnly ? 'owner' : viewAsClub || isRecruitingViewer(authProfile) ? 'recruiter' : 'public'
-  const d2 = isPhone && activeTab === 'profile'
+  // Phone: a profile sub-screen is pushed over the landing (PushStack), which
+  // stays rendered underneath with its data.
+  const phoneStackOpen = isPhone && (readOnly ? VISITOR_LEAF_TABS : OWNER_LEAF_TABS).has(activeTab)
+  const d2 = isPhone && (activeTab === 'profile' || phoneStackOpen)
   // Profile v2 runs on phone and desktop (Phase 5), so facts load on any landing.
-  const keyFacts = useProfileKeyFacts({ profile, viewer: keyFactsViewer, videoCounts, enabled: activeTab === 'profile' })
+  const keyFacts = useProfileKeyFacts({ profile, viewer: keyFactsViewer, videoCounts, enabled: activeTab === 'profile' || phoneStackOpen })
   // Desktop never mounts the phone long scroll that reports videoCounts, so
   // it counts the same tiles itself (highlights + full matches + reels +
   // locked recruiters-only tiles) instead of full_game_video_count.
@@ -599,9 +606,12 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
   // The Profile tab IS the Bento Grid landing page. Section pages keep
   // their existing UIs as deep-link destinations from card CTAs. PR2 will
   // promote each tab to its own route and delete the tab strip.
-  const isLanding = activeTab === 'profile'
+  const isLanding = activeTab === 'profile' || phoneStackOpen
   // Phone long scroll replaces the bento (owner) and the portfolio (visitor)
-  // on the landing view only — /friends etc. stay dedicated sub-pages.
+  // on the landing view only — /friends etc. stay dedicated sub-pages. On the
+  // phone those sub-pages are pushed over the landing, which stays rendered
+  // underneath (PushStack): the profile shows during the slide and under the
+  // edge swipe, and comes back as it was left.
   const showPhoneScroll = isLanding
   // Phone leaf screens (Figma: the number in the stats strip opens the
   // complete collection). One screen per collection, own / public modes.

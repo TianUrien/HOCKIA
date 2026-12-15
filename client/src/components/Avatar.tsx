@@ -138,9 +138,12 @@ export default function Avatar({
               !instant && 'transition-opacity duration-200',
               imageLoaded ? "opacity-100" : "opacity-0"
             )}
-            loading={loading}
+            // A photo already shown or warmed paints with the element: a lazy
+            // image inside a screen that is still sliding in from off-screen
+            // waited until it entered the viewport (UX review 2026-12-15).
+            loading={instant ? 'eager' : loading}
             fetchPriority={fetchPriority}
-            decoding="async"
+            decoding={instant ? 'sync' : 'async'}
             onLoad={() => { if (optimizedSrc) rememberShownAvatar(optimizedSrc); setImageLoaded(true) }}
             onError={() => setImageError(true)}
           />

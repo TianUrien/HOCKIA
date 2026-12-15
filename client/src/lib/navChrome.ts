@@ -60,3 +60,25 @@ export function useHideTabBar(active: boolean) {
     return () => useNavChrome.getState().pop()
   }, [active, inLeaf])
 }
+
+/**
+ * True while `el` sits in a PushStack layer that is covered or moving: its
+ * geometry is frozen then, so scroll-spies and "at the bottom" checks must
+ * not react (the window's scroll belongs to the screen on top).
+ */
+export function inFrozenStackLayer(el: Element | null | undefined): boolean {
+  const layer = el?.closest('[data-stack-layer]') as HTMLElement | null | undefined
+  return !!layer && (layer.hasAttribute('inert') || layer.style.position === 'fixed')
+}
+
+// A PushStack push or pop owns the window's scroll: it lands the screen on top
+// at its own position. The app's scroll-to-top on navigation skips that one
+// navigation (its effect can run after the stack has settled, which sent the
+// profile back to the top after a long edge swipe; device lab 2026-12-15).
+let stackNavUntil = 0
+export function markStackNavigation(): void { stackNavUntil = Date.now() + 1500 }
+export function takeStackNavigation(): boolean {
+  const owned = Date.now() < stackNavUntil
+  stackNavUntil = 0
+  return owned
+}
