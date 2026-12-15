@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { cn } from '@/lib/utils'
 import { getImageUrl, AVATAR_SIZE_MAP } from '@/lib/imageUrl'
+import { rememberShownAvatar, shownAvatars } from '@/lib/avatarCache'
 import { useProfileImagePreview } from './ProfileImagePreviewProvider'
 import RolePlaceholder from './RolePlaceholder'
 import { tCommon } from '@/i18n/ns/common'
@@ -37,13 +38,6 @@ const sizeClasses = {
   md: 'w-10 h-10 text-sm',
   lg: 'w-16 h-16 text-xl',
   xl: 'w-24 h-24 text-3xl'
-}
-
-/** Avatar URLs already shown in this session (capped so it stays small). */
-const shownAvatars = new Set<string>()
-function rememberShownAvatar(url: string) {
-  if (shownAvatars.size >= 500) shownAvatars.clear()
-  shownAvatars.add(url)
 }
 
 export default function Avatar({
@@ -144,9 +138,12 @@ export default function Avatar({
               !instant && 'transition-opacity duration-200',
               imageLoaded ? "opacity-100" : "opacity-0"
             )}
-            loading={loading}
+            // A photo already shown or warmed paints with the element: a lazy
+            // image inside a screen that is still sliding in from off-screen
+            // waited until it entered the viewport (UX review 2026-12-15).
+            loading={instant ? 'eager' : loading}
             fetchPriority={fetchPriority}
-            decoding="async"
+            decoding={instant ? 'sync' : 'async'}
             onLoad={() => { if (optimizedSrc) rememberShownAvatar(optimizedSrc); setImageLoaded(true) }}
             onError={() => setImageError(true)}
           />

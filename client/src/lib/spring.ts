@@ -95,7 +95,9 @@ export function animateSpring(s: SpringValue, target: number, opts: SpringOption
   }
   active.add(s)
   if (!raf) {
-    last = performance.now()
+    // A frame's timestamp can be earlier than now: counting from now gave the
+    // first step no time at all, a one-frame stall right after a release.
+    last = performance.now() - 16
     raf = requestAnimationFrame(tick)
   }
 }

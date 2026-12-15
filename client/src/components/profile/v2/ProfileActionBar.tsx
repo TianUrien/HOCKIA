@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { useHideTabBar } from '@/lib/navChrome'
+import { useContext, type ReactNode } from 'react'
+import { StackCoveredContext, useHideTabBar } from '@/lib/navChrome'
 import { cn } from '@/lib/utils'
 
 export interface ActionBarButton {
@@ -20,7 +20,9 @@ export interface ActionBarButton {
  */
 export function ProfileActionBar({ buttons }: { buttons: ActionBarButton[] }) {
   const show = buttons.length > 0
-  useHideTabBar(show)
+  // Under a pushed screen (a visitor's Friends, Career, …) the bar is covered, so the tab bar returns.
+  const covered = useContext(StackCoveredContext)
+  useHideTabBar(show && !covered)
   if (!show) return null
   return (
     <>

@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { useProfileT } from '@/i18n/ns/profile'
+import { inFrozenStackLayer } from '@/lib/navChrome'
 
 /**
  * Compact header (Figma PR10 / PR11): once the hero has scrolled away, a white
@@ -70,7 +71,7 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
     const io = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-        if (Date.now() < pinnedUntil.current) return
+        if (Date.now() < pinnedUntil.current || inFrozenStackLayer(rowRef.current)) return
         if (visible[0]) setActive(visible[0].target.id)
       },
       { rootMargin: '-120px 0px -55% 0px' },
@@ -79,7 +80,8 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
     // At the very bottom the last section can't reach the band (it's too
     // short to scroll up to the top), so the last chip becomes current.
     const onScroll = () => {
-      if (Date.now() < pinnedUntil.current) return
+      // Under a pushed screen the window scrolls that screen, not this profile.
+      if (Date.now() < pinnedUntil.current || inFrozenStackLayer(rowRef.current)) return
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
       if (atBottom && items.length) setActive(items[items.length - 1].id)
     }

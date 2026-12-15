@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { useInboxSegmentDots } from '@/hooks/useInboxSegmentDots'
 import { isRootPath, tabForPath, type TabId } from '@/lib/navDrawer'
 import { StatusBarStrip } from '@/components/nav/StatusBarStrip'
-import { useNavChrome } from '@/lib/navChrome'
+import { useNavChrome, tabBarHidden, placeStackBar } from '@/lib/navChrome'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
@@ -60,7 +60,7 @@ export default function MobileBottomNav() {
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
   const [isHidden, setIsHidden] = useState(false)
   // A screen with its own bottom bar (Profile v2 action bar) hides this one.
-  const chromeHidden = useNavChrome((st) => st.hideTabBar > 0)
+  const chromeHidden = useNavChrome(tabBarHidden)
 
   // Keyboard detection (iOS): a large visual-viewport shrink means the
   // keyboard is up and the bar would float above it.
@@ -263,8 +263,10 @@ export default function MobileBottomNav() {
       <StatusBarStrip enabled={current !== null && current !== 'home' && isRootPath(location.pathname)} />
 
       {/* Soft fade to the surface behind the pill (decision 10). */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t from-white via-white/70 to-transparent transition-opacity duration-[250ms] lg:hidden" style={{ opacity: scrolledAway ? 0 : 1 }} />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t from-white via-white/70 to-transparent transition-opacity duration-[250ms] lg:hidden" ref={placeStackBar} data-stack-bar style={{ opacity: scrolledAway ? 0 : 1 }} />
       <nav
+        ref={placeStackBar}
+        data-stack-bar
         aria-label={t('bottomNav.mainLabel')}
         // Clears the iOS home indicator and the Android gesture bar: the
         // WebView is not edge-to-edge, so the inset is 0 there and the 12 pt floor applies.
