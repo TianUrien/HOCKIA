@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { registerEdgeDrag } from '@/lib/edgeBack'
-import { StackCoveredContext, StackLeafContext, markStackNavigation, setStackBaseX, useNavChrome } from '@/lib/navChrome'
+import { StackCoveredContext, StackLeafContext, markStackNavigation, setStackBarStill, setStackBaseX, useNavChrome } from '@/lib/navChrome'
 import { animateSpring, prefersReducedMotion, springValue, stopSpring, type SpringValue } from '@/lib/spring'
 
 /**
@@ -172,12 +172,15 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
       dim.current.appendChild(edge)
       document.body.appendChild(dim.current)
     }
+    // Career and other screens that keep the tab bar: it must not leave and come back.
+    setStackBarStill(useNavChrome.getState().leafHide === 0)
     if (showBar) useNavChrome.getState().setStackShowBar(under === 'base')
   }
   const finish = () => {
     dim.current?.remove()
     dim.current = null
     setStackBaseX(0)
+    setStackBarStill(false)
     useNavChrome.getState().setStackShowBar(false)
   }
 

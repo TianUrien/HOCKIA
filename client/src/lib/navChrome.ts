@@ -94,10 +94,18 @@ export function takeStackNavigation(): boolean {
 // same job but made WebKit restyle the whole page on every frame of a swipe
 // (10 to 19 ms each on the simulator, 2026-12-15).
 let stackBaseX = 0
+/** The pushed screen keeps the tab bar: it stays put, over the moving screens. */
+let stackBarStill = false
 export function placeStackBar(el: HTMLElement | null): void {
-  if (el) el.style.translate = stackBaseX ? `${stackBaseX}px 0` : ''
+  if (!el) return
+  el.style.translate = stackBaseX && !stackBarStill ? `${stackBaseX}px 0` : ''
+  el.style.zIndex = stackBarStill ? '44' : ''
 }
 export function setStackBaseX(px: number): void {
   stackBaseX = px
   document.querySelectorAll<HTMLElement>('[data-stack-bar]').forEach(placeStackBar)
+}
+export function setStackBarStill(on: boolean): void {
+  stackBarStill = on
+  setStackBaseX(stackBaseX)
 }

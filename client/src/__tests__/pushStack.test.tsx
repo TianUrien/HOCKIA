@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { useEffect, useState } from 'react'
 import PushStack, { type StackScreen } from '@/components/nav/PushStack'
-import { useHideTabBar, useNavChrome, tabBarHidden } from '@/lib/navChrome'
+import { placeStackBar, useHideTabBar, useNavChrome, tabBarHidden } from '@/lib/navChrome'
 import { currentEdgeDrag } from '@/lib/edgeBack'
 
 // Reduce Motion: the stack crossfades over 200 ms, driven by requestAnimationFrame.
@@ -80,6 +80,23 @@ describe('PushStack (UX polish I, 2026-12-15)', () => {
     expect(document.querySelector<HTMLElement>('[data-stack-layer="base"]')!.style.visibility).toBe('hidden')
     expect(useNavChrome.getState().leafOverStatusBar).toBe(true)
     expect(tabBarHidden(useNavChrome.getState())).toBe(true)
+  })
+
+  it('the tab bar stays still over a pushed screen that keeps it', async () => {
+    const bar = <nav ref={placeStackBar} data-stack-bar data-testid="bar" />
+    const screenFor = (key: string, hides: boolean): StackScreen => ({ key, depth: 1, back: () => {}, node: hides ? <Leaf label={key} /> : <p>{key}</p> })
+    const ui = (top: StackScreen | null) => <>{bar}<PushStack enabled top={top} base={<p>profile</p>} /></>
+    const { rerender } = render(ui(null))
+    await settle()
+    rerender(ui(screenFor('career', false)))
+    expect(screen.getByTestId('bar').style.zIndex).toBe('44')
+    await settle()
+    expect(screen.getByTestId('bar').style.zIndex).toBe('')
+    rerender(ui(null))
+    await settle()
+    rerender(ui(screenFor('edit', true)))
+    expect(screen.getByTestId('bar').style.zIndex).toBe('')
+    await settle()
   })
 
   it('leaves a screen outside the stack hiding the bar on its own', () => {
