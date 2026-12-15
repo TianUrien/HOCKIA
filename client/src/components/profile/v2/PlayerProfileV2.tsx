@@ -19,7 +19,7 @@ import { useTrustedReferences } from '@/hooks/useTrustedReferences'
 import { useWeeklyVisibility } from '@/hooks/useWeeklyVisibility'
 import { useSearchAppearances } from '@/hooks/useSearchAppearances'
 import { useVideoAccessSummary } from '@/hooks/useVideoAccessSummary'
-import { useProfileScrollData, type ScrollVideo } from '@/hooks/useProfileScrollData'
+import { useProfileEdited, useProfileScrollData, type ScrollVideo } from '@/hooks/useProfileScrollData'
 import { useRolesHealth } from '@/hooks/useRolesHealth'
 import type { ClubOpenRole } from '@/hooks/useClubProfileScrollData'
 import { isRecruiterProfile, fullMatchVisibilityOf, canViewLinkedHighlight } from '@/lib/recruiter'
@@ -206,6 +206,11 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
       return res as unknown as { pct: number; parts: CompletenessPart[] }
     },
   })
+  // Content edited in a pushed sub-screen while this profile stays underneath:
+  // the lists re-read themselves; the counts and the next step follow here.
+  const refetchCompleteness = completeness.refetch
+  const refreshOwnProfile = useAuthStore((s) => s.refreshProfile)
+  useProfileEdited(owner ? profileId : null, () => { void refreshOwnProfile(); void refetchCompleteness() })
   const step = owner ? nextStepPart(completeness.data?.parts) : null
   const goal = useMyGoal()
   // The owner's cards (next step, goal) each load on their own: hold their

@@ -25,7 +25,7 @@ interface CareerScreenProps {
 export default function CareerScreen({ profileId, mode, onBack }: CareerScreenProps) {
   const t = useProfileEditT()
   const own = mode === 'own'
-  const { entries, loading, failed, refresh } = useCareerTimeline(profileId)
+  const { entries, loading, failed, partial, refresh } = useCareerTimeline(profileId)
   const { countries } = useCountries()
   // undefined = timeline · null = new entry · row = editing that entry
   const [editing, setEditing] = useState<CareerHistoryRow | null | undefined>(undefined)
@@ -55,7 +55,7 @@ export default function CareerScreen({ profileId, mode, onBack }: CareerScreenPr
               <li key={i} className="flex gap-3"><span className="h-10 w-10 animate-pulse rounded-tile bg-surface-grouped" /><span className="flex-1 space-y-2"><span className="block h-3.5 w-40 animate-pulse rounded bg-surface-grouped" /><span className="block h-3 w-28 animate-pulse rounded bg-surface-grouped" /></span></li>
             ))}
           </ul>
-        ) : failed ? (
+        ) : failed && entries.length === 0 ? (
           <p className="py-10 text-center text-row text-ink-2">{t('career.screen.loadFailed')}</p>
         ) : entries.length === 0 ? (
           <div className="py-12 text-center">
@@ -76,7 +76,11 @@ export default function CareerScreen({ profileId, mode, onBack }: CareerScreenPr
                 />
               ))}
             </ul>
-            <p className="pt-5 text-caption text-ink-3">{t('career.screen.count', { count: entries.length })}</p>
+            {failed ? (
+              <p className="pt-5 text-caption text-ink-3">{t('career.screen.refreshFailed')}</p>
+            ) : !partial && (
+              <p className="pt-5 text-caption text-ink-3">{t('career.screen.count', { count: entries.length })}</p>
+            )}
           </>
         )}
       </div>

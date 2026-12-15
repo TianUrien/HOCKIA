@@ -55,6 +55,7 @@
       "parent": "Perfil",
       "title": "Trayectoria",
       "loadFailed": "No se pudo cargar la trayectoria. Vuelve atrás e intenta de nuevo.",
+      "refreshFailed": "Es posible que esta lista no esté actualizada. Vuelve atrás e intenta de nuevo.",
       "emptyOwn": "Todavía no hay entradas en la trayectoria",
       "emptyPublic": "No hay entradas para mostrar",
       "emptyHint": "Agrega los clubes y equipos en los que jugaste.",
