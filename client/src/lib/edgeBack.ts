@@ -52,3 +52,24 @@ export function registerDetailBack(back: () => void): () => void {
 export function currentDetailBack(): (() => void) | null {
   return detailBacks.length ? detailBacks[detailBacks.length - 1] : null
 }
+
+/**
+ * A PushStack takes the edge swipe over while it has a pushed screen: it moves
+ * only the top layer, so the real screen underneath shows (not a blank page).
+ * `move` gets the finger's offset in px; `end` says whether the swipe commits.
+ */
+export interface EdgeDrag {
+  begin: () => void
+  move: (dx: number) => void
+  end: (commit: boolean) => void
+}
+let edgeDrag: EdgeDrag | null = null
+
+export function registerEdgeDrag(drag: EdgeDrag): () => void {
+  edgeDrag = drag
+  return () => { if (edgeDrag === drag) edgeDrag = null }
+}
+
+export function currentEdgeDrag(): EdgeDrag | null {
+  return edgeDrag
+}

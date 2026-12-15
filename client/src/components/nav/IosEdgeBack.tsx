@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
-import { EDGE_ZONE, currentDetailBack, edgeBackAllowed, edgeBackCommits } from '@/lib/edgeBack'
+import { EDGE_ZONE, currentDetailBack, currentEdgeDrag, edgeBackAllowed, edgeBackCommits, type EdgeDrag } from '@/lib/edgeBack'
 import { backOverlayCount, pressEscape } from '@/lib/nativeBack'
 import { SPRING, animateSpring, prefersReducedMotion, springValue } from '@/lib/spring'
 
@@ -18,16 +18,21 @@ import { SPRING, animateSpring, prefersReducedMotion, springValue } from '@/lib/
 export default function IosEdgeBack({ force = false }: { force?: boolean }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const enabled = (force || Capacitor.getPlatform() === 'ios') && edgeBackAllowed(location.pathname)
+  // A PushStack (Edit profile and other profile sub-screens) takes the swipe
+  // over and moves only its top layer; other detail screens move the page.
+  const enabled = force || Capacitor.getPlatform() === 'ios'
+  const pathRef = useRef(location.pathname)
+  pathRef.current = location.pathname
 
   useEffect(() => {
     if (!enabled) return
     const root = document.getElementById('root')
     if (!root) return
 
-    let start: { x: number; y: number; t: number; overlay: boolean } | null = null
+    let start: { x: number; y: number; t: number; overlay: boolean; stack: EdgeDrag | null } | null = null
     let horizontal: boolean | null = null
     let dx = 0
+    let moved = false
     let under: HTMLDivElement | null = null
     let peek: HTMLDivElement | null = null
 
@@ -81,9 +86,12 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       const t = e.touches[0]
       if (e.touches.length !== 1 || !t || t.clientX > EDGE_ZONE) { start = null; return }
       if (e.target instanceof Element && e.target.closest('[data-no-edge-back]')) { start = null; return }
-      start = { x: t.clientX, y: t.clientY, t: performance.now(), overlay: backOverlayCount() > 0 }
+      const stack = currentEdgeDrag()
+      if (!stack && !edgeBackAllowed(pathRef.current)) { start = null; return }
+      start = { x: t.clientX, y: t.clientY, t: performance.now(), overlay: backOverlayCount() > 0, stack }
       horizontal = null
       dx = 0
+      moved = false
     }
 
     const onMove = (e: TouchEvent) => {
@@ -99,6 +107,11 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       e.preventDefault()
       dx = Math.max(0, mx)
       if (start.overlay || prefersReducedMotion()) return
+      if (start.stack) {
+        if (!moved) { moved = true; start.stack.begin() }
+        start.stack.move(dx)
+        return
+      }
       mountUnder()
       setOffset(dx)
     }
@@ -110,6 +123,14 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       const w = window.innerWidth
       const commit = edgeBackCommits(dx, performance.now() - s.t, w)
       if (s.overlay) { if (commit) pressEscape(); return }
+      if (s.stack) {
+        const began = moved
+        moved = false
+        // Reduce Motion: nothing followed the finger; a commit pops with the stack's crossfade.
+        if (!began) { if (commit) s.stack.begin(); else return }
+        s.stack.end(commit)
+        return
+      }
       if (prefersReducedMotion()) {
         if (!commit) return
         root.style.transition = 'opacity 150ms ease-out'

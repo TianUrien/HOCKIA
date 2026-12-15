@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { useInboxSegmentDots } from '@/hooks/useInboxSegmentDots'
 import { isRootPath, tabForPath, type TabId } from '@/lib/navDrawer'
 import { StatusBarStrip } from '@/components/nav/StatusBarStrip'
-import { useNavChrome } from '@/lib/navChrome'
+import { useNavChrome, tabBarHidden } from '@/lib/navChrome'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
@@ -60,7 +60,7 @@ export default function MobileBottomNav() {
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
   const [isHidden, setIsHidden] = useState(false)
   // A screen with its own bottom bar (Profile v2 action bar) hides this one.
-  const chromeHidden = useNavChrome((st) => st.hideTabBar > 0)
+  const chromeHidden = useNavChrome(tabBarHidden)
 
   // Keyboard detection (iOS): a large visual-viewport shrink means the
   // keyboard is up and the bar would float above it.
@@ -263,13 +263,13 @@ export default function MobileBottomNav() {
       <StatusBarStrip enabled={current !== null && current !== 'home' && isRootPath(location.pathname)} />
 
       {/* Soft fade to the surface behind the pill (decision 10). */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t from-white via-white/70 to-transparent transition-opacity duration-[250ms] lg:hidden" style={{ opacity: scrolledAway ? 0 : 1 }} />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t from-white via-white/70 to-transparent transition-opacity duration-[250ms] lg:hidden" style={{ opacity: scrolledAway ? 0 : 1, translate: 'var(--stack-base-x, 0px) 0' }} />
       <nav
         aria-label={t('bottomNav.mainLabel')}
         // Clears the iOS home indicator and the Android gesture bar: the
         // WebView is not edge-to-edge, so the inset is 0 there and the 12 pt floor applies.
         className="fixed inset-x-4 bottom-[max(env(safe-area-inset-bottom),12px)] z-40 mx-auto max-w-[420px] rounded-full bg-white/95 shadow-[0_8px_28px_rgba(17,12,34,0.14),0_0_0_1px_rgba(17,12,34,0.05)] backdrop-blur-xl [backface-visibility:hidden] transition-transform duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] lg:hidden"
-        style={{ transform: scrolledAway ? 'translate3d(0, calc(100% + 24px + env(safe-area-inset-bottom)), 0)' : 'translate3d(0, 0, 0)' }}
+        style={{ transform: scrolledAway ? 'translate3d(0, calc(100% + 24px + env(safe-area-inset-bottom)), 0)' : 'translate3d(0, 0, 0)', translate: 'var(--stack-base-x, 0px) 0' }}
         data-hidden={scrolledAway || undefined}
         data-testid="tab-bar-pill"
       >

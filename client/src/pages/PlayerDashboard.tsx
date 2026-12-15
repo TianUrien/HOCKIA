@@ -26,6 +26,8 @@ import CareerScreen from '@/components/profile/mobile/CareerScreen'
 import ReferencesScreen from '@/components/profile/mobile/ReferencesScreen'
 import VideosScreen from '@/components/profile/mobile/VideosScreen'
 import EditProfileScreen, { type EditField } from '@/components/profile/mobile/EditProfileScreen'
+import PushStack, { type StackScreen } from '@/components/nav/PushStack'
+import { warmAvatar } from '@/lib/avatarCache'
 import { AboutSheet } from '@/components/profile/mobile/AboutSheet'
 import ManageMediaScreen from '@/components/profile/mobile/ManageMediaScreen'
 import GalleryScreen from '@/components/profile/mobile/GalleryScreen'
@@ -482,6 +484,11 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
   const [inviteOpen, setInviteOpen] = useState(false)
   const { countries: allCountries } = useCountries()
 
+  // Edit profile shows the photo at avatar-lg: load it while the owner is on the
+  // profile, so it paints on the push's first frame (UX polish J).
+  const ownAvatar = !readOnly ? profile?.avatar_url ?? null : null
+  useEffect(() => { if (ownAvatar) warmAvatar(ownAvatar, 'xl') }, [ownAvatar])
+
   if (!profile) return null
 
   // Friend-request notifications deep-link to the Friends section's incoming
@@ -611,25 +618,21 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
     d2Leaf ? null :
     activeTab === 'edit' && !readOnly ? 'edit' : activeTab === 'gallery' ? 'gallery' : activeTab === 'media' ? (readOnly ? 'videos' : 'media') : activeTab === 'friends' ? 'friends' : activeTab === 'journey' ? 'career' : activeTab === 'references' ? 'references' : activeTab === 'videos' ? 'videos' : null
 
-  return (
-    <div className={`min-h-screen bg-white ${isLanding ? '' : 'lg:bg-gray-50'}`}>
-      {/* Figma Profile v2/v3: the cover carries share · gear (owner) or back · share (visitor) — no app header on the phone. */}
-      <Header mobileHidden />
-
-      {/* Public View Banner - shown when user views their own profile in public mode */}
-      {readOnly && isOwnProfile && <PublicViewBanner compactOnPhone clubView={viewAsClub} />}
-
-      {d2Leaf && (
-        <Suspense fallback={<div className="min-h-screen bg-white" />}>
+  // Phone: pushed screens slide over the profile, which stays mounted underneath
+  // (PushStack, UX polish I). Desktop keeps the D2 leaves as pages.
+  const stackTop: StackScreen | null = (() => {
+    if (d2Leaf) return { key: d2Leaf, depth: 2, back: leaveLeaf, node: (
+      <Suspense fallback={<div className="min-h-screen bg-white" />}>
           <div className="mx-auto max-w-lg lg:pt-24">
             {d2Leaf === 'passports'
               ? <PassportsPermitsScreen onDone={leaveLeaf} />
               : <OpenToPlayScreen onDone={leaveLeaf} onAdd={handleChecklistAdd} />}
           </div>
         </Suspense>
-      )}
-
-      {isPhone && phoneLeaf === 'friends' && (
+    ) }
+    if (!isPhone) return null
+    switch (phoneLeaf) {
+      case 'friends': return { key: 'friends', depth: 1, back: () => handleTabChange('profile'), node: (
         <FriendsScreen
           profileId={profile.id}
           profileName={profile.full_name ?? null}
@@ -637,30 +640,30 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
           mode={readOnly ? 'public' : 'own'}
           onBack={() => handleTabChange('profile')}
         />
-      )}
-      {isPhone && phoneLeaf === 'edit' && (
+      ) }
+      case 'edit': return { key: 'edit', depth: 1, back: () => handleTabChange('profile'), node: (
         <EditProfileScreen
           field={editField}
           onDone={() => handleTabChange('profile')}
           onOpenPassports={() => openOwnerLeaf('passports')}
           onOpenToPlay={() => openOwnerLeaf('open-to-play')}
         />
-      )}
-      {isPhone && phoneLeaf === 'gallery' && (
+      ) }
+      case 'gallery': return { key: 'gallery', depth: 1, back: () => handleTabChange('profile'), node: (
         <GalleryScreen profile={profile as Profile} mode={readOnly ? 'public' : 'own'} onBack={() => handleTabChange('profile')} />
-      )}
-      {isPhone && phoneLeaf === 'media' && (
+      ) }
+      case 'media': return { key: 'media', depth: 1, back: () => handleTabChange('profile'), node: (
         <ManageMediaScreen profileId={profile.id} onBack={() => handleTabChange('profile')} />
-      )}
-      {isPhone && phoneLeaf === 'videos' && (
+      ) }
+      case 'videos': return { key: 'videos', depth: 1, back: () => handleTabChange('profile'), node: (
         <VideosScreen
           profile={profile as Profile}
           mode={readOnly ? 'public' : 'own'}
           onBack={() => handleTabChange('profile')}
           onManage={() => handleTabChange('media')}
         />
-      )}
-      {isPhone && phoneLeaf === 'references' && (
+      ) }
+      case 'references': return { key: 'references', depth: 1, back: () => { setOpenReferenceId(null); handleTabChange('profile') }, node: (
         <ReferencesScreen
           profileId={profile.id}
           profileName={profile.full_name ?? null}
@@ -669,13 +672,27 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
           initialReferenceId={openReferenceId}
           onBack={() => { setOpenReferenceId(null); handleTabChange('profile') }}
         />
-      )}
-      {isPhone && phoneLeaf === 'career' && (
+      ) }
+      case 'career': return { key: 'career', depth: 1, back: () => handleTabChange('profile'), node: (
         <CareerScreen profileId={profile.id} mode={readOnly ? 'public' : 'own'} onBack={() => handleTabChange('profile')} />
-      )}
+      ) }
+      default: return null
+    }
+  })()
 
-      {!(isPhone && phoneLeaf) && !d2Leaf && (
-      <main className={`max-w-7xl mx-auto px-4 md:px-6 pt-0 lg:pt-24 pb-12 space-y-5 md:space-y-6${phoneLeaf ? ' hidden lg:block' : ''}`}>
+  return (
+    <div className={`min-h-screen bg-white ${isLanding ? '' : 'lg:bg-gray-50'}`}>
+      {/* Figma Profile v2/v3: the cover carries share · gear (owner) or back · share (visitor) — no app header on the phone. */}
+      <Header mobileHidden />
+
+      {/* Public View Banner - shown when user views their own profile in public mode */}
+      {readOnly && isOwnProfile && <PublicViewBanner compactOnPhone clubView={viewAsClub} />}
+
+      <PushStack
+        enabled={isPhone}
+        top={stackTop}
+        base={(
+      <main className={`max-w-7xl mx-auto px-4 md:px-6 pt-0 lg:pt-24 pb-12 space-y-5 md:space-y-6`}>
         {readOnly && !isOwnProfile && !showPhoneScroll && (
           <button
             type="button"
@@ -1117,7 +1134,8 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
         </div>
         )}
       </main>
-      )}
+        )}
+      />
 
       {/* Edit Profile Modal */}
       <EditProfileModal
