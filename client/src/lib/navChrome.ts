@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { create } from 'zustand'
 
 /**
@@ -18,9 +18,13 @@ export const useNavChrome = create<NavChromeState>((set) => ({
   pop: () => set((s) => ({ hideTabBar: Math.max(0, s.hideTabBar - 1) })),
 }))
 
-/** Hide the tab bar while `active` (and the calling screen) is mounted. */
+/**
+ * Hide the tab bar while `active` (and the calling screen) is mounted.
+ * A layout effect, so the bar is gone in the same frame the screen first
+ * paints (a passive effect let it show over the new screen for one frame).
+ */
 export function useHideTabBar(active: boolean) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) return
     useNavChrome.getState().push()
     return () => useNavChrome.getState().pop()
