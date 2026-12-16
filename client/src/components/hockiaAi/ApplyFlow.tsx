@@ -54,6 +54,8 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
   const t = useHockiaAiT()
   // No organisation on the target: every line has its own "the club" wording.
   const org = target.organization ?? null
+  // Only players are asked for a highlights video (founder, 2026-12-16).
+  const askForVideo = profile?.role === 'player' && !profile.highlight_video_url
 
   useEffect(() => {
     let cancelled = false
@@ -167,9 +169,9 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
                 <button type="button" onClick={() => { onClose(); navigate('/opportunities/applications') }} className="text-secondary font-semibold text-positive">{t('apply.followApplied')}</button>
               </span>
             </div>
-            <p className="mt-2.5 text-[16px] leading-[22px] text-ink-1">{profile?.highlight_video_url ? t('apply.afterSimilar') : t('apply.afterVideo')}</p>
+            <p className="mt-2.5 text-[16px] leading-[22px] text-ink-1">{askForVideo ? t('apply.afterVideo') : t('apply.afterSimilar')}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {!profile?.highlight_video_url && <button type="button" onClick={onAddVideo} className="h-9 rounded-full border border-line px-3.5 text-secondary font-semibold text-ink-1" data-testid="apply-chip-video">{t('apply.addVideo')}</button>}
+              {askForVideo && <button type="button" onClick={onAddVideo} className="h-9 rounded-full border border-line px-3.5 text-secondary font-semibold text-ink-1" data-testid="apply-chip-video">{t('apply.addVideo')}</button>}
               <button type="button" onClick={() => onFindSimilar(t('apply.findSimilarQuery', { role: roleLine, lng: 'en' }), t('apply.findSimilarQuery', { role: roleLine }))} className="h-9 rounded-full border border-line px-3.5 text-secondary font-semibold text-ink-1" data-testid="apply-chip-similar">{t('apply.findSimilar')}</button>
             </div>
           </Turn>

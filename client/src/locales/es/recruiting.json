@@ -48,7 +48,7 @@
       "recent": "Decisión más reciente primero"
     },
     "empty": {
-      "pending": "No hay postulaciones en espera. Las nuevas aparecen acá.",
+      "pending": "No hay postulaciones en espera. Las nuevas aparecen aquí.",
       "shortlisted": "Todavía no hay nadie en preselección.",
       "maybe": "No hay nadie en Tal vez.",
       "rejected": "No hay postulaciones descartadas.",
@@ -95,7 +95,7 @@
       "recent": "Decisión más reciente primero"
     },
     "empty": {
-      "pending": "No hay postulaciones en espera. Las nuevas aparecen acá.",
+      "pending": "No hay postulaciones en espera. Las nuevas aparecen aquí.",
       "shortlisted": "Todavía no hay nadie en preselección.",
       "maybe": "No hay nadie en Tal vez.",
       "rejected": "No hay postulaciones descartadas.",
@@ -165,7 +165,7 @@
     "referencesUnavailable": "No se pudieron cargar las referencias. Puede que no se muestren las referencias de quienes se postularon.",
     "empty": {
       "title": "Todavía no hay postulaciones",
-      "body": "Las postulaciones a esta oportunidad aparecen acá a medida que llegan."
+      "body": "Las postulaciones a esta oportunidad aparecen aquí a medida que llegan."
     },
     "noMatches": {
       "title": "Sin resultados",
@@ -921,7 +921,7 @@
     "saveName": "Guardar nombre",
     "cancelRename": "Cancelar cambio de nombre",
     "makeDefault": "Usar como lista predeterminada",
-    "makeDefaultTitle": "Usar como predeterminada. Los guardados rápidos van acá",
+    "makeDefaultTitle": "Usar como predeterminada. Los guardados rápidos van aquí",
     "rename": "Cambiar nombre",
     "delete": "Eliminar",
     "openList": "Abrir {{name}}",
@@ -953,7 +953,7 @@
     "moveTo": "Mover a…",
     "removeFromList": "Quitar de la lista",
     "emptyTitle": "Todavía no hay jugadores/as",
-    "emptyBody": "Guarda a alguien desde Comunidad, la búsqueda o cualquier perfil para sumarlo acá.",
+    "emptyBody": "Guarda a alguien desde Comunidad, la búsqueda o cualquier perfil para sumarlo aquí.",
     "browseCommunity": "Explorar Comunidad"
   },
   "savedCandidates": {
@@ -968,8 +968,8 @@
     "errorRetry": "{{error}} — <button>reintentar</button>",
     "emptyTitleCandidates": "Todavía no hay perfiles guardados",
     "emptyTitleProfiles": "Todavía no hay perfiles guardados",
-    "emptyBodyCandidates": "Toca el ícono de marcador en cualquier tarjeta de jugador/a en Comunidad para guardar el perfil acá.",
-    "emptyBodyProfiles": "Toca el ícono de marcador en cualquier perfil en Comunidad para guardarlo acá.",
+    "emptyBodyCandidates": "Toca el ícono de marcador en cualquier tarjeta de jugador/a en Comunidad para guardar el perfil aquí.",
+    "emptyBodyProfiles": "Toca el ícono de marcador en cualquier perfil en Comunidad para guardarlo aquí.",
     "browseCommunity": "Explorar Comunidad",
     "unavailable": "Este perfil ya no está disponible en Hockia.",
     "openNamed": "Abrir {{name}}",
@@ -1037,7 +1037,7 @@
     "loading": "Cargando…",
     "tryAgain": "Reintentar",
     "emptyTitle": "Todavía no hay nadie",
-    "emptyBody": "Quienes elijan {{clubName}} como club actual aparecen acá automáticamente. También puedes enviarles una invitación.",
+    "emptyBody": "Quienes elijan {{clubName}} como club actual aparecen aquí automáticamente. También puedes enviarles una invitación.",
     "invitedSection": "Con invitación",
     "membersSection": "Integrantes {{count}}",
     "memberFallback": "Integrante",

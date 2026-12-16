@@ -496,7 +496,7 @@
       "title": "Solicitudes recibidas",
       "subtitle": "Aprueba o rechaza las solicitudes pendientes de otras personas.",
       "emptyTitle": "No hay solicitudes nuevas por ahora",
-      "emptyBody": "Las solicitudes pendientes van a aparecer acá."
+      "emptyBody": "Las solicitudes pendientes van a aparecer aquí."
     },
     "sent": {
       "title": "Enviadas",
@@ -848,7 +848,7 @@
     "addLevelLine": "Agregar tu nivel de arbitraje",
     "previewPublic": "Alguien en Hockia",
     "previewPublicDetail": "Lo que ven deportistas, clubes y ligas",
-    "statsEmpty": "Tus estadísticas aparecen acá cuando otras personas empiecen a ver tu perfil",
+    "statsEmpty": "Tus estadísticas aparecen aquí cuando otras personas empiecen a ver tu perfil",
     "federation": {
       "label": "Federación",
       "add": "Agregar tu federación",

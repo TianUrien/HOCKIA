@@ -17,8 +17,8 @@
   "roleViewerGate": {
     "coachOnPlayerRole": "Esta oportunidad es para jugadores/as. Las oportunidades para entrenar están en Oportunidades.",
     "playerOnCoachRole": "Esta oportunidad es para entrenadores/as. Las oportunidades para jugar están en Oportunidades.",
-    "umpireBrowse": "Acá puedes ver las oportunidades. Las oportunidades y evaluaciones de arbitraje van a estar acá cuando las habilitemos.",
-    "brandBrowse": "Acá puedes ver las oportunidades. Postularse es para jugadores/as y entrenadores/as."
+    "umpireBrowse": "Aquí puedes ver las oportunidades. Las oportunidades y evaluaciones de arbitraje van a estar aquí cuando las habilitemos.",
+    "brandBrowse": "Aquí puedes ver las oportunidades. Postularse es para jugadores/as y entrenadores/as."
   },
   "submitApplication": {
     "ownOpportunity": "No puedes postularte a tu propia oportunidad.",
@@ -847,7 +847,7 @@
     },
     "firstRun": {
       "title": "Publicar tu primera oportunidad",
-      "body": "Describe la oportunidad una sola vez. Quienes encajan la encuentran en Oportunidades y se postulan directo, y acá revisas todas las postulaciones.",
+      "body": "Describe la oportunidad una sola vez. Quienes encajan la encuentran en Oportunidades y se postulan directo, y aquí revisas todas las postulaciones.",
       "post": "Publicar una oportunidad",
       "notReady": "¿Todavía no tienes nada para publicar? Primero busca jugadores/as y arma una preselección.",
       "findPlayers": "Buscar jugadores/as ahora"

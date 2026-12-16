@@ -178,8 +178,8 @@
       "cancelInvite": "Cancelar",
       "tryAgain": "Reintentar",
       "emptyTitle": "Todavía no hay integrantes",
-      "emptyOwner": "Invita a jugadores/as y entrenadores/as para armar el plantel de tu club. Van a aparecer acá cuando acepten.",
-      "emptyVisitor": "Las personas que se sumen a este club van a aparecer acá.",
+      "emptyOwner": "Invita a jugadores/as y entrenadores/as para armar el plantel de tu club. Van a aparecer aquí cuando acepten.",
+      "emptyVisitor": "Las personas que se sumen a este club van a aparecer aquí.",
       "inviteMembers": "Invitar integrantes",
       "removeLabel": "Quitar a {{name}}",
       "removeLabelNoName": "Quitar integrante",
@@ -323,7 +323,7 @@
     "noLeaguesWomen": "No se encontraron ligas de hockey de damas",
     "noLeaguesMen": "No se encontraron ligas de hockey de caballeros",
     "noClubs": "Todavía no hay clubes en esta liga",
-    "noClubsHint": "Los clubes van a aparecer acá cuando se sumen a la plataforma",
+    "noClubsHint": "Los clubes van a aparecer aquí cuando se sumen a la plataforma",
     "active": "Activo",
     "unclaimed": "Sin registrar"
   },
@@ -359,7 +359,7 @@
     "women": "Damas",
     "men": "Caballeros",
     "noClubsInLeague": "Todavía no hay clubes en esta liga",
-    "noClubsHint": "Los clubes van a aparecer acá cuando se sumen a la plataforma",
+    "noClubsHint": "Los clubes van a aparecer aquí cuando se sumen a la plataforma",
     "noClubsInCountry": "Todavía no hay clubes en {{country}}"
   },
   "worldClub": {

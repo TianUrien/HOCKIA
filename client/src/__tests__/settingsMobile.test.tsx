@@ -53,6 +53,8 @@ describe('SettingsMobile · hub', () => {
     expect(screen.getByText('Open to opportunities')).toBeTruthy()
     expect(screen.getByText('Looking for')).toBeTruthy()
     expect(screen.getByText('Date of birth')).toBeTruthy()
+    // The note about age sits right under it.
+    expect(screen.getByText('Languages').compareDocumentPosition(screen.getByText('Date of birth')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText('Languages')).toBeTruthy()
     expect(screen.queryByText('Club & league')).toBeNull()
   })
