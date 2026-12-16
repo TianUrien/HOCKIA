@@ -168,8 +168,13 @@ export default function OpportunitiesPage() {
   // today's list and gets "My roles" next to it. Players are untouched.
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const candidateCoach = isCandidateCoach(profile)
-  const recruitingCoach = isRecruitingCoach(profile)
   const [coachView, setCoachView] = useState<'roles' | 'mine'>(() => (searchParams.get('view') === 'mine' ? 'mine' : 'roles'))
+  // "See all" on a coach's own profile only shows when they have opportunities,
+  // so it opens them even with recruiting switched off since. The URL alone
+  // still does not (a candidate coach has no My opportunities).
+  const routeLocation = useLocation()
+  const [fromOwnRoles] = useState(() => (routeLocation.state as { ownRoles?: boolean } | null)?.ownRoles === true)
+  const recruitingCoach = isRecruitingCoach(profile) || (fromOwnRoles && coachView === 'mine' && profile?.role === 'coach')
   // Desktop D3 (Figma 195:889, ruling 16 Oct 2026): a club's /opportunities is
   // its own roles; a recruiting coach gets them under "My roles" on every width.
   const clubDesktop = !isPhone && profile?.role === 'club'
@@ -178,7 +183,6 @@ export default function OpportunitiesPage() {
   const myOpenRoleCount = myRoles.open.filter((r) => r.status === 'open').length
   // "Edit role" on a coach's applicants screen lands here with the role to
   // edit: open the coach's own role form once their roles have loaded.
-  const routeLocation = useLocation()
   const routeState = routeLocation.state as { editRoleId?: string; postAgainRoleId?: string } | null
   const routeEditRoleId = routeState?.editRoleId ?? null
   // Club speed CS3 on desktop: "Post again" on the applicants page lands here too.

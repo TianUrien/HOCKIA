@@ -124,7 +124,7 @@ const coachProfile = (over: Record<string, unknown> = {}) => ({
   career_entry_count: 0, accepted_reference_count: 0, current_club: 'Barnes HC', current_world_club_id: null, ...over,
 })
 
-function wrap(node: ReactNode, path = '/opportunities') {
+function wrap(node: ReactNode, path: string | { pathname: string; search: string; state: unknown } = '/opportunities') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>{node}</MemoryRouter></QueryClientProvider>)
 }
@@ -368,6 +368,12 @@ describe('Opportunities · My opportunities (coach who recruits)', () => {
     // The one start sheet opens over the page (Create with Hockia AI, slice 1).
     expect(useCreateStart.getState().kind).toBe('opportunity')
     useCreateStart.getState().close()
+  })
+
+  it('a coach with opportunities and recruiting off reaches them from See all on the profile', async () => {
+    myRoles = { ...myRoles, open: [ownRole(['pending'])] }
+    wrap(<OpportunitiesPage />, { pathname: '/opportunities', search: '?view=mine', state: { ownRoles: true } })
+    await waitFor(() => expect(screen.getByTestId('coach-my-roles')).toBeInTheDocument())
   })
 
   it('a candidate coach cannot reach My opportunities by URL', async () => {

@@ -19,10 +19,11 @@ import { useProfileEditT } from '@/i18n/ns/profileEdit'
 interface CareerScreenProps {
   profileId: string
   mode: 'own' | 'public'
+  profileRole?: string | null
   onBack: () => void
 }
 
-export default function CareerScreen({ profileId, mode, onBack }: CareerScreenProps) {
+export default function CareerScreen({ profileId, mode, profileRole, onBack }: CareerScreenProps) {
   const t = useProfileEditT()
   const own = mode === 'own'
   const { entries, loading, failed, partial, refresh } = useCareerTimeline(profileId)
@@ -60,7 +61,7 @@ export default function CareerScreen({ profileId, mode, onBack }: CareerScreenPr
         ) : entries.length === 0 ? (
           <div className="py-12 text-center">
             <p className="text-row font-semibold text-ink-1">{own ? t('career.screen.emptyOwn') : t('career.screen.emptyPublic')}</p>
-            {own && <p className="mt-1 text-secondary text-ink-2">{t('career.screen.emptyHint')}</p>}
+            {own && <p className="mt-1 text-secondary text-ink-2">{t(profileRole === 'coach' ? 'career.screen.emptyHintCoach' : 'career.screen.emptyHint')}</p>}
           </div>
         ) : (
           <>

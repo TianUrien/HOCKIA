@@ -1,4 +1,9 @@
 {
+  "profileLeaf": {
+    "parent": "Perfil",
+    "posts": "Publicaciones",
+    "comments": "Comentarios"
+  },
   "dashboardRouter": {
     "loadError": {
       "title": "Algo salió mal al cargar tu perfil.",

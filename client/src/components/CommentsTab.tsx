@@ -23,6 +23,8 @@ import { getDateFnsLocale } from '@/i18n/format'
 interface CommentsTabProps {
   profileId: string
   highlightedCommentIds?: Set<string>
+  /** The screen around it already says "Comments" (phone sub-screen). */
+  hideTitle?: boolean
   /** Profile role being viewed — drives tone of composer placeholder
    * and empty-state copy. Optional; defaults to generic wording. */
   profileRole?: Profile['role'] | null
@@ -128,7 +130,7 @@ function CommentComposerInfo() {
   )
 }
 
-export default function CommentsTab({ profileId, highlightedCommentIds, profileRole, forceVisitorMode = false }: CommentsTabProps) {
+export default function CommentsTab({ profileId, highlightedCommentIds, profileRole, forceVisitorMode = false, hideTitle = false }: CommentsTabProps) {
   const t = useProfileT()
   const { profile: authProfile, user } = useAuthStore()
   const { addToast } = useToastStore()
@@ -458,13 +460,22 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
+            {!hideTitle && (
+              <div className="flex items-center gap-2">
+                <h2 className="text-2xl font-bold text-gray-900">{t('commentsTab.title')}</h2>
+                <InfoTooltip label={t('commentsTab.howItWorks')} alignment="start">
+                  <CommentsHeaderInfo />
+                </InfoTooltip>
+              </div>
+            )}
             <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-bold text-gray-900">{t('commentsTab.title')}</h2>
-              <InfoTooltip label={t('commentsTab.howItWorks')} alignment="start">
-                <CommentsHeaderInfo />
-              </InfoTooltip>
+              <p className="text-sm text-gray-600">{commentsSubtitleFor(t, profileRole)}</p>
+              {hideTitle && (
+                <InfoTooltip label={t('commentsTab.howItWorks')} alignment="end">
+                  <CommentsHeaderInfo />
+                </InfoTooltip>
+              )}
             </div>
-            <p className="text-sm text-gray-600">{commentsSubtitleFor(t, profileRole)}</p>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700">
             <MessageSquare className="h-4 w-4 text-hockia-primary" />
@@ -563,7 +574,7 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
               <button
                 type="button"
                 onClick={() => setShowRequestFeedback(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white px-4 py-2 text-sm font-semibold shadow-sm hover:opacity-90 transition-opacity whitespace-nowrap flex-shrink-0"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white px-4 py-2 text-sm font-semibold shadow-sm hover:opacity-90 transition-opacity whitespace-nowrap flex-shrink-0 max-lg:min-h-[44px] max-lg:bg-brand-primary max-lg:bg-none"
               >
                 <Share2 className="h-4 w-4" />
                 {t('commentsTab.askForFeedback')}

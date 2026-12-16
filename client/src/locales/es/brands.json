@@ -297,6 +297,10 @@
     "footnote": "Cada integrante se cuenta una vez. Nunca se cuentan cuentas de prueba, perfiles ocultos ni tus propias visitas."
   },
   "dashboard": {
+    "leaf": {
+      "add": "Agregar",
+      "invite": "Invitar"
+    },
     "tabs": {
       "overview": "Resumen",
       "products": "Productos",
@@ -341,9 +345,10 @@
       "title": "Anuncios de la marca",
       "subtitle": "Aparecen en el perfil de tu marca y en el feed general",
       "new": "Nueva publicación",
-      "emptyTitle": "Todavía no hay publicaciones",
-      "emptyBody": "Comparte novedades, anuncios y noticias con tu público. Las publicaciones aparecen en el feed general de marcas.",
-      "createFirst": "Crear tu primera publicación",
+      "updates": "Novedades",
+      "emptyTitle": "Todavía no hay novedades",
+      "emptyBody": "Comparte noticias y anuncios con tu público. Las novedades aparecen en tu perfil y en el feed de marcas.",
+      "createFirst": "Publicar una novedad",
       "homeFeed": "Publicaciones en Inicio"
     },
     "ambassadors": {

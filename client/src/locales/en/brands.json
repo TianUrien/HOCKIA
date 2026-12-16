@@ -274,6 +274,10 @@
     "footnote": "Counts are distinct members. Test accounts, hidden profiles and your own visits are never counted."
   },
   "dashboard": {
+    "leaf": {
+      "add": "Add",
+      "invite": "Invite"
+    },
     "tabs": {
       "overview": "Overview",
       "products": "Products",
@@ -312,23 +316,24 @@
       "add": "Add Product",
       "emptyTitle": "No products yet",
       "emptyBody": "Add products so players, clubs, and coaches can discover your brand and reach out for partnerships.",
-      "addFirst": "Add Your First Product"
+      "addFirst": "Add your first product"
     },
     "posts": {
       "title": "Brand Announcements",
       "subtitle": "Appear on your brand profile and in the global feed",
       "new": "New Post",
-      "emptyTitle": "No posts yet",
-      "emptyBody": "Share updates, announcements, and news with your audience. Posts appear in the global brand feed.",
-      "createFirst": "Create Your First Post",
-      "homeFeed": "Home Feed Posts"
+      "updates": "Updates",
+      "emptyTitle": "No updates yet",
+      "emptyBody": "Share news and announcements with your audience. Updates appear on your profile and in the brand feed.",
+      "createFirst": "Post an update",
+      "homeFeed": "Home posts"
     },
     "ambassadors": {
       "title": "Ambassadors",
       "invite": "Invite Ambassador",
       "emptyTitle": "No ambassadors yet",
       "emptyBody": "Invite the players you sponsor to become brand ambassadors. They'll appear on your public profile once they accept.",
-      "inviteFirst": "Invite Your First Ambassador",
+      "inviteFirst": "Invite your first ambassador",
       "pendingHeading": "Pending Requests ({{n}})",
       "activeHeading": "Active ({{n}})",
       "pending": "Pending",

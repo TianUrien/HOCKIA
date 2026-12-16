@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronRight } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
@@ -82,7 +82,10 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
   const [openId, setOpenId] = useState<string | null>(initialReferenceId)
   // Arrived from a profile card → back returns to the profile, not the list.
   const [cameFromProfile, setCameFromProfile] = useState(Boolean(initialReferenceId))
-  const [asking, setAsking] = useState(false)
+  // ?ask=<friend> opens the request with that friend picked (Home's "new friend" card).
+  const [searchParams] = useSearchParams()
+  const [askFriendId, setAskFriendId] = useState(own ? searchParams.get('ask') : null)
+  const [asking, setAsking] = useState(Boolean(askFriendId))
   const [writingId, setWritingId] = useState<string | null>(null)
   // Withdrawing has no undo — always confirmed first (same pattern as Delete
   // on Career entry).
@@ -117,7 +120,7 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
     return (
       <div className="min-h-screen bg-white pb-24 lg:hidden" data-testid="reference-detail-screen">
         <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-          <DetailNavBar parent={firstName ?? t('references.screen.detailParent')} title={t('references.screen.detailTitle')} showParent onBack={() => { if (cameFromProfile) onBack(); else setOpenId(null) }} />
+          <DetailNavBar parent={firstName ?? t('references.screen.detailParent')} title={t('references.screen.detailTitle')} onBack={() => { if (cameFromProfile) onBack(); else setOpenId(null) }} />
         </div>
         <div className="px-5 pt-3">
           <button type="button" onClick={() => goToAuthor(author)} className="flex w-full items-center gap-3.5 text-left">
@@ -148,7 +151,7 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
   return (
     <div className="min-h-screen bg-white pb-24 lg:hidden" data-testid={own ? 'references-screen-own' : 'references-screen-public'}>
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={own ? t('references.screen.parent') : firstName ?? t('references.screen.parent')} title={count === null ? t('references.screen.title') : t('references.screen.titleCount', { count, total: count })} showParent onBack={onBack} />
+        <DetailNavBar parent={own ? t('references.screen.parent') : firstName ?? t('references.screen.parent')} title={count === null ? t('references.screen.title') : t('references.screen.titleCount', { count, total: count })} onBack={onBack} />
       </div>
 
       <div className="flex flex-col gap-3 px-5 pt-2">
@@ -252,12 +255,13 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
       {own && (
         <AddReferenceModal
           isOpen={asking}
-          onClose={() => setAsking(false)}
+          onClose={() => { setAsking(false); setAskFriendId(null) }}
           friends={friendOptions}
           onSubmit={refs.requestReference}
           isSubmitting={refs.isMutating('request')}
           remainingSlots={refs.maxReferences - refs.acceptedCount}
           requesterRole={profileRole}
+          preselectedFriendId={askFriendId}
         />
       )}
       <ConfirmActionModal

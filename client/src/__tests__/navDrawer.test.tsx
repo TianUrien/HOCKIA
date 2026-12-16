@@ -40,6 +40,12 @@ describe('drawer rows per role (nav v2 spec)', () => {
     expect(ids('brand')[0]).toEqual(['yourBrand', ['campaigns', 'ambassadors', 'followers', 'products', 'openToPartners']])
     expect(ids('umpire')[0]).toEqual(['yourHockey', ['matches', 'levelFederation', 'references', 'friends']])
   })
+  it('rows land on the screen they name (role walk 2026-12-16)', () => {
+    const to = (role: Parameters<typeof drawerGroups>[0], id: string) => drawerGroups(role, { recruits: true }).flatMap((g) => g.rows).find((r) => r.id === id)?.to
+    expect(to('coach', 'myOpportunities')).toBe('/opportunities?view=mine')
+    expect(to('umpire', 'levelFederation')).toBe('/dashboard/profile?action=edit&field=level')
+    expect(to('brand', 'openToPartners')).toBe('/dashboard/profile?section=partners')
+  })
   it('no two rows in one drawer share an icon', () => {
     for (const role of ['club', 'player', 'coach', 'brand', 'umpire'] as const) {
       const icons = drawerGroups(role, { recruits: true }).flatMap((g) => g.rows.map((r) => r.icon))

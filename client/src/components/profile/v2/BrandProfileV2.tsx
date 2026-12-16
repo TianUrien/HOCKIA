@@ -1,7 +1,7 @@
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { openOutbound, tagOutboundLink } from '@/lib/outboundLink'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMyGoal } from '@/hooks/useMemberGoal'
 import { Camera, Check, ChevronRight, Lock, MessageCircle, Package, Plus, Settings, Share, UserPlus } from 'lucide-react'
@@ -317,6 +317,16 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
               <Lock className="h-3 w-3" strokeWidth={2} aria-hidden="true" /> {t('profile.reach.seeViewers')} <ChevronRight className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
             </button>
   )
+  // The menu's "Open to partners" lands on the switch itself, once the cards above it are in place.
+  const partnersRef = useRef<HTMLDivElement>(null)
+  const { search, key: locationKey } = useLocation()
+  const toPartners = Boolean(owner) && new URLSearchParams(search).get('section') === 'partners'
+  useEffect(() => {
+    if (!toPartners || ownerSettling) return
+    const id = window.setTimeout(() => partnersRef.current?.scrollIntoView({ block: 'center' }), 50)
+    return () => window.clearTimeout(id)
+  }, [toPartners, ownerSettling, locationKey])
+
   const partnersRow = (
             <div className="flex items-center gap-3 rounded-[20px] bg-surface-subtle px-4 py-3.5">
               <span className="min-w-0 flex-1">
@@ -568,7 +578,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
           {showReach && <div className="px-4" data-testid="brand-private-stats">{reachStats}{seeViewers}</div>}
 
           {/* Open to partners */}
-          <div className="px-4">{partnersRow}</div>
+          <div ref={partnersRef} className="scroll-mt-32 px-4">{partnersRow}</div>
           </>}
         </div>
       )}

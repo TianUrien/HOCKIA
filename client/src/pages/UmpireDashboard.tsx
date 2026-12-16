@@ -23,9 +23,9 @@
  * entry_type extension on umpire_appointments.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ProfileTopBar from '@/components/dashboard/ProfileTopBar'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, MapPin, Calendar, Shield, Flag, Edit2, Eye, Languages as LanguagesIcon, Activity, MessageCircle, Award } from 'lucide-react'
 import Header from '@/components/Header'
 import {
@@ -60,6 +60,9 @@ import ProfileActionMenu from '@/components/ProfileActionMenu'
 import ProfilePostsTab from '@/components/ProfilePostsTab'
 import MediaTab from '@/components/MediaTab'
 import UmpireProfileV2 from '@/components/profile/v2/UmpireProfileV2'
+import PushStack, { type StackScreen } from '@/components/nav/PushStack'
+import { memberLeaf, type MemberLeafId } from '@/components/profile/mobile/memberLeaf'
+import { LEAF_FROM_PROFILE, useLeafNavigation } from '@/hooks/useLeafNavigation'
 import { AboutSheet } from '@/components/profile/mobile/AboutSheet'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import SignInPromptModal from '@/components/SignInPromptModal'
@@ -115,6 +118,15 @@ function isTabType(value: string | null): value is TabType {
   return !!value && (TAB_IDS as string[]).includes(value)
 }
 
+/** Section words the other roles use, so a shared link opens the umpire's own screen. */
+const SECTION_ALIASES: Record<string, TabType> = { journey: 'officiating', media: 'gallery', community: 'friends', connections: 'friends' }
+
+function resolveTab(value: string | null | undefined): TabType | null {
+  if (!value) return null
+  const tab = SECTION_ALIASES[value] ?? value
+  return isTabType(tab) ? tab : null
+}
+
 function specializationLabel(value: string | null | undefined, t: ReturnType<typeof useProfileT>): string | null {
   if (!value) return null
   if (value === 'both') return t('umpireDashboard.specialization.both')
@@ -140,35 +152,32 @@ export default function UmpireDashboard({
   const [aboutOpen, setAboutOpen] = useState(false)
   const [sendingMessage, setSendingMessage] = useState(false)
 
-  // ?action=edit deep-link from Home cards (AvailabilityCheckIn 'Not now')
-  // opens the editor. Owner view only — never in the read-only public profile
-  // render. Ref-guarded so it fires once and a later searchParams change can't
-  // reopen it.
-  const editDeepLinkRef = useRef(false)
+  // ?action=edit (Home cards) opens the editor, and &field=level (the menu's
+  // "Level and federation") opens it there. Owner only. The URL is cleaned so
+  // the same row works again and a refresh does not reopen it.
+  const [editField, setEditField] = useState<'level' | 'federation' | 'category' | null>(null)
+  const openEditAt = (field: 'level' | 'federation' | 'category') => { setEditField(field); setShowEditModal(true) }
   useEffect(() => {
-    if (readOnly || editDeepLinkRef.current) return
-    if (searchParams.get('action') === 'edit') {
-      editDeepLinkRef.current = true
-      setShowEditModal(true)
-    }
-  }, [readOnly, searchParams])
+    if (readOnly || searchParams.get('action') !== 'edit') return
+    setEditField(searchParams.get('field') === 'level' ? 'level' : null)
+    setShowEditModal(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('action')
+    next.delete('field')
+    setSearchParams(next, { replace: true })
+  }, [readOnly, searchParams, setSearchParams])
   const [showSignInPrompt, setShowSignInPrompt] = useState(false)
 
   // Tab state, synced with ?tab= query param so notification deep-links
   // (e.g., .../dashboard/profile?tab=friends) land on the right tab.
   const tabParam = searchParams.get('tab')
-  const [activeTab, setActiveTab] = useState<TabType>(() =>
-    isTabType(tabParam) ? tabParam : 'profile'
-  )
+  const activeTab: TabType = resolveTab(tabParam) ?? 'profile'
+  // The menu and emails link to /dashboard/profile/<section>, as for the other roles.
+  const { section: sectionFromRoute } = useParams<{ section?: string }>()
 
-  useEffect(() => {
-    if (isTabType(tabParam) && tabParam !== activeTab) {
-      setActiveTab(tabParam)
-    }
-  }, [tabParam, activeTab])
-
-  // Deep-link scroll for ?tab=X notification URLs.
-  useTabDeepLinkScroll({ activeTab, tabParam })
+  // Deep-link scroll for ?tab=X notification URLs. On the phone each section is
+  // a screen of its own that opens at the top.
+  useTabDeepLinkScroll({ activeTab, tabParam: isPhone ? null : tabParam })
 
   // ?add=match (Hockia AI "Add my latest match") opens the Add editor once,
   // then leaves the URL so a refresh doesn't reopen it.
@@ -181,11 +190,25 @@ export default function UmpireDashboard({
   }, [searchParams, setSearchParams])
 
   const handleTabChange = (tab: TabType) => {
-    setActiveTab(tab)
     const next = new URLSearchParams(searchParams)
+    if (isPhone) {
+      for (const key of ['section', 'ask', 'action', 'tab']) next.delete(key)
+      if (tab === 'profile') { setSearchParams(next, { replace: true }); return }
+      next.set('tab', tab)
+      // A push, so Back (the bar, the swipe and Android's) returns to the profile.
+      setSearchParams(next, { state: LEAF_FROM_PROFILE })
+      return
+    }
     next.set('tab', tab)
     setSearchParams(next, { replace: true })
   }
+
+  const phoneSection = isPhone && activeTab !== 'profile' ? activeTab : null
+  const leafNav = useLeafNavigation({
+    open: phoneSection !== null,
+    pending: Boolean(sectionFromRoute),
+    toProfile: () => handleTabChange('profile'),
+  })
 
 
   // Handler for FreshnessCard nudges — same dispatch shape as Player/Coach
@@ -272,6 +295,36 @@ export default function UmpireDashboard({
 
   if (!profile) return null
 
+  if (sectionFromRoute) {
+    const next = new URLSearchParams(searchParams)
+    const tab = resolveTab(sectionFromRoute)
+    if (tab && tab !== 'profile') next.set('tab', tab)
+    const qs = next.toString()
+    return <Navigate to={`/dashboard/profile${qs ? `?${qs}` : ''}`} replace />
+  }
+  if (isPhone && !readOnly && activeTab === 'friends' && searchParams.get('section') === 'incoming') {
+    return <Navigate to="/inbox/requests" replace />
+  }
+
+  const isLanding = isPhone || activeTab === 'profile'
+  const stackTop: StackScreen | null = (() => {
+    if (!phoneSection) return null
+    const { back, swipe } = leafNav
+    if (phoneSection === 'officiating') {
+      return { key: 'officiating', depth: 1, back, swipe, node: (
+        <UmpireAppointmentsSection
+          userId={profile.id}
+          readOnly={readOnly}
+          isOwnProfile={isOwnProfile}
+          startAdding={!readOnly && searchParams.get('add') === 'match'}
+          leaf={{ title: t('umpireProfileV2.matches.title'), onBack: back }}
+        />
+      ) }
+    }
+    const leaf: MemberLeafId = phoneSection === 'gallery' ? (readOnly ? 'gallery' : 'manage-photos') : phoneSection
+    return memberLeaf(leaf, { profile: profile as Profile, mode: readOnly ? 'public' : 'own', back, swipe })
+  })()
+
   const initials = profile.full_name
     ? profile.full_name.split(' ').map(n => n[0]).join('').slice(0, 2)
     : '?'
@@ -297,19 +350,29 @@ export default function UmpireDashboard({
   ]
 
   return (
-    <div className={`min-h-screen ${activeTab === 'profile' ? 'bg-white' : 'bg-gray-50'}`}>
+    <div className={`min-h-screen ${isLanding ? 'bg-white' : 'bg-gray-50'}`}>
       <Header mobileHidden={!readOnly || isPhone} />
       {readOnly && isOwnProfile && <PublicViewBanner />}
-      <main className={`${activeTab === 'profile' ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-4 sm:px-6 ${activeTab === 'profile' ? 'pt-0' : readOnly ? 'pt-24' : 'pt-[calc(env(safe-area-inset-top)+0.75rem)]'} lg:pt-24 pb-12`}>
-        {activeTab === 'profile' ? (
+      <PushStack
+        enabled={isPhone}
+        top={stackTop}
+        base={(
+      <main className={`${isLanding ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-4 sm:px-6 ${isLanding ? 'pt-0' : readOnly ? 'pt-24' : 'pt-[calc(env(safe-area-inset-top)+0.75rem)]'} lg:pt-24 pb-12`}>
+        {isLanding ? (
           // Profile v2 — umpire, phone (Figma PR23 / PR25 empty state).
           <div className="-mx-4 sm:-mx-6">
             {!readOnly && isPhone && <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />}
+            {!readOnly && Boolean(profile.category_confirmation_needed) && (
+              <div className="px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:pt-0">
+                <CategoryConfirmationBanner needsConfirmation onConfirm={() => openEditAt('category')} />
+              </div>
+            )}
             <UmpireProfileV2
               profile={profile}
               readOnly={readOnly}
               isOwnProfile={isOwnProfile}
               onEdit={() => setShowEditModal(true)}
+              onEditLevel={(field) => openEditAt(field)}
               onEditAbout={isPhone ? () => setAboutOpen(true) : undefined}
               onMessage={() => void handleSendMessage()}
               sendingMessage={sendingMessage}
@@ -434,7 +497,6 @@ export default function UmpireDashboard({
                   onClick={() => {
                     trackReferenceBadgeClick('umpire', profile.accepted_reference_count ?? 0)
                     if (!readOnly) {
-                      setActiveTab('references')
                       const next = new URLSearchParams(searchParams)
                       next.set('tab', 'references')
                       next.delete('section')
@@ -576,7 +638,6 @@ export default function UmpireDashboard({
                   acceptedReferenceCount={nudgeAcceptedFloor}
                   profileRole="umpire"
                   onAsk={(friendId) => {
-                    setActiveTab('references')
                     const next = new URLSearchParams(searchParams)
                     next.set('tab', 'references')
                     next.set('ask', friendId)
@@ -830,12 +891,15 @@ export default function UmpireDashboard({
         </>
         )}
       </main>
+        )}
+      />
 
       {!readOnly && (
         <EditProfileModal
           isOpen={showEditModal}
-          onClose={() => setShowEditModal(false)}
+          onClose={() => { setShowEditModal(false); setEditField(null) }}
           role="umpire"
+          initialField={editField}
         />
       )}
 

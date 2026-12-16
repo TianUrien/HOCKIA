@@ -629,6 +629,8 @@
     "uploadFullMatch": "Upload a full match",
     "uploadFullMatchHint": "60+ minutes, any quality. It’s the first thing clubs ask for.",
     "photosTitle": "Photos",
+    "photosCount_one": "1 photo",
+    "photosCount_other": "{{count}} photos",
     "done": "Done",
     "reorder": "Reorder",
     "cancel": "Cancel",

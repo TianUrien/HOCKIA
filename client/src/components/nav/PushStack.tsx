@@ -34,8 +34,11 @@ export interface StackScreen {
   node: ReactNode
   /** What the screen's own Back does; the edge swipe calls it on commit. */
   back: () => void
+  /** False when Back leads somewhere else than the base (the member came from
+   *  Activity or the menu): the edge swipe then moves the whole page instead of
+   *  showing a base that is not what comes next. Default true. */
+  swipe?: boolean
 }
-
 
 type Motion = 'ios' | 'android' | 'fade'
 const IOS_SPRING = { response: 0.42, damping: 1 }
@@ -284,8 +287,9 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
 
   // The edge swipe drags the top screen and shows the real one underneath.
   const topKey = top?.key ?? null
+  const swipe = top?.swipe !== false
   useLayoutEffect(() => {
-    if (!enabled || !top) return
+    if (!enabled || !top || !swipe) return
     const over = top.key
     const under = stack.length > 1 ? stack[stack.length - 2].key : 'base'
     let overY = 0
@@ -358,7 +362,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
       },
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-register per top screen and stack shape
-  }, [enabled, topKey, stack.length])
+  }, [enabled, topKey, stack.length, swipe])
 
   useLayoutEffect(() => () => {
     if (spring.current) stopSpring(spring.current)

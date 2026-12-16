@@ -734,11 +734,11 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
           </button>
         )}
 
-        {!readOnly && (
-          <CategoryConfirmationBanner
-            needsConfirmation={Boolean(profile.category_confirmation_needed)}
-            onConfirm={() => openEdit('category')}
-          />
+        {!readOnly && Boolean(profile.category_confirmation_needed) && (
+          // On the phone the profile starts at the very top, under the status bar.
+          <div className={showPhoneScroll ? 'pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:pt-0' : undefined}>
+            <CategoryConfirmationBanner needsConfirmation onConfirm={() => openEdit('category')} />
+          </div>
         )}
 
         {/* Phone: Profile v2 (Figma t24oVt… PR1 / PR2 / PR4; spec 132:1000) —

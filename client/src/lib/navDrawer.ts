@@ -81,7 +81,7 @@ export function drawerGroups(role: DrawerRole, opts: { recruits?: boolean } = {}
       if (opts.recruits) {
         groups.push({
           id: 'recruiting', titleKey: 'recruiting', rows: [
-            row('myOpportunities', 'myOpportunities', '/dashboard/profile/opportunities'),
+            row('myOpportunities', 'myOpportunities', '/opportunities?view=mine'),
             FIND_PLAYERS,
           ],
         })
@@ -96,15 +96,15 @@ export function drawerGroups(role: DrawerRole, opts: { recruits?: boolean } = {}
           row('followers', 'followers', '/dashboard/profile?tab=followers'),
           row('products', 'products', '/dashboard/profile?tab=products'),
           // The Open to partners switch sits on the brand's own profile.
-          row('openToPartners', 'openToPartners', '/dashboard/profile'),
+          row('openToPartners', 'openToPartners', '/dashboard/profile?section=partners'),
         ],
       }, explore]
     case 'umpire':
       return [{
         id: 'yourHockey', titleKey: 'yourHockey', rows: [
           row('matches', 'matches', '/dashboard/profile?tab=officiating'),
-          // Level and federation are edited in Edit profile.
-          row('levelFederation', 'level', '/dashboard/profile?action=edit'),
+          // Level and federation are edited in Edit profile, which opens at them.
+          row('levelFederation', 'level', '/dashboard/profile?action=edit&field=level'),
           REFERENCES,
           FRIENDS,
         ],

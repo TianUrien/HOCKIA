@@ -38,6 +38,8 @@ import { useMediaT } from '@/i18n/ns/media'
 interface ManageMediaScreenProps {
   profileId: string
   onBack: () => void
+  /** Coaches and umpires: photos only, as on their profile. */
+  photosOnly?: boolean
 }
 
 type Pending =
@@ -70,19 +72,19 @@ function VideoCard({ video, onPlay, onVisibility, onDelete }: { video: ProfileVi
 function Section({ title, count, action, onAction, secondary, onSecondary, children }: { title: string; count?: number; action?: string; onAction?: () => void; secondary?: string; onSecondary?: () => void; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
+      {(title || action || secondary) && <div className="flex items-center justify-between">
         <h2 className="text-body font-semibold text-ink-1">{title}{typeof count === 'number' && <>{' '}<span className="ml-1 text-ink-2">{count}</span></>}</h2>
         <span className="flex items-center gap-4">
           {secondary && <button type="button" onClick={onSecondary} className="-my-3 flex min-h-[44px] items-center text-row font-semibold text-ink-2">{secondary}</button>}
           {action && <button type="button" onClick={onAction} className="-my-3 flex min-h-[44px] items-center text-row font-semibold text-hockia-primary" data-testid="media-section-link">{action}</button>}
         </span>
-      </div>
+      </div>}
       {children}
     </section>
   )
 }
 
-export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScreenProps) {
+export default function ManageMediaScreen({ profileId, onBack, photosOnly = false }: ManageMediaScreenProps) {
   const t = useMediaT()
   const { profile, refreshProfile } = useAuthStore()
   const navigate = useNavigate()
@@ -198,10 +200,11 @@ export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScre
   return (
     <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="manage-media-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={t('manageMedia.parent')} title={t('manageMedia.title')} onBack={onBack} />
+        <DetailNavBar parent={t('manageMedia.parent')} title={photosOnly ? t('manageMedia.photosTitle') : t('manageMedia.title')} onBack={onBack} />
       </div>
 
       <div className="flex flex-col gap-7 px-5 pt-2">
+        {!photosOnly && <>
         <Section title={t('manageMedia.highlightSection')} action={highlights.length || legacyHighlight ? t('manageMedia.highlightAdd') : undefined} onAction={() => setUploadKind('highlight')}>
           <ShareToHomePrompt video={shareVideo} onDone={() => setShareVideo(null)} />
           {videos.loading ? (
@@ -251,10 +254,11 @@ export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScre
             </button>
           )}
         </Section>
+        </>}
 
         <Section
-          title={t('manageMedia.photosTitle')}
-          count={gallery.photos.length}
+          title={!photosOnly ? t('manageMedia.photosTitle') : gallery.photos.length ? t('manageMedia.photosCount', { count: gallery.photos.length }) : ''}
+          count={photosOnly ? undefined : gallery.photos.length}
           action={gallery.photos.length > 0 ? (reordering ? t('manageMedia.done') : t('manageMedia.reorder')) : undefined}
           onAction={() => (reordering ? finishReorder() : (setDraftOrder(gallery.photos), setReordering(true)))}
           secondary={reordering ? t('manageMedia.cancel') : undefined}
