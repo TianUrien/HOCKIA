@@ -841,7 +841,7 @@
       "addPermitTitle": "Agregar una visa o permiso",
       "permitCountry": "País",
       "type": "Tipo",
-      "startDate": "Fecha de inicio (opcional)",
+      "startDate": "Inicio (opcional)",
       "expires": "Vencimiento (opcional)",
       "permitHint": "Sin fecha de vencimiento, no vence. Los clubes y entrenadores/as que reclutan ven las visas y permisos vigentes; nadie más.",
       "permitDone": "Listo",

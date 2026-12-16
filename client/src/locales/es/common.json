@@ -1,4 +1,8 @@
 {
+  "dateField": {
+    "chooseDate": "Elegir fecha",
+    "chooseMonth": "Elegir mes"
+  },
   "notFound": {
     "documentTitle": "Página no encontrada",
     "title": "No encontramos esa página",

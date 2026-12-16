@@ -1,4 +1,5 @@
 import { hapticSuccess } from '@/lib/haptics'
+import { DateInput } from '@/components/ui/DateInput'
 import { useHideTabBar } from '@/lib/navChrome'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { imageKindForRole, uploadIdentityImage } from '@/lib/identityImage'
@@ -504,7 +505,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
               {editing === 'availability' && (
                 <>
                   <div><label htmlFor="edit-available-from" className={fieldLabel}>{t('mobileEdit.sheet.availableFrom')}</label>
-                    <input id="edit-available-from" type="date" value={d<string>('available_from') ?? ''} onChange={(e) => set({ available_from: e.target.value })} className={input} /></div>
+                    <DateInput id="edit-available-from" value={d<string>('available_from') ?? ''} onChange={(e) => set({ available_from: e.target.value })} className={input} /></div>
                   <div><label htmlFor="edit-duration" className={fieldLabel}>{t('mobileEdit.sheet.forHowLong')}</label>
                     <select id="edit-duration" value={d<string>('availability_duration') ?? ''} onChange={(e) => set({ availability_duration: e.target.value })} className={fieldSelect}>
                       <option value="">{t('mobileEdit.sheet.notSet')}</option>{Object.entries(DURATION_LABEL).map(([value, text]) => <option key={value} value={value}>{text}</option>)}

@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { Camera, ChevronRight, MapPin, Plus, Trash2, Trophy, X } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import { DateInput } from '@/components/ui/DateInput'
+import { useHideTabBar } from '@/lib/navChrome'
 import { Chip } from '@/components/ui/Chip'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { fieldInput, fieldInputBase, fieldLabel, fieldSelect } from '@/components/ui/fieldClasses'
@@ -67,6 +69,8 @@ function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor?: str
 export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextDisplayOrder, onClose }: CareerEntryScreenProps) {
   const t = useProfileEditT()
   const { user, profile, refreshProfile } = useAuthStore()
+  // The form ends in its own Save bar, as Edit profile does.
+  useHideTabBar(true)
   const addToast = useToastStore((s) => s.addToast)
   const fileRef = useRef<HTMLInputElement | null>(null)
 
@@ -212,7 +216,7 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
   }
 
   return (
-    <div className="min-h-screen bg-white pb-44 lg:hidden" data-testid="career-entry-screen">
+    <div className="min-h-screen bg-white pb-32 lg:hidden" data-testid="career-entry-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
         <DetailNavBar parent={t('careerEntry.nav.parent')} title={entry ? t('careerEntry.nav.edit') : t('careerEntry.nav.new')} onBack={() => onClose(false)} />
         {entry?.signed_via_hockia && (
@@ -315,7 +319,7 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label htmlFor="career-entry-from">{t('careerEntry.field.from')}</Label>
-            <input id="career-entry-from" type="month" value={from} onChange={(e) => setFrom(e.target.value)} className={field} />
+            <DateInput id="career-entry-from" type="month" value={from} onChange={(e) => setFrom(e.target.value)} className={field} />
             {errors.from && <p className="mt-1 text-caption text-red-600">{errors.from}</p>}
           </div>
           <div>
@@ -323,7 +327,7 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
             {stillHere ? (
               <div className="flex h-[50px] w-full items-center rounded-[12px] bg-surface-muted px-3.5 text-[16px] leading-[22px] text-ink-2">{t('careerEntry.field.present')}</div>
             ) : (
-              <input id="career-entry-to" type="month" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={field} />
+              <DateInput id="career-entry-to" type="month" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={field} />
             )}
             {errors.to && <p className="mt-1 text-caption text-red-600">{errors.to}</p>}
           </div>
@@ -390,7 +394,7 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
         )}
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-line bg-white px-5 pb-3 pt-3 lg:hidden">
+      <div data-keyboard-bar className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] z-30 border-t border-line bg-white px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),12px)] pt-3 lg:hidden">
         <button type="button" onClick={() => void save()} disabled={saving || uploading} className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full', block: true })} data-testid="career-entry-save">
           {saving ? t('careerEntry.field.saving') : t('careerEntry.field.save')}
         </button>

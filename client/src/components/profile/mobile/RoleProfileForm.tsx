@@ -12,6 +12,7 @@ import { SwitchCardRow } from '@/components/ui/SwitchCardRow'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { chipTone } from '@/components/ui/chipClasses'
 import { fieldArea, fieldErrorRing, fieldErrorText, fieldInput, fieldLabel, fieldLabelRow, fieldOptionalTag, fieldReadOnly, fieldSelect } from '@/components/ui/fieldClasses'
+import { DateInput } from '@/components/ui/DateInput'
 import { useHideTabBar } from '@/lib/navChrome'
 import { getImageUrl } from '@/lib/imageUrl'
 import { prefersReducedMotion } from '@/lib/spring'
@@ -347,7 +348,7 @@ export default function RoleProfileForm({
 
             <div>
               <label htmlFor="edit-available-from" className={fieldLabel}>{t('modalIntent.availableFrom')}</label>
-              <input id="edit-available-from" type="date" value={form.available_from} onChange={(e) => set({ available_from: e.target.value })} className={fieldInput} />
+              <DateInput id="edit-available-from" value={form.available_from} onChange={(e) => set({ available_from: e.target.value })} className={fieldInput} />
             </div>
 
             <div>
