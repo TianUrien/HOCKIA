@@ -139,8 +139,8 @@ export function ProfileHero({ photos, name, age, roleLine, place, nationalities 
           {name}{typeof age === 'number' ? `, ${age}` : ''}
         </h1>
         {roleLineAction ? (
-          <button type="button" onClick={roleLineAction} className="pointer-events-auto w-fit truncate text-left text-[15px] leading-5 text-white/90">{roleLine} →</button>
-        ) : roleLine && <p className="truncate text-[15px] leading-5 text-white/90">{roleLine}</p>}
+          <button type="button" onClick={roleLineAction} className="pointer-events-auto line-clamp-2 w-fit break-words text-left text-[15px] leading-5 text-white/90">{roleLine}{'\u00a0'}→</button>
+        ) : roleLine && <p className="line-clamp-2 break-words text-[15px] leading-5 text-white/90">{roleLine}</p>}
         {nationalities.length > 0 && <NationalityPills nationalities={nationalities} className="pointer-events-auto pt-0.5" />}
         {(place || instagram) && (
           <div className="flex items-center gap-2.5">

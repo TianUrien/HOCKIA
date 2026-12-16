@@ -122,7 +122,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
   const name = profile.full_name?.trim() || t('club.profile.nameFallback')
   const men = profile.mens_league_division?.trim() || null
   const women = profile.womens_league_division?.trim() || null
-  const leagueLine = [women ? t('club.profile.womensLeague', { league: women }) : null, men ? t('club.profile.mensLeague', { league: men }) : null].filter(Boolean).join(', ') || null
+  const leagueLines = [women ? t('club.profile.womensLeague', { league: women }) : null, men ? t('club.profile.mensLeague', { league: men }) : null].filter((line): line is string => Boolean(line))
   const flag = countries.find((c) => c.id === profile.nationality_country_id)?.flag_emoji ?? null
   const base = placeText(profile.base_location?.trim()) || null
   const founded = profile.year_founded ?? null
@@ -227,7 +227,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
           name={name}
           verified={verified}
           verifiedAt={verifiedAt}
-          leagueLine={leagueLine}
+          leagueLines={leagueLines}
           placeLine={placeLine}
           recruiting={recruiting}
           owner={owner}

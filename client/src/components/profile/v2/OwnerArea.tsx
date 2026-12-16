@@ -173,7 +173,7 @@ export function RecruitingCard({ pending, openRoleCount, roleNames, hasNextStep,
             <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">
               {toReview ? t('ownerArea.applicantsToReview', { count: pending }) : recruiting ? t('ownerArea.noNewApplicants') : t('ownerArea.notRecruiting')}
             </span>
-            <span className="block truncate text-secondary text-ink-2">
+            <span className="line-clamp-2 break-words text-secondary text-ink-2">
               {recruiting ? (names ? t('ownerArea.openRolesWithNames', { count: openRoleCount, names }) : t('ownerArea.openRoles', { count: openRoleCount })) : t('ownerArea.postToReceive')}
             </span>
           </span>
@@ -191,11 +191,12 @@ export function RecruitingCard({ pending, openRoleCount, roleNames, hasNextStep,
             </button>
           </div>
         ) : (
-        <div className="flex gap-2.5">
+        // Labels never wrap inside a pill: side by side when both fit, else one per row.
+        <div className="flex flex-wrap gap-2.5">
           {toReview && (
-            <button type="button" onClick={onReview} className="flex h-11 flex-1 items-center justify-center rounded-full bg-hockia-primary text-[16px] font-semibold text-white">{t('ownerArea.reviewApplicants')}</button>
+            <button type="button" onClick={onReview} className="flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-4 text-[16px] font-semibold text-white">{t('ownerArea.reviewApplicants')}</button>
           )}
-          <button type="button" onClick={onPostRole} className={cn('flex h-11 items-center justify-center rounded-full px-4 text-[16px] font-semibold', toReview ? 'bg-white text-hockia-primary' : hasNextStep ? 'border border-line bg-white text-hockia-primary' : 'flex-1 bg-hockia-primary text-white')}>{t('ownerArea.postOpportunity')}</button>
+          <button type="button" onClick={onPostRole} className={cn('flex h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-[16px] font-semibold', toReview ? 'grow bg-white text-hockia-primary' : hasNextStep ? 'border border-line bg-white text-hockia-primary' : 'flex-1 bg-hockia-primary text-white')}>{t('ownerArea.postOpportunity')}</button>
         </div>
         )}
       </div>

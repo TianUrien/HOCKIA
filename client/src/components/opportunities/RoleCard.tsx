@@ -31,12 +31,12 @@ export interface RoleCardProps {
 
 /**
  * Card / Opportunity (Figma 146:104, Opportunities v2): crest tile 52 ·
- * role title 17 · "Club · 🇮🇪 City · league", then the "Posted by" capsule
+ * role title 17 · "Club, 🇮🇪 City" · league on its own line, then the "Posted by" capsule
  * when a coach posted for the club, the category chip (dot + label, the
  * team's own colour; Girls/Boys = outline) and up to three package chips,
  * and a footer "Starts …, duration" + a status that is never empty (Applied
  * 21 Nov / New / Closes in N days / Posted 3 weeks ago). Long content
- * (founder 2026-12-11): title two lines, club line one, chips two rows at
+ * (founder 2026-12-11): title two lines, club line one, league one, chips two rows at
  * most, and the status on the right is never cut. One tap target (founder ruling 2026-10-04): the card
  * opens the detail, Apply lives there. No save (ruling 2026-09-20, kept
  * 16 Oct 2026). No level, no counts, no reply time.
@@ -50,7 +50,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
   const youth = vacancy.gender === 'Girls' || vacancy.gender === 'Boys'
   const headline = roleHeadline(vacancy)
   const city = vacancy.location_city?.trim() || countryLabel(vacancy.location_country?.trim()) || ''
-  const subline = [clubName, countryFlag && city ? `${countryFlag} ${city}` : city, league].filter(Boolean).join(', ')
+  const subline = [clubName, countryFlag && city ? `${countryFlag} ${city}` : city].filter(Boolean).join(', ')
   const packageChips = [...(isPaid(vacancy) ? [t('list.paidChip')] : []), ...roleBenefits(vacancy).map((b) => b.label), ...(vacancy.custom_benefits ?? [])]
   const status = cardFooterStatus(vacancy, applied ? appliedAt ?? '' : null, now)
   const isCoachCircle = publisherRole === 'coach'
@@ -74,6 +74,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
           <div className="min-w-0 flex-1 pt-0.5">
             <p className="line-clamp-2 break-words text-body font-semibold text-ink-1">{headline.title}</p>
             <p className="truncate text-secondary text-ink-2" data-testid="role-card-subline">{subline}</p>
+            {league && <p className="truncate text-secondary text-ink-2" data-testid="role-card-league">{league}</p>}
           </div>
         </div>
 
