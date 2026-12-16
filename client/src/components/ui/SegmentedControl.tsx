@@ -9,6 +9,9 @@ export interface SegmentOption<T extends string> {
    *  but on the widest phones (440 pt) the long Spanish label still did not
    *  fit half the track. Screen readers always get the full label. */
   shortLabel?: string
+  /** What a screen reader says with a shortLabel, when `label` doesn't contain
+   *  the short word (voice control needs the word on screen). Default: label. */
+  spokenLabel?: string
   /** Rendered as "Label · N" when > 0 (Figma: "Requests · 4"). */
   count?: number
   /** Small violet "new" dot after the label, no number (Inbox segments; rebrand: no red counters). */
@@ -62,7 +65,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
-            aria-label={option.dot ? t('segmented.newLabel', { label }) : option.shortLabel ? label : undefined}
+            aria-label={option.dot ? t('segmented.newLabel', { label }) : option.shortLabel ? withCount(option.spokenLabel ?? option.label) : undefined}
             onClick={() => onChange(option.value)}
             className={cn(
               // 44 pt tap area (design rule) with the approved look: the pill stays 40

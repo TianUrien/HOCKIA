@@ -255,7 +255,7 @@
     "emptyTitle": "Todavía no hay perfiles",
     "emptyScopeBody": "Por ahora ningún perfil de jugador/a coincide con tu búsqueda. Toca “Ver a todo el mundo” para ampliar los resultados o cambia tu búsqueda.",
     "emptyMatchBody": "Prueba otra búsqueda o menos filtros. Cada semana se suman perfiles nuevos.",
-    "emptyBrandsBody": "Las demás marcas aparecen acá cuando se suman a Hockia.",
+    "emptyBrandsBody": "Las demás marcas aparecen aquí cuando se suman a Hockia.",
     "emptyBody": "Cada semana se suman perfiles nuevos.",
     "clearFilters": "Borrar filtros"
   },
@@ -282,9 +282,9 @@
     "inCommon_one": "{{count}} conexión en común",
     "inCommon_other": "{{count}} conexiones en común",
     "inCommon_many": "{{count}} conexiones en común",
-    "friendsHere_one": "{{count}} de tus conexiones juega acá",
-    "friendsHere_other": "{{count}} de tus conexiones juegan acá",
-    "friendsHere_many": "{{count}} de tus conexiones juegan acá"
+    "friendsHere_one": "{{count}} de tus conexiones juega aquí",
+    "friendsHere_other": "{{count}} de tus conexiones juegan aquí",
+    "friendsHere_many": "{{count}} de tus conexiones juegan aquí"
   },
   "photoCard": {
     "fallbackName": "Integrante de Hockia",
@@ -385,7 +385,7 @@
       "basedIn": "Ubicación",
       "league": "Liga",
       "founded": "Fundación",
-      "friendsHere": "Conexiones acá",
+      "friendsHere": "Conexiones aquí",
       "category": "Categoría"
     },
     "inCommonShort": "{{count}} en común",
@@ -840,7 +840,7 @@
       "leftReference": "{{name}} te dejó una referencia",
       "receivedReference": "Recibiste una referencia",
       "emptyTitle": "Nada nuevo esta semana",
-      "emptyBody": "Acá aparecen oportunidades, visitas y referencias.",
+      "emptyBody": "Aquí aparecen oportunidades, visitas y referencias.",
       "showMore_one": "Ver {{count}} más",
       "showMore_other": "Ver {{count}} más",
       "showMore_many": "Ver {{count}} más"

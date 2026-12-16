@@ -718,7 +718,7 @@ export default function OpportunitiesPage() {
                   options={[
                     { value: 'roles', label: t('list.tabs.open'), shortLabel: t('list.tabs.openShort'), count: isLoading ? undefined : mobileList.length },
                     { value: 'applied', label: t('list.tabs.applied'), count: activeApplicationCount },
-                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), count: myOpenRoleCount }] : []),
+                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), spokenLabel: t('list.tabs.mineSpoken'), count: myOpenRoleCount }] : []),
                   ]}
                 />
               </div>
@@ -798,7 +798,7 @@ export default function OpportunitiesPage() {
                   options={[
                     { value: 'open', label: profile.role === 'coach' ? t('list.tabs.opportunities') : t('list.tabs.open'), shortLabel: profile.role === 'coach' ? undefined : t('list.tabs.openShort'), count: mobileList.length },
                     { value: 'applied', label: t('list.tabs.applied'), count: activeApplicationCount },
-                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), count: myOpenRoleCount }] : []),
+                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), spokenLabel: t('list.tabs.mineSpoken'), count: myOpenRoleCount }] : []),
                   ]}
                 />
               </div>

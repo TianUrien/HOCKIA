@@ -437,7 +437,7 @@
     "loadError": "No pude cargar tus chats.",
     "tryAgain": "Reintentar",
     "loading": "Cargando chats",
-    "empty": "Todavía no tienes chats. Lo que le preguntes a Hockia AI queda acá durante 90 días.",
+    "empty": "Todavía no tienes chats. Lo que le preguntes a Hockia AI queda aquí durante 90 días.",
     "noMatch": "Ningún chat coincide con “{{query}}”.",
     "groupToday": "Hoy",
     "groupWeek": "Esta semana",
@@ -671,9 +671,9 @@
     "leadPaused_one": "Ahora no hay nada publicado. Tienes {{count}} campaña pausada.",
     "leadPaused_other": "Ahora no hay nada publicado. Tienes {{count}} campañas pausadas.",
     "leadPaused_many": "Ahora no hay nada publicado. Tienes {{count}} campañas pausadas.",
-    "leadSome_one": "Acá va {{count}} de tus {{total}} campañas.",
-    "leadSome_other": "Acá van {{count}} de tus {{total}} campañas.",
-    "leadSome_many": "Acá van {{count}} de tus {{total}} campañas."
+    "leadSome_one": "Aquí va {{count}} de tus {{total}} campañas.",
+    "leadSome_other": "Aquí van {{count}} de tus {{total}} campañas.",
+    "leadSome_many": "Aquí van {{count}} de tus {{total}} campañas."
   },
   "composer": {
     "ask": "Dime en una frase qué quieres que haga la comunidad, y para quién.",
