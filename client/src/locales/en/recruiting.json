@@ -45,7 +45,7 @@
       "pending": "Nobody waiting. New applicants show up here.",
       "shortlisted": "No one shortlisted yet.",
       "maybe": "No one on maybe.",
-      "rejected": "No one declined.",
+      "rejected": "No one marked not a fit.",
       "closed": "None closed yet."
     },
     "cancel": "Cancel",
@@ -82,7 +82,7 @@
       "pending": "Nobody waiting. New applicants show up here.",
       "shortlisted": "No one shortlisted yet.",
       "maybe": "No one on maybe.",
-      "rejected": "No one declined.",
+      "rejected": "No one marked not a fit.",
       "closed": "None closed yet."
     },
     "cancel": "Cancel",
@@ -209,8 +209,8 @@
     "namesMore": "{{names}} and {{count}} more",
     "bulkMaybe_one": "{{count}} applicant marked maybe",
     "bulkMaybe_other": "{{count}} applicants marked maybe",
-    "bulkDeclined_one": "{{count}} applicant declined",
-    "bulkDeclined_other": "{{count}} applicants declined",
+    "bulkDeclined_one": "{{count}} applicant marked not a fit",
+    "bulkDeclined_other": "{{count}} applicants marked not a fit",
     "bulkChanged_one": "1 application changed before your decision was saved, so it was left as it is.",
     "bulkChanged_other": "{{count}} applications changed before your decision was saved, so they were left as they are.",
     "bulkFailed_one": "Couldn’t save 1 decision. Please try again.",

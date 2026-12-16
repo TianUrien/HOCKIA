@@ -125,6 +125,7 @@ describe('phone draft on its owner\'s page', () => {
     expect(screen.getByTestId('role-posted')).toHaveTextContent('Only you can see this')
     expect(screen.getByTestId('role-owner-edit')).toHaveTextContent('Continue editing')
     expect(screen.queryByTestId('role-owner-applicants')).toBeNull()
+    expect(screen.queryByRole('button', { name: /share/i })).toBeNull()
   })
 })
 

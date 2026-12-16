@@ -756,7 +756,7 @@
     "toast": {
       "shortlisted": "{{name}} shortlisted",
       "maybe": "{{name}} marked maybe",
-      "declined": "{{name}} declined"
+      "declined": "{{name}} marked not a fit"
     }
   },
   "inviteLanding": {

@@ -152,9 +152,12 @@ export function OpportunityDetailDesktop({
         <aside className="sticky top-[88px] self-start" data-testid="role-detail-aside">
           <RoleCover coverUrl={vacancy.cover_url} crestUrl={identity.displayLogo} palette={palette} scrim="hero" className="rounded-[28px] shadow-[0_12px_30px_rgba(0,0,0,0.12)]" style={{ height: wide ? 520 : 460 }}>
             <div className="absolute right-4 top-4 flex items-center gap-2.5">
+              {/* Only the owner can open a draft: nothing to share yet. */}
+              {!draft && (
               <button type="button" onClick={() => void shareRole(vacancy, `${headline.title}, ${clubName}`, addToast)} aria-label={t('detail.share')} className={GLASS_BUTTON} style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
                 <Share className="h-[18px] w-[18px]" strokeWidth={1.8} />
               </button>
+              )}
               {showMore && (
                 <span className={GLASS_BUTTON} style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
                   <MoreMenu items={[report.item]} label={t('detail.moreOptions')} title={vacancy.title ?? undefined} triggerClassName="flex h-9 w-9 items-center justify-center rounded-full text-white" iconClassName="h-[18px] w-[18px]" testId="role-more-menu" />

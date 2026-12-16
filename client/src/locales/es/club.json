@@ -776,7 +776,7 @@
     "toast": {
       "shortlisted": "{{name}} quedó en preselección",
       "maybe": "{{name}} quedó en Tal vez",
-      "declined": "Postulación de {{name}} descartada"
+      "declined": "{{name}} quedó en No encaja"
     }
   },
   "inviteLanding": {
