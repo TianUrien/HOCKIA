@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { backOverlayCount, handleNativeBack, registerBackOverlay, type BackDeps } from '@/lib/nativeBack'
+import { backOverlayCount, handleNativeBack, registerBackGuard, registerBackOverlay, runBackGuard, type BackDeps } from '@/lib/nativeBack'
 import { activeFocusTrapCount } from '@/hooks/useFocusTrap'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 
@@ -51,6 +51,24 @@ describe('one Back press', () => {
     expect(await handleNativeBack(false, d)).toBe('left-app')
     expect(d.leaveApp).toHaveBeenCalledTimes(1)
     expect(d.goBack).not.toHaveBeenCalled()
+  })
+
+  it('a screen that asks before losing changes answers Back itself', async () => {
+    const d = deps({ counts: [0], guard: () => true })
+    expect(await handleNativeBack(true, d)).toBe('answered')
+    expect(d.goBack).not.toHaveBeenCalled()
+  })
+
+  it('the question it opened closes first, and the guard goes with its screen', () => {
+    const back = vi.fn()
+    const off = registerBackGuard({ back, holdsSwipe: () => true })
+    const closeOverlay = registerBackOverlay()
+    expect(runBackGuard()).toBe(false)
+    closeOverlay()
+    expect(runBackGuard()).toBe(true)
+    expect(back).toHaveBeenCalledTimes(1)
+    off()
+    expect(runBackGuard()).toBe(false)
   })
 
   it('an overlay that ignores Escape never traps the member: Back falls through to navigation', async () => {

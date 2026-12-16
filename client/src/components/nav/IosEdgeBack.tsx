@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
 import { EDGE_ZONE, currentDetailBack, currentEdgeDrag, edgeBackAllowed, edgeBackCommits, type EdgeDrag } from '@/lib/edgeBack'
-import { backOverlayCount, pressEscape } from '@/lib/nativeBack'
+import { backGuardHoldsSwipe, backOverlayCount, pressEscape, runBackGuard } from '@/lib/nativeBack'
 import { SHEET_VELOCITY_WINDOW_MS, sheetDragVelocity } from '@/lib/sheetDrag'
 import { SPRING, animateSpring, prefersReducedMotion, springValue } from '@/lib/spring'
 
@@ -13,7 +13,8 @@ import { SPRING, animateSpring, prefersReducedMotion, springValue } from '@/lib/
  * from 30 % on the left under a light dim that lifts as the drag goes on (the
  * web view has no picture of the previous screen to show). Past 35 % of the
  * width or on a flick it commits and goes back; otherwise it springs back.
- * With an overlay open the swipe closes the overlay instead and nothing moves.
+ * With an overlay open the swipe closes the overlay instead and nothing moves;
+ * a screen with unsaved changes stays put too and asks.
  * Reduce Motion: nothing follows the finger; a commit fades the screen.
  */
 export default function IosEdgeBack({ force = false }: { force?: boolean }) {
@@ -91,7 +92,7 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       if (e.target instanceof Element && e.target.closest('[data-no-edge-back]')) { start = null; return }
       const stack = currentEdgeDrag()
       if (!stack && !edgeBackAllowed(pathRef.current)) { start = null; return }
-      start = { x: t.clientX, y: t.clientY, t: performance.now(), overlay: backOverlayCount() > 0, stack }
+      start = { x: t.clientX, y: t.clientY, t: performance.now(), overlay: backOverlayCount() > 0 || backGuardHoldsSwipe(), stack }
       horizontal = null
       dx = 0
       moved = false
@@ -131,7 +132,7 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       if (!horizontal) { s.stack?.release(); return }
       const w = window.innerWidth
       const commit = edgeBackCommits(dx, performance.now() - s.t, w)
-      if (s.overlay) { if (commit) pressEscape(); return }
+      if (s.overlay) { if (commit && !runBackGuard()) pressEscape(); return }
       if (s.stack) {
         const began = moved
         moved = false

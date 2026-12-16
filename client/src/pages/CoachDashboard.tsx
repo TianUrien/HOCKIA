@@ -42,6 +42,7 @@ import { useClubViewOfPlayer } from '@/hooks/useClubViewOfPlayer'
 import { KeyFactsGrid } from '@/components/profile/KeyFactsGrid'
 import { ShortlistRoleSheet } from '@/components/profile/ClubViewCards'
 import PlayerProfileV2 from '@/components/profile/v2/PlayerProfileV2'
+import { useEditProfileScreen } from '@/components/profile/mobile/useEditProfileScreen'
 import PushStack, { type StackScreen } from '@/components/nav/PushStack'
 import { memberLeaf, type MemberLeafId } from '@/components/profile/mobile/memberLeaf'
 import { LEAF_FROM_PROFILE, useLeafNavigation } from '@/hooks/useLeafNavigation'
@@ -479,6 +480,11 @@ export default function CoachDashboard({
   const clubView = useClubViewOfPlayer(readOnly && !isOwnProfile && profile ? profile : null)
   const [rolePicker, setRolePicker] = useState(false)
 
+  // Edit profile: a pushed screen on the phone, the dialog on desktop.
+  const closeEdit = () => { setShowEditModal(false); setEditField(null) }
+  const editOnPhone = isPhone && !readOnly && profile?.role === 'coach'
+  const editScreen = useEditProfileScreen({ open: showEditModal && editOnPhone, role: 'coach', field: editField, onClose: closeEdit })
+
   if (!profile) return null
 
   const handleSendMessage = async () => {
@@ -601,7 +607,7 @@ export default function CoachDashboard({
     if (activeTab === 'friends' && sectionParam === 'incoming') return <Navigate to="/inbox/requests" replace />
   }
 
-  const stackTop: StackScreen | null = phoneLeaf
+  const stackTop: StackScreen | null = editScreen ?? (phoneLeaf
     ? memberLeaf(phoneLeaf, {
         profile: profile as Profile,
         mode: readOnly ? 'public' : 'own',
@@ -610,7 +616,7 @@ export default function CoachDashboard({
         openReferenceId,
         highlightedCommentIds: highlightedComments,
       })
-    : null
+    : null)
 
   return (
     <div className={`min-h-screen ${isLanding ? 'bg-white' : 'bg-gray-50'}`}>
@@ -1046,8 +1052,8 @@ export default function CoachDashboard({
       />
 
       <EditProfileModal
-        isOpen={showEditModal}
-        onClose={() => { setShowEditModal(false); setEditField(null) }}
+        isOpen={showEditModal && !editOnPhone}
+        onClose={closeEdit}
         role={profile.role as 'player' | 'coach'}
         initialField={editField}
       />

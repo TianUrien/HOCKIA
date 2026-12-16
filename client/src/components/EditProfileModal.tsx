@@ -27,24 +27,32 @@ import { clearProfileDraft, loadProfileDraft, saveProfileDraft } from '@/lib/pro
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import SocialLinksInput from './SocialLinksInput'
 import WorldClubSearch from './WorldClubSearch'
-import { type SocialLinks, cleanSocialLinks, validateSocialLinks } from '@/lib/socialLinks'
+import { cleanSocialLinks } from '@/lib/socialLinks'
 import { COACH_SPECIALIZATIONS, type CoachSpecialization } from '@/lib/coachSpecializations'
 import { UMPIRE_LEVEL_SUGGESTIONS } from '@/lib/umpireLevels'
-import {
-  type PlayingCategory,
-  type CoachUmpireCategory,
-  playingCategoryToLegacyGender,
-  isValidPlayingCategory,
-  isValidCategoryArray,
-} from '@/lib/hockeyCategories'
+import { playingCategoryToLegacyGender } from '@/lib/hockeyCategories'
 import { FEDERATION_SUGGESTIONS } from '@/lib/umpireFederations'
 import { LANGUAGE_SUGGESTIONS } from '@/lib/languages'
 import { X as XIcon } from 'lucide-react'
-import { tProfileEdit, useProfileEditT } from '@/i18n/ns/profileEdit'
+import { useProfileEditT } from '@/i18n/ns/profileEdit'
+import {
+  AVAILABILITY_DURATION_OPTIONS,
+  BIO_MAX_LENGTH,
+  CLUB_YEAR_MIN,
+  COACH_CURRENT_ROLE_MAX,
+  FULL_NAME_MAX_LENGTH,
+  LEVEL_TARGET_OPTIONS,
+  OPPORTUNITY_PREF_OPTIONS,
+  RELOCATION_OPTIONS,
+  buildInitialFormData,
+  validateFormData,
+  type FormError,
+  type ProfileFormData,
+} from '@/lib/profileEditForm'
+import RoleProfileForm from '@/components/profile/mobile/RoleProfileForm'
+import { registerBackGuard } from '@/lib/nativeBack'
 import { useEnumsT } from '@/i18n/ns/enums'
 import { intlLocale, isEnglish } from '@/i18n/format'
-
-type UmpireSpec = 'outdoor' | 'indoor' | 'both' | ''
 
 interface EditProfileModalProps {
   isOpen: boolean
@@ -52,72 +60,9 @@ interface EditProfileModalProps {
   role: 'player' | 'coach' | 'club' | 'umpire'
   /** Umpires: open the form scrolled to this field. */
   initialField?: 'level' | 'federation' | 'category' | null
-}
-
-type ProfileFormData = {
-  full_name: string
-  base_location: string
-  base_city: string
-  base_country_id: number | null
-  location_selected: boolean
-  nationality: string
-  nationality_country_id: number | null
-  nationality2_country_id: number | null
-  date_of_birth: string
-  position: string
-  secondary_position: string
-  // Phase 3 hockey categories. Player single-select; coach + umpire multi.
-  playing_category: PlayingCategory | ''
-  coaching_categories: CoachUmpireCategory[]
-  umpiring_categories: CoachUmpireCategory[]
-  current_club: string
-  current_world_club_id: string | null
-  year_founded: string
-  womens_league_division: string
-  mens_league_division: string
-  womens_league_id: number | null
-  mens_league_id: number | null
-  world_region_id: number | null
-  website: string
-  contact_email: string
-  contact_email_public: boolean
-  club_bio: string
-  club_history: string
-  bio: string
-  avatar_url: string
-  avatar_full_url: string | null
-  social_links: SocialLinks
-  open_to_play: boolean
-  open_to_coach: boolean
-  open_to_opportunities: boolean
-  // Matching Increment #3 — player specialist skill tags.
-  specialist_skills: string[]
-  // Matching Increment #2 — candidate intent ("Interested" lens). Stored
-  // as '' when unset (mapped to null on save); arrays of countries.id.
-  relocation_willingness: string
-  relocation_countries_open: number[]
-  relocation_countries_excluded: number[]
-  level_target: string
-  opportunity_preference: string
-  available_from: string
-  availability_duration: string
-  brand_representation: string
-  coach_specialization: CoachSpecialization | ''
-  coach_specialization_custom: string
-  /** D2 key fact "Current role" ("Head coach, U21 women"), max 60. */
-  coach_current_role: string
-  // Phase 1A.4 (v5 plan): coach dual-mode flag. Toggled here for existing
-  // coaches; new coaches set it on onboarding step 3.
-  coach_recruits_for_team: boolean
-  // Umpire-specific (only surfaced when role='umpire')
-  umpire_level: string
-  federation: string
-  umpire_since: string
-  officiating_specialization: UmpireSpec
-  languages: string[]
-  // Controlled value for the language chip input — see handleSubmit flush
-  // in CompleteProfile.tsx for the blur-vs-submit race this avoids.
-  pending_language: string
+  /** Coach and umpire on the phone: a full screen on the profile's PushStack
+   *  instead of the dialog. Same fields, rules and save. */
+  presentation?: 'dialog' | 'screen'
 }
 
 interface WorldRegion {
@@ -138,196 +83,6 @@ interface WorldClubClaim {
   province_id: number | null
   country_id: number
 }
-
-const getInitialContactEmail = (profile?: Profile | null): string => profile?.contact_email || ''
-
-/**
- * Validates form data before submission.
- * Returns an error message string if invalid, or null if valid.
- */
-// Length limits — chosen to keep hero/header layouts from breaking and
-// to discourage a Bio that's so long it overwhelms profile completeness
-// signals. QA found a 526-char Full Name overflowed the hero card and a
-// 10,000-char Bio still counted toward profile completeness without any
-// warning.
-const FULL_NAME_MAX_LENGTH = 80
-/** profiles_coach_current_role_length CHECK (20260928250000). */
-const COACH_CURRENT_ROLE_MAX = 60
-const BIO_MAX_LENGTH = 1500
-// Year-founded bounds for clubs. 1850 predates organised field hockey
-// clubs comfortably; the upper bound is the current year (no future
-// founding dates). QA found "99999" saved + rendered as "Founded 99999".
-const CLUB_YEAR_MIN = 1850
-
-/**
- * Lenient website validator. Users routinely omit the scheme
- * ("example.com"), so we prepend https:// before parsing. `new URL`
- * alone is too permissive — "https://not-a-url" parses fine with host
- * "not-a-url" — so we additionally require a dotted hostname (a TLD).
- */
-function isValidWebsite(value: string): boolean {
-  const trimmed = value.trim()
-  if (!trimmed) return true // empty is allowed — the field is optional
-  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
-  try {
-    const url = new URL(candidate)
-    return url.hostname.includes('.') && !url.hostname.startsWith('.') && !url.hostname.endsWith('.')
-  } catch {
-    return false
-  }
-}
-
-function validateFormData(formData: ProfileFormData, role: string): string | null {
-  // Universal required field. The name input is labelled "Club Name"
-  // for clubs, so the error wording follows the role.
-  if (!formData.full_name.trim()) {
-    return role === 'club' ? tProfileEdit('modalValidation.clubNameRequired') : tProfileEdit('modalValidation.fullNameRequired')
-  }
-  if (formData.full_name.length > FULL_NAME_MAX_LENGTH) {
-    return role === 'club'
-      ? tProfileEdit('modalValidation.clubNameTooLong', { max: FULL_NAME_MAX_LENGTH })
-      : tProfileEdit('modalValidation.fullNameTooLong', { max: FULL_NAME_MAX_LENGTH })
-  }
-  if (formData.bio && formData.bio.length > BIO_MAX_LENGTH) {
-    return tProfileEdit('modalValidation.bioTooLong', { max: BIO_MAX_LENGTH })
-  }
-
-  // Role-specific validation
-  if (role === 'player' && formData.secondary_position && formData.secondary_position === formData.position) {
-    return tProfileEdit('modalValidation.samePositions')
-  }
-
-  if ((role === 'player' || role === 'coach' || role === 'umpire') && !formData.base_location.trim()) {
-    return tProfileEdit('modalValidation.locationRequired')
-  }
-
-  if (role === 'club' && !formData.base_location.trim()) {
-    return tProfileEdit('modalValidation.clubLocationRequired')
-  }
-
-  if (role === 'club') {
-    // Year founded — optional, but if present must be a plausible year.
-    const yearText = formData.year_founded.trim()
-    if (yearText) {
-      const currentYear = new Date().getFullYear()
-      const year = Number(yearText)
-      if (!Number.isInteger(year) || year < CLUB_YEAR_MIN || year > currentYear) {
-        return tProfileEdit('modalValidation.yearFounded', { min: CLUB_YEAR_MIN, max: currentYear })
-      }
-    }
-    if (!isValidWebsite(formData.website)) {
-      return tProfileEdit('modalValidation.website')
-    }
-    if (formData.club_bio && formData.club_bio.length > BIO_MAX_LENGTH) {
-      return tProfileEdit('modalValidation.clubBioTooLong', { max: BIO_MAX_LENGTH })
-    }
-    if (formData.club_history && formData.club_history.length > BIO_MAX_LENGTH) {
-      return tProfileEdit('modalValidation.clubHistoryTooLong', { max: BIO_MAX_LENGTH })
-    }
-  }
-
-  if (role === 'umpire') {
-    if (!formData.umpire_level.trim()) return tProfileEdit('modalValidation.umpireLevelRequired')
-    if (!formData.federation.trim()) return tProfileEdit('modalValidation.federationRequired')
-    if (!formData.officiating_specialization) return tProfileEdit('modalValidation.specializationRequired')
-    if (!formData.languages || formData.languages.length === 0) {
-      return tProfileEdit('modalValidation.languageRequired')
-    }
-  }
-
-  const cleanedSocialLinks = cleanSocialLinks(formData.social_links)
-  const socialLinksValidation = validateSocialLinks(cleanedSocialLinks)
-  if (!socialLinksValidation.valid) {
-    return socialLinksValidation.error || tProfileEdit('modalValidation.socialInvalid')
-  }
-
-  return null
-}
-
-const buildInitialFormData = (profile?: Profile | null): ProfileFormData => ({
-  full_name: profile?.full_name || '',
-  base_location: profile?.base_location || '',
-  base_city: profile?.base_city || '',
-  base_country_id: profile?.base_country_id ?? null,
-  location_selected: !!(profile?.base_city && profile?.base_country_id),
-  nationality: profile?.nationality || '',
-  nationality_country_id: profile?.nationality_country_id ?? null,
-  nationality2_country_id: profile?.nationality2_country_id ?? null,
-  date_of_birth: profile?.date_of_birth || '',
-  position: profile?.position || '',
-  secondary_position: profile?.secondary_position || '',
-  playing_category: isValidPlayingCategory(profile?.playing_category) ? profile.playing_category : '',
-  coaching_categories: isValidCategoryArray(profile?.coaching_categories)
-    ? ((profile?.coaching_categories ?? []) as CoachUmpireCategory[])
-    : [],
-  umpiring_categories: isValidCategoryArray(profile?.umpiring_categories)
-    ? ((profile?.umpiring_categories ?? []) as CoachUmpireCategory[])
-    : [],
-  current_club: profile?.current_club || '',
-  current_world_club_id: profile?.current_world_club_id ?? null,
-  year_founded: profile?.year_founded?.toString() || '',
-  womens_league_division: profile?.womens_league_division || '',
-  mens_league_division: profile?.mens_league_division || '',
-  womens_league_id: profile?.womens_league_id ?? null,
-  mens_league_id: profile?.mens_league_id ?? null,
-  world_region_id: profile?.world_region_id ?? null,
-  website: profile?.website || '',
-  contact_email: getInitialContactEmail(profile),
-  contact_email_public: Boolean(profile?.contact_email_public),
-  club_bio: profile?.club_bio || '',
-  club_history: profile?.club_history || '',
-  bio: profile?.bio || '',
-  avatar_url: profile?.avatar_url || '',
-  avatar_full_url: profile?.avatar_full_url ?? null,
-  social_links: (profile?.social_links as SocialLinks) || {},
-  open_to_play: Boolean(profile?.open_to_play),
-  open_to_coach: Boolean(profile?.open_to_coach),
-  open_to_opportunities: Boolean(profile?.open_to_opportunities),
-  specialist_skills: profile?.specialist_skills ?? [],
-  relocation_willingness: profile?.relocation_willingness ?? '',
-  relocation_countries_open: profile?.relocation_countries_open ?? [],
-  relocation_countries_excluded: profile?.relocation_countries_excluded ?? [],
-  level_target: profile?.level_target ?? '',
-  opportunity_preference: profile?.opportunity_preference ?? '',
-  available_from: profile?.available_from ?? '',
-  availability_duration: profile?.availability_duration ?? '',
-  brand_representation: profile?.brand_representation || '',
-  coach_specialization: (profile?.coach_specialization as CoachSpecialization) || '',
-  coach_specialization_custom: profile?.coach_specialization_custom || '',
-  coach_current_role: profile?.coach_current_role ?? '',
-  coach_recruits_for_team: Boolean(profile?.coach_recruits_for_team),
-  umpire_level: profile?.umpire_level ?? '',
-  federation: profile?.federation ?? '',
-  umpire_since: profile?.umpire_since?.toString() ?? '',
-  officiating_specialization: (profile?.officiating_specialization as UmpireSpec) ?? '',
-  languages: profile?.languages ?? [],
-  pending_language: '',
-})
-
-// Candidate-intent option sets (Matching Increment #2 — Interested lens).
-// Labels live in the profileEdit catalog (modalIntent.*), read at render.
-const RELOCATION_OPTIONS = [
-  { value: 'relocate' },
-  { value: 'home_only' },
-  { value: 'open_to_discuss' },
-] as const
-const LEVEL_TARGET_OPTIONS = [
-  { value: 'top' },
-  { value: 'competitive' },
-  { value: 'development' },
-  { value: 'any' },
-] as const
-const OPPORTUNITY_PREF_OPTIONS = [
-  { value: 'paid' },
-  { value: 'development' },
-  { value: 'either' },
-] as const
-const AVAILABILITY_DURATION_OPTIONS = [
-  { value: 'full_season' },
-  { value: 'half_season' },
-  { value: 'short_term' },
-  { value: 'flexible' },
-] as const
 
 /** Pill-button styling for the single-choice candidate-intent rows. */
 /** DOB is IMMUTABLE once declared (age-gate decision, 2026-07-11): the server
@@ -371,7 +126,8 @@ function candidateIntentUpdate(formData: ProfileFormData): TablesUpdate<'profile
   }
 }
 
-export default function EditProfileModal({ isOpen, onClose, role, initialField = null }: EditProfileModalProps) {
+export default function EditProfileModal({ isOpen, onClose, role, initialField = null, presentation = 'dialog' }: EditProfileModalProps) {
+  const asScreen = presentation === 'screen'
   const { profile, setProfile } = useAuthStore()
   const t = useProfileEditT()
   const tEnums = useEnumsT()
@@ -386,6 +142,13 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
   const modalOpenRef = useRef(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // The screen shows what stops a save beside its field.
+  const [fieldError, setFieldError] = useState<FormError | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [askDiscard, setAskDiscard] = useState(false)
+  // Saved or discarded: the screen stays on view while it slides out, and must
+  // not write its draft again or answer a second tap.
+  const [closing, setClosing] = useState(false)
   // Replaced avatar objects are deleted only after the DB write lands — see
   // the hook's header for the prod incident this prevents.
   const pendingCleanup = usePendingStorageCleanup()
@@ -533,7 +296,7 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
   // Scrolled, not focused: a keyboard over the form would hide what it opened at.
   const hasProfile = Boolean(profile)
   useEffect(() => {
-    if (!isOpen || !hasProfile || !initialField) return
+    if (asScreen || !isOpen || !hasProfile || !initialField) return
     const id = window.setTimeout(() => {
       const label = document.querySelector({
         level: 'label[for="edit-umpire-level"]',
@@ -543,7 +306,7 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
       label?.scrollIntoView({ block: 'start' })
     }, 50)
     return () => window.clearTimeout(id)
-  }, [isOpen, hasProfile, initialField])
+  }, [asScreen, isOpen, hasProfile, initialField])
 
   const handleDismiss = useCallback(() => {
     if (loading) {
@@ -555,10 +318,29 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
     onClose()
   }, [loading, onClose, isDirty, t])
 
-  useFocusTrap({ containerRef: dialogRef, isActive: isOpen && Boolean(profile), initialFocusRef: closeButtonRef })
+  /** The screen's Back, edge swipe and Android Back: leave, or ask first. */
+  const handleBack = useCallback(() => {
+    if (closing) return
+    if (isDirty()) { setAskDiscard(true); return }
+    setClosing(true)
+    onClose()
+  }, [closing, isDirty, onClose])
+  const backRef = useRef({ back: handleBack, dirty: isDirty })
+  backRef.current = { back: handleBack, dirty: () => !closing && isDirty() }
+  useEffect(() => {
+    if (!asScreen) return
+    return registerBackGuard({ back: () => backRef.current.back(), holdsSwipe: () => backRef.current.dirty() })
+  }, [asScreen])
+
+  // The message goes once its field is right.
+  useEffect(() => {
+    setFieldError((prev) => (prev && validateFormData(formData, role)?.field !== prev.field ? null : prev))
+  }, [formData, role])
+
+  useFocusTrap({ containerRef: dialogRef, isActive: !asScreen && isOpen && Boolean(profile), initialFocusRef: closeButtonRef })
 
   useEffect(() => {
-    if (!isOpen || !profile) {
+    if (asScreen || !isOpen || !profile) {
       return
     }
 
@@ -573,7 +355,7 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [handleDismiss, isOpen, profile])
+  }, [asScreen, handleDismiss, isOpen, profile])
 
   useEffect(() => {
     if (!profile) return
@@ -608,24 +390,15 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
   }, [isOpen, profile, role])
 
   useEffect(() => {
-    if (!isOpen || !activeProfileId) return
-
-    const timeoutId = typeof window === 'undefined'
-      ? null
-      : window.setTimeout(() => {
-          saveProfileDraft(activeProfileId, role, formData)
-        }, 400)
-
-    if (timeoutId === null && typeof window === 'undefined') {
-      saveProfileDraft(activeProfileId, role, formData)
-    }
-
-    return () => {
-      if (timeoutId !== null) {
-        window.clearTimeout(timeoutId)
-      }
-    }
-  }, [activeProfileId, formData, isOpen, role])
+    if (!isOpen || !activeProfileId || closing) return
+    const timeoutId = window.setTimeout(() => {
+      // An untouched form leaves no draft: it would bring old values back over
+      // newer ones, and read as unsaved changes the next time it opens.
+      if (isDirty()) saveProfileDraft(activeProfileId, role, formData)
+      else clearProfileDraft(activeProfileId, role)
+    }, 400)
+    return () => window.clearTimeout(timeoutId)
+  }, [activeProfileId, closing, formData, isDirty, isOpen, role])
 
   if (!isOpen || !profile) return null
   // A crest or logo previews as the organisation rounded square, a photo as a circle.
@@ -634,6 +407,7 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
   /** Upload a File to Supabase avatars bucket and update form state. */
   const uploadAvatarFile = async (file: File) => {
     if (!profile) return
+    setError('')
 
     try {
       const validation = validateImage(file, { maxFileSizeMB: 5 })
@@ -647,6 +421,7 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
       if (!square) return
 
       let urls
+      setUploading(true)
       try {
         urls = await uploadIdentityImage(profile.id, kind, file, square)
       } catch (uploadError) {
@@ -655,6 +430,8 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
           fileSizeBytes: file.size,
         }, 'EditProfileModal.handleAvatarUpload.upload')
         throw uploadError
+      } finally {
+        setUploading(false)
       }
       const publicUrl = urls.avatarUrl
 
@@ -709,7 +486,9 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (closing) return
     setError('')
+    setFieldError(null)
 
     // Flush any uncommitted language chip text before validating. Matches the
     // pattern in CompleteProfile.handleSubmit — avoids a race where a user
@@ -726,7 +505,8 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
 
     const validationError = validateFormData(formSnapshot, role)
     if (validationError) {
-      setError(validationError)
+      if (asScreen) setFieldError(validationError)
+      else setError(validationError.message)
       return
     }
 
@@ -850,6 +630,10 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
       setProfile(optimisticProfile)
     }
 
+    // A save that fails reopens from this draft: keep the last thing typed too.
+    saveProfileDraft(profileId, role, formSnapshot)
+    setClosing(asScreen)
+
     // Optimistically close modal so updated values are visible on dashboard right away
     onClose()
     
@@ -936,6 +720,36 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
     } finally {
       setLoading(false)
     }
+  }
+
+  if (asScreen && (role === 'coach' || role === 'umpire')) {
+    return (
+      <RoleProfileForm
+        role={role}
+        profile={profile}
+        form={formData}
+        setForm={setFormData}
+        hasCurrentRole={hasCoachCurrentRole}
+        error={fieldError}
+        photoError={error}
+        uploading={uploading}
+        saving={closing}
+        onPickPhoto={() => void handleImageClick()}
+        fileInput={<input ref={fileInputRef} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={handleAvatarUpload} className="hidden" aria-label={t('modal.uploadInputLabel')} />}
+        location={{ onChange: handleLocationChange, onSelect: handleLocationSelect, onClear: handleLocationClear }}
+        onNationality={handleNationalityChange}
+        onSave={(e) => void handleSubmit(e)}
+        onBack={handleBack}
+        askDiscard={askDiscard}
+        onKeepEditing={() => setAskDiscard(false)}
+        onDiscard={() => {
+          setClosing(true)
+          pendingCleanup.discard()
+          clearProfileDraft(profile.id, role)
+          onClose()
+        }}
+      />
+    )
   }
 
   return (
