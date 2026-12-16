@@ -30,7 +30,7 @@ export function CoverStatusBar({ cover }: { cover: RefObject<HTMLElement | null>
     <div
       ref={strip}
       aria-hidden="true"
-      className={`pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-white/95 backdrop-blur-[12px] lg:hidden ${past ? '' : 'invisible'}`}
+      className={`pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-white lg:hidden ${past ? '' : 'invisible'}`}
       data-testid="cover-status-strip"
       data-past={past}
     />
