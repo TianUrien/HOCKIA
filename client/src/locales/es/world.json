@@ -107,6 +107,7 @@
       "requestedShort": "Enviada",
       "accept": "Aceptar",
       "addFriend": "Agregar conexión",
+      "addFriendNamed": "Conectar con {{name}}",
       "addFriendShort": "Conectar",
       "opening": "Abriendo…",
       "message": "Mensaje",

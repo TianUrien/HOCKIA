@@ -834,6 +834,7 @@
       "requestedShort": "Enviada",
       "accept": "Aceptar",
       "addFriend": "Agregar conexión",
+      "addFriendNamed": "Conectar con {{name}}",
       "addFriendShort": "Conectar",
       "opening": "Abriendo…",
       "message": "Mensaje"
@@ -930,10 +931,12 @@
       "requestedShort": "Enviada",
       "accept": "Aceptar",
       "addFriend": "Agregar conexión",
+      "addFriendNamed": "Conectar con {{name}}",
       "addFriendShort": "Conectar",
       "opening": "Abriendo…",
       "message": "Mensaje",
       "shortlisted": "En preselección",
+      "shortlistedNamed": "En la lista de preselección",
       "shortlistedShort": "En la lista",
       "shortlist": "Preseleccionar"
     },

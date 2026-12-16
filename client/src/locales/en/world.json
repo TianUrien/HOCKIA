@@ -107,6 +107,7 @@
       "requestedShort": "Requested",
       "accept": "Accept",
       "addFriend": "Add friend",
+      "addFriendNamed": "Add friend: {{name}}",
       "addFriendShort": "Add friend",
       "opening": "Opening…",
       "message": "Message",

@@ -518,7 +518,7 @@
     "sent": "Ambassador invite sent.",
     "label": "Invite as ambassador",
     "labelShort": "Invite",
-    "labelSentShort": "Invited",
+    "labelSentShort": "Invite sent",
     "labelSent": "Invite sent"
   },
   "editLib": {

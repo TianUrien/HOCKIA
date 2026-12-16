@@ -815,6 +815,7 @@
       "requestedShort": "Requested",
       "accept": "Accept",
       "addFriend": "Add friend",
+      "addFriendNamed": "Add friend: {{name}}",
       "addFriendShort": "Add friend",
       "opening": "Opening…",
       "message": "Message"
@@ -906,10 +907,12 @@
       "requestedShort": "Requested",
       "accept": "Accept",
       "addFriend": "Add friend",
+      "addFriendNamed": "Add friend: {{name}}",
       "addFriendShort": "Add friend",
       "opening": "Opening…",
       "message": "Message",
       "shortlisted": "Shortlisted",
+      "shortlistedNamed": "Shortlisted",
       "shortlistedShort": "Shortlisted",
       "shortlist": "Shortlist"
     },

@@ -5,8 +5,10 @@ import { cn } from '@/lib/utils'
 export interface ActionBarButton {
   key: string
   label: string
-  /** Shown in the phone bar when the label is too long for half of it; the label stays the accessible name. */
+  /** Shown in the phone bar when the label is too long for half of it. The label stays the accessible name, so it must contain these words. */
   shortLabel?: string
+  /** Accessible name when the label doesn't contain the short one: voice control finds a button by the words people see. */
+  accessibleName?: string
   icon?: ReactNode
   onClick?: () => void
   disabled?: boolean
@@ -40,7 +42,7 @@ export function ProfileActionBar({ buttons }: { buttons: ActionBarButton[] }) {
             onClick={b.onClick}
             disabled={b.disabled}
             data-testid={b.testId}
-            aria-label={b.shortLabel && b.shortLabel !== b.label ? b.label : undefined}
+            aria-label={b.accessibleName ?? (b.shortLabel && b.shortLabel !== b.label ? b.label : undefined)}
             className={cn(
               'flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-2 text-[16px] font-semibold leading-[18px] transition-transform duration-300 ease-[cubic-bezier(.34,1.36,.64,1)] active:scale-[0.97] disabled:opacity-70 max-[359px]:gap-1.5 max-[359px]:text-[14px]',
               b.tone === 'primary' && 'bg-hockia-primary text-white',
