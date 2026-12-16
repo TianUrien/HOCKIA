@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useId } from 'react'
 import { ChevronDown, Search, X, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { fieldInputBase, fieldLabel } from '@/components/ui/fieldClasses'
 import { useCountries } from '@/hooks/useCountries'
 import { searchCountries } from '@/lib/countrySearch'
 import Flag from '@/components/Flag'
@@ -18,6 +19,8 @@ interface CountryMultiSelectProps {
   excludeIds?: number[]
   disabled?: boolean
   className?: string
+  /** 'field' = the phone forms' field look. Behaviour is identical. */
+  appearance?: 'default' | 'field'
 }
 
 /**
@@ -35,8 +38,10 @@ export default function CountryMultiSelect({
   excludeIds = [],
   disabled = false,
   className,
+  appearance = 'default',
 }: CountryMultiSelectProps) {
   const t = useProfileEditT()
+  const isField = appearance === 'field'
   const { countries, getCountryById } = useCountries()
   const [isOpen, setIsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -69,7 +74,7 @@ export default function CountryMultiSelect({
   return (
     <div className={cn('w-full', className)} ref={containerRef}>
       {label && (
-        <span id={labelId} className="block text-sm font-medium text-gray-700 mb-1.5">
+        <span id={labelId} className={isField ? fieldLabel : 'block text-sm font-medium text-gray-700 mb-1.5'}>
           {label}
         </span>
       )}
@@ -80,7 +85,9 @@ export default function CountryMultiSelect({
           {selected.map((c) => (
             <span
               key={c.id}
-              className="inline-flex items-center gap-1 rounded-full bg-hockia-primary/10 text-[#5b16b8] text-xs font-medium pl-1.5 pr-1 py-0.5"
+              className={isField
+                ? 'inline-flex h-11 items-center gap-1.5 rounded-full bg-brand-soft pl-3.5 text-[14px] font-medium text-brand-text'
+                : 'inline-flex items-center gap-1 rounded-full bg-hockia-primary/10 text-[#5b16b8] text-xs font-medium pl-1.5 pr-1 py-0.5'}
             >
               <Flag code={c.code} countryName={c.name} size="sm" />
               {countryLabel(c.name)}
@@ -89,9 +96,9 @@ export default function CountryMultiSelect({
                 onClick={() => remove(c.id)}
                 disabled={disabled}
                 aria-label={t('countryMulti.remove', { country: c.name })}
-                className="ml-0.5 rounded-full hover:bg-hockia-primary/20 p-0.5"
+                className={isField ? 'flex h-11 w-10 items-center justify-center' : 'ml-0.5 rounded-full hover:bg-hockia-primary/20 p-0.5'}
               >
-                <X className="w-3 h-3" />
+                <X className={isField ? 'h-4 w-4' : 'w-3 h-3'} />
               </button>
             </span>
           ))}
@@ -106,13 +113,14 @@ export default function CountryMultiSelect({
           disabled={disabled}
           aria-labelledby={label ? labelId : undefined}
           className={cn(
-            'flex w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-3 py-2 text-left text-sm',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40',
+            isField
+              ? `${fieldInputBase} flex items-center justify-between px-4 text-left`
+              : 'flex w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-3 py-2 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40',
             disabled && 'opacity-50 cursor-not-allowed',
           )}
         >
-          <span className="text-gray-500">{placeholder ?? t('countryMulti.placeholder')}</span>
-          <ChevronDown className={cn('w-4 h-4 text-gray-400 transition-transform', isOpen && 'rotate-180')} />
+          <span className={isField ? 'min-w-0 truncate text-ink-3' : 'text-gray-500'}>{placeholder ?? t('countryMulti.placeholder')}</span>
+          <ChevronDown className={cn('shrink-0 transition-transform', isField ? 'h-5 w-5 text-ink-4' : 'w-4 h-4 text-gray-400', isOpen && 'rotate-180')} />
         </button>
 
         {isOpen && !disabled && (
@@ -125,7 +133,7 @@ export default function CountryMultiSelect({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('countryMulti.search')}
-                className="w-full text-sm outline-none placeholder:text-gray-400"
+                className={cn('w-full outline-none placeholder:text-gray-400', isField ? 'h-9 text-[16px]' : 'text-sm')}
               />
             </div>
             <ul className="max-h-56 overflow-y-auto py-1">
@@ -137,7 +145,7 @@ export default function CountryMultiSelect({
                     <button
                       type="button"
                       onClick={() => add(c.id)}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50"
+                      className={cn('flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50', isField && 'min-h-[44px]')}
                     >
                       <Flag code={c.code} countryName={c.name} size="sm" />
                       <span className="flex-1 text-gray-800">{countryLabel(c.name)}</span>

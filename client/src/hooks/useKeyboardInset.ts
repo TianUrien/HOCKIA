@@ -187,6 +187,12 @@ export function useKeyboardInset(active: boolean): KeyboardInset {
   return native ? fromNative : fromViewport
 }
 
+/** The screen's own bottom bar (`data-keyboard-bar`), which rides on the
+ *  keyboard: a focused field has to clear it too. */
+function keyboardBar(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-keyboard-bar]')
+}
+
 const EDITABLE = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select, [contenteditable="true"]'
 
 /**
@@ -209,6 +215,9 @@ export function useRevealFocusedField(): void {
       // Wait for the keyboard animation, then measure.
       timer = setTimeout(() => {
         if (document.activeElement !== el) return
+        // A screen with its own bottom bar reveals its fields itself, above
+        // the bar; two scrolls at once would stop each other halfway.
+        if (keyboardBar() && !inFixedLayer(el)) return
         const visibleBottom = viewport.offsetTop + viewport.height
         const { top, bottom } = el.getBoundingClientRect()
         if (bottom > visibleBottom - 8 || top < viewport.offsetTop) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -253,7 +262,7 @@ function revealAboveNativeKeyboard(): () => void {
     const el = event.target
     if (keyboard === 0 || !(el instanceof HTMLElement) || !el.matches(EDITABLE)) return
     requestAnimationFrame(() => {
-      const over = el.getBoundingClientRect().bottom - (window.innerHeight - keyboard - 12)
+      const over = el.getBoundingClientRect().bottom - (window.innerHeight - keyboard - 12 - (inFixedLayer(el) ? 0 : keyboardBar()?.offsetHeight ?? 0))
       if (over <= 0) return
       const parent = scrollParent(el)
       scrollUpBy(parent, over)
@@ -274,7 +283,7 @@ function revealAboveNativeKeyboard(): () => void {
     // Fields in sheets and the chat are lifted by their own container.
     const el = document.activeElement
     if (!(el instanceof HTMLElement) || !el.matches(EDITABLE) || inFixedLayer(el)) return
-    const over = el.getBoundingClientRect().bottom - (window.innerHeight - target - 16)
+    const over = el.getBoundingClientRect().bottom - (window.innerHeight - target - 16 - (keyboardBar()?.offsetHeight ?? 0))
     if (over <= 0) return
     // The room below the page must exist before the scroll, or it clamps.
     document.documentElement.style.setProperty('--app-keyboard-room', `${target}px`)

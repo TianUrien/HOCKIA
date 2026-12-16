@@ -38,6 +38,9 @@ export interface StackScreen {
    *  Activity or the menu): the edge swipe then moves the whole page instead of
    *  showing a base that is not what comes next. Default true. */
   swipe?: boolean
+  /** Where the screen opens, in px from its top (Edit profile at one field).
+   *  Gets the new layer, laid out. Default: the top. */
+  openAt?: (layer: HTMLElement) => number
 }
 
 type Motion = 'ios' | 'android' | 'fade'
@@ -242,9 +245,10 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
     if (top && top.depth > fromDepth) {
       // Push: the new screen comes in over the one that was on top.
       const under = fromKey
+      const y0 = Math.max(0, Math.round((els.current.get(top.key)?.inner && top.openAt?.(els.current.get(top.key)!.inner)) || 0))
       scrolls.current.set(under, window.scrollY)
-      begin(top.key, under, 0, window.scrollY)
-      scrollAhead(0)
+      begin(top.key, under, y0, window.scrollY)
+      scrollAhead(y0)
       // One frame in place under the old screen first: WebKit decodes an
       // image only once it is painted on screen, so the photo of a screen
       // still off to the right showed blank for its first frame in view (UX
@@ -260,7 +264,7 @@ export default function PushStack({ base, top, enabled }: { base: ReactNode; top
         const u = els.current.get(under)?.outer
         if (u) { u.style.transform = ''; u.style.opacity = '' }
         hide(under)
-        settle(top.key, 0)
+        settle(top.key, y0)
         finish()
         setCovered(true)
       })

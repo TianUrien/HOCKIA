@@ -28,6 +28,8 @@ interface CountrySelectProps {
   presentation?: 'dropdown' | 'list'
   /** 'field' appearance only: trailing "Optional" tag in the Field header. */
   optional?: boolean
+  /** Show the clear button. Default: whenever the field isn't required. */
+  clearable?: boolean
 }
 
 /**
@@ -47,6 +49,7 @@ export default function CountrySelect({
   appearance = 'default',
   presentation = 'dropdown',
   optional = false,
+  clearable = !required,
 }: CountrySelectProps) {
   const t = useProfileEditT()
   const isField = appearance === 'field'
@@ -322,7 +325,7 @@ export default function CountrySelect({
           </span>
 
           <div className="flex items-center gap-1">
-            {selectedCountry && !disabled && !required && (
+            {selectedCountry && !disabled && clearable && (
               <span
                 role="button"
                 tabIndex={0}

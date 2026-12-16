@@ -28,6 +28,16 @@ async function settle() {
 }
 
 describe('PushStack (UX polish I, 2026-12-15)', () => {
+  it('opens a screen at the field it was asked for', async () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const ui = (top: StackScreen | null) => <PushStack enabled top={top} base={<p>profile</p>} />
+    const { rerender } = render(ui(null))
+    rerender(ui({ key: 'edit-1', depth: 1, back: () => {}, openAt: (layer) => (layer.textContent === 'edit' ? 420 : 0), node: <Leaf label="edit" /> }))
+    await settle()
+    expect(scroll.mock.calls.some((c) => JSON.stringify(c).includes('420'))).toBe(true)
+    scroll.mockRestore()
+  })
+
   it('keeps the base mounted under a pushed screen and does not loop on new elements', async () => {
     renders = 0
     const { rerender } = render(<Host leaf={null} />)

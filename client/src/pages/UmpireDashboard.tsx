@@ -60,6 +60,7 @@ import ProfileActionMenu from '@/components/ProfileActionMenu'
 import ProfilePostsTab from '@/components/ProfilePostsTab'
 import MediaTab from '@/components/MediaTab'
 import UmpireProfileV2 from '@/components/profile/v2/UmpireProfileV2'
+import { useEditProfileScreen } from '@/components/profile/mobile/useEditProfileScreen'
 import PushStack, { type StackScreen } from '@/components/nav/PushStack'
 import { memberLeaf, type MemberLeafId } from '@/components/profile/mobile/memberLeaf'
 import { LEAF_FROM_PROFILE, useLeafNavigation } from '@/hooks/useLeafNavigation'
@@ -293,6 +294,11 @@ export default function UmpireDashboard({
       : t('umpireDashboard.documentTitle.anonymous')
   }, [profile?.full_name, t])
 
+  // Edit profile: a pushed screen on the phone, the dialog on desktop.
+  const closeEdit = () => { setShowEditModal(false); setEditField(null) }
+  const editOnPhone = isPhone && !readOnly
+  const editScreen = useEditProfileScreen({ open: showEditModal && editOnPhone, role: 'umpire', field: editField, onClose: closeEdit })
+
   if (!profile) return null
 
   if (sectionFromRoute) {
@@ -308,6 +314,7 @@ export default function UmpireDashboard({
 
   const isLanding = isPhone || activeTab === 'profile'
   const stackTop: StackScreen | null = (() => {
+    if (editScreen) return editScreen
     if (!phoneSection) return null
     const { back, swipe } = leafNav
     if (phoneSection === 'officiating') {
@@ -896,8 +903,8 @@ export default function UmpireDashboard({
 
       {!readOnly && (
         <EditProfileModal
-          isOpen={showEditModal}
-          onClose={() => { setShowEditModal(false); setEditField(null) }}
+          isOpen={showEditModal && !editOnPhone}
+          onClose={closeEdit}
           role="umpire"
           initialField={editField}
         />

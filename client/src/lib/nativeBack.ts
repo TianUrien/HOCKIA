@@ -22,6 +22,8 @@ const CLOSE_GRACE_MS = 350
 
 export interface BackDeps {
   overlayCount: () => number
+  /** A screen that answers Back itself (see registerBackGuard): true when it did. */
+  guard?: () => boolean
   /** Ask the top overlay to close (an Escape key press). */
   pressEscape: () => void
   goBack: () => void
@@ -34,7 +36,8 @@ export interface BackDeps {
  * An overlay that does not react to Escape must not trap the member, so after
  * a short wait Back falls through to navigation (what it did before).
  */
-export async function handleNativeBack(canGoBack: boolean, deps: BackDeps): Promise<'closed-overlay' | 'navigated' | 'left-app'> {
+export async function handleNativeBack(canGoBack: boolean, deps: BackDeps): Promise<'closed-overlay' | 'answered' | 'navigated' | 'left-app'> {
+  if (deps.guard?.()) return 'answered'
   const open = deps.overlayCount()
   if (open > 0) {
     deps.pressEscape()
@@ -58,6 +61,38 @@ export function registerBackOverlay(): () => void {
   overlaysWithoutTrap += 1
   let done = false
   return () => { if (!done) { done = true; overlaysWithoutTrap -= 1 } }
+}
+
+/**
+ * A full screen that answers Back itself: Edit profile opens over the profile
+ * without its own URL, and asks before it throws changes away. Android's Back
+ * runs `back` instead of leaving the page. While `holdsSwipe` says yes the
+ * iOS edge swipe doesn't move the screen either; a swipe that would go back
+ * runs `back`. An overlay on top still closes first.
+ */
+interface BackGuard { back: () => void; holdsSwipe: () => boolean }
+const backGuards: BackGuard[] = []
+
+export function registerBackGuard(guard: BackGuard): () => void {
+  backGuards.push(guard)
+  return () => {
+    const i = backGuards.indexOf(guard)
+    if (i >= 0) backGuards.splice(i, 1)
+  }
+}
+
+const topGuard = (): BackGuard | null => (backOverlayCount() === 0 && backGuards.length ? backGuards[backGuards.length - 1] : null)
+
+/** Let the screen on top answer Back. False when none does. */
+export function runBackGuard(): boolean {
+  const guard = topGuard()
+  if (!guard) return false
+  guard.back()
+  return true
+}
+
+export function backGuardHoldsSwipe(): boolean {
+  return topGuard()?.holdsSwipe() ?? false
 }
 
 /** Every overlay Back should close before it navigates. */
@@ -87,6 +122,7 @@ export function initNativeBack(): void {
         busy = true
         void handleNativeBack(canGoBack, {
           overlayCount: backOverlayCount,
+          guard: runBackGuard,
           pressEscape,
           goBack: () => window.history.back(),
           leaveApp: () => { void App.minimizeApp() },
