@@ -72,13 +72,13 @@ function VideoCard({ video, onPlay, onVisibility, onDelete }: { video: ProfileVi
 function Section({ title, count, action, onAction, secondary, onSecondary, children }: { title: string; count?: number; action?: string; onAction?: () => void; secondary?: string; onSecondary?: () => void; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
+      {(title || action || secondary) && <div className="flex items-center justify-between">
         <h2 className="text-body font-semibold text-ink-1">{title}{typeof count === 'number' && <>{' '}<span className="ml-1 text-ink-2">{count}</span></>}</h2>
         <span className="flex items-center gap-4">
           {secondary && <button type="button" onClick={onSecondary} className="-my-3 flex min-h-[44px] items-center text-row font-semibold text-ink-2">{secondary}</button>}
           {action && <button type="button" onClick={onAction} className="-my-3 flex min-h-[44px] items-center text-row font-semibold text-hockia-primary" data-testid="media-section-link">{action}</button>}
         </span>
-      </div>
+      </div>}
       {children}
     </section>
   )
@@ -257,8 +257,8 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
         </>}
 
         <Section
-          title={t('manageMedia.photosTitle')}
-          count={gallery.photos.length}
+          title={!photosOnly ? t('manageMedia.photosTitle') : gallery.photos.length ? t('manageMedia.photosCount', { count: gallery.photos.length }) : ''}
+          count={photosOnly ? undefined : gallery.photos.length}
           action={gallery.photos.length > 0 ? (reordering ? t('manageMedia.done') : t('manageMedia.reorder')) : undefined}
           onAction={() => (reordering ? finishReorder() : (setDraftOrder(gallery.photos), setReordering(true)))}
           secondary={reordering ? t('manageMedia.cancel') : undefined}

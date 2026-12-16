@@ -399,7 +399,7 @@ export default function UmpireAppointmentsSection({
         title={leaf.title}
         onBack={leaf.onBack}
         testId="matches-leaf"
-        trailing={readOnly ? undefined : <LeafBarAction label={t('umpireSection.add')} onClick={openCreate} testId="matches-add" />}
+        trailing={readOnly || appointments.length === 0 ? undefined : <LeafBarAction label={t('umpireSection.add')} onClick={openCreate} testId="matches-add" />}
       >
         {body}
       </ProfileLeaf>

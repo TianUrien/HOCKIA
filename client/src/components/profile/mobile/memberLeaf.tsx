@@ -33,7 +33,7 @@ export function memberLeaf(id: MemberLeafId, { profile, mode, back, swipe, openR
     switch (id) {
       case 'friends': return <FriendsScreen {...person} />
       case 'references': return <ReferencesScreen {...person} initialReferenceId={openReferenceId} />
-      case 'career': return <CareerScreen profileId={profile.id} mode={mode} onBack={back} />
+      case 'career': return <CareerScreen profileId={profile.id} mode={mode} profileRole={profile.role} onBack={back} />
       case 'gallery': return <GalleryScreen profile={profile} mode={mode} onBack={back} />
       case 'manage-photos': return <ManageMediaScreen profileId={profile.id} onBack={back} photosOnly />
       case 'posts': return (

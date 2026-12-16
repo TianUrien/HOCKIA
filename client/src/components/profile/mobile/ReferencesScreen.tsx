@@ -120,7 +120,7 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
     return (
       <div className="min-h-screen bg-white pb-24 lg:hidden" data-testid="reference-detail-screen">
         <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-          <DetailNavBar parent={firstName ?? t('references.screen.detailParent')} title={t('references.screen.detailTitle')} showParent onBack={() => { if (cameFromProfile) onBack(); else setOpenId(null) }} />
+          <DetailNavBar parent={firstName ?? t('references.screen.detailParent')} title={t('references.screen.detailTitle')} onBack={() => { if (cameFromProfile) onBack(); else setOpenId(null) }} />
         </div>
         <div className="px-5 pt-3">
           <button type="button" onClick={() => goToAuthor(author)} className="flex w-full items-center gap-3.5 text-left">
@@ -151,7 +151,7 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
   return (
     <div className="min-h-screen bg-white pb-24 lg:hidden" data-testid={own ? 'references-screen-own' : 'references-screen-public'}>
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={own ? t('references.screen.parent') : firstName ?? t('references.screen.parent')} title={count === null ? t('references.screen.title') : t('references.screen.titleCount', { count, total: count })} showParent onBack={onBack} />
+        <DetailNavBar parent={own ? t('references.screen.parent') : firstName ?? t('references.screen.parent')} title={count === null ? t('references.screen.title') : t('references.screen.titleCount', { count, total: count })} onBack={onBack} />
       </div>
 
       <div className="flex flex-col gap-3 px-5 pt-2">

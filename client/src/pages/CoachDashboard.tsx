@@ -282,6 +282,8 @@ export default function CoachDashboard({
   }, [sectionFromRoute, sectionIsValid, readOnly, routeParams.username, routeParams.id, navigate])
 
   const [showEditModal, setShowEditModal] = useState(false)
+  const [editField, setEditField] = useState<'category' | null>(null)
+  const openEditAt = (field: 'category') => { setEditField(field); setShowEditModal(true) }
   // About opens in place over the profile on phones (design spec 2026-12-13).
   const [aboutOpen, setAboutOpen] = useState(false)
   const [showSignInPrompt, setShowSignInPrompt] = useState(false)
@@ -629,6 +631,11 @@ export default function CoachDashboard({
           // Profile v2 — coach, phone (Figma PR8 public / PR12 own).
           <div className="-mx-4 !mt-0 md:-mx-6">
             {!readOnly && <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />}
+            {!readOnly && Boolean(profile.category_confirmation_needed) && (
+              <div className="px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:pt-0">
+                <CategoryConfirmationBanner needsConfirmation onConfirm={() => openEditAt('category')} />
+              </div>
+            )}
             <PlayerProfileV2
               profile={profile as unknown as PlayerProfileShape}
               readOnly={readOnly}
@@ -1040,8 +1047,9 @@ export default function CoachDashboard({
 
       <EditProfileModal
         isOpen={showEditModal}
-        onClose={() => setShowEditModal(false)}
+        onClose={() => { setShowEditModal(false); setEditField(null) }}
         role={profile.role as 'player' | 'coach'}
+        initialField={editField}
       />
 
       <SignInPromptModal

@@ -574,7 +574,7 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
               <button
                 type="button"
                 onClick={() => setShowRequestFeedback(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white px-4 py-2 text-sm font-semibold shadow-sm hover:opacity-90 transition-opacity whitespace-nowrap flex-shrink-0"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white px-4 py-2 text-sm font-semibold shadow-sm hover:opacity-90 transition-opacity whitespace-nowrap flex-shrink-0 max-lg:min-h-[44px] max-lg:bg-brand-primary max-lg:bg-none"
               >
                 <Share2 className="h-4 w-4" />
                 {t('commentsTab.askForFeedback')}

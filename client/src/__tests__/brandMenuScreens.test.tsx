@@ -77,6 +77,14 @@ describe('brand sub-screens on the phone', () => {
     await waitFor(() => expect(screen.queryByTestId('brand-products-leaf')).toBeNull())
   })
 
+  it('an empty list has one way to add: its own button', async () => {
+    h.products = []
+    await open('/dashboard/profile?tab=products')
+    expect(screen.queryByTestId('brand-products-add')).toBeNull()
+    fireEvent.click(screen.getByText('Add your first product'))
+    expect(screen.getByText('add form')).toBeTruthy()
+  })
+
   it('desktop keeps the tabs', async () => {
     h.phone = false
     await open('/dashboard/profile?tab=products')

@@ -111,16 +111,16 @@ describe('Career starts from the profile’s entries', () => {
     expect(screen.getByText('Club 0')).toBeTruthy()
     expect(screen.getByText(/Club 0 cup/)).toBeTruthy()
     // The preview stops at 4: no total until the full read answers.
-    expect(screen.queryByText(/newest first/)).toBeNull()
+    expect(screen.queryByText(/^\d+ entries$/)).toBeNull()
     await answer(0, rows(6))
     expect(screen.getByText('Club 5')).toBeTruthy()
-    expect(screen.getByText('6 entries, newest first')).toBeTruthy()
+    expect(screen.getByText('6 entries')).toBeTruthy()
   })
 
   it('a preview that was not cut already knows its total', async () => {
     await visitProfile('p1', { data: rows(2), error: null })
     render(career('p1'))
-    expect(screen.getByText('2 entries, newest first')).toBeTruthy()
+    expect(screen.getByText('2 entries')).toBeTruthy()
   })
 
   it('keeps the placeholders when nothing is loaded, or the profile read failed', async () => {

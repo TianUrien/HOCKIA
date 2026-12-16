@@ -40,6 +40,7 @@ import { LeafBarAction, ProfileLeaf } from '@/components/profile/mobile/ProfileL
 import { LEAF_FROM_PROFILE, useLeafNavigation } from '@/hooks/useLeafNavigation'
 import BrandEditScreen from '@/components/brands/BrandEditScreen'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { buttonClassName } from '@/components/ui/buttonClasses'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { useEnumsT } from '@/i18n/ns/enums'
 import { brandCount } from '@/lib/brandOffers'
@@ -53,6 +54,12 @@ const TABS: { id: TabType }[] = [
   { id: 'ambassadors' },
   { id: 'followers' },
 ]
+
+/** The button of an empty list: the app's pill on phones, the old one on desktop. */
+function EmptyAction({ phone, onClick, label }: { phone: boolean; onClick: () => void; label: string }) {
+  if (phone) return <button type="button" onClick={onClick} className={buttonClassName({ size: 'large', className: 'gap-1.5' })}><Plus className="h-4 w-4" aria-hidden="true" />{label}</button>
+  return <Button variant="primary" size="sm" onClick={onClick} className="gap-2"><Plus className="w-4 h-4" />{label}</Button>
+}
 
 export default function BrandDashboard() {
   const navigate = useNavigate()
@@ -484,15 +491,7 @@ export default function BrandDashboard() {
                     <p className="text-gray-600 max-w-md mx-auto mb-4">
                       {t('dashboard.products.emptyBody')}
                     </p>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => { setEditingProduct(null); setShowAddProductModal(true) }}
-                      className="gap-2"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {t('dashboard.products.addFirst')}
-                    </Button>
+                    <EmptyAction phone={isPhone} onClick={() => { setEditingProduct(null); setShowAddProductModal(true) }} label={t('dashboard.products.addFirst')} />
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -514,6 +513,7 @@ export default function BrandDashboard() {
             {/* Posts Tab */}
             {activeTab === 'posts' && (
               <div className="space-y-6 animate-fade-in">
+                {isPhone && <h3 className="text-lg font-semibold text-gray-900">{t('dashboard.posts.updates')}</h3>}
                 {!isPhone && (
                 <div className="flex items-center justify-between">
                   <div>
@@ -549,15 +549,7 @@ export default function BrandDashboard() {
                     <p className="text-gray-600 max-w-md mx-auto mb-4">
                       {t('dashboard.posts.emptyBody')}
                     </p>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => { setEditingPost(null); setShowAddPostModal(true) }}
-                      className="gap-2"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {t('dashboard.posts.createFirst')}
-                    </Button>
+                    <EmptyAction phone={isPhone} onClick={() => { setEditingPost(null); setShowAddPostModal(true) }} label={t('dashboard.posts.createFirst')} />
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -581,7 +573,7 @@ export default function BrandDashboard() {
                 {profile?.id && (
                   <div className="mt-8 pt-8 border-t border-gray-200">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('dashboard.posts.homeFeed')}</h3>
-                    <ProfilePostsTab profileId={profile.id} />
+                    <ProfilePostsTab profileId={profile.id} emptyVariant="secondary" />
                   </div>
                 )}
               </div>
@@ -634,15 +626,7 @@ export default function BrandDashboard() {
                     <p className="text-gray-600 max-w-md mx-auto mb-4">
                       {t('dashboard.ambassadors.emptyBody')}
                     </p>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => setShowAddAmbassadorModal(true)}
-                      className="gap-2"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {t('dashboard.ambassadors.inviteFirst')}
-                    </Button>
+                    <EmptyAction phone={isPhone} onClick={() => setShowAddAmbassadorModal(true)} label={t('dashboard.ambassadors.inviteFirst')} />
                   </div>
                 ) : (
                   <>
@@ -870,11 +854,12 @@ export default function BrandDashboard() {
             )}
           </>
   )
-  const leafAction = phoneTab === 'products'
+  // An empty list carries its own button; the bar's would be a second way in.
+  const leafAction = phoneTab === 'products' && products.length > 0
     ? { label: t('dashboard.leaf.add'), run: () => { setEditingProduct(null); setShowAddProductModal(true) } }
-    : phoneTab === 'posts'
+    : phoneTab === 'posts' && posts.length > 0
       ? { label: t('dashboard.leaf.add'), run: () => { setEditingPost(null); setShowAddPostModal(true) } }
-      : phoneTab === 'ambassadors'
+      : phoneTab === 'ambassadors' && pendingAmbassadors.length + acceptedAmbassadors.length > 0
         ? { label: t('dashboard.leaf.invite'), run: () => setShowAddAmbassadorModal(true) }
         : null
   const stackTop: StackScreen | null = phoneTab ? {

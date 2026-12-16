@@ -15,7 +15,8 @@ vi.mock('@/lib/auth', () => {
   const state = () => ({ user: { id: 'u1' }, profile: h.profile, refreshProfile: vi.fn() })
   return { useAuthStore: Object.assign((sel?: (s: unknown) => unknown) => (sel ? sel(state()) : state()), { getState: state }) }
 })
-vi.mock('@/components', () => new Proxy({}, { has: () => true, get: (_t, k) => (k === 'then' ? undefined : k === '__esModule' ? true : k === 'EditProfileModal' ? EditStub : () => null) }))
+vi.mock('@/components', () => new Proxy({}, { has: () => true, get: (_t, k) => (k === 'then' ? undefined : k === '__esModule' ? true : k === 'EditProfileModal' ? EditStub : k === 'CategoryConfirmationBanner' ? BannerStub : () => null) }))
+function BannerStub({ onConfirm }: { onConfirm: () => void }) { return <button onClick={onConfirm}>confirm category</button> }
 function EditStub({ isOpen, initialField }: { isOpen: boolean; initialField?: string }) { return isOpen ? <p>edit at {initialField ?? 'top'}</p> : null }
 vi.mock('@/components/Header', () => ({ default: () => null }))
 vi.mock('@/components/home/PulseSection', () => ({ PulseSection: () => null }))
@@ -116,7 +117,18 @@ describe('umpire sub-screens on the phone', () => {
     expect(where()).toBe('/dashboard/profile?tab=officiating')
     expect(screen.getAllByText('Matches officiated')).toHaveLength(1)
     expect(screen.queryByText('Officiating Journey')).toBeNull()
+    // Empty: one way to add, the button in the list.
+    expect(screen.getByText('No matches yet')).toBeTruthy()
+    expect(screen.getByText('Add your first match')).toBeTruthy()
+    expect(screen.queryByTestId('matches-add')).toBeNull()
+  })
+
+  it('with matches, Add is in the bar', async () => {
+    h.appointments = [{ id: 'm1', entry_type: 'appointment', event_name: 'Final' }]
+    open('/dashboard/profile?tab=officiating', UmpireDashboard)
+    await settle()
     expect(screen.getByTestId('matches-add')).toBeTruthy()
+    expect(screen.queryByText('Add your first match')).toBeNull()
   })
 
   it('Level and federation opens the form at that field, and leaves the link reusable', async () => {
@@ -169,5 +181,24 @@ describe('coach sub-screens on the phone', () => {
     open('/dashboard/profile/opportunities', CoachDashboard)
     await settle()
     expect(where()).toBe('/opportunities?view=mine')
+  })
+})
+
+describe('category confirmation on the phone profile', () => {
+  beforeEach(() => { h.appointments = [] })
+
+  it.each([['umpire', UmpireDashboard], ['coach', CoachDashboard]] as const)('a %s who still has to confirm sees it on the profile, and it opens the form at the category', async (role, Dashboard) => {
+    h.profile = { ...h.profile, role, category_confirmation_needed: true }
+    open('/dashboard/profile', Dashboard)
+    await settle()
+    await tap('confirm category')
+    expect(screen.getByText(/edit at/).textContent).toBe('edit at category')
+  })
+
+  it.each([['umpire', UmpireDashboard], ['coach', CoachDashboard]] as const)('a %s who confirmed does not', async (role, Dashboard) => {
+    h.profile = { ...h.profile, role, category_confirmation_needed: false }
+    open('/dashboard/profile', Dashboard)
+    await settle()
+    expect(screen.queryByText('confirm category')).toBeNull()
   })
 })

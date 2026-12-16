@@ -51,7 +51,7 @@ interface EditProfileModalProps {
   onClose: () => void
   role: 'player' | 'coach' | 'club' | 'umpire'
   /** Umpires: open the form scrolled to this field. */
-  initialField?: 'level' | 'federation' | null
+  initialField?: 'level' | 'federation' | 'category' | null
 }
 
 type ProfileFormData = {
@@ -535,7 +535,11 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
   useEffect(() => {
     if (!isOpen || !hasProfile || !initialField) return
     const id = window.setTimeout(() => {
-      const label = document.querySelector(`label[for="${initialField === 'level' ? 'edit-umpire-level' : 'edit-federation'}"]`)
+      const label = document.querySelector({
+        level: 'label[for="edit-umpire-level"]',
+        federation: 'label[for="edit-federation"]',
+        category: '#edit-playing-category-label, #edit-coaching-categories-label, #edit-umpiring-categories-label',
+      }[initialField])
       label?.scrollIntoView({ block: 'start' })
     }, 50)
     return () => window.clearTimeout(id)

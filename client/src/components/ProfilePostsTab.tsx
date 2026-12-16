@@ -10,10 +10,14 @@ import { PostComposerModal } from '@/components/home/PostComposerModal'
 import { FeedSkeleton } from '@/components/home/FeedSkeleton'
 import type { HomeFeedItem, UserPostFeedItem } from '@/types/homeFeed'
 import { useProfileT } from '@/i18n/ns/profile'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { buttonClassName } from '@/components/ui/buttonClasses'
 
 interface ProfilePostsTabProps {
   profileId: string
   readOnly?: boolean
+  /** Secondary when the screen around it already has its primary button. */
+  emptyVariant?: 'primary' | 'secondary'
 }
 
 /** Same error boundary used by HomeFeed — isolates crashes to individual cards. */
@@ -42,8 +46,9 @@ class PostItemErrorBoundary extends Component<
   }
 }
 
-export default function ProfilePostsTab({ profileId, readOnly = false }: ProfilePostsTabProps) {
+export default function ProfilePostsTab({ profileId, readOnly = false, emptyVariant = 'primary' }: ProfilePostsTabProps) {
   const t = useProfileT()
+  const isPhone = useMediaQuery('(max-width: 1023px)')
   const { items, isLoading, error, hasMore, loadMore, refetch, updateItemLike, removeItem, prependItem } = useProfilePosts(profileId)
   const [showComposerModal, setShowComposerModal] = useState(false)
 
@@ -106,7 +111,7 @@ export default function ProfilePostsTab({ profileId, readOnly = false }: Profile
               <button
                 type="button"
                 onClick={() => setShowComposerModal(true)}
-                className="px-5 py-2.5 bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity"
+                className={isPhone ? buttonClassName({ variant: emptyVariant, size: 'large' }) : 'px-5 py-2.5 bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity'}
               >
                 {t('profilePostsTab.createPost')}
               </button>

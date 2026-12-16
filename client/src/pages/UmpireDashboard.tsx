@@ -155,8 +155,8 @@ export default function UmpireDashboard({
   // ?action=edit (Home cards) opens the editor, and &field=level (the menu's
   // "Level and federation") opens it there. Owner only. The URL is cleaned so
   // the same row works again and a refresh does not reopen it.
-  const [editField, setEditField] = useState<'level' | 'federation' | null>(null)
-  const openEditAt = (field: 'level' | 'federation') => { setEditField(field); setShowEditModal(true) }
+  const [editField, setEditField] = useState<'level' | 'federation' | 'category' | null>(null)
+  const openEditAt = (field: 'level' | 'federation' | 'category') => { setEditField(field); setShowEditModal(true) }
   useEffect(() => {
     if (readOnly || searchParams.get('action') !== 'edit') return
     setEditField(searchParams.get('field') === 'level' ? 'level' : null)
@@ -362,6 +362,11 @@ export default function UmpireDashboard({
           // Profile v2 — umpire, phone (Figma PR23 / PR25 empty state).
           <div className="-mx-4 sm:-mx-6">
             {!readOnly && isPhone && <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />}
+            {!readOnly && Boolean(profile.category_confirmation_needed) && (
+              <div className="px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:pt-0">
+                <CategoryConfirmationBanner needsConfirmation onConfirm={() => openEditAt('category')} />
+              </div>
+            )}
             <UmpireProfileV2
               profile={profile}
               readOnly={readOnly}
