@@ -1192,9 +1192,11 @@
   "profileViewersSection": {
     "title": "Who viewed your profile",
     "titleClub": "Who viewed your club",
+    "period": "Last 30 days",
     "totalViews": "Total views",
     "uniqueViewers": "Unique viewers",
     "emptyTitle": "No views to show",
+    "emptyTitleAnonymous": "No names to show",
     "emptyBody": "People who viewed your profile in the last 30 days appear here. Anonymous visitors aren't shown.",
     "emptyBodyClub": "People who viewed your club in the last 30 days appear here. Anonymous visitors aren't shown.",
     "errorTitle": "We couldn't load who viewed you.",

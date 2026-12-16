@@ -22,8 +22,9 @@ import { resolveNotificationRoute } from '@/components/notifications/config'
 
 const viewer = (n: number) => ({ viewer_id: `v${n}`, full_name: `Viewer ${n}`, role: 'player', username: null, avatar_url: null, base_location: null, brand_slug: null, viewed_at: '2026-12-16T10:00:00Z', view_count: 1 })
 const stats = { success: true, total_views: 5, unique_viewers: 5, previous_total_views: 0, previous_unique_viewers: 0, anonymous_viewers: 0 }
-const answer = (viewers: unknown, error: unknown = null) => rpc.mockImplementation((fn: string) =>
-  Promise.resolve(fn === 'get_my_profile_viewers' ? { data: viewers, error } : { data: stats, error: null }))
+const noViews = { ...stats, total_views: 0, unique_viewers: 0 }
+const answer = (viewers: unknown, error: unknown = null, totals: unknown = stats) => rpc.mockImplementation((fn: string) =>
+  Promise.resolve(fn === 'get_my_profile_viewers' ? { data: viewers, error } : { data: totals, error: null }))
 
 function open(url: string, club = false) {
   const router = createMemoryRouter([
@@ -90,10 +91,24 @@ describe('who viewed your profile, opened by a link', () => {
   })
 
   it('never says nobody viewed the profile when the list is empty', async () => {
-    answer([])
+    answer([], null, noViews)
     open('/dashboard/profile?section=viewers')
     expect(await screen.findByText('No views to show')).toBeInTheDocument()
     expect(screen.getByText(/Anonymous visitors aren't shown/)).toBeInTheDocument()
+  })
+
+  it('keeps the totals and says only the names are missing when every visitor was anonymous', async () => {
+    answer([], null, { ...stats, anonymous_viewers: 5 })
+    open('/dashboard/profile?section=viewers')
+    expect(await screen.findByText('No names to show')).toBeInTheDocument()
+    expect(screen.getByText('Total views')).toBeInTheDocument()
+    expect(screen.queryByText('No views to show')).toBeNull()
+  })
+
+  it('says which period it covers', async () => {
+    open('/dashboard/profile?section=viewers')
+    await screen.findByText('Viewer 1')
+    expect(screen.getByText('Last 30 days')).toBeInTheDocument()
   })
 
   it('offers a retry when the list fails, and does not call it empty', async () => {

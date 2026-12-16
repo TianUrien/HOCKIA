@@ -1225,9 +1225,11 @@
   "profileViewersSection": {
     "title": "Quién vio tu perfil",
     "titleClub": "Quién vio tu club",
+    "period": "Últimos 30 días",
     "totalViews": "Visitas totales",
     "uniqueViewers": "Personas distintas",
     "emptyTitle": "No hay visitas para mostrar",
+    "emptyTitleAnonymous": "No hay nombres para mostrar",
     "emptyBody": "Aquí aparecen las personas que vieron tu perfil en los últimos 30 días. Quienes usan la navegación anónima no se muestran.",
     "emptyBodyClub": "Aquí aparecen las personas que vieron tu club en los últimos 30 días. Quienes usan la navegación anónima no se muestran.",
     "errorTitle": "No pudimos cargar las visitas.",
@@ -1236,9 +1238,9 @@
     "viewCount_one": "{{count}} visita",
     "viewCount_many": "{{count}} visitas",
     "viewCount_other": "{{count}} visitas",
-    "anonymous_one": "+{{count}} visita anónima",
-    "anonymous_many": "+{{count}} visitas anónimas",
-    "anonymous_other": "+{{count}} visitas anónimas"
+    "anonymous_one": "+{{count}} persona anónima",
+    "anonymous_many": "+{{count}} personas anónimas",
+    "anonymous_other": "+{{count}} personas anónimas"
   },
   "profilePostsTab": {
     "tryAgain": "Reintentar",
