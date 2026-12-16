@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { Vacancy } from '@/lib/supabase'
 
+// No backend in this test: CI has no Supabase settings, and the real client throws without them.
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/components/nav/NavDrawer', () => ({ DrawerMenuButton: () => null }))
 
 import { RoleCard } from '@/components/opportunities/RoleCard'
