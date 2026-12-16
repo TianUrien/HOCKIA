@@ -184,7 +184,10 @@
         "shortlistedToday": "En preselección desde hoy",
         "shortlistedYesterday": "En preselección desde ayer",
         "shortlistedOn": "En preselección desde el {{day}}",
-        "applied": "postulación del {{day}}"
+        "applied": "se postuló el {{day}}",
+        "sinceToday": "Desde hoy",
+        "sinceYesterday": "Desde ayer",
+        "sinceOn": "Desde el {{day}}"
       },
       "waitingLine": "Esperando la confirmación de {{name}}",
       "signedLine": "Incorporación a través de Hockia"

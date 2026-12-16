@@ -481,16 +481,16 @@ export default function CommunityPage() {
                       type="button"
                       onClick={chip.onRemove}
                       aria-label={t('page.removeFilter', { label: chip.label })}
-                      className="inline-flex items-center gap-1 pl-3 pr-2 py-1 rounded-full text-xs font-medium bg-purple-50 text-[#6B20D4] border border-purple-200 hover:bg-purple-100 transition-colors"
+                      className="relative inline-flex h-9 items-center gap-1 rounded-full bg-brand-soft pl-3 pr-2 text-[14px] font-medium text-brand-text transition-colors before:absolute before:-inset-1 before:content-[''] active:bg-brand-soft-pressed"
                     >
                       {chip.label}
-                      <X className="w-3 h-3" />
+                      <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     </button>
                   ))}
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="text-xs text-gray-500 hover:text-gray-700 font-medium underline underline-offset-2 ml-0.5"
+                    className="flex h-11 items-center px-2 text-secondary font-semibold text-brand-text"
                   >
                     {t('page.clearAll')}
                   </button>

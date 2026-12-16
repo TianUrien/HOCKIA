@@ -38,7 +38,7 @@ import { getImageUrl } from '@/lib/imageUrl'
 import { categoryToDisplay } from '@/lib/hockeyCategories'
 import { specialistSkillLabel } from '@/lib/specialistSkills'
 import { trackDbEvent } from '@/lib/trackDbEvent'
-import { canOpenLinkedDecline, DECLINE_DEEP_LINK_PARAM, DECLINE_DEEP_LINK_REASON, wantsDeclineSheet, daysLeftLabel, daysLeftToReply, decisionToast, DEFAULT_EXPIRY_DAYS, fitRows, fitTarget, isClubReplyUrgent, personRoleLine, type FitComponents, type FitState } from '@/lib/clubRecruiting'
+import { canOpenLinkedDecline, DECLINE_DEEP_LINK_PARAM, DECLINE_DEEP_LINK_REASON, wantsDeclineSheet, daysLeftLabel, daysLeftToReply, decisionToast, DEFAULT_EXPIRY_DAYS, fitRows, fitTarget, isClubReplyUrgent, playerPositionsLine, type FitComponents, type FitState } from '@/lib/clubRecruiting'
 import { cn } from '@/lib/utils'
 import { flagForCountryName } from '@/lib/careerCopy'
 import { profileVideoTotal } from '@/hooks/useProfileVideoTotal'
@@ -46,7 +46,7 @@ import { MENU_ICON_CLASS } from '@/lib/report'
 import { nationalityCountries } from '@/lib/nationality'
 import { fitChipLabel } from '@/lib/clubRecruiting'
 import { FitBadge } from '@/components/ui/FitBadge'
-import { EuBadge } from '@/components/ui/NationalityBadges'
+import { EuBadge, NationalityPills } from '@/components/ui/NationalityBadges'
 import type { Json } from '@/lib/database.types'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
 import { countryLabel, placeText } from '@/i18n/countryNames'
@@ -298,7 +298,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   const days = review?.status === 'pending' ? daysLeftToReply(review.appliedAt, review.expiryDays) : null
   const replyLine = days === null ? null : days === 0 ? t('applicantReview.closesToday') : t('applicantReview.daysLeftToReply', { daysLeft: daysLeftLabel(days) })
   const appliedLine = review
-    ? onRoad ? roadHeaderLine(roadData?.shortlistedAt, review.appliedAt) : [t('applicantReview.appliedOn', { date: monthDay(review.appliedAt) }), review.status === 'pending' ? replyLine : null].filter(Boolean).join(', ')
+    ? onRoad ? roadHeaderLine(roadData?.shortlistedAt, review.appliedAt, undefined, review.status) : [t('applicantReview.appliedOn', { date: monthDay(review.appliedAt) }), review.status === 'pending' ? replyLine : null].filter(Boolean).join(', ')
     : ''
   const backToApplicants = () => {
     const from = (location.state as { from?: string } | null)?.from
@@ -398,7 +398,8 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
     if (review.status === 'rejected') return { label: t('applicantReview.status.notAFit'), brand: false }
     return { label: review.status, brand: false }
   })()
-  const heroLine = p ? [personRoleLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review?.age ? String(review.age) : null, ...passports].filter(Boolean).join(', ') : ''
+  const nats = p ? nationalityCountries([p.nationality_country_id, p.nationality2_country_id], countries) : []
+  const heroLine = p ? [playerPositionsLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review?.age ? String(review.age) : null].filter(Boolean).join(', ') : ''
   const statusNote = review && review.status !== 'pending' && !onRoad
     ? ({ shortlisted: t('applicantReview.statusNote.shortlisted'), maybe: t('applicantReview.statusNote.maybe'), rejected: t('applicantReview.statusNote.rejected'), no_response: t('applicantReview.statusNote.noResponse'), filled: t('applicantReview.statusNote.filled'), withdrawn: t('applicantReview.statusNote.withdrawn') } as Record<string, string>)[review.status] ?? null
     : null
@@ -438,7 +439,6 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
     : null
 
   function renderPane() {
-    const nats = p ? nationalityCountries([p.nationality_country_id, p.nationality2_country_id], countries) : []
     const fitLine = review?.fit?.state ? fitChipLabel(review.fit.state) : null
     const H2 = 'text-[22px] font-bold leading-7 tracking-[-0.01em] text-ink-1'
     return (
@@ -472,7 +472,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   />
                 </div>
                 <h1 className="text-[34px] font-bold leading-[41px] tracking-[-0.015em] text-ink-1" data-testid="review-name">{p.full_name}</h1>
-                <p className="-mt-1 text-[17px] leading-[22px] text-ink-2">{[personRoleLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review.age ? String(review.age) : null].filter(Boolean).join(', ')}</p>
+                <p className="-mt-1 text-[17px] leading-[22px] text-ink-2">{[playerPositionsLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review.age ? String(review.age) : null].filter(Boolean).join(', ')}</p>
                 {nats.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2" data-testid="review-nationalities">
                     {nats.map((c) => (
@@ -740,7 +740,9 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   {appliedLine && <GlassChip className={review.status === 'pending' && isClubReplyUrgent(review.appliedAt, days) ? '!text-status-warning' : ''}>{appliedLine}</GlassChip>}
                 </div>
                 <h1 className="text-title-xl text-white" data-testid="review-name">{p.full_name}</h1>
-                <p className="truncate text-secondary text-white/85">{heroLine}</p>
+                <p className="line-clamp-2 text-secondary text-white/85">{heroLine}</p>
+                {/* Its own line, and it wraps: a second nationality is never cut. */}
+                <NationalityPills nationalities={nats} className="pt-0.5" />
               </div>
             </RoleCover>
             </div>
@@ -895,10 +897,10 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
         <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px]" data-testid="decision-bar">
           {/* Figma O9 169:687: glass bar — Not a fit · Maybe quiet, Shortlist Primary, Message as a link. */}
           <div className="flex gap-2">
-            <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] w-[100px] items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
-            <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] w-[92px] items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
-            <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-hockia-primary text-[16px] font-semibold text-white disabled:opacity-40">
-              <Check className="h-[18px] w-[18px]" strokeWidth={2.4} /> {t('applicantReview.decision.shortlist')}
+            <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-3.5 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
+            <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-3.5 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
+            <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-2 text-[16px] font-semibold text-white disabled:opacity-40">
+              {t('applicantReview.decision.shortlist')}
             </button>
           </div>
           <button type="button" onClick={() => void message()} className="mt-1 flex min-h-10 w-full items-center justify-center text-secondary font-semibold text-hockia-primary">

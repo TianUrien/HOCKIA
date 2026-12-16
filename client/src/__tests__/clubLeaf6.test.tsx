@@ -12,7 +12,6 @@ import {
   contextPillLabel,
   evidenceLine,
   holdsEuPassport,
-  nationalityLine,
   playerContexts,
   rankScoutRows,
   rowFactsLine,
@@ -90,29 +89,18 @@ describe('filters (DEV NOTE 332:743)', () => {
 })
 
 describe('row lines', () => {
-  const countries = [
-    { id: 1, name: 'Argentina', flag_emoji: '🇦🇷', code: 'AR' },
-    { id: 2, name: 'Italy', flag_emoji: '🇮🇹', code: 'IT' },
-  ]
-  it('writes out one or two nationalities with flags', () => {
-    expect(nationalityLine([1, 2], countries)).toBe('🇦🇷 🇮🇹 Argentina, Italy')
-    expect(nationalityLine([1, 1], countries)).toBe('🇦🇷 Argentina')
-    expect(nationalityLine([null, null], countries)).toBeNull()
-  })
-  it('key facts: plays at + league (self-reported labelled), age, EU passport, availability', () => {
+  it('key facts: plays at + league (self-reported labelled), availability; age and EU sit with the flags', () => {
     const line = rowFactsLine({
       currentClub: 'CA Tigre',
       league: { name: 'Serie A Elite', source: 'self_reported' },
-      age: 24,
-      passports: [{ name: 'Italy', isEu: true }],
       openToPlay: true,
       availableFrom: '2026-01-01',
       availabilityDuration: null,
     }, NOW)
-    expect(line).toBe('CA Tigre, Serie A Elite, self-reported, Age\u00a024, EU passport, Available now')
+    expect(line).toBe('CA Tigre, Serie A Elite, self-reported, Available now')
   })
   it('leaves missing facts out of the compact row', () => {
-    expect(rowFactsLine({ currentClub: null, league: null, age: null, passports: [], openToPlay: false, availableFrom: null, availabilityDuration: null }, NOW)).toBeNull()
+    expect(rowFactsLine({ currentClub: null, league: null, openToPlay: false, availableFrom: null, availabilityDuration: null }, NOW)).toBeNull()
   })
 })
 
@@ -120,7 +108,7 @@ describe('recruiting context + per-role shortlist', () => {
   it('pill reads position · team, else the saved label', () => {
     expect(contextPillLabel(ctx({ id: 'c1' }))).toBe('Midfielder, Men\'s')
     expect(contextPillLabel(ctx({ id: 'c2', target_position: null, target_category: null, label: 'Summer scouting' }))).toBe('Summer scouting')
-    expect(contextPillLabel(null)).toBe('No context')
+    expect(contextPillLabel(null)).toBe('Not set')
   })
   it('fit target must be exactly Men / Women / Mixed, and only for player contexts', () => {
     expect(contextFitTarget(ctx({ id: 'c', target_category: 'Women' }))).toBe('Women')
@@ -179,7 +167,7 @@ vi.mock('@/hooks/useScouting', () => ({
     contexts: scoutingState.ctx ? [scoutingState.ctx] : [],
     loading: false,
     openRoles: [{ id: 'r1', title: 'Men’s 1st player', position: 'midfielder', gender: 'Men', opportunity_type: 'player' }],
-    roles: new Map([['r1', { title: 'Men’s 1st player', toReview: 3 }]]),
+    roles: new Map([['r1', { title: 'Men’s 1st player', toReview: 3, total: 5 }]]),
     role: null,
     roleTitle: 'Men’s 1st player',
     activate: scoutingState.activate,
@@ -286,12 +274,12 @@ describe('Find players screen (D1.9)', () => {
     expect(screen.queryByText('Leandro Bica')).toBeNull()
   })
 
-  it('the pill opens Ranked for; picking No context clears the active context', () => {
+  it('the pill opens Ranked for; picking Not set clears the active context', () => {
     renderAt(<FindPlayersScreen />)
     fireEvent.click(screen.getByTestId('ranked-for-pill'))
     expect(screen.getByRole('radiogroup', { name: 'Ranked for' })).toBeTruthy()
     expect(screen.getByText('3 to review')).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: /No context/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /Not set/ }))
     expect(scoutingState.clearActive).toHaveBeenCalled()
   })
 

@@ -12,7 +12,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useRoleShortlist, useScoutingContext } from '@/hooks/useScouting'
 import { useRecruitingViewKind } from '@/hooks/useRecruitingContext'
 import { useClubRoles, type ClubRole, type ClubRolesData } from '@/hooks/useClubRoles'
-import { formatDurationText, genderPill, rolePostedAt, roleTitle } from '@/lib/opportunityCopy'
+import { formatDurationText, genderPill, ownRoleNames, rolePostedAt } from '@/lib/opportunityCopy'
 import { closedBreakdown, waitingNotice } from '@/lib/clubRecruiting'
 import { shortDayOf } from '@/lib/signing'
 import { isFirstRunOpportunities } from '@/lib/clubEdit'
@@ -64,7 +64,7 @@ function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue
   const addToast = useToastStore((s) => s.addToast)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
-  const title = roleTitle(role)
+  const { title, detail } = ownRoleNames(role)
   const remove = async () => {
     if (busy) return
     setBusy(true)
@@ -92,6 +92,7 @@ function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue
         </button>
       </div>
       <h3 className="line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ink-1">{title}</h3>
+      {detail && <p className="text-secondary text-ink-2">{detail}</p>}
       <p className="text-secondary text-ink-2">{t('clubRoles.draftHint')}</p>
       <BottomSheet open={confirming} onClose={() => { if (!busy) setConfirming(false) }} ariaLabel={t('clubRoles.deleteTitle')} initialFocus="panel">
         <div className="flex flex-col gap-3 px-5 pb-[max(env(safe-area-inset-bottom),1rem)] pt-1" data-testid="delete-draft-sheet">
@@ -121,6 +122,7 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
   const p = role.pipeline
   const open = role.status === 'open'
   const outcome = open ? null : closedLabel(role)
+  const names = ownRoleNames(role)
   const meta = [
     t('clubRoles.posted', { date: monthDay(rolePostedAt(role)) }),
     open ? whenLine(role) : role.closed_at ? t('clubRoles.closedOn', { date: monthDay(role.closed_at) }) : null,
@@ -148,7 +150,8 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
         {outcome && (
           <span className={cn('mb-1 self-start rounded-full px-2.5 py-[3px] text-caption font-semibold', outcome.tone === 'positive' ? 'bg-positive-soft text-positive' : 'bg-surface-muted text-ink-2')} data-testid="club-role-outcome">{outcome.label}</span>
         )}
-        <h3 className="text-body font-semibold text-ink-1">{roleTitle(role)}</h3>
+        <h3 className="line-clamp-2 break-words text-body font-semibold text-ink-1">{names.title}</h3>
+        {names.detail && <p className="text-secondary text-ink-2" data-testid="club-role-position">{names.detail}</p>}
         <p className="text-secondary text-ink-2">{meta}</p>
         <button type="button" onClick={onReview} className="flex gap-2 pt-3 text-left" aria-label={t('clubRoles.openApplicantsAria')}>
           {stat(p.toReview, t('clubRoles.stat.toReview'), open)}

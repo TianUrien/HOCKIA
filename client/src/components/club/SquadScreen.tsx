@@ -134,17 +134,17 @@ export default function SquadScreen({ profile, onBack, parent }: SquadScreenProp
             {joinLine && <span className="mt-0.5 block text-[13px] leading-[18px] text-ink-2" data-testid="squad-join-count">{joinLine}</span>}
           </span>
           {squad.link && (
-            <button type="button" onClick={() => setMenu({ kind: 'link' })} aria-label={t('squadScreen.linkOptions')} className="-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full text-ink-2">
+            <button type="button" onClick={() => setMenu({ kind: 'link' })} aria-label={t('squadScreen.linkOptions')} className="-mr-3 -mt-1.5 flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-full text-ink-2">
               <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
             </button>
           )}
         </div>
         <div className="mt-3 flex gap-2">
-          <button type="button" disabled={linkBusy} onClick={() => void withLink(share)} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-hockia-primary text-[15px] font-semibold leading-5 text-white disabled:opacity-60">
+          <button type="button" disabled={linkBusy} onClick={() => void withLink(share)} aria-label={t('squadScreen.shareLinkAria')} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-hockia-primary text-[15px] font-semibold leading-5 text-white disabled:opacity-60">
             <Share className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
             {t('squadScreen.shareLink')}
           </button>
-          <button type="button" disabled={linkBusy} onClick={() => void withLink(copy)} className="flex h-10 flex-1 items-center justify-center rounded-full bg-surface-grouped text-[15px] font-semibold leading-5 text-ink-1 disabled:opacity-60">
+          <button type="button" disabled={linkBusy} onClick={() => void withLink(copy)} className="flex h-11 flex-1 items-center justify-center rounded-full bg-surface-grouped text-[15px] font-semibold leading-5 text-ink-1 disabled:opacity-60">
             {t('squadScreen.copy')}
           </button>
         </div>
@@ -333,7 +333,7 @@ function PersonRow({ person, trailing, status, onOpen, onMenu, divider, testId }
         </button>
         {trailing}
         {onMenu && (
-          <button type="button" onClick={onMenu} aria-label={person.full_name != null ? t('squadScreen.optionsFor', { name: person.full_name }) : t('squadScreen.optionsForMember')} className="-mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-3">
+          <button type="button" onClick={onMenu} aria-label={person.full_name != null ? t('squadScreen.optionsFor', { name: person.full_name }) : t('squadScreen.optionsForMember')} className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3">
             <MoreHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />
           </button>
         )}

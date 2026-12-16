@@ -421,7 +421,10 @@
     "similarTitle": "Similar opportunities",
     "confirmedOpenToday": "Confirmed open by the club today",
     "confirmedOpen_one": "Confirmed open by the club {{count}} day ago",
-    "confirmedOpen_other": "Confirmed open by the club {{count}} days ago"
+    "confirmedOpen_other": "Confirmed open by the club {{count}} days ago",
+    "ownerEdit": "Edit",
+    "ownerContinue": "Continue editing",
+    "ownerViewApplicants": "View applicants"
   },
   "timeline": {
     "applied": "You applied",

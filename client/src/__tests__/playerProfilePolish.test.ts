@@ -35,7 +35,7 @@ describe('player profile polish', () => {
     expect(row).not.toContain('shrink-0 text-secondary font-semibold')
   })
 
-  it('a full-width fact tile wraps its value to two lines', () => {
-    expect(read('components/profile/v2/ProfileSections.tsx')).toContain("full ? 'line-clamp-2 break-words' : 'truncate'")
+  it('a fact tile wraps its value to two lines', () => {
+    expect(read('components/profile/v2/ProfileSections.tsx')).toContain("'line-clamp-2 break-words', tone")
   })
 })

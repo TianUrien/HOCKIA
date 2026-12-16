@@ -801,8 +801,9 @@
     "reviewApplicants": "Revisar postulaciones",
     "postOpportunity": "+ Publicar una oportunidad",
     "viewOpportunities": "Ver oportunidades",
-    "newOpportunity": "Nueva oportunidad",
-    "viewAll": "Ver todas"
+    "newOpportunity": "Publicar",
+    "viewAll": "Ver todas",
+    "newOpportunityAria": "Publicar una oportunidad"
   },
   "umpireProfileV2": {
     "anchors": {
@@ -983,7 +984,8 @@
       "empty": "No hay oportunidades abiertas por ahora.",
       "seeAllCount_one": "Ver {{count}} oportunidad",
       "seeAllCount_many": "Ver las {{count}} oportunidades",
-      "seeAllCount_other": "Ver las {{count}} oportunidades"
+      "seeAllCount_other": "Ver las {{count}} oportunidades",
+      "postAria": "Publicar una oportunidad"
     },
     "references": {
       "title": "Referencias",

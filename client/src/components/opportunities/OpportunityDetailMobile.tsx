@@ -466,6 +466,23 @@ export function OpportunityDetailMobile({
         </div>
       )}
 
+      {/* The owner's next steps (UX 2026-12-16): the applicants, and editing. A draft has
+          nobody to review, so finishing it is its one action. */}
+      {isPublisher && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="role-owner-bar">
+          <div className="flex items-center gap-2.5">
+            <button type="button" onClick={() => navigate(`/dashboard/opportunities/${vacancy.id}/edit`)} className={buttonClassName({ variant: vacancy.status === 'draft' ? 'primary' : 'secondary', size: 'large', radius: 'rounded-full', className: vacancy.status === 'draft' ? 'flex-1' : 'shrink-0' })} data-testid="role-owner-edit">
+              {vacancy.status === 'draft' ? t('detail.ownerContinue') : t('detail.ownerEdit')}
+            </button>
+            {vacancy.status !== 'draft' && (
+              <button type="button" onClick={() => navigate(`/dashboard/opportunities/${vacancy.id}/applicants`, { state: { from: location.pathname } })} className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full', className: 'flex-1' })} data-testid="role-owner-applicants">
+                {t('detail.ownerViewApplicants')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Can't apply here (coach on a player role, brand, umpire): Message only (audit A7). */}
       {!isPublisher && !closed && !canApply && !hasApplied && viewerGate.messageOnly && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="role-message-bar">

@@ -41,7 +41,7 @@ describe('long club names', () => {
   it('applicants card: short labels that never wrap, with the full accessible name', () => {
     render(<RecruitingCard pending={3} openRoleCount={15} roleNames={['Midfielder', 'Goalkeeper']} hasNextStep={false} onReview={vi.fn()} onPostRole={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Review applicants' }).textContent).toBe('Review')
-    expect(screen.getByRole('button', { name: 'New opportunity' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Post an opportunity' })).toBeInTheDocument()
     for (const button of screen.getAllByRole('button')) expect(button.className).toContain('whitespace-nowrap')
   })
 })

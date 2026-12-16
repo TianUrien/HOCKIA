@@ -617,7 +617,10 @@
     "confirmedOpenToday": "El club confirmó hoy que sigue abierta",
     "confirmedOpen_one": "El club confirmó hace {{count}} día que sigue abierta",
     "confirmedOpen_many": "El club confirmó hace {{count}} días que sigue abierta",
-    "confirmedOpen_other": "El club confirmó hace {{count}} días que sigue abierta"
+    "confirmedOpen_other": "El club confirmó hace {{count}} días que sigue abierta",
+    "ownerEdit": "Editar",
+    "ownerContinue": "Seguir editando",
+    "ownerViewApplicants": "Ver postulaciones"
   },
   "timeline": {
     "applied": "Postulación enviada",

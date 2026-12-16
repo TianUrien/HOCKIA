@@ -38,7 +38,7 @@ describe('RecruiterFitExplain', () => {
   it('without a context it says how to get one', () => {
     mocks.applicable = false
     render(<RecruiterFitExplain member={member} />)
-    expect(screen.getByText(/Choose a context in Ranked for/)).toBeInTheDocument()
+    expect(screen.getByText(/Choose an opportunity or a search in Ranked for/)).toBeInTheDocument()
     mocks.applicable = true
   })
 

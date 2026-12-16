@@ -162,6 +162,7 @@ vi.mock('@/hooks/useInvites', () => ({
   useInviteAllowance: () => ({ limit: 20, sent: state.limitReached ? 20 : 0, reached: state.limitReached }),
 }))
 vi.mock('@/hooks/useCountries', () => ({
+  isEuCountryCode: () => false,
   EU_COUNTRY_CODES: new Set(['IT']),
   useCountries: () => ({ countries: [{ id: 1, name: 'Argentina', code: 'AR', flag_emoji: '🇦🇷' }, { id: 2, name: 'Italy', code: 'IT', flag_emoji: '🇮🇹' }] }),
 }))
@@ -235,7 +236,8 @@ describe('D5.1 · Hockia suggests', () => {
       expect(reasons.length).toBeGreaterThan(0)
       expect(reasons.length).toBeLessThanOrEqual(4)
     }
-    expect(screen.getAllByText('Player, Midfielder, Defender, 🇦🇷')).toHaveLength(5)
+    expect(screen.getAllByText('Midfielder, Defender')).toHaveLength(5)
+    expect(screen.getAllByRole('img', { name: 'Argentina' })).toHaveLength(5)
     expect(container.querySelectorAll('[data-kind="missing"] svg.text-ink-3').length).toBeGreaterThan(0)
     expect(container.querySelectorAll('[data-kind="met"] svg.text-positive').length).toBeGreaterThan(0)
     noAmber(container)
@@ -270,7 +272,7 @@ describe('D5.1 · Hockia suggests', () => {
     renderAt(<HockiaSuggestsScreen roleId="r1" />)
     expect(screen.getByTestId('suggests-footnote').textContent).toBe(SUGGESTS_FOOTNOTE)
     const input = screen.getByTestId('suggests-composer-input') as HTMLInputElement
-    expect(input.placeholder).toBe('Ask Hockia: EU passport, start in January…')
+    expect(input.placeholder).toBe('Ask Hockia')
     fireEvent.change(input, { target: { value: 'EU passport' } })
     fireEvent.click(screen.getByTestId('suggests-composer-send'))
     expect(screen.getByTestId('ask-route')).toBeTruthy()

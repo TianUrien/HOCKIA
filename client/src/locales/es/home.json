@@ -791,8 +791,7 @@
       "cta": "Revisar"
     },
     "quiet": {
-      "title": "{{title}} todavía no tiene postulaciones",
-      "subtitle": "Compártela con tu red",
+      "title": "Todavía no hay postulaciones",
       "cta": "Abrir"
     },
     "available": {

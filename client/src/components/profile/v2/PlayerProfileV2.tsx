@@ -597,6 +597,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           title={t('playerProfileV2.roles.title')}
           count={coachRoles.length > 0 ? coachRoles.length : null}
           action={owner && props.onPostRole ? t('playerProfileV2.roles.post') : coachRoles.length > 2 ? t('playerProfileV2.roles.seeAll') : null}
+          actionLabel={owner && props.onPostRole ? t('playerProfileV2.roles.postAria') : undefined}
           onAction={owner && props.onPostRole ? props.onPostRole : () => navigate('/opportunities')}
         >
           <div className="flex flex-col gap-2.5 px-4">

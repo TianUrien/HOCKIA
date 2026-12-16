@@ -315,7 +315,18 @@ export function decisionToast(firstName: string, status: 'shortlisted' | 'maybe'
     : tClub('recruitingCopy.toast.declined', { name: firstName })
 }
 
-/** "Player · Midfielder · Defender" — the role line under every person row. */
+/**
+ * The role line on a list where everyone is a player (Find players, Shortlist,
+ * Hockia suggests, applicants of a player opportunity): the positions alone,
+ * because "Player" says nothing there. Falls back to the full line when there
+ * is no position, or when the person is not a player.
+ */
+export function playerPositionsLine(p: { role: string | null; position: string | null; secondaryPosition: string | null }): string {
+  if ((p.role ?? 'player') !== 'player' || !(p.position || p.secondaryPosition)) return personRoleLine(p)
+  return [p.position, p.secondaryPosition].filter((v, i, a): v is string => Boolean(v) && a.indexOf(v) === i).map((v) => humanizeToken(v) ?? v).join(', ')
+}
+
+/** "Player, Midfielder, Defender" — the role line under every person row. */
 export function personRoleLine(p: { role: string | null; position: string | null; secondaryPosition: string | null }): string {
   const positions = [p.position, p.secondaryPosition].filter((v, i, a): v is string => Boolean(v) && a.indexOf(v) === i).map((v) => humanizeToken(v) ?? v)
   return [roleLabel((p.role ?? 'player') as 'player'), ...positions].join(', ')

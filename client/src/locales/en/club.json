@@ -503,9 +503,9 @@
     "niceToHave": "Nice to have"
   },
   "newContextSheet": {
-    "saved": "Context saved. Ranking for it now.",
-    "saveFailed": "Could not save the context. Try again.",
-    "title": "New context",
+    "saved": "Search saved. People are now ranked for it.",
+    "saveFailed": "Couldn't save the search. Try again.",
+    "title": "New search",
     "intro": "A saved search for scouting without a posting. Only you see this.",
     "close": "Close",
     "position": "Position",

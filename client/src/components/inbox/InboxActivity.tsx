@@ -26,6 +26,8 @@ const GROUP_KEYS = {
 
 
 const isRequestKind = (kind: string) => kind === 'friend_request_received' || kind === 'club_invitation_received'
+const OWN_OPPORTUNITY_KINDS: ReadonlySet<string> = new Set(['opportunity_still_open_prompt', 'opportunity_still_open_last_call', 'opportunity_closed_unconfirmed'])
+
 /**
  * Inbox › Activity (Figma 100:531): profile views, club replies, expired
  * applications, references — one list, newest first. Rows are List item /
@@ -54,6 +56,7 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
   const pendingFriendshipId = useNotificationStore((s) => s.pendingFriendshipId)
   const clubInvite = useRespondToClubInvite()
   const role = useAuthStore((st) => st.profile?.role)
+  const ownAvatar = useAuthStore((st) => st.profile?.avatar_url)
 
   const rows = useMemo(
     () =>
@@ -144,7 +147,10 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
                   leading={
                     actor
                       ? <EntityAvatar src={actor.avatarUrl} name={name} role={actor.role} size={40} />
-                      : <ActivityIconCircle icon={config.icon} />
+                      // "Is this still open?" is about the club's own opportunity: its crest, not a loose icon.
+                      : role === 'club' && ownAvatar && OWN_OPPORTUNITY_KINDS.has(notification.kind)
+                        ? <EntityAvatar src={ownAvatar} name={null} role="club" size={40} />
+                        : <ActivityIconCircle icon={config.icon} />
                   }
                   text={config.getTitle(notification)}
                   detail={description}

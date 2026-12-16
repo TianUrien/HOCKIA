@@ -13,7 +13,6 @@ import type { Profile } from '@/lib/supabase'
 import type { ClubProfileShape } from '@/pages/ClubDashboard'
 import { leagueBandNote } from '@/lib/clubProfileCopy'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
-import { formatDayMonth, isEnglish } from '@/i18n/format'
 import { countryLabel } from '@/i18n/countryNames'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
@@ -45,14 +44,6 @@ interface ClubLeagueScreenProps {
 type Side = 'men' | 'women'
 type League = { id: number; name: string; tier: number | null; band: number | null; province: string | null }
 type WorldClub = { id: string; clubName: string; crestUrl: string | null; claimedAt: string | null; country: { name: string; flag: string | null } | null; countryId: number }
-
-const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-function monthDay(iso: string | null): string | null {
-  if (!iso) return null
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return null
-  return isEnglish() ? `${MONTH[d.getMonth()]} ${d.getDate()}` : formatDayMonth(d, false)
-}
 
 export default function ClubLeagueScreen({ profile, parent: parentLabel, onBack, onLink }: ClubLeagueScreenProps) {
   const t = useProfileEditT()
@@ -145,7 +136,7 @@ export default function ClubLeagueScreen({ profile, parent: parentLabel, onBack,
 
   const crest = club?.crestUrl ?? profile.avatar_url ?? null
   const crestSrc = crest ? getImageUrl(crest, 'avatar-sm') ?? crest : null
-  const linkedLine = club ? [[club.country?.flag, countryLabel(club.country?.name)].filter(Boolean).join(' ') || null, club.claimedAt ? t('leagueClub.linkedOn', { date: monthDay(club.claimedAt) }) : null].filter(Boolean).join(', ') : null
+  const linkedLine = club ? [club.country?.flag, countryLabel(club.country?.name)].filter(Boolean).join(' ') : null
 
   const storedName = (side: Side) => (side === 'men' ? profile.mens_league_division : profile.womens_league_division)?.trim() || null
   // Same-named leagues carry their province on the row too ("Premier League · Victoria").

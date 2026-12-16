@@ -8,23 +8,23 @@ import type { ContextKind } from '@/lib/newContext'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
-// Own chunk: the Post a role form pieces load only when "New context" is tapped.
+// Own chunk: the Post a role form pieces load only when "New search" is tapped.
 const NewContextSheet = lazyWithRetry(() => import('./NewContextSheet'))
 
 /**
  * Ranked for (Figma U2 203:1809, the only context control since 16 Oct 2026;
  * first drawn as D1.23 355:528) — opened by the "Ranked for" pill. Open roles (one context each) and saved
- * contexts, plus "No context". Picking one makes it active and re-ranks
- * Find players; the Shortlist follows the same role. "New context" opens
- * the short criteria form (Post a role step 1) and saves a custom context,
+ * searches, plus "Not set". Picking one makes it active and re-ranks
+ * Find players; the Shortlist follows the same role. "New search" opens
+ * the short criteria form (Post a role step 1) and saves a search,
  * which becomes the active one.
  */
 interface Props {
   open: boolean
   contexts: ContextLike[]
   activeId: string | null
-  /** Role titles and "to review" counts, by opportunity id. */
-  roles: Map<string, { title: string; toReview: number }>
+  /** Titles and application counts, by opportunity id. No counts = not known here, so nothing is said about them. */
+  roles: Map<string, { title: string; toReview?: number; total?: number }>
   onPick: (ctx: ContextLike | null) => void
   onClose: () => void
   /** Which people this screen ranks; a new context is of this kind. */
@@ -39,14 +39,14 @@ export function RankedForSheet({ open, contexts, activeId, roles, onPick, onClos
   const first = (a: ContextLike, b: ContextLike) => Number(b.id === activeId) - Number(a.id === activeId)
   const roleContexts = contexts.filter((c) => c.type === 'opportunity').sort(first)
   const saved = contexts.filter((c) => c.type !== 'opportunity').sort(first)
-  const option = (key: string, title: string, detail: string, selected: boolean, pick: () => void) => (
+  const option = (key: string, title: string, detail: string | null, selected: boolean, pick: () => void) => (
     <button key={key} type="button" role="radio" aria-checked={selected} onClick={pick} className="flex min-h-[64px] w-full items-center gap-3 rounded-card bg-surface-grouped px-4 py-3 text-left">
       <span className={cn('flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2', selected ? 'border-hockia-primary bg-hockia-primary' : 'border-ink-4 bg-white')} aria-hidden="true">
         {selected && <svg viewBox="0 0 12 12" className="h-3 w-3 text-white"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[17px] leading-[22px] text-ink-1">{title}</span>
-        <span className="block truncate text-secondary text-ink-2">{detail}</span>
+        {detail && <span className="block truncate text-secondary text-ink-2">{detail}</span>}
       </span>
     </button>
   )
@@ -57,16 +57,18 @@ export function RankedForSheet({ open, contexts, activeId, roles, onPick, onClos
     return [pos, title].filter(Boolean).join(', ') || contextPillLabel(c)
   }
   const roleDetail = (c: ContextLike) => {
-    const n = c.opportunity_id ? roles.get(c.opportunity_id)?.toReview ?? 0 : 0
-    return n > 0 ? t('rankedForSheet.toReview', { count: n }) : t('rankedForSheet.noApplicants')
+    const r = c.opportunity_id ? roles.get(c.opportunity_id) : undefined
+    if (r?.total === undefined) return null
+    if (r.toReview) return t('rankedForSheet.toReview', { count: r.toReview })
+    return r.total > 0 ? t('rankedForSheet.nothingToReview') : t('rankedForSheet.noApplicants')
   }
   return (
     <>
     <BottomSheet open={open && !creating} onClose={onClose} ariaLabel={t('rankedForSheet.title')}>
       <div className="relative px-5 pb-2 pt-1">
         <h2 className="pr-10 text-[22px] font-bold leading-7 text-ink-1">{t('rankedForSheet.title')}</h2>
-        <p className="text-[14px] leading-[19px] text-ink-2">{t('rankedForSheet.intro')}</p>
-        <button type="button" onClick={onClose} aria-label={t('rankedForSheet.close')} className="absolute right-3 top-0 flex h-10 w-10 items-center justify-center text-ink-3">
+        <p className="pr-10 text-[14px] leading-[19px] text-ink-2">{t('rankedForSheet.intro')}</p>
+        <button type="button" onClick={onClose} aria-label={t('rankedForSheet.close')} className="absolute right-2 top-0 flex h-11 w-11 items-center justify-center text-ink-3">
           <X className="h-5 w-5" strokeWidth={2} />
         </button>
       </div>

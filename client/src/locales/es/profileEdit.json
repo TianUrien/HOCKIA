@@ -339,7 +339,6 @@
     "title": "Club y liga",
     "intro": "Aparece junto al nombre de tu club para deportistas, y es la referencia con la que se compara su nivel para calcular el encaje.",
     "yourClub": "Tu club en Hockia",
-    "linkedOn": "vinculado el {{date}}",
     "linked": "Vinculado",
     "notLinkedTitle": "Todavía sin vincular",
     "notLinkedBody": "Vincula tu club para que deportistas vean tu liga y se puedan comparar niveles al calcular el encaje.",

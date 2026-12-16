@@ -53,7 +53,7 @@ export function LargeTitleBar({ title, trailing, leading, className }: LargeTitl
         {leading}
         <h1 ref={ref} className="min-w-0 truncate text-large-title text-ink-1">{title}</h1>
       </div>
-      {trailing ? <div className="flex shrink-0 items-center">{trailing}</div> : null}
+      {trailing ? <div className="flex shrink-0 items-center pl-2">{trailing}</div> : null}
     </div>
   )
 }
