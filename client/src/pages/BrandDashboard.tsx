@@ -763,7 +763,7 @@ export default function BrandDashboard() {
                           type="button"
                           onClick={loadMoreAmbassadors}
                           disabled={ambassadorsLoading}
-                          className="px-6 py-2 text-sm font-medium text-hockia-primary bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors disabled:opacity-50"
+                          className="max-lg:min-h-[44px] px-6 py-2 text-sm font-medium text-hockia-primary bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors disabled:opacity-50"
                         >
                           {ambassadorsLoading ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -854,7 +854,7 @@ export default function BrandDashboard() {
                           type="button"
                           onClick={loadMoreFollowers}
                           disabled={followersLoading}
-                          className="px-6 py-2 text-sm font-medium text-hockia-primary bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors disabled:opacity-50"
+                          className="max-lg:min-h-[44px] px-6 py-2 text-sm font-medium text-hockia-primary bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors disabled:opacity-50"
                         >
                           {followersLoading ? (
                             <Loader2 className="w-4 h-4 animate-spin" />

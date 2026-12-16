@@ -108,7 +108,7 @@ export function ProductCard({
                   key={i}
                   type="button"
                   aria-label={t('productCard.goToImage', { n: i + 1 })}
-                  className={`w-2 h-2 rounded-full transition-colors ${
+                  className={`w-2 h-2 rounded-full transition-colors max-lg:pointer-events-none ${
                     i === currentSlide ? 'bg-indigo-500' : 'bg-gray-300'
                   }`}
                   onClick={() => {

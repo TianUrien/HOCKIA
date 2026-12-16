@@ -41,6 +41,7 @@ import { countryLabel } from '@/i18n/countryNames'
 import { ProfileLeaf, LeafBarAction } from '@/components/profile/mobile/ProfileLeaf'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { cn } from '@/lib/utils'
+import Skeleton from './Skeleton'
 
 const JOURNEY_BUCKET = 'journey'
 
@@ -189,8 +190,13 @@ export default function UmpireAppointmentsSection({
 
   const body = (
     <>
-      {loading ? (
+      {loading ? (leaf ? (
+        <div className="space-y-3" role="status" aria-label={t('umpireSection.loading')}>
+          {[1, 2, 3].map((i) => <Skeleton key={i} width="100%" height={112} className="rounded-xl" />)}
+        </div>
+      ) : (
         <div className="text-sm text-gray-400">{t('umpireSection.loading')}</div>
+      )
       ) : error ? (
         <div className="text-sm text-red-600">{error}</div>
       ) : appointments.length === 0 ? (

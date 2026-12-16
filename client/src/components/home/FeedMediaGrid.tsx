@@ -136,7 +136,7 @@ export function FeedMediaGrid({ media, onImageClick, altPrefix: altPrefixProp }:
   if (count === 1) {
     const item = displayItems[0]
     const isVideo = (item.media_type ?? 'image') === 'video'
-    const aspectClass = isVideo ? 'aspect-video' : 'aspect-[4/3] max-h-[500px]'
+    const aspectClass = isVideo ? 'w-full aspect-video' : 'w-full aspect-[4/3] max-h-[500px]'
 
     return (
       <div className="overflow-hidden">
