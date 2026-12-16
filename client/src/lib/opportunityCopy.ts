@@ -64,8 +64,8 @@ function categoryLabel(gender: string | null | undefined): string | undefined {
 }
 
 /**
- * The team's own colour (Opportunities v2 ruling, 2026-10-16): women #be123c,
- * men #0369a1, mixed #6c2bd9, from the Figma category/* variables (tokens).
+ * The team's own colour (palette of 2026-10-25): women #ab4832, men #137685,
+ * mixed #3a3550, from the Figma category/* variables (tokens.css).
  * Girls and Boys follow the women's and men's palettes. These colours live in
  * chips, filter dots and the detail "Team" fact only — never a background.
  */

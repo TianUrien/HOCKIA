@@ -19,9 +19,8 @@ import { publicProfileShareUrl } from '@/lib/profileShare'
 import { nextStepPart, NEXT_STEP_COPY, type CompletenessPart } from '@/lib/profileV2'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
 import SignInPromptModal from '@/components/SignInPromptModal'
-import { ProfileViewersSection } from '@/components/ProfileViewersSection'
+import { ProfileViewersSheet } from '@/components/profile/ProfileViewersSheet'
 import { PostComposerModal } from '@/components/home/PostComposerModal'
-import { BottomSheet } from '@/components/ui/BottomSheet'
 import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import type { ClubProfileShape } from '@/pages/ClubDashboard'
 import { cn } from '@/lib/utils'
@@ -370,9 +369,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
 
       <SignInPromptModal isOpen={signIn} onClose={() => setSignIn(false)} title={t('club.profile.signInTitle')} action="connect" />
       {owner && (
-        <BottomSheet open={viewers} onClose={() => setViewers(false)} ariaLabel={t('club.profile.viewsSheet')}>
-          <div className="px-1 pb-4"><ProfileViewersSection /></div>
-        </BottomSheet>
+        <ProfileViewersSheet open={viewers} onClose={() => setViewers(false)} club />
       )}
       {composer && (
         <PostComposerModal isOpen={composer} onClose={() => setComposer(false)} onPostCreated={() => { setComposer(false); data.refresh() }} />

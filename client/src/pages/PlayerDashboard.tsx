@@ -71,15 +71,14 @@ const OpenToPlayScreen = lazyWithRetry(() => import('@/components/profile/mobile
 const InviteSheet = lazyWithRetry(() => import('@/components/club/InviteSheet'))
 
 // `?section=` query param → DOM anchor id. Used by the deep-link scroll
-// hook so notifications like ?tab=profile&section=viewers land on the
-// right card instead of the top of the page.
+// hook so notification links land on the right card instead of the top of the
+// page. (section=viewers is not an anchor: it opens ProfileViewersLinkSheet.)
 //
 // The May 2026 Community redesign added `connections` and `references` so
 // the Hero pills (Connections / References under the player's name) can
 // route to the unified /community hub and scroll to the relevant area
 // instead of bouncing the user to the old focused tabs.
 const PLAYER_SECTION_ANCHORS = {
-  viewers: 'profile-viewers',
   connections: 'community-connections',
   references: 'community-references',
   comments: 'community-comments',
@@ -358,7 +357,7 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
   }, [searchParams, routeParams.username, routeParams.id, readOnly, navigate])
 
   // Section + sub-section deep-link scroll. Notifications and shareable
-  // URLs (e.g. /dashboard/profile?section=viewers, /dashboard/profile/journey)
+  // URLs (e.g. /dashboard/profile?section=connections, /dashboard/profile/journey)
   // used to land at the top of the page; the hook anchors them. With PR2
   // the section URL segment plays the role the `?tab=` param used to.
   useTabDeepLinkScroll({

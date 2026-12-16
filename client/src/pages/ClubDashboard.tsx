@@ -46,12 +46,6 @@ const SquadScreen = lazyWithRetry(() => import('@/components/club/SquadScreen'))
 // Club photos (Photos row of Edit club profile, D1.27): phone leaf for the owner; desktop keeps the v1 Media section.
 const ClubManageMediaScreen = lazyWithRetry(() => import('@/components/club/ClubManageMediaScreen'))
 
-// `?section=` query param → DOM anchor id. Drives the deep-link scroll
-// for notifications + shareable URLs (e.g. ?section=viewers).
-const CLUB_SECTION_ANCHORS = {
-  viewers: 'profile-viewers',
-} as const
-
 type TabType =
   | 'profile'
   | 'media'
@@ -277,7 +271,6 @@ export default function ClubDashboard({
     }
   }, [activeTab, isLeagueLeaf, isLinkLeaf, readOnly, visitorBasePath, navigate])
 
-  const sectionParam = searchParams.get('section')
   const profileId = profile?.id ?? null
 
   // Hero roster count — single-row probe of get_club_members.
@@ -357,8 +350,6 @@ export default function ClubDashboard({
   useTabDeepLinkScroll({
     activeTab,
     tabParam: sectionFromRoute ?? null,
-    sectionParam,
-    sectionAnchors: CLUB_SECTION_ANCHORS,
   })
 
   // Refresh profile strength when switching tabs.

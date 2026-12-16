@@ -15,10 +15,9 @@ import { useHomeT } from '@/i18n/ns/home'
  *   - "2 coaches viewed your profile this week"
  *   - "1 club and 1 coach viewed your profile this week"
  *
- * Tap "See viewers" → deep-links to the user's own dashboard viewers
- * section: /dashboard/profile?tab=profile&section=viewers (the exact route
- * the profile-viewed notification uses; ProfileViewersSection mounts on the
- * owner dashboard and the section=viewers anchor scrolls to it). NOTE: this
+ * Tap "See viewers" → /dashboard/profile?tab=profile&section=viewers, the
+ * address the profile-viewed notice uses: ProfileViewersLinkSheet opens the
+ * list over the member's own profile. NOTE: this
  * must NOT use profilePath() — that resolves to the PUBLIC /players/:username
  * profile (the "you are viewing your network profile" page), which has no
  * viewers list.

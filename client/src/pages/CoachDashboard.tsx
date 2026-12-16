@@ -59,7 +59,6 @@ import { startCreate } from '@/components/create/createStartStore'
 // /coaches/:username?section=connections lands on the Connections
 // section inside the Community hub.
 const COACH_SECTION_ANCHORS = {
-  viewers: 'profile-viewers',
   connections: 'community-connections',
   references: 'community-references',
   comments: 'community-comments',

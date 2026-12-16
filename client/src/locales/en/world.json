@@ -147,8 +147,7 @@
       "contactLabel": "Contact",
       "addContactEmail": "Add contact email",
       "messageClub": "Message the club",
-      "signInTitle": "Sign in to connect with this club",
-      "viewsSheet": "Profile views"
+      "signInTitle": "Sign in to connect with this club"
     },
     "public": {
       "invalidUrl": "Invalid profile URL",

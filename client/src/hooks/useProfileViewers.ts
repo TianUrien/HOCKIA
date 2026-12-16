@@ -26,10 +26,12 @@ export function useProfileViewers(days: number = 30, limit: number = 20) {
   const [viewers, setViewers] = useState<ProfileViewer[]>([])
   const [stats, setStats] = useState<ProfileViewStats | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
 
   const fetchData = useCallback(async () => {
     try {
       setIsLoading(true)
+      setFailed(false)
 
       const [viewersRes, statsRes] = await Promise.all([
         supabase.rpc('get_my_profile_viewers', { p_days: days, p_limit: limit }),
@@ -37,9 +39,14 @@ export function useProfileViewers(days: number = 30, limit: number = 20) {
       ])
 
       if (viewersRes.error) throw viewersRes.error
-      if (statsRes.error) throw statsRes.error
 
       setViewers((viewersRes.data as ProfileViewer[]) || [])
+
+      // The totals are extra: without them the list still shows.
+      if (statsRes.error) {
+        logger.error('[useProfileViewers] stats error:', statsRes.error)
+        return
+      }
 
       const statsData = statsRes.data as unknown as ProfileViewStats & { success: boolean }
       if (statsData.success) {
@@ -53,6 +60,7 @@ export function useProfileViewers(days: number = 30, limit: number = 20) {
       }
     } catch (err) {
       logger.error('[useProfileViewers] error:', err)
+      setFailed(true)
     } finally {
       setIsLoading(false)
     }
@@ -62,5 +70,5 @@ export function useProfileViewers(days: number = 30, limit: number = 20) {
     fetchData()
   }, [fetchData])
 
-  return { viewers, stats, isLoading, refetch: fetchData }
+  return { viewers, stats, isLoading, failed, refetch: fetchData }
 }
