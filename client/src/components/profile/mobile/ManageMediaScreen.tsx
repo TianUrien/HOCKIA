@@ -38,6 +38,8 @@ import { useMediaT } from '@/i18n/ns/media'
 interface ManageMediaScreenProps {
   profileId: string
   onBack: () => void
+  /** Coaches and umpires: photos only, as on their profile. */
+  photosOnly?: boolean
 }
 
 type Pending =
@@ -82,7 +84,7 @@ function Section({ title, count, action, onAction, secondary, onSecondary, child
   )
 }
 
-export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScreenProps) {
+export default function ManageMediaScreen({ profileId, onBack, photosOnly = false }: ManageMediaScreenProps) {
   const t = useMediaT()
   const { profile, refreshProfile } = useAuthStore()
   const navigate = useNavigate()
@@ -198,10 +200,11 @@ export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScre
   return (
     <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="manage-media-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={t('manageMedia.parent')} title={t('manageMedia.title')} onBack={onBack} />
+        <DetailNavBar parent={t('manageMedia.parent')} title={photosOnly ? t('manageMedia.photosTitle') : t('manageMedia.title')} onBack={onBack} />
       </div>
 
       <div className="flex flex-col gap-7 px-5 pt-2">
+        {!photosOnly && <>
         <Section title={t('manageMedia.highlightSection')} action={highlights.length || legacyHighlight ? t('manageMedia.highlightAdd') : undefined} onAction={() => setUploadKind('highlight')}>
           <ShareToHomePrompt video={shareVideo} onDone={() => setShareVideo(null)} />
           {videos.loading ? (
@@ -251,6 +254,7 @@ export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScre
             </button>
           )}
         </Section>
+        </>}
 
         <Section
           title={t('manageMedia.photosTitle')}

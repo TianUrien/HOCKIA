@@ -50,6 +50,8 @@ interface EditProfileModalProps {
   isOpen: boolean
   onClose: () => void
   role: 'player' | 'coach' | 'club' | 'umpire'
+  /** Umpires: open the form scrolled to this field. */
+  initialField?: 'level' | 'federation' | null
 }
 
 type ProfileFormData = {
@@ -369,7 +371,7 @@ function candidateIntentUpdate(formData: ProfileFormData): TablesUpdate<'profile
   }
 }
 
-export default function EditProfileModal({ isOpen, onClose, role }: EditProfileModalProps) {
+export default function EditProfileModal({ isOpen, onClose, role, initialField = null }: EditProfileModalProps) {
   const { profile, setProfile } = useAuthStore()
   const t = useProfileEditT()
   const tEnums = useEnumsT()
@@ -527,6 +529,17 @@ export default function EditProfileModal({ isOpen, onClose, role }: EditProfileM
     const initial = buildInitialFormData(profile)
     return JSON.stringify(formData) !== JSON.stringify(initial)
   }, [formData, profile])
+
+  // Scrolled, not focused: a keyboard over the form would hide what it opened at.
+  const hasProfile = Boolean(profile)
+  useEffect(() => {
+    if (!isOpen || !hasProfile || !initialField) return
+    const id = window.setTimeout(() => {
+      const label = document.querySelector(`label[for="${initialField === 'level' ? 'edit-umpire-level' : 'edit-federation'}"]`)
+      label?.scrollIntoView({ block: 'start' })
+    }, 50)
+    return () => window.clearTimeout(id)
+  }, [isOpen, hasProfile, initialField])
 
   const handleDismiss = useCallback(() => {
     if (loading) {

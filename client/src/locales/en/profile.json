@@ -1,4 +1,9 @@
 {
+  "profileLeaf": {
+    "parent": "Profile",
+    "posts": "Posts",
+    "comments": "Comments"
+  },
   "dashboardRouter": {
     "loadError": {
       "title": "Something went wrong loading your profile.",
@@ -943,8 +948,8 @@
       "post": "+ Post an opportunity",
       "seeAll": "See all",
       "empty": "No open opportunities right now.",
-      "seeAllCount_one": "See all {{count}} roles",
-      "seeAllCount_other": "See all {{count}} roles"
+      "seeAllCount_one": "See {{count}} opportunity",
+      "seeAllCount_other": "See all {{count}} opportunities"
     },
     "references": {
       "title": "References",

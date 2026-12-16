@@ -274,6 +274,10 @@
     "footnote": "Counts are distinct members. Test accounts, hidden profiles and your own visits are never counted."
   },
   "dashboard": {
+    "leaf": {
+      "add": "Add",
+      "invite": "Invite"
+    },
     "tabs": {
       "overview": "Overview",
       "products": "Products",

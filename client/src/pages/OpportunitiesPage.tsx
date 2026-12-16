@@ -168,8 +168,11 @@ export default function OpportunitiesPage() {
   // today's list and gets "My roles" next to it. Players are untouched.
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const candidateCoach = isCandidateCoach(profile)
-  const recruitingCoach = isRecruitingCoach(profile)
   const [coachView, setCoachView] = useState<'roles' | 'mine'>(() => (searchParams.get('view') === 'mine' ? 'mine' : 'roles'))
+  // A coach sent here to manage their own ("See all" on the profile) gets them
+  // even with recruiting switched off since they posted.
+  const [openedOnMine] = useState(coachView === 'mine')
+  const recruitingCoach = isRecruitingCoach(profile) || (openedOnMine && profile?.role === 'coach')
   // Desktop D3 (Figma 195:889, ruling 16 Oct 2026): a club's /opportunities is
   // its own roles; a recruiting coach gets them under "My roles" on every width.
   const clubDesktop = !isPhone && profile?.role === 'club'

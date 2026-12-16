@@ -35,6 +35,9 @@ import { logger } from '@/lib/logger'
 import { getTimeAgo, getInitials } from '@/lib/utils'
 import Skeleton from '@/components/Skeleton'
 import BrandProfileV2 from '@/components/profile/v2/BrandProfileV2'
+import PushStack, { type StackScreen } from '@/components/nav/PushStack'
+import { LeafBarAction, ProfileLeaf } from '@/components/profile/mobile/ProfileLeaf'
+import { LEAF_FROM_PROFILE, useLeafNavigation } from '@/hooks/useLeafNavigation'
 import BrandEditScreen from '@/components/brands/BrandEditScreen'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useBrandsT } from '@/i18n/ns/brands'
@@ -61,10 +64,8 @@ export default function BrandDashboard() {
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [activeTab, setActiveTab] = useState<TabType>(() => {
-    const param = searchParams.get('tab') as TabType | null
-    return param && TABS.some(tab => tab.id === param) ? param : 'overview'
-  })
+  const tabParam = searchParams.get('tab') as TabType | null
+  const activeTab: TabType = tabParam && TABS.some(tab => tab.id === tabParam) ? tabParam : 'overview'
   const [showEditModal, setShowEditModal] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -226,14 +227,6 @@ export default function BrandDashboard() {
     }
   }, [brand, brandLoading, profile?.role, navigate])
 
-  // Sync tab with URL
-  useEffect(() => {
-    const tabParam = searchParams.get('tab') as TabType | null
-    if (tabParam && TABS.some(tab => tab.id === tabParam) && tabParam !== activeTab) {
-      setActiveTab(tabParam)
-    }
-  }, [searchParams, activeTab])
-
   // Refresh profile strength when switching to overview tab
   useEffect(() => {
     if (activeTab === 'overview') {
@@ -263,11 +256,21 @@ export default function BrandDashboard() {
   }, [percentage, strengthLoading, addToast, t])
 
   const handleTabChange = (tab: TabType) => {
-    setActiveTab(tab)
     const next = new URLSearchParams(searchParams)
+    if (isPhone) {
+      for (const key of ['section', 'action', 'tab']) next.delete(key)
+      if (tab === 'overview') { setSearchParams(next, { replace: true }); return }
+      next.set('tab', tab)
+      // A push, so Back (the bar, the swipe and Android's) returns to the profile.
+      setSearchParams(next, { state: LEAF_FROM_PROFILE })
+      return
+    }
     next.set('tab', tab)
     setSearchParams(next, { replace: true })
   }
+
+  const phoneTab = isPhone && activeTab !== 'overview' ? activeTab : null
+  const leafNav = useLeafNavigation({ open: phoneTab !== null, toProfile: () => handleTabChange('overview') })
 
   const handleProductSubmit = async (data: CreateProductInput | UpdateProductInput, isEdit: boolean) => {
     if (isEdit && editingProduct) {
@@ -439,12 +442,467 @@ export default function BrandDashboard() {
     )
   }
 
+  // One content for both widths: under the tabs on desktop, a screen of its own on the phone.
+  const tabContent = (
+          <>
+            {/* Overview is Profile v2 (BrandProfileV2) on every screen size. */}
+
+            {/* Products Tab */}
+            {activeTab === 'products' && (
+              <div className="space-y-6 animate-fade-in">
+                {!isPhone && (
+                <div className="flex items-center justify-between">
+                  <h2 className="text-2xl font-bold text-gray-900">{t('dashboard.products.title')}</h2>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => { setEditingProduct(null); setShowAddProductModal(true) }}
+                    className="gap-2"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t('dashboard.products.add')}
+                  </Button>
+                </div>
+                )}
+
+                {productsLoading ? (
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                    {[1, 2, 3].map(i => (
+                      <div key={i} className="rounded-xl border border-gray-200 overflow-hidden">
+                        <Skeleton width="100%" height={200} />
+                        <div className="p-4 space-y-2">
+                          <Skeleton width="60%" height={20} />
+                          <Skeleton width="100%" height={16} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : products.length === 0 ? (
+                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+                    <Package className="w-12 h-12 text-gray-500 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('dashboard.products.emptyTitle')}</h3>
+                    <p className="text-gray-600 max-w-md mx-auto mb-4">
+                      {t('dashboard.products.emptyBody')}
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => { setEditingProduct(null); setShowAddProductModal(true) }}
+                      className="gap-2"
+                    >
+                      <Plus className="w-4 h-4" />
+                      {t('dashboard.products.addFirst')}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                    {products.map(product => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        brandWebsiteUrl={brand.website_url}
+                        isOwner
+                        onEdit={(p) => { setEditingProduct(p); setShowAddProductModal(true) }}
+                        onDelete={(p) => setProductToDelete(p)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Posts Tab */}
+            {activeTab === 'posts' && (
+              <div className="space-y-6 animate-fade-in">
+                {!isPhone && (
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-2xl font-bold text-gray-900">{t('dashboard.posts.title')}</h2>
+                    <p className="text-sm text-gray-500 mt-0.5">{t('dashboard.posts.subtitle')}</p>
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => { setEditingPost(null); setShowAddPostModal(true) }}
+                    className="gap-2"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t('dashboard.posts.new')}
+                  </Button>
+                </div>
+                )}
+
+                {postsLoading ? (
+                  <div className="space-y-4">
+                    {[1, 2].map(i => (
+                      <div key={i} className="rounded-xl border border-gray-200 p-4 space-y-3">
+                        <Skeleton width="60%" height={18} />
+                        <Skeleton width="100%" height={14} />
+                        <Skeleton width="80%" height={14} />
+                      </div>
+                    ))}
+                  </div>
+                ) : posts.length === 0 ? (
+                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+                    <FileText className="w-12 h-12 text-gray-500 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('dashboard.posts.emptyTitle')}</h3>
+                    <p className="text-gray-600 max-w-md mx-auto mb-4">
+                      {t('dashboard.posts.emptyBody')}
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => { setEditingPost(null); setShowAddPostModal(true) }}
+                      className="gap-2"
+                    >
+                      <Plus className="w-4 h-4" />
+                      {t('dashboard.posts.createFirst')}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {posts.map(post => (
+                      <BrandPostCard
+                        key={post.id}
+                        post={post}
+                        brandName={brand.name}
+                        brandSlug={brand.slug}
+                        brandLogoUrl={brand.logo_url}
+                        brandIsVerified={brand.is_verified}
+                        isOwner
+                        onEdit={(p) => { setEditingPost(p); setShowAddPostModal(true) }}
+                        onDelete={(p) => setPostToDelete(p)}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* Home Feed Posts */}
+                {profile?.id && (
+                  <div className="mt-8 pt-8 border-t border-gray-200">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('dashboard.posts.homeFeed')}</h3>
+                    <ProfilePostsTab profileId={profile.id} />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Ambassadors Tab */}
+            {activeTab === 'ambassadors' && (
+              <div className="space-y-6 animate-fade-in">
+                {!isPhone && (
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-2xl font-bold text-gray-900">{t('dashboard.ambassadors.title')}</h2>
+                    {ambassadorsTotal > 0 && (
+                      <span className="text-sm text-gray-500 sm:hidden">{t('dashboard.total', { n: brandCount(ambassadorsTotal) })}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {ambassadorsTotal > 0 && (
+                      <span className="text-sm text-gray-500 hidden sm:inline">{t('dashboard.total', { n: brandCount(ambassadorsTotal) })}</span>
+                    )}
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setShowAddAmbassadorModal(true)}
+                      className="gap-2 w-full sm:w-auto"
+                    >
+                      <Plus className="w-4 h-4" />
+                      {t('dashboard.ambassadors.invite')}
+                    </Button>
+                  </div>
+                </div>
+                )}
+
+                {ambassadorsLoading && ambassadors.length === 0 ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map(i => (
+                      <div key={i} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3">
+                        <Skeleton width={40} height={40} className="rounded-full" />
+                        <div className="flex-1 space-y-2">
+                          <Skeleton width="40%" height={16} />
+                          <Skeleton width="25%" height={12} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : ambassadors.length === 0 ? (
+                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+                    <Award className="w-12 h-12 text-gray-500 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('dashboard.ambassadors.emptyTitle')}</h3>
+                    <p className="text-gray-600 max-w-md mx-auto mb-4">
+                      {t('dashboard.ambassadors.emptyBody')}
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setShowAddAmbassadorModal(true)}
+                      className="gap-2"
+                    >
+                      <Plus className="w-4 h-4" />
+                      {t('dashboard.ambassadors.inviteFirst')}
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    {/* Pending Requests */}
+                    {pendingAmbassadors.length > 0 && (
+                      <div>
+                        <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">
+                          {t('dashboard.ambassadors.pendingHeading', { n: brandCount(pendingAmbassadors.length) })}
+                        </h3>
+                        <div className="space-y-3">
+                          {pendingAmbassadors.map(ambassador => (
+                            <div
+                              key={ambassador.player_id}
+                              className="flex items-center gap-3 bg-surface-grouped rounded-xl border border-line p-4"
+                            >
+                              <Link
+                                to={`/players/id/${ambassador.player_id}`}
+                                className="flex items-center gap-3 flex-1 min-w-0"
+                              >
+                                <Avatar
+                                  src={ambassador.avatar_url}
+                                  initials={ambassador.full_name?.slice(0, 2) || '?'}
+                                  size="sm"
+                                  role="player"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <p className="text-sm font-semibold text-gray-900 truncate">
+                                      {ambassador.full_name || t('dashboard.unknown')}
+                                    </p>
+                                    <span className="inline-flex shrink-0 items-center px-2 py-0.5 rounded-full text-xs font-medium bg-white text-ink-2">
+                                      {t('dashboard.ambassadors.pending')}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-gray-500 truncate">
+                                    {[ambassador.position, ambassador.current_club]
+                                      .filter(Boolean)
+                                      .join(', ') || tEnums('role.player')}
+                                  </p>
+                                </div>
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => setAmbassadorToRemove({
+                                  player_id: ambassador.player_id,
+                                  full_name: ambassador.full_name,
+                                  status: ambassador.status,
+                                })}
+                                className="shrink-0 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                aria-label={t('dashboard.ambassadors.cancelAria')}
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Active Ambassadors */}
+                    {acceptedAmbassadors.length > 0 && (
+                      <div>
+                        {pendingAmbassadors.length > 0 && (
+                          <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">
+                            {t('dashboard.ambassadors.activeHeading', { n: brandCount(acceptedAmbassadors.length) })}
+                          </h3>
+                        )}
+                        <div className="space-y-3">
+                          {acceptedAmbassadors.map(ambassador => (
+                            <div
+                              key={ambassador.player_id}
+                              className="flex items-center gap-3 bg-white rounded-xl border border-gray-200 p-4 hover:border-gray-300 transition-colors"
+                            >
+                              <Link
+                                to={`/players/id/${ambassador.player_id}`}
+                                className="flex items-center gap-3 flex-1 min-w-0"
+                              >
+                                <Avatar
+                                  src={ambassador.avatar_url}
+                                  initials={ambassador.full_name?.slice(0, 2) || '?'}
+                                  size="sm"
+                                  role="player"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-semibold text-gray-900 truncate">
+                                    {ambassador.full_name || t('dashboard.unknown')}
+                                  </p>
+                                  <p className="text-xs text-gray-500 truncate">
+                                    {[ambassador.position, ambassador.current_club]
+                                      .filter(Boolean)
+                                      .join(', ') || tEnums('role.player')}
+                                  </p>
+                                </div>
+                                <span className="hidden sm:inline-flex"><RoleBadge role="player" /></span>
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => setAmbassadorToRemove({
+                                  player_id: ambassador.player_id,
+                                  full_name: ambassador.full_name,
+                                  status: ambassador.status,
+                                })}
+                                className="shrink-0 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                aria-label={t('dashboard.ambassadors.removeAria')}
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Load more */}
+                    {hasMoreAmbassadors && (
+                      <div className="flex justify-center pt-2">
+                        <button
+                          type="button"
+                          onClick={loadMoreAmbassadors}
+                          disabled={ambassadorsLoading}
+                          className="px-6 py-2 text-sm font-medium text-hockia-primary bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors disabled:opacity-50"
+                        >
+                          {ambassadorsLoading ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            t('dashboard.loadMore')
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Followers Tab */}
+            {activeTab === 'followers' && (
+              <div className="space-y-6 animate-fade-in">
+                {!isPhone && (
+                <div className="flex items-center justify-between">
+                  <h2 className="text-2xl font-bold text-gray-900">{t('dashboard.followers.title')}</h2>
+                  {followersTotal > 0 && (
+                    <span className="text-sm text-gray-500">{t('dashboard.total', { n: brandCount(followersTotal) })}</span>
+                  )}
+                </div>
+                )}
+                {isPhone && followersTotal > 0 && <p className="text-secondary text-ink-2">{t('dashboard.total', { n: brandCount(followersTotal) })}</p>}
+
+                {followersLoading && followers.length === 0 ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map(i => (
+                      <div key={i} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3">
+                        <Skeleton width={40} height={40} className="rounded-full" />
+                        <div className="flex-1 space-y-2">
+                          <Skeleton width="40%" height={16} />
+                          <Skeleton width="25%" height={12} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : followers.length === 0 ? (
+                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+                    <Users className="w-12 h-12 text-gray-500 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('dashboard.followers.emptyTitle')}</h3>
+                    <p className="text-gray-600 max-w-md mx-auto">
+                      {t('dashboard.followers.emptyBody')}
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-3">
+                      {followers.map(follower => (
+                        <Link
+                          key={follower.profile_id}
+                          to={
+                            follower.role === 'club'
+                              ? `/clubs/id/${follower.profile_id}`
+                              : follower.role === 'coach'
+                                ? `/coaches/id/${follower.profile_id}`
+                                : follower.role === 'umpire'
+                                  ? `/umpires/id/${follower.profile_id}`
+                                  : `/players/id/${follower.profile_id}`
+                          }
+                          className="flex items-center gap-3 bg-white rounded-xl border border-gray-200 p-4 hover:border-gray-300 transition-colors"
+                        >
+                          <Avatar
+                            src={follower.avatar_url}
+                            initials={getInitials(follower.full_name)}
+                            role={follower.role}
+                            size="sm"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-gray-900 truncate">
+                              {follower.full_name || t('dashboard.unknown')}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {t('dashboard.followers.followed', { ago: getTimeAgo(follower.followed_at, true) })}
+                            </p>
+                          </div>
+                          <RoleBadge role={follower.role} />
+                        </Link>
+                      ))}
+                    </div>
+
+                    {/* Load more */}
+                    {followers.length < followersTotal && (
+                      <div className="flex justify-center pt-2">
+                        <button
+                          type="button"
+                          onClick={loadMoreFollowers}
+                          disabled={followersLoading}
+                          className="px-6 py-2 text-sm font-medium text-hockia-primary bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors disabled:opacity-50"
+                        >
+                          {followersLoading ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            t('dashboard.loadMore')
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </>
+  )
+  const leafAction = phoneTab === 'products'
+    ? { label: t('dashboard.leaf.add'), run: () => { setEditingProduct(null); setShowAddProductModal(true) } }
+    : phoneTab === 'posts'
+      ? { label: t('dashboard.leaf.add'), run: () => { setEditingPost(null); setShowAddPostModal(true) } }
+      : phoneTab === 'ambassadors'
+        ? { label: t('dashboard.leaf.invite'), run: () => setShowAddAmbassadorModal(true) }
+        : null
+  const stackTop: StackScreen | null = phoneTab ? {
+    key: phoneTab,
+    depth: 1,
+    ...leafNav,
+    node: (
+      <ProfileLeaf
+        title={t(`dashboard.tabs.${phoneTab}`)}
+        onBack={leafNav.back}
+        testId={`brand-${phoneTab}-leaf`}
+        trailing={leafAction ? <LeafBarAction label={leafAction.label} onClick={leafAction.run} testId={`brand-${phoneTab}-add`} /> : undefined}
+      >
+        {tabContent}
+      </ProfileLeaf>
+    ),
+  } : null
+
   return (
-    <div className={`min-h-screen ${activeTab === 'overview' ? 'bg-white lg:bg-surface-subtle' : 'bg-gray-50'}`}>
+    <div className={`min-h-screen ${isPhone || activeTab === 'overview' ? 'bg-white lg:bg-surface-subtle' : 'bg-gray-50'}`}>
       <Header mobileHidden />
 
+      <PushStack
+        enabled={isPhone}
+        top={stackTop}
+        base={(
       <main data-testid="brand-dashboard" className="max-w-7xl mx-auto px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:pt-under-header-lg pb-12">
-        {activeTab === 'overview' ? (
+        {isPhone || activeTab === 'overview' ? (
           // Profile v2 — brand own, phone (Figma PR13).
           <div className="-mx-4 -mt-[calc(env(safe-area-inset-top)+0.75rem)] md:-mx-6 lg:mt-0">
             <BrandProfileV2
@@ -614,426 +1072,14 @@ export default function BrandDashboard() {
             />
           </div>
 
-          <div className="p-6 md:p-8">
-            {/* Overview is Profile v2 (BrandProfileV2) on every screen size. */}
-
-            {/* Products Tab */}
-            {activeTab === 'products' && (
-              <div className="space-y-6 animate-fade-in">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-2xl font-bold text-gray-900">{t('dashboard.products.title')}</h2>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => { setEditingProduct(null); setShowAddProductModal(true) }}
-                    className="gap-2"
-                  >
-                    <Plus className="w-4 h-4" />
-                    {t('dashboard.products.add')}
-                  </Button>
-                </div>
-
-                {productsLoading ? (
-                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                    {[1, 2, 3].map(i => (
-                      <div key={i} className="rounded-xl border border-gray-200 overflow-hidden">
-                        <Skeleton width="100%" height={200} />
-                        <div className="p-4 space-y-2">
-                          <Skeleton width="60%" height={20} />
-                          <Skeleton width="100%" height={16} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : products.length === 0 ? (
-                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
-                    <Package className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('dashboard.products.emptyTitle')}</h3>
-                    <p className="text-gray-600 max-w-md mx-auto mb-4">
-                      {t('dashboard.products.emptyBody')}
-                    </p>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => { setEditingProduct(null); setShowAddProductModal(true) }}
-                      className="gap-2"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {t('dashboard.products.addFirst')}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                    {products.map(product => (
-                      <ProductCard
-                        key={product.id}
-                        product={product}
-                        brandWebsiteUrl={brand.website_url}
-                        isOwner
-                        onEdit={(p) => { setEditingProduct(p); setShowAddProductModal(true) }}
-                        onDelete={(p) => setProductToDelete(p)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Posts Tab */}
-            {activeTab === 'posts' && (
-              <div className="space-y-6 animate-fade-in">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-2xl font-bold text-gray-900">{t('dashboard.posts.title')}</h2>
-                    <p className="text-sm text-gray-500 mt-0.5">{t('dashboard.posts.subtitle')}</p>
-                  </div>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => { setEditingPost(null); setShowAddPostModal(true) }}
-                    className="gap-2"
-                  >
-                    <Plus className="w-4 h-4" />
-                    {t('dashboard.posts.new')}
-                  </Button>
-                </div>
-
-                {postsLoading ? (
-                  <div className="space-y-4">
-                    {[1, 2].map(i => (
-                      <div key={i} className="rounded-xl border border-gray-200 p-4 space-y-3">
-                        <Skeleton width="60%" height={18} />
-                        <Skeleton width="100%" height={14} />
-                        <Skeleton width="80%" height={14} />
-                      </div>
-                    ))}
-                  </div>
-                ) : posts.length === 0 ? (
-                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
-                    <FileText className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('dashboard.posts.emptyTitle')}</h3>
-                    <p className="text-gray-600 max-w-md mx-auto mb-4">
-                      {t('dashboard.posts.emptyBody')}
-                    </p>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => { setEditingPost(null); setShowAddPostModal(true) }}
-                      className="gap-2"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {t('dashboard.posts.createFirst')}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {posts.map(post => (
-                      <BrandPostCard
-                        key={post.id}
-                        post={post}
-                        brandName={brand.name}
-                        brandSlug={brand.slug}
-                        brandLogoUrl={brand.logo_url}
-                        brandIsVerified={brand.is_verified}
-                        isOwner
-                        onEdit={(p) => { setEditingPost(p); setShowAddPostModal(true) }}
-                        onDelete={(p) => setPostToDelete(p)}
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {/* Home Feed Posts */}
-                {profile?.id && (
-                  <div className="mt-8 pt-8 border-t border-gray-200">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('dashboard.posts.homeFeed')}</h3>
-                    <ProfilePostsTab profileId={profile.id} />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Ambassadors Tab */}
-            {activeTab === 'ambassadors' && (
-              <div className="space-y-6 animate-fade-in">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-2xl font-bold text-gray-900">{t('dashboard.ambassadors.title')}</h2>
-                    {ambassadorsTotal > 0 && (
-                      <span className="text-sm text-gray-500 sm:hidden">{t('dashboard.total', { n: brandCount(ambassadorsTotal) })}</span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {ambassadorsTotal > 0 && (
-                      <span className="text-sm text-gray-500 hidden sm:inline">{t('dashboard.total', { n: brandCount(ambassadorsTotal) })}</span>
-                    )}
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => setShowAddAmbassadorModal(true)}
-                      className="gap-2 w-full sm:w-auto"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {t('dashboard.ambassadors.invite')}
-                    </Button>
-                  </div>
-                </div>
-
-                {ambassadorsLoading && ambassadors.length === 0 ? (
-                  <div className="space-y-3">
-                    {[1, 2, 3].map(i => (
-                      <div key={i} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3">
-                        <Skeleton width={40} height={40} className="rounded-full" />
-                        <div className="flex-1 space-y-2">
-                          <Skeleton width="40%" height={16} />
-                          <Skeleton width="25%" height={12} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : ambassadors.length === 0 ? (
-                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
-                    <Award className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('dashboard.ambassadors.emptyTitle')}</h3>
-                    <p className="text-gray-600 max-w-md mx-auto mb-4">
-                      {t('dashboard.ambassadors.emptyBody')}
-                    </p>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => setShowAddAmbassadorModal(true)}
-                      className="gap-2"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {t('dashboard.ambassadors.inviteFirst')}
-                    </Button>
-                  </div>
-                ) : (
-                  <>
-                    {/* Pending Requests */}
-                    {pendingAmbassadors.length > 0 && (
-                      <div>
-                        <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">
-                          {t('dashboard.ambassadors.pendingHeading', { n: brandCount(pendingAmbassadors.length) })}
-                        </h3>
-                        <div className="space-y-3">
-                          {pendingAmbassadors.map(ambassador => (
-                            <div
-                              key={ambassador.player_id}
-                              className="flex items-center gap-3 bg-surface-grouped rounded-xl border border-line p-4"
-                            >
-                              <Link
-                                to={`/players/id/${ambassador.player_id}`}
-                                className="flex items-center gap-3 flex-1 min-w-0"
-                              >
-                                <Avatar
-                                  src={ambassador.avatar_url}
-                                  initials={ambassador.full_name?.slice(0, 2) || '?'}
-                                  size="sm"
-                                  role="player"
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2">
-                                    <p className="text-sm font-semibold text-gray-900 truncate">
-                                      {ambassador.full_name || t('dashboard.unknown')}
-                                    </p>
-                                    <span className="inline-flex shrink-0 items-center px-2 py-0.5 rounded-full text-xs font-medium bg-white text-ink-2">
-                                      {t('dashboard.ambassadors.pending')}
-                                    </span>
-                                  </div>
-                                  <p className="text-xs text-gray-500 truncate">
-                                    {[ambassador.position, ambassador.current_club]
-                                      .filter(Boolean)
-                                      .join(', ') || tEnums('role.player')}
-                                  </p>
-                                </div>
-                              </Link>
-                              <button
-                                type="button"
-                                onClick={() => setAmbassadorToRemove({
-                                  player_id: ambassador.player_id,
-                                  full_name: ambassador.full_name,
-                                  status: ambassador.status,
-                                })}
-                                className="shrink-0 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                                aria-label={t('dashboard.ambassadors.cancelAria')}
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Active Ambassadors */}
-                    {acceptedAmbassadors.length > 0 && (
-                      <div>
-                        {pendingAmbassadors.length > 0 && (
-                          <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">
-                            {t('dashboard.ambassadors.activeHeading', { n: brandCount(acceptedAmbassadors.length) })}
-                          </h3>
-                        )}
-                        <div className="space-y-3">
-                          {acceptedAmbassadors.map(ambassador => (
-                            <div
-                              key={ambassador.player_id}
-                              className="flex items-center gap-3 bg-white rounded-xl border border-gray-200 p-4 hover:border-gray-300 transition-colors"
-                            >
-                              <Link
-                                to={`/players/id/${ambassador.player_id}`}
-                                className="flex items-center gap-3 flex-1 min-w-0"
-                              >
-                                <Avatar
-                                  src={ambassador.avatar_url}
-                                  initials={ambassador.full_name?.slice(0, 2) || '?'}
-                                  size="sm"
-                                  role="player"
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-semibold text-gray-900 truncate">
-                                    {ambassador.full_name || t('dashboard.unknown')}
-                                  </p>
-                                  <p className="text-xs text-gray-500 truncate">
-                                    {[ambassador.position, ambassador.current_club]
-                                      .filter(Boolean)
-                                      .join(', ') || tEnums('role.player')}
-                                  </p>
-                                </div>
-                                <span className="hidden sm:inline-flex"><RoleBadge role="player" /></span>
-                              </Link>
-                              <button
-                                type="button"
-                                onClick={() => setAmbassadorToRemove({
-                                  player_id: ambassador.player_id,
-                                  full_name: ambassador.full_name,
-                                  status: ambassador.status,
-                                })}
-                                className="shrink-0 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                                aria-label={t('dashboard.ambassadors.removeAria')}
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Load more */}
-                    {hasMoreAmbassadors && (
-                      <div className="flex justify-center pt-2">
-                        <button
-                          type="button"
-                          onClick={loadMoreAmbassadors}
-                          disabled={ambassadorsLoading}
-                          className="px-6 py-2 text-sm font-medium text-hockia-primary bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors disabled:opacity-50"
-                        >
-                          {ambassadorsLoading ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            t('dashboard.loadMore')
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* Followers Tab */}
-            {activeTab === 'followers' && (
-              <div className="space-y-6 animate-fade-in">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-2xl font-bold text-gray-900">{t('dashboard.followers.title')}</h2>
-                  {followersTotal > 0 && (
-                    <span className="text-sm text-gray-500">{t('dashboard.total', { n: brandCount(followersTotal) })}</span>
-                  )}
-                </div>
-
-                {followersLoading && followers.length === 0 ? (
-                  <div className="space-y-3">
-                    {[1, 2, 3].map(i => (
-                      <div key={i} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3">
-                        <Skeleton width={40} height={40} className="rounded-full" />
-                        <div className="flex-1 space-y-2">
-                          <Skeleton width="40%" height={16} />
-                          <Skeleton width="25%" height={12} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : followers.length === 0 ? (
-                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
-                    <Users className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('dashboard.followers.emptyTitle')}</h3>
-                    <p className="text-gray-600 max-w-md mx-auto">
-                      {t('dashboard.followers.emptyBody')}
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="space-y-3">
-                      {followers.map(follower => (
-                        <Link
-                          key={follower.profile_id}
-                          to={
-                            follower.role === 'club'
-                              ? `/clubs/id/${follower.profile_id}`
-                              : follower.role === 'coach'
-                                ? `/coaches/id/${follower.profile_id}`
-                                : follower.role === 'umpire'
-                                  ? `/umpires/id/${follower.profile_id}`
-                                  : `/players/id/${follower.profile_id}`
-                          }
-                          className="flex items-center gap-3 bg-white rounded-xl border border-gray-200 p-4 hover:border-gray-300 transition-colors"
-                        >
-                          <Avatar
-                            src={follower.avatar_url}
-                            initials={getInitials(follower.full_name)}
-                            role={follower.role}
-                            size="sm"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-gray-900 truncate">
-                              {follower.full_name || t('dashboard.unknown')}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              {t('dashboard.followers.followed', { ago: getTimeAgo(follower.followed_at, true) })}
-                            </p>
-                          </div>
-                          <RoleBadge role={follower.role} />
-                        </Link>
-                      ))}
-                    </div>
-
-                    {/* Load more */}
-                    {followers.length < followersTotal && (
-                      <div className="flex justify-center pt-2">
-                        <button
-                          type="button"
-                          onClick={loadMoreFollowers}
-                          disabled={followersLoading}
-                          className="px-6 py-2 text-sm font-medium text-hockia-primary bg-white border border-gray-200 rounded-full hover:bg-gray-50 transition-colors disabled:opacity-50"
-                        >
-                          {followersLoading ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            t('dashboard.loadMore')
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
+          <div className="p-6 md:p-8">{tabContent}
           </div>
         </div>
         </>
         )}
       </main>
+        )}
+      />
 
       {/* Edit Brand Modal */}
       {/* Phone: the Edit profile screen (Figma PR22); desktop keeps the form dialog. */}

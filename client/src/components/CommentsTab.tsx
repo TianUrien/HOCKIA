@@ -23,6 +23,8 @@ import { getDateFnsLocale } from '@/i18n/format'
 interface CommentsTabProps {
   profileId: string
   highlightedCommentIds?: Set<string>
+  /** The screen around it already says "Comments" (phone sub-screen). */
+  hideTitle?: boolean
   /** Profile role being viewed — drives tone of composer placeholder
    * and empty-state copy. Optional; defaults to generic wording. */
   profileRole?: Profile['role'] | null
@@ -128,7 +130,7 @@ function CommentComposerInfo() {
   )
 }
 
-export default function CommentsTab({ profileId, highlightedCommentIds, profileRole, forceVisitorMode = false }: CommentsTabProps) {
+export default function CommentsTab({ profileId, highlightedCommentIds, profileRole, forceVisitorMode = false, hideTitle = false }: CommentsTabProps) {
   const t = useProfileT()
   const { profile: authProfile, user } = useAuthStore()
   const { addToast } = useToastStore()
@@ -459,7 +461,7 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-bold text-gray-900">{t('commentsTab.title')}</h2>
+              {!hideTitle && <h2 className="text-2xl font-bold text-gray-900">{t('commentsTab.title')}</h2>}
               <InfoTooltip label={t('commentsTab.howItWorks')} alignment="start">
                 <CommentsHeaderInfo />
               </InfoTooltip>

@@ -297,6 +297,10 @@
     "footnote": "Cada integrante se cuenta una vez. Nunca se cuentan cuentas de prueba, perfiles ocultos ni tus propias visitas."
   },
   "dashboard": {
+    "leaf": {
+      "add": "Agregar",
+      "invite": "Invitar"
+    },
     "tabs": {
       "overview": "Resumen",
       "products": "Productos",

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronRight } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
@@ -82,7 +82,10 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
   const [openId, setOpenId] = useState<string | null>(initialReferenceId)
   // Arrived from a profile card → back returns to the profile, not the list.
   const [cameFromProfile, setCameFromProfile] = useState(Boolean(initialReferenceId))
-  const [asking, setAsking] = useState(false)
+  // ?ask=<friend> opens the request with that friend picked (Home's "new friend" card).
+  const [searchParams] = useSearchParams()
+  const [askFriendId, setAskFriendId] = useState(own ? searchParams.get('ask') : null)
+  const [asking, setAsking] = useState(Boolean(askFriendId))
   const [writingId, setWritingId] = useState<string | null>(null)
   // Withdrawing has no undo — always confirmed first (same pattern as Delete
   // on Career entry).
@@ -252,12 +255,13 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
       {own && (
         <AddReferenceModal
           isOpen={asking}
-          onClose={() => setAsking(false)}
+          onClose={() => { setAsking(false); setAskFriendId(null) }}
           friends={friendOptions}
           onSubmit={refs.requestReference}
           isSubmitting={refs.isMutating('request')}
           remainingSlots={refs.maxReferences - refs.acceptedCount}
           requesterRole={profileRole}
+          preselectedFriendId={askFriendId}
         />
       )}
       <ConfirmActionModal

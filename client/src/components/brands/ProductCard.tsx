@@ -131,7 +131,7 @@ export function ProductCard({
                   e.stopPropagation()
                   setShowMenu(!showMenu)
                 }}
-                className="p-1.5 bg-black/50 rounded-full text-white hover:bg-black/70 transition-colors"
+                className="relative p-1.5 before:absolute before:-inset-2 before:content-[''] bg-black/50 rounded-full text-white hover:bg-black/70 transition-colors"
                 aria-label={t('productCard.actions')}
               >
                 <MoreHorizontal className="w-4 h-4" />
@@ -145,7 +145,7 @@ export function ProductCard({
                       setShowMenu(false)
                       onEdit?.(product)
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 max-lg:min-h-[44px]"
                   >
                     <Pencil className="w-4 h-4" />
                     {t('productCard.edit')}
@@ -156,7 +156,7 @@ export function ProductCard({
                       setShowMenu(false)
                       onDelete?.(product)
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 max-lg:min-h-[44px]"
                   >
                     <Trash2 className="w-4 h-4" />
                     {t('productCard.delete')}
@@ -180,7 +180,7 @@ export function ProductCard({
             href={tagOutboundLink(externalUrl, 'product', product.name, 'brand_page')}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors max-lg:min-h-[44px]"
           >
             {t('productCard.learnMore')}
             <ExternalLink className="w-3.5 h-3.5" />

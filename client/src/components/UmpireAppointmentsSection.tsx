@@ -38,6 +38,9 @@ import { dayFirst } from '@/lib/dayFirst'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
 import UmpireAppointmentEditor from './UmpireAppointmentEditor'
 import { countryLabel } from '@/i18n/countryNames'
+import { ProfileLeaf, LeafBarAction } from '@/components/profile/mobile/ProfileLeaf'
+import { buttonClassName } from '@/components/ui/buttonClasses'
+import { cn } from '@/lib/utils'
 
 const JOURNEY_BUCKET = 'journey'
 
@@ -50,6 +53,8 @@ interface UmpireAppointmentsSectionProps {
   isOwnProfile?: boolean
   /** Open the "Add" editor on arrival (Hockia AI "Add my latest match"). Owner only. */
   startAdding?: boolean
+  /** Phone: the section is the whole screen, with this title and Back in its bar. */
+  leaf?: { title: string; onBack: () => void }
 }
 
 type ProfileEditT = ReturnType<typeof useProfileEditT>
@@ -132,6 +137,7 @@ export default function UmpireAppointmentsSection({
   readOnly = false,
   isOwnProfile = false,
   startAdding = false,
+  leaf,
 }: UmpireAppointmentsSectionProps) {
   const t = useProfileEditT()
   const navigate = useNavigate()
@@ -177,31 +183,12 @@ export default function UmpireAppointmentsSection({
     }
   }
 
-  return (
-    <section className="mt-6 bg-white rounded-2xl shadow-sm p-5 md:p-7 animate-slide-in-up">
-      <div className="flex items-center justify-between gap-3 mb-5">
-        <h2 className="text-2xl font-bold text-gray-900 inline-flex items-center gap-2">
-          <Award className="w-6 h-6 text-ink-2" />
-          {t('umpireSection.title')}
-          {appointments.length > 0 && ' '}
-          {appointments.length > 0 && (
-            <span className="text-base font-normal text-gray-400">
-              {appointments.length}
-            </span>
-          )}
-        </h2>
-        {!readOnly && (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {t('umpireSection.add')}
-          </button>
-        )}
-      </div>
+  const primaryButton = (desktop: string) => (leaf ? buttonClassName({ size: 'large', className: 'gap-1.5' }) : desktop)
+  const iconButton = leaf ? 'flex h-11 w-11 items-center justify-center rounded-full' : 'p-1.5 rounded-lg'
+  const confirmButton = leaf ? 'min-h-[44px] px-4 text-secondary' : 'px-2.5 py-1 text-xs'
 
+  const body = (
+    <>
       {loading ? (
         <div className="text-sm text-gray-400">{t('umpireSection.loading')}</div>
       ) : error ? (
@@ -222,7 +209,7 @@ export default function UmpireAppointmentsSection({
               <button
                 type="button"
                 onClick={() => navigate('/dashboard/profile?tab=officiating')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-hockia-primary to-hockia-secondary px-3.5 py-2 text-sm font-medium text-white hover:opacity-90 transition-opacity"
+                className={primaryButton('inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-hockia-primary to-hockia-secondary px-3.5 py-2 text-sm font-medium text-white hover:opacity-90 transition-opacity')}
               >
                 <Plus className="w-3.5 h-3.5" />
                 {t('umpireSection.addFirstPublic')}
@@ -238,7 +225,7 @@ export default function UmpireAppointmentsSection({
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-hockia-primary to-hockia-secondary px-3.5 py-1.5 text-sm font-medium text-white hover:opacity-90 transition-opacity"
+              className={primaryButton('inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-hockia-primary to-hockia-secondary px-3.5 py-1.5 text-sm font-medium text-white hover:opacity-90 transition-opacity')}
             >
               <Plus className="w-3.5 h-3.5" />
               {t('umpireSection.addFirst')}
@@ -333,7 +320,7 @@ export default function UmpireAppointmentsSection({
                         <button
                           type="button"
                           onClick={() => openEdit(a)}
-                          className="p-1.5 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                          className={cn(iconButton, 'text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors')}
                           aria-label={t('umpireSection.editLabel')}
                           title={t('umpireSection.editTitle')}
                         >
@@ -342,7 +329,7 @@ export default function UmpireAppointmentsSection({
                         <button
                           type="button"
                           onClick={() => handleDeleteRequest(a.id)}
-                          className={`p-1.5 rounded-lg transition-colors ${
+                          className={`${iconButton} transition-colors ${
                             isPendingDelete
                               ? 'text-red-600 bg-red-50'
                               : 'text-gray-500 hover:text-red-600 hover:bg-red-50'
@@ -365,14 +352,14 @@ export default function UmpireAppointmentsSection({
                         <button
                           type="button"
                           onClick={() => setPendingDeleteId(null)}
-                          className="px-2.5 py-1 rounded-md text-xs font-medium text-gray-700 bg-white border border-gray-200 hover:bg-gray-50"
+                          className={cn(confirmButton, 'rounded-md font-medium text-gray-700 bg-white border border-gray-200 hover:bg-gray-50')}
                         >
                           {t('umpireSection.cancel')}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteConfirm(a.id)}
-                          className="px-2.5 py-1 rounded-md text-xs font-medium text-white bg-red-600 hover:bg-red-700"
+                          className={cn(confirmButton, 'rounded-md font-medium text-white bg-red-600 hover:bg-red-700')}
                         >
                           {t('umpireSection.delete')}
                         </button>
@@ -397,6 +384,48 @@ export default function UmpireAppointmentsSection({
           onSave={handleSave}
         />
       )}
+    </>
+  )
+
+  if (leaf) {
+    return (
+      <ProfileLeaf
+        title={leaf.title}
+        onBack={leaf.onBack}
+        testId="matches-leaf"
+        trailing={readOnly ? undefined : <LeafBarAction label={t('umpireSection.add')} onClick={openCreate} testId="matches-add" />}
+      >
+        {body}
+      </ProfileLeaf>
+    )
+  }
+
+  return (
+    <section className="mt-6 bg-white rounded-2xl shadow-sm p-5 md:p-7 animate-slide-in-up">
+      <div className="flex items-center justify-between gap-3 mb-5">
+        <h2 className="text-2xl font-bold text-gray-900 inline-flex items-center gap-2">
+          <Award className="w-6 h-6 text-ink-2" />
+          {t('umpireSection.title')}
+          {appointments.length > 0 && ' '}
+          {appointments.length > 0 && (
+            <span className="text-base font-normal text-gray-400">
+              {appointments.length}
+            </span>
+          )}
+        </h2>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {t('umpireSection.add')}
+          </button>
+        )}
+      </div>
+
+      {body}
     </section>
   )
 }

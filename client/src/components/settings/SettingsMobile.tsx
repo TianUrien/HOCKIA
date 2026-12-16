@@ -221,7 +221,7 @@ function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
         </div>
       </SettingsGroup>
 
-      <SettingsGroup label={t('accountGroup.label')} footer={isClub ? undefined : dobFooter(isPlayer)}>
+      <SettingsGroup label={t('accountGroup.label')} footer={!isClub && dob ? dobFooter(isPlayer) : undefined}>
         <SettingsRow title={t('accountGroup.emailSignIn')} value={providerName ?? t('accountGroup.emailValue')} onClick={() => go('account')} />
         {!isClub && dob && <SettingsRow title={t('accountGroup.dob')} value={dob} />}
         {!isClub && languages.length > 0 && <SettingsRow title={t('accountGroup.languages')} subtitle={languageList} />}

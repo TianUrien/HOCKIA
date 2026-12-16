@@ -12,7 +12,7 @@ import { useSettingsT } from '@/i18n/ns/settings'
  */
 export function SettingsGroup({ label, footer, trailingLabels, children, id }: { label?: string; footer?: ReactNode; trailingLabels?: string[]; children: ReactNode; id?: string }) {
   return (
-    <section id={id} className="mt-6 scroll-mt-20 first:mt-2">
+    <section id={id} className="mt-6 scroll-mt-[calc(env(safe-area-inset-top)+68px)] first:mt-2">
       {(label || trailingLabels) && (
         <div className="flex items-end justify-between px-4 pb-2">
           <h2 className="text-caption font-semibold uppercase tracking-[0.06em] text-ink-3">{label}</h2>

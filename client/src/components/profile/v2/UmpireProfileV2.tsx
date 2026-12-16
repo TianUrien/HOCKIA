@@ -57,6 +57,8 @@ export interface UmpireProfileV2Props {
   onEdit: () => void
   /** Phones: open the About sheet in place instead of the full editor. */
   onEditAbout?: () => void
+  /** Opens the edit form at the level or the federation. */
+  onEditLevel?: (field: 'level' | 'federation') => void
   onMessage: () => void
   sendingMessage: boolean
   onViewPublic: () => void
@@ -264,7 +266,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
           name={name}
           age={age}
           roleLine={owner && !level ? t('umpireProfileV2.addLevelLine') : roleLine}
-          roleLineAction={owner && !level ? props.onEdit : null}
+          roleLineAction={owner && !level ? () => (props.onEditLevel ? props.onEditLevel('level') : props.onEdit()) : null}
           place={place}
           nationalities={nationalities}
           role="umpire"
@@ -301,7 +303,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
             detail={federation ? t('umpireProfileV2.federation.detail') : null}
             tone={federation ? undefined : 'muted'}
             leading={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-hockia-soft text-hockia-primary"><Shield className="h-5 w-5" strokeWidth={1.8} /></span>}
-            onClick={!federation && owner ? props.onEdit : undefined}
+            onClick={!federation && owner ? () => (props.onEditLevel ? props.onEditLevel('federation') : props.onEdit()) : undefined}
           />
         )}
         <div className="flex gap-2.5">
