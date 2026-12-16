@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pageScrollY } from '@/hooks/useBodyScrollLock'
 
 /**
  * Phones: the strip behind the status bar (clock, battery) once content
@@ -12,7 +13,7 @@ export function StatusBarStrip({ enabled = true }: { enabled?: boolean }) {
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') { setEdge(0); return }
     let frame = 0
-    const update = () => { frame = 0; setEdge(Math.min(1, Math.max(0, window.scrollY) / 24)) }
+    const update = () => { frame = 0; setEdge(Math.min(1, Math.max(0, pageScrollY()) / 24)) }
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
     update()
     window.addEventListener('scroll', onScroll, { passive: true })

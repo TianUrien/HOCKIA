@@ -25,8 +25,8 @@ export default function MyApplicationsPage() {
   return (
     <div className="min-h-screen bg-surface-subtle">
       <Header mobileHidden />
-      <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24">
-        <DetailNavBar parent={backLabelFrom(location.state, t('applications.backFallback'))} title={t('applications.title')} fallbackPath="/opportunities" />
+      <main className="mx-auto max-w-2xl pb-24 lg:pt-24">
+        <DetailNavBar pinned="subtle" parent={backLabelFrom(location.state, t('applications.backFallback'))} title={t('applications.title')} fallbackPath="/opportunities" />
         <h1 className="hidden px-5 pb-2 text-title text-ink-1 lg:block">{t('applications.title')}</h1>
         <MyApplicationsList variant="page" initialSegment={searchParams.get('segment') === 'closed' ? 'closed' : 'active'} onBrowse={() => navigate('/opportunities')} />
       </main>

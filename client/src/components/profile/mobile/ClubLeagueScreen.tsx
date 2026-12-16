@@ -165,8 +165,8 @@ export default function ClubLeagueScreen({ profile, parent: parentLabel, onBack,
   )
 
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)] lg:hidden" data-testid="club-league-screen">
-      <DetailNavBar parent={parent} onBack={onBack} trailing={<button type="button" onClick={onBack} className="text-body font-semibold text-hockia-primary">{t('leagueClub.done')}</button>} />
+    <div className="min-h-screen bg-white lg:hidden" data-testid="club-league-screen">
+      <DetailNavBar pinned="white" parent={parent} onBack={onBack} trailing={<button type="button" onClick={onBack} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('leagueClub.done')}</button>} />
       <div className="px-5 pb-2 pt-1.5">
         <h1 className="text-title-xl text-ink-1">{t('leagueClub.title')}</h1>
         <p className="mt-1 text-[14px] leading-5 text-ink-2">{t('leagueClub.intro')}</p>

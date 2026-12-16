@@ -1,7 +1,7 @@
 import { RoleAiEntry } from '@/components/hockiaAi/RoleAiEntry'
 import { ClubNoteOriginal } from './ClubNoteOriginal'
 import { roleViewerGate } from '@/lib/roleViewerGate'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { Check, ChevronRight, MessageCircle, Share, X } from 'lucide-react'
@@ -19,7 +19,7 @@ import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
 import { getShareOrigin } from '@/lib/profileShare'
 import { humanizeToken, positionLabel } from '@/lib/identity'
 import { dayFirst, parseDayFirst } from '@/lib/dayFirst'
-import { setStatusBarForBackground } from '@/lib/nativeUi'
+import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
 import { getImageUrl } from '@/lib/imageUrl'
 import {
   APPLICATION_TONE_CLASS,
@@ -140,21 +140,7 @@ export function OpportunityDetailMobile({
   const deadlineDays = daysUntil(vacancy.application_deadline)
   const [wordsOpen, setWordsOpen] = useState(false)
 
-  // The hero sits under the status bar: light icons while it is on screen,
-  // dark again once the white body scrolls past it (and on unmount). Past the
-  // hero a glass strip covers the status bar, or the body text would run
-  // under the clock (Android device pass, 2026-10-30).
-  const [pastHero, setPastHero] = useState(false)
-  useEffect(() => {
-    let light = true
-    void setStatusBarForBackground('dark-bg')
-    const onScroll = () => {
-      const shouldBeLight = window.scrollY < HERO_HEIGHT - 80
-      if (shouldBeLight !== light) { light = shouldBeLight; setPastHero(!light); void setStatusBarForBackground(light ? 'dark-bg' : 'light-bg') }
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => { window.removeEventListener('scroll', onScroll); void setStatusBarForBackground('light-bg') }
-  }, [])
+  const coverRef = useRef<HTMLDivElement>(null)
 
   // A decline can carry the club's own note (Figma 04 Club · Decline). The
   // player reads it here, where My applications' "Read the club's note" lands.
@@ -229,10 +215,9 @@ export function OpportunityDetailMobile({
 
   return (
     <div className="bg-white pb-[calc(84px+env(safe-area-inset-bottom))]" data-testid="role-detail">
-      {pastHero && (
-        <div aria-hidden="true" className="fixed inset-x-0 top-0 z-30 bg-white/92 backdrop-blur-[12px] lg:hidden" style={{ height: 'env(safe-area-inset-top)' }} data-testid="role-status-scrim" />
-      )}
+      <CoverStatusBar cover={coverRef} />
       {/* Hero: the cover under the status bar, glass controls, the title pinned to the bottom. */}
+      <div ref={coverRef}>
       <RoleCover coverUrl={vacancy.cover_url} crestUrl={identity.displayLogo} palette={palette} scrim="hero" className="w-full" style={{ height: HERO_HEIGHT }}>
         <div className="absolute right-4 flex items-center gap-2.5" style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }}>
           <button type="button" onClick={() => void share()} aria-label={t('detail.share')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px] before:absolute before:-inset-1 before:content-['']" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
@@ -258,6 +243,7 @@ export function OpportunityDetailMobile({
           </div>
         </div>
       </RoleCover>
+      </div>
       {report.sheet}
 
       {/* Who is hiring (+ who posted) */}
@@ -445,7 +431,7 @@ export function OpportunityDetailMobile({
       {!closed && !isPublisher && <SimilarOpportunities vacancy={vacancy} viewerId={userId} />}
 
       {!isPublisher && !closed && (canApply || hasApplied) && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/92 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="role-action-bar">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="role-action-bar">
           {/* Status chip (rebrand page 20): In review violet, Shortlisted green,
               Not this time / Withdrawn neutral grey, never a red or a grey bar. */}
           {hasApplied && status && (
@@ -482,7 +468,7 @@ export function OpportunityDetailMobile({
 
       {/* Can't apply here (coach on a player role, brand, umpire): Message only (audit A7). */}
       {!isPublisher && !closed && !canApply && !hasApplied && viewerGate.messageOnly && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/92 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="role-message-bar">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="role-message-bar">
           <button type="button" onClick={onMessage} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full border border-line bg-white text-body font-semibold text-ink-1 active:opacity-90">
             <MessageCircle className="h-5 w-5" strokeWidth={1.6} /> {messageLabel(identity)}
           </button>
@@ -492,7 +478,7 @@ export function OpportunityDetailMobile({
       {/* Closed role, viewer applied: no Apply, but they can still message
           the club about their application. Visitors get no bar at all. */}
       {closedView === 'applicant' && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/92 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="closed-message-bar">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="closed-message-bar">
           <button type="button" onClick={onMessage} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-surface-grouped text-body font-semibold text-ink-1 active:opacity-90">
             <MessageCircle className="h-5 w-5" strokeWidth={1.6} /> {messageLabel(identity)}
           </button>

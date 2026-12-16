@@ -2,6 +2,8 @@
 
 ## iOS (primary)
 - Design at 393 × 852 (iPhone). Respect safe areas once (avoid double insets: body padding + page padding + Capacitor content inset).
+- Detail screens that scroll keep their top bar: `DetailNavBar pinned="white|subtle"` (the bar owns the safe area, so the page does not pad it too). Over a cover, `CoverStatusBar` keeps the clock light until the cover has passed. Bars that follow the scroll read `pageScrollY()`, not `window.scrollY`, which is 0 under a sheet (2026-12-16).
+- Date and month fields need no iPhone-specific classes: `globals.css` makes WebKit respect their column (2026-12-16).
 - Large titles on root tabs, glass nav bars on scroll, bottom sheets with detents, swipe-down to dismiss full-screen views.
 - Liquid-glass style surfaces (blur + highlight) for floating bars and chips over photos.
 

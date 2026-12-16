@@ -6,6 +6,7 @@ import { useOwnerCrest } from '@/hooks/useOwnerCrest'
 import { CATEGORY_DOT_CLASSES, categoryFamily } from '@/lib/opportunityCopy'
 import { Chip } from '@/components/ui/Chip'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import { pinnedBar } from '@/lib/pinnedBar'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
@@ -128,9 +129,9 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
   const open = (a: Applicant) => navigate(`/dashboard/opportunities/${roleId}/applicants/${a.applicationId}`, { state: { from: location.pathname } })
 
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)] pb-28 lg:hidden" data-testid="applicants-screen">
+    <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="applicants-screen">
       {selecting ? (
-        <div className="flex min-h-[52px] items-center justify-between pl-2 pr-3" data-testid="select-bar-top">
+        <div className={cn(pinnedBar(), 'box-content flex min-h-[52px] items-center justify-between pl-2 pr-3')} data-testid="select-bar-top">
           <button type="button" onClick={endSelect} className="flex min-h-11 items-center px-2 text-body text-brand-primary">{t('applicantsScreen.cancel')}</button>
           <button type="button" onClick={() => setSelected(allPicked ? new Set() : new Set(list.map((a) => a.applicationId)))} className="flex min-h-11 items-center px-2 text-body text-brand-primary" data-testid="select-all">
             {allPicked ? t('applicantsScreen.deselectAll') : t('applicantsScreen.selectAll')}
@@ -138,6 +139,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
         </div>
       ) : (
       <DetailNavBar
+        pinned="white"
         parent={home.label}
         fallbackPath={home.path}
         onBack={() => navigate(home.path)}

@@ -60,9 +60,9 @@ export default function BrandPartnershipsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-subtle pt-[env(safe-area-inset-top)]" data-testid="brand-partnerships">
+    <div className="min-h-screen bg-surface-subtle" data-testid="brand-partnerships">
       <Header mobileHidden />
-      <DetailNavBar parent={t('partnerships.navParent')} title={t('partnerships.title')} fallbackPath="/settings" />
+      <DetailNavBar pinned="subtle" parent={t('partnerships.navParent')} title={t('partnerships.title')} fallbackPath="/settings" />
       <main className="mx-auto max-w-[640px] pb-28 pt-2 lg:pt-under-header-lg">
         {!f ? <div className="mx-4 mt-4 h-32 animate-pulse rounded-[20px] bg-white" /> : (
           <>
