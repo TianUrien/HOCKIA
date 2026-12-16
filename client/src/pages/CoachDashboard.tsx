@@ -553,7 +553,7 @@ export default function CoachDashboard({
   const handleFriendsClick = () => navigateToCommunitySection('connections')
 
   // Phone: the coach's own list in Opportunities ("Mine"), where they are managed.
-  const handleManageOpportunities = () => (isPhone ? navigate('/opportunities?view=mine') : handleTabChange('opportunities'))
+  const handleManageOpportunities = () => (isPhone ? navigate('/opportunities?view=mine', { state: { ownRoles: true } }) : handleTabChange('opportunities'))
 
   // Primary CTA for the CoachPostedOpportunitiesCard. Two responsibilities:
   //
