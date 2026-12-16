@@ -235,7 +235,7 @@ export default function FullGameVideoFormModal({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            className="relative rounded-full p-1.5 text-gray-400 before:absolute before:-inset-1.5 before:content-[''] hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
             aria-label={t('fullGameForm.close')}
           >
             <X className="h-5 w-5" />

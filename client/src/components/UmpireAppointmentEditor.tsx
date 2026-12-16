@@ -21,6 +21,7 @@ import { deleteStorageObject } from '@/lib/storage'
 import { useKeepFocusedFieldInside, useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DateInput } from '@/components/ui/DateInput'
+import { buttonClassName } from '@/components/ui/buttonClasses'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
 
 // Proper names of hockey bodies, the same in every language.
@@ -205,6 +206,8 @@ export default function UmpireAppointmentEditor({
 }: UmpireAppointmentEditorProps) {
   const t = useProfileEditT()
   const titleId = useId()
+  const startId = useId()
+  const endId = useId()
   const kb = useKeyboardInset(isOpen)
   const scroller = useRef<HTMLDivElement>(null)
   useKeepFocusedFieldInside(scroller, isOpen)
@@ -376,7 +379,7 @@ export default function UmpireAppointmentEditor({
         <div className="pointer-events-auto relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl" role="dialog" aria-modal="true" aria-labelledby={titleId}>
           <button
             onClick={handleClose}
-            className="absolute top-4 right-4 p-1 rounded-lg hover:bg-gray-100 transition-colors"
+            className="absolute top-4 right-4 p-1 rounded-lg hover:bg-gray-100 transition-colors before:absolute before:-inset-2 before:content-['']"
             disabled={submitting}
             aria-label={t('umpireEditor.closeLabel')}
             title={t('umpireEditor.closeTitle')}
@@ -595,10 +598,11 @@ export default function UmpireAppointmentEditor({
 
             <div className={`grid grid-cols-1 ${meta.showEndDate ? 'sm:grid-cols-2' : ''} gap-3`}>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor={startId} className="block text-sm font-medium text-gray-700 mb-1">
                   {meta.fields.start_date}
                 </label>
                 <DateInput
+                  id={startId}
                   hintClassName="px-3"
                   value={form.start_date}
                   onChange={(e) => setForm({ ...form, start_date: e.target.value })}
@@ -609,10 +613,11 @@ export default function UmpireAppointmentEditor({
               </div>
               {meta.showEndDate && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label htmlFor={endId} className="block text-sm font-medium text-gray-700 mb-1">
                     {meta.fields.end_date}
                   </label>
                   <DateInput
+                    id={endId}
                     hintClassName="px-3"
                     value={form.end_date}
                     onChange={(e) => setForm({ ...form, end_date: e.target.value })}
@@ -645,29 +650,13 @@ export default function UmpireAppointmentEditor({
 
           {error && <p className="text-sm text-red-600 mt-4">{error}</p>}
 
-          <div className="flex gap-3 mt-6">
-            <button
-              onClick={handleClose}
-              className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-              disabled={submitting}
-            >
+          <div className="mt-6 flex gap-2">
+            <button type="button" onClick={handleClose} disabled={submitting} className={buttonClassName({ variant: 'secondary', className: 'flex-auto' })}>
               {t('umpireEditor.cancel')}
             </button>
-            <button
-              onClick={handleSubmit}
-              disabled={!canSubmit}
-              className="flex-1 px-4 py-2 text-sm font-medium text-white rounded-lg bg-gradient-to-r from-hockia-primary to-hockia-secondary hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {submitting ? (
-                <span className="flex items-center justify-center gap-2">
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  {t('umpireEditor.saving')}
-                </span>
-              ) : appointment ? (
-                t('umpireEditor.saveChanges')
-              ) : (
-                t('umpireEditor.addEntry')
-              )}
+            <button type="button" onClick={handleSubmit} disabled={!canSubmit} className={buttonClassName({ className: 'flex-auto' })}>
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {submitting ? t('umpireEditor.saving') : appointment ? t('umpireEditor.saveChanges') : t('umpireEditor.addEntry')}
             </button>
           </div>
           </div>

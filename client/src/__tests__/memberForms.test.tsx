@@ -73,6 +73,7 @@ describe('umpire appointment', () => {
     const dialog = screen.getByRole('dialog')
     const title = screen.getByRole('heading', { level: 2 })
     expect(dialog.getAttribute('aria-labelledby')).toBe(title.id)
+    expect(screen.getByLabelText('Start date').getAttribute('type')).toBe('date')
     const scroller = dialog.querySelector('.overflow-y-auto')!
     expect(scroller.contains(title)).toBe(false)
     expect(scroller.contains(screen.getAllByTestId('date-hint')[0])).toBe(true)
