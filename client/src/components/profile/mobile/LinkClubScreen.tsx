@@ -184,16 +184,17 @@ export default function LinkClubScreen({ profile, onCancel, onLinked, mode = 'de
 
   return (
     <div className="flex min-h-screen flex-col bg-white lg:hidden" data-testid="link-club-screen">
-      <div className="flex h-11 items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
+      {/* box-content: the inset adds to the 52 pt bar (DetailNavBar's height and title style) instead of eating it. */}
+      <div className="relative box-content flex h-[52px] items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
         {onboarding ? (
-          <button type="button" onClick={onCancel} disabled={saving || finishing} aria-label={t('linkClub.header.backAria')} className="-ml-2 flex w-[120px] items-center text-left text-body text-hockia-primary disabled:opacity-60">
+          <button type="button" onClick={onCancel} disabled={saving || finishing} aria-label={t('linkClub.header.backAria')} className="-ml-2 flex h-11 items-center text-left text-body text-hockia-primary disabled:opacity-60">
             <BackGlyph className="h-6 w-6" strokeWidth={2} />{!ANDROID_CHROME && ` ${t('linkClub.header.back')}`}
           </button>
         ) : (
-          <button type="button" onClick={onCancel} className="w-[120px] text-left text-body text-hockia-primary">{t('linkClub.header.cancel')}</button>
+          <button type="button" onClick={onCancel} className="h-11 text-left text-body text-hockia-primary">{t('linkClub.header.cancel')}</button>
         )}
-        <h1 className="text-body font-semibold text-ink-1">{t('linkClub.header.title')}</h1>
-        {onboarding ? <div className="-mr-2 flex w-[120px] justify-end"><SetupSignOut /></div> : <span className="w-[120px]" />}
+        <h1 className="pointer-events-none absolute inset-x-[88px] truncate text-center font-display text-[17px] font-bold leading-[21px] tracking-[-0.02em] text-ink-1">{t('linkClub.header.title')}</h1>
+        {onboarding && <div className="-mr-2 flex justify-end"><SetupSignOut /></div>}
       </div>
 
       <div className={cn('flex-1 overflow-y-auto', onboarding ? 'pb-40' : 'pb-28')}>

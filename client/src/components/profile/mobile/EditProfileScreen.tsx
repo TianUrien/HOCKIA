@@ -358,7 +358,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
   return (
     <div className="min-h-screen bg-white pb-[calc(env(safe-area-inset-bottom)+2rem)] lg:hidden" data-testid="edit-profile-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={t('mobileEdit.screen.parent')} title={t('mobileEdit.screen.title')} onBack={onDone} trailing={<button type="button" onClick={onDone} className="h-11 px-3 text-row font-semibold text-hockia-primary">{t('mobileEdit.screen.done')}</button>} />
+        <DetailNavBar parent={t('mobileEdit.screen.parent')} title={t('mobileEdit.screen.title')} onBack={onDone} trailing={<button type="button" onClick={onDone} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('mobileEdit.screen.done')}</button>} />
       </div>
 
       <div className="px-5">

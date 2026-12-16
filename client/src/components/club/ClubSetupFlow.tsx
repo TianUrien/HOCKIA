@@ -178,7 +178,8 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-white lg:hidden" data-testid="club-setup-screen">
-      <div className="relative flex h-11 items-center justify-center px-2 pt-[env(safe-area-inset-top)]">
+      {/* box-content: the inset adds to the 44 pt bar instead of eating it. */}
+      <div className="relative box-content flex h-11 items-center justify-center px-2 pt-[env(safe-area-inset-top)]">
         <img src="/brand/wordmark/hockia-wordmark-black.svg" alt="HOCKIA" className="h-[22px]" />
         <div className="absolute right-2 top-[env(safe-area-inset-top)] flex h-11 items-center"><SetupSignOut /></div>
       </div>
