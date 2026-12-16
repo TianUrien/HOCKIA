@@ -269,8 +269,8 @@ export function OpportunityDetailMobile({
               : <EntityAvatar src={identity.displayLogo} name={identity.displayName} role="coach" size={48} />}
             <span className="min-w-0 flex-1">
               <span className="block text-micro font-semibold uppercase tracking-[0.02em] text-ink-3">{identity.hiringClub ? t('detail.hiringClub') : t('detail.coach')}</span>
-              <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">{identity.displayName}</span>
-              {placeLine && <span className="block truncate text-secondary text-ink-2">{placeLine}</span>}
+              <span className="line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ink-1">{identity.displayName}</span>
+              {placeLine && <span className="line-clamp-2 break-words text-secondary text-ink-2">{placeLine}</span>}
             </span>
             {(identity.kind !== 'coach-for-club') && <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" strokeWidth={1.8} />}
           </button>
@@ -508,7 +508,7 @@ export function Fact({ label, value, sub, className, tinted = false }: { label: 
     <div className={`flex flex-col gap-0.5 rounded-[12px] px-3.5 py-3 ${className ?? 'bg-surface-subtle'}`} data-testid="role-fact">
       <span className={`text-micro font-semibold uppercase tracking-[0.02em] ${tinted ? '' : 'text-ink-3'}`}>{label}</span>
       <span className={`truncate text-[16px] font-semibold leading-[21px] ${tinted ? '' : 'text-ink-1'}`}>{value}</span>
-      {sub && <span className={`truncate text-secondary ${tinted ? 'opacity-90' : 'text-ink-2'}`}>{sub}</span>}
+      {sub && <span className={`line-clamp-2 break-words text-secondary ${tinted ? 'opacity-90' : 'text-ink-2'}`}>{sub}</span>}
     </div>
   )
 }

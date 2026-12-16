@@ -777,6 +777,7 @@
     "openRolesWithNames_one": "{{count}} open opportunity: {{names}}",
     "openRolesWithNames_other": "{{count}} open opportunities: {{names}}",
     "postToReceive": "Post an opportunity and players can apply",
+    "review": "Review",
     "reviewApplicants": "Review applicants",
     "postOpportunity": "+ Post an opportunity",
     "viewOpportunities": "View opportunities",

@@ -31,12 +31,12 @@ export interface RoleCardProps {
 
 /**
  * Card / Opportunity (Figma 146:104, Opportunities v2): crest tile 52 ·
- * role title 17 · "Club · 🇮🇪 City · league", then the "Posted by" capsule
+ * role title 17 · "Club, 🇮🇪 City" · league on its own line, then the "Posted by" capsule
  * when a coach posted for the club, the category chip (dot + label, the
  * team's own colour; Girls/Boys = outline) and up to three package chips,
  * and a footer "Starts …, duration" + a status that is never empty (Applied
  * 21 Nov / New / Closes in N days / Posted 3 weeks ago). Long content
- * (founder 2026-12-11): title two lines, club line one, chips two rows at
+ * (founder 2026-12-11): title two lines, club line one, league one, chips two rows at
  * most, and the status on the right is never cut. One tap target (founder ruling 2026-10-04): the card
  * opens the detail, Apply lives there. No save (ruling 2026-09-20, kept
  * 16 Oct 2026). No level, no counts, no reply time.
@@ -50,20 +50,20 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
   const youth = vacancy.gender === 'Girls' || vacancy.gender === 'Boys'
   const headline = roleHeadline(vacancy)
   const city = vacancy.location_city?.trim() || countryLabel(vacancy.location_country?.trim()) || ''
-  const subline = [clubName, countryFlag && city ? `${countryFlag} ${city}` : city, league].filter(Boolean).join(', ')
+  const subline = [clubName, countryFlag && city ? `${countryFlag} ${city}` : city].filter(Boolean).join(', ')
   const packageChips = [...(isPaid(vacancy) ? [t('list.paidChip')] : []), ...roleBenefits(vacancy).map((b) => b.label), ...(vacancy.custom_benefits ?? [])]
   const status = cardFooterStatus(vacancy, applied ? appliedAt ?? '' : null, now)
   const isCoachCircle = publisherRole === 'coach'
 
   return (
-    <article className="h-full rounded-[24px] border-[0.5px] border-[rgba(15,15,20,0.06)] bg-white px-4 pb-3.5 pt-4 shadow-[0_8px_12px_rgba(15,15,20,0.08),0_1px_1px_rgba(15,15,20,0.05)] lg:transition-[transform,box-shadow] lg:duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[0_14px_24px_rgba(15,15,20,0.12),0_1px_1px_rgba(15,15,20,0.05)]" data-testid="role-card" data-status={applied ? 'applied' : 'open'}>
+    <article className="flex h-full flex-col rounded-[24px] border-[0.5px] border-[rgba(15,15,20,0.06)] bg-white px-4 pb-3.5 pt-4 shadow-[0_8px_12px_rgba(15,15,20,0.08),0_1px_1px_rgba(15,15,20,0.05)] lg:transition-[transform,box-shadow] lg:duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[0_14px_24px_rgba(15,15,20,0.12),0_1px_1px_rgba(15,15,20,0.05)]" data-testid="role-card" data-status={applied ? 'applied' : 'open'}>
       <button
         ref={press.ref}
         type="button"
         onClick={onOpen}
         {...press.handlers}
         {...prefetch.handlers}
-        className="block w-full text-left [transform-origin:center] [will-change:transform]"
+        className="flex w-full flex-1 flex-col items-stretch text-left [transform-origin:center] [will-change:transform]"
         aria-label={applied ? t('list.cardAriaApplied', { title: headline.title, club: clubName }) : t('list.cardAria', { title: headline.title, club: clubName })}
         data-testid="role-card-open"
       >
@@ -74,11 +74,12 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
           <div className="min-w-0 flex-1 pt-0.5">
             <p className="line-clamp-2 break-words text-body font-semibold text-ink-1">{headline.title}</p>
             <p className="truncate text-secondary text-ink-2" data-testid="role-card-subline">{subline}</p>
+            {league && <p className="truncate text-secondary text-ink-2" data-testid="role-card-league">{league}</p>}
           </div>
         </div>
 
         {postedBy && (
-          <span className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-subtle py-[5px] pl-1.5 pr-3 text-secondary text-ink-2" data-testid="role-posted-by">
+          <span className="mt-3 inline-flex max-w-full items-center gap-1.5 self-start rounded-full bg-surface-subtle py-[5px] pl-1.5 pr-3 text-secondary text-ink-2" data-testid="role-posted-by">
             <span className="shrink-0"><EntityAvatar src={postedBy.avatar ? getImageUrl(postedBy.avatar, 'avatar-sm') ?? postedBy.avatar : null} name={postedBy.name} role="coach" size={22} /></span>
             {/* One line in every language: the label never wraps or shrinks, a long
                 name is the only part that shortens. The coach's own title lives on
@@ -105,7 +106,9 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
         </div>
         )}
 
-        <div className="mt-3 flex items-center gap-2 border-t border-line pt-3 text-caption">
+        {/* mt-auto: in the desktop grid the footers of one row line up, whatever sits above. */}
+        <div className="mt-auto pt-3">
+        <div className="flex items-center gap-2 border-t border-line pt-3 text-caption">
           <span className="min-w-0 flex-1 truncate text-ink-3">{whenLine(vacancy)}</span>
           <span
             className={`shrink-0 whitespace-nowrap ${status.tone === 'brand' ? 'font-semibold text-brand-primary' : status.tone === 'amber' ? 'font-semibold text-status-warning' : status.tone === 'quiet' ? 'text-ink-2' : 'text-ink-1'}`}
@@ -113,6 +116,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
           >
             {status.label}
           </span>
+        </div>
         </div>
       </button>
     </article>

@@ -18,9 +18,10 @@ import { useWorldT } from '@/i18n/ns/world'
  * Club hero (Figma PR6 106:256 / PR7 107:303): the club's cover photos
  * full-bleed (480 pt) with progress bars and tap thirds; no cover → the
  * crest's colour with a faint pitch (Community Cover=Crest). The identity
- * sits over the scrim: crest tile 72 (white r20), name + verified, league
- * line, flag + city · Founded, and the glass "Recruiting now" pill when the
- * club has an open role.
+ * sits over the scrim: crest tile 72 (white r20), name + verified, one line
+ * per league, flag + city · Founded, and the glass "Recruiting now" pill in the
+ * crest's row when the club has an open role. Long names and leagues wrap: the
+ * block grows upwards and the pill moves with the crest.
  */
 export interface ClubHeroProps {
   photos: string[]
@@ -29,7 +30,7 @@ export interface ClubHeroProps {
   name: string
   verified?: boolean
   verifiedAt?: string | null
-  leagueLine: string | null
+  leagueLines: string[]
   placeLine: string | null
   recruiting: boolean
   owner: boolean
@@ -101,35 +102,42 @@ export function ClubHero(props: ClubHeroProps) {
       )}
 
       <div className="absolute inset-x-4 bottom-6 flex flex-col items-start gap-1.5">
-        <div className="relative">
-          <div className={cn('flex h-[72px] w-[72px] items-center justify-center shadow-[0_10px_14px_rgba(15,15,20,0.1),0_1px_1px_rgba(15,15,20,0.06)]', crest ? ORG_SHAPE : 'overflow-hidden rounded-[20px]')}>
-            {crest ? (
-              <OrgLogo src={crest} eager className="h-full w-full" />
-            ) : (
-              // No crest: violet rounded square + large initials (Batch C).
-              <RolePlaceholder role="club" name={name} label="" />
+        <div className="flex w-full items-end justify-between gap-3">
+          <div className="relative">
+            <div className={cn('flex h-[72px] w-[72px] items-center justify-center shadow-[0_10px_14px_rgba(15,15,20,0.1),0_1px_1px_rgba(15,15,20,0.06)]', crest ? ORG_SHAPE : 'overflow-hidden rounded-[20px]')}>
+              {crest ? (
+                <OrgLogo src={crest} eager className="h-full w-full" />
+              ) : (
+                // No crest: violet rounded square + large initials (Batch C).
+                <RolePlaceholder role="club" name={name} label="" />
+              )}
+            </div>
+            {owner && (
+              <button type="button" onClick={props.onEditCrest} aria-label={t('club.hero.changeCrest')} className="absolute -bottom-2 -right-2 flex h-11 w-11 items-center justify-center">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-hockia-primary text-white"><Camera className="h-3.5 w-3.5" strokeWidth={2} /></span>
+              </button>
             )}
           </div>
-          {owner && (
-            <button type="button" onClick={props.onEditCrest} aria-label={t('club.hero.changeCrest')} className="absolute -bottom-2 -right-2 flex h-11 w-11 items-center justify-center">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-hockia-primary text-white"><Camera className="h-3.5 w-3.5" strokeWidth={2} /></span>
-            </button>
+          {props.recruiting && (
+            <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="club-recruiting-pill">
+              <span className="h-[7px] w-[7px] rounded-full bg-[#4ade80]" aria-hidden="true" />
+              {t('club.hero.recruiting')}
+            </span>
           )}
         </div>
-        <div className="flex max-w-full items-center gap-2">
-          <h1 className="min-w-0 truncate text-[28px] font-bold leading-[34px] tracking-[-0.28px] text-white" data-testid="club-hero-name">{name}</h1>
-          <VerifiedBadge verified={Boolean(props.verified)} verifiedAt={props.verifiedAt ?? null} className="shrink-0 text-white" />
-        </div>
-        {props.leagueLine && <p className="max-w-full truncate text-[15px] leading-5 text-white/90">{props.leagueLine}</p>}
-        {props.placeLine && <p className="max-w-full truncate text-secondary text-white/85">{props.placeLine}</p>}
+        {/* The badge follows the last word (the no-break space keeps them together). */}
+        <h1 className="line-clamp-2 max-w-full break-words text-[28px] font-bold leading-[34px] tracking-[-0.28px] text-white" data-testid="club-hero-name">
+          {name}
+          {props.verified && <>{'\u00a0'}<VerifiedBadge verified verifiedAt={props.verifiedAt ?? null} className="relative -top-0.5 align-middle text-white" /></>}
+        </h1>
+        {props.leagueLines.length > 0 && (
+          <div className="max-w-full" data-testid="club-hero-leagues">
+            {props.leagueLines.map((line) => <p key={line} className="line-clamp-2 break-words text-[15px] leading-5 text-white/90">{line}</p>)}
+          </div>
+        )}
+        {props.placeLine && <p className="line-clamp-2 max-w-full break-words text-secondary text-white/85">{props.placeLine}</p>}
       </div>
 
-      {props.recruiting && (
-        <span className={cn('absolute right-4 bottom-[132px] inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="club-recruiting-pill">
-          <span className="h-[7px] w-[7px] rounded-full bg-[#4ade80]" aria-hidden="true" />
-          {t('club.hero.recruiting')}
-        </span>
-      )}
     </section>
   )
 }

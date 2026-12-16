@@ -57,8 +57,8 @@ function closedLabel(r: ClubRole): { label: string; tone: 'positive' | 'grey' } 
   return { label: tClub('clubRoles.outcome.closed'), tone: 'grey' }
 }
 
-/** Draft card (Figma O5 162:542): dashed outline, Draft pill, the title, Continue,
- *  and "…" to delete it (export 32: confirm, Destructive "Delete draft", "Keep it"). */
+/** Draft card (Figma O5 162:542): dashed outline; Draft pill, Continue and "…"
+ *  (delete, export 32: confirm, Destructive "Delete draft", "Keep it"), then the title at full width. */
 function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue: () => void; onChanged: () => void }) {
   const t = useClubT()
   const addToast = useToastStore((s) => s.addToast)
@@ -85,13 +85,13 @@ function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue
   return (
     <article className="flex w-full flex-col gap-1.5 self-start rounded-[24px] border border-dashed border-line px-4 py-3.5" data-testid="club-draft-card">
       <div className="flex items-center gap-2">
-        <span className="shrink-0 rounded-full bg-surface-muted px-2 py-[3px] text-caption font-semibold text-ink-2">{t('clubRoles.draft')}</span>
-        <h3 className="min-w-0 flex-1 truncate text-[16px] font-semibold leading-[21px] text-ink-1">{title}</h3>
+        <span className="mr-auto shrink-0 rounded-full bg-surface-muted px-2 py-[3px] text-caption font-semibold text-ink-2">{t('clubRoles.draft')}</span>
         <button type="button" onClick={onContinue} className="-my-3 flex min-h-[44px] shrink-0 items-center pl-2 text-[16px] font-semibold leading-[21px] text-brand-primary">{t('clubRoles.continue')}</button>
         <button type="button" onClick={() => setConfirming(true)} aria-label={t('clubRoles.draftMore', { title })} aria-haspopup="dialog" className="-my-3 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2" data-testid="club-draft-more">
           <MoreHorizontal className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
+      <h3 className="line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ink-1">{title}</h3>
       <p className="text-secondary text-ink-2">{t('clubRoles.draftHint')}</p>
       <BottomSheet open={confirming} onClose={() => { if (!busy) setConfirming(false) }} ariaLabel={t('clubRoles.deleteTitle')} initialFocus="panel">
         <div className="flex flex-col gap-3 px-5 pb-[max(env(safe-area-inset-bottom),1rem)] pt-1" data-testid="delete-draft-sheet">

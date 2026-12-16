@@ -108,7 +108,8 @@ describe('ShareToHomePrompt', () => {
       render(<ShareToHomePrompt video={clip} onDone={vi.fn()} />)
       expect(await screen.findByRole('heading', { name: 'Share this video on Home?' })).toBeInTheDocument()
       expect(rpc).toHaveBeenCalledWith('video_posts_enabled')
-      expect(trackDbEvent).toHaveBeenCalledWith('share_to_home_prompt', undefined, undefined, { action: 'view', media_type: 'video', count: 1 })
+      // Sent from an effect, so it can land just after the heading is on screen.
+      await vi.waitFor(() => expect(trackDbEvent).toHaveBeenCalledWith('share_to_home_prompt', undefined, undefined, { action: 'view', media_type: 'video', count: 1 }))
       await user.click(screen.getByRole('button', { name: 'Share' }))
       expect((await screen.findByTestId('composer-video')).textContent).toBe('goal.mp4')
       expect(screen.getByTestId('composer-files').textContent).toBe('')

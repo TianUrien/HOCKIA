@@ -792,6 +792,7 @@
     "openRolesWithNames_many": "{{count}} oportunidades abiertas: {{names}}",
     "openRolesWithNames_other": "{{count}} oportunidades abiertas: {{names}}",
     "postToReceive": "Publica una oportunidad para que deportistas puedan postularse",
+    "review": "Revisar",
     "reviewApplicants": "Revisar postulaciones",
     "postOpportunity": "+ Publicar una oportunidad",
     "viewOpportunities": "Ver oportunidades",
