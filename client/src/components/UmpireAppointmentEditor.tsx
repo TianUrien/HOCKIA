@@ -9,7 +9,7 @@
  * Owner-only: RLS rejects the mutation if auth.uid() ≠ user_id.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Trans } from 'react-i18next'
 import { Calendar as CalendarIcon, ImagePlus, Loader2, Shield, Trophy, Users, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -18,6 +18,8 @@ import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { optimizeImage, validateImage } from '@/lib/imageOptimization'
 import { deleteStorageObject } from '@/lib/storage'
+import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { DateInput } from '@/components/ui/DateInput'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
 
 // Proper names of hockey bodies, the same in every language.
@@ -201,6 +203,8 @@ export default function UmpireAppointmentEditor({
   onSave,
 }: UmpireAppointmentEditorProps) {
   const t = useProfileEditT()
+  const titleId = useId()
+  const kb = useKeyboardInset(isOpen)
   const userId = useAuthStore((state) => state.user?.id ?? null)
   const [form, setForm] = useState<FormState>(emptyForm)
   const [submitting, setSubmitting] = useState(false)
@@ -359,8 +363,12 @@ export default function UmpireAppointmentEditor({
         className="fixed inset-0 bg-black/50 transition-opacity"
         onClick={handleClose}
       />
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
+      {/* Clear of the clock and of the keyboard; the title stays while the form scrolls. */}
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-0 top-0 flex items-center justify-center px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-[max(calc(env(safe-area-inset-top)_+_8px),1rem)]"
+        style={kb.inset ? { paddingBottom: kb.inset + 12 } : undefined}
+      >
+        <div className="pointer-events-auto relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl" role="dialog" aria-modal="true" aria-labelledby={titleId}>
           <button
             onClick={handleClose}
             className="absolute top-4 right-4 p-1 rounded-lg hover:bg-gray-100 transition-colors"
@@ -371,11 +379,14 @@ export default function UmpireAppointmentEditor({
             <X className="w-5 h-5 text-gray-500" />
           </button>
 
-          <h2 className="text-lg font-semibold text-gray-900 mb-1">
-            {appointment ? meta.editTitle : meta.addTitle}
-          </h2>
-          <p className="text-sm text-gray-500 mb-5">{meta.hint}</p>
+          <header className="shrink-0 border-b border-line py-4 pl-6 pr-14">
+            <h2 id={titleId} className="text-lg font-semibold text-gray-900">
+              {appointment ? meta.editTitle : meta.addTitle}
+            </h2>
+            <p className="text-sm text-gray-500">{meta.hint}</p>
+          </header>
 
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 pt-5">
           {/* Entry-type selector — disabled during edit to avoid schema
               churn on a row that's already persisted with specific fields. */}
           <div className="mb-5">
@@ -582,8 +593,8 @@ export default function UmpireAppointmentEditor({
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   {meta.fields.start_date}
                 </label>
-                <input
-                  type="date"
+                <DateInput
+                  hintClassName="px-3"
                   value={form.start_date}
                   onChange={(e) => setForm({ ...form, start_date: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-transparent"
@@ -596,8 +607,8 @@ export default function UmpireAppointmentEditor({
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     {meta.fields.end_date}
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
+                    hintClassName="px-3"
                     value={form.end_date}
                     onChange={(e) => setForm({ ...form, end_date: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-transparent"
@@ -653,6 +664,7 @@ export default function UmpireAppointmentEditor({
                 t('umpireEditor.addEntry')
               )}
             </button>
+          </div>
           </div>
         </div>
       </div>

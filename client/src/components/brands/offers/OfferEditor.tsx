@@ -10,6 +10,7 @@ import { useCountries } from '@/hooks/useCountries'
 import { Button } from '@/components/ui/Button'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { chipTone } from '@/components/ui/chipClasses'
+import { DateInput } from '@/components/ui/DateInput'
 import { fieldInput, fieldLabel, fieldLabelRow, fieldOptionalTag } from '@/components/ui/fieldClasses'
 import {
   CAMPAIGN_DEFAULT_DAYS,
@@ -277,14 +278,13 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
       <div className="space-y-4">
         <div>
           <div className={fieldLabelRow}><label htmlFor="offer-start">{t('offerEditor.startsLabel')}</label><span className={fieldOptionalTag}>{t('offerEditor.optional')}</span></div>
-          <input id="offer-start" type="date" value={toDateInput(f.starts_at)} onChange={(e) => set('starts_at', startFromDay(e.target.value))} className={fieldInput} />
+          <DateInput id="offer-start" value={toDateInput(f.starts_at)} onChange={(e) => set('starts_at', startFromDay(e.target.value))} className={fieldInput} />
           <p className="mt-1.5 text-caption text-ink-3">{f.starts_at ? '' : t('offerEditor.startsHint')}</p>
         </div>
         <div>
           <label htmlFor="offer-end" className={fieldLabel}>{t('offerEditor.endsLabel')}</label>
-          <input
+          <DateInput
             id="offer-end"
-            type="date"
             value={toDateInput(f.ends_at)}
             min={toDateInput(campaignEnd(start, CAMPAIGN_MIN_DAYS))}
             max={toDateInput(campaignEnd(start, CAMPAIGN_MAX_DAYS))}
