@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { KEYBOARD_MIN_PX } from '@/hooks/useSafeArea'
 import { SPRING, animateSpring, springValue, stopSpring } from '@/lib/spring'
@@ -293,6 +293,24 @@ function revealAboveNativeKeyboard(): () => void {
     else window.scrollTo({ top: window.scrollY + over, behavior: 'smooth' })
   })
   return () => { stop(); document.removeEventListener('input', onInput) }
+}
+
+/** A dialog whose form scrolls between a fixed title and the keyboard: the
+ *  form gets shorter as the keyboard rises, so the field being typed in is
+ *  kept inside what is left. */
+export function useKeepFocusedFieldInside(scroller: RefObject<HTMLElement | null>, active: boolean): void {
+  useEffect(() => {
+    const box = scroller.current
+    if (!active || !box || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      const el = document.activeElement
+      if (!(el instanceof HTMLElement) || !el.matches(EDITABLE) || !box.contains(el)) return
+      const over = el.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().bottom
+      if (over > 0) scrollUpBy(box, over)
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [scroller, active])
 }
 
 /**

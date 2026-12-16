@@ -9,7 +9,7 @@ import { useAuthStore } from '@/lib/auth'
 import { fullMatchVisibilityOf } from '@/lib/recruiter'
 import { validateFullMatchUrl } from '@/lib/videoUrlValidator'
 import type { FullGameVideo, FullGameVideoVisibility } from '@/hooks/useFullGameVideos'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { useKeepFocusedFieldInside, useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { useMediaT } from '@/i18n/ns/media'
 import { useEnumsT } from '@/i18n/ns/enums'
 
@@ -75,6 +75,8 @@ export default function FullGameVideoFormModal({
     Other: t('fullGameForm.positionOther'),
   }
   const kb = useKeyboardInset(isOpen)
+  const scroller = useRef<HTMLDivElement>(null)
+  useKeepFocusedFieldInside(scroller, isOpen)
   const { addToast } = useToastStore()
   const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -240,7 +242,7 @@ export default function FullGameVideoFormModal({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+        <div ref={scroller} className="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
           <div className="space-y-4">
             <Input
               ref={inputRef}
@@ -397,7 +399,7 @@ export default function FullGameVideoFormModal({
           </div>
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-gray-200 bg-white px-5 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 sm:px-6 sm:pb-3">
+        <footer className="flex items-center justify-end gap-2 border-t border-gray-200 bg-white px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),0.75rem)] pt-3 sm:px-6 sm:pb-3">
           <button type="button" onClick={onClose} disabled={isSaving} className={buttonClassName({ variant: 'secondary', className: 'flex-auto sm:flex-none' })}>
             {t('fullGameForm.cancel')}
           </button>

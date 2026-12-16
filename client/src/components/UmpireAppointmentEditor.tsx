@@ -18,7 +18,8 @@ import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { optimizeImage, validateImage } from '@/lib/imageOptimization'
 import { deleteStorageObject } from '@/lib/storage'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { useKeepFocusedFieldInside, useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DateInput } from '@/components/ui/DateInput'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
 
@@ -205,6 +206,10 @@ export default function UmpireAppointmentEditor({
   const t = useProfileEditT()
   const titleId = useId()
   const kb = useKeyboardInset(isOpen)
+  const scroller = useRef<HTMLDivElement>(null)
+  useKeepFocusedFieldInside(scroller, isOpen)
+  // On a phone the form opens whole: the keyboard would cover the entry type, the first choice.
+  const isPhone = useMediaQuery('(max-width: 1023px)')
   const userId = useAuthStore((state) => state.user?.id ?? null)
   const [form, setForm] = useState<FormState>(emptyForm)
   const [submitting, setSubmitting] = useState(false)
@@ -386,7 +391,7 @@ export default function UmpireAppointmentEditor({
             <p className="text-sm text-gray-500">{meta.hint}</p>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 pt-5">
+          <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 pt-5">
           {/* Entry-type selector — disabled during edit to avoid schema
               churn on a row that's already persisted with specific fields. */}
           <div className="mb-5">
@@ -496,7 +501,7 @@ export default function UmpireAppointmentEditor({
                 placeholder={meta.namePlaceholder}
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-transparent"
                 disabled={submitting}
-                autoFocus
+                autoFocus={!isPhone}
                 maxLength={160}
               />
             </div>
