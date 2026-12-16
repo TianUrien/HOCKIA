@@ -56,14 +56,14 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
   const isCoachCircle = publisherRole === 'coach'
 
   return (
-    <article className="h-full rounded-[24px] border-[0.5px] border-[rgba(15,15,20,0.06)] bg-white px-4 pb-3.5 pt-4 shadow-[0_8px_12px_rgba(15,15,20,0.08),0_1px_1px_rgba(15,15,20,0.05)] lg:transition-[transform,box-shadow] lg:duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[0_14px_24px_rgba(15,15,20,0.12),0_1px_1px_rgba(15,15,20,0.05)]" data-testid="role-card" data-status={applied ? 'applied' : 'open'}>
+    <article className="flex h-full flex-col rounded-[24px] border-[0.5px] border-[rgba(15,15,20,0.06)] bg-white px-4 pb-3.5 pt-4 shadow-[0_8px_12px_rgba(15,15,20,0.08),0_1px_1px_rgba(15,15,20,0.05)] lg:transition-[transform,box-shadow] lg:duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[0_14px_24px_rgba(15,15,20,0.12),0_1px_1px_rgba(15,15,20,0.05)]" data-testid="role-card" data-status={applied ? 'applied' : 'open'}>
       <button
         ref={press.ref}
         type="button"
         onClick={onOpen}
         {...press.handlers}
         {...prefetch.handlers}
-        className="block w-full text-left [transform-origin:center] [will-change:transform]"
+        className="flex w-full flex-1 flex-col items-stretch text-left [transform-origin:center] [will-change:transform]"
         aria-label={applied ? t('list.cardAriaApplied', { title: headline.title, club: clubName }) : t('list.cardAria', { title: headline.title, club: clubName })}
         data-testid="role-card-open"
       >
@@ -79,7 +79,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
         </div>
 
         {postedBy && (
-          <span className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-subtle py-[5px] pl-1.5 pr-3 text-secondary text-ink-2" data-testid="role-posted-by">
+          <span className="mt-3 inline-flex max-w-full items-center gap-1.5 self-start rounded-full bg-surface-subtle py-[5px] pl-1.5 pr-3 text-secondary text-ink-2" data-testid="role-posted-by">
             <span className="shrink-0"><EntityAvatar src={postedBy.avatar ? getImageUrl(postedBy.avatar, 'avatar-sm') ?? postedBy.avatar : null} name={postedBy.name} role="coach" size={22} /></span>
             {/* One line in every language: the label never wraps or shrinks, a long
                 name is the only part that shortens. The coach's own title lives on
@@ -106,7 +106,9 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
         </div>
         )}
 
-        <div className="mt-3 flex items-center gap-2 border-t border-line pt-3 text-caption">
+        {/* mt-auto: in the desktop grid the footers of one row line up, whatever sits above. */}
+        <div className="mt-auto pt-3">
+        <div className="flex items-center gap-2 border-t border-line pt-3 text-caption">
           <span className="min-w-0 flex-1 truncate text-ink-3">{whenLine(vacancy)}</span>
           <span
             className={`shrink-0 whitespace-nowrap ${status.tone === 'brand' ? 'font-semibold text-brand-primary' : status.tone === 'amber' ? 'font-semibold text-status-warning' : status.tone === 'quiet' ? 'text-ink-2' : 'text-ink-1'}`}
@@ -114,6 +116,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
           >
             {status.label}
           </span>
+        </div>
         </div>
       </button>
     </article>

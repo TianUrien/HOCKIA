@@ -170,7 +170,7 @@ export function RecruitingCard({ pending, openRoleCount, roleNames, hasNextStep,
         <div className="flex items-center gap-3">
           <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-hockia-primary', toReview ? 'bg-white' : 'bg-hockia-soft')}><Briefcase className="h-5 w-5" strokeWidth={1.8} /></span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">
+            <span className="line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ink-1">
               {toReview ? t('ownerArea.applicantsToReview', { count: pending }) : recruiting ? t('ownerArea.noNewApplicants') : t('ownerArea.notRecruiting')}
             </span>
             <span className="line-clamp-2 break-words text-secondary text-ink-2">
@@ -190,13 +190,18 @@ export function RecruitingCard({ pending, openRoleCount, roleNames, hasNextStep,
               {t('ownerArea.viewAll')}
             </button>
           </div>
+        ) : toReview ? (
+          // Short labels, the title already says what there is to review. They never
+          // wrap inside a pill: side by side when both fit, else one per row.
+          <div className="flex flex-wrap gap-2.5">
+            <button type="button" onClick={onReview} aria-label={t('ownerArea.reviewApplicants')} className="flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-4 text-[16px] font-semibold text-white" data-testid="recruiting-review">{t('ownerArea.review')}</button>
+            <button type="button" onClick={onPostRole} className="flex h-11 grow items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-[16px] font-semibold text-hockia-primary" data-testid="recruiting-new-opportunity">
+              <Plus className="h-[18px] w-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />{t('ownerArea.newOpportunity')}
+            </button>
+          </div>
         ) : (
-        // Labels never wrap inside a pill: side by side when both fit, else one per row.
-        <div className="flex flex-wrap gap-2.5">
-          {toReview && (
-            <button type="button" onClick={onReview} className="flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-4 text-[16px] font-semibold text-white">{t('ownerArea.reviewApplicants')}</button>
-          )}
-          <button type="button" onClick={onPostRole} className={cn('flex h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-[16px] font-semibold', toReview ? 'grow bg-white text-hockia-primary' : hasNextStep ? 'border border-line bg-white text-hockia-primary' : 'flex-1 bg-hockia-primary text-white')}>{t('ownerArea.postOpportunity')}</button>
+        <div className="flex">
+          <button type="button" onClick={onPostRole} className={cn('flex h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-[16px] font-semibold', hasNextStep ? 'border border-line bg-white text-hockia-primary' : 'flex-1 bg-hockia-primary text-white')}>{t('ownerArea.postOpportunity')}</button>
         </div>
         )}
       </div>

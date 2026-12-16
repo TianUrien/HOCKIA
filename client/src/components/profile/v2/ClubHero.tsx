@@ -128,7 +128,7 @@ export function ClubHero(props: ClubHeroProps) {
         {/* The badge follows the last word (the no-break space keeps them together). */}
         <h1 className="line-clamp-2 max-w-full break-words text-[28px] font-bold leading-[34px] tracking-[-0.28px] text-white" data-testid="club-hero-name">
           {name}
-          {props.verified && <>{'\u00a0'}<VerifiedBadge verified verifiedAt={props.verifiedAt ?? null} className="align-middle text-white" /></>}
+          {props.verified && <>{'\u00a0'}<VerifiedBadge verified verifiedAt={props.verifiedAt ?? null} className="relative -top-0.5 align-middle text-white" /></>}
         </h1>
         {props.leagueLines.length > 0 && (
           <div className="max-w-full" data-testid="club-hero-leagues">
