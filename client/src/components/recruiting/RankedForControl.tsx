@@ -44,7 +44,7 @@ export function RankedForControl({ kind = 'player', className }: { kind?: 'playe
   }
   return (
     <>
-      <RankedForPill label={contextPillLabel(ctx)} onClick={() => setOpen(true)} className={className} />
+      <RankedForPill label={contextPillLabel(ctx, ctx?.opportunity_id ? roles.get(ctx.opportunity_id)?.title : null)} onClick={() => setOpen(true)} className={className} />
       <RankedForSheet open={open} contexts={contexts} activeId={ctx?.id ?? null} roles={roles} onPick={pick} onClose={() => setOpen(false)} kind={kind} />
     </>
   )

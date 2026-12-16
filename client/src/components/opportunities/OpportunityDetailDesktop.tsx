@@ -109,12 +109,14 @@ export function OpportunityDetailDesktop({
   const status = hasApplied ? applicationStatusPill(applicationStatus ?? 'pending', null, vacancy.status === 'open') : null
   const notSelected = hasApplied && applicationStatus === 'rejected'
   const withdrawn = hasApplied && applicationStatus === 'withdrawn'
-  const closedView = closedRoleView({ isClosed, hasApplied, isPublisher })
+  // The owner's own draft is not live yet, which is not the same as closed.
+  const draft = isPublisher && vacancy.status === 'draft'
+  const closedView = closedRoleView({ isClosed: isClosed && !draft, hasApplied, isPublisher })
   // Who can act here (audit A7): non-applicants get a plain note + Message, never apply copy.
   const viewerGate = roleViewerGate({ viewerRole: profile?.role, roleType: vacancy.opportunity_type, isPublisher, signedIn: Boolean(profile) })
   const showApplyCopy = viewerGate.applyCopy || hasApplied
   const closed = closedView !== 'open'
-  const roleStat = closed ? null : roleStatus(vacancy)
+  const roleStat = closed || draft ? null : roleStatus(vacancy)
   const { startsValue, duration, applyByValue, applyBySub } = roleDates(vacancy)
   const userId = profile?.id ?? null
   const needsOwnRow = hasApplied && !!userId && (applicationStatus === 'rejected' || closed)
@@ -166,6 +168,7 @@ export function OpportunityDetailDesktop({
                 {positionText && <GlassChip testId="role-detail-position">{positionText}</GlassChip>}
                 {pill && family && <GlassChip dotClass={CATEGORY_DOT_ON_PHOTO_CLASSES[family]} testId="role-detail-team-tag">{pill.label}</GlassChip>}
                 {roleStat && <GlassChip testId="role-detail-status">{roleStat.label}</GlassChip>}
+                {draft && <GlassChip testId="role-draft-label">{t('detail.draftLabel')}</GlassChip>}
                 {closed && <GlassChip testId="role-closed-label">{t('detail.closedLabel')}</GlassChip>}
               </div>
             </div>
@@ -243,7 +246,7 @@ export function OpportunityDetailDesktop({
             )}
           </div>
           {onBehalfNote(identity) && <p className="pt-2 text-caption text-ink-3">{onBehalfNote(identity)}</p>}
-          <p className="pt-2 text-caption text-ink-3">{postedOnlyLine(vacancy, new Date(), closed)}</p>
+          <p className="pt-2 text-caption text-ink-3">{draft ? t('detail.draftNote') : postedOnlyLine(vacancy, new Date(), closed)}</p>
 
           {!closed && hasApplied && ownApplicationSlot && <section className="pt-4">{ownApplicationSlot}</section>}
 

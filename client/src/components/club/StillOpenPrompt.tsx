@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useToastStore } from '@/lib/toast'
+import { midSentence } from '@/lib/midSentence'
 import { genderPill, roleTitle } from '@/lib/opportunityCopy'
 import { shortDayOf } from '@/lib/signing'
 import { cn } from '@/lib/utils'
@@ -69,7 +70,7 @@ export function StillOpenPrompt({ recruiterId, open, onChanged, held = false, on
   const title = roleTitle({ position: role.position ?? null, title: role.title, opportunity_type: role.opportunity_type ?? null })
   // The date never breaks across lines ("31 / may"): its spaces are non-breaking.
   const postedOn = shortDayOf(role.published_at ?? role.created_at)
-  const which = [genderPill(role.gender)?.label ?? null, role.location_city?.trim() || null, postedOn ? t('clubRoles.posted', { date: postedOn.replace(/ /g, '\u00a0') }) : null].filter(Boolean).join(', ')
+  const which = [genderPill(role.gender)?.label ?? null, role.location_city?.trim() || null, postedOn ? t('clubRoles.posted', { date: postedOn.replace(/ /g, '\u00a0') }) : null].filter((x): x is string => Boolean(x)).map((x, i, all) => (i > 0 && postedOn && i === all.length - 1 ? midSentence(x) : x)).join(', ')
   const answered = () => setQuestions((rows) => rows.filter((q) => q.opportunityId !== question.opportunityId))
 
   const stillOpen = async () => {

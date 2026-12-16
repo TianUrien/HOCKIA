@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight, Info, MoreHorizontal, Plus } from 'lucide-react'
 import { categoryFamily, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
+import { midSentence } from '@/lib/midSentence'
 import { GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { useOwnerCrest, type OwnerCrest } from '@/hooks/useOwnerCrest'
 import { usePressSpring } from '@/hooks/usePressSpring'
@@ -125,7 +126,7 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
   const names = ownRoleNames(role)
   const meta = [
     t('clubRoles.posted', { date: monthDay(rolePostedAt(role)) }),
-    open ? whenLine(role) : role.closed_at ? t('clubRoles.closedOn', { date: monthDay(role.closed_at) }) : null,
+    open ? midSentence(whenLine(role)) : role.closed_at ? midSentence(t('clubRoles.closedOn', { date: monthDay(role.closed_at) })) : null,
     role.location_city?.trim() || null,
   ].filter(Boolean).join(', ')
   const stat = (value: number, label: string, accent = false) => {
@@ -137,7 +138,7 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
       </div>
     )
   }
-  const reviewLabel = open && p.toReview > 0 ? t('clubRoles.review', { count: p.toReview }) : p.total > 0 ? t('clubRoles.viewApplicants') : t('clubRoles.noApplicants')
+  const reviewLabel = open && p.toReview > 0 ? t('clubRoles.review', { count: p.toReview }) : p.total > 0 ? t('clubRoles.viewApplicants') : open ? t('clubRoles.noApplicants') : t('clubRoles.noApplicantsClosed')
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-[24px] border border-line bg-white shadow-[0_4px_16px_rgba(0,0,0,0.05)] lg:transition-[transform,box-shadow] lg:duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[0_12px_24px_rgba(15,15,20,0.1)]" data-testid="club-role-card" data-status={role.status}>
       <RoleCover coverUrl={role.cover_url} crestUrl={cover.crestUrl} palette={cover.palette} scrim="band" className="h-[88px]">

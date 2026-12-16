@@ -31,6 +31,7 @@ import { coachSigningNeedsClub, coachSigningNeedsClubNote } from '@/lib/coachRol
 import { cachedRoleApplicants, markRoleApplicantViewed, patchRoleApplicantStatus } from '@/hooks/useRoleApplicants'
 import { UndoToast } from './UndoToast'
 import { useReviewRun } from '@/lib/reviewRun'
+import { midSentence } from '@/lib/midSentence'
 import { holdDecision } from '@/lib/pendingDecisions'
 import { applicationMovedOnMessage, withdrawnApplicationMessage, applicationNote, closedApplicationNote, isDecidableApplicationStatus } from '@/lib/applicationStatus'
 import { useUndoToast } from '@/lib/undoToast'
@@ -298,7 +299,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   const days = review?.status === 'pending' ? daysLeftToReply(review.appliedAt, review.expiryDays) : null
   const replyLine = days === null ? null : days === 0 ? t('applicantReview.closesToday') : t('applicantReview.daysLeftToReply', { daysLeft: daysLeftLabel(days) })
   const appliedLine = review
-    ? onRoad ? roadHeaderLine(roadData?.shortlistedAt, review.appliedAt, undefined, review.status) : [t('applicantReview.appliedOn', { date: monthDay(review.appliedAt) }), review.status === 'pending' && replyLine ? replyLine.charAt(0).toLocaleLowerCase() + replyLine.slice(1) : null].filter(Boolean).join(', ')
+    ? onRoad ? roadHeaderLine(roadData?.shortlistedAt, review.appliedAt, undefined, review.status) : [t('applicantReview.appliedOn', { date: monthDay(review.appliedAt) }), review.status === 'pending' && replyLine ? midSentence(replyLine) : null].filter(Boolean).join(', ')
     : ''
   const backToApplicants = () => {
     const from = (location.state as { from?: string } | null)?.from

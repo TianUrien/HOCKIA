@@ -1,5 +1,5 @@
 import { positionLabel } from '@/lib/identity'
-import { genderPill } from '@/lib/opportunityCopy'
+import { genderPill, isDefaultRoleTitle } from '@/lib/opportunityCopy'
 import { buildPlayerKeyFacts, type LeagueInput } from '@/lib/keyFacts'
 import { fitTarget, type FitState } from '@/lib/clubRecruiting'
 import { shortDayOf } from '@/lib/signing'
@@ -194,12 +194,14 @@ export interface ContextLike {
   region?: string | null
 }
 
-/** A saved context's name; else "Midfielder · Men's" (position + team); else the label. */
-export function contextPillLabel(ctx: ContextLike | null): string {
+/** A saved context's name, or the title the club wrote for the opportunity (`title`: its current one);
+ *  else "Midfielder, Men's" (position + team); else the label. */
+export function contextPillLabel(ctx: ContextLike | null, title?: string | null): string {
   if (!ctx) return tRecruiting('findPlayers.noContext')
-  // A saved context's own name wins (the form says "Shown in Recruiting
-  // for"); unnamed ones — and role contexts — keep "Position · Team".
-  const name = ctx.type !== 'opportunity' ? ctx.label?.trim() : null
+  // Two posts can share position and team, so an opportunity reads by its own title; a default
+  // title ("Men's midfielder") keeps position and team, like an unnamed search.
+  const own = (title ?? ctx.label)?.trim()
+  const name = ctx.type !== 'opportunity' ? ctx.label?.trim() : own && !(ctx.target_position && isDefaultRoleTitle(own, ctx.target_position)) ? own : null
   if (name) return name
   const pos = ctx.target_position ? positionLabel(ctx.target_position) : null
   const team = genderPill(ctx.target_category)?.label ?? null

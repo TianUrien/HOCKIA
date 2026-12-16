@@ -817,6 +817,7 @@
     "review_other": "Review {{count}} applicants",
     "viewApplicants": "View applicants",
     "noApplicants": "No applicants yet",
+    "noApplicantsClosed": "No applicants",
     "openApplicantsAria": "Open applicants",
     "stat": {
       "toReview": "To review",

@@ -839,6 +839,7 @@
     "review_other": "Revisar {{count}} postulaciones",
     "viewApplicants": "Ver postulaciones",
     "noApplicants": "Todavía no hay postulaciones",
+    "noApplicantsClosed": "Sin postulaciones",
     "openApplicantsAria": "Abrir postulaciones",
     "stat": {
       "toReview": "Por revisar",

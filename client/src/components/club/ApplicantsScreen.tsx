@@ -270,7 +270,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
                   {tag && <span className="shrink-0 rounded-full bg-surface-muted px-2 py-[2px] text-caption font-semibold text-ink-2" data-testid="applicant-status-tag">{tag}</span>}
                 </span>
                 <span className="line-clamp-2 text-secondary text-ink-2">{roleLine(a.person)}</span>
-                {levelLine(levels.get(a.person.id)) && <span className="line-clamp-2 text-secondary text-ink-1" data-testid="applicant-level-line">{levelLine(levels.get(a.person.id))}</span>}
+                {levelLine(levels.get(a.person.id)) && <span className="line-clamp-3 text-secondary text-ink-1" data-testid="applicant-level-line">{levelLine(levels.get(a.person.id))}</span>}
                 {a.fit?.state && a.fit.state !== 'grey' ? <span className="mt-1 flex"><FitBadge state={a.fit.state} /></span> : null}
                 <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} className="mt-1" />
                 {selecting && daysLine}

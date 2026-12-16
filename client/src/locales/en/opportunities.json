@@ -371,6 +371,8 @@
     "coach": "Coach",
     "moreOptions": "More options",
     "closedLabel": "Closed",
+    "draftLabel": "Draft",
+    "draftNote": "Only you can see this. Post it when it’s ready.",
     "hiringClub": "Hiring club",
     "postedBy": "Posted by",
     "yourApplication": "Your application",

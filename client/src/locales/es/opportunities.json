@@ -566,6 +566,8 @@
     "coach": "Entrenador/a",
     "moreOptions": "Más opciones",
     "closedLabel": "Cerrada",
+    "draftLabel": "Borrador",
+    "draftNote": "Solo tú la ves. Publícala cuando esté lista.",
     "hiringClub": "Club de la búsqueda",
     "postedBy": "Publicada por",
     "yourApplication": "Tu postulación",

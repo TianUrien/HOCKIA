@@ -27,7 +27,7 @@ import { tOpportunities } from '@/i18n/ns/opportunities.core'
 import { lazyTextRecord, withLazyText } from '@/lib/opportunityLazyText'
 
 /** The title a post gets when the club writes none: "Midfielder", "Men's midfielder" (lib/postRole defaultTitle; always stored in English). */
-function isDefaultRoleTitle(title: string, position: string): boolean {
+export function isDefaultRoleTitle(title: string, position: string): boolean {
   const plain = title.trim().toLowerCase().replace(/’/g, "'").replace(/^(men's|women's|mixed|boys|girls) /, '')
   return plain === position.replace(/_/g, ' ').toLowerCase() || plain === (humanizeToken(position) ?? '').toLowerCase()
 }

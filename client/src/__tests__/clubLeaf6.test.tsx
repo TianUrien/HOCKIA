@@ -245,7 +245,7 @@ describe('Find players screen (D1.9)', () => {
     expect(screen.queryByText('Too Young')).toBeNull()
     expect(screen.getAllByText('Strong fit')).toHaveLength(2)
     expect(screen.getAllByText('Possible fit')).toHaveLength(1)
-    expect(screen.getByText('Midfielder, Men\'s')).toBeTruthy()
+    expect(screen.getByText('Men’s 1st player')).toBeTruthy()
     expect(screen.getByText('2 full matches')).toBeTruthy()
     expect(screen.queryByText(/^Active /)).toBeNull()
   })
