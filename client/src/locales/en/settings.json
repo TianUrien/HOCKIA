@@ -97,7 +97,6 @@
     "saving": "Saving…"
   },
   "hub": {
-    "parent": "Profile",
     "title": "Settings",
     "fallbackName": "Your profile",
     "signedInWith": "Signed in with {{provider}}",

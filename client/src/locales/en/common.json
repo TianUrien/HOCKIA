@@ -266,6 +266,7 @@
     "googlePlay": "Get Hockia on Google Play"
   },
   "detailNav": {
+    "back": "Back",
     "backTo": "Back to {{parent}}"
   },
   "segmented": {

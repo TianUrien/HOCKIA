@@ -193,8 +193,8 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
   const friendButton: ActionBarButton = friendship.isFriend
     ? { key: 'friend', label: t('club.profile.friends'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'done', disabled: true }
     : friendship.isOutgoingRequest
-      ? { key: 'friend', label: t('club.profile.requested'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
-      : { key: 'friend', label: friendship.isIncomingRequest ? t('club.profile.accept') : t('club.profile.addFriend'), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: canMessage ? 'secondary' : 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
+      ? { key: 'friend', label: t('club.profile.requested'), shortLabel: t('club.profile.requestedShort'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
+      : { key: 'friend', label: friendship.isIncomingRequest ? t('club.profile.accept') : t('club.profile.addFriend'), shortLabel: friendship.isIncomingRequest ? undefined : t('club.profile.addFriendShort'), accessibleName: friendship.isIncomingRequest ? undefined : t('club.profile.addFriendNamed', { name }), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: canMessage ? 'secondary' : 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
   const messageButton: ActionBarButton = { key: 'message', label: props.sendingMessage ? t('club.profile.opening') : t('club.profile.message'), icon: <MessageCircle className="h-5 w-5" strokeWidth={1.8} />, tone: 'primary', onClick: signedIn ? props.onMessage : () => setSignIn(true), disabled: props.sendingMessage, testId: 'club-message-button' }
   const buttons: ActionBarButton[] = !visitor ? [] : viewerIsBrand ? (canMessage ? [messageButton] : []) : canMessage ? [messageButton, friendButton] : [friendButton]
 

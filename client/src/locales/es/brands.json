@@ -546,6 +546,8 @@
     },
     "sent": "Invitación de embajador/a enviada.",
     "label": "Invitar como embajador/a",
+    "labelShort": "Invitar",
+    "labelSentShort": "Enviada",
     "labelSent": "Invitación enviada"
   },
   "editLib": {

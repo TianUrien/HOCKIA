@@ -237,7 +237,7 @@ describe('ClubEditScreen (D1.27)', () => {
   it('opened from Settings: back reads Settings and returns there; leaves keep the way back', () => {
     render(<MemoryRouter initialEntries={['/dashboard/club/edit?from=settings']}><ClubEditScreen /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }))
-    expect(navigateMock).toHaveBeenCalledWith('/settings')
+    expect(navigateMock).toHaveBeenCalledWith('/settings', { state: { inSettings: true } })
     fireEvent.click(row('Club & league'))
     expect(navigateMock).toHaveBeenCalledWith('/dashboard/profile/league?from=edit&via=settings')
   })

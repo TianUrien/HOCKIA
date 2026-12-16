@@ -388,19 +388,19 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   const friendButton: ActionBarButton = friendship.isFriend
     ? { key: 'friend', label: t('playerProfileV2.action.friends'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'done', disabled: true }
     : friendship.isOutgoingRequest
-      ? { key: 'friend', label: t('playerProfileV2.action.requested'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
-      : { key: 'friend', label: friendship.isIncomingRequest ? t('playerProfileV2.action.accept') : t('playerProfileV2.action.addFriend'), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
+      ? { key: 'friend', label: t('playerProfileV2.action.requested'), shortLabel: t('playerProfileV2.action.requestedShort'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
+      : { key: 'friend', label: friendship.isIncomingRequest ? t('playerProfileV2.action.accept') : t('playerProfileV2.action.addFriend'), shortLabel: friendship.isIncomingRequest ? undefined : t('playerProfileV2.action.addFriendShort'), accessibleName: friendship.isIncomingRequest ? undefined : t('playerProfileV2.action.addFriendNamed', { name }), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
   const messageButton: ActionBarButton = { key: 'message', label: props.sendingMessage ? t('playerProfileV2.action.opening') : t('playerProfileV2.action.message'), icon: <MessageCircle className="h-5 w-5" strokeWidth={1.8} />, tone: 'secondary', onClick: recruiter.preview ? undefined : (signedIn ? props.onMessage : () => navigate('/signup')), disabled: props.sendingMessage, testId: 'profile-message' }
   const buttons: ActionBarButton[] = !readOnly ? [] : showRecruiter
     ? [
-        { key: 'shortlist', label: recruiter.shortlisted ? t('playerProfileV2.action.shortlisted') : t('playerProfileV2.action.shortlist'), icon: <Star className={cn('h-5 w-5', recruiter.shortlisted && 'fill-current')} strokeWidth={1.8} />, tone: recruiter.shortlisted ? 'done' : 'primary', onClick: recruiter.onShortlist, disabled: recruiter.busy, testId: 'profile-shortlist' },
+        { key: 'shortlist', label: recruiter.shortlisted ? t('playerProfileV2.action.shortlisted') : t('playerProfileV2.action.shortlist'), shortLabel: recruiter.shortlisted ? t('playerProfileV2.action.shortlistedShort') : undefined, accessibleName: recruiter.shortlisted ? t('playerProfileV2.action.shortlistedNamed') : undefined, icon: <Star className={cn('h-5 w-5', recruiter.shortlisted && 'fill-current')} strokeWidth={1.8} />, tone: recruiter.shortlisted ? 'done' : 'primary', onClick: recruiter.onShortlist, disabled: recruiter.busy, testId: 'profile-shortlist' },
         messageButton,
       ]
     : !personGate.addFriend
       ? [
           { ...messageButton, tone: 'primary' as const },
           ...(personGate.inviteAmbassador
-            ? [{ key: 'ambassador', label: ambassador.label, icon: ambassador.state === 'sent' ? <Check className="h-5 w-5" strokeWidth={2.4} /> : undefined, tone: 'tonal' as const, onClick: () => void ambassador.invite(), disabled: ambassador.state !== 'idle', testId: 'profile-invite-ambassador' }]
+            ? [{ key: 'ambassador', label: ambassador.label, shortLabel: ambassador.shortLabel, icon: ambassador.state === 'sent' ? <Check className="h-5 w-5" strokeWidth={2.4} /> : undefined, tone: 'tonal' as const, onClick: () => void ambassador.invite(), disabled: ambassador.state !== 'idle', testId: 'profile-invite-ambassador' }]
             : []),
         ]
       : [friendButton, messageButton]

@@ -7,6 +7,12 @@ const SCROLL_POSITIONS = new Map<string, number>()
 let restoringKey: string | null = null
 
 /**
+ * The menu, or a sheet, is open: useBodyScrollLock pins the body, so the window
+ * reads 0. Saving that sent Back from any menu row to the top (2026-12-16).
+ */
+const bodyLocked = () => document.body.style.position === 'fixed'
+
+/**
  * Saves scroll position on scroll events and restores it on POP (back/forward) navigation.
  *
  * @param ready - Pass `false` while data is loading so restoration waits for the DOM to be tall enough.
@@ -35,7 +41,7 @@ export function useScrollRestore(ready = true) {
     const handleScroll = () => {
       cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
-        if (isCurrent() && restoringKey !== key) SCROLL_POSITIONS.set(key, window.scrollY)
+        if (isCurrent() && restoringKey !== key && !bodyLocked()) SCROLL_POSITIONS.set(key, window.scrollY)
       })
     }
 

@@ -239,8 +239,8 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   const friendButton: ActionBarButton = friendship.isFriend
     ? { key: 'friend', label: t('umpireProfileV2.action.friends'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'done', disabled: true }
     : friendship.isOutgoingRequest
-      ? { key: 'friend', label: t('umpireProfileV2.action.requested'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
-      : { key: 'friend', label: friendship.isIncomingRequest ? t('umpireProfileV2.action.accept') : t('umpireProfileV2.action.addFriend'), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
+      ? { key: 'friend', label: t('umpireProfileV2.action.requested'), shortLabel: t('umpireProfileV2.action.requestedShort'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
+      : { key: 'friend', label: friendship.isIncomingRequest ? t('umpireProfileV2.action.accept') : t('umpireProfileV2.action.addFriend'), shortLabel: friendship.isIncomingRequest ? undefined : t('umpireProfileV2.action.addFriendShort'), accessibleName: friendship.isIncomingRequest ? undefined : t('umpireProfileV2.action.addFriendNamed', { name }), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
   const messageButton: ActionBarButton = { key: 'message', label: props.sendingMessage ? t('umpireProfileV2.action.opening') : t('umpireProfileV2.action.message'), icon: <MessageCircle className="h-5 w-5" strokeWidth={1.8} />, tone: 'secondary', onClick: signedIn ? props.onMessage : () => setSignIn(true), disabled: props.sendingMessage, testId: 'profile-message' }
   const buttons: ActionBarButton[] = !visitor ? [] : viewerIsBrand ? [{ ...messageButton, tone: 'primary' }] : [friendButton, messageButton]
 

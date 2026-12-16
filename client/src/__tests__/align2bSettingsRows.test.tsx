@@ -52,10 +52,10 @@ const renderAt = (section: SettingsSection) => render(
 const rowOf = (title: string) => screen.getByText(title).closest('button, div.flex') as HTMLElement
 
 describe('Settings · hub rows', () => {
-  it('large title with a back to Profile', () => {
+  it('large title with Back, the arrow alone', () => {
     renderAt('hub')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings')
-    expect(screen.getByRole('button', { name: 'Back to Profile' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
   })
 
   it('navigation rows carry an icon tile, a value and a chevron', () => {
