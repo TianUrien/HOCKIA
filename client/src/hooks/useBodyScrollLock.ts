@@ -26,6 +26,19 @@ let savedStyles: {
   bodyHeight: string
 } | null = null
 
+/**
+ * How far the page is scrolled, also while a sheet or the menu holds it: the
+ * window itself reads 0 then, and bars that follow the scroll would reset.
+ */
+export function pageScrollY(): number {
+  return lockCount > 0 ? savedScrollY : window.scrollY
+}
+
+/** True while a sheet or the menu holds the page still. */
+export function isPageScrollHeld(): boolean {
+  return lockCount > 0
+}
+
 export function useBodyScrollLock(enabled: boolean) {
   useLayoutEffect(() => {
     if (!enabled || typeof window === 'undefined' || typeof document === 'undefined') {
@@ -56,20 +69,16 @@ export function useBodyScrollLock(enabled: boolean) {
       body.style.overflow = 'hidden'
       body.style.position = 'fixed'
       body.style.width = '100%'
-      body.style.top = `-${savedScrollY}px`
-      // Pin the body across the FULL viewport, not just its shifted box.
-      // globals.css sets `body { height: 100% }`, which — once the body is
-      // position:fixed — resolves against the viewport, collapsing the body
-      // to exactly one viewport tall. Shifted up by `top:-scrollY`, that
-      // leaves a `scrollY`-px strip at the bottom uncovered: no page content
-      // and no body background paint there, so it exposes the canvas and a
-      // modal's semi-transparent backdrop over it reads as a hard-edged band
-      // (the "black/white bottom half" behind centered modals). `bottom:0`
-      // with `height:auto` overrides that: the fixed body now spans from
-      // top:-scrollY down to the viewport bottom, its background fills the
-      // whole viewport, and every modal backdrop dims uniformly.
+      // The body becomes a box the size of the screen that holds the page at
+      // the place it was scrolled to. Shifting it up instead (top: -scrollY)
+      // kept the picture but carried every sticky bar off with the page, so
+      // the top bar vanished under a sheet and text ran under the clock
+      // (simulator, 2026-12-16). Filling the screen also keeps the body's own
+      // background behind a modal's translucent backdrop, with no bare strip.
+      body.style.top = '0'
       body.style.bottom = '0'
       body.style.height = 'auto'
+      body.scrollTop = savedScrollY
     }
 
     return () => {

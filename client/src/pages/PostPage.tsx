@@ -229,9 +229,10 @@ export default function PostPage() {
   return (
     <>
       <Header mobileHidden />
-      <div className="flex-1 bg-white pt-[env(safe-area-inset-top)] lg:bg-gray-50 lg:pt-[var(--app-header-offset)]">
+      <div className="flex-1 bg-white lg:bg-gray-50 lg:pt-[var(--app-header-offset)]">
         {/* Figma Post detail: chevron + "Home" on the left, more on the right */}
         <DetailNavBar
+          pinned="white"
           parent={t('post.parent')}
           fallbackPath="/home"
           trailing={canReport(user?.id, item.author_id) ? (

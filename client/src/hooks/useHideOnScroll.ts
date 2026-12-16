@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pageScrollY } from '@/hooks/useBodyScrollLock'
 
 /**
  * Home v1 motion (95:1012 §1): on phones the header slides away when the page
@@ -15,7 +16,7 @@ export function useHideOnScroll(enabled: boolean) {
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    let last = window.scrollY
+    let last = pageScrollY()
     let anchor = last // where the current scroll direction started
     let dir = 0
     let frame = 0
@@ -23,7 +24,7 @@ export function useHideOnScroll(enabled: boolean) {
       if (frame) return
       frame = requestAnimationFrame(() => {
         frame = 0
-        const y = Math.max(0, window.scrollY)
+        const y = Math.max(0, pageScrollY())
         setEdge(Math.min(1, y / 24))
         const d = Math.sign(y - last)
         if (d !== 0 && d !== dir) { dir = d; anchor = last }

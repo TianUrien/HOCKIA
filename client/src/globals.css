@@ -170,6 +170,30 @@ html {
     }
   }
 
+  /* iPhone and iPad only (-webkit-touch-callout): WebKit sizes a date or month
+     field by its own content and ignores width: 100%, so it ran 14 px past the
+     screen and the whole form could slide sideways (device lab, 2026-11-22 and
+     2026-12-16). Without the native appearance and its minimum width it obeys
+     the column; WebKit then centres the value and pins it to the top, so it is
+     put back on the left and in the middle. :where keeps utilities stronger. */
+  @supports (-webkit-touch-callout: none) {
+    :where(input[type='date'], input[type='month']) {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      max-width: 100%;
+      -webkit-min-logical-width: 0;
+      -webkit-appearance: none;
+      appearance: none;
+      background-color: transparent; /* not WebKit's grey, which reads as disabled */
+    }
+    :where(input[type='date'], input[type='month'])::-webkit-date-and-time-value {
+      margin: 0;
+      min-height: 1.5em; /* an empty field keeps its line, or it collapses to its padding */
+      text-align: left;
+    }
+  }
+
   body[data-chat-scroll-lock='true'] {
     overscroll-behavior: contain;
   }

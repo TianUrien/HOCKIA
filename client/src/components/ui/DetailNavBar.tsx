@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
+import { pinnedBar, type PinnedGround } from '@/lib/pinnedBar'
 import { registerDetailBack } from '@/lib/edgeBack'
 
 interface DetailNavBarProps {
@@ -24,6 +25,9 @@ interface DetailNavBarProps {
   className?: string
   /** Keep the bar on desktop too (full-screen surfaces such as Hockia AI). */
   alwaysVisible?: boolean
+  /** The bar stays at the top while the page scrolls, with its own ground under
+   *  the clock, so Back is always there. Its screen must not pad the safe area too. */
+  pinned?: PinnedGround
 }
 
 /**
@@ -41,6 +45,7 @@ export function DetailNavBar({
   trailing,
   className,
   alwaysVisible = false,
+  pinned,
 }: DetailNavBarProps) {
   const navigate = useNavigate()
   const t = useCommonT()
@@ -55,7 +60,7 @@ export function DetailNavBar({
   backRef.current = back
   useEffect(() => registerDetailBack(() => backRef.current()), [])
 
-  return (
+  const bar = (
     <div className={cn('relative flex h-[52px] items-center justify-between px-2', !alwaysVisible && 'lg:hidden', className)}>
       <button
         type="button"
@@ -82,4 +87,5 @@ export function DetailNavBar({
       {trailing ? <div className="flex items-center">{trailing}</div> : <span className="w-11" />}
     </div>
   )
+  return pinned ? <div className={cn(pinnedBar(pinned), !alwaysVisible && 'lg:hidden')} data-testid="pinned-bar">{bar}</div> : bar
 }

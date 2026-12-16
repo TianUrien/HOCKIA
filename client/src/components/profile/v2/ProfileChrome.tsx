@@ -1,3 +1,4 @@
+import { isPageScrollHeld, pageScrollY } from '@/hooks/useBodyScrollLock'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { chipTone } from '@/components/ui/chipClasses'
 import { COMPACT_HEADER_PX, useHeroStatusBar } from './profileChromeHooks'
@@ -66,7 +67,7 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
     if (typeof IntersectionObserver === 'undefined') return
     // At the top of the page the first chip is the current one, whatever
     // section briefly sat in the band while the page was still loading.
-    if (window.scrollY < 40 && items[0]) setActive(items[0].id)
+    if (pageScrollY() < 40 && items[0]) setActive(items[0].id)
     const els = items.map((i) => document.getElementById(i.id)).filter((e): e is HTMLElement => Boolean(e))
     const io = new IntersectionObserver(
       (entries) => {
@@ -82,7 +83,7 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
     const onScroll = () => {
       // Under a pushed screen the window scrolls that screen, not this profile.
       if (Date.now() < pinnedUntil.current || inFrozenStackLayer(rowRef.current)) return
-      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+      const atBottom = !isPageScrollHeld() && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
       if (atBottom && items.length) setActive(items[items.length - 1].id)
     }
     window.addEventListener('scroll', onScroll, { passive: true })

@@ -112,8 +112,8 @@ function PhoneRequests() {
   return (
     <div className="min-h-screen bg-white">
       <Header mobileHidden />
-      <main className="mx-auto max-w-2xl pb-24 pt-[env(safe-area-inset-top)]" data-testid="requests-screen">
-        <DetailNavBar parent={t('page.activityTitle')} title={t('page.requestsTitle')} fallbackPath={inboxSegmentPath('activity')} />
+      <main className="mx-auto max-w-2xl pb-24" data-testid="requests-screen">
+        <DetailNavBar pinned="white" parent={t('page.activityTitle')} title={t('page.requestsTitle')} fallbackPath={inboxSegmentPath('activity')} />
         <InboxRequestsSegment />
       </main>
     </div>

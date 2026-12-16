@@ -39,8 +39,8 @@ export function CampaignsAndResults({ offers, loading, empty, onOpen, onMenu, on
   const hasOffers = offers.length > 0
 
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)]" data-testid="campaigns-hub">
-      <DetailNavBar parent={t('results.navParent')} title={t('campaignsHub.title')} fallbackPath="/dashboard/profile" alwaysVisible />
+    <div className="min-h-screen bg-white" data-testid="campaigns-hub">
+      <DetailNavBar pinned="white" parent={t('results.navParent')} title={t('campaignsHub.title')} fallbackPath="/dashboard/profile" alwaysVisible />
       <main className={cn('px-4 pt-3', hasOffers ? 'pb-32' : 'pb-10')}>
         <SegmentedControl<string>
           ariaLabel={t('campaignsHub.periodAria')}
@@ -91,7 +91,7 @@ export function CampaignsAndResults({ offers, loading, empty, onOpen, onMenu, on
       </main>
 
       {hasOffers ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t-[0.5px] border-line bg-white/94 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px]">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px]">
           <button type="button" onClick={onNew} className="flex h-[52px] w-full items-center justify-center rounded-full bg-brand-primary text-body font-semibold text-white active:bg-brand-primary-pressed" data-testid="campaigns-hub-new">
             {t('campaignsHub.newCampaign')}
           </button>

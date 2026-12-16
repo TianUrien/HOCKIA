@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ExternalLink, Lock, MessageCircle, MoreHorizontal, Target, UserRound } from 'lucide-react'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
 import { GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
-import { setStatusBarForBackground } from '@/lib/nativeUi'
+import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { ProfileVideoTile } from '@/components/profile/mobile/ProfileVideoTile'
@@ -131,13 +131,12 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   const [searchParams, setSearchParams] = useSearchParams()
   const [linkedDeclineReason, setLinkedDeclineReason] = useState<string | null>(null)
   const declineLinkHandled = useRef(false)
-  const [scrolled, setScrolled] = useState(false)
+  const coverRef = useRef<HTMLDivElement>(null)
   const [sheet, setSheet] = useState<'offer' | 'sign' | 'menu' | null>(null)
   const [confirm, setConfirm] = useState<'withdraw_offer' | 'undo_signing' | null>(null)
   const signing = useSigningActions()
 
   const playerId = review?.person.id ?? null
-  useEffect(() => { if (pane) return; void setStatusBarForBackground('dark-bg'); return () => { void setStatusBarForBackground('light-bg') } }, [pane])
   const scroll = useProfileScrollData(playerId, Boolean(playerId))
   // Level played: the highest league and the national team, above everything else a recruiter reads.
   const { level, loading: levelLoading } = usePlayerLevel(playerId, Boolean(playerId))
@@ -697,11 +696,13 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
 
   return (
     <div className="flex h-app-screen flex-col bg-white lg:hidden" data-testid="applicant-review-screen">
-      <div className="flex-1 overflow-y-auto pb-40" onScroll={(e) => { const past = e.currentTarget.scrollTop > HERO_HEIGHT - 80; if (past !== scrolled) { setScrolled(past); void setStatusBarForBackground(past ? 'light-bg' : 'dark-bg') } }}>
+      <div className="flex-1 overflow-y-auto pb-40">
         {error && <p className="px-5 py-6 text-row text-ink-2">{error}</p>}
         {p && review && (
           <>
             {/* Figma O9 169:642: the applicant's photo as a hero under the status bar; glass back + "…". */}
+            <CoverStatusBar cover={coverRef} />
+            <div ref={coverRef}>
             <RoleCover coverUrl={p.avatar_url} palette={null} scrim="portrait" className="w-full" style={{ height: HERO_HEIGHT }}>
               {!p.avatar_url && (
                 <span className="absolute inset-0 flex items-center justify-center"><EntityAvatar src={null} name={p.full_name} role={p.role} size={120} /></span>
@@ -742,6 +743,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                 <p className="truncate text-secondary text-white/85">{heroLine}</p>
               </div>
             </RoleCover>
+            </div>
 
             {statusNote && <p className="mx-4 mb-3 mt-4 rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-secondary text-ink-2">{statusNote}</p>}
 
@@ -890,7 +892,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
 
       {/* Decision bar */}
       {p && review && decidable && (
-        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/94 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px]" data-testid="decision-bar">
+        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px]" data-testid="decision-bar">
           {/* Figma O9 169:687: glass bar — Not a fit · Maybe quiet, Shortlist Primary, Message as a link. */}
           <div className="flex gap-2">
             <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] w-[100px] items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
@@ -906,7 +908,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       )}
       {/* Road to signing bar (D4.1): "…" · Message · the next step. */}
       {p && review && onRoad && (
-        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/94 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex items-center gap-2.5" data-testid="road-bar">
+        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex items-center gap-2.5" data-testid="road-bar">
           {menu.length > 0 && (
             <button type="button" onClick={() => setSheet('menu')} aria-label={t('applicantReview.moreActions')} className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-1" data-testid="road-more">
               <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
@@ -931,7 +933,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
         </div>
       )}
       {p && review && !decidable && !onRoad && (
-        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/94 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex items-center gap-2 text-secondary text-ink-2" data-testid="closed-application-note">
+        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex items-center gap-2 text-secondary text-ink-2" data-testid="closed-application-note">
           <Lock className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={2} /> {closedApplicationNote(review.status, firstName)}
           <button type="button" onClick={() => void message()} className="ml-auto shrink-0 font-semibold text-hockia-primary">{t('applicantReview.message')}</button>
         </div>

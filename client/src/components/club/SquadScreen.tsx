@@ -115,8 +115,8 @@ export default function SquadScreen({ profile, onBack, parent }: SquadScreenProp
   }
 
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)] pb-28 lg:hidden" data-testid="squad-screen">
-      <DetailNavBar parent={parent ?? t('squadScreen.backProfile')} onBack={onBack} />
+    <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="squad-screen">
+      <DetailNavBar pinned="white" parent={parent ?? t('squadScreen.backProfile')} onBack={onBack} />
       <div className="px-5 pt-1.5">
         <h1 className="text-title-xl text-ink-1">{t('squadScreen.title')}</h1>
         <p className="mt-1 text-[14px] leading-5 text-ink-2">{t('squadScreen.subtitle')}</p>
