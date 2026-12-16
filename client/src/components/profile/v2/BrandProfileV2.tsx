@@ -24,8 +24,8 @@ import { instagramHandleOf } from '@/lib/brandEdit'
 import { nextStepPart, NEXT_STEP_COPY, type CompletenessPart } from '@/lib/profileV2'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
 import VerifiedBadge from '@/components/VerifiedBadge'
-import { ProfileViewersSection } from '@/components/ProfileViewersSection'
-import { BottomSheet } from '@/components/ui/BottomSheet'
+import { ProfileViewersSheet } from '@/components/profile/ProfileViewersSheet'
+import { useViewersDeepLink } from '@/hooks/useViewersDeepLink'
 import { BlurImage } from '@/components/home/v1/BlurImage'
 import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import { cn } from '@/lib/utils'
@@ -159,20 +159,10 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
   const heroRef = useRef<HTMLDivElement>(null)
   const compact = useScrolledPast(heroRef)
   const [bioOpen, setBioOpen] = useState(false)
-  const [viewersOpen, setViewersOpen] = useState(false)
+  // Home's card and the daily notice link here (ruling 2026-10-16): open who viewed you.
+  const [viewersOpen, setViewersOpen] = useViewersDeepLink(owner ? brand.id : null)
   // Rebrand page 27 · Web · Brand dashboard (owner): its own desktop layout.
   const isDesktop = useMediaQuery('(min-width: 1024px)')
-  // Home's views card links here with ?viewers=1 (ruling 2026-10-16): open who viewed you.
-  useEffect(() => {
-    if (!owner) return
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('viewers') !== '1') return
-    setViewersOpen(true)
-    trackDbEvent('profile_viewers_view', 'profile', brand.id, { source: 'home' })
-    params.delete('viewers')
-    const qs = params.toString()
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`)
-  }, [owner, brand.id])
 
   const country = countries.find((c) => c.id === brand.country_id) ?? null
   const countryName = country ? countryLabel(country.common_name || country.name) : null
@@ -372,16 +362,13 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
   )).map((id) => ({ id, label: t(`profile.anchor.${id}`) }))
 
   const viewersSheet = owner ? (
-    <BottomSheet open={viewersOpen} onClose={() => setViewersOpen(false)} ariaLabel={t('profile.reach.sheetLabel')}>
-      <div className="px-1 pb-4">
-        {(searches.summary?.total ?? 0) > 0 && (
-          <p className="px-3 pb-2 text-secondary text-ink-2" data-testid="brand-viewers-searches">
-            {t('profile.reach.searches', { count: searches.summary?.total ?? 0, n: count(searches.summary?.total ?? 0) })}
-          </p>
-        )}
-        <ProfileViewersSection />
-      </div>
-    </BottomSheet>
+    <ProfileViewersSheet open={viewersOpen} onClose={() => setViewersOpen(false)}>
+      {(searches.summary?.total ?? 0) > 0 && (
+        <p className="px-3 pb-2 text-secondary text-ink-2" data-testid="brand-viewers-searches">
+          {t('profile.reach.searches', { count: searches.summary?.total ?? 0, n: count(searches.summary?.total ?? 0) })}
+        </p>
+      )}
+    </ProfileViewersSheet>
   ) : null
 
   // Rebrand page 27 · Web · Brand dashboard (owner), ≥1024: cover band,

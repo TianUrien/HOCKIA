@@ -18,9 +18,9 @@ Figma variables are the source of truth (decided 2026-10-02); code reads them th
 | status/danger (+soft) | #DC2626 (#FDECEC) | destructive / danger |
 | accent/gold (+soft) | #C9A227 (#FFF8DC) | trust: references |
 | role/player · coach · club · brand (bg/ink) | blue · teal · orange · rose | role badges, no-photo face gradients |
-| category/women (+soft) | #BE123C; dark #FB7185 (#FFE4E9; dark #4C0519) | category chips, dots, Team fact only |
-| category/men (+soft) | #0369A1; dark #38BDF8 (#E0F2FE; dark #082F49) | |
-| category/mixed (+soft) | #6C2BD9; dark #A78BFA (#F1EAFD; dark #2E1065) | |
+| category/women (+soft) | #AB4832; dark #FF9A80 (soft #FFE4DC) | category chips, dots, Team fact only |
+| category/men (+soft) | #137685; dark #67E8F9 (soft #CFFAFE) | |
+| category/mixed (+soft) | #3A3550; dark #C4B5FD (soft #E9E3FF) | |
 | EU badge | #003399 text on #E6EDFF (light surfaces); white on #003399 at 85 % (over photos) | radius 6; tokens `eu/ink`, `eu/soft`, `eu/solid` (2026-10-21); code: `<EuBadge surface="light" \| "photo">` |
 | Package tiles | shipped colours (Insurance red, Car purple, Visa cyan…) | decided 2026-10-02; code moves from raw hex to tokens |
 

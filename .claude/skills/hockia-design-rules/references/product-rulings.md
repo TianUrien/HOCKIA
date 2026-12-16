@@ -31,6 +31,7 @@
 ## Profile (live, all five roles, phone + desktop)
 - Full-bleed photo hero with name (continuity with Community); single scroll with sticky section anchors; compact glass header on scroll.
 - One Primary: visitors get Add friend / Message (brand: Follow + Message; club: Message); own profiles get Edit profile as Secondary + Preview as… (Public / Club or coach).
+- "Who viewed your profile" ("Who viewed your club" for clubs) is one sheet for every role, opened straight on the list by the daily notice, the bell, Home and the club menu. An empty list says there are no views to show, never that nobody viewed you: visitors may browse anonymously (2026-12-16).
 - Facts: Plays at (full row) + Available + Nationalities tile; Available derives from `open_to_*` flags; public views hide empty sections.
 - Sections: skills once, friends + mutual, videos 16:9 (hide unplayable for the viewer), references (gold), career timeline, posts & photos grid (text-post tiles included), comments near About, About (3 lines + details).
 - Sponsor: confirmed ambassador = logo + "<Brand> athlete ✓" linking to the brand; self-declared = plain "<Brand> player" (no logo or link; hidden if the same brand is confirmed).
