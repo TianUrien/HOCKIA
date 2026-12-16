@@ -10,7 +10,7 @@ import { BlurImage } from '@/components/home/v1/BlurImage'
 import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import { cn } from '@/lib/utils'
 import { roleTitle } from '@/lib/homeEngagement'
-import { genderPill } from '@/lib/opportunityCopy'
+import { genderPill, ownRoleNames } from '@/lib/opportunityCopy'
 import { roleStatusLine } from '@/lib/profileV2'
 import type { ClubOpenRole } from '@/hooks/useClubProfileScrollData'
 import { useProfileT } from '@/i18n/ns/profile'
@@ -219,9 +219,11 @@ export function CommentsPreview({ profileId, profileRole, owner }: { profileId: 
 
 /** Open-role row (PR6 / PR8): briefcase tile, role, team, status line, Apply / Manage. */
 /** One open role. No button on the row: the whole row is the tap target (audit A5). */
-export function RoleRow({ role, onOpen }: { role: ClubOpenRole; onOpen: () => void }) {
-  const title = roleTitle(role.position, null, role.title)
-  const team = genderPill(role.gender)?.label ?? null
+export function RoleRow({ role, onOpen, owner = false }: { role: ClubOpenRole; onOpen: () => void; owner?: boolean }) {
+  // The owner tells their own posts apart by the title they wrote; visitors read the position.
+  const own = owner ? ownRoleNames({ position: role.position, title: role.title, opportunity_type: role.opportunityType }) : null
+  const title = own?.title ?? roleTitle(role.position, null, role.title)
+  const team = [own?.detail, genderPill(role.gender)?.label].filter(Boolean).join(', ') || null
   const status = roleStatusLine(role.deadline, role.createdAt)
   return (
     <button

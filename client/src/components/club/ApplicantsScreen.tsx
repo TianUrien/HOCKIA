@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, ChevronRight, Info, Sparkles } from 'lucide-react'
 import { CrestTile } from '@/components/opportunities/RoleCover'
@@ -79,6 +79,13 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
   const [chosenChip, setChip] = useState<Chip | null>(null)
   if (chosenChip === null && !data.loading && data.applicants.length > 0) setChip(firstApplicantChip(data.applicants.map((a) => a.status)))
   const chip: Chip = chosenChip ?? 'pending'
+  // The chips scroll sideways: the one the screen opened on must be in view.
+  const chipRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const el = chipRef.current
+    const row = el?.parentElement
+    if (el && row) row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.offsetWidth) / 2
+  }, [chip])
   // Club speed CS4: answer several at once — To review and Maybe only.
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
@@ -205,7 +212,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
       <div className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t('applicantsScreen.statusTabsLabel')}>
         {chips.map((c) => (
           // ui/Chip: selected = soft purple (Chip ruling 2026-10-04); tab semantics kept. Figma O6 draws an ink pill here — raised in the PR.
-          <Chip key={c.id} label={counts[c.id] ? `${c.label} ${counts[c.id]}` : c.label} selected={chip === c.id} role="tab" aria-selected={chip === c.id} aria-pressed={undefined} onClick={() => changeChip(c.id)} />
+          <Chip key={c.id} label={counts[c.id] ? `${c.label} ${counts[c.id]}` : c.label} ref={chip === c.id ? chipRef : undefined} selected={chip === c.id} role="tab" aria-selected={chip === c.id} aria-pressed={undefined} onClick={() => changeChip(c.id)} />
         ))}
       </div>
       <div className="flex items-center gap-3 px-4 pb-2.5 pt-3.5">
@@ -263,7 +270,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
                   {tag && <span className="shrink-0 rounded-full bg-surface-muted px-2 py-[2px] text-caption font-semibold text-ink-2" data-testid="applicant-status-tag">{tag}</span>}
                 </span>
                 <span className="line-clamp-2 text-secondary text-ink-2">{roleLine(a.person)}</span>
-                {levelLine(levels.get(a.person.id)) && <span className="block truncate text-secondary text-ink-1" data-testid="applicant-level-line">{levelLine(levels.get(a.person.id))}</span>}
+                {levelLine(levels.get(a.person.id)) && <span className="line-clamp-2 text-secondary text-ink-1" data-testid="applicant-level-line">{levelLine(levels.get(a.person.id))}</span>}
                 {a.fit?.state && a.fit.state !== 'grey' ? <span className="mt-1 flex"><FitBadge state={a.fit.state} /></span> : null}
                 <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} className="mt-1" />
                 {selecting && daysLine}

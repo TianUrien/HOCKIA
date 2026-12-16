@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
-import { positionLabel } from '@/lib/identity'
+import { ownRoleNames } from '@/lib/opportunityCopy'
 import { contextPillLabel, type ContextLike } from '@/lib/findPlayers'
 import { cn } from '@/lib/utils'
 import type { ContextKind } from '@/lib/newContext'
@@ -50,17 +50,20 @@ export function RankedForSheet({ open, contexts, activeId, roles, onPick, onClos
       </span>
     </button>
   )
+  // The owner's title leads here too; the position sits with the count underneath.
+  const names = (c: ContextLike, title?: string) => ownRoleNames({ position: c.target_position ?? null, title: title ?? c.label ?? null, opportunity_type: kind === 'coach' ? 'coach' : 'player' })
   const roleTitle = (c: ContextLike) => {
     const r = c.opportunity_id ? roles.get(c.opportunity_id) : undefined
-    const pos = c.target_position ? positionLabel(c.target_position) : null
-    const title = r?.title ?? c.label ?? null
-    return [pos, title].filter(Boolean).join(', ') || contextPillLabel(c)
+    return names(c, r?.title).title || contextPillLabel(c)
   }
   const roleDetail = (c: ContextLike) => {
     const r = c.opportunity_id ? roles.get(c.opportunity_id) : undefined
-    if (r?.total === undefined) return null
-    if (r.toReview) return t('rankedForSheet.toReview', { count: r.toReview })
-    return r.total > 0 ? t('rankedForSheet.nothingToReview') : t('rankedForSheet.noApplicants')
+    const status = r?.total === undefined ? null
+      : r.toReview ? t('rankedForSheet.toReview', { count: r.toReview })
+        : r.total > 0 ? t('rankedForSheet.nothingToReview') : t('rankedForSheet.noApplicants')
+    const position = names(c, r?.title).detail
+    // After the position the count is mid-sentence: "Midfielder, no applicants yet".
+    return position && status ? `${position}, ${status.charAt(0).toLocaleLowerCase()}${status.slice(1)}` : position || status
   }
   return (
     <>

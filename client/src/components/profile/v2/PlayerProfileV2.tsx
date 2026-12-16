@@ -602,7 +602,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         >
           <div className="flex flex-col gap-2.5 px-4">
             {coachRoles.slice(0, owner ? 3 : 2).map((r) => (
-              <RoleRow key={r.id} role={r} onOpen={() => navigate(`/opportunities/${r.id}`)} />
+              <RoleRow key={r.id} role={r} owner={owner} onOpen={() => navigate(`/opportunities/${r.id}`)} />
             ))}
             {owner && coachRoles.length === 0 && !coachRolesQ.isLoading && <p className="text-body text-ink-3">{t('playerProfileV2.roles.empty')}</p>}
             {owner && coachRoles.length > 3 && (

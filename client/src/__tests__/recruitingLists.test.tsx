@@ -4,6 +4,7 @@ import { ownRoleNames, roleTitle } from '@/lib/opportunityCopy'
 import { applicantChipCounts, firstApplicantChip } from '@/lib/signing'
 import { playerPositionsLine } from '@/lib/clubRecruiting'
 import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
+import { RoleRow } from '@/components/profile/v2/ProfileSections'
 import { RankedForSheet } from '@/components/club/RankedForSheet'
 
 const player = (title: string | null, position: string | null = 'midfielder') => ({ title, position, opportunity_type: 'player' })
@@ -57,5 +58,14 @@ describe('Ranked for sheet', () => {
     expect(screen.getByRole('radio', { name: /^D/ }).textContent).toBe('D')
     fireEvent.click(screen.getByRole('radio', { name: /Not set/ }))
     expect(onPick).toHaveBeenCalledWith(null)
+  })
+})
+
+describe('an open role on a profile', () => {
+  const role = { id: 'r1', title: 'Summer signing', position: 'midfielder', gender: 'Men', deadline: null, createdAt: null, opportunityType: 'player' } as never
+  it('the owner reads their own title with the position and team underneath', () => {
+    render(<RoleRow role={role} owner onOpen={() => {}} />)
+    expect(screen.getByText('Summer signing')).toBeInTheDocument()
+    expect(screen.getByText("Midfielder, Men's")).toBeInTheDocument()
   })
 })

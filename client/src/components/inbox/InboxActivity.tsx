@@ -145,11 +145,11 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
                 <ActivityRow
                   className={lastInGroup ? 'is-last' : undefined}
                   leading={
-                    actor
-                      ? <EntityAvatar src={actor.avatarUrl} name={name} role={actor.role} size={40} />
-                      // "Is this still open?" is about the club's own opportunity: its crest, not a loose icon.
-                      : role === 'club' && ownAvatar && OWN_OPPORTUNITY_KINDS.has(notification.kind)
-                        ? <EntityAvatar src={ownAvatar} name={null} role="club" size={40} />
+                    // "Is this still open?" is about the club's own opportunity: its crest, not a person.
+                    role === 'club' && ownAvatar && OWN_OPPORTUNITY_KINDS.has(notification.kind)
+                      ? <EntityAvatar src={ownAvatar} name={null} role="club" size={40} />
+                      : actor
+                        ? <EntityAvatar src={actor.avatarUrl} name={name} role={actor.role} size={40} />
                         : <ActivityIconCircle icon={config.icon} />
                   }
                   text={config.getTitle(notification)}

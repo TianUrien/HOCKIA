@@ -278,7 +278,7 @@ describe('Find players screen (D1.9)', () => {
     renderAt(<FindPlayersScreen />)
     fireEvent.click(screen.getByTestId('ranked-for-pill'))
     expect(screen.getByRole('radiogroup', { name: 'Ranked for' })).toBeTruthy()
-    expect(screen.getByText('3 to review')).toBeTruthy()
+    expect(screen.getByText('Midfielder, 3 to review')).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /Not set/ }))
     expect(scoutingState.clearActive).toHaveBeenCalled()
   })

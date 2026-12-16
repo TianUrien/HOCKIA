@@ -1,7 +1,7 @@
 import { safeVideoHref, videoLinkSite } from '@/lib/videoUrlValidator'
 import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, ExternalLink, Lock, MessageCircle, MoreHorizontal, Target, UserRound } from 'lucide-react'
+import { ExternalLink, Lock, MessageCircle, MoreHorizontal, Target, UserRound } from 'lucide-react'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
 import { GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
@@ -298,7 +298,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   const days = review?.status === 'pending' ? daysLeftToReply(review.appliedAt, review.expiryDays) : null
   const replyLine = days === null ? null : days === 0 ? t('applicantReview.closesToday') : t('applicantReview.daysLeftToReply', { daysLeft: daysLeftLabel(days) })
   const appliedLine = review
-    ? onRoad ? roadHeaderLine(roadData?.shortlistedAt, review.appliedAt, undefined, review.status) : [t('applicantReview.appliedOn', { date: monthDay(review.appliedAt) }), review.status === 'pending' ? replyLine : null].filter(Boolean).join(', ')
+    ? onRoad ? roadHeaderLine(roadData?.shortlistedAt, review.appliedAt, undefined, review.status) : [t('applicantReview.appliedOn', { date: monthDay(review.appliedAt) }), review.status === 'pending' && replyLine ? replyLine.charAt(0).toLocaleLowerCase() + replyLine.slice(1) : null].filter(Boolean).join(', ')
     : ''
   const backToApplicants = () => {
     const from = (location.state as { from?: string } | null)?.from
@@ -491,11 +491,11 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                 {statusNote && <p className="rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-secondary text-ink-2">{statusNote}</p>}
                 {decidable && (
                   <div data-testid="decision-bar">
-                    <div className="flex gap-2.5">
-                      <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] w-[120px] items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
-                      <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] w-[110px] items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
-                      <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-hockia-primary text-[16px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40">
-                        <Check className="h-[18px] w-[18px]" strokeWidth={2.4} /> {t('applicantReview.decision.shortlist')}
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-4 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
+                      <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-4 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
+                      <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 bg-hockia-primary text-[16px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40">
+                        {t('applicantReview.decision.shortlist')}
                       </button>
                     </div>
                     <button type="button" onClick={() => void message()} className="mt-2 text-secondary font-semibold text-hockia-primary hover:underline">{t('applicantReview.messageName', { name: firstName })}</button>
