@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useState, useRef } from 'react'
 import ProfileTopBar from '@/components/dashboard/ProfileTopBar'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
+import { IN_SETTINGS } from '@/lib/settingsReturn'
 import Header from '@/components/Header'
 import {
   EditProfileModal,
@@ -534,7 +535,7 @@ export default function ClubDashboard({
   const fromSettings = searchParams.get('from') === 'settings'
   const editPath = searchParams.get('via') === 'settings' ? '/dashboard/club/edit?from=settings' : '/dashboard/club/edit'
   const leafParent = fromEdit ? t('dashboard.parent.editProfile') : fromSettings ? t('dashboard.parent.settings') : t('dashboard.parent.profile')
-  const leafBack = () => (fromEdit ? navigate(editPath) : fromSettings ? navigate('/settings') : handleTabChange('profile'))
+  const leafBack = () => (fromEdit ? navigate(editPath) : fromSettings ? navigate('/settings', { state: IN_SETTINGS }) : handleTabChange('profile'))
 
   return (
     <div className={`min-h-screen ${isLanding ? 'bg-white' : 'bg-gray-50'}`}>

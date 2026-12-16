@@ -812,8 +812,10 @@
     "action": {
       "friends": "Friends",
       "requested": "Requested",
+      "requestedShort": "Requested",
       "accept": "Accept",
       "addFriend": "Add friend",
+      "addFriendShort": "Add friend",
       "opening": "Opening…",
       "message": "Message"
     },
@@ -901,11 +903,14 @@
     "action": {
       "friends": "Friends",
       "requested": "Requested",
+      "requestedShort": "Requested",
       "accept": "Accept",
       "addFriend": "Add friend",
+      "addFriendShort": "Add friend",
       "opening": "Opening…",
       "message": "Message",
       "shortlisted": "Shortlisted",
+      "shortlistedShort": "Shortlisted",
       "shortlist": "Shortlist"
     },
     "menu": {

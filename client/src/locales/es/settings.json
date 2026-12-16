@@ -97,7 +97,6 @@
     "saving": "Guardando…"
   },
   "hub": {
-    "parent": "Perfil",
     "title": "Ajustes",
     "fallbackName": "Tu perfil",
     "signedInWith": "Sesión iniciada con {{provider}}",

@@ -478,7 +478,7 @@
       "candidates": "Candidates"
     },
     "intro": "Players in {{countries}} who said yes to brand partnerships. Followers are what each player declared.",
-    "introNoCountry": "Players in where you sell who said yes to brand partnerships. Followers are what each player declared.",
+    "introNoCountry": "Players where you sell who said yes to brand partnerships. Followers are what each player declared.",
     "filtersAria": "Filters",
     "all": "All",
     "country": "Country",
@@ -517,6 +517,8 @@
     },
     "sent": "Ambassador invite sent.",
     "label": "Invite as ambassador",
+    "labelShort": "Invite",
+    "labelSentShort": "Invited",
     "labelSent": "Invite sent"
   },
   "editLib": {

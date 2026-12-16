@@ -86,5 +86,5 @@ export function useAmbassadorInvite(playerId: string | null | undefined, onMessa
       onMessage?.(res.message, 'error')
     }
   }, [playerId, state, onMessage])
-  return { state, invite, label: state === 'sent' ? tBrands('ambassadorInvite.labelSent') : tBrands('ambassadorInvite.label') }
+  return { state, invite, label: state === 'sent' ? tBrands('ambassadorInvite.labelSent') : tBrands('ambassadorInvite.label'), shortLabel: state === 'sent' ? tBrands('ambassadorInvite.labelSentShort') : tBrands('ambassadorInvite.labelShort') }
 }

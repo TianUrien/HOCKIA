@@ -7,8 +7,8 @@ import { useCommonT } from '@/i18n/ns/common'
 import { registerDetailBack } from '@/lib/edgeBack'
 
 interface DetailNavBarProps {
-  /** Name of the screen the chevron returns to ("Opportunities", "Home"). */
-  parent: string
+  /** Name of the screen the chevron returns to ("Opportunities", "Home"). Omit when it varies: arrow alone, "Back". */
+  parent?: string
   /** Centred title. When set, the parent name is not shown next to the chevron. */
   title?: string
   /** Keep the purple parent name beside the chevron even with a title
@@ -60,14 +60,14 @@ export function DetailNavBar({
       <button
         type="button"
         onClick={back}
-        aria-label={t('detailNav.backTo', { parent })}
+        aria-label={parent ? t('detailNav.backTo', { parent }) : t('detailNav.back')}
         className={cn('flex h-11 shrink-0 items-center pr-2 text-[15px]', ANDROID_CHROME ? 'text-ink-1' : 'text-brand-text')}
       >
         <span className="flex h-11 w-11 items-center justify-center">
           <BackGlyph className="h-6 w-6 text-ink-1" strokeWidth={1.75} />
         </span>
         {/* The parent's name beside the arrow is an iOS convention; Material shows the arrow alone. */}
-        {ANDROID_CHROME || (title && !showParent) ? null : <span className={cn('truncate', wideParent ? 'max-w-[120px]' : title ? 'max-w-[96px]' : 'max-w-[200px]')}>{parent}</span>}
+        {ANDROID_CHROME || !parent || (title && !showParent) ? null : <span className={cn('truncate', wideParent ? 'max-w-[120px]' : title ? 'max-w-[96px]' : 'max-w-[200px]')}>{parent}</span>}
       </button>
       {title && wideParent ? (
         // Long parent label (Figma 327:318 "‹ Applicants  Leandro Bica  •••"):

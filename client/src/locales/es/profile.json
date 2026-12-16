@@ -831,8 +831,10 @@
     "action": {
       "friends": "Conexión",
       "requested": "Solicitud enviada",
+      "requestedShort": "Enviada",
       "accept": "Aceptar",
       "addFriend": "Agregar conexión",
+      "addFriendShort": "Conectar",
       "opening": "Abriendo…",
       "message": "Mensaje"
     },
@@ -925,11 +927,14 @@
     "action": {
       "friends": "Conexión",
       "requested": "Solicitud enviada",
+      "requestedShort": "Enviada",
       "accept": "Aceptar",
       "addFriend": "Agregar conexión",
+      "addFriendShort": "Conectar",
       "opening": "Abriendo…",
       "message": "Mensaje",
       "shortlisted": "En preselección",
+      "shortlistedShort": "En la lista",
       "shortlist": "Preseleccionar"
     },
     "menu": {

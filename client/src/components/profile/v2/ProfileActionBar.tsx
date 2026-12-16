@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils'
 export interface ActionBarButton {
   key: string
   label: string
+  /** Shown in the phone bar when the label is too long for half of it; the label stays the accessible name. */
+  shortLabel?: string
   icon?: ReactNode
   onClick?: () => void
   disabled?: boolean
@@ -38,15 +40,16 @@ export function ProfileActionBar({ buttons }: { buttons: ActionBarButton[] }) {
             onClick={b.onClick}
             disabled={b.disabled}
             data-testid={b.testId}
+            aria-label={b.shortLabel && b.shortLabel !== b.label ? b.label : undefined}
             className={cn(
-              'flex h-[52px] flex-1 items-center justify-center gap-2 rounded-full text-[16px] font-semibold transition-transform duration-300 ease-[cubic-bezier(.34,1.36,.64,1)] active:scale-[0.97] disabled:opacity-70',
+              'flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-2 text-[16px] font-semibold leading-[18px] transition-transform duration-300 ease-[cubic-bezier(.34,1.36,.64,1)] active:scale-[0.97] disabled:opacity-70 max-[359px]:gap-1.5 max-[359px]:text-[14px]',
               b.tone === 'primary' && 'bg-hockia-primary text-white',
               b.tone === 'secondary' && 'border border-line bg-white text-ink-1',
               b.tone === 'tonal' && 'bg-brand-soft text-brand-primary',
               b.tone === 'done' && 'bg-positive-soft text-positive',
             )}
           >
-            {b.icon} {b.label}
+            {b.icon && <span className="shrink-0">{b.icon}</span>} <span className="min-w-0">{b.shortLabel ?? b.label}</span>
           </button>
         ))}
       </div>

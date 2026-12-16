@@ -1705,7 +1705,7 @@ export default function EditProfileModal({ isOpen, onClose, role }: EditProfileM
                       value={formData.pending_language}
                       onChange={(e) => setFormData({ ...formData, pending_language: e.target.value })}
                       placeholder={t('modalUmpire.languagesPlaceholder')}
-                      className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-hockia-primary focus:border-transparent"
+                      className="min-w-0 flex-1 px-4 py-3 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-hockia-primary focus:border-transparent"
                       autoComplete="off"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
@@ -1736,7 +1736,7 @@ export default function EditProfileModal({ isOpen, onClose, role }: EditProfileM
                         })
                       }}
                       disabled={!formData.pending_language.trim()}
-                      className="px-4 py-3 rounded-lg bg-hockia-primary text-white text-sm font-medium hover:bg-[#6B20D4] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      className="shrink-0 px-4 py-3 rounded-lg bg-hockia-primary text-white text-sm font-medium hover:bg-[#6B20D4] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
                       {t('modalUmpire.addLanguage')}
                     </button>

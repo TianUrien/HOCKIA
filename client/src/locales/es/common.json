@@ -270,6 +270,7 @@
     "googlePlay": "Descargar Hockia en Google Play"
   },
   "detailNav": {
+    "back": "Volver",
     "backTo": "Volver a {{parent}}"
   },
   "segmented": {
@@ -406,7 +407,7 @@
       "explore": "Explorar"
     },
     "rows": {
-      "findPlayers": "Buscar jugadores",
+      "findPlayers": "Buscar jugadores/as",
       "postOpportunity": "Publicar una oportunidad",
       "squad": "Plantel e invitaciones",
       "clubLeague": "Club y liga",
@@ -415,20 +416,20 @@
       "availability": "Disponibilidad",
       "passports": "Pasaportes y permisos",
       "references": "Referencias",
-      "friends": "Amigos",
+      "friends": "Conexiones",
       "partnerships": "Acuerdos con marcas",
       "openToCoach": "Disponible para entrenar",
       "myOpportunities": "Mis oportunidades",
       "campaigns": "Campañas y resultados",
-      "ambassadors": "Embajadores",
-      "followers": "Seguidores",
+      "ambassadors": "Embajadores/as",
+      "followers": "Seguidores/as",
       "products": "Productos",
       "openToPartners": "Abierta a acuerdos",
       "matches": "Partidos dirigidos",
       "levelFederation": "Nivel y federación",
       "marketplace": "Marketplace",
       "world": "Mundo",
-      "settings": "Configuración",
+      "settings": "Ajustes",
       "help": "Ayuda y comentarios"
     }
   }

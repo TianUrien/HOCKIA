@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Check, ChevronRight, FileText, HelpCircle, Lock, MessageSquare } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import { IN_SETTINGS, settingsBackDelta, settingsOpened } from '@/lib/settingsReturn'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { buttonClassName } from '@/components/ui/buttonClasses'
@@ -118,7 +119,7 @@ function dobFooter(isPlayer: boolean): string {
 const PROVIDER: Record<string, string> = { google: 'Google', apple: 'Apple' }
 
 /** `id` names the screen in its test id; it stays the same in every language. */
-function Screen({ id, parent, title, onBack, children }: { id: string; parent: string; title: string; onBack: () => void; children: React.ReactNode }) {
+function Screen({ id, parent, title, onBack, children }: { id: string; /** Omitted on the hub: Back returns to wherever the member was. */ parent?: string; title: string; onBack: () => void; children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-surface-grouped pb-28 lg:hidden" data-testid={`settings-${id}`}>
       <div className="sticky top-0 z-20 bg-surface-grouped pt-[env(safe-area-inset-top)]">
@@ -130,7 +131,7 @@ function Screen({ id, parent, title, onBack, children }: { id: string; parent: s
   )
 }
 
-function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
+function Hub({ go, back }: { go: (s: SettingsSection | 'account') => void; back: () => void }) {
   // The phone drawer links to a group (#availability, #support): open the hub scrolled to it.
   const { hash } = useLocation()
   useEffect(() => {
@@ -164,7 +165,7 @@ function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
   const isClub = profile?.role === 'club'
 
   return (
-    <Screen id="settings" parent={t('hub.parent')} title={t('hub.title')} onBack={() => navigate('/dashboard/profile')}>
+    <Screen id="settings" title={t('hub.title')} onBack={back}>
       <SettingsGroup>
         <button type="button" onClick={() => navigate(isClub ? `${CLUB_EDIT_PATH}?from=settings` : '/dashboard/profile?action=edit')} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left" data-testid="settings-identity">
           <EntityAvatar src={profile?.avatar_url ? getImageUrl(profile.avatar_url, 'avatar-md') ?? profile.avatar_url : null} name={name} role={profile?.role} size={64} />
@@ -419,7 +420,15 @@ function Privacy({ back, go }: { back: () => void; go: (s: SettingsSection) => v
 export default function SettingsMobile({ section }: { section: SettingsSection }) {
   const navigate = useNavigate()
   const t = useSettingsT()
-  const go = (s: SettingsSection | 'account') => navigate(s === 'hub' ? '/settings' : `/settings/${s}`)
+  const go = (s: SettingsSection | 'account') => navigate(s === 'hub' ? '/settings' : `/settings/${s}`, { state: IN_SETTINGS })
+  const { key, state } = useLocation()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per history entry
+  useEffect(() => settingsOpened(state), [key])
+  const leave = () => {
+    const delta = settingsBackDelta()
+    if (delta === null) navigate('/dashboard/profile')
+    else navigate(delta)
+  }
   if (section === 'notifications') return <Notifications back={() => go('hub')} />
   if (section === 'privacy') return <Privacy back={() => go('hub')} go={go} />
   if (section === 'blocked') {
@@ -429,5 +438,5 @@ export default function SettingsMobile({ section }: { section: SettingsSection }
       </Screen>
     )
   }
-  return <Hub go={go} />
+  return <Hub go={go} back={leave} />
 }
