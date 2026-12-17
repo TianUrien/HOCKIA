@@ -71,6 +71,13 @@ const config: CapacitorConfig = {
       splashFullScreen: true,
       splashImmersive: false,
     },
+    // Both plugins that paint the clock and the Android navigation buttons
+    // follow the phone's dark mode by default and only hear from the page
+    // later: in dark mode the icons turned white on the light launch artwork
+    // (2026-12-17). The app is light only, so: LIGHT = dark icons, always.
+    // Dark covers still ask for white ones (components/ui/CoverStatusBar).
+    SystemBars: { style: 'LIGHT' },
+    StatusBar: { style: 'LIGHT' },
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'alert'],
     },

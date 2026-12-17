@@ -9,17 +9,53 @@ import android.webkit.WebView;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.CapConfig;
+
+import org.json.JSONException;
 
 public class MainActivity extends BridgeActivity {
     /** Tablets get the phone layout: the WebView is held to this width (dp) and centred. */
     private static final int TABLET_CONTENT_WIDTH_DP = 640;
 
+    LaunchIcon launchIcon;
+    /** Tablets only: what shows on both sides of the page. */
+    private ViewGroup aroundPage;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        launchIcon = new LaunchIcon(this);
+        leaveLaunchToLaunchIcon();
         // Local plugins must be registered before the bridge is created.
         registerPlugin(InstallReferrerPlugin.class);
+        registerPlugin(LaunchIconPlugin.class);
         super.onCreate(savedInstanceState);
         letterboxTablets();
+        paintAroundPage(true);
+    }
+
+    /**
+     * iOS needs the splash plugin's launch screen, and the two apps share one
+     * configuration; a duration of 0 is the plugin's own way to sit it out.
+     */
+    private void leaveLaunchToLaunchIcon() {
+        config = CapConfig.loadDefault(this);
+        try {
+            config.getPluginConfiguration("SplashScreen").getConfigJSON().put("launchShowDuration", 0);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Behind the system bars, where the web view does not reach under them, and
+     * beside the page on tablets. Through the theme as well: Capacitor paints
+     * the window from it again on every status bar change.
+     */
+    void paintAroundPage(boolean launchCanvas) {
+        int color = launchCanvas ? getColor(R.color.splash_background) : Color.WHITE;
+        getTheme().applyStyle(launchCanvas ? R.style.AroundPageLaunch : R.style.AroundPage, true);
+        if (aroundPage != null) aroundPage.setBackgroundColor(color);
+        getWindow().getDecorView().setBackgroundColor(color);
     }
 
     /**
@@ -34,7 +70,7 @@ public class MainActivity extends BridgeActivity {
         WebView webView = getBridge().getWebView();
         if (webView == null || !(webView.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) webView.getParent();
-        parent.setBackgroundColor(Color.WHITE);
+        aroundPage = parent;
         float density = getResources().getDisplayMetrics().density;
         int widthPx = Math.round(Math.min(TABLET_CONTENT_WIDTH_DP, smallestWidthDp) * density);
         if (parent instanceof CoordinatorLayout) {
