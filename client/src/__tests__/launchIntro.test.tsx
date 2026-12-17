@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const native = { current: true }
 const version = { current: { version: '1.4.0', build: '40' } as { version: string; build: string } | null }
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.current, getPlatform: () => 'ios' } }))
+const platform = { current: 'ios' }
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.current, getPlatform: () => platform.current }, registerPlugin: () => ({ canvas: () => Promise.resolve() }) }))
 vi.mock('@/lib/appVersion', () => ({ getAppVersion: () => Promise.resolve(version.current) }))
 
 import LaunchIntro from '@/components/LaunchIntro'
@@ -18,6 +19,7 @@ describe('LaunchIntro', () => {
   beforeEach(() => {
     localStorage.clear()
     native.current = true
+    platform.current = 'ios'
     version.current = { version: '1.4.0', build: '40' }
     window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia
     HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined)
@@ -49,6 +51,18 @@ describe('LaunchIntro', () => {
     await flush()
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled()
     expect(screen.getByTestId('launch-intro')).toHaveStyle({ opacity: '0' })
+  })
+
+  it('Android: covers nothing until it is known to play, and never on later launches', async () => {
+    platform.current = 'android'
+    const first = render(<LaunchIntro />)
+    expect(screen.queryByTestId('launch-intro')).toBeNull()
+    await flush()
+    expect(screen.getByTestId('launch-intro')).toBeInTheDocument()
+    first.unmount()
+    render(<LaunchIntro />)
+    await flush()
+    expect(screen.queryByTestId('launch-intro')).toBeNull()
   })
 
   it('after an update: plays again', async () => {

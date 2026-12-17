@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { getAppVersion } from '@/lib/appVersion'
+import { holdLaunchCanvas, isAndroidApp, reportIntroDecided } from '@/lib/launchSplash'
 
 /**
  * Splash intro (rebrand phase 2, assets/app/splash-intro): the mono logo
@@ -20,11 +21,23 @@ import { getAppVersion } from '@/lib/appVersion'
  * one artwork pixel = --s = max(100vw / 1170, 100dvh / 2532). Its lockup is
  * 373 px wide, centred, centre 179.5 px above the artwork's middle; in the
  * 1080² clip the lockup is 756 px wide with its centre at (540, 475).
+ *
+ * Android: the launch mark sits in the middle of the screen, larger
+ * (NativeLaunchSplash), so the clip is drawn to land on it, and nothing covers
+ * that screen until we know the intro will play; the system icon waits for it.
  */
 const SEEN_KEY = 'hockia-splash-intro-seen'
 const LOCKUP_W = 373
 const CLIP = { size: 1080, lockupW: 756, cx: 540, cy: 475 }
 const k = LOCKUP_W / CLIP.lockupW // clip px → artwork px
+/** Android lockup: 190.5 px wide, centre 23.4 px below the middle. */
+const A = { k: 190.5 / CLIP.lockupW, cy: 23.4 }
+const ANDROID_CLIP = {
+  width: CLIP.size * A.k,
+  height: CLIP.size * A.k,
+  left: `calc(50vw - ${(CLIP.cx * A.k).toFixed(2)}px)`,
+  top: `calc(50dvh + var(--launch-shift, 0px) + ${(A.cy - CLIP.cy * A.k).toFixed(2)}px)`,
+}
 const FAILSAFE_MS = 6000
 
 type Phase = 'deciding' | 'playing' | 'leaving' | 'done'
@@ -36,6 +49,16 @@ function reducedMotion(): boolean {
 export default function LaunchIntro() {
   const [phase, setPhase] = useState<Phase>(() => (Capacitor.isNativePlatform() && !reducedMotion() ? 'deciding' : 'done'))
   const videoRef = useRef<HTMLVideoElement>(null)
+  const android = isAndroidApp()
+
+  // Android keeps its launch icon up until this is settled, so the first screen
+  // never shows before the intro.
+  useEffect(() => {
+    if (phase !== 'deciding') reportIntroDecided()
+  }, [phase])
+
+  const shown = phase === 'playing' || phase === 'leaving'
+  useEffect(() => (shown ? holdLaunchCanvas() : undefined), [shown])
 
   // Decide: play only if this version hasn't shown the intro yet.
   useEffect(() => {
@@ -46,12 +69,12 @@ export default function LaunchIntro() {
       const version = info ? `${info.version}+${info.build}` : 'unknown'
       let seen: string | null = null
       try { seen = localStorage.getItem(SEEN_KEY) } catch { /* private mode */ }
-      if (seen === version) { setPhase('leaving'); return }
+      if (seen === version) { setPhase(android ? 'done' : 'leaving'); return }
       try { localStorage.setItem(SEEN_KEY, version) } catch { /* private mode */ }
       setPhase('playing')
     })
     return () => { cancelled = true }
-  }, [phase])
+  }, [phase, android])
 
   // Play once; any failure (codec, autoplay) leaves quietly.
   useEffect(() => {
@@ -70,7 +93,7 @@ export default function LaunchIntro() {
     return () => window.clearTimeout(t)
   }, [phase])
 
-  if (phase === 'done') return null
+  if (phase === 'done' || (android && phase === 'deciding')) return null
 
   const clipSize = `calc(var(--s) * ${(CLIP.size * k).toFixed(2)})`
   return (
@@ -93,7 +116,7 @@ export default function LaunchIntro() {
         // real MediaError on the element means the clip can't play.
         onError={() => { if (videoRef.current?.error) setPhase('leaving') }}
         className="absolute max-w-none"
-        style={{
+        style={android ? ANDROID_CLIP : {
           width: clipSize,
           height: clipSize,
           left: `calc(50vw - var(--s) * ${(CLIP.cx * k).toFixed(2)})`,

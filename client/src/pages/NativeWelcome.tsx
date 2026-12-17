@@ -7,6 +7,7 @@ import { SIGNED_IN_START } from '@/lib/redirectIntent'
 import { trackSignupCtaClick } from '@/lib/analytics'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { setStatusBarForBackground } from '@/lib/nativeUi'
+import { holdLaunchCanvas } from '@/lib/launchSplash'
 import { hasPersistedSession } from '@/lib/persistedSession'
 import { PageLoader } from '@/components/PageLoader'
 import { buttonClassName } from '@/components/ui/buttonClasses'
@@ -101,13 +102,11 @@ export default function NativeWelcome() {
     }
   }, [showWelcome])
 
-  useEffect(() => {
-    void setStatusBarForBackground(showWelcome ? 'light-bg' : 'dark-bg')
-  }, [showWelcome])
-  // Leaving for the (white) app: dark icons again. The violet launch canvas
-  // above needs white ones, and with the web view under the status bar
-  // (contentInset 'never') nothing else would switch them back.
-  useEffect(() => () => void setStatusBarForBackground('light-bg'), [])
+  // Same canvas behind and beside the page (Android tablets) as on it.
+  useLayoutEffect(() => (showWelcome ? holdLaunchCanvas() : undefined), [showWelcome])
+  // Dark clock and signal all along: the launch screen, the welcome and the
+  // app after it are all light.
+  useEffect(() => void setStatusBarForBackground('light-bg'), [])
 
   // ── Redirect already-authenticated users out (same contract as Landing) ──
   useEffect(() => {
