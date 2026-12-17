@@ -13,7 +13,7 @@ vi.mock('@/lib/sentryHelpers', () => ({ reportSupabaseError: vi.fn() }))
 
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
 import { RankedForPill } from '@/components/club/RankedForPill'
-import { readScopeHint, writeScopeHint } from '@/lib/communityScopeHint'
+import { readScopeHint, readScopeLine, writeScopeHint, writeScopeLine } from '@/lib/communityScopeHint'
 
 const store = () => useRecruitingContextStore.getState()
 const reset = () => { store().setViewer(null, null); store().setViewer('club-1', 'club') }
@@ -67,6 +67,10 @@ describe('the layout Community had last time', () => {
     writeScopeHint('a', 'all', 'player')
     expect(readScopeHint('a', 'all')).toBe('player')
     expect(readScopeHint('a', 'coaches')).toBeNull()
+    writeScopeLine('a', 'all', "men's players in Europe")
+    expect(readScopeLine('a', 'all')).toBe("men's players in Europe")
+    expect(readScopeLine('b', 'all')).toBeNull()
+    expect(readScopeLine(null, 'all')).toBeNull()
     expect(readScopeHint('b', 'all')).toBeNull()
     localStorage.setItem('hockia.communityScope.a.all', 'other')
     expect(readScopeHint('a', 'all')).toBeNull()

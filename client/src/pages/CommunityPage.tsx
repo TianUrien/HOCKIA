@@ -40,7 +40,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useCountries } from '@/hooks/useCountries'
 import { getActiveFilterChips } from '@/lib/communityActiveFilters'
 import { isRecruitingViewer, recruitingScopedRole } from '@/lib/recruiterAccess'
-import { readScopeHint, writeScopeHint } from '@/lib/communityScopeHint'
+import { readScopeHint, readScopeLine, writeScopeHint, writeScopeLine } from '@/lib/communityScopeHint'
 import { useActiveRecruitingTargetRole, useHasActiveRecruitingScope, useRecruitingContext, useRecruitingViewKind } from '@/hooks/useRecruitingContext'
 import { scopeBannerLine, scopeFilters } from '@/lib/recruitingScopeFilters'
 import { RankedForControl } from '@/components/recruiting/RankedForControl'
@@ -225,6 +225,9 @@ export default function CommunityPage() {
   const filtersState = useCommunityFiltersState(memberRoleFilter, searchParams.get('q') ?? '')
   const { searchQuery, setSearchQuery, filters, updateFilter, clearFilters, isNarrowed, sort, setSort, showFilters, setShowFilters, setApplyContextFit } = filtersState
   const { countries } = useCountries()
+  const scopeLine = scopedRole && !scopePending ? scopeBannerLine(scopeFilters(activeScopeRow, countries), scopedRole) : null
+  useEffect(() => { if (viewerId && scopeLine) writeScopeLine(viewerId, hintTab, scopeLine) }, [viewerId, hintTab, scopeLine])
+  const pendingScopeLine = useMemo(() => (scopePending ? readScopeLine(viewerId, hintTab) : null), [scopePending, viewerId, hintTab])
   // A player scope that narrows the grid (team / region): the heading counts
   // the scoped result, not the role total (16 Oct 2026).
   const scopeNarrows = (() => {
@@ -558,7 +561,7 @@ export default function CommunityPage() {
                     <Trans
                       t={t}
                       i18nKey="page.scopeBanner"
-                      values={{ scope: scopeBannerLine({ ...scopeFilters(null, countries), team: 'Women' }, scopedRole ?? 'player') }}
+                      values={{ scope: pendingScopeLine ?? scopeBannerLine({ ...scopeFilters(null, countries), team: 'Men' }, scopedRole ?? 'player') }}
                       components={{ b: <span className="font-semibold" /> }}
                     />
                   </p>
@@ -576,7 +579,7 @@ export default function CommunityPage() {
                         <Trans
                           t={t}
                           i18nKey="page.scopeBanner"
-                          values={{ scope: scopeBannerLine(scopeFilters(activeScopeRow, countries), scopedRole) }}
+                          values={{ scope: scopeLine }}
                           components={{ b: <span className="font-semibold" /> }}
                         />
                       ) : (
