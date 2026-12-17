@@ -28,16 +28,17 @@ export const LAUNCH_ARTWORK_URL = '/native/launch-editorial.webp'
 
 /** Android: the system icon's own drawing, shown at the same size and place. */
 export const LAUNCH_MARK_URL = '/native/launch-mark.webp'
+export const LAUNCH_MARK_BOX = { left: 'calc(50% - 144px)', top: 'calc(50% + var(--launch-shift, 0px) - 144px)', width: 288, height: 288 }
 
 export const isAndroidApp = (): boolean => Capacitor.getPlatform() === 'android'
 
 /**
  * Android's launch is one mark that stays put: the system icon, then the same
  * mark in the app, where the name and the line join it (UX lead, 2026-12-17).
- * They wait this long after the hand-over, so a fast start goes from the mark
- * straight to the first screen without a flash of the name.
+ * They wait this long after the hand-over, so a normal start goes from the mark
+ * straight to the first screen; the name is only for slow ones.
  */
-export const LAUNCH_NAME_WAIT_MS = 150
+export const LAUNCH_NAME_WAIT_MS = 500
 export const LAUNCH_NAME_FADE_MS = 200
 
 /** When the name starts to fade in; null while the system icon is still up. */
@@ -154,6 +155,11 @@ export function reportIntroDecided(): void {
   introDecided()
 }
 
+/** Android: the system icon is off the screen; the intro starts from there. */
+let iconGone: () => void = () => {}
+let iconGoneSignal = new Promise<void>((resolve) => { iconGone = resolve })
+export const whenLaunchIconGone = (): Promise<void> => iconGoneSignal
+
 let hidden = false
 let failsafe: ReturnType<typeof setTimeout> | null = null
 
@@ -177,6 +183,7 @@ export function hideNativeSplash(): void {
       .then(() => LaunchIcon.release())
       .catch(() => { /* never leave the name waiting */ })
       .finally(() => {
+        iconGone()
         if (nameStartsAt === null) setNameStart(performance.now() + LAUNCH_NAME_WAIT_MS)
         switchToLightNativeSurface()
       })
@@ -237,6 +244,7 @@ export function __resetLaunchSplashForTests(): void {
   nameStartsAt = null
   nameListeners.clear()
   introDecision = new Promise<void>((resolve) => { introDecided = resolve })
+  iconGoneSignal = new Promise<void>((resolve) => { iconGone = resolve })
   canvasHolders = 0
   releaseBootCanvas = null
   applyLaunchCanvas(false)

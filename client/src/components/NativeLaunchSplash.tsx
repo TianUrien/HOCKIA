@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore, type CSSProperties, type SyntheticEvent } from 'react'
 import { tCommon } from '@/i18n/ns/common'
-import { getLaunchNameStart, hideNativeSplash, holdLaunchCanvas, isAndroidApp, LAUNCH_ARTWORK_URL, LAUNCH_CANVAS_COLOR, LAUNCH_MARK_URL, LAUNCH_NAME_FADE_MS, onLaunchNameStart } from '@/lib/launchSplash'
+import { getLaunchNameStart, hideNativeSplash, holdLaunchCanvas, isAndroidApp, LAUNCH_ARTWORK_URL, LAUNCH_CANVAS_COLOR, LAUNCH_MARK_BOX, LAUNCH_MARK_URL, LAUNCH_NAME_FADE_MS, onLaunchNameStart } from '@/lib/launchSplash'
 
 /**
  * NativeLaunchSplash — in-app continuation of the NATIVE LAUNCH SCREEN.
@@ -74,7 +74,6 @@ const FULL_BLEED = 'absolute inset-0 h-full w-full max-w-none select-none object
  * mark 416.8 wide). --launch-shift: LaunchIcon.java, 0 unless the system bars
  * take room away from the page. The line keeps the artwork's own size and place.
  */
-const MARK = { left: 'calc(50% - 144px)', top: 'calc(50% + var(--launch-shift, 0px) - 144px)', width: 288, height: 288 }
 const NAME = { left: 'calc(50% - 95.25px)', top: 'calc(50% + var(--launch-shift, 0px) - 43.25px)', width: 190.5, height: 133.3 }
 
 function AndroidLockup({ onLoad, onError }: { onLoad: (e: SyntheticEvent<HTMLImageElement>) => void; onError: () => void }) {
@@ -87,7 +86,7 @@ function AndroidLockup({ onLoad, onError }: { onLoad: (e: SyntheticEvent<HTMLIma
   const still = { alt: '', decoding: 'sync', draggable: false } as const
   return (
     <>
-      <img {...still} src={LAUNCH_MARK_URL} fetchPriority="high" onLoad={onLoad} onError={onError} className="absolute max-w-none select-none" style={MARK} />
+      <img {...still} src={LAUNCH_MARK_URL} fetchPriority="high" onLoad={onLoad} onError={onError} className="absolute max-w-none select-none" style={LAUNCH_MARK_BOX} />
       <div data-testid="launch-name" className="absolute inset-0 motion-reduce:![animation-duration:1ms]" style={joining}>
         <img {...still} src="/native/launch-name.svg" className="absolute max-w-none select-none" style={NAME} />
         <img {...still} src="/native/launch-line.webp" className={FULL_BLEED} />

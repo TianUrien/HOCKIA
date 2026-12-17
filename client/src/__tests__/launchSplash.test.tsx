@@ -79,7 +79,7 @@ describe('launch splash hand-off', () => {
     })
     afterEach(() => { vi.restoreAllMocks() })
 
-    it('shows the mark alone until the system icon is gone, then waits 150 ms to fade the name in', async () => {
+    it('shows the mark alone until the system icon is gone, then waits 500 ms to fade the name in', async () => {
       let gone!: () => void
       m.release.mockImplementation(() => new Promise<undefined>((r) => { gone = () => r(undefined) }))
       render(<div><NativeLaunchSplash /><LaunchSplashController /></div>)
@@ -89,7 +89,7 @@ describe('launch splash hand-off', () => {
       expect(m.hide).not.toHaveBeenCalled()
       expect(name().style.opacity).toBe('0')
       gone(); await settle()
-      expect(name().style.animation).toContain('200ms ease-out 150ms both')
+      expect(name().style.animation).toContain('200ms ease-out 500ms both')
     })
 
     it('a second loader picks the fade up, and a later one shows the whole lockup', async () => {
@@ -97,11 +97,11 @@ describe('launch splash hand-off', () => {
       markLoads(); await settle(); first.unmount()
       now += 100
       const second = render(<NativeLaunchSplash />)
-      expect(name().style.animation).toContain('200ms ease-out 50ms both')
+      expect(name().style.animation).toContain('200ms ease-out 400ms both')
       second.unmount()
       now += 60_000
       render(<NativeLaunchSplash />)
-      expect(name().style.animation).toContain('200ms ease-out -59950ms both')
+      expect(name().style.animation).toContain('200ms ease-out -59600ms both')
     })
 
     it('a launch straight to a screen: a loader after it shows the whole lockup', async () => {
@@ -129,7 +129,7 @@ describe('launch splash hand-off', () => {
       m.release.mockRejectedValue(new Error('no plugin'))
       render(<NativeLaunchSplash />)
       markLoads(); await settle()
-      expect(name().style.animation).toContain('150ms both')
+      expect(name().style.animation).toContain('500ms both')
     })
   })
 
