@@ -33,3 +33,11 @@ Deno.test('a chat, the comments on one post, views and likes share one notice', 
   for (const kind of ['profile_viewed', 'profile_comment_like']) assertEquals(tag(kind, {}, ONE, 'p1'), tag(kind, {}, TWO, 'p2'), kind)
   for (const kind of ['message_received', 'conversation_started', 'user_post_comment_received', 'feed_item_comment_received']) assertEquals(tag(kind), undefined, kind)
 })
+
+Deno.test('profile comments and recruiting updates are one per person, opportunities one each', () => {
+  for (const [kind, meta] of [['profile_comment_created', {}], ['profile_comment_reply', {}], ['recruiting_update', { event: 'application_withdrawn' }]] as const) {
+    assertNotEquals(tag(kind, meta, null, ONE)?.slice(0, 64), tag(kind, meta, null, TWO)?.slice(0, 64), kind)
+    assertEquals(buildPushPayload(kind, meta, 'A member', null).tag, undefined, kind)
+  }
+  assertNotEquals(tag('opportunity_published', { opportunity_id: ONE }), tag('opportunity_published', { opportunity_id: TWO }))
+})

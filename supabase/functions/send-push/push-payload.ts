@@ -17,8 +17,9 @@ export interface PushPayload {
   /**
    * Pushes with the same tag replace each other on the phone. Founder rule,
    * 2026-12-17: requests, applicants, references and invitations get one
-   * notice each, so a second one never hides the first; a chat, the comments
-   * on one post, profile views and likes share one. No tag = its own notice.
+   * notice each, and profile comments and recruiting updates one per person,
+   * so a second person never hides the first. A chat, the comments on one
+   * post, profile views and likes share one. No tag = its own notice.
    */
   tag?: string
   /** OS app-icon badge count (recipient's unread total). Falls back to 1. */
@@ -33,8 +34,8 @@ function getString(metadata: Metadata, key: string): string | null {
   return typeof value === 'string' ? value : null
 }
 
-/** The tag of one request, application or invitation (its own id); none without it. */
-const ownTag = (base: string, sourceId: string | null) => (sourceId ? `${base}-${sourceId}` : undefined)
+/** The tag of one request, opportunity or person (its id); none without it. */
+const ownTag = (base: string, id: string | null) => (id ? `${base}-${id}` : undefined)
 
 /** The team words the client's generated headline starts with (lib/opportunityCopy genderPill). */
 const TEAM_PREFIX = /^(?:men[’']s|women[’']s|boys|girls|mixed)\s+/i
@@ -312,14 +313,14 @@ export function buildPushPayload(
         title: es ? 'Nuevo comentario' : 'New Comment',
         body: es ? `${actorName} comentó en tu perfil` : `${actorName} commented on your profile`,
         url: '/dashboard/profile?tab=comments',
-        tag: 'comment',
+        tag: ownTag('comment', actorId),
       }
     case 'profile_comment_reply':
       return {
         title: es ? 'Respuesta a un comentario' : 'Comment Reply',
         body: es ? `${actorName} respondió a un comentario de tu perfil` : `${actorName} replied to a profile comment`,
         url: '/dashboard/profile?tab=comments',
-        tag: 'comment-reply',
+        tag: ownTag('comment-reply', actorId),
       }
     case 'profile_comment_like':
       return {
@@ -435,7 +436,7 @@ export function buildPushPayload(
         url: getString(metadata, 'opportunity_id')
           ? `/opportunities/${metadata.opportunity_id}`
           : '/opportunities',
-        tag: 'opportunity',
+        tag: ownTag('opportunity', getString(metadata, 'opportunity_id')),
       }
     }
     case 'vacancy_application_received': {
@@ -566,7 +567,8 @@ export function buildPushPayload(
         title: es ? (spanishTitle || 'Novedad de incorporación') : (storedTitle || 'Recruiting update'),
         body: getString(metadata, 'summary') || (es ? 'Abre Hockia para ver qué cambió.' : 'Open Hockia to see what changed.'),
         url: safeInternalPath(targetUrl) ?? '/messages',
-        tag: event ? `recruiting-${event}` : 'recruiting',
+        // The person first: Apple cuts at 64 bytes, and only the event may be cut.
+        tag: ownTag('recruiting', actorId && `${actorId}-${event ?? 'update'}`),
       }
     }
 
