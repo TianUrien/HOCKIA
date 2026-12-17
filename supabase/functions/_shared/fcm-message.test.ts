@@ -15,7 +15,6 @@ Deno.test('an Android push carries the path, the tag and the app channel', () =>
   assertEquals(message.android.notification.channel_id, 'hockia_notifications')
   assertEquals(message.apns.payload.aps.badge, 3)
 })
-<<<<<<< HEAD
 
 Deno.test('Android replaces only notices about the same thing (2026-12-17)', () => {
   const id = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -24,5 +23,3 @@ Deno.test('Android replaces only notices about the same thing (2026-12-17)', () 
   // Shared by different things: they stay apart, as before.
   for (const t of ['announcement', 'application-status', 'brand-offer-review', 'applications-expired', undefined]) assertEquals(tag(t), undefined)
 })
-=======
->>>>>>> origin/staging
