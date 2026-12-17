@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
@@ -201,7 +202,7 @@ export default function NativeWelcome() {
       {/* ── Actions: one Primary, one Tertiary ─────────────────────────── */}
       <div
         className="relative z-10 flex flex-col gap-3 px-6"
-        style={{ paddingBottom: 'calc(16px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)))' }}
+        style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
       >
         <Link
           to="/signup"
@@ -225,5 +226,8 @@ export default function NativeWelcome() {
 
 function welcomeStageHeight(): number {
   const h = typeof window === 'undefined' ? 844 : window.innerHeight
-  return Math.min(488, Math.max(340, h - 356))
+  // 356 leaves room for Android's three-button bar (48) under both actions; a
+  // short Android phone gives up some of the artwork for it.
+  const least = Capacitor.getPlatform() === 'android' ? 280 : 340
+  return Math.min(488, Math.max(least, h - 356))
 }

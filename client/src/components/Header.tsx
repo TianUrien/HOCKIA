@@ -65,8 +65,6 @@ export default function Header({ mobileHidden = false, hideOnScroll = false }: {
       const root = document.documentElement
       // offsetHeight already includes the header's own safe-area padding
       // (pt-[env(safe-area-inset-top)]), so it IS the offset content needs.
-      // (It used to add --app-safe-area-top on top, which is an unresolved
-      // env() string here — the sum was either NaN or a double inset.)
       const headerHeight = headerRef.current.offsetHeight
 
       root.style.setProperty('--app-header-height', `${headerHeight}px`)
