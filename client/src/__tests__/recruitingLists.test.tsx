@@ -7,6 +7,8 @@ import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
 import { RoleRow } from '@/components/profile/v2/ProfileSections'
 import { RankedForSheet } from '@/components/club/RankedForSheet'
 
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
 const player = (title: string | null, position: string | null = 'midfielder') => ({ title, position, opportunity_type: 'player' })
 
 describe('an opportunity on its owner\'s screens', () => {
