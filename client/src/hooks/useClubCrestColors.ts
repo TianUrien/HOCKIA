@@ -136,12 +136,15 @@ function useCrestColorRows(clubs: Club[]): { withCrest: Club[]; stored: Map<stri
   return { withCrest, stored, viewerId }
 }
 
+/** No entry while a club's colour is still being read; null when its crest gives none. */
 export function useClubCrestColors(clubs: Club[]): Map<string, string | null> {
   const { withCrest, stored } = useCrestColorRows(clubs)
   const out = new Map<string, string | null>()
   for (const c of withCrest) {
+    const url = c.avatar_url as string
     const row = stored?.get(c.id)
-    out.set(c.id, row && row.url === c.avatar_url ? row.color : computed.get(c.avatar_url as string)?.color ?? null)
+    if (row && row.url === url) out.set(c.id, row.color)
+    else if (computed.has(url)) out.set(c.id, computed.get(url)?.color ?? null)
   }
   return out
 }

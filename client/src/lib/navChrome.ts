@@ -18,6 +18,9 @@ interface NavChromeState {
   stackShowBar: boolean
   /** A pushed (light) screen covers the status bar of the base screen's hero. */
   leafOverStatusBar: boolean
+  /** The page loader (App's Suspense fallback, sign-in) is on screen. */
+  pageLoading: number
+  setPageLoading: (by: 1 | -1) => void
   push: () => void
   pop: () => void
   pushLeaf: () => void
@@ -31,6 +34,8 @@ export const useNavChrome = create<NavChromeState>((set) => ({
   leafHide: 0,
   stackShowBar: false,
   leafOverStatusBar: false,
+  pageLoading: 0,
+  setPageLoading: (by) => set((s) => ({ pageLoading: Math.max(0, s.pageLoading + by) })),
   push: () => set((s) => ({ hideTabBar: s.hideTabBar + 1 })),
   pop: () => set((s) => ({ hideTabBar: Math.max(0, s.hideTabBar - 1) })),
   pushLeaf: () => set((s) => ({ leafHide: s.leafHide + 1 })),

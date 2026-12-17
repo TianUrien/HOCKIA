@@ -1,9 +1,10 @@
-import { Component, Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { ArrowUp, Loader2 } from 'lucide-react'
 import * as Sentry from '@sentry/react'
 import { useHomeFeed } from '@/hooks/useHomeFeed'
 import { useMemberAges } from '@/hooks/useMemberAges'
+import { useOpportunitiesForYou } from '@/hooks/useOpportunitiesForYou'
 import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
 import { logger } from '@/lib/logger'
@@ -43,6 +44,8 @@ class ItemBoundary extends Component<{ children: ReactNode }, { failed: boolean 
 
 /** The rail goes after the 2nd feed item (spec 65:329). */
 const RAIL_AFTER = 2
+/** How long the first posts wait for the opportunities row, so both paint together. */
+const RAIL_HOLD_MS = 300
 /** One brand offer, at most, after the 4th post (founder 2026-11-24). */
 const OFFER_AFTER = 4
 
@@ -50,7 +53,53 @@ const OFFER_AFTER = 4
  *  impression (surface home_v1) and the feed-depth milestones (gaps 1, 3, 4). */
 function FeedCardSentinel({ index, onVisible, children }: { index: number; onVisible: (index: number) => void; children: ReactNode }) {
   const ref = useImpressionOnce(() => onVisible(index))
-  return <div ref={ref}>{children}</div>
+  return <div ref={ref} data-feed-card="">{children}</div>
+}
+
+/**
+ * Where the opportunities row goes, so it never moves a post the member is
+ * looking at (UX lead 2026-12-17). The first posts wait up to RAIL_HOLD_MS for
+ * it and then paint with it in its slot. Later than that, it goes below
+ * whatever is on screen at that moment, and stays there.
+ */
+function useRailPlacement(count: number, feedLoading: boolean) {
+  const role = useAuthStore((s) => s.profile?.role ?? null)
+  const talent = role === 'player' || role === 'coach'
+  const { items, loading } = useOpportunitiesForYou(talent, role === 'coach' ? 'coach' : 'player')
+  const pending = talent && loading
+  // Posts already in the cache paint at once, with no wait.
+  const [waited, setWaited] = useState(count > 0)
+  const [late, setLate] = useState(false)
+  const [lateIndex, setLateIndex] = useState<number | null>(null)
+
+  const hasPosts = !feedLoading && count > 0
+  const holding = hasPosts && pending && !waited && !late
+  useEffect(() => {
+    if (!holding) return
+    const timer = window.setTimeout(() => setWaited(true), RAIL_HOLD_MS)
+    return () => window.clearTimeout(timer)
+  }, [holding])
+
+  // Layout effects: decided before the browser paints.
+  useLayoutEffect(() => {
+    if (hasPosts && !holding && pending) setLate(true)
+    else if (hasPosts && !pending) setWaited(true)
+  }, [hasPosts, holding, pending])
+  useLayoutEffect(() => {
+    if (!late || pending || lateIndex !== null) return
+    let last = RAIL_AFTER - 1
+    document.querySelectorAll('[data-feed-card]').forEach((el, i) => {
+      if (i > last && el.getBoundingClientRect().top < window.innerHeight) last = i
+    })
+    setLateIndex(last)
+  }, [late, pending, lateIndex])
+
+  const index = late ? lateIndex : RAIL_AFTER - 1
+  return {
+    holding,
+    /** Index of the post the row follows; null while there is no row to show. */
+    railAfter: talent && !pending && items.length > 0 ? index : null,
+  }
 }
 
 /**
@@ -116,6 +165,11 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
     if (prependItemRef) prependItemRef.current = prependItem
   }, [prependItem, prependItemRef])
 
+  const { holding, railAfter } = useRailPlacement(items.length, isLoading && items.length === 0)
+  const firstLoad = (isLoading && items.length === 0) || holding
+  // Too few posts for its slot, or every post is on screen: after the end of the feed.
+  const railAtEnd = railAfter !== null && !hasMore && (items.length < RAIL_AFTER || (railAfter >= RAIL_AFTER && railAfter >= items.length - 1))
+
   useEffect(() => {
     const el = sentinelRef.current
     if (!el) return
@@ -124,7 +178,7 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
     }, { rootMargin: '600px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [hasMore, isFetchingNextPage, loadMore])
+  }, [firstLoad, hasMore, isFetchingNextPage, loadMore])
 
   const openDeckByIds = useCallback((ids: string[], start: number, label: string) => {
     fetchProfilesByIds(ids)
@@ -147,7 +201,6 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
     openDeckByIds,
   }), [patchItem, removeItem, openDeckByIds])
 
-  const firstLoad = isLoading && items.length === 0
 
   return (
     <HomeV1Context.Provider value={ctx}>
@@ -167,7 +220,7 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
           </div>
         )}
 
-        {firstLoad && <FirstPostSkeleton />}
+        {firstLoad && <PostsSkeleton />}
 
         {/* No feed item to sit under (empty or failed feed): straight after the header. */}
         {!firstLoad && items.length === 0 && afterFirst}
@@ -183,7 +236,7 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
           </div>
         )}
 
-        {items.map((item, idx) => (
+        {!firstLoad && items.map((item, idx) => (
           <Fragment key={item.feed_item_id}>
             {idx > 0 && <FeedBand />}
             <ItemBoundary>
@@ -199,7 +252,7 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
               // The band is the top border, so nothing shows when every block is hidden.
               <div className="border-t-8 border-surface-subtle pt-2 empty:hidden" data-testid="home-after-first">{afterFirst}</div>
             )}
-            {idx === RAIL_AFTER - 1 && (
+            {idx === railAfter && !railAtEnd && (
               <ItemBoundary>
                 <RailSlot />
               </ItemBoundary>
@@ -212,8 +265,8 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
           </Fragment>
         ))}
 
-        {hasMore && <div ref={sentinelRef} />}
-        {isFetchingNextPage && (
+        {!firstLoad && hasMore && <div ref={sentinelRef} />}
+        {!firstLoad && isFetchingNextPage && (
           <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-hockia-primary" aria-label={t('feedV1.loadingMore')} /></div>
         )}
 
@@ -222,7 +275,7 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
             {items.length > 0 && <FeedBand />}
             <EndOfFeed empty={items.length === 0} onCompose={onCompose} />
             {/* With fewer posts than the rail's slot, the one row of opportunities still shows. */}
-            {items.length < RAIL_AFTER && (
+            {railAtEnd && (
               <ItemBoundary>
                 <RailSlot />
               </ItemBoundary>
@@ -254,10 +307,8 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
   )
 }
 
-/** The rail slot: a band, then "Roles for you" (renders nothing for clubs). */
+/** The rail slot: a band, then "Opportunities for you". */
 function RailSlot() {
-  const role = useAuthStore((s) => s.profile?.role ?? null)
-  if (role !== 'player' && role !== 'coach') return null
   return (
     <>
       <FeedBand />
@@ -296,18 +347,33 @@ function FeedItem({ item, onLikeUpdate, onDelete }: {
   }
 }
 
-/** H4: the first post's header and media while the feed loads. */
-function FirstPostSkeleton() {
+/** H4: the first posts while the feed loads, in the shape of a text post
+ *  (most posts are text; a tall media block read as a broken photo). Every
+ *  shape sits where UserPostCard puts the real one, so nothing shifts. */
+const SKELETON_LINES = [['w-[74%]'], ['w-full', 'w-[62%]'], ['w-[88%]']]
+function PostsSkeleton() {
   return (
-    <div aria-hidden="true">
-      <div className="flex items-center gap-2.5 px-4 pb-2 pt-4">
-        <div className="h-9 w-9 animate-pulse rounded-full bg-surface-muted" />
-        <div className="flex flex-col gap-1.5">
-          <div className="h-3 w-[120px] animate-pulse rounded-full bg-surface-muted" />
-          <div className="h-2.5 w-[80px] animate-pulse rounded-full bg-surface-muted" />
-        </div>
-      </div>
-      <div className="aspect-[4/5] w-full animate-pulse bg-surface-muted" />
+    <div aria-hidden="true" data-testid="home-feed-skeleton">
+      {SKELETON_LINES.map((lines, i) => (
+        <Fragment key={i}>
+          {i > 0 && <FeedBand />}
+          <div className="animate-pulse pb-[19px] pt-4">
+            <div className="flex items-center gap-2.5 px-5 pb-3">
+              <div className="h-10 w-10 rounded-full bg-surface-muted" />
+              <div className="flex flex-col gap-2">
+                <div className="h-3 w-[120px] rounded-full bg-surface-muted" />
+                <div className="h-2.5 w-[80px] rounded-full bg-surface-muted" />
+              </div>
+            </div>
+            <div className="flex flex-col px-5">
+              {lines.map((width) => <div key={width} className={`my-[5px] h-3 rounded-full bg-surface-muted ${width}`} />)}
+            </div>
+            <div className="flex gap-7 px-5 pt-[23px]">
+              {[0, 1, 2].map((n) => <div key={n} className="h-[22px] w-[22px] rounded-full bg-surface-muted" />)}
+            </div>
+          </div>
+        </Fragment>
+      ))}
     </div>
   )
 }
