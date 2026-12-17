@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useMemo } from 'react'
+import { useBackGuard } from '@/hooks/useBackGuard'
 import { Search, Building2, MapPin, Trophy, Plus, CheckCircle, ChevronRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
@@ -320,6 +321,7 @@ export default function ClubClaimStep({ onComplete, onSkip, profileId }: ClubCla
       setRegions([])
     }
   }
+  useBackGuard(step !== 'country', handleBack)
 
   const handleConfirm = async () => {
     if (!selectedCountry?.country_id) return

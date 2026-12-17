@@ -398,7 +398,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h1 className="min-w-0 truncate font-display text-[30px] font-bold leading-[1.15] tracking-[-0.03em] text-ink-1">{brand.name}</h1>
+                <h1 className="-mb-1 min-w-0 truncate pb-1 font-display text-[30px] font-bold leading-[1.15] tracking-[-0.03em] text-ink-1">{brand.name}</h1>
                 <VerifiedBadge verified={brand.is_verified} className="shrink-0" />
               </div>
               <p className="mt-1 truncate text-[15px] leading-[1.45] text-ink-2">{[category, placeLine].filter(Boolean).join(', ')}</p>

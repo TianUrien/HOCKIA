@@ -15,6 +15,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- System dialogs the web view opens (date picker): Hockia violet, not the default teal. -->
+        <item name="colorAccent">#7C3AED</item>
+        <item name="android:colorAccent">#7C3AED</item>
     </style>
 
 

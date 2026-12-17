@@ -1,4 +1,5 @@
 import { useImageCrop } from '@/components/media/ImageCropProvider'
+import { useBackGuard } from '@/hooks/useBackGuard'
 import type { TablesUpdate } from '@/lib/database.types'
 import { useEffect, useRef, useState } from 'react'
 import { Lock, Plus } from 'lucide-react'
@@ -169,6 +170,9 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
       try { window.scrollTo(0, 0) } catch { /* jsdom */ }
     }
   }, [step, user?.id])
+
+  const backToStep1 = () => { setError(null); setStep(1) }
+  useBackGuard(step === 2, backToStep1)
 
   if (!user) return null
 
@@ -448,7 +452,7 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
   return (
     <AuthShell
       step={{ current: 2, total: 2 }}
-      back={{ parent: t('player.where.back'), onBack: () => { setError(null); setStep(1) } }}
+      back={{ parent: t('player.where.back'), onBack: backToStep1 }}
       trailing={(
         <button type="button" onClick={() => void finish('skip')} disabled={saving} className="h-11 px-2 text-body text-hockia-primary disabled:opacity-40">
           {t('player.where.skip')}

@@ -1,4 +1,5 @@
 import { OrgLogo } from '@/components/ui/OrgLogo'
+import { useBackGuard } from '@/hooks/useBackGuard'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { deleteOrgImage, uploadOrgImage } from '@/lib/orgImageUpload'
 import { Suspense, useEffect, useRef, useState } from 'react'
@@ -56,6 +57,7 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
   const fileRef = useRef<HTMLInputElement | null>(null)
   const requestCrop = useImageCrop()
   const [step, setStep] = useState<1 | 2>(1)
+  useBackGuard(step === 2, () => setStep(1))
   const [draft, setDraft] = useState<ClubSetupDraft>(() => ({
     name: profile?.full_name ?? '',
     countryId: profile?.nationality_country_id ?? null,

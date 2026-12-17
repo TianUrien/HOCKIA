@@ -38,10 +38,11 @@ import {
 } from '@/lib/opportunityCopy'
 import { useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { askWhenApplying, asksHeading, messageLabel, offersHeading, onBehalfNote, reviewsLine, roleIdentity, wordsHeading, type RoleIdentity } from '@/lib/opportunityIdentity'
-import { isRelevantForViewer, roleStatus } from '@/lib/opportunityRails'
+import { isRelevantForViewer, postedAgo, roleStatus } from '@/lib/opportunityRails'
 import { CrestTile, GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { BenefitItem, Fact } from '@/components/opportunities/OpportunityDetailMobile'
 import { roleDates, shareRole, useOwnApplicationRow } from '@/components/opportunities/roleDetailShared'
+import { RoleOwnerActions } from '@/components/opportunities/RoleOwnerActions'
 import { countryLabel } from '@/i18n/countryNames'
 
 export interface OpportunityDetailDesktopProps {
@@ -177,6 +178,8 @@ export function OpportunityDetailDesktop({
             </div>
           </RoleCover>
 
+          {isPublisher && <div className="mt-4" data-testid="role-owner-bar"><RoleOwnerActions vacancy={vacancy} /></div>}
+
           {!isPublisher && !closed && (canApply || hasApplied) && (
             <div className="mt-4" data-testid="role-action-bar">
               {hasApplied && status && (
@@ -249,7 +252,8 @@ export function OpportunityDetailDesktop({
             )}
           </div>
           {onBehalfNote(identity) && <p className="pt-2 text-caption text-ink-3">{onBehalfNote(identity)}</p>}
-          <p className="pt-2 text-caption text-ink-3">{draft ? t('detail.draftNote') : postedOnlyLine(vacancy, new Date(), closed)}</p>
+          {/* Same wording as the phone and the list card (design review 2026-12-17). */}
+          <p className="pt-2 text-caption text-ink-3">{draft ? t('detail.draftNote') : closed || !vacancy.created_at ? postedOnlyLine(vacancy, new Date(), closed) : t('list.posted', { when: postedAgo(vacancy.created_at) })}</p>
 
           {!closed && hasApplied && ownApplicationSlot && <section className="pt-4">{ownApplicationSlot}</section>}
 

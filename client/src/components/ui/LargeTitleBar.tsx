@@ -51,7 +51,8 @@ export function LargeTitleBar({ title, trailing, leading, className }: LargeTitl
     <div className={cn('flex items-center justify-between py-1 pr-2 lg:hidden', leading ? 'pl-2.5' : 'pl-5', className)}>
       <div className="flex min-w-0 items-center gap-2">
         {leading}
-        <h1 ref={ref} className="min-w-0 truncate text-large-title text-ink-1">{title}</h1>
+        {/* The 44 px line is shorter than a "g": the padding keeps its tail out of the cut, the margin gives the space back. */}
+        <h1 ref={ref} className="-mb-1.5 min-w-0 truncate pb-1.5 text-large-title text-ink-1">{title}</h1>
       </div>
       {trailing ? <div className="flex shrink-0 items-center pl-2">{trailing}</div> : null}
     </div>

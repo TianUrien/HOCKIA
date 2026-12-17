@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { backOverlayCount, handleNativeBack, registerBackGuard, registerBackOverlay, runBackGuard, type BackDeps } from '@/lib/nativeBack'
+import { backOverlayCount, handleNativeBack, hasEarlierScreen, registerBackGuard, registerBackOverlay, runBackGuard, type BackDeps } from '@/lib/nativeBack'
 import { activeFocusTrapCount } from '@/hooks/useFocusTrap'
+import { useBackGuard } from '@/hooks/useBackGuard'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 
 /**
@@ -140,5 +141,35 @@ describe('an overlay with no focus trap (the Hockia AI sheet)', () => {
     const unregister = registerBackOverlay()
     unregister(); unregister()
     expect(backOverlayCount()).toBe(before)
+  })
+})
+
+describe('a form with several steps on one page', () => {
+  function Form() {
+    const [step, setStep] = useState(3)
+    useBackGuard(step > 1, () => setStep((n) => n - 1))
+    return <p>{`step ${step}`}</p>
+  }
+  it('Back goes one step back each time, leaves from the first step, and lets go when closed', () => {
+    const view = render(<Form />)
+    act(() => { expect(runBackGuard()).toBe(true) })
+    expect(screen.getByText('step 2')).toBeTruthy()
+    act(() => { expect(runBackGuard()).toBe(true) })
+    expect(screen.getByText('step 1')).toBeTruthy()
+    expect(runBackGuard()).toBe(false)
+    view.unmount()
+    render(<Form />).unmount()
+    expect(runBackGuard()).toBe(false)
+  })
+})
+
+describe('a screen a notification opened with the app closed', () => {
+  it('counts the Home behind it, which the WebView leaves out; the first screen still leaves', () => {
+    window.history.replaceState({ idx: 1 }, '')
+    expect(hasEarlierScreen(false)).toBe(true)
+    window.history.replaceState({ idx: 0 }, '')
+    expect(hasEarlierScreen(false)).toBe(false)
+    expect(hasEarlierScreen(true)).toBe(true)
+    window.history.replaceState(null, '')
   })
 })

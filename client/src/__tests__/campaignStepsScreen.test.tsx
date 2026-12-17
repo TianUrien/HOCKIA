@@ -12,6 +12,7 @@ vi.mock('@/lib/campaignSteps', async (orig) => ({ ...(await orig<typeof import('
 
 import { CampaignSteps } from '@/components/brands/offers/CampaignSteps'
 import { EMPTY_OFFER } from '@/lib/brandOffers'
+import { runBackGuard } from '@/lib/nativeBack'
 
 const draw = (over: Partial<Parameters<typeof CampaignSteps>[0]> = {}) => {
   const props = {
@@ -36,6 +37,19 @@ describe('three-step campaign screen (slice 3)', () => {
     // Ask needs no link: photo, title and line are the three missing items.
     fireEvent.click(screen.getByTestId('campaign-continue'))
     expect(screen.getByTestId('campaign-missing').querySelectorAll('li')).toHaveLength(3)
+  })
+
+  it('Android Back on step 2 goes to step 1 and only then leaves', () => {
+    window.scrollTo = vi.fn()
+    const props = draw()
+    expect(runBackGuard()).toBe(false)
+    fireEvent.click(screen.getByTestId('campaign-goal-ask'))
+    fireEvent.click(screen.getByTestId('campaign-continue'))
+    expect(step()).toBe('2')
+    act(() => { expect(runBackGuard()).toBe(true) })
+    expect(step()).toBe('1')
+    expect(props.onCancel).not.toHaveBeenCalled()
+    expect(runBackGuard()).toBe(false)
   })
 
   it('a draft saves itself; nothing is saved before a goal', async () => {
