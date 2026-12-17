@@ -551,9 +551,19 @@ export default function CommunityPage() {
                   the active recruiting search, with a one-tap escape to
                   widen back to everyone (without clearing the scope). */}
               {scopePending && (scopedRole || layoutUnknown) && contextTab && !(clubView && activeTab === 'players') && (
-                // Same height as the banner below, while the search it names is read.
-                <div aria-hidden="true" className="mb-3 flex items-center rounded-xl border border-line px-4 py-2.5" data-testid="scope-banner-pending">
-                  <span className="my-0.5 block h-3 w-40 animate-pulse rounded bg-surface-muted motion-reduce:animate-none" />
+                // The banner below with its words hidden, so it takes the same
+                // lines while the search it names is read.
+                <div aria-hidden="true" className="relative mb-3 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-2.5" data-testid="scope-banner-pending">
+                  <p className="invisible min-w-0 text-xs">
+                    <Trans
+                      t={t}
+                      i18nKey="page.scopeBanner"
+                      values={{ scope: scopeBannerLine({ ...scopeFilters(null, countries), team: 'Women' }, scopedRole ?? 'player') }}
+                      components={{ b: <span className="font-semibold" /> }}
+                    />
+                  </p>
+                  <span className="invisible flex-shrink-0 whitespace-nowrap pl-2 text-xs font-semibold">{t('page.showEveryone')}</span>
+                  <span className="absolute left-4 top-1/2 h-3 w-40 -translate-y-1/2 animate-pulse rounded bg-surface-muted motion-reduce:animate-none" />
                 </div>
               )}
               {!scopePending && scopedRole && contextTab && !(clubView && activeTab === 'players') && (
