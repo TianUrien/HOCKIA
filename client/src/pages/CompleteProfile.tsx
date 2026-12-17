@@ -23,6 +23,7 @@ import { toSentryError } from '@/lib/sentryHelpers'
 import { trackOnboardingComplete, trackOnboardingStart, trackRoleSelected } from '@/lib/analytics'
 import { trackDbEvent, consumeWallIntent } from '@/lib/trackDbEvent'
 import { consumeCarriedRedirect } from '@/lib/redirectIntentCarry'
+import { SIGNED_IN_START } from '@/lib/redirectIntent'
 import { getAttributionState, submitSignupAttribution } from '@/lib/attribution'
 import { validateOnboardingStep, type WizardStep } from '@/lib/onboardingValidation'
 import { UMPIRE_LEVEL_SUGGESTIONS } from '@/lib/umpireLevels'
@@ -416,8 +417,10 @@ export default function CompleteProfile() {
     // (which has known gaps for some fields, see the prefill effect).
     if (profile?.onboarding_completed) {
       if (setupFinishedRef.current) return
-      logger.debug('[COMPLETE_PROFILE] User already onboarded, redirecting to dashboard')
-      navigate('/dashboard/profile', { replace: true })
+      // Also where a member arrives whose profile failed to load at sign-in and
+      // then loaded on Retry: same start as any sign-in.
+      logger.debug('[COMPLETE_PROFILE] User already onboarded, leaving set-up')
+      navigate(consumeCarriedRedirect(user) ?? SIGNED_IN_START, { replace: true })
     }
   }, [user, profile, authLoading, navigate, profileStatus])
 
@@ -1069,6 +1072,10 @@ export default function CompleteProfile() {
 
       logger.debug('Updated profile verified:', verifiedProfile)
 
+      // This account just finished set-up: the already-onboarded redirect above
+      // must not win the race and take the destination (same guard as the flows).
+      setupFinishedRef.current = true
+
       // CRITICAL: Refresh the auth store so dependent routes pick up the update
       await invalidateProfile({ userId: user.id, reason: 'complete-profile' })
 
@@ -1102,6 +1109,7 @@ export default function CompleteProfile() {
       navigate(consumeCarriedRedirect(user) ?? '/dashboard/profile', { replace: true })
 
     } catch (err) {
+      setupFinishedRef.current = false
       captureOnboardingError(err, {
         stage: 'handleSubmitCatch',
         role: userRole,

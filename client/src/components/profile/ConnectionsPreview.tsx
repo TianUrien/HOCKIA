@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import type { Database } from '@/lib/database.types'
 import { profilePath } from '@/lib/profileNavigation'
 import { logger } from '@/lib/logger'
+import { signInPath } from '@/lib/redirectIntent'
 import { useProfileT } from '@/i18n/ns/profile'
 
 /**
@@ -158,7 +159,7 @@ export default function ConnectionsPreview({
           </p>
           <button
             type="button"
-            onClick={() => navigate('/signin')}
+            onClick={() => navigate(signInPath(window.location.pathname + window.location.search))}
             className="rounded-lg bg-hockia-primary px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
             {t('connectionsPreview.signInButton')}

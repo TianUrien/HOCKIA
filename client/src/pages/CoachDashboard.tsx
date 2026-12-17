@@ -50,6 +50,7 @@ import { AboutSheet } from '@/components/profile/mobile/AboutSheet'
 import { isRecruitingViewer } from '@/lib/recruiterAccess'
 import { recruiterMinorMessage, recruiterCannotStartWith } from '@/lib/recruiterMinor'
 import type { KeyFactsViewer } from '@/lib/keyFacts'
+import { signInPath } from '@/lib/redirectIntent'
 import type { PlayerProfileShape } from '@/pages/PlayerDashboard'
 import { useProfileT } from '@/i18n/ns/profile'
 import { startCreate } from '@/components/create/createStartStore'
@@ -956,7 +957,7 @@ export default function CoachDashboard({
                       </p>
                       <button
                         type="button"
-                        onClick={() => navigate('/signin')}
+                        onClick={() => navigate(signInPath(location.pathname + location.search))}
                         className="rounded-lg bg-hockia-primary px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                       >
                         {t('coachDashboard.signIn')}

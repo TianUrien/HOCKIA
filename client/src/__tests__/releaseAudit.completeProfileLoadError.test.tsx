@@ -93,6 +93,8 @@ const mount = () =>
         <Route path="/complete-profile" element={<CompleteProfile />} />
         <Route path="/" element={<div>LANDING</div>} />
         <Route path="/dashboard/profile" element={<div>DASHBOARD</div>} />
+        <Route path="/home" element={<div>HOME</div>} />
+        <Route path="/opportunities/abc" element={<div>OPPORTUNITY</div>} />
         <Route path="/signup" element={<div>SIGNUP</div>} />
       </Routes>
     </MemoryRouter>,
@@ -122,6 +124,17 @@ describe('CompleteProfile when the profile row failed to load', () => {
     mount()
     expect(screen.getByTestId('profile-load-error')).toBeInTheDocument()
     expect(screen.queryByTestId('player-setup')).toBeNull()
+  })
+
+  it('once it loads for a member who finished set-up, goes to Home or the page they were after', () => {
+    mocks.state.profile = { id: 'u-1', role: 'player', full_name: 'A Member', onboarding_completed: true }
+    mocks.state.profileStatus = 'loaded'
+    const first = mount()
+    expect(screen.getByText('HOME')).toBeInTheDocument()
+    first.unmount()
+    sessionStorage.setItem('hockia-redirect-after-login', '/opportunities/abc')
+    mount()
+    expect(screen.getByText('OPPORTUNITY')).toBeInTheDocument()
   })
 
   it('Retry forces a fresh profile fetch for this user', async () => {

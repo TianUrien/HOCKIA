@@ -63,6 +63,7 @@ import { contextPillLabel } from '@/lib/findPlayers'
 import { useProfileT } from '@/i18n/ns/profile'
 import { countryLabel } from '@/i18n/countryNames'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { signInPath } from '@/lib/redirectIntent'
 
 // D2 owner leaves — lazy so they stay out of the profile chunk until opened.
 const PassportsPermitsScreen = lazyWithRetry(() => import('@/components/profile/mobile/PassportsPermitsScreen'))
@@ -1071,7 +1072,7 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
                       </p>
                       <button
                         type="button"
-                        onClick={() => navigate('/signin')}
+                        onClick={() => navigate(signInPath(location.pathname + location.search))}
                         className="rounded-lg bg-hockia-primary px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                       >
                         {t('playerDashboard.friendsSignIn.button')}
