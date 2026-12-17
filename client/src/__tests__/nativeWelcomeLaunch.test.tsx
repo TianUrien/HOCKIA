@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
@@ -129,5 +130,32 @@ describe('NativeWelcome — launch frame selection', () => {
     renderWelcome()
     expect(welcomeVisible()).toBe(false)
     expect(mocks.navigate).toHaveBeenCalledWith('/complete-profile', { replace: true })
+  })
+
+  it('keeps both actions above the Android navigation bar (founder report 2026-12-17)', () => {
+    mocks.auth.loading = false
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/']}>
+        <NativeWelcome />
+      </MemoryRouter>,
+    )
+    // Straight from the system: a variable in between was pinned at 0.
+    expect(html).toContain('padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px))')
+  })
+
+  it('the artwork gives up height when large text makes the rest taller', () => {
+    mocks.auth.loading = false
+    vi.stubGlobal('innerHeight', 800)
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    const stage = () => (screen.getByRole('link', { name: /get started/i }).closest('.min-h-screen-dvh')!.firstElementChild as HTMLElement).style.height
+    height.mockReturnValue(160) // brand and actions at the normal text size
+    const { unmount } = renderWelcome()
+    expect(stage()).toBe('444px')
+    unmount()
+    height.mockReturnValue(190)
+    renderWelcome()
+    expect(stage()).toBe('395px')
+    height.mockRestore()
+    vi.unstubAllGlobals()
   })
 })

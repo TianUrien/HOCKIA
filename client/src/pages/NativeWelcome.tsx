@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
 import { safeRedirectPath } from '@/lib/safeRedirect'
@@ -75,17 +76,30 @@ export default function NativeWelcome() {
   // Read once per mount: hydration outcomes flow through the store, and
   // re-reading mid-flight could flap the frame.
   // Stage height: the 488 design, yielding on short screens so the brand and
-  // both actions fit (min 340). Computed here, not in CSS: dividing lengths
+  // both actions fit. They are measured: large system text wraps the tagline
+  // and Android's bar adds its own height below the actions. Computed here, not in CSS: dividing lengths
   // inside calc() (for the scale) is unsupported in older Android WebViews,
   // which dropped the whole transform and pushed the players off-screen.
   const [stageH, setStageH] = useState(() => welcomeStageHeight())
-  useEffect(() => {
-    const onResize = () => setStageH(welcomeStageHeight())
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
+  const brandRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
   const [storedSession] = useState(() => hasPersistedSession())
   const showWelcome = authLoading ? !storedSession : !user
+  useLayoutEffect(() => {
+    const brand = brandRef.current
+    const actions = actionsRef.current
+    if (!showWelcome || !brand || !actions) return
+    const fit = () => setStageH(welcomeStageHeight(brand.offsetHeight + actions.offsetHeight))
+    fit()
+    window.addEventListener('resize', fit)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
+    observer?.observe(brand)
+    observer?.observe(actions, { box: 'border-box' })
+    return () => {
+      window.removeEventListener('resize', fit)
+      observer?.disconnect()
+    }
+  }, [showWelcome])
 
   useEffect(() => {
     void setStatusBarForBackground(showWelcome ? 'light-bg' : 'dark-bg')
@@ -191,7 +205,7 @@ export default function NativeWelcome() {
       />
 
       {/* ── Brand: the vertical ink lockup + tagline ───────────────────── */}
-      <div className="relative z-10 flex shrink-0 flex-col items-center gap-4 px-6">
+      <div ref={brandRef} className="relative z-10 flex shrink-0 flex-col items-center gap-4 px-6">
         <img src="/brand/lockup/hockia-lockup-vertical-ink.svg" alt="Hockia" width={152} height={107} className="h-[107px] w-[152px]" />
         <h1 className="text-center text-[17px] leading-[1.45] tracking-[-0.005em] text-ink-2">{t('welcome.tagline')}</h1>
       </div>
@@ -200,8 +214,9 @@ export default function NativeWelcome() {
 
       {/* ── Actions: one Primary, one Tertiary ─────────────────────────── */}
       <div
-        className="relative z-10 flex flex-col gap-3 px-6"
-        style={{ paddingBottom: 'calc(16px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)))' }}
+        ref={actionsRef}
+        className="relative z-10 flex shrink-0 flex-col gap-3 px-6"
+        style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
       >
         <Link
           to="/signup"
@@ -223,7 +238,13 @@ export default function NativeWelcome() {
   )
 }
 
-function welcomeStageHeight(): number {
+const MIN_GAP = 24
+
+/** @param content brand + actions as measured; 0 before the first layout. */
+function welcomeStageHeight(content = 0): number {
   const h = typeof window === 'undefined' ? 844 : window.innerHeight
-  return Math.min(488, Math.max(340, h - 356))
+  // Android enlarges px text and can keep a three-button bar on screen, so its
+  // artwork may shrink further before the page has to scroll.
+  const least = Capacitor.getPlatform() === 'android' ? 240 : 340
+  return Math.min(488, Math.max(least, h - Math.max(356, Math.ceil(content) + MIN_GAP + 1)))
 }
