@@ -11,6 +11,7 @@
  */
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { useHoldTabBar } from '@/lib/navChrome'
+import { COMPOSER_FRAME } from '@/lib/chatFrame'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import Skeleton from './Skeleton'
 import { useCommonT } from '@/i18n/ns/common'
@@ -137,15 +138,19 @@ const THREAD_BUBBLES: Array<{ own: boolean; w: number; h: number }> = [
 export function ThreadBodySkeleton() {
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-hidden p-4" data-testid="thread-body-skeleton" aria-hidden="true">
+      <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-hidden bg-surface-subtle px-4 py-3" data-testid="thread-body-skeleton" aria-hidden="true">
         {THREAD_BUBBLES.map((b, i) => (
           <div key={i} className={`flex ${b.own ? 'justify-end' : 'justify-start'}`}>
             <Skeleton width={b.w} height={b.h} className="max-w-[75%] rounded-2xl" />
           </div>
         ))}
       </div>
-      <div className="border-t border-line p-3" aria-hidden="true">
-        <Skeleton height={44} className="w-full rounded-full" />
+      {/* The field and the send button exactly where the composer puts them. */}
+      <div className={COMPOSER_FRAME} data-testid="thread-field-skeleton" aria-hidden="true">
+        <div className="flex items-end gap-2">
+          <Skeleton height={44} className="flex-1 rounded-[20px]" />
+          <Skeleton variant="circular" width={40} height={40} className="flex-shrink-0" />
+        </div>
       </div>
     </>
   )
@@ -153,24 +158,46 @@ export function ThreadBodySkeleton() {
 
 /**
  * A message thread while its conversation loads. `fullScreen`: a phone's
- * thread, in the same frame as ChatWindowV2 (clear of the clock and the home
- * bar), so opening a chat from a notification never starts on an empty page.
+ * thread, in the same frame and with the same header boxes as ChatWindowV2
+ * (clear of the clock; the field clears the home bar itself), so opening a
+ * chat from a notification never starts on an empty page and nothing moves
+ * when the conversation arrives. `backLabel`: where the arrow goes, written
+ * beside it as the real header does (not on Android, which has the arrow alone).
  */
 export function ThreadSkeleton({ onBack, backLabel, fullScreen = false }: { onBack?: () => void; backLabel?: string; fullScreen?: boolean }) {
   const t = useCommonT()
-  const back = backLabel ?? t('skeletons.backToConversations')
+  const back = t('skeletons.backToConversations')
+  if (fullScreen) {
+    const label = ANDROID_CHROME ? null : backLabel
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)]" data-testid="thread-skeleton" aria-busy="true" aria-label={t('skeletons.conversation')}>
+        <div className="flex h-[52px] flex-shrink-0 items-center gap-2 border-b border-line pl-2 pr-4">
+          {onBack && (
+            <button type="button" onClick={onBack} aria-label={label ? undefined : back} className={`flex h-11 items-center pr-1 text-body ${ANDROID_CHROME ? 'text-ink-1' : 'text-hockia-primary'}`}>
+              <span className="flex h-11 w-9 items-center justify-center"><BackGlyph className="h-6 w-6" strokeWidth={2} /></span>
+              {label && <span className="max-w-[96px] truncate">{label}</span>}
+            </button>
+          )}
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Skeleton variant="circular" width={32} height={32} className="flex-shrink-0" />
+            <div className="flex flex-col gap-1.5">
+              <Skeleton width={140} height={14} />
+              <Skeleton width={90} height={11} />
+            </div>
+          </div>
+        </div>
+        <ThreadBodySkeleton />
+      </div>
+    )
+  }
   return (
-    <div className={fullScreen ? 'fixed inset-0 z-50 flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]' : 'flex h-full flex-col bg-white'} data-testid="thread-skeleton" aria-busy="true" aria-label={t('skeletons.conversation')}>
-      <div className={`flex flex-shrink-0 items-center border-b border-line ${fullScreen ? 'h-[52px] gap-2 pl-2 pr-4' : 'h-14 gap-3 px-4'}`}>
-        {onBack && (fullScreen ? (
-          <button type="button" onClick={onBack} aria-label={back} className={`flex h-11 w-11 items-center justify-center ${ANDROID_CHROME ? 'text-ink-1' : 'text-hockia-primary'}`}>
-            <BackGlyph className="h-6 w-6" strokeWidth={2} />
-          </button>
-        ) : (
+    <div className="flex h-full flex-col bg-white" data-testid="thread-skeleton" aria-busy="true" aria-label={t('skeletons.conversation')}>
+      <div className="flex h-14 flex-shrink-0 items-center gap-3 border-b border-line px-4">
+        {onBack && (
           <button type="button" onClick={onBack} className="-ml-2 flex h-11 items-center px-2 text-secondary font-semibold text-brand-primary">
             {back}
           </button>
-        ))}
+        )}
         <Skeleton variant="circular" width={36} height={36} />
         <Skeleton width={140} height={16} />
       </div>

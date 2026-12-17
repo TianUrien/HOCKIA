@@ -1,3 +1,4 @@
+import { COMPOSER_FRAME } from '@/lib/chatFrame'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -47,5 +48,17 @@ describe('layout-matched loading states (2026-10-21)', () => {
     expect(screen.getByTestId('thread-skeleton').className).toContain('pt-[env(safe-area-inset-top)]')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Back to conversations' }))
     expect(onBack).toHaveBeenCalled()
+  })
+
+  it('the loading field uses the composer’s own frame, and the thread never counts the home bar twice', () => {
+    render(<ThreadSkeleton fullScreen />)
+    expect(screen.getByTestId('thread-field-skeleton').className).toBe(COMPOSER_FRAME)
+    expect(COMPOSER_FRAME).toContain('env(safe-area-inset-bottom)')
+    expect(screen.getByTestId('thread-skeleton').className).not.toContain('safe-area-inset-bottom')
+  })
+
+  it('writes where the arrow goes, as the real header does', () => {
+    render(<ThreadSkeleton onBack={() => {}} backLabel="Inbox" fullScreen />)
+    expect(screen.getByRole('button', { name: 'Inbox' })).toBeTruthy()
   })
 })
