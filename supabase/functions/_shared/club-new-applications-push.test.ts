@@ -152,7 +152,8 @@ Deno.test('send-push renders the grouped record with its own copy and tap target
   assertEquals(payload.title, '2 new applicants for First team midfielder')
   assertEquals(payload.body, 'Ana and Ben applied.')
   assertEquals(payload.url, `/dashboard/opportunities/${ROLE_A}/applicants`)
-  assertEquals(payload.tag, 'application')
+  // Each hour's group is about other people: it never replaces the last one.
+  assertEquals(payload.tag, undefined)
 })
 
 Deno.test('send-push never takes an unsafe tap target from the grouped metadata', () => {

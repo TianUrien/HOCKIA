@@ -14,6 +14,12 @@ export interface PushPayload {
   title: string
   body: string
   url: string
+  /**
+   * Pushes with the same tag replace each other on the phone (iPhone, Android
+   * and web). Founder rule, 2026-12-17: one notice per person, so a second
+   * applicant never hides the first. Only a chat, the daily profile views,
+   * likes, congrats and reminders share one. No tag = always its own notice.
+   */
   tag?: string
   /** OS app-icon badge count (recipient's unread total). Falls back to 1. */
   badge?: number
@@ -25,6 +31,15 @@ type Metadata = Record<string, any>
 function getString(metadata: Metadata, key: string): string | null {
   const value = metadata?.[key]
   return typeof value === 'string' ? value : null
+}
+
+/**
+ * A tag for something one person did. Ids are cut short where needed: Apple
+ * keeps 64 bytes, and a cut tag would make two people share a notice again.
+ */
+function personTag(base: string, actorId: string | null, thing: string | null = null): string | undefined {
+  if (!actorId) return undefined
+  return [base, thing?.slice(0, 8), actorId].filter(Boolean).join('-')
 }
 
 /** The team words the client's generated headline starts with (lib/opportunityCopy genderPill). */
@@ -169,14 +184,14 @@ export function buildPushPayload(
         // and silently no-ops, leaving the user at the top of the Friends
         // tab with no idea where their request went.
         url: '/dashboard/profile?tab=friends&section=incoming',
-        tag: 'friend-request',
+        tag: personTag('friend-request', actorId),
       }
     case 'friend_request_accepted':
       return {
         title: es ? 'Conexión aceptada' : 'Friend Accepted',
         body: es ? `${actorName} aceptó tu solicitud de conexión` : `${actorName} accepted your friend request`,
         url: '/dashboard/profile?tab=friends',
-        tag: 'friend-accepted',
+        tag: personTag('friend-accepted', actorId),
       }
 
     // ── References ──
@@ -185,7 +200,7 @@ export function buildPushPayload(
         title: es ? 'Solicitud de referencia' : 'Reference Request',
         body: es ? `${actorName} te pidió una referencia` : `${actorName} requested a reference`,
         url: REFERENCES_ROUTE,
-        tag: 'reference-request',
+        tag: personTag('reference-request', actorId),
       }
     case 'reference_request_accepted':
       return {
@@ -194,21 +209,21 @@ export function buildPushPayload(
         // Reference responses live on the dedicated References tab
         // (config.ts referenceAcceptedRoute).
         url: `${REFERENCES_ROUTE}&section=accepted`,
-        tag: 'reference-accepted',
+        tag: personTag('reference-accepted', actorId),
       }
     case 'reference_updated':
       return {
         title: es ? 'Referencia actualizada' : 'Reference Updated',
         body: es ? `${actorName} actualizó su referencia` : `${actorName} updated their reference`,
         url: REFERENCES_ROUTE,
-        tag: 'reference-updated',
+        tag: personTag('reference-updated', actorId),
       }
     case 'reference_request_rejected':
       return {
         title: es ? 'Novedad de referencia' : 'Reference Update',
         body: es ? `${actorName} no aceptó tu solicitud de referencia` : `${actorName} declined your reference request`,
         url: REFERENCES_ROUTE,
-        tag: 'reference-rejected',
+        tag: personTag('reference-rejected', actorId),
       }
 
     // ── Ambassador (brand role) ──
@@ -222,7 +237,7 @@ export function buildPushPayload(
             ? `${brandName} invited you to become a brand ambassador`
             : `${actorName} invited you to become a brand ambassador`,
         url: '/dashboard/profile',
-        tag: 'ambassador-invite',
+        tag: personTag('ambassador-invite', actorId),
       }
     }
     case 'ambassador_request_accepted':
@@ -230,7 +245,7 @@ export function buildPushPayload(
         title: es ? 'Invitación aceptada' : 'Ambassador Accepted',
         body: es ? `${actorName} aceptó tu invitación para ser embajador/a` : `${actorName} accepted your ambassador invitation`,
         url: '/dashboard/profile?tab=ambassadors',
-        tag: 'ambassador-accepted',
+        tag: personTag('ambassador-accepted', actorId),
       }
 
     // ── Brand offers (Phase 1; mirrors config.ts) ──
@@ -269,14 +284,14 @@ export function buildPushPayload(
         body: es ? `${actorName} te invitó a sumarte al club` : `${actorName} invited you to join their club`,
         // The inviting club's profile, so the invitee can see who it is.
         url: actorId ? `/clubs/id/${encodeURIComponent(actorId)}` : '/home',
-        tag: 'club-invite',
+        tag: personTag('club-invite', actorId),
       }
     case 'club_invitation_accepted':
       return {
         title: es ? 'Novedad del club' : 'Club Update',
         body: es ? `${actorName} se sumó a tu club` : `${actorName} joined your club`,
         url: '/dashboard/profile',
-        tag: 'club-joined',
+        tag: personTag('club-joined', actorId),
       }
 
     // ── Profile views (aggregated daily) ──
@@ -301,14 +316,14 @@ export function buildPushPayload(
         title: es ? 'Nuevo comentario' : 'New Comment',
         body: es ? `${actorName} comentó en tu perfil` : `${actorName} commented on your profile`,
         url: '/dashboard/profile?tab=comments',
-        tag: 'comment',
+        tag: personTag('comment', actorId),
       }
     case 'profile_comment_reply':
       return {
         title: es ? 'Respuesta a un comentario' : 'Comment Reply',
         body: es ? `${actorName} respondió a un comentario de tu perfil` : `${actorName} replied to a profile comment`,
         url: '/dashboard/profile?tab=comments',
-        tag: 'comment-reply',
+        tag: personTag('comment-reply', actorId),
       }
     case 'profile_comment_like':
       return {
@@ -326,9 +341,8 @@ export function buildPushPayload(
           ? `${actorName}: ${snippet}`
           : es ? `${actorName} comentó tu publicación` : `${actorName} commented on your post`,
         url: '/home',
-        // Tag per post so multiple comments on the same post coalesce on
-        // mobile rather than stacking N pushes for one post.
-        tag: postId ? `post-comment-${postId}` : 'post-comment',
+        // One notice per person and post.
+        tag: personTag('post-comment', actorId, postId),
       }
     }
 
@@ -339,7 +353,7 @@ export function buildPushPayload(
         title: es ? 'Nuevo comentario' : 'New Comment',
         body: snippet ? `${actorName}: ${snippet}` : es ? `${actorName} comentó tu referencia` : `${actorName} commented on your reference`,
         url: '/home',
-        tag: itemId ? `feed-comment-${itemId}` : 'feed-comment',
+        tag: personTag('feed-comment', actorId, itemId),
       }
     }
     case 'congrats_received': {
@@ -414,6 +428,7 @@ export function buildPushPayload(
     case 'opportunity_published': {
       const title = getString(metadata, 'opportunity_title')
       const clubName = getString(metadata, 'club_name')
+      const opportunityId = getString(metadata, 'opportunity_id')
       return {
         title: es ? 'Nueva oportunidad' : 'New Opportunity',
         body: es
@@ -424,7 +439,7 @@ export function buildPushPayload(
         url: getString(metadata, 'opportunity_id')
           ? `/opportunities/${metadata.opportunity_id}`
           : '/opportunities',
-        tag: 'opportunity',
+        tag: opportunityId ? `opportunity-${opportunityId}` : undefined,
       }
     }
     case 'vacancy_application_received': {
@@ -436,7 +451,7 @@ export function buildPushPayload(
           title: copy.title,
           body: copy.body,
           url: safeInternalPath(getString(metadata, 'target_url')) ?? reminderRouteFromMetadata(metadata),
-          tag: 'application',
+          // No tag: the next hour's group is about other people.
         }
       }
       // Producer emits 'opportunity_title' (not 'vacancy_title'), and the
@@ -453,7 +468,7 @@ export function buildPushPayload(
         url: oppId
           ? `/dashboard/opportunities/${oppId}/applicants`
           : '/dashboard?tab=vacancies',
-        tag: 'application',
+        tag: personTag('application', actorId, oppId),
       }
     }
     case 'vacancy_application_status': {
@@ -555,7 +570,8 @@ export function buildPushPayload(
         title: es ? (spanishTitle || 'Novedad de incorporación') : (storedTitle || 'Recruiting update'),
         body: getString(metadata, 'summary') || (es ? 'Abre Hockia para ver qué cambió.' : 'Open Hockia to see what changed.'),
         url: safeInternalPath(targetUrl) ?? '/messages',
-        tag: event ? `recruiting-${event}` : 'recruiting',
+        // The person comes first: a long event name may be cut, the id not.
+        tag: actorId ? `recruiting-${actorId}-${event ?? 'update'}` : undefined,
       }
     }
 

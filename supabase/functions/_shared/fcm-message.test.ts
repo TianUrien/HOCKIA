@@ -13,5 +13,8 @@ Deno.test('an Android push carries the path, the tag and the app channel', () =>
   assertEquals(message.notification, { title: payload.title, body: payload.body })
   assertEquals(message.data, { url: '/messages/1', tag: 'message_received' })
   assertEquals(message.android.notification.channel_id, 'hockia_notifications')
+  // Android replaces a notice with the same tag, as iPhone does.
+  assertEquals(message.android.notification.tag, 'message_received')
+  assertEquals('tag' in buildFcmMessage('t', { ...payload, tag: undefined }).message.android.notification, false)
   assertEquals(message.apns.payload.aps.badge, 3)
 })

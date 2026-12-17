@@ -21,7 +21,11 @@ export function buildFcmMessage(fcmToken: string, payload: PushPayload) {
       },
       android: {
         priority: 'high' as const,
-        notification: { channel_id: 'hockia_notifications' },
+        notification: {
+          channel_id: 'hockia_notifications',
+          // Same tag = the newer notice takes the older one's place, with sound.
+          ...(payload.tag ? { tag: payload.tag } : {}),
+        },
       },
       apns: {
         payload: { aps: { sound: 'default', badge: payload.badge ?? 1 } },
