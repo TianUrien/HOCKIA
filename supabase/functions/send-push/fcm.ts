@@ -10,6 +10,7 @@
  *   - FCM_PRIVATE_KEY       (PEM-encoded RSA private key, with literal \n)
  */
 
+import { buildFcmMessage } from './fcm-message.ts'
 import type { PushPayload } from './push-payload.ts'
 
 const FCM_PROJECT_ID = Deno.env.get('FCM_PROJECT_ID')
@@ -123,35 +124,7 @@ export async function sendFcmNotification(
 
   const accessToken = await getAccessToken()
 
-  const fcmPayload = {
-    message: {
-      token: fcmToken,
-      notification: {
-        title: payload.title,
-        body: payload.body,
-      },
-      data: {
-        url: payload.url,
-        ...(payload.tag ? { tag: payload.tag } : {}),
-      },
-      // Platform-specific overrides
-      android: {
-        priority: 'high' as const,
-        notification: {
-          click_action: 'FCM_PLUGIN_ACTIVITY',
-          channel_id: 'hockia_notifications',
-        },
-      },
-      apns: {
-        payload: {
-          aps: {
-            sound: 'default',
-            badge: payload.badge ?? 1,
-          },
-        },
-      },
-    },
-  }
+  const fcmPayload = buildFcmMessage(fcmToken, payload)
 
   const url = `https://fcm.googleapis.com/v1/projects/${FCM_PROJECT_ID}/messages:send`
 
