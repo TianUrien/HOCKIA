@@ -142,4 +142,20 @@ describe('NativeWelcome — launch frame selection', () => {
     // Straight from the system: a variable in between was pinned at 0.
     expect(html).toContain('padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px))')
   })
+
+  it('the artwork gives up height when large text makes the rest taller', () => {
+    mocks.auth.loading = false
+    vi.stubGlobal('innerHeight', 800)
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    const stage = () => (screen.getByRole('link', { name: /get started/i }).closest('.min-h-screen-dvh')!.firstElementChild as HTMLElement).style.height
+    height.mockReturnValue(160) // brand and actions at the normal text size
+    const { unmount } = renderWelcome()
+    expect(stage()).toBe('444px')
+    unmount()
+    height.mockReturnValue(190)
+    renderWelcome()
+    expect(stage()).toBe('395px')
+    height.mockRestore()
+    vi.unstubAllGlobals()
+  })
 })
