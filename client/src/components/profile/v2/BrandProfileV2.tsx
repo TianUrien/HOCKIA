@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { openOutbound, tagOutboundLink } from '@/lib/outboundLink'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMyGoal } from '@/hooks/useMemberGoal'
+import { useGoalPending } from '@/hooks/useMemberGoal'
 import { Camera, Check, ChevronRight, Lock, MessageCircle, Package, Plus, Settings, Share, UserPlus } from 'lucide-react'
 import { useMyBrandOffers, useMyBrandOfferTotals } from '@/hooks/useBrandOffers'
 import { OffersCard } from './BrandOffersCard'
@@ -27,6 +27,8 @@ import VerifiedBadge from '@/components/VerifiedBadge'
 import { ProfileViewersSheet } from '@/components/profile/ProfileViewersSheet'
 import { useViewersDeepLink } from '@/hooks/useViewersDeepLink'
 import { BlurImage } from '@/components/home/v1/BlurImage'
+import { useCoverPhotos } from '@/hooks/useCoverPhotos'
+import { CoverPhoto } from './CoverPhoto'
 import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import { cn } from '@/lib/utils'
 import { DrawerMenuButton } from '@/components/nav/NavDrawer'
@@ -169,6 +171,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
   const placeLine = countryName ? [country?.flag_emoji, countryName].filter(Boolean).join(' ') : null
   const category = categoryLabel(brand.category)
   const cover = brand.cover_url ?? null
+  const coverPhotos = useCoverPhotos(useMemo(() => (cover ? [cover] : []), [cover]))
   const logo = brand.logo_url ? getImageUrl(brand.logo_url, 'avatar-md') ?? brand.logo_url : null
   const instagram = instagramHandleOf(brand.instagram_url)
   const bio = brand.bio?.trim() || null
@@ -223,13 +226,13 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
   const searches = useSearchAppearances({ profileId: owner ? brand.profile_id : null })
   const myOffers = useMyBrandOffers(Boolean(owner))
   const offerTotals = useMyBrandOfferTotals(Boolean(owner) && myOffers.offers.length > 0)
-  const goal = useMyGoal()
+  const goalPending = useGoalPending()
   // The owner's cards (offers, next step, goal) each load on their own.
   // The offers card grows when its totals land: wait for them too (only asked
   // for when there is an offer; the hook re-renders this when they arrive).
   const queryClient = useQueryClient()
   const totalsPending = Boolean(owner) && myOffers.offers.length > 0 && queryClient.getQueryState(['brand-offers', 'totals', 30])?.status === 'pending'
-  const ownerSettling = Boolean(owner) && (myOffers.isLoading || completeness.isLoading || goal.isLoading || totalsPending)
+  const ownerSettling = Boolean(owner) && (myOffers.isLoading || completeness.isLoading || goalPending || totalsPending)
   const hasOffers = myOffers.offers.length > 0
   const pending = props.pendingInvites ?? []
   // B0/B0b (founder 2026-10-23): empty blocks and all-zero numbers stay hidden.
@@ -485,10 +488,11 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
 
       {/* Hero */}
       <ProfileLayout actions={buttons} hero={<div ref={heroRef}>
-        <section className={cn('relative w-full overflow-hidden bg-ink-1', cover ? 'h-[480px] lg:h-[min(480px,max(400px,calc(100dvh-200px)))] xl:h-[min(640px,max(400px,calc(100dvh-200px)))]' : 'h-[360px] lg:h-[min(450px,max(400px,calc(100dvh-200px)))] xl:h-[min(600px,max(400px,calc(100dvh-200px)))]')} data-testid="brand-hero" style={cover ? undefined : { backgroundImage: BRAND_GRADIENT }}>
+        <section className={cn('relative w-full overflow-hidden', cover ? 'h-[480px] lg:h-[min(480px,max(400px,calc(100dvh-200px)))] xl:h-[min(640px,max(400px,calc(100dvh-200px)))]' : 'h-[360px] lg:h-[min(450px,max(400px,calc(100dvh-200px)))] xl:h-[min(600px,max(400px,calc(100dvh-200px)))]')} data-testid="brand-hero" style={{ backgroundImage: BRAND_GRADIENT }}>
+          {/* The brand colour is the base; the cover photo goes over it once decoded. */}
           {cover
-            ? <BlurImage src={getImageUrl(cover, 'lightbox') ?? cover} lqip={getLqipUrl(cover)} eager className="absolute inset-0 h-full w-full" />
-            // No cover (as the other roles): brand gradient + faint pitch lines, shorter hero.
+            ? <CoverPhoto url={coverPhotos.isReady(cover) ? cover : null} />
+            // No cover (as the other roles): faint pitch lines, shorter hero.
             : <img src={pitchHorizontal} alt="" aria-hidden="true" className="absolute inset-x-0 top-[60px] h-[200px] w-full" />}
           {!cover && owner && (
             <button type="button" onClick={props.onEdit} className="absolute left-1/2 top-[38%] z-10 flex h-[104px] w-[104px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1.5 rounded-full border-2 border-dashed border-white/50 bg-white/10 text-[13px] font-semibold text-white" data-testid="brand-hero-add-cover">

@@ -764,6 +764,7 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
                     busy: clubView.busy,
                     onShortlist: handleShortlist,
                   }}
+              clubViewLoading={clubView.loading}
               clubViewSlot={(clubView.application || (clubView.fit && clubView.fitRole)) ? (
                 <div className="flex flex-col gap-2.5 pt-1">
                   {clubView.application && (

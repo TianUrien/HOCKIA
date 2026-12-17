@@ -1,6 +1,5 @@
-import { Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { Briefcase, ChevronRight, Copy, Play } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { getImageUrl, getLqipUrl } from '@/lib/imageUrl'
 import { formatActivityAge } from '@/lib/inboxTime'
@@ -12,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { roleTitle } from '@/lib/homeEngagement'
 import { genderPill, ownRoleNames } from '@/lib/opportunityCopy'
 import { roleStatusLine } from '@/lib/profileV2'
+import type { CommentsPreviewData } from '@/hooks/useCommentsPreview'
 import type { ClubOpenRole } from '@/hooks/useClubProfileScrollData'
 import { useProfileT } from '@/i18n/ns/profile'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
@@ -151,7 +151,6 @@ export function PostsPhotosGrid({ tiles }: { tiles: GridTile[] }) {
   )
 }
 
-interface CommentRow { id: string; content: string; created_at: string; author: { id: string; full_name: string | null; avatar_url: string | null; role: string | null } | null }
 
 /**
  * Comments (ruling 11 Oct: kept, near About, on profile_comments with the
@@ -159,30 +158,11 @@ interface CommentRow { id: string; content: string; created_at: string; author: 
  * "See all" open the existing comments panel in a sheet, which keeps every
  * rule (friends comment, one per person, report, owner moderation).
  */
-export function CommentsPreview({ profileId, profileRole, owner }: { profileId: string; profileRole?: string | null; owner: boolean }) {
+export function CommentsPreview({ profileId, profileRole, owner, comments }: { comments: CommentsPreviewData; profileId: string; profileRole?: string | null; owner: boolean }) {
   const t = useProfileT()
   const viewer = useAuthStore((s) => s.profile)
-  const [rows, setRows] = useState<CommentRow[]>([])
-  const [count, setCount] = useState(0)
+  const { rows, count } = comments
   const [open, setOpen] = useState(false)
-  const [nonce, setNonce] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    void supabase
-      .from('profile_comments')
-      .select('id, content, created_at, author:profiles!profile_comments_author_profile_id_fkey (id, full_name, avatar_url, role)', { count: 'exact' })
-      .eq('profile_id', profileId)
-      .eq('status', 'visible')
-      .order('created_at', { ascending: false })
-      .limit(2)
-      .then(({ data, count: n }) => {
-        if (cancelled) return
-        setRows((data ?? []) as unknown as CommentRow[])
-        setCount(n ?? 0)
-      })
-    return () => { cancelled = true }
-  }, [profileId, nonce])
 
   if (owner && count === 0) return null
 
@@ -206,7 +186,7 @@ export function CommentsPreview({ profileId, profileRole, owner }: { profileId: 
           </button>
         )}
       </div>
-      <BottomSheet open={open} onClose={() => { setOpen(false); setNonce((n) => n + 1) }} ariaLabel={t('profileSections.commentsSheet')} className="min-h-[calc(var(--sheet-vh,1dvh)*55)]">
+      <BottomSheet open={open} onClose={() => { setOpen(false); comments.refresh() }} ariaLabel={t('profileSections.commentsSheet')} className="min-h-[calc(var(--sheet-vh,1dvh)*55)]">
         <div className="px-4 pb-4">
           <Suspense fallback={<div className="h-40" />}>
             <CommentsTab profileId={profileId} profileRole={profileRole as never} />

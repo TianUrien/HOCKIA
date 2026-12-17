@@ -1088,7 +1088,6 @@
     }
   },
   "publicUmpireProfile": {
-    "loading": "Cargando el perfil de árbitro/a...",
     "errors": {
       "invalidUrl": "La URL del perfil no es válida",
       "notFound": "No se encontró el perfil de árbitro/a.",

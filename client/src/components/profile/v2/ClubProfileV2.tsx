@@ -11,6 +11,9 @@ import { useFriendship } from '@/hooks/useFriendship'
 import { useFriendsAtClub } from '@/hooks/useFriendsAtClub'
 import { useClubCrestColors } from '@/hooks/useClubCrestColors'
 import { useRolesHealth } from '@/hooks/useRolesHealth'
+import { useSectionsReady } from '@/hooks/useSectionsReady'
+import { useCommentsPreview } from '@/hooks/useCommentsPreview'
+import { ProfileSectionsSkeleton } from '@/components/ScreenSkeletons'
 import { useClubProfileScrollData } from '@/hooks/useClubProfileScrollData'
 import { friendsHereLabel } from '@/lib/communityCard'
 import { positionLabel } from '@/lib/identity'
@@ -29,7 +32,7 @@ import { CompactHeader, SectionAnchors } from './ProfileChrome'
 import { useScrolledPast } from './profileChromeHooks'
 import { OwnerButtons, PrimaryCard, RecruitingCard, OwnerCardsSkeleton } from './OwnerArea'
 import { GoalCard } from '@/components/home/goal/GoalCard'
-import { useMyGoal } from '@/hooks/useMemberGoal'
+import { useGoalPending } from '@/hooks/useMemberGoal'
 import { Trans } from 'react-i18next'
 import { roleTitle } from '@/lib/opportunityCopy'
 import { useWorldT } from '@/i18n/ns/world'
@@ -107,6 +110,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
   const visitor = readOnly && !isOwnProfile
   const worldClubId = profile.current_world_club_id ?? null
   const data = useClubProfileScrollData(profile.id, worldClubId, owner)
+  const comments = useCommentsPreview(profile.id)
   const friendship = useFriendship(profile.id)
   const atClub = useFriendsAtClub(visitor ? worldClubId : null)
   const health = useRolesHealth(owner)
@@ -164,10 +168,11 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
     },
   })
   const step = owner ? nextStepPart(completeness.data?.parts) : null
-  const goal = useMyGoal()
+  const goalPending = useGoalPending()
   // The owner's cards (next step, goal) each load on their own: hold their
   // place until both are in, so nothing pushes the page down on open.
-  const ownerSettling = Boolean(owner) && (completeness.isLoading || goal.isLoading)
+  const ownerSettling = Boolean(owner) && (completeness.isLoading || goalPending)
+  const sectionsReady = useSectionsReady(profile.id, data.loading || comments.loading || atClub.loading || ownerSettling || (owner && health.loading))
   const stepCopy = step ? NEXT_STEP_COPY[step.key] : null
   const runStep = () => {
     const a = stepCopy?.action
@@ -224,7 +229,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
         <ClubHero
           photos={coverPhotos}
           crestUrl={profile.avatar_url ?? null}
-          crestColor={crestColors.get(profile.id) ?? null}
+          crestColor={crestColors.get(profile.id)}
           name={name}
           verified={verified}
           verifiedAt={verifiedAt}
@@ -247,7 +252,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
             onEdit={props.onEdit}
             previews={[{ key: 'public', label: t('club.profile.previewLabel'), detail: t('club.profile.previewDetail'), onSelect: props.onViewPublic }]}
           />
-          {ownerSettling ? <OwnerCardsSkeleton /> : <>
+          {ownerSettling || !sectionsReady ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && (
             <PrimaryCard role="club" stepKey={step?.key ?? null} title={stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} secondary={toReview} />
           )}
@@ -275,6 +280,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
         </div>
       )}
 
+      {!sectionsReady ? <ProfileSectionsSkeleton /> : <>
       <SectionAnchors items={anchors} refreshKey={data.loading} />
 
       {visitor && friendsHere > 0 && (
@@ -340,7 +346,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
         </Section>
       )}
 
-      <CommentsPreview profileId={profile.id} profileRole="club" owner={owner} />
+      <CommentsPreview comments={comments} profileId={profile.id} profileRole="club" owner={owner} />
 
       {/* About */}
       <Section id="about" title={t('club.profile.aboutTitle')} action={owner ? t('club.profile.edit') : null} onAction={props.onEdit}>
@@ -368,6 +374,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
           </div>
         </div>
       </Section>
+      </>}
 
       </ProfileLayout>
 

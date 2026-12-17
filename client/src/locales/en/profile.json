@@ -1061,7 +1061,6 @@
     }
   },
   "publicUmpireProfile": {
-    "loading": "Loading umpire profile...",
     "errors": {
       "invalidUrl": "Invalid profile URL",
       "notFound": "Umpire profile not found.",

@@ -12,6 +12,10 @@ import { useFriendsInCommonSummary } from '@/hooks/useFriendsInCommonBatch'
 import { useTrustedReferences } from '@/hooks/useTrustedReferences'
 import { useWeeklyVisibility } from '@/hooks/useWeeklyVisibility'
 import { useSearchAppearances } from '@/hooks/useSearchAppearances'
+import { usePreloadCover } from '@/hooks/useCoverPhotos'
+import { useSectionsReady } from '@/hooks/useSectionsReady'
+import { useCommentsPreview } from '@/hooks/useCommentsPreview'
+import { ProfileSectionsSkeleton } from '@/components/ScreenSkeletons'
 import { useProfileScrollData } from '@/hooks/useProfileScrollData'
 import { useUmpireAppointments, type UmpireAppointment } from '@/hooks/useUmpireAppointments'
 import { displayPlace } from '@/lib/communityCard'
@@ -34,7 +38,7 @@ import { CompactHeader, SectionAnchors } from './ProfileChrome'
 import { useScrolledPast } from './profileChromeHooks'
 import { OwnerButtons, PrimaryCard, PrivateStats, OwnerCardsSkeleton } from './OwnerArea'
 import { GoalCard } from '@/components/home/goal/GoalCard'
-import { useMyGoal } from '@/hooks/useMemberGoal'
+import { useGoalPending } from '@/hooks/useMemberGoal'
 import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
 import { CommentsPreview, FacesRow, FactTile, PostsPhotosGrid, Section, type GridTile } from './ProfileSections'
@@ -113,10 +117,11 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   const owner = !readOnly
   const visitor = readOnly && !isOwnProfile
   const profileId = profile.id
-  const { countries } = useCountries()
+  const { countries, loading: countriesLoading } = useCountries()
   const data = useProfileScrollData(profileId)
   const appts = useUmpireAppointments({ userId: profileId })
   const { acceptedReferences, loading: refsLoading } = useTrustedReferences(profileId)
+  const comments = useCommentsPreview(profileId)
   const friendship = useFriendship(profileId)
   const inCommon = useFriendsInCommonSummary(visitor ? profileId : null)
   const heroRef = useRef<HTMLDivElement>(null)
@@ -136,9 +141,12 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   const nationalities = useMemo(() => nationalityCountries([profile.nationality_country_id, profile.nationality2_country_id], countries), [profile.nationality_country_id, profile.nationality2_country_id, countries])
   const photos = useMemo(() => {
     const urls = data.photos.map((p) => p.url).filter(Boolean)
-    if (urls.length === 0 && profile.avatar_url) urls.push(profile.avatar_url)
+    // The avatar stands in only once the gallery is known to be empty: shown
+    // before that, the cover swapped photos while opening.
+    if (urls.length === 0 && !data.loading && profile.avatar_url) urls.push(profile.avatar_url)
     return urls.slice(0, 4)
-  }, [data.photos, profile.avatar_url])
+  }, [data.photos, data.loading, profile.avatar_url])
+  usePreloadCover(data.loading ? profile.avatar_url : null)
   const federation = profile.federation?.trim() || null
   const since = profile.umpire_since ?? null
   // available_for_appointments is the umpire's own flag (open_to_opportunities is the player/coach one).
@@ -181,10 +189,10 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
     },
   })
   const step = owner ? nextStepPart(completeness.data?.parts) : null
-  const goal = useMyGoal()
+  const goalPending = useGoalPending()
   // The owner's cards (next step, goal) each load on their own: hold their
   // place until both are in, so nothing pushes the page down on open.
-  const ownerSettling = Boolean(owner) && (completeness.isLoading || goal.isLoading)
+  const ownerSettling = Boolean(owner) && (completeness.isLoading || goalPending)
   const stepCopy = step ? NEXT_STEP_COPY[step.key] : null
   const runStep = () => {
     if (!stepCopy) return
@@ -194,6 +202,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   }
   const vis = useWeeklyVisibility(owner, false)
   const searches = useSearchAppearances({ profileId: owner ? profileId : null })
+  const sectionsReady = useSectionsReady(profileId, data.loading || countriesLoading || comments.loading || appts.loading || (referenceCount > 0 && refsLoading) || ownerSettling || (owner && (vis.loading || searches.loading)))
   const stats = owner ? [
     { value: vis.visibility?.views_7d ?? 0, label: t('umpireProfileV2.stats.views', { count: vis.visibility?.views_7d ?? 0 }) },
     { value: vis.visibility?.viewers_by_role?.club ?? 0, label: t('umpireProfileV2.stats.clubs', { count: vis.visibility?.viewers_by_role?.club ?? 0 }) },
@@ -264,12 +273,14 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
       <ProfileLayout actions={buttons} hero={<div ref={heroRef}>
         <ProfileHero
           photos={photos}
+          photosPending={data.loading}
           name={name}
           age={age}
           roleLine={owner && !level ? t('umpireProfileV2.addLevelLine') : roleLine}
           roleLineAction={owner && !level ? () => (props.onEditLevel ? props.onEditLevel('level') : props.onEdit()) : null}
           place={place}
           nationalities={nationalities}
+          nationalitiesPending={countriesLoading && profile.nationality_country_id != null}
           role="umpire"
           owner={owner}
           onBack={back}
@@ -283,7 +294,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
       {owner && (
         <>
           <OwnerButtons onEdit={props.onEdit} previews={[{ key: 'public', label: t('umpireProfileV2.previewPublic'), detail: t('umpireProfileV2.previewPublicDetail'), onSelect: props.onViewPublic }]} />
-          {ownerSettling ? <OwnerCardsSkeleton /> : <>
+          {ownerSettling || !sectionsReady ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && <PrimaryCard role="umpire" stepKey={step?.key ?? null} title={stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} />}
           <PrivateStats stats={stats} emptyText={t('umpireProfileV2.statsEmpty')} />
           {/* Only you see it. Lives here since Home became a feed of posts (founder 2026-11-24). */}
@@ -292,6 +303,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
         </>
       )}
 
+      {!sectionsReady ? <ProfileSectionsSkeleton /> : <>
       <SectionAnchors items={anchors} refreshKey={data.loading || appts.loading} />
 
       {/* Overview */}
@@ -359,7 +371,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
         </Section>
       )}
 
-      <CommentsPreview profileId={profileId} profileRole="umpire" owner={owner} />
+      <CommentsPreview comments={comments} profileId={profileId} profileRole="umpire" owner={owner} />
 
       {/* About */}
       {(owner || bio || languages.length > 0) && (
@@ -380,6 +392,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
           </div>
         </Section>
       )}
+      </>}
 
       </ProfileLayout>
       <SignInPromptModal isOpen={signIn} onClose={() => setSignIn(false)} title={t('umpireProfileV2.signInTitle')} action="connect" />

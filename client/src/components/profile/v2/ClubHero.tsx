@@ -2,12 +2,12 @@ import { OrgLogo } from '@/components/ui/OrgLogo'
 import { ORG_SHAPE } from '@/lib/orgImage'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Camera, Settings, Share } from 'lucide-react'
-import { useLowResCovers } from '@/hooks/useLowResCovers'
+import { useCoverPhotos } from '@/hooks/useCoverPhotos'
 import RolePlaceholder from '@/components/RolePlaceholder'
 import pitchHorizontal from '@/assets/community/pitch-full-horizontal.svg'
-import { getImageUrl, getLqipUrl } from '@/lib/imageUrl'
+import { getImageUrl } from '@/lib/imageUrl'
 import { GLASS, crestGradient } from '@/lib/communityCard'
-import { BlurImage } from '@/components/home/v1/BlurImage'
+import { CoverPhoto } from './CoverPhoto'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { cn } from '@/lib/utils'
 import { DrawerMenuButton } from '@/components/nav/NavDrawer'
@@ -26,7 +26,8 @@ import { useWorldT } from '@/i18n/ns/world'
 export interface ClubHeroProps {
   photos: string[]
   crestUrl: string | null
-  crestColor: string | null
+  /** Undefined while the crest's colour is still being read. */
+  crestColor: string | null | undefined
   name: string
   verified?: boolean
   verifiedAt?: string | null
@@ -50,10 +51,10 @@ const GLASS_BTN = cn('flex h-11 w-11 items-center justify-center rounded-full bo
 export function ClubHero(props: ClubHeroProps) {
   const { crestUrl, crestColor, name, owner } = props
   const t = useWorldT()
-  // Low-resolution covers (< 600 px natural width) are dropped: the hero then
-  // shows the crest-gradient cover with pitch lines (Batch C).
-  const lowRes = useLowResCovers(props.photos, (u) => getImageUrl(u, 'lightbox') ?? u)
-  const photos = lowRes.size > 0 ? props.photos.filter((p) => !lowRes.has(p)) : props.photos
+  // The club's colour with its pitch lines is always the base. A photo covers
+  // it once decoded; a low-resolution one (< 600 px natural width, Batch C) or
+  // a broken one never shows.
+  const { photos, settled, isReady } = useCoverPhotos(props.photos, { dropSmall: true })
   const [index, setIndex] = useState(0)
   const count = photos.length
   useEffect(() => { if (index >= count) setIndex(0) }, [count, index])
@@ -70,13 +71,12 @@ export function ClubHero(props: ClubHeroProps) {
   const crest = crestUrl ? getImageUrl(crestUrl, 'avatar-md') ?? crestUrl : null
 
   return (
-    <section className={cn('relative h-[480px] w-full overflow-hidden bg-ink-1', current ? 'lg:h-[min(480px,max(400px,calc(100dvh-200px)))] xl:h-[min(640px,max(400px,calc(100dvh-200px)))]' : 'lg:h-[min(450px,max(400px,calc(100dvh-200px)))] xl:h-[min(600px,max(400px,calc(100dvh-200px)))]')} data-testid="club-hero" style={current ? undefined : { backgroundImage: crestGradient(crestColor) }}>
-      {current ? (
+    <section className={cn('relative h-[480px] w-full overflow-hidden bg-ink-3/40', current ? 'lg:h-[min(480px,max(400px,calc(100dvh-200px)))] xl:h-[min(640px,max(400px,calc(100dvh-200px)))]' : 'lg:h-[min(450px,max(400px,calc(100dvh-200px)))] xl:h-[min(600px,max(400px,calc(100dvh-200px)))]')} data-testid="club-hero" style={crestUrl && crestColor === undefined ? undefined : { backgroundImage: crestGradient(crestColor ?? null) }}>
+      <img src={pitchHorizontal} alt="" aria-hidden="true" className="absolute inset-x-0 top-[90px] h-[220px] w-full opacity-60" />
+      {current && (
         <div className="absolute inset-0" onClick={tap} aria-hidden="true">
-          <BlurImage key={current} src={getImageUrl(current, 'lightbox') ?? current} lqip={getLqipUrl(current)} eager className="h-full w-full" />
+          <CoverPhoto url={isReady(current) ? current : null} />
         </div>
-      ) : (
-        <img src={pitchHorizontal} alt="" aria-hidden="true" className="absolute inset-x-0 top-[90px] h-[220px] w-full opacity-60" />
       )}
       <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: SCRIM }} aria-hidden="true" />
 
@@ -95,7 +95,7 @@ export function ClubHero(props: ClubHeroProps) {
         </div>
       </div>
 
-      {count > 1 && (
+      {count > 1 && settled && (
         <div className="pointer-events-none absolute inset-x-4 top-[calc(max(env(safe-area-inset-top),12px)+56px)] flex gap-1" aria-hidden="true">
           {photos.map((p, i) => <span key={p} className={cn('h-[3px] flex-1 rounded-[2px]', i === index ? 'bg-white' : 'bg-white/40')} />)}
         </div>

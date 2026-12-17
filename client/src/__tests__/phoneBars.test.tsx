@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -68,14 +68,14 @@ describe('the clock over a cover', () => {
       </>
     )
   }
-  it('is light until the cover has passed, then dark over a white strip', () => {
+  it('is light until the cover has passed, then dark over a white strip', async () => {
     const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(59)
     const bottom = { now: 440 }
     const view = render(<Screen bottom={bottom} />)
-    expect(statusBar).toHaveBeenLastCalledWith('dark-bg')
+    await waitFor(() => expect(statusBar).toHaveBeenLastCalledWith('dark-bg'))
     bottom.now = 70
     fireEvent.scroll(document)
-    expect(statusBar).toHaveBeenLastCalledWith('dark-bg')
+    await waitFor(() => expect(statusBar).toHaveBeenLastCalledWith('dark-bg'))
     expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'false')
     bottom.now = 50
     fireEvent.scroll(document)
@@ -83,7 +83,7 @@ describe('the clock over a cover', () => {
     expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'true')
     bottom.now = 300
     fireEvent.scroll(document)
-    expect(statusBar).toHaveBeenLastCalledWith('dark-bg')
+    await waitFor(() => expect(statusBar).toHaveBeenLastCalledWith('dark-bg'))
     view.unmount()
     expect(statusBar).toHaveBeenLastCalledWith('light-bg')
     height.mockRestore()
