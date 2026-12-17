@@ -204,7 +204,7 @@ redeployed.
 | Browser smoke on production | `.github/workflows/synthetic.yml` (manual) | Playwright `@smoke`, opens a GitHub issue on failure |
 | Client errors, traces, replays | Sentry (`@sentry/react`), release tagged with the Vercel SHA or the native version; traces 30 % in production | `isNetworkFailureMessage` and auth-lifecycle filters keep noise down |
 | Edge function errors | Sentry via `_shared/sentry.ts` | fire-and-forget envelope |
-| Android push taps | By hand, with the app closed: `send-push/fcm-message.ts` must not name a `click_action` | With one the app does not declare, the tap removes the notice and opens nothing (2026-03-23 to the fix of 2026-12-17). `am start` with push extras does not catch this; send a real push |
+| Android push taps | By hand, with the app closed: `send-push/fcm-message.ts` must not name a `click_action` | With one the app does not declare, the tap removes the notice and opens nothing (2026-03-23 to the fix of 2026-12-17). `am start` with push extras does not catch this; send a real push. Production has run the fix since 2026-12-17 (`send-push` version 63, ahead of `main`): do not redeploy `send-push` from `main` until a release brings PR 867 there, or the fault returns |
 | Database and function logs | Supabase dashboard logs (also via the Supabase MCP) | first stop after a deploy |
 | Product funnels | PostHog (consent-gated), GA4, first-party `events` table, founder dashboard at `/admin` | |
 | AI spend | Founder alert threshold USD 50 (ruling) | **assumption**: alert configured at the provider; verify |
