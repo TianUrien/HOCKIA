@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { setStatusBarForBackground } from '@/lib/nativeUi'
+import { afterPaint } from '@/lib/afterPaint'
 
 /**
  * The clock and battery over a dark cover: light while any of the cover is
@@ -24,7 +25,11 @@ export function CoverStatusBar({ cover }: { cover: RefObject<HTMLElement | null>
     document.addEventListener('scroll', update, { passive: true, capture: true })
     return () => document.removeEventListener('scroll', update, { capture: true })
   }, [cover])
-  useEffect(() => { void setStatusBarForBackground(past ? 'light-bg' : 'dark-bg') }, [past])
+  useEffect(() => {
+    if (past) { void setStatusBarForBackground('light-bg'); return }
+    // Light glyphs only once the cover is painted behind them.
+    return afterPaint(() => { void setStatusBarForBackground('dark-bg') })
+  }, [past])
   useEffect(() => () => { void setStatusBarForBackground('light-bg') }, [])
   return (
     <div

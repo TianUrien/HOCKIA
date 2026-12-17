@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { setStatusBarForBackground } from '@/lib/nativeUi'
+import { afterPaint } from '@/lib/afterPaint'
 import { useNavChrome } from '@/lib/navChrome'
 
 /** Height of the compact header under the safe area (Figma PR10/PR11). */
@@ -26,15 +27,20 @@ export function useScrolledPast(ref: React.RefObject<HTMLElement | null>): boole
  * Under a PushStack the hero stays mounted while a white screen covers it, so
  * the glyphs are dark for as long as that screen is over the status bar. Read
  * outside React: the switch lands mid-slide and must not render the profile.
+ *
+ * Turning light waits for the cover to be painted: the phone changes its glyphs
+ * at once while the page still has a frame to draw, so for a moment they were
+ * white on the light loading shapes (films, 2026-12-17).
  */
 export function useHeroStatusBar(compactVisible: boolean): void {
   useEffect(() => {
-    const apply = () => {
-      const light = compactVisible || useNavChrome.getState().leafOverStatusBar
-      void setStatusBarForBackground(light ? 'light-bg' : 'dark-bg')
-    }
-    apply()
-    return useNavChrome.subscribe((s, prev) => { if (s.leafOverStatusBar !== prev.leafOverStatusBar) apply() })
+    const onLight = () => compactVisible || useNavChrome.getState().leafOverStatusBar
+    const apply = () => { void setStatusBarForBackground(onLight() ? 'light-bg' : 'dark-bg') }
+    let cancel = () => {}
+    if (onLight()) apply()
+    else cancel = afterPaint(apply)
+    const unsubscribe = useNavChrome.subscribe((s, prev) => { if (s.leafOverStatusBar !== prev.leafOverStatusBar) apply() })
+    return () => { cancel(); unsubscribe() }
   }, [compactVisible])
   useEffect(() => () => { void setStatusBarForBackground('light-bg') }, [])
 }
