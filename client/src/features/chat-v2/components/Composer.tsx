@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useMemo } from 'react'
 import { Send } from 'lucide-react'
 import { useInboxT } from '@/i18n/ns/inbox'
+import { COMPOSER_FRAME } from '@/lib/chatFrame'
 
 interface ComposerProps {
   value: string
@@ -61,7 +62,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
 
   return (
     <form
-      className="relative flex-shrink-0 border-t border-line bg-white px-4 pt-2 pb-[calc(0.5rem+max(0px,calc(env(safe-area-inset-bottom)_-_var(--chat-keyboard-inset,0px))))] md:px-5"
+      className={COMPOSER_FRAME}
       onSubmit={event => {
         event.preventDefault()
         void onSubmit()
@@ -88,7 +89,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
             onFocus={onFocus}
             onKeyDown={handleKeyDown}
             onChange={event => onChange(event.target.value)}
-            className={`chat-textarea w-full resize-none rounded-[20px] bg-surface-grouped py-2.5 text-[15px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 appearance-none focus-visible:rounded-[20px] focus-visible:outline-none focus:bg-[#ebebf0] ${showCounter ? 'pl-4 pr-14' : 'px-4'}`}
+            className={`chat-textarea block min-h-[44px] w-full resize-none rounded-[20px] bg-surface-grouped py-2.5 text-[15px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 appearance-none focus-visible:rounded-[20px] focus-visible:outline-none focus:bg-[#ebebf0] ${showCounter ? 'pl-4 pr-14' : 'px-4'}`}
           />
           {/* Counter only appears near the limit — a clean, native-feeling
               input the rest of the time instead of an always-on form field. */}

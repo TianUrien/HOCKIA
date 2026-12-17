@@ -1115,6 +1115,9 @@ export default function MessagesPage() {
     return <Navigate to="/inbox" replace />
   }
 
+  const threadBackLabel = backLabelFor(location.state as { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null)
+  if (loading && shouldHideGlobalHeader) return <ThreadSkeleton onBack={handleBackToList} backLabel={threadBackLabel} fullScreen />
+
   if (loading) {
     return (
       <div className={rootContainerClasses}>
@@ -1284,7 +1287,7 @@ export default function MessagesPage() {
                 conversation={selectedConversation}
                 currentUserId={user?.id || ''}
                 onBack={handleBackToList}
-                backLabel={backLabelFor(location.state as { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null)}
+                backLabel={threadBackLabel}
                 anchor={(location.state as { anchor?: unknown } | null)?.anchor === 'offer' ? 'offer' : undefined}
                 anchorApplicationId={typeof (location.state as { anchorApplicationId?: unknown } | null)?.anchorApplicationId === 'string' ? (location.state as { anchorApplicationId: string }).anchorApplicationId : null}
                 topSlot={clubV2Chat && chatApplication ? <ChatApplicationCard app={chatApplication.app} expiryDays={chatApplication.expiryDays} /> : undefined}
@@ -1306,7 +1309,7 @@ export default function MessagesPage() {
                 }) : undefined}
               />
             ) : selectedConversationId ? (
-              <ThreadSkeleton onBack={handleBackToList} />
+              <ThreadSkeleton onBack={handleBackToList} backLabel={threadBackLabel} fullScreen={shouldHideGlobalHeader} />
             ) : (
               <div className="flex h-full flex-col items-center justify-center bg-surface-subtle p-6 text-center" data-testid="inbox-detail-empty">
                 {/* The pane speaks about the segment in view: "Choose a conversation"

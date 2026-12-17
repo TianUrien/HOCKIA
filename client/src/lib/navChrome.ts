@@ -57,6 +57,18 @@ export const StackCoveredContext = createContext(false)
 export const StackLeafContext = createContext(false)
 
 /**
+ * While `active`, a tab bar that is not on screen yet waits, so it arrives
+ * with the page and never over an empty one. A bar already up stays.
+ */
+export function useHoldTabBar(active: boolean) {
+  useLayoutEffect(() => {
+    if (!active) return
+    useNavChrome.getState().setPageLoading(1)
+    return () => useNavChrome.getState().setPageLoading(-1)
+  }, [active])
+}
+
+/**
  * Hide the tab bar while `active` (and the calling screen) is mounted.
  * A layout effect, so the bar is gone in the same frame the screen first
  * paints (a passive effect let it show over the new screen for one frame).

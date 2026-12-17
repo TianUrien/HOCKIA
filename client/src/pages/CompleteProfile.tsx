@@ -1,3 +1,4 @@
+import { ScreenLoader } from '@/components/PageLoader'
 import { cn } from '@/lib/utils'
 import { ORG_SHAPE, orgImageClass } from '@/lib/orgImage'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
@@ -1221,7 +1222,7 @@ export default function CompleteProfile() {
       void invalidateProfile({ userId: user.id, reason: 'player-setup-complete' })
     }
     return (
-      <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <Suspense fallback={<ScreenLoader />}>
         <PlayerSetupFlow onFinished={finishPlayerSetup} />
       </Suspense>
     )
@@ -1246,7 +1247,7 @@ export default function CompleteProfile() {
       void invalidateProfile({ userId: user.id, reason: 'coach-setup-complete' })
     }
     return (
-      <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <Suspense fallback={<ScreenLoader />}>
         <CoachSetupFlow onFinished={finishCoachSetup} />
       </Suspense>
     )
@@ -1272,7 +1273,7 @@ export default function CompleteProfile() {
       void invalidateProfile({ userId: user.id, reason: 'club-setup-complete' })
     }
     return (
-      <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <Suspense fallback={<ScreenLoader />}>
         <ClubSetupFlow onFinished={finishClubSetup} />
       </Suspense>
     )

@@ -121,32 +121,6 @@ export function ProfileCardSkeleton() {
   )
 }
 
-// Message Bubble Skeleton
-export function MessageSkeleton({ isOwn = false }: { isOwn?: boolean }) {
-  return (
-    <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-4`}>
-      <div className={`max-w-[70%] space-y-2 ${isOwn ? 'items-end' : 'items-start'} flex flex-col`}>
-        <Skeleton width={Math.random() * 200 + 150} height={60} className="rounded-2xl" />
-        <Skeleton width={60} height={12} />
-      </div>
-    </div>
-  )
-}
-
-// Chat Window Skeleton
-export function ChatWindowSkeleton() {
-  return (
-    <div className="flex-1 overflow-y-auto p-4 space-y-4">
-      <MessageSkeleton isOwn={false} />
-      <MessageSkeleton isOwn={true} />
-      <MessageSkeleton isOwn={false} />
-      <MessageSkeleton isOwn={false} />
-      <MessageSkeleton isOwn={true} />
-      <MessageSkeleton isOwn={false} />
-    </div>
-  )
-}
-
 // Table Row Skeleton (for applicants list)
 export function TableRowSkeleton() {
   return (

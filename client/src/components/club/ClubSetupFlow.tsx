@@ -1,3 +1,4 @@
+import { ScreenLoader } from '@/components/PageLoader'
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { useBackGuard } from '@/hooks/useBackGuard'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
@@ -172,7 +173,7 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
 
   if (step === 2 && profile) {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <Suspense fallback={<ScreenLoader />}>
         <LinkClubScreen profile={profile as Profile} mode="onboarding" onCancel={() => setStep(1)} onLinked={() => void finish()} onSkip={() => void finish()} finishing={finishing} />
       </Suspense>
     )

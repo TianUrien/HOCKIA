@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Check, Clock, X } from 'lucide-react'
+import { ScreenLoader } from '@/components/PageLoader'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
@@ -134,7 +135,7 @@ export default function RolePostedScreen({ roleId }: Props) {
     }
   }
 
-  if (!role) return <div className="min-h-screen bg-white" />
+  if (!role) return <ScreenLoader />
   const copy = rolePostedCopy(role)
 
   return (

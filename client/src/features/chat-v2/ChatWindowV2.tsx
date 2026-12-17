@@ -4,7 +4,7 @@ import { useChat } from '@/hooks/useChat'
 import { isNativeIOSKeyboard, watchNativeKeyboard } from '@/hooks/useKeyboardInset'
 import { useSafeArea } from '@/hooks/useSafeArea'
 import { useChatScrollController } from '@/hooks/useChatScrollController'
-import { ChatWindowSkeleton } from '@/components/Skeleton'
+import { ThreadBodySkeleton } from '@/components/ScreenSkeletons'
 import { buildPublicProfilePath, ANCHOR_HIGHLIGHT_MS, findOfferAnchor, offerRingTarget } from './utils'
 import { ChatHeader } from './components/ChatHeader'
 import { MessageList } from './components/MessageList'
@@ -393,10 +393,6 @@ export default function ChatWindowV2({
   const shouldShowNewToast = pendingNewMessagesCount > 0 && distanceFromBottom > NEW_MESSAGE_DISTANCE_THRESHOLD
   const pendingLabel = pendingNewMessagesCount > MAX_PENDING_BADGE ? `${MAX_PENDING_BADGE}+` : `${pendingNewMessagesCount}`
 
-  if (loading) {
-    return <ChatWindowSkeleton />
-  }
-
   // Immersive mobile: pin the window to the *layout* viewport with
   // `position: fixed; inset: 0`. That frame is rock-stable on iOS even
   // while the keyboard animates. The visible area is then bracketed with
@@ -431,6 +427,7 @@ export default function ChatWindowV2({
         onDeleteConversation={onDeleteConversation}
         onBlock={onBlockMember}
       />
+      {loading ? <ThreadBodySkeleton /> : <>
       {topSlot}
       <RemovedAccountNotice
         participantId={conversation.otherParticipant?.id}
@@ -482,6 +479,7 @@ export default function ChatWindowV2({
         maxLength={1000}
         textareaId={textareaId}
       />
+      </>}
     </div>
   )
 }
