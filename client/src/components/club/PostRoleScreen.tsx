@@ -11,6 +11,7 @@ import { useCountries } from '@/hooks/useCountries'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { trackVacancyCreate } from '@/lib/analytics'
 import { BottomSheet } from '@/components/ui/BottomSheet'
+import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
 import { RoleCard } from '@/components/opportunities/RoleCard'
 import LocationAutocomplete, { type LocationSelection } from '@/components/LocationAutocomplete'
 import { SettingsSwitch } from '@/components/settings/settingsUi'
@@ -1170,16 +1171,17 @@ export default function PostRoleScreen({ draftId }: Props) {
         </div>
       </BottomSheet>
 
-      <BottomSheet open={confirmCancel && editing} onClose={() => setConfirmCancel(false)} ariaLabel={t('postRole.discard.title')}>
-        <div className="px-5 pb-[max(env(safe-area-inset-bottom),1rem)] pt-2">
-          <h2 className="text-[20px] font-bold text-ink-1">{t('postRole.discard.title')}</h2>
-          <p className="mt-1 text-row text-ink-2">{t('postRole.discard.body')}</p>
-          <div className="mt-4 flex flex-col gap-2.5">
-            <button type="button" onClick={() => { setConfirmCancel(false); navigate(rolesHome) }} className="flex h-[50px] items-center justify-center rounded-full bg-surface-grouped text-body font-semibold text-status-danger">{t('postRole.discard.confirm')}</button>
-            <button type="button" onClick={() => setConfirmCancel(false)} className="flex h-11 items-center justify-center text-body text-ink-2">{t('postRole.discard.keep')}</button>
-          </div>
-        </div>
-      </BottomSheet>
+      <ConfirmSheet
+        open={confirmCancel && editing}
+        onClose={() => setConfirmCancel(false)}
+        onConfirm={() => navigate(rolesHome)}
+        title={t('postRole.discard.title')}
+        message={t('postRole.discard.body')}
+        confirmLabel={t('postRole.discard.confirm')}
+        cancelLabel={t('postRole.discard.keep')}
+        initialFocus="panel"
+        testId="discard-role-changes"
+      />
 
       <BottomSheet open={confirmCancel && !editing} onClose={() => setConfirmCancel(false)} ariaLabel={t('postRole.saveAsDraft.title')}>
         <div className="px-5 pb-[max(env(safe-area-inset-bottom),1rem)] pt-2">

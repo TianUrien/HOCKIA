@@ -107,6 +107,15 @@ export function pressEscape(): void {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
 }
 
+/**
+ * Is there an earlier screen of ours? The WebView does not count an entry the
+ * member never touched, so after a notification opened a screen with the app
+ * closed it says no, although Home is right behind. The router's own index knows.
+ */
+export function hasEarlierScreen(webViewCanGoBack: boolean): boolean {
+  return webViewCanGoBack || ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
+}
+
 let started = false
 
 /** Call once at startup. Android only: iOS has no system Back. */
@@ -120,7 +129,7 @@ export function initNativeBack(): void {
         // A second press while the first is settling would skip a layer.
         if (busy) return
         busy = true
-        void handleNativeBack(canGoBack, {
+        void handleNativeBack(hasEarlierScreen(canGoBack), {
           overlayCount: backOverlayCount,
           guard: runBackGuard,
           pressEscape,

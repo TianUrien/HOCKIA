@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { backOverlayCount, handleNativeBack, registerBackGuard, registerBackOverlay, runBackGuard, type BackDeps } from '@/lib/nativeBack'
+import { backOverlayCount, handleNativeBack, hasEarlierScreen, registerBackGuard, registerBackOverlay, runBackGuard, type BackDeps } from '@/lib/nativeBack'
 import { activeFocusTrapCount } from '@/hooks/useFocusTrap'
 import { useBackGuard } from '@/hooks/useBackGuard'
 import { BottomSheet } from '@/components/ui/BottomSheet'
@@ -160,5 +160,16 @@ describe('a form with several steps on one page', () => {
     view.unmount()
     render(<Form />).unmount()
     expect(runBackGuard()).toBe(false)
+  })
+})
+
+describe('a screen a notification opened with the app closed', () => {
+  it('counts the Home behind it, which the WebView leaves out; the first screen still leaves', () => {
+    window.history.replaceState({ idx: 1 }, '')
+    expect(hasEarlierScreen(false)).toBe(true)
+    window.history.replaceState({ idx: 0 }, '')
+    expect(hasEarlierScreen(false)).toBe(false)
+    expect(hasEarlierScreen(true)).toBe(true)
+    window.history.replaceState(null, '')
   })
 })
