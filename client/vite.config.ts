@@ -300,6 +300,9 @@ export default defineConfig(({ mode, command }) => {
       }
     },
     define: {
+      // Sentry's own debug logging, which only speaks with `debug: true`.
+      // Their documented switch to leave it out of production bundles.
+      ...(command === 'build' ? { __SENTRY_DEBUG__: 'false' } : {}),
       // These feed supabase.ts's `process.env.*` branch, which is DEAD CODE
       // in the browser/WebView (typeof process === 'undefined' there — we
       // don't polyfill process), so the active client always resolves via

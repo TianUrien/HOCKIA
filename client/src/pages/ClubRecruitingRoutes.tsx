@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ScreenLoader } from '@/components/PageLoader'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useAuthStore } from '@/lib/auth'
 import { isRecruitingViewer } from '@/lib/recruiterAccess'
@@ -33,10 +34,8 @@ const ApplicantsList = lazyWithRetry(() => import('@/pages/ApplicantsList'))
  */
 const PHONE = '(max-width: 1023px)'
 
-const Blank = () => <div className="min-h-screen bg-white" />
-
 const Screen = ({ children }: { children: ReactNode }) => (
-  <Suspense fallback={<Blank />}>{children}</Suspense>
+  <Suspense fallback={<ScreenLoader />}>{children}</Suspense>
 )
 
 export function OpportunitiesEntry() {
@@ -78,7 +77,7 @@ export function OpportunitiesCountryEntry() {
   }, [country?.code, hasFilter])
 
   if (!country) return <Navigate to="/opportunities" replace />
-  if (!ready && !hasFilter) return <Blank />
+  if (!ready && !hasFilter) return <ScreenLoader />
   return <OpportunitiesEntry />
 }
 
@@ -102,7 +101,7 @@ export function ApplicantsEntry() {
   const profile = useAuthStore((s) => s.profile)
   const { opportunityId } = useParams<{ opportunityId: string }>()
   if (opportunityId) {
-    if (!profile?.role) return <Blank />
+    if (!profile?.role) return <ScreenLoader />
     // Desktop D4 master-detail replaces the v1 list for recruiters (ruling 16 Oct 2026).
     if (isRecruitingViewer(profile)) return <Screen>{isPhone ? <ApplicantsScreen roleId={opportunityId} /> : <ApplicantsDesktop roleId={opportunityId} />}</Screen>
   }
@@ -122,7 +121,7 @@ export function ApplicantReviewEntry() {
     q.set('a', applicationId)
     return <Navigate to={`/dashboard/opportunities/${opportunityId}/applicants?${q.toString()}`} replace />
   }
-  if (!profile?.role) return <Blank />
+  if (!profile?.role) return <ScreenLoader />
   return <Screen><ApplicantReviewScreen key={applicationId} roleId={opportunityId} applicationId={applicationId} /></Screen>
 }
 
@@ -149,7 +148,7 @@ export function RolePostedEntry() {
   if (!opportunityId) return <Navigate to="/opportunities" replace />
   if (role && role !== 'club' && role !== 'coach') return <Navigate to="/opportunities" replace />
   if (!isPhone) return <Navigate to={role === 'coach' ? '/opportunities?view=mine' : '/opportunities'} replace state={{ highlight: opportunityId }} />
-  if (!role) return <Blank />
+  if (!role) return <ScreenLoader />
   return <Screen><RolePostedScreen key={opportunityId} roleId={opportunityId} /></Screen>
 }
 
@@ -160,7 +159,7 @@ export function RolePostedEntry() {
 export function FindPlayersEntry() {
   const isPhone = useMediaQuery(PHONE)
   const profile = useAuthStore((s) => s.profile)
-  if (!profile) return <Blank />
+  if (!profile) return <ScreenLoader />
   if (!isPhone || !isRecruitingViewer(profile)) return <Navigate to="/community/players" replace />
   return <Screen><FindPlayersScreen /></Screen>
 }
@@ -168,7 +167,7 @@ export function FindPlayersEntry() {
 export function ShortlistEntry() {
   const isPhone = useMediaQuery(PHONE)
   const profile = useAuthStore((s) => s.profile)
-  if (!profile) return <Blank />
+  if (!profile) return <ScreenLoader />
   if (!isRecruitingViewer(profile)) return <Navigate to="/home" replace />
   if (!isPhone) return <Navigate to="/dashboard/shortlists" replace />
   return <Screen><ShortlistScreen /></Screen>
@@ -183,7 +182,7 @@ export function HockiaSuggestsEntry({ refine = false }: { refine?: boolean }) {
   const profile = useAuthStore((s) => s.profile)
   const { opportunityId } = useParams<{ opportunityId: string }>()
   if (!opportunityId) return <Navigate to="/opportunities" replace />
-  if (!profile) return <Blank />
+  if (!profile) return <ScreenLoader />
   if (!isRecruitingViewer(profile)) return <Navigate to="/home" replace />
   if (!isPhone) return <Navigate to={`/dashboard/opportunities/${opportunityId}/applicants`} replace />
   return <Screen>{refine ? <SuggestRefineScreen key={opportunityId} roleId={opportunityId} /> : <HockiaSuggestsScreen key={opportunityId} roleId={opportunityId} />}</Screen>
@@ -194,7 +193,7 @@ export function HockiaSuggestsEntry({ refine = false }: { refine?: boolean }) {
 export function ClubEditEntry() {
   const isPhone = useMediaQuery(PHONE)
   const role = useAuthStore((s) => s.profile?.role)
-  if (!role) return <Blank />
+  if (!role) return <ScreenLoader />
   if (!isPhone || role !== 'club') return <Navigate to="/dashboard/profile?action=edit" replace />
   return <Screen><ClubEditScreen /></Screen>
 }

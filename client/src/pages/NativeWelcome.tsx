@@ -8,7 +8,7 @@ import { trackSignupCtaClick } from '@/lib/analytics'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { setStatusBarForBackground } from '@/lib/nativeUi'
 import { hasPersistedSession } from '@/lib/persistedSession'
-import NativeLaunchSplash from '@/components/NativeLaunchSplash'
+import { PageLoader } from '@/components/PageLoader'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useAuthT } from '@/i18n/ns/auth'
@@ -112,6 +112,10 @@ export default function NativeWelcome() {
   // ── Redirect already-authenticated users out (same contract as Landing) ──
   useEffect(() => {
     if (authLoading) return
+    // A tapped notification or link already chose a page: this screen stays
+    // mounted while that page's code loads, and its redirect sent one start in
+    // a few to Home instead.
+    if (window.location.pathname !== '/') return
     if (user && profile) {
       const destination = safeRedirectPath(redirectTo, SIGNED_IN_START)
       try {
@@ -139,7 +143,7 @@ export default function NativeWelcome() {
     // To the user the system splash simply lasts a moment longer, then the
     // dashboard appears. Not a spinner, not the welcome — no unauthenticated
     // UI ever paints for a stored session.
-    return <NativeLaunchSplash />
+    return <PageLoader />
   }
 
   return (

@@ -61,7 +61,7 @@ export { default as VacancyJsonLd } from './OpportunityJsonLd'
 export { ErrorBoundary } from './ErrorBoundary'
 
 // Loading States
-export { default as Skeleton, ConversationSkeleton, OpportunityCardSkeleton, VacancyCardSkeleton, ProfileCardSkeleton, MemberTileSkeleton, MessageSkeleton, ChatWindowSkeleton, TableRowSkeleton } from './Skeleton'
+export { default as Skeleton, ConversationSkeleton, OpportunityCardSkeleton, VacancyCardSkeleton, ProfileCardSkeleton, MemberTileSkeleton, TableRowSkeleton } from './Skeleton'
 
 // Auth & Routing
 export { default as ProtectedRoute } from './ProtectedRoute'

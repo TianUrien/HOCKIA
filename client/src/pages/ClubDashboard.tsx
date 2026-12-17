@@ -1,4 +1,6 @@
 import { Suspense, useEffect, useMemo, useState, useRef } from 'react'
+import { ProfileSkeleton } from '@/components/ScreenSkeletons'
+import { ScreenLoader } from '@/components/PageLoader'
 import ProfileTopBar from '@/components/dashboard/ProfileTopBar'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
@@ -538,7 +540,7 @@ export default function ClubDashboard({
       {readOnly && isOwnProfile && <PublicViewBanner compactOnPhone={isLanding} />}
 
       {(isLeagueLeaf || isLinkLeaf || isSquadLeaf || isMediaLeaf) && (
-        <Suspense fallback={<div className="min-h-screen bg-white" />}>
+        <Suspense fallback={<ScreenLoader />}>
           {isLeagueLeaf && (
             <ClubLeagueScreen
               profile={profile}
@@ -564,7 +566,7 @@ export default function ClubDashboard({
       <main className={`max-w-7xl mx-auto px-4 md:px-6 ${isLanding ? 'pt-0' : readOnly ? 'pt-24' : 'pt-[calc(env(safe-area-inset-top)+0.75rem)]'} lg:pt-24 pb-12 space-y-5 md:space-y-6`}>
         {isLanding ? (
           <div className="-mx-4 !mt-0 md:-mx-6">
-            <Suspense fallback={<div className="min-h-screen bg-white" />}>
+            <Suspense fallback={<ProfileSkeleton variant="club" visited={readOnly} />}>
             <ClubProfileV2
               profile={profile}
               readOnly={readOnly}

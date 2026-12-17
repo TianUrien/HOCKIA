@@ -2,10 +2,7 @@ import { useEffect } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
-import { IS_NATIVE } from '@/lib/isNative'
-import NativeLaunchSplash from '@/components/NativeLaunchSplash'
-import { tCommon } from '@/i18n/ns/common'
-import { PageSpinner } from '@/components/ui/PageSpinner'
+import { PageLoader } from '@/components/PageLoader'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
@@ -119,17 +116,8 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   // screen. Part of the 2026-08-17 launch-flicker fix — no unauthenticated
   // (or off-brand) frame may paint while the session restores.
   if (loading) {
-    if (IS_NATIVE) return <NativeLaunchSplash />
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        {/* Same circle and text as App.tsx's PageLoader: the two paint one
-            after the other on a reload, and different ones read as a jump. */}
-        <div className="flex flex-col items-center gap-4">
-          <PageSpinner />
-          <p className="text-gray-600 text-sm">{tCommon('skeletons.page')}</p>
-        </div>
-      </div>
-    )
+    // The route's own loader is the same one, so the two read as one wait.
+    return <PageLoader />
   }
 
   // ONBOARDING GATE (the founder's age-gate decision 3, 2026-07-11): an authenticated

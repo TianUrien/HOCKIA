@@ -183,7 +183,7 @@ export default function PublicClubProfile() {
   })
 
   if (isLoading) {
-    return <ProfileSkeleton variant="club" />
+    return <ProfileSkeleton variant="club" visited />
   }
 
   if (error || !profile) {
