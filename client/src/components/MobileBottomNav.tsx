@@ -61,6 +61,15 @@ export default function MobileBottomNav() {
   const [isHidden, setIsHidden] = useState(false)
   // A screen with its own bottom bar (Profile v2 action bar) hides this one.
   const chromeHidden = useNavChrome(tabBarHidden)
+  // On launch the bar arrives with the first page's header, not over its
+  // loader (UX lead 2026-12-17). After that it stays put between pages.
+  const pageLoading = useNavChrome((s) => s.pageLoading > 0)
+  const [arrived, setArrived] = useState(false)
+  useEffect(() => {
+    // Read from the store: on the first commit the loader registers itself
+    // after this component has rendered.
+    if (!arrived && !authLoading && useNavChrome.getState().pageLoading === 0) setArrived(true)
+  }, [arrived, authLoading, pageLoading])
 
   // Keyboard detection (iOS): a large visual-viewport shrink means the
   // keyboard is up and the bar would float above it.
@@ -124,6 +133,8 @@ export default function MobileBottomNav() {
 
   // Signed in but no profile yet = mid-signup; no bar until onboarding ends.
   if (user && !profile) return null
+
+  if (pageLoading && !arrived) return null
 
   // The icon (plus the unread dot) sits in a 26 pt box on iOS, or inside the
   // Material pill on Android. `selected` paints the pill; the icon and label
