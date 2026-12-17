@@ -61,15 +61,18 @@ export default function MobileBottomNav() {
   const [isHidden, setIsHidden] = useState(false)
   // A screen with its own bottom bar (Profile v2 action bar) hides this one.
   const chromeHidden = useNavChrome(tabBarHidden)
-  // On launch the bar arrives with the first page's header, not over its
-  // loader (UX lead 2026-12-17). After that it stays put between pages.
+  // The bar arrives with a page's header, never over the loader before it: on
+  // launch, and after a screen without a bar such as sign-in (UX lead
+  // 2026-12-17). Once on screen it stays put between pages.
   const pageLoading = useNavChrome((s) => s.pageLoading > 0)
   const [arrived, setArrived] = useState(false)
+  const barAllowed = !isHidden && !isKeyboardOpen && !chromeHidden && !authLoading && !(user && !profile)
   useEffect(() => {
+    if (!barAllowed) setArrived(false)
     // Read from the store: on the first commit the loader registers itself
     // after this component has rendered.
-    if (!arrived && !authLoading && useNavChrome.getState().pageLoading === 0) setArrived(true)
-  }, [arrived, authLoading, pageLoading])
+    else if (useNavChrome.getState().pageLoading === 0) setArrived(true)
+  }, [barAllowed, pageLoading])
 
   // Keyboard detection (iOS): a large visual-viewport shrink means the
   // keyboard is up and the bar would float above it.

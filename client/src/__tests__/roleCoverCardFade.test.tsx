@@ -58,6 +58,18 @@ describe('Opportunity card: one calm state, then one fade', () => {
     expect(photo()).toBeNull()
   })
 
+  it('keeps the colour it settled on when the crest colour arrives after the wait', () => {
+    s.photos = { data: ['https://x/photo.jpg'], isPending: false }
+    const { rerender } = render(ui())
+    act(() => { vi.advanceTimersByTime(1500) })
+    const background = () => card().querySelector<HTMLElement>('button > span')!.style.backgroundImage
+    const settled = background()
+    expect(settled).not.toBe('')
+    s.colors = new Map([['c', '#1177bb']])
+    rerender(ui())
+    expect(background()).toBe(settled)
+  })
+
   it('shows colours it already knows at once, without a fade', () => {
     s.photos = { data: [], isPending: false }
     s.colors = new Map([['c', '#1177bb']])

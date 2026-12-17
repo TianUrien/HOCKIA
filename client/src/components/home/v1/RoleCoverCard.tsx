@@ -41,8 +41,10 @@ export function RoleCoverCard({ clubId, clubName, crestUrl, title, subtitle, siz
   const prefetch = useRolePrefetch(roleId)
   const photos = useMemberPhotos(clubId)
   const [small, setSmall] = useState<ReadonlySet<string>>(new Set())
-  // The wait ran out: the card settles on the club's colours and stays there.
-  const [gaveUp, setGaveUp] = useState(false)
+  // The wait ran out: the card settles on the colour known then (null: brand
+  // violet) and keeps it for this visit, even if a better one arrives later.
+  const [settled, setSettled] = useState<{ color: string | null } | null>(null)
+  const gaveUp = settled !== null
   const cover = gaveUp ? null : (photos.data ?? []).find((u) => !small.has(u)) ?? null
   const feed = size === 'feed'
   // No cover → the Community club-card rule (26:1046): the crest's colour,
@@ -50,7 +52,10 @@ export function RoleCoverCard({ clubId, clubName, crestUrl, title, subtitle, siz
   const crestClubs = useMemo(() => (clubId && crestUrl ? [{ id: clubId, avatar_url: crestUrl }] : []), [clubId, crestUrl])
   const crestColors = useClubCrestColors(crestClubs)
   // undefined while the colour is still being read; null when the crest has none.
-  const crestColor = crestClubs.length ? crestColors.get(crestClubs[0].id) : null
+  const knownColor = crestClubs.length ? crestColors.get(crestClubs[0].id) : null
+  const crestColor = settled ? settled.color : knownColor
+  const knownColorRef = useRef(knownColor)
+  knownColorRef.current = knownColor
   const [loadedCover, setLoadedCover] = useState<string | null>(null)
   const photosKnown = !clubId || !photos.isPending
   const ready = gaveUp || (photosKnown && (cover ? loadedCover === cover : crestColor !== undefined))
@@ -75,7 +80,7 @@ export function RoleCoverCard({ clubId, clubName, crestUrl, title, subtitle, siz
     const el = boxRef.current
     if (ready || !el) return
     let timer = 0
-    const start = () => { timer = window.setTimeout(() => setGaveUp(true), COVER_WAIT_MS) }
+    const start = () => { timer = window.setTimeout(() => setSettled({ color: knownColorRef.current ?? null }), COVER_WAIT_MS) }
     if (typeof IntersectionObserver === 'undefined') { start(); return () => window.clearTimeout(timer) }
     const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { io.disconnect(); start() } }, { rootMargin: '200px' })
     io.observe(el)
