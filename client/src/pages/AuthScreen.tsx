@@ -35,7 +35,7 @@ import { isNetworkFailureError, reportAuthFlowError } from '@/lib/sentryHelpers'
 
 /** Same words as Community's "Couldn't load members" state: the problem is the connection, not the member. */
 import { isSafeRedirectPath } from '@/lib/safeRedirect'
-import { clearRedirectIntent, stashRedirectIntent } from '@/lib/redirectIntent'
+import { SIGNED_IN_START, clearRedirectIntent, stashRedirectIntent } from '@/lib/redirectIntent'
 import { captchaFailedCopy, captchaErrorMessage, getCaptchaToken, reportCaptchaCoverage, resetCaptcha, stopWarmCaptcha, warmCaptcha } from '@/lib/captcha'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useAuthT } from '@/i18n/ns/auth'
@@ -83,7 +83,7 @@ export default function AuthScreen() {
     if (authLoading || !user) return
     if (profile && profile.full_name) {
       clearRedirectIntent()
-      navigate(next || '/dashboard/profile', { replace: true })
+      navigate(next || SIGNED_IN_START, { replace: true })
       return
     }
     if (profileStatus === 'missing' || profileStatus === 'loaded' || profileStatus === 'error') {

@@ -207,7 +207,7 @@ const RouteErrorFallback = () => (
 
 // Loading fallback for lazy routes. On NATIVE this is the launch-splash
 // continuation (violet + white mark): during a cold launch the welcome's
-// redirect to /dashboard/profile suspends on the dashboard chunk, and a gray
+// redirect to Home suspends on its chunk, and a gray
 // spinner there would break the one-uninterrupted-splash sequence
 // (2026-08-17 launch-flicker fix). Chunks are local files in the app bundle,
 // so mid-session this paints for a frame at most. Web keeps the spinner.

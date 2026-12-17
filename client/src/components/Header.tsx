@@ -11,6 +11,7 @@ import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useHockiaAiSuggestion } from '@/components/hockiaAi/hockiaAiSuggestionStore'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
+import { signInPath } from '@/lib/redirectIntent'
 import { useCommonT } from '@/i18n/ns/common'
 
 /** Unread indicator — a red dot, never a number (founder rule: no counts), the
@@ -172,7 +173,7 @@ export default function Header({ mobileHidden = false, hideOnScroll = false }: {
           {!user && !authLoading && (
             <div className="flex lg:hidden items-center">
               <button
-                onClick={() => handleNavigate('/signin')}
+                onClick={() => handleNavigate(signInPath(location.pathname + location.search))}
                 className="min-h-[44px] rounded-full bg-[#f4f1ff] px-4 text-sm font-semibold text-[#5b21b6] transition-colors active:bg-[#ede9ff]"
               >
                 {t('nav.logIn')}
@@ -305,7 +306,7 @@ export default function Header({ mobileHidden = false, hideOnScroll = false }: {
                 </button>
 
                 <button
-                  onClick={() => handleNavigate('/')}
+                  onClick={() => handleNavigate(signInPath(location.pathname + location.search))}
                   className="text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors px-3 py-2"
                 >
                   {t('nav.signIn')}
