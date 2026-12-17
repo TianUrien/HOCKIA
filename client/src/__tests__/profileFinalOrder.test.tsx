@@ -10,6 +10,8 @@ import { ClubHero } from '@/components/profile/v2/ClubHero'
 import { ProfileHero } from '@/components/profile/v2/ProfileHero'
 import { SECTIONS_WAIT_MS, useSectionsReady } from '@/hooks/useSectionsReady'
 
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
 describe('useSectionsReady', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
