@@ -11,6 +11,7 @@ vi.mock('@/hooks/useHomeFeed', () => ({
     updateItemLike: vi.fn(), removeItem: vi.fn(), prependItem: vi.fn(), patchItem: vi.fn(), newCount: 0, showNewItems: vi.fn(),
   }),
 }))
+vi.mock('@/hooks/useOpportunitiesForYou', () => ({ useOpportunitiesForYou: () => ({ items: [], loading: false, mode: 'newest' }) }))
 vi.mock('@/hooks/useMemberAges', () => ({ useMemberAges: () => new Map() }))
 vi.mock('@/hooks/useFeedAuthorContext', async () => {
   const { createContext } = await import('react')
