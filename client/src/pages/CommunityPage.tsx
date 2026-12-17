@@ -15,7 +15,7 @@
  * sit above it cleanly.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { Search, SlidersHorizontal, Loader2, X, ChevronDown } from 'lucide-react'
 import { Header } from '@/components'
@@ -40,6 +40,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useCountries } from '@/hooks/useCountries'
 import { getActiveFilterChips } from '@/lib/communityActiveFilters'
 import { isRecruitingViewer, recruitingScopedRole } from '@/lib/recruiterAccess'
+import { readScopeHint, writeScopeHint } from '@/lib/communityScopeHint'
 import { useActiveRecruitingTargetRole, useHasActiveRecruitingScope, useRecruitingContext, useRecruitingViewKind } from '@/hooks/useRecruitingContext'
 import { scopeBannerLine, scopeFilters } from '@/lib/recruitingScopeFilters'
 import { RankedForControl } from '@/components/recruiting/RankedForControl'
@@ -99,8 +100,18 @@ export default function CommunityPage() {
   // 'player' or 'coach' today; category-only/custom scopes don't hard-filter
   // by role.)
   const hasActiveScope = useHasActiveRecruitingScope()
-  const { active: activeScopeRow } = useRecruitingContext()
-  const scopedRole = recruitingScopedRole(viewerProfile, activeRecruitingRole, hasActiveScope)
+  const { active: activeScopeRow, pending: scopePending = false, loading: scopeLoading, error: scopeError } = useRecruitingContext()
+  const knownScopedRole = recruitingScopedRole(viewerProfile, activeRecruitingRole, hasActiveScope)
+  // Until the context is read, the page stands in the layout it had last time,
+  // so nothing swaps when the answer comes (design review 2026-12-17).
+  const hintTab = tab ?? 'all'
+  const viewerId = viewerProfile?.id ?? null
+  const scopeHint = useMemo(() => (scopePending ? readScopeHint(viewerId, hintTab) : null), [scopePending, viewerId, hintTab])
+  const scopedRole = scopePending ? (scopeHint === 'player' || scopeHint === 'coach' ? scopeHint : null) : knownScopedRole
+  useEffect(() => {
+    if (!viewerId || !isRecruiterViewer || scopePending || scopeLoading || scopeError) return
+    writeScopeHint(viewerId, hintTab, knownScopedRole ?? 'none')
+  }, [viewerId, isRecruiterViewer, scopePending, scopeLoading, scopeError, hintTab, knownScopedRole])
   // "Show everyone" escape — the recruiter can widen past the auto role
   // filter without clearing the scope (Fit ranking + category still apply).
   // Reset whenever the scoped role changes so a new scope re-focuses.
@@ -203,6 +214,10 @@ export default function CommunityPage() {
   // cards that open the full profile. Club v2 is phone-only; desktop stays v1.
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const clubView = isPhone && isRecruiterViewer && isMembers && memberRoleFilter === 'player'
+  // First visit on this phone: not known yet which layout it will be. The
+  // frame is the club view's (the usual answer), with a shape for its title.
+  const layoutUnknown = isPhone && scopePending && scopeHint === null && activeTab === 'all'
+  const clubLayout = clubView || layoutUnknown
 
   // Lifted filter state. searchQuery is seeded from the URL ?q= param
   // on first mount via the hook's initial value; the sync effects
@@ -413,7 +428,7 @@ export default function CommunityPage() {
 
           {/* The one context control (Figma U1): recruiters only, self-hides for everyone else.
               Only where the context ranks people: All, Players, Coaches (not Brands, Umpires, Clubs). */}
-          {!clubView && isRecruiterViewer && contextTab && (
+          {!clubLayout && isRecruiterViewer && contextTab && (
             <div className="mb-3" data-testid="community-ranked-for">
               <RankedForControl kind={tab === 'coaches' ? 'coach' : 'player'} />
             </div>
@@ -501,7 +516,7 @@ export default function CommunityPage() {
                   narrowing (search/drawer active), total otherwise. The
                   featured carousel that sat here was removed in the
                   2026-09-19 redesign ("more simple"). */}
-              {clubView ? <ClubViewPlayersHeader sort={sort} onSort={setSort} /> : (
+              {clubLayout ? <ClubViewPlayersHeader sort={sort} onSort={setSort} titlePending={layoutUnknown} /> : (
               <section id="community-all-members" className="scroll-mt-20 mb-3 flex items-center justify-between gap-3">
                 <h2 className="min-w-0 truncate text-[17px] font-bold text-gray-900">
                   {/* The heading follows the selected tab on every screen size (audit A9). */}
@@ -535,7 +550,13 @@ export default function CommunityPage() {
                   it explicit that results are role-filtered + ranked for
                   the active recruiting search, with a one-tap escape to
                   widen back to everyone (without clearing the scope). */}
-              {scopedRole && contextTab && !(clubView && activeTab === 'players') && (
+              {scopePending && (scopedRole || layoutUnknown) && contextTab && !(clubView && activeTab === 'players') && (
+                // Same height as the banner below, while the search it names is read.
+                <div aria-hidden="true" className="mb-3 flex items-center rounded-xl border border-line px-4 py-2.5" data-testid="scope-banner-pending">
+                  <span className="my-0.5 block h-3 w-40 animate-pulse rounded bg-surface-muted motion-reduce:animate-none" />
+                </div>
+              )}
+              {!scopePending && scopedRole && contextTab && !(clubView && activeTab === 'players') && (
                 <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-hockia-primary/20 bg-hockia-primary/[0.04] px-4 py-2.5">
                   <p className="min-w-0 text-xs text-gray-700">
                     {/* Keyed so the banner copy crossfades when toggling between
@@ -575,6 +596,7 @@ export default function CommunityPage() {
                       onVideoCountChange={setVideoCount}
                       onEuCountChange={setEuCount}
                       scopeReshaping={scopeReshaping}
+                      scopePending={scopePending && contextTab}
                       clubView={clubView}
                     />
                   </BrandOffersSection>
@@ -587,8 +609,8 @@ export default function CommunityPage() {
                   onVideoCountChange={setVideoCount}
                   onEuCountChange={setEuCount}
                   scopeReshaping={scopeReshaping}
+                  scopePending={scopePending && contextTab}
                   clubView={clubView}
-
                 />
                 )}
               </div>

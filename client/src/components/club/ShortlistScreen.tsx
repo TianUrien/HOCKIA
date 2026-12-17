@@ -123,7 +123,7 @@ export default function ShortlistScreen() {
         ))}
       </div>
       <div className="px-5 pb-1 pt-3.5">
-        <RankedForPill label={contextPillLabel(ctx, ctx?.opportunity_id ? scouting.roles.get(ctx.opportunity_id)?.title : null)} onClick={() => setSheet(true)} testId="shortlist-ranked-for" />
+        <RankedForPill pending={scouting.pending} label={contextPillLabel(ctx, ctx?.opportunity_id ? scouting.roles.get(ctx.opportunity_id)?.title : null)} onClick={() => setSheet(true)} testId="shortlist-ranked-for" />
       </div>
 
       {limitReason && list.length > 0 && <InviteLimitNotice reason={limitReason} />}
