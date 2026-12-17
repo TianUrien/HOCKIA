@@ -123,7 +123,7 @@ export function PostsPhotosGrid({ tiles }: { tiles: GridTile[] }) {
     return cn(
       'rounded-[4px]',
       r === 0 && c === 0 && 'rounded-tl-[14px]',
-      r === 0 && c === 2 && 'rounded-tr-[14px]',
+      i === Math.min(2, shown.length - 1) && 'rounded-tr-[14px]',
       r === last && c === 0 && 'rounded-bl-[14px]',
       r === last && i === shown.length - 1 && 'rounded-br-[14px]',
     )

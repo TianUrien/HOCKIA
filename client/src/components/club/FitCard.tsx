@@ -15,7 +15,7 @@ export function FitCard({ state, rows, className, title }: { state: FitState | n
   return (
     <div className={cn('flex flex-col gap-3 rounded-2xl bg-surface-grouped p-4', className)} data-testid="fit-card">
       <div className="flex items-start justify-between gap-3">
-        <span className="line-clamp-3 min-w-0 break-words text-row font-semibold text-ink-1" data-testid="fit-card-title">{title ?? t('fitCard.title')}</span>
+        <span className="min-w-0 break-words text-row font-semibold text-ink-1" data-testid="fit-card-title">{title ?? t('fitCard.title')}</span>
         <FitBadge state={state} />
       </div>
       {rows.map((r) => (

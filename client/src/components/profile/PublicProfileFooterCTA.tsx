@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
 import { useProfileT } from '@/i18n/ns/profile'
 import { cn } from '@/lib/utils'
+import { buttonClassName } from '@/components/ui/buttonClasses'
 
 /**
  * Anon-only footer CTA shown at the bottom of public profile pages.
@@ -29,7 +30,7 @@ export default function PublicProfileFooterCTA({ aboveActionBar = true }: { abov
         <p className="mx-auto mt-2 max-w-md text-body text-ink-2">{t('publicProfileFooterCTA.body')}</p>
         <Link
           to="/signup"
-          className="mt-5 inline-flex h-[52px] items-center justify-center rounded-full bg-hockia-primary px-8 text-[16px] font-semibold text-white active:scale-[0.97]"
+          className={buttonClassName({ variant: 'tonal', className: 'mt-5' })}
         >
           {t('publicProfileFooterCTA.signUp')}
         </Link>

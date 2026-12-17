@@ -99,8 +99,8 @@
     "fallback": "Entrenador/a"
   },
   "umpireLevel": {
-    "fihWorldPanel": "Panel mundial de la FIH",
-    "fihInternational": "Árbitro/a internacional de la FIH",
+    "fihWorldPanel": "Panel mundial FIH",
+    "fihInternational": "Internacional FIH",
     "continentalPanel": "Panel continental",
     "nationalPanel": "Panel nacional",
     "national": "Nacional",
