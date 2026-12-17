@@ -182,6 +182,9 @@ interface PeopleListViewProps {
    *  Player cards carry the server fit chip, "Best fit" ranks by
    *  compute_club_fit then evidence, and a card opens the full profile. */
   clubView?: boolean
+  /** The recruiter's context is still being read: loading shapes, and no read
+   *  yet, because the answer decides the role and the team asked for. */
+  scopePending?: boolean
 }
 
 /** Player has at least one video proof signal (highlight or full-game). */
@@ -203,7 +206,7 @@ const memberEvidence = (m: Profile) =>
 const EMPTY_CATEGORIES: PlayingCategory[] = []
 const EMPTY_IDS: number[] = []
 
-export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilteredCountChange, onVideoCountChange, onEuCountChange, scopeReshaping = false, clubView = false }: PeopleListViewProps) {
+export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilteredCountChange, onVideoCountChange, onEuCountChange, scopeReshaping = false, clubView = false, scopePending = false }: PeopleListViewProps) {
   const t = useCommunityT()
   const navigationType = useNavigationType()
   // `loading` flips false once the auth session + profile resolve.
@@ -585,8 +588,12 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
       setIsLoading(false)
       return
     }
+    if (scopePending) {
+      setIsLoading(true)
+      return
+    }
     fetchMembers()
-  }, [authLoading, fetchMembers])
+  }, [authLoading, scopePending, fetchMembers])
 
   // Perform server-side search
   const performServerSearch = useCallback(async (query: string) => {
@@ -743,6 +750,17 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
   // Client-side filtering (all filters)
   const clubFitIds = useMemo(() => (clubView ? allMembers.filter((m) => m.role === 'player').map((m) => m.id) : []), [clubView, allMembers])
   const clubFit = useCommunityClubFit(clubFitIds, clubFitTarget ? clubCtx?.id ?? null : null, clubView)
+  // Best fit: the first cards wait for their fit (3 s at most), so they come up
+  // once, in their order. Later pools re-rank on screen, as before.
+  const [rankSettled, setRankSettled] = useState(false)
+  const fitPending = clubView && clubFit.loading && !rankSettled
+  const clubPoolIn = clubView && clubFitIds.length > 0
+  useEffect(() => {
+    if (!clubPoolIn || rankSettled) return
+    if (!clubFit.loading) { setRankSettled(true); return }
+    const limit = setTimeout(() => setRankSettled(true), 3000)
+    return () => clearTimeout(limit)
+  }, [clubPoolIn, clubFit.loading, rankSettled])
 
   // Brands looking for ambassadors (brands.open_to_partners) — one read of the
   // brand list while the switch is on; member rows match on the profile id.
@@ -1363,10 +1381,10 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
   // Members are in but the grid has not caught up yet (the steps above):
   // busy, so the empty state never flashes for a list that has people.
   const gridCatchingUp = displayedMembers.length === 0 && (filteredMembers.length > 0 || (allMembers !== clientFilteredMembers && clientFilteredMembers.length > 0))
-  const isBusy = isLoading || isSearching || authLoading || gridCatchingUp
+  const isBusy = isLoading || isSearching || authLoading || scopePending || fitPending || gridCatchingUp
   // A brand never lists itself, so on the Brands tab "No members yet" reads as broken (iOS audit 2026-11-06).
   const brandSeesOnlyItself = roleFilter === 'brand' && currentUserProfile?.role === 'brand'
-  const showSkeletons = isBusy && displayedMembers.length === 0
+  const showSkeletons = isBusy && (displayedMembers.length === 0 || fitPending)
   const isReshaping = isLoading && displayedMembers.length > 0
 
   return (

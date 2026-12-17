@@ -136,7 +136,7 @@ export default function FindPlayersScreen() {
       <div className="px-5 pb-3 pt-0.5">
         <h1 className="text-[30px] font-bold leading-9 tracking-[-0.36px] text-ink-1">{t('findPlayersScreen.title')}</h1>
         <div className="flex items-center gap-2 pt-1">
-          <RankedForPill label={contextPillLabel(ctx, ctx?.opportunity_id ? scouting.roles.get(ctx.opportunity_id)?.title : null)} onClick={() => setSheet(true)} />
+          <RankedForPill pending={scouting.pending} label={contextPillLabel(ctx, ctx?.opportunity_id ? scouting.roles.get(ctx.opportunity_id)?.title : null)} onClick={() => setSheet(true)} />
         </div>
       </div>
 

@@ -171,7 +171,7 @@ export function useScoutingContext() {
   const viewer = useAuthStore((s) => s.profile)
   const recruits = isRecruitingViewer(viewer)
   const viewerId = viewer?.id ?? null
-  const { active, available, loading, activate, clearActive, activateForOpportunity } = useRecruitingContext()
+  const { active, available, loading, pending, activate, clearActive, activateForOpportunity } = useRecruitingContext()
   const { data: openRoles = [] } = useQuery({
     queryKey: ['scouting', 'open-roles', viewerId],
     enabled: recruits && !!viewerId,
@@ -210,7 +210,7 @@ export function useScoutingContext() {
   const ctx = active as ContextLike | null
   const role = ctx?.opportunity_id ? openRoles.find((r) => r.id === ctx.opportunity_id) ?? null : null
   const roleTitle = ctx?.type === 'opportunity' ? role?.title ?? ctx.label ?? null : null
-  return { recruits, viewer, ctx, contexts: available as ContextLike[], loading, openRoles, roles, role, roleTitle, activate, clearActive, activateForOpportunity }
+  return { recruits, viewer, ctx, contexts: available as ContextLike[], loading, pending, openRoles, roles, role, roleTitle, activate, clearActive, activateForOpportunity }
 }
 
 /** The club's own league for the active target — named in the notice when it has no level. */
