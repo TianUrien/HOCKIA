@@ -1115,6 +1115,8 @@ export default function MessagesPage() {
     return <Navigate to="/inbox" replace />
   }
 
+  if (loading && shouldHideGlobalHeader) return <ThreadSkeleton onBack={handleBackToList} fullScreen />
+
   if (loading) {
     return (
       <div className={rootContainerClasses}>
@@ -1306,7 +1308,7 @@ export default function MessagesPage() {
                 }) : undefined}
               />
             ) : selectedConversationId ? (
-              <ThreadSkeleton onBack={handleBackToList} />
+              <ThreadSkeleton onBack={handleBackToList} fullScreen={shouldHideGlobalHeader} />
             ) : (
               <div className="flex h-full flex-col items-center justify-center bg-surface-subtle p-6 text-center" data-testid="inbox-detail-empty">
                 {/* The pane speaks about the segment in view: "Choose a conversation"

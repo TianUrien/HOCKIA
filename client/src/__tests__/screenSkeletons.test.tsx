@@ -40,4 +40,12 @@ describe('layout-matched loading states (2026-10-21)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Back to conversations' }))
     expect(onBack).toHaveBeenCalled()
   })
+
+  it('a phone thread keeps clear of the clock, and its arrow says where it goes', async () => {
+    const onBack = vi.fn()
+    render(<ThreadSkeleton onBack={onBack} fullScreen />)
+    expect(screen.getByTestId('thread-skeleton').className).toContain('pt-[env(safe-area-inset-top)]')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Back to conversations' }))
+    expect(onBack).toHaveBeenCalled()
+  })
 })
