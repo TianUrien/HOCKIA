@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useBackGuard } from '@/hooks/useBackGuard'
 import { Check, ChevronRight, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { logger } from '@/lib/logger'
@@ -176,6 +177,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     window.scrollTo({ top: 0 })
   }
   const back = () => (step === 1 || (offer && step === 3) ? onCancel() : setStep((s) => (s - 1) as CampaignStep))
+  useBackGuard(step > 1 && !(offer && step === 3), back)
   const publish = () => {
     // Every step, so an Edit from the summary that broke step 2 is caught too.
     for (const s of [1, 2, 3] as CampaignStep[]) {

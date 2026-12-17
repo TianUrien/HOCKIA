@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useBackGuard } from '@/hooks/useBackGuard'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Calendar, Camera, Check, ChevronDown, ChevronRight, Lock, MapPin, Sparkles } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -507,6 +508,8 @@ export default function PostRoleScreen({ draftId }: Props) {
     if (dirty) setConfirmCancel(true)
     else navigate(rolesHome)
   }
+  // A step back, or saving (asking, on a live role) before unsaved changes go.
+  useBackGuard(detailOpen || (step > 1 && !aiCheck) || dirty, back)
 
   const draftWithAI = async () => {
     if (drafting) return
@@ -815,26 +818,26 @@ export default function PostRoleScreen({ draftId }: Props) {
     <div className="flex h-app-screen flex-col bg-white pt-[env(safe-area-inset-top)] lg:h-auto lg:min-h-screen lg:bg-surface-subtle lg:pt-0" data-testid="post-role-screen">
       {isDesktop && <Header />}
       <header className="shrink-0 lg:hidden">
-        <div className="relative flex h-11 items-center justify-between px-4">
-          <button type="button" onClick={back} className="flex h-11 items-center gap-0.5 text-body text-hockia-primary" aria-label={copy.back ? t('postRole.backTo', { step: copy.back }) : t('postRole.cancel')}>
+        <div className="grid h-11 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-4">
+          <button type="button" onClick={back} className="flex h-11 items-center gap-0.5 justify-self-start whitespace-nowrap text-body text-hockia-primary" aria-label={copy.back ? t('postRole.backTo', { step: copy.back }) : t('postRole.cancel')}>
             {copy.back && <BackGlyph className="-ml-1.5 h-6 w-6" strokeWidth={2} />}
             {/* "Back", not the step name: "The opportunity" ran into the centred title on iPhone. */}
             {copy.back ? (ANDROID_CHROME ? null : t('postRole.back')) : t('postRole.cancel')}
           </button>
           {aiCheck ? (
-            <span className="pointer-events-none absolute inset-x-24 flex flex-col items-center text-center" data-testid="post-role-ai-header">
+            <span className="pointer-events-none flex min-w-0 flex-col items-center text-center" data-testid="post-role-ai-header">
               <span className="text-body font-semibold leading-[21px] text-ink-1">{t('postRole.checkTitle')}</span>
               <span className="text-caption text-ink-3">{aiMode ? t('postRole.aiBadge') : t('postRole.againBadge')}</span>
             </span>
           ) : (
             // One line between the side buttons: "Nueva oportunidad" wrapped at 320 px; a step smaller below 360 px.
-            <span className="pointer-events-none absolute inset-x-[5.5rem] truncate whitespace-nowrap text-center text-body font-semibold text-ink-1 max-[359px]:text-[15px]">{editing ? t('postRole.editTitle') : t('postRole.newTitle')}</span>
+            <span className="pointer-events-none min-w-0 truncate whitespace-nowrap text-center text-body font-semibold text-ink-1 max-[359px]:text-[15px]">{editing ? t('postRole.editTitle') : t('postRole.newTitle')}</span>
           )}
           {editing ? <span aria-hidden="true" /> : phone ? (
             // Hockia AI on the form (slice 5, export 2; design 2026-12-12): the mascot in the right slot, no unread dot.
-            <HockiaAiButton onClick={() => showAi('header')} hasSuggestion={false} className="-mr-1.5" testId="post-role-hockia-ai" />
+            <HockiaAiButton onClick={() => showAi('header')} hasSuggestion={false} className="-mr-1.5 justify-self-end" testId="post-role-hockia-ai" />
           ) : (
-            <button type="button" onClick={() => void saveDraft()} disabled={!loaded || saving !== null} aria-label={t('postRole.saveDraft')} className="flex h-11 items-center text-body text-hockia-primary disabled:opacity-40">
+            <button type="button" onClick={() => void saveDraft()} disabled={!loaded || saving !== null} aria-label={t('postRole.saveDraft')} className="flex h-11 items-center justify-self-end whitespace-nowrap text-body text-hockia-primary disabled:opacity-40">
               {/* The short label: "Guardar borrador" ran into the centred title at 393 px. */}
               {saving === 'draft' ? t('postRole.saving') : t('postRole.saveDraftShort')}
             </button>

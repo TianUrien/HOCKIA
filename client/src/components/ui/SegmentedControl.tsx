@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { useCommonT } from '@/i18n/ns/common'
 
@@ -48,11 +49,25 @@ export function SegmentedControl<T extends string>({
   // tighter padding on narrow phones: equal thirds cut the longer Spanish
   // labels ("Oportunidades", "Postulaciones") while a short one had room to spare.
   const many = options.length >= 3
+  // With the phone's text enlarged, three labels can be wider than the track:
+  // it scrolls sideways (no label or count is cut) and keeps the active one in view.
+  const track = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = track.current
+    if (!el || el.scrollWidth <= el.clientWidth) return
+    const tab = el.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!tab) return
+    const box = el.getBoundingClientRect()
+    const at = tab.getBoundingClientRect()
+    if (at.left < box.left) el.scrollLeft += at.left - box.left - 4
+    else if (at.right > box.right) el.scrollLeft += at.right - box.right + 4
+  }, [value])
   return (
     <div
+      ref={track}
       role="tablist"
       aria-label={ariaLabel}
-      className={cn('gap-1 rounded-full bg-surface-muted p-1', many ? 'flex' : 'grid auto-cols-[minmax(0,1fr)] grid-flow-col', className)}
+      className={cn('gap-1 rounded-full bg-surface-muted p-1', many ? 'flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'grid auto-cols-[minmax(0,1fr)] grid-flow-col', className)}
     >
       {options.map((option) => {
         const active = option.value === value
@@ -71,8 +86,8 @@ export function SegmentedControl<T extends string>({
               // 44 pt tap area (design rule) with the approved look: the pill stays 40
               // high in the 48 track, and the tap area reaches 2 pt into the track's
               // padding above and below. No visual change, no layout shift.
-              "relative flex h-10 min-w-0 items-center justify-center after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-[''] whitespace-nowrap rounded-full font-medium leading-[18px] transition-colors",
-              many ? 'flex-auto px-2 text-[13px] min-[430px]:px-3.5 min-[430px]:text-[14px]' : 'px-3.5 text-[14px]',
+              "relative flex h-10 items-center justify-center after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-[''] whitespace-nowrap rounded-full font-medium leading-[18px] transition-colors",
+              many ? 'min-w-max flex-auto px-2 text-[13px] min-[430px]:px-3.5 min-[430px]:text-[14px]' : 'min-w-0 px-3.5 text-[14px]',
               active
                 ? 'bg-white text-ink-1 shadow-[0_1px_2px_rgba(30,10,60,0.04),0_8px_24px_rgba(30,10,60,0.08)]'
                 : 'text-ink-2 active:text-ink-1',

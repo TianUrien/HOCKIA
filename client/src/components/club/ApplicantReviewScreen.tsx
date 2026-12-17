@@ -897,10 +897,11 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       {p && review && decidable && (
         <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px]" data-testid="decision-bar">
           {/* Figma O9 169:687: glass bar — Not a fit · Maybe quiet, Shortlist Primary, Message as a link. */}
-          <div className="flex gap-2">
+          {/* Wraps when the phone's text is enlarged: Shortlist takes its own row instead of spilling out. */}
+          <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-3.5 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
             <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-3.5 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
-            <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-2 text-[16px] font-semibold text-white disabled:opacity-40">
+            <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-max flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-2 text-[16px] font-semibold text-white disabled:opacity-40">
               {t('applicantReview.decision.shortlist')}
             </button>
           </div>
@@ -926,7 +927,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
               className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-hockia-primary px-3 text-[16px] font-semibold text-white disabled:opacity-60"
               data-testid="road-main"
             >
-              <span className="truncate">{mainAction === 'make_offer' ? t('applicantReview.road.makeOffer') : mainAction === 'edit_offer' ? t('applicantReview.road.editOffer') : t('applicantReview.road.markSigned')}</span>
+              <span className="line-clamp-2 text-center leading-[1.2]">{mainAction === 'make_offer' ? t('applicantReview.road.makeOffer') : mainAction === 'edit_offer' ? t('applicantReview.road.editOffer') : t('applicantReview.road.markSigned')}</span>
             </button>
           ) : waitingLine ? (
             <span className="flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-[20px] bg-surface-grouped px-3 py-1.5 text-center text-secondary font-semibold leading-[17px] text-ink-2" data-testid="road-waiting">
