@@ -46,7 +46,7 @@ vi.mock('@/lib/auth', () => {
   const state = { user: { id: 'club1' }, profile: { id: 'club1', role: 'club', full_name: 'E2E Test FC' } }
   return { useAuthStore: (sel?: (s: unknown) => unknown) => (sel ? sel(state) : state) }
 })
-vi.mock('@/hooks/useCountries', () => ({ useCountries: () => ({ countries: [{ id: 1, name: 'Argentina', code: 'AR', flag_emoji: '🇦🇷' }] }) }))
+vi.mock('@/hooks/useCountries', () => ({ isEuCountryCode: () => false, useCountries: () => ({ countries: [{ id: 1, name: 'Argentina', code: 'AR', flag_emoji: '🇦🇷' }] }) }))
 vi.mock('@/hooks/useCareerTimeline', () => ({
   useCareerTimeline: () => ({ entries: fx.career, loading: false, failed: false, refresh: vi.fn() }),
 }))
@@ -152,14 +152,14 @@ describe('2 · withdrawn applicants reach the club', () => {
     expect(screen.getByText(/withdrawn by the applicant/)).toBeTruthy()
 
     // The offered applicant stays under Shortlisted with the step as a grey tag.
-    fireEvent.click(screen.getByRole('tab', { name: 'Shortlisted' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Shortlisted 1' }))
     const shortlisted = screen.getAllByTestId('applicant-row')
     expect(shortlisted).toHaveLength(1)
     expect(shortlisted[0].textContent).toContain('Ana Pérez')
     expect(shortlisted[0].querySelector('[data-testid="applicant-status-tag"]')?.textContent).toBe('Offer sent')
 
     // Status filters are ui/Chip: selected = soft purple, never black; tab semantics kept.
-    const sel = screen.getByRole('tab', { name: 'Shortlisted' })
+    const sel = screen.getByRole('tab', { name: 'Shortlisted 1' })
     expect(sel).toHaveAttribute('aria-selected', 'true')
     expect(sel.className).toContain('bg-brand-soft')
     expect(sel.className).toContain('text-brand-text')
@@ -329,6 +329,9 @@ describe('4g · one date format on the road and the offer card', () => {
     const sent = roadSteps({ status: 'offered', talked: true, trial: false, firstName: 'Sam', now: NOW, offer: { status: 'live', open_until: '2026-10-09', responded_at: null, sent_at: '2026-09-30T10:00:00Z' } })
     expect(sent.find((s) => s.key === 'offer')?.detail).toBe('Sent, open until 9 Oct')
     expect(roadHeaderLine('2026-10-02T09:00:00Z', '2026-09-17T09:00:00Z', NOW)).toBe('Shortlisted today, applied 17 Sep')
+    // Beside the Shortlisted chip the line gives only the dates.
+    expect(roadHeaderLine('2026-09-20T09:00:00Z', '2026-09-17T09:00:00Z', NOW, 'shortlisted')).toBe('Since 20 Sep, applied 17 Sep')
+    expect(roadHeaderLine(null, '2026-09-17T09:00:00Z', NOW, 'shortlisted')).toBe('Applied 17 Sep')
     const signed = roadSteps({ status: 'signed', talked: true, trial: false, firstName: 'Sam', now: NOW, signedAt: '2026-10-02T15:00:00Z' })
     expect(signed.find((s) => s.key === 'signed')?.detail).toBe('Signed through Hockia, 2 Oct')
   })

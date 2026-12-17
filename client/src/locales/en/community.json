@@ -185,8 +185,8 @@
       "completeness": "Most complete",
       "evidence": "Strongest evidence"
     },
-    "scopeBanner": "Showing <b>{{scope}}</b>, ranked for your recruiting context.",
-    "scopeEveryone": "Showing everyone. Your context still personalises ranking.",
+    "scopeBanner": "Showing <b>{{scope}}</b>, ranked for your search.",
+    "scopeEveryone": "Showing everyone. Your search still personalises ranking.",
     "showEveryone": "Show everyone",
     "showCoachesOnly": "Show coaches only",
     "showPlayersOnly": "Show players only"
@@ -247,7 +247,7 @@
     "emptyMatchTitle": "No members match",
     "emptyBrandsTitle": "No other brands yet",
     "emptyTitle": "No members yet",
-    "emptyScopeBody": "No players match your recruiting context yet. Tap “Show everyone” to widen, or change the context.",
+    "emptyScopeBody": "No players match your search yet. Tap “Show everyone” to widen, or change the search.",
     "emptyMatchBody": "Try a different search or fewer filters. New members join every week.",
     "emptyBrandsBody": "Other brands show up here when they join Hockia.",
     "emptyBody": "New members join every week.",

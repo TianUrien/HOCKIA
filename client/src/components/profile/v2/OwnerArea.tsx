@@ -183,7 +183,7 @@ export function RecruitingCard({ pending, openRoleCount, roleNames, hasNextStep,
           // Secondary. Short labels so both sit side by side without wrapping; they
           // stack only below 340 px.
           <div className="flex gap-2.5 max-[339px]:flex-col">
-            <button type="button" onClick={onPostRole} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-hockia-soft px-3 text-[16px] font-semibold text-brand-text active:bg-brand-soft-pressed" data-testid="recruiting-new-opportunity">
+            <button type="button" onClick={onPostRole} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-hockia-soft px-3 text-[16px] font-semibold text-brand-text active:bg-brand-soft-pressed" aria-label={t('ownerArea.newOpportunityAria')} data-testid="recruiting-new-opportunity">
               <Plus className="h-[18px] w-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />{t('ownerArea.newOpportunity')}
             </button>
             <button type="button" onClick={onReview} className="flex h-11 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-white px-3 text-[16px] font-semibold text-ink-1 ring-1 ring-inset ring-line active:bg-surface-muted" data-testid="recruiting-view-all">
@@ -195,7 +195,7 @@ export function RecruitingCard({ pending, openRoleCount, roleNames, hasNextStep,
           // wrap inside a pill: side by side when both fit, else one per row.
           <div className="flex flex-wrap gap-2.5">
             <button type="button" onClick={onReview} aria-label={t('ownerArea.reviewApplicants')} className="flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-4 text-[16px] font-semibold text-white" data-testid="recruiting-review">{t('ownerArea.review')}</button>
-            <button type="button" onClick={onPostRole} className="flex h-11 grow items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-[16px] font-semibold text-hockia-primary" data-testid="recruiting-new-opportunity">
+            <button type="button" onClick={onPostRole} className="flex h-11 grow items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-[16px] font-semibold text-hockia-primary" aria-label={t('ownerArea.newOpportunityAria')} data-testid="recruiting-new-opportunity">
               <Plus className="h-[18px] w-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />{t('ownerArea.newOpportunity')}
             </button>
           </div>

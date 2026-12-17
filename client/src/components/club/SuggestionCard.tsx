@@ -4,7 +4,9 @@ import { IconButton } from '@/components/ui/IconButton'
 import { FitBadge } from '@/components/ui/FitBadge'
 import { InviteAction } from './InviteAction'
 import { getImageUrl } from '@/lib/imageUrl'
-import { personRoleLine } from '@/lib/clubRecruiting'
+import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
+import { playerPositionsLine } from '@/lib/clubRecruiting'
+import type { NationalityCountry } from '@/lib/nationality'
 import type { InvitePill } from '@/lib/invites'
 import type { RoleSuggestion } from '@/lib/roleSuggestions'
 import type { ReasonLine } from '@/lib/suggestionReasons'
@@ -12,8 +14,8 @@ import { useRecruitingT } from '@/i18n/ns/recruiting'
 
 /**
  * Card / Suggestion (Figma "New-Hockia" D5.1 398:83): rank (ink-3), Avatar 48,
- * name, "role · positions · flags", the Fit badge (existing club-only
- * FitBadge), up to 4 reason lines (met = green check, missing = grey dash —
+ * name, positions, the Fit badge (existing club-only FitBadge), every flag
+ * with the EU badge on its own line, up to 4 reason lines (met = green check, missing = grey dash —
  * never amber), then the card's two actions: Muted star = Shortlist (the
  * role's own list), Tonal "Invite" (InviteAction + InviteSheet and its
  * limits). No Primary per card.
@@ -22,7 +24,7 @@ interface Props {
   suggestion: RoleSuggestion
   /** Display rank (1..5) after the server's live fences. */
   rank: number
-  flags: string | null
+  nationalities: NationalityCountry[]
   reasons: ReasonLine[]
   shortlisted: boolean
   onToggleShortlist: () => void
@@ -32,11 +34,11 @@ interface Props {
   onOpen: () => void
 }
 
-export function SuggestionCard({ suggestion: s, rank, flags, reasons, shortlisted, onToggleShortlist, invitePill, inviteLimitReason, onInvite, onOpen }: Props) {
+export function SuggestionCard({ suggestion: s, rank, nationalities, reasons, shortlisted, onToggleShortlist, invitePill, inviteLimitReason, onInvite, onOpen }: Props) {
   const t = useRecruitingT()
   const avatar = s.avatar_url ? getImageUrl(s.avatar_url, 'avatar-md') ?? s.avatar_url : null
   const name = s.full_name || t('suggestionCard.playerFallback')
-  const roleLine = personRoleLine({ role: s.role ?? 'player', position: s.position, secondaryPosition: s.secondary_position })
+  const roleLine = playerPositionsLine({ role: s.role ?? 'player', position: s.position, secondaryPosition: s.secondary_position })
   return (
     <article className="rounded-card border border-line bg-white px-4 pb-3.5 pt-4" data-testid="suggestion-card" aria-label={t('suggestionCard.ariaLabel', { rank, name })}>
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 text-left">
@@ -44,10 +46,11 @@ export function SuggestionCard({ suggestion: s, rank, flags, reasons, shortliste
         <EntityAvatar src={avatar} name={s.full_name} role="player" size={48} className="shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">{name}</span>
-          <span className="block truncate text-[14px] leading-[19px] text-ink-2">{[roleLine, flags].filter(Boolean).join(', ')}</span>
+          <span className="line-clamp-2 text-[14px] leading-[19px] text-ink-2">{roleLine}</span>
           {(s.fit_state === 'green' || s.fit_state === 'yellow') && (
             <span className="block pt-1"><FitBadge state={s.fit_state} /></span>
           )}
+          <NationalityFlagsLine nationalities={nationalities} className="pt-1" />
         </span>
       </button>
 

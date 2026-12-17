@@ -597,11 +597,12 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           title={t('playerProfileV2.roles.title')}
           count={coachRoles.length > 0 ? coachRoles.length : null}
           action={owner && props.onPostRole ? t('playerProfileV2.roles.post') : coachRoles.length > 2 ? t('playerProfileV2.roles.seeAll') : null}
+          actionLabel={owner && props.onPostRole ? t('playerProfileV2.roles.postAria') : undefined}
           onAction={owner && props.onPostRole ? props.onPostRole : () => navigate('/opportunities')}
         >
           <div className="flex flex-col gap-2.5 px-4">
             {coachRoles.slice(0, owner ? 3 : 2).map((r) => (
-              <RoleRow key={r.id} role={r} onOpen={() => navigate(`/opportunities/${r.id}`)} />
+              <RoleRow key={r.id} role={r} owner={owner} onOpen={() => navigate(`/opportunities/${r.id}`)} />
             ))}
             {owner && coachRoles.length === 0 && !coachRolesQ.isLoading && <p className="text-body text-ink-3">{t('playerProfileV2.roles.empty')}</p>}
             {owner && coachRoles.length > 3 && (

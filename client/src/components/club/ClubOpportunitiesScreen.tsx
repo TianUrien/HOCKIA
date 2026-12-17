@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight, Info, MoreHorizontal, Plus } from 'lucide-react'
 import { categoryFamily, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
+import { midSentence } from '@/lib/midSentence'
 import { GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { useOwnerCrest, type OwnerCrest } from '@/hooks/useOwnerCrest'
 import { usePressSpring } from '@/hooks/usePressSpring'
@@ -12,7 +13,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useRoleShortlist, useScoutingContext } from '@/hooks/useScouting'
 import { useRecruitingViewKind } from '@/hooks/useRecruitingContext'
 import { useClubRoles, type ClubRole, type ClubRolesData } from '@/hooks/useClubRoles'
-import { formatDurationText, genderPill, rolePostedAt, roleTitle } from '@/lib/opportunityCopy'
+import { formatDurationText, genderPill, ownRoleNames, rolePostedAt } from '@/lib/opportunityCopy'
 import { closedBreakdown, waitingNotice } from '@/lib/clubRecruiting'
 import { shortDayOf } from '@/lib/signing'
 import { isFirstRunOpportunities } from '@/lib/clubEdit'
@@ -64,7 +65,7 @@ function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue
   const addToast = useToastStore((s) => s.addToast)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
-  const title = roleTitle(role)
+  const { title, detail } = ownRoleNames(role)
   const remove = async () => {
     if (busy) return
     setBusy(true)
@@ -92,6 +93,7 @@ function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue
         </button>
       </div>
       <h3 className="line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ink-1">{title}</h3>
+      {detail && <p className="text-secondary text-ink-2">{detail}</p>}
       <p className="text-secondary text-ink-2">{t('clubRoles.draftHint')}</p>
       <BottomSheet open={confirming} onClose={() => { if (!busy) setConfirming(false) }} ariaLabel={t('clubRoles.deleteTitle')} initialFocus="panel">
         <div className="flex flex-col gap-3 px-5 pb-[max(env(safe-area-inset-bottom),1rem)] pt-1" data-testid="delete-draft-sheet">
@@ -121,9 +123,10 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
   const p = role.pipeline
   const open = role.status === 'open'
   const outcome = open ? null : closedLabel(role)
+  const names = ownRoleNames(role)
   const meta = [
     t('clubRoles.posted', { date: monthDay(rolePostedAt(role)) }),
-    open ? whenLine(role) : role.closed_at ? t('clubRoles.closedOn', { date: monthDay(role.closed_at) }) : null,
+    open ? midSentence(whenLine(role)) : role.closed_at ? midSentence(t('clubRoles.closedOn', { date: monthDay(role.closed_at) })) : null,
     role.location_city?.trim() || null,
   ].filter(Boolean).join(', ')
   const stat = (value: number, label: string, accent = false) => {
@@ -135,7 +138,7 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
       </div>
     )
   }
-  const reviewLabel = open && p.toReview > 0 ? t('clubRoles.review', { count: p.toReview }) : p.total > 0 ? t('clubRoles.viewApplicants') : t('clubRoles.noApplicants')
+  const reviewLabel = open && p.toReview > 0 ? t('clubRoles.review', { count: p.toReview }) : p.total > 0 ? t('clubRoles.viewApplicants') : open ? t('clubRoles.noApplicants') : t('clubRoles.noApplicantsClosed')
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-[24px] border border-line bg-white shadow-[0_4px_16px_rgba(0,0,0,0.05)] lg:transition-[transform,box-shadow] lg:duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[0_12px_24px_rgba(15,15,20,0.1)]" data-testid="club-role-card" data-status={role.status}>
       <RoleCover coverUrl={role.cover_url} crestUrl={cover.crestUrl} palette={cover.palette} scrim="band" className="h-[88px]">
@@ -148,7 +151,8 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
         {outcome && (
           <span className={cn('mb-1 self-start rounded-full px-2.5 py-[3px] text-caption font-semibold', outcome.tone === 'positive' ? 'bg-positive-soft text-positive' : 'bg-surface-muted text-ink-2')} data-testid="club-role-outcome">{outcome.label}</span>
         )}
-        <h3 className="text-body font-semibold text-ink-1">{roleTitle(role)}</h3>
+        <h3 className="line-clamp-2 break-words text-body font-semibold text-ink-1">{names.title}</h3>
+        {names.detail && <p className="text-secondary text-ink-2" data-testid="club-role-position">{names.detail}</p>}
         <p className="text-secondary text-ink-2">{meta}</p>
         <button type="button" onClick={onReview} className="flex gap-2 pt-3 text-left" aria-label={t('clubRoles.openApplicantsAria')}>
           {stat(p.toReview, t('clubRoles.stat.toReview'), open)}

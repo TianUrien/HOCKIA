@@ -275,7 +275,7 @@ describe('Hockia AI sheet — context chip (rebrand page 17)', () => {
     expect(screen.getByTestId('hockia-ai-context-chip')).toHaveTextContent('Your goal: Play abroad')
     expect(screen.getByTestId('hockia-ai-intro')).toHaveTextContent('I can see your profile and your goal.')
     expect(useDiscoverChat.getState().goalOn).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove context' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from the chat' }))
     expect(screen.queryByTestId('hockia-ai-context-chip')).toBeNull()
     expect(screen.getByTestId('hockia-ai-intro')).toHaveTextContent(/^Ask me anything about your hockey\. I can see your profile\.$/)
     expect(useDiscoverChat.getState().contextOff).toBe(true)

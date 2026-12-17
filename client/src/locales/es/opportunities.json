@@ -566,6 +566,8 @@
     "coach": "Entrenador/a",
     "moreOptions": "Más opciones",
     "closedLabel": "Cerrada",
+    "draftLabel": "Borrador",
+    "draftNote": "Solo tú la ves. Publícala cuando esté lista.",
     "hiringClub": "Club de la búsqueda",
     "postedBy": "Publicada por",
     "yourApplication": "Tu postulación",
@@ -617,7 +619,10 @@
     "confirmedOpenToday": "El club confirmó hoy que sigue abierta",
     "confirmedOpen_one": "El club confirmó hace {{count}} día que sigue abierta",
     "confirmedOpen_many": "El club confirmó hace {{count}} días que sigue abierta",
-    "confirmedOpen_other": "El club confirmó hace {{count}} días que sigue abierta"
+    "confirmedOpen_other": "El club confirmó hace {{count}} días que sigue abierta",
+    "ownerEdit": "Editar",
+    "ownerContinue": "Seguir editando",
+    "ownerViewApplicants": "Ver postulaciones"
   },
   "timeline": {
     "applied": "Postulación enviada",

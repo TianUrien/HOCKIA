@@ -1,3 +1,4 @@
+import { nationalityCountries } from '@/lib/nationality'
 import { Suspense, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUp, Sparkles } from 'lucide-react'
@@ -14,7 +15,6 @@ import { roleTitle } from '@/lib/opportunityCopy'
 import { COMPOSER_MAX_LENGTH } from '@/lib/hockiaAi'
 import {
   suggestsCopy,
-  flagsFor,
   suggestsIntro,
 } from '@/lib/roleSuggestions'
 import { suggestionReasons } from '@/lib/suggestionReasons'
@@ -82,7 +82,7 @@ export default function HockiaSuggestsScreen({ roleId }: { roleId: string }) {
                 key={s.player_id}
                 suggestion={s}
                 rank={i + 1}
-                flags={flagsFor([s.nationality_country_id, s.nationality2_country_id], countries)}
+                nationalities={nationalityCountries([s.nationality_country_id, s.nationality2_country_id], countries)}
                 reasons={suggestionReasons(s.evidence, role)}
                 shortlisted={saved}
                 onToggleShortlist={() => void (saved ? writes.remove(s.player_id) : writes.add(s.player_id))}

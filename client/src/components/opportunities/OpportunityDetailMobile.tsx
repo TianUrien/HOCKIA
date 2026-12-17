@@ -130,13 +130,15 @@ export function OpportunityDetailMobile({
   const notSelected = hasApplied && applicationStatus === 'rejected'
   // Withdrawn (D4): one grey state in the footer too — never next to an "Applied" button.
   const withdrawn = hasApplied && applicationStatus === 'withdrawn'
-  const closedView = closedRoleView({ isClosed, hasApplied, isPublisher })
+  // The owner's own draft is not live yet, which is not the same as closed.
+  const draft = isPublisher && vacancy.status === 'draft'
+  const closedView = closedRoleView({ isClosed: isClosed && !draft, hasApplied, isPublisher })
   // Who can act here (audit A7): non-applicants get a plain end note + Message, never apply copy.
   const viewerGate = roleViewerGate({ viewerRole: profile?.role, roleType: vacancy.opportunity_type, isPublisher, signedIn: Boolean(profile) })
   const showApplyCopy = viewerGate.applyCopy || hasApplied
   const closed = closedView !== 'open'
   const confirmedOpen = confirmedOpenLine(vacancy.still_open_confirmed_at)
-  const roleStat = closed ? null : roleStatus(vacancy)
+  const roleStat = closed || draft ? null : roleStatus(vacancy)
   const deadlineDays = daysUntil(vacancy.application_deadline)
   const [wordsOpen, setWordsOpen] = useState(false)
 
@@ -239,6 +241,7 @@ export function OpportunityDetailMobile({
             {positionText && <GlassChip testId="role-detail-position">{positionText}</GlassChip>}
             {pill && family && <GlassChip dotClass={CATEGORY_DOT_ON_PHOTO_CLASSES[family]} testId="role-detail-team-tag">{pill.label}</GlassChip>}
             {roleStat && <GlassChip testId="role-detail-status">{roleStat.label}</GlassChip>}
+            {draft && <GlassChip testId="role-draft-label">{t('detail.draftLabel')}</GlassChip>}
             {closed && <GlassChip testId="role-closed-label">{t('detail.closedLabel')}</GlassChip>}
           </div>
         </div>
@@ -277,7 +280,7 @@ export function OpportunityDetailMobile({
         </div>
         {onBehalfNote(identity) && <p className="pt-2 text-caption text-ink-3">{onBehalfNote(identity)}</p>}
         {/* Open: the same wording as the list card ("Posted 2 months ago"), so one opportunity never reads two ways (design review 2026-12-11). */}
-        <p className="pt-2 text-caption text-ink-3" data-testid="role-posted">{closed || !vacancy.created_at ? postedOnlyLine(vacancy, new Date(), closed) : t('list.posted', { when: postedAgo(vacancy.created_at) })}</p>
+        <p className="pt-2 text-caption text-ink-3" data-testid="role-posted">{draft ? t('detail.draftNote') : closed || !vacancy.created_at ? postedOnlyLine(vacancy, new Date(), closed) : t('list.posted', { when: postedAgo(vacancy.created_at) })}</p>
       </div>
 
       {!closed && !isPublisher && (
@@ -463,6 +466,23 @@ export function OpportunityDetailMobile({
             )}
           </div>
           )}
+        </div>
+      )}
+
+      {/* The owner's next steps (UX 2026-12-16): the applicants, and editing. A draft has
+          nobody to review, so finishing it is its one action. */}
+      {isPublisher && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] lg:hidden" data-testid="role-owner-bar">
+          <div className="flex items-center gap-2.5">
+            <button type="button" onClick={() => navigate(`/dashboard/opportunities/${vacancy.id}/edit`)} className={buttonClassName({ variant: vacancy.status === 'draft' ? 'primary' : 'secondary', size: 'large', radius: 'rounded-full', className: vacancy.status === 'draft' ? 'flex-1' : 'shrink-0' })} data-testid="role-owner-edit">
+              {vacancy.status === 'draft' ? t('detail.ownerContinue') : t('detail.ownerEdit')}
+            </button>
+            {vacancy.status !== 'draft' && (
+              <button type="button" onClick={() => navigate(`/dashboard/opportunities/${vacancy.id}/applicants`, { state: { from: location.pathname } })} className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full', className: 'flex-1' })} data-testid="role-owner-applicants">
+                {t('detail.ownerViewApplicants')}
+              </button>
+            )}
+          </div>
         </div>
       )}
 

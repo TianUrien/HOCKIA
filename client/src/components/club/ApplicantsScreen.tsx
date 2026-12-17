@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, ChevronRight, Info, Sparkles } from 'lucide-react'
 import { CrestTile } from '@/components/opportunities/RoleCover'
@@ -20,22 +20,23 @@ import { firstWord } from '@/lib/declineNotes'
 import { RoleActions } from './RoleActions'
 import { ReportProblemLink } from '@/components/ReportProblemLink'
 import { useAuthStore } from '@/lib/auth'
+import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
+import { nationalityCountries } from '@/lib/nationality'
 import { useCountries } from '@/hooks/useCountries'
 import { useRoleApplicants, type Applicant } from '@/hooks/useRoleApplicants'
 import { useRoleSuggestions } from '@/hooks/useRoleSuggestions'
 import { suggestsCopy, suggestsEntryDetail } from '@/lib/roleSuggestions'
 import { getImageUrl } from '@/lib/imageUrl'
-import { genderPill, roleTitle } from '@/lib/opportunityCopy'
+import { genderPill, ownRoleNames, roleTitle } from '@/lib/opportunityCopy'
 import { shortDayOf } from '@/lib/signing'
-import { clubReplyLineClass, daysLeftLabel, daysLeftToReply, isClubReplyUrgent, personRoleLine, pipelineOf, appliedSinceLine, toReviewClosedNote } from '@/lib/clubRecruiting'
-import { applicantChipFor, closedApplicantTag, clubRoadTag } from '@/lib/signing'
+import { clubReplyLineClass, daysLeftLabel, daysLeftToReply, isClubReplyUrgent, personRoleLine, playerPositionsLine, pipelineOf, appliedSinceLine, toReviewClosedNote } from '@/lib/clubRecruiting'
+import { applicantChipCounts, applicantChipFor, closedApplicantTag, firstApplicantChip, type ApplicantChip, clubRoadTag } from '@/lib/signing'
 import { ApplicantRowsSkeleton } from '@/components/ScreenSkeletons'
 import { isRecruitingCoach, recruiterRolesHome } from '@/lib/coachRoles'
 import { cn } from '@/lib/utils'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
 import { usePlayerLevels } from '@/hooks/usePlayerLevels'
 import { levelLine } from '@/lib/playerLevel'
-import { countryLabel } from '@/i18n/countryNames'
 
 /**
  * Applicants of one role (Figma 04 Club · Applicants — club v2, 324:411;
@@ -52,7 +53,7 @@ import { countryLabel } from '@/i18n/countryNames'
  * since the re-check of 2026-10-02 — applications the player withdrew, each
  * with a grey tag saying why; all of them read-only.
  */
-type Chip = 'pending' | 'shortlisted' | 'maybe' | 'rejected' | 'no_response'
+type Chip = ApplicantChip
 
 // Dates read day first app-wide ("2 Oct"), the one format the signing road uses.
 const monthDay = (iso: string | null | undefined) => shortDayOf(iso)
@@ -73,13 +74,26 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
   const showAi = useHockiaAiSheet((st) => st.show)
   const cover = useOwnerCrest(owner)
   const { countries } = useCountries()
-  const [chip, setChip] = useState<Chip>('pending')
+  // Opens on To review, or on the first group with people when nobody waits.
+  // Settled once the list has loaded: answering the last one never moves the club to another chip.
+  const [chosenChip, setChip] = useState<Chip | null>(null)
+  if (chosenChip === null && !data.loading && data.applicants.length > 0) setChip(firstApplicantChip(data.applicants.map((a) => a.status)))
+  const chip: Chip = chosenChip ?? 'pending'
+  // The chips scroll sideways: the one the screen opened on must be in view.
+  const chipRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const el = chipRef.current
+    const row = el?.parentElement
+    if (el && row) row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.offsetWidth) / 2
+  }, [chip])
   // Club speed CS4: answer several at once — To review and Maybe only.
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [bulkDeclining, setBulkDeclining] = useState(false)
   const bulk = useBulkDecisions(roleId)
-  const p = pipelineOf(data.applicants.map((a) => a.status))
+  const statuses = data.applicants.map((a) => a.status)
+  const p = pipelineOf(statuses)
+  const counts = applicantChipCounts(statuses)
   // Level played, one line per player applicant (highest league and national team).
   const applicantPlayerIds = useMemo(() => data.applicants.filter((a) => a.person.role === 'player').map((a) => a.person.id), [data.applicants])
   const { levels } = usePlayerLevels(applicantPlayerIds)
@@ -103,17 +117,18 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
   const changeChip = (c: Chip) => { setChip(c); endSelect() }
 
   const role = data.role
+  const names = role ? ownRoleNames(role) : null
   const pill = role ? genderPill(role.gender) : null
   const family = role ? categoryFamily(role.gender) : null
   const chips: { id: Chip; label: string }[] = [
-    { id: 'pending', label: p.toReview ? t('applicantsScreen.chips.toReviewCount', { count: p.toReview }) : t('applicantsScreen.chips.toReview') },
+    { id: 'pending', label: t('applicantsScreen.chips.toReview') },
     { id: 'shortlisted', label: t('applicantsScreen.chips.shortlisted') },
     { id: 'maybe', label: t('applicantsScreen.chips.maybe') },
     { id: 'rejected', label: t('applicantsScreen.chips.notAFit') },
-    { id: 'no_response', label: p.closed ? t('applicantsScreen.chips.closedCount', { count: p.closed }) : t('applicantsScreen.chips.closed') },
+    { id: 'no_response', label: t('applicantsScreen.chips.closed') },
   ]
   const caption = chip === 'pending'
-    ? t('applicantsScreen.caption.pending', { days: data.expiryDays })
+    ? t('applicantsScreen.caption.pending')
     : chip === 'no_response' ? t('applicantsScreen.caption.closed', { days: data.expiryDays }) : t('applicantsScreen.caption.recent')
   const emptyCopy: Record<Chip, string> = {
     pending: t('applicantsScreen.empty.pending'),
@@ -122,10 +137,8 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
     rejected: t('applicantsScreen.empty.rejected'),
     no_response: t('applicantsScreen.empty.closed'),
   }
-  const flagFor = (id: number | null) => {
-    const c = id ? countries.find((x) => x.id === id) : null
-    return c ? [c.flag_emoji, countryLabel(c.common_name || c.name)].filter(Boolean).join(' ') : null
-  }
+  // Everyone here is a player when the opportunity is for one: positions alone.
+  const roleLine = role?.opportunity_type === 'player' ? playerPositionsLine : personRoleLine
   const open = (a: Applicant) => navigate(`/dashboard/opportunities/${roleId}/applicants/${a.applicationId}`, { state: { from: location.pathname } })
 
   return (
@@ -163,14 +176,15 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
         <div className="flex items-start gap-3 px-4 pb-4 pt-0.5" data-testid="applicants-role-header">
           <CrestTile src={cover.crestUrl} name={cover.clubName ?? t('applicantsScreen.clubFallback')} size={48} radius={14} className="mt-1" />
           <div className="min-w-0 flex-1">
-            <h1 className="text-title-xl text-ink-1">{roleTitle(role)}</h1>
+            <h1 className="break-words text-title-xl text-ink-1">{names?.title}</h1>
+            {names?.detail && <p className="text-secondary text-ink-2" data-testid="applicants-role-position">{names.detail}</p>}
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {pill && family && (
                 <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-secondary font-semibold', pill.className)}>
                   <span aria-hidden="true" className={`h-[7px] w-[7px] rounded-full ${CATEGORY_DOT_CLASSES[family]}`} />{pill.label}
                 </span>
               )}
-              <span className="text-secondary text-ink-2">{appliedSinceLine(data.applicants, monthDay) ?? role.title}</span>
+              <span className="text-secondary text-ink-2">{appliedSinceLine(data.applicants, monthDay)}</span>
             </div>
           </div>
         </div>
@@ -198,7 +212,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
       <div className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t('applicantsScreen.statusTabsLabel')}>
         {chips.map((c) => (
           // ui/Chip: selected = soft purple (Chip ruling 2026-10-04); tab semantics kept. Figma O6 draws an ink pill here — raised in the PR.
-          <Chip key={c.id} label={c.label} selected={chip === c.id} role="tab" aria-selected={chip === c.id} aria-pressed={undefined} onClick={() => changeChip(c.id)} />
+          <Chip key={c.id} label={counts[c.id] ? `${c.label} ${counts[c.id]}` : c.label} ref={chip === c.id ? chipRef : undefined} selected={chip === c.id} role="tab" aria-selected={chip === c.id} aria-pressed={undefined} onClick={() => changeChip(c.id)} />
         ))}
       </div>
       <div className="flex items-center gap-3 px-4 pb-2.5 pt-3.5">
@@ -220,7 +234,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
           const isNew = !a.viewed && a.status === 'pending'
           const days = a.status === 'pending' ? daysLeftToReply(a.appliedAt, data.expiryDays) : null
           const right = a.status === 'pending' ? daysLeftLabel(days) : monthDay(a.updatedAt)
-          const country = flagFor(a.person.nationalityCountryId)
+          const daysLine = right && <span className={cn('shrink-0 text-secondary font-semibold', selecting && 'mt-1 block', clubReplyLineClass(a.status === 'pending' && isClubReplyUrgent(a.appliedAt, days)))}>{right}</span>
           const avatar = a.person.avatarUrl ? getImageUrl(a.person.avatarUrl, 'avatar-md') ?? a.person.avatarUrl : null
           // Grey, never amber: the road step past Shortlist, or why a closed row closed.
           const tag = clubRoadTag(a.status) ?? closedApplicantTag(a.status)
@@ -255,11 +269,13 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
                     : isNew && <span className="shrink-0 rounded-full bg-brand-soft px-2 py-[2px] text-caption font-semibold text-brand-primary">{t('applicantsScreen.newTag')}</span>}
                   {tag && <span className="shrink-0 rounded-full bg-surface-muted px-2 py-[2px] text-caption font-semibold text-ink-2" data-testid="applicant-status-tag">{tag}</span>}
                 </span>
-                <span className="block truncate text-secondary text-ink-2">{[personRoleLine(a.person), country].filter(Boolean).join(', ')}</span>
-                {levelLine(levels.get(a.person.id)) && <span className="block truncate text-secondary text-ink-1" data-testid="applicant-level-line">{levelLine(levels.get(a.person.id))}</span>}
+                <span className="line-clamp-2 text-secondary text-ink-2">{roleLine(a.person)}</span>
+                {levelLine(levels.get(a.person.id)) && <span className="line-clamp-3 text-secondary text-ink-1" data-testid="applicant-level-line">{levelLine(levels.get(a.person.id))}</span>}
                 {a.fit?.state && a.fit.state !== 'grey' ? <span className="mt-1 flex"><FitBadge state={a.fit.state} /></span> : null}
+                <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} className="mt-1" />
+                {selecting && daysLine}
               </span>
-              {right && <span className={cn('shrink-0 text-secondary font-semibold', clubReplyLineClass(a.status === 'pending' && isClubReplyUrgent(a.appliedAt, days)))}>{right}</span>}
+              {!selecting && daysLine}
             </button>
           )
         })}
@@ -281,14 +297,14 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
       {!selecting && !data.loading && <ReportProblemLink surface="applicants" className="mx-auto mt-2" />}
 
       {selecting && (
-        // Figma CS4 204:6272: "N selected" · Maybe · Decline N, over the tab bar while selecting.
-        <div className="fixed inset-x-0 bottom-0 z-50 flex items-center gap-3 border-t border-line bg-white px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3" data-testid="selection-bar">
-          <p className="min-w-0 flex-1 text-[16px] font-semibold leading-[21px] text-ink-1">{t('applicantsScreen.selectedCount', { count: picked.length })}</p>
+        // Figma CS4 204:6272: "N selected", Maybe, Not a fit, over the tab bar while selecting. No Primary: both are quiet, Not a fit in the review bar's red (UX 2026-12-16).
+        <div className="fixed inset-x-0 bottom-0 z-50 flex items-center gap-2 border-t border-line bg-white px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3" data-testid="selection-bar">
+          <p className="min-w-0 flex-1 whitespace-nowrap text-[14px] font-semibold leading-[21px] text-ink-1">{t('applicantsScreen.selectedCount', { count: picked.length })}</p>
           {chip === 'pending' && (
-            <button type="button" disabled={picked.length === 0} onClick={() => { bulk.maybe(picked); endSelect() }} className="flex h-12 items-center rounded-full bg-surface-subtle px-5 text-[16px] font-semibold text-ink-1 disabled:opacity-40" data-testid="bulk-maybe">{t('applicantsScreen.bulkMaybe')}</button>
+            <button type="button" disabled={picked.length === 0} onClick={() => { bulk.maybe(picked); endSelect() }} className="flex h-12 items-center whitespace-nowrap rounded-full bg-surface-subtle px-4 text-[16px] font-semibold text-ink-1 disabled:opacity-40" data-testid="bulk-maybe">{t('applicantsScreen.bulkMaybe')}</button>
           )}
-          <button type="button" disabled={picked.length === 0} onClick={() => setBulkDeclining(true)} className="flex h-12 items-center rounded-full bg-hockia-primary px-5 text-[16px] font-semibold text-white disabled:opacity-40" data-testid="bulk-decline">
-            {picked.length ? t('applicantsScreen.bulkDeclineCount', { count: picked.length }) : t('applicantsScreen.bulkDecline')}
+          <button type="button" disabled={picked.length === 0} onClick={() => setBulkDeclining(true)} className="flex h-12 items-center whitespace-nowrap rounded-full bg-surface-subtle px-4 text-[16px] font-semibold text-status-danger disabled:opacity-40" data-testid="bulk-decline">
+            {t('applicantsScreen.bulkDecline')}
           </button>
         </div>
       )}

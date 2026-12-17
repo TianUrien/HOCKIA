@@ -32,6 +32,26 @@ export function NationalityLine({ nationalities, tail, className, dark = true }:
 }
 
 /**
+ * List row line (recruiting lists, Dec 2026): every flag and the EU badge
+ * first, then a tail such as the age. The line wraps and nothing on it is
+ * ever cut: nationality decides whether a club can sign someone.
+ */
+export function NationalityFlagsLine({ nationalities, tail, className }: { nationalities: NationalityCountry[]; tail?: string | null; className?: string }) {
+  const flags = nationalityFlags(nationalities)
+  // A country without a flag still has to be named.
+  const names = nationalities.filter((c) => !c.flag).map((c) => c.name).join(', ')
+  const text = [names, tail].filter(Boolean).join(', ')
+  if (!flags && !text) return null
+  return (
+    <span className={cn('flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-secondary text-ink-2', className)} data-testid="nationality-flags-line">
+      {flags && <span role="img" className="whitespace-nowrap text-[17px] leading-5" aria-label={nationalities.map((c) => c.name).join(', ')}>{flags}</span>}
+      {hasEuPassport(nationalities) && <EuBadge surface="light" />}
+      {text && <span>{text}</span>}
+    </span>
+  )
+}
+
+/**
  * Hero pills (Figma 189:50): one glass pill per nationality (flag + country
  * name) and the EU badge; always visible, over the photo.
  */

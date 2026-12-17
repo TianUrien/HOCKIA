@@ -30,18 +30,14 @@
   },
   "applicantsScreen": {
     "chips": {
-      "toReviewCount_one": "To review {{count}}",
-      "toReviewCount_other": "To review {{count}}",
       "toReview": "To review",
       "shortlisted": "Shortlisted",
       "maybe": "Maybe",
       "notAFit": "Not a fit",
-      "closedCount_one": "Closed {{count}}",
-      "closedCount_other": "Closed {{count}}",
       "closed": "Closed"
     },
     "caption": {
-      "pending": "Oldest first. Each closes {{days}} days after it arrives",
+      "pending": "Oldest first",
       "closed": "Closed without a reply after {{days}} days, filled, or withdrawn by the applicant",
       "recent": "Most recent decision first"
     },
@@ -62,29 +58,23 @@
     "newLabel": "New",
     "invitedTag": "Invited",
     "newTag": "New",
-    "footer": "Shortlist, Maybe or Decline. Anything you don’t answer closes after {{days}} days.",
-    "footerWithNote": "Shortlist, Maybe or Decline. Anything you don’t answer closes after {{days}} days. {{note}}.",
+    "footer": "Shortlist, Maybe or Not a fit. Anything you don’t answer closes after {{days}} days.",
+    "footerWithNote": "Shortlist, Maybe or Not a fit. Anything you don’t answer closes after {{days}} days. {{note}}.",
     "selectedCount_one": "{{count}} selected",
     "selectedCount_other": "{{count}} selected",
     "bulkMaybe": "Maybe",
-    "bulkDeclineCount_one": "Not a fit {{count}}",
-    "bulkDeclineCount_other": "Not a fit {{count}}",
     "bulkDecline": "Not a fit"
   },
   "applicantsDesktop": {
     "chips": {
-      "toReviewCount_one": "To review {{count}}",
-      "toReviewCount_other": "To review {{count}}",
       "toReview": "To review",
       "shortlisted": "Shortlisted",
       "maybe": "Maybe",
       "notAFit": "Not a fit",
-      "closedCount_one": "Closed {{count}}",
-      "closedCount_other": "Closed {{count}}",
       "closed": "Closed"
     },
     "caption": {
-      "pending": "Oldest first. Each closes {{days}} days after it arrives",
+      "pending": "Oldest first",
       "closed": "Closed without a reply after {{days}} days, filled, or withdrawn by the applicant",
       "recent": "Most recent decision first"
     },
@@ -105,15 +95,15 @@
     "newLabel": "New",
     "invitedTag": "Invited",
     "newTag": "New",
-    "footer": "Shortlist, Maybe or Decline. Anything you don’t answer closes after {{days}} days.",
-    "footerWithNote": "Shortlist, Maybe or Decline. Anything you don’t answer closes after {{days}} days. {{note}}.",
+    "footer": "Shortlist, Maybe or Not a fit. Anything you don’t answer closes after {{days}} days.",
+    "footerWithNote": "Shortlist, Maybe or Not a fit. Anything you don’t answer closes after {{days}} days. {{note}}.",
     "bulkMaybe": "Maybe",
     "bulkDeclineCount_one": "Not a fit {{count}}",
     "bulkDeclineCount_other": "Not a fit {{count}}",
     "bulkDecline": "Not a fit",
     "errorTitle": "Can’t open these applicants",
     "loadFailed": "Couldn’t load applicants. Please try again.",
-    "keyboardHint": "Keyboard: ↑ ↓ to move, S Shortlist, M Maybe, D Decline",
+    "keyboardHint": "Keyboard: ↑ ↓ to move, S Shortlist, M Maybe, D Not a fit",
     "selectedCount_one": "{{count}} selected",
     "selectedCount_other": "{{count}} selected",
     "selectionEmpty": "Tick the applicants you want to answer together.",
@@ -220,7 +210,11 @@
     "bulkMaybe_one": "{{count}} applicant marked maybe",
     "bulkMaybe_other": "{{count}} applicants marked maybe",
     "bulkDeclined_one": "{{count}} applicant declined",
-    "bulkDeclined_other": "{{count}} applicants declined"
+    "bulkDeclined_other": "{{count}} applicants declined",
+    "bulkChanged_one": "1 application changed before your decision was saved, so it was left as it is.",
+    "bulkChanged_other": "{{count}} applications changed before your decision was saved, so they were left as they are.",
+    "bulkFailed_one": "Couldn’t save 1 decision. Please try again.",
+    "bulkFailed_other": "Couldn’t save {{count}} decisions. Please try again."
   },
   "undoToast": {
     "undo": "Undo"
@@ -338,7 +332,7 @@
     "notNow": "Not now"
   },
   "fitCard": {
-    "title": "Fit for this opportunity",
+    "title": "Fit",
     "footer": "Only clubs & recruiting coaches see fit. It reads the profile and nothing else."
   },
   "levelCard": {
@@ -367,21 +361,22 @@
   },
   "rankedForPill": {
     "prefix": "Ranked for",
-    "ariaLabel": "Ranked for {{label}}. Change the context"
+    "ariaLabel": "Ranked for {{label}}. Change"
   },
   "rankedForSheet": {
     "title": "Ranked for",
-    "intro": "Narrows and ranks people for one context. Only you see this.",
+    "intro": "Choose an opportunity or a search to rank people for. Only you see this.",
     "close": "Close",
     "openRoles": "Your open opportunities",
-    "savedContexts": "Saved contexts",
+    "savedContexts": "Saved searches",
     "savedSearch": "Saved search",
     "savedSearchRegion": "Saved search, {{region}}",
-    "noContext": "No context",
-    "noContextDetail": "Newest first, no fit",
-    "newContext": "New context",
+    "noContext": "Not set",
+    "noContextDetail": "People are shown without fit",
+    "newContext": "New search",
     "toReview": "{{count}} to review",
-    "noApplicants": "No applicants yet"
+    "noApplicants": "No applicants yet",
+    "nothingToReview": "Nothing to review"
   },
   "rankedForControl": {
     "coachingFallback": "Coaching opportunity"
@@ -733,11 +728,11 @@
     "umpireLevel": "{{level}} Umpire"
   },
   "fitExplain": {
-    "empty": "No fit to explain yet. Choose a context in Ranked for."
+    "empty": "No fit to explain yet. Choose an opportunity or a search in Ranked for."
   },
   "verdictCard": {
-    "groupLabel": "Fit for your context",
-    "scoped": "For your context",
+    "groupLabel": "Fit for your search",
+    "scoped": "For your search",
     "general": "General fit",
     "weightedFor": "Weighted for <strong>{{problem}}</strong>"
   },
@@ -809,9 +804,8 @@
     "careerShort_one": "{{count}} career",
     "careerShort_other": "{{count}} career",
     "age": "Age {{age}}",
-    "euPassport": "EU passport",
     "availableFrom": "Available from {{day}}",
-    "noContext": "No context",
+    "noContext": "Not set",
     "customSearch": "Custom search",
     "sourceAppliedToOn": "Applied to {{position}}, shortlisted {{day}}",
     "sourceAppliedTo": "Applied to {{position}}, shortlisted",
@@ -993,7 +987,7 @@
     "linkTitle": "Invite link",
     "linkBody": "Players and coaches with this link join your squad right away. You can remove anyone.",
     "linkOptions": "Invite link options",
-    "shareLink": "Share link",
+    "shareLink": "Share",
     "copy": "Copy",
     "searchPlaceholder": "Invite someone on Hockia",
     "clearSearch": "Clear search",
@@ -1018,7 +1012,8 @@
     "removeFromSquad": "Remove from squad",
     "invitationPending": "Invitation pending",
     "optionsFor": "Options for {{name}}",
-    "optionsForMember": "Options for member"
+    "optionsForMember": "Options for member",
+    "shareLinkAria": "Share link"
   },
   "scoutingToasts": {
     "loadPlayersFailed": "Couldn’t load players. Pull to try again.",

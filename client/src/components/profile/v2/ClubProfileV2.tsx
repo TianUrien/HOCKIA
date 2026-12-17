@@ -31,6 +31,7 @@ import { OwnerButtons, PrimaryCard, RecruitingCard, OwnerCardsSkeleton } from '.
 import { GoalCard } from '@/components/home/goal/GoalCard'
 import { useMyGoal } from '@/hooks/useMemberGoal'
 import { Trans } from 'react-i18next'
+import { roleTitle } from '@/lib/opportunityCopy'
 import { useWorldT } from '@/i18n/ns/world'
 import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
@@ -252,7 +253,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
           <RecruitingCard
             pending={pending}
             openRoleCount={openRoles.length}
-            roleNames={openRoles.map((r) => positionLabel(r.position) || r.title)}
+            roleNames={openRoles.map((r) => roleTitle({ ...r, opportunity_type: r.opportunityType }))}
             hasNextStep={Boolean(stepCopy)}
             onReview={props.onOpenRoles}
             onPostRole={props.onPostRole}
@@ -291,11 +292,12 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
           id="roles"
           title={recruiting ? t('club.profile.openRolesWithCount', { count: openRoles.length }) : t('club.profile.openRoles')}
           action={owner ? t('club.profile.postRole') : openRoles.length > 2 ? t('club.profile.seeAllRoles') : null}
+          actionLabel={owner ? t('club.profile.postRoleAria') : undefined}
           onAction={owner ? props.onPostRole : () => navigate('/opportunities')}
         >
           <div className="flex flex-col gap-2.5 px-4">
             {openRoles.slice(0, owner ? 3 : 2).map((r) => (
-              <RoleRow key={r.id} role={r} onOpen={() => openRole(r.id)} />
+              <RoleRow key={r.id} role={r} owner={owner} onOpen={() => openRole(r.id)} />
             ))}
             {owner && openRoles.length > 3 && (
               <button type="button" onClick={props.onOpenRoles} className="flex min-h-[44px] items-center text-secondary font-semibold text-hockia-primary">{t('club.profile.seeAllRolesCount', { count: openRoles.length })}</button>

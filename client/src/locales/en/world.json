@@ -120,7 +120,7 @@
       "seeWho": "See who",
       "openRolesWithCount": "Open opportunities ({{count}})",
       "openRoles": "Open opportunities",
-      "postRole": "+ Post an opportunity",
+      "postRole": "+ Post",
       "seeAllRoles": "See all",
       "seeAllRolesCount_one": "See all {{count}} opportunities",
       "seeAllRolesCount_other": "See all {{count}} opportunities",
@@ -147,7 +147,8 @@
       "contactLabel": "Contact",
       "addContactEmail": "Add contact email",
       "messageClub": "Message the club",
-      "signInTitle": "Sign in to connect with this club"
+      "signInTitle": "Sign in to connect with this club",
+      "postRoleAria": "Post an opportunity"
     },
     "public": {
       "invalidUrl": "Invalid profile URL",

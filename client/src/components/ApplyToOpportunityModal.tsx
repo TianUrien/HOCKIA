@@ -17,7 +17,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { ApplicationSent } from '@/components/opportunities/ApplicationSent'
-import { genderPill, roleTitle } from '@/lib/opportunityCopy'
+import { genderPill } from '@/lib/opportunityCopy'
 import { applySubline, messageLabel, noteHeading, roleIdentity, type RoleIdentity } from '@/lib/opportunityIdentity'
 import { useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { getDateFnsLocale } from '@/i18n/format'
@@ -26,7 +26,7 @@ import { hapticSuccess } from '@/lib/haptics'
 import { Check } from 'lucide-react'
 import { CloseIcon, VideoIcon } from '@/components/icons/HockiaIcons'
 import { getRoleBadgeClasses } from '@/lib/roleColors'
-import { positionLabel, roleLabel } from '@/lib/identity'
+import { humanizeToken, positionLabel, roleLabel } from '@/lib/identity'
 import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
 import { submitApplication } from '@/lib/submitApplication'
 import { requestPushAsk } from '@/lib/pushAsk'
@@ -82,7 +82,7 @@ export default function ApplyToVacancyModal({
   const displayClub = clubName?.trim() || vacancy.organization_name?.trim() || t('apply.clubFallback')
   const identity = identityProp ?? roleIdentity({ publisherRole, publisherName: displayClub, publisherAvatar: clubLogo ?? null })
   const pill = vacancy.opportunity_type === 'player' ? genderPill(vacancy.gender) : null
-  const roleLine = [roleTitle(vacancy), pill?.label].filter(Boolean).join(', ')
+  const roleLine = [(vacancy.opportunity_type === 'player' && humanizeToken(vacancy.position)) || vacancy.title, pill?.label].filter(Boolean).join(', ')
   const subtitle = [applySubline(identity), league].filter(Boolean).join(', ')
   const [sending, setSending] = useState<'idle' | 'sending' | 'done'>('idle')
   const noteLabel = t('apply.noteOptional', { heading: noteHeading(identity) })

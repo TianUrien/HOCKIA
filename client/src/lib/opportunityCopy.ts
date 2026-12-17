@@ -26,10 +26,28 @@ import { NO_REPLY_DAYS } from '@/lib/statusTone'
 import { tOpportunities } from '@/i18n/ns/opportunities.core'
 import { lazyTextRecord, withLazyText } from '@/lib/opportunityLazyText'
 
-/** "Forward" — the position is the headline; free-text title is the fallback. */
+/** The title a post gets when the club writes none: "Midfielder", "Men's midfielder" (lib/postRole defaultTitle; always stored in English). */
+export function isDefaultRoleTitle(title: string, position: string): boolean {
+  const plain = title.trim().toLowerCase().replace(/’/g, "'").replace(/^(men's|women's|mixed|boys|girls) /, '')
+  return plain === position.replace(/_/g, ' ').toLowerCase() || plain === (humanizeToken(position) ?? '').toLowerCase()
+}
+
+/**
+ * An opportunity on its owner's own screens (cards, drafts, Applicants
+ * header): the title the club wrote, with the position underneath, so two
+ * posts for the same position can be told apart. With no title of its own,
+ * the position is the title and there is no second line.
+ */
+export function ownRoleNames(v: { position: string | null; title: string | null; opportunity_type: string | null }): { title: string; detail: string | null } {
+  const title = v.title?.trim() ?? ''
+  const pos = v.opportunity_type === 'player' && v.position ? humanizeToken(v.position) : null
+  if (!pos || !v.position) return { title, detail: null }
+  return !title || isDefaultRoleTitle(title, v.position) ? { title: pos, detail: null } : { title, detail: pos }
+}
+
+/** The owner-side title alone (sheets, prompts, "…" menus). */
 export function roleTitle(v: { position: string | null; title: string; opportunity_type: string | null }): string {
-  if (v.opportunity_type === 'player' && v.position) return humanizeToken(v.position) ?? v.title
-  return v.title
+  return ownRoleNames(v).title
 }
 
 /**

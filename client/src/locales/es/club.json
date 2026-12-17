@@ -514,9 +514,9 @@
     "niceToHave": "Deseable"
   },
   "newContextSheet": {
-    "saved": "Contexto guardado. Ya ordenamos según este contexto.",
-    "saveFailed": "No se pudo guardar el contexto. Intenta de nuevo.",
-    "title": "Nuevo contexto",
+    "saved": "Búsqueda guardada. Los perfiles ya se ordenan según ella.",
+    "saveFailed": "No se pudo guardar la búsqueda. Intenta de nuevo.",
+    "title": "Nueva búsqueda",
     "intro": "Una búsqueda guardada para observar talento sin publicar una oportunidad. Solo tú la ves.",
     "close": "Cerrar",
     "position": "Posición",
@@ -839,6 +839,7 @@
     "review_other": "Revisar {{count}} postulaciones",
     "viewApplicants": "Ver postulaciones",
     "noApplicants": "Todavía no hay postulaciones",
+    "noApplicantsClosed": "Sin postulaciones",
     "openApplicantsAria": "Abrir postulaciones",
     "stat": {
       "toReview": "Por revisar",

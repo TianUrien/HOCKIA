@@ -745,8 +745,7 @@
       "cta": "Review"
     },
     "quiet": {
-      "title": "{{title}} has no applicants yet",
-      "subtitle": "Share it with your network",
+      "title": "No applicants yet",
       "cta": "Open"
     },
     "available": {

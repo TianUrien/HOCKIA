@@ -181,7 +181,10 @@
         "shortlistedToday": "Shortlisted today",
         "shortlistedYesterday": "Shortlisted yesterday",
         "shortlistedOn": "Shortlisted {{day}}",
-        "applied": "applied {{day}}"
+        "applied": "applied {{day}}",
+        "sinceToday": "Since today",
+        "sinceYesterday": "Since yesterday",
+        "sinceOn": "Since {{day}}"
       },
       "waitingLine": "Waiting for {{name}} to confirm",
       "signedLine": "Signed through Hockia"

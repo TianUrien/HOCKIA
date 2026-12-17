@@ -10,7 +10,7 @@ import { BlurImage } from '@/components/home/v1/BlurImage'
 import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import { cn } from '@/lib/utils'
 import { roleTitle } from '@/lib/homeEngagement'
-import { genderPill } from '@/lib/opportunityCopy'
+import { genderPill, ownRoleNames } from '@/lib/opportunityCopy'
 import { roleStatusLine } from '@/lib/profileV2'
 import type { ClubOpenRole } from '@/hooks/useClubProfileScrollData'
 import { useProfileT } from '@/i18n/ns/profile'
@@ -23,12 +23,14 @@ const CommentsTab = lazyWithRetry(() => import('@/components/CommentsTab'))
  * title + "See all N", fact tiles, chips, the unified Posts & photos grid and
  * the Comments preview.
  */
-export function Section({ id, title, count, action, onAction, children, className }: {
+export function Section({ id, title, count, action, actionLabel, onAction, children, className }: {
   id: string
   title: string
   /** How many items the section holds, shown after the title in its own element. */
   count?: number | null
   action?: string | null
+  /** Full accessible name when `action` is a short label ("+ Post"). */
+  actionLabel?: string
   onAction?: () => void
   children: ReactNode
   className?: string
@@ -38,7 +40,7 @@ export function Section({ id, title, count, action, onAction, children, classNam
       <div className="mb-3 flex items-center px-4">
         <h2 className="min-w-0 flex-1 truncate text-[20px] font-semibold leading-6 tracking-[-0.08px] text-ink-1">{title}{typeof count === 'number' && <>{' '}<span className="ml-1 text-ink-2">{count}</span></>}</h2>
         {action && onAction && (
-          <button type="button" onClick={onAction} className="-my-2 flex min-h-[44px] items-center pl-3 text-secondary font-semibold text-hockia-primary">{action}</button>
+          <button type="button" onClick={onAction} aria-label={actionLabel} className="-my-2 flex min-h-[44px] shrink-0 items-center whitespace-nowrap pl-3 text-secondary font-semibold text-hockia-primary">{action}</button>
         )}
       </div>
       {children}
@@ -61,7 +63,7 @@ export function FactTile({ label, value, detail, tone, leading, onClick, full = 
       {leading}
       <span className="min-w-0 flex-1">
         <span className="block text-micro font-semibold uppercase text-ink-3">{label}</span>
-        <span className={cn('block text-[16px] font-semibold leading-[21px]', full ? 'line-clamp-2 break-words' : 'truncate', tone === 'positive' ? 'text-[#15803d]' : tone === 'muted' ? 'text-ink-3' : 'text-ink-1')}>{value}</span>
+        <span className={cn('block text-[16px] font-semibold leading-[21px]', 'line-clamp-2 break-words', tone === 'positive' ? 'text-[#15803d]' : tone === 'muted' ? 'text-ink-3' : 'text-ink-1')}>{value}</span>
         {detail && <span className="block truncate text-secondary text-ink-2">{detail}</span>}
       </span>
       {onClick && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink-4" strokeWidth={2} />}
@@ -217,9 +219,11 @@ export function CommentsPreview({ profileId, profileRole, owner }: { profileId: 
 
 /** Open-role row (PR6 / PR8): briefcase tile, role, team, status line, Apply / Manage. */
 /** One open role. No button on the row: the whole row is the tap target (audit A5). */
-export function RoleRow({ role, onOpen }: { role: ClubOpenRole; onOpen: () => void }) {
-  const title = roleTitle(role.position, null, role.title)
-  const team = genderPill(role.gender)?.label ?? null
+export function RoleRow({ role, onOpen, owner = false }: { role: ClubOpenRole; onOpen: () => void; owner?: boolean }) {
+  // The owner tells their own posts apart by the title they wrote; visitors read the position.
+  const own = owner ? ownRoleNames({ position: role.position, title: role.title, opportunity_type: role.opportunityType }) : null
+  const title = own?.title ?? roleTitle(role.position, null, role.title)
+  const team = [own?.detail, genderPill(role.gender)?.label].filter(Boolean).join(', ') || null
   const status = roleStatusLine(role.deadline, role.createdAt)
   return (
     <button

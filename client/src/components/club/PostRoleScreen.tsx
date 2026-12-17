@@ -687,7 +687,7 @@ export default function PostRoleScreen({ draftId }: Props) {
         />
       </Section>
       <Section label={t('postRole.form.level')} mark={markFor('level')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={levelHint(draft.type)}>
-        <Segments label={t('postRole.form.level')} value={draft.level} options={LEVELS} onChange={(v) => set('level', draft.level === v ? null : v)} />
+        <Chips large label={t('postRole.form.level')} values={draft.level ? [draft.level] : []} options={LEVELS} onToggle={(v) => set('level', draft.level === v ? null : v as typeof draft.level)} />
       </Section>
       {isPlayer && (
         <Section label={t('postRole.form.skills')} mark={markFor('skills')} trailing={<Muted>{t('postRole.form.optional')}</Muted>} hint={t('postRole.form.skillsHint')}>
@@ -951,7 +951,7 @@ export default function PostRoleScreen({ draftId }: Props) {
               trailing={isPlayer ? <HardnessPill label={t('postRole.form.level')} on={draft.levelRequired} onToggle={() => set('levelRequired', !draft.levelRequired)} /> : <Muted>{t('postRole.form.optional')}</Muted>}
               hint={levelHint(draft.type)}
             >
-              <Segments label={t('postRole.form.level')} value={draft.level} options={LEVELS} onChange={(v) => set('level', draft.level === v ? null : v)} />
+              <Chips large label={t('postRole.form.level')} values={draft.level ? [draft.level] : []} options={LEVELS} onToggle={(v) => set('level', draft.level === v ? null : v as typeof draft.level)} />
             </Section>
             {isPlayer && (
               <Section label={t('postRole.form.skills')} trailing={<HardnessPill label={t('postRole.form.skills')} on={draft.skillsRequired} onToggle={() => set('skillsRequired', !draft.skillsRequired)} />} hint={t('postRole.form.skillsHint')}>

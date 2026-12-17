@@ -150,7 +150,8 @@
       "contactLabel": "Contacto",
       "addContactEmail": "Agregar email de contacto",
       "messageClub": "Enviar mensaje al club",
-      "signInTitle": "Inicia sesión para conectar con este club"
+      "signInTitle": "Inicia sesión para conectar con este club",
+      "postRoleAria": "Publicar una oportunidad"
     },
     "public": {
       "invalidUrl": "La dirección del perfil no es válida",

@@ -150,7 +150,7 @@ export function useNextStep() {
       }
       const quiet = roles.roles.find((r) => r.applicant_count === 0 && Date.now() - new Date(r.created_at).getTime() > WEEK_MS)
       if (quiet) {
-        out.push({ key: `quiet:${quiet.opportunity_id}`, title: t('nextStep.quiet.title', { title: quiet.title }), subtitle: t('nextStep.quiet.subtitle'), cta: t('nextStep.quiet.cta'), visual: { kind: 'icon', icon: 'stick' }, to: `/opportunities/${quiet.opportunity_id}` })
+        out.push({ key: `quiet:${quiet.opportunity_id}`, title: t('nextStep.quiet.title'), subtitle: quiet.title, cta: t('nextStep.quiet.cta'), visual: { kind: 'icon', icon: 'stick' }, to: `/opportunities/${quiet.opportunity_id}` })
       }
       const fits = scoped.matches.filter((m) => m.inScope)
       if (fits.length > 0) {

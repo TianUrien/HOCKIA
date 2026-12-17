@@ -113,14 +113,15 @@ describe('ClubProfileV2 · squad rail', () => {
 })
 
 describe('ClubProfileV2 · one primary per screen', () => {
-  it('with nothing to review: no Review applicants; New opportunity (Tonal) and View all (Secondary)', async () => {
+  it('with nothing to review: no Review applicants; Post (Tonal) and View all (Secondary)', async () => {
     const mod = await import('@/hooks/useRolesHealth')
     vi.spyOn(mod, 'useRolesHealth').mockReturnValue({ roles: [], totals: { openRoles: 1, pending: 0, newApplicants: 0 }, loading: false, failed: false })
     openRoles = [role('r1')]; members = []
     renderScreen()
     expect(screen.getByText('No new applicants')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Review applicants' })).toBeNull()
-    const post = screen.getByRole('button', { name: 'New opportunity' })
+    const post = screen.getByTestId('recruiting-new-opportunity')
+    expect(post).toHaveAccessibleName('Post an opportunity')
     const view = screen.getByRole('button', { name: 'View all' })
     // Polish C (UX 2026-12-15): posting is the next move (Tonal), viewing is Secondary; no wrap.
     expect(post.className).toContain('bg-hockia-soft')

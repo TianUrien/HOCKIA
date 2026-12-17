@@ -132,7 +132,7 @@ vi.mock('@/hooks/useRoleApplicants', () => ({
   }),
 }))
 vi.mock('@/components/club/RoleActions', () => ({ RoleActions: () => null }))
-vi.mock('@/hooks/useCountries', () => ({ useCountries: () => ({ countries: [{ id: 1, name: 'Argentina', code: 'AR', flag_emoji: '🇦🇷' }] }) }))
+vi.mock('@/hooks/useCountries', () => ({ isEuCountryCode: () => false, useCountries: () => ({ countries: [{ id: 1, name: 'Argentina', code: 'AR', flag_emoji: '🇦🇷' }] }) }))
 
 import { InviteAction } from '@/components/club/InviteAction'
 import InviteSheet from '@/components/club/InviteSheet'
