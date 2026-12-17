@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { ScreenLoader } from '@/components/PageLoader'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
 import {
@@ -632,7 +633,7 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
   // (PushStack, UX polish I). Desktop keeps the D2 leaves as pages.
   const stackTop: StackScreen | null = (() => {
     if (d2Leaf) return { key: d2Leaf, depth: 2, back: leaveLeaf, node: (
-      <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <Suspense fallback={<ScreenLoader />}>
           <div className="mx-auto max-w-lg lg:pt-24">
             {d2Leaf === 'passports'
               ? <PassportsPermitsScreen onDone={leaveLeaf} />

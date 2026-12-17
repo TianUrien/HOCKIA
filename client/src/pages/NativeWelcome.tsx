@@ -8,7 +8,7 @@ import { trackSignupCtaClick } from '@/lib/analytics'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { setStatusBarForBackground } from '@/lib/nativeUi'
 import { hasPersistedSession } from '@/lib/persistedSession'
-import NativeLaunchSplash from '@/components/NativeLaunchSplash'
+import { PageLoader } from '@/components/PageLoader'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useAuthT } from '@/i18n/ns/auth'
@@ -139,7 +139,7 @@ export default function NativeWelcome() {
     // To the user the system splash simply lasts a moment longer, then the
     // dashboard appears. Not a spinner, not the welcome — no unauthenticated
     // UI ever paints for a stored session.
-    return <NativeLaunchSplash />
+    return <PageLoader />
   }
 
   return (

@@ -9,6 +9,7 @@
  * Built from the shared `Skeleton` block; no data, no imports beyond it, so it
  * is cheap to pull into any route chunk.
  */
+import { useHoldTabBar } from '@/lib/navChrome'
 import Skeleton from './Skeleton'
 import { useCommonT } from '@/i18n/ns/common'
 
@@ -66,7 +67,9 @@ export function RoleDetailSkeleton() {
 }
 
 /** Own and public profiles (ProfileHero 540 px person hero, ClubHero 480 px with crest tile; ProfileLayout columns). */
-export function ProfileSkeleton({ variant = 'person' }: { variant?: 'person' | 'club' }) {
+/** `visited`: someone else's profile has no tab bar, so none shows up before it. */
+export function ProfileSkeleton({ variant = 'person', visited = false }: { variant?: 'person' | 'club'; visited?: boolean }) {
+  useHoldTabBar(visited)
   const club = variant === 'club'
   const t = useCommonT()
   return (

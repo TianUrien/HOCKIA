@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   trackDbEvent: vi.fn(),
 }))
 
+// The welcome only exists in the apps.
+vi.mock('@/lib/isNative', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/isNative')>()), IS_NATIVE: true }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/lib/nativeUi', () => ({ setStatusBarForBackground: vi.fn(() => Promise.resolve()) }))
 vi.mock('@/lib/analytics', () => ({ trackSignupCtaClick: vi.fn() }))
