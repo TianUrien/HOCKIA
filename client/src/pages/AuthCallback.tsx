@@ -7,6 +7,7 @@ import { useAuthStore } from '@/lib/auth'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { oauthErrorMessage, noEmailMessage, isAccountUnavailable } from '@/lib/oauthErrorMessage'
 import { detectInAppBrowser, getExternalBrowserInstructions } from '@/lib/inAppBrowser'
+import { SIGNED_IN_START } from '@/lib/redirectIntent'
 import { consumeCarriedRedirect } from '@/lib/redirectIntentCarry'
 import { tAuth, useAuthT } from '@/i18n/ns/auth'
 import { PageSpinner } from '@/components/ui/PageSpinner'
@@ -59,7 +60,7 @@ export default function AuthCallback() {
     sessionDetectedAt: 0,
     profileResolvedAt: 0,
     navigatedAt: 0,
-    destination: '' as '' | '/complete-profile' | '/dashboard/profile'
+    destination: '' as '' | '/complete-profile' | typeof SIGNED_IN_START
   })
 
   useEffect(() => {
@@ -135,7 +136,7 @@ export default function AuthCallback() {
 
       if (state.profile && state.profile.full_name) {
         setStatus(tAuth('callback.welcomeBack'))
-        finalizeNavigation('/dashboard/profile', reason)
+        finalizeNavigation(SIGNED_IN_START, reason)
         return
       }
 
@@ -215,12 +216,12 @@ export default function AuthCallback() {
       }, 1500)
     }
 
-    const finalizeNavigation = (destination: '/complete-profile' | '/dashboard/profile', reason: string) => {
+    const finalizeNavigation = (destination: '/complete-profile' | typeof SIGNED_IN_START, reason: string) => {
       if (navigationRef.current || !isMountedRef.current) return
       navigationRef.current = true
 
       // Honour redirect saved before OAuth (only for dashboard, not onboarding)
-      if (destination === '/dashboard/profile') {
+      if (destination === SIGNED_IN_START) {
         // Same-origin guard + one-shot clear live in consumeRedirectIntent
         // (this tab's stash, else the account's carried destination).
         const saved = consumeCarriedRedirect(useAuthStore.getState().user)

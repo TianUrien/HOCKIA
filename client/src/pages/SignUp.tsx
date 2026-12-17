@@ -8,6 +8,7 @@ import { switchLink } from '@/components/auth/authClasses'
 import { webButtonClassName } from '@/components/ui/buttonClasses'
 import { useAuthStore } from '@/lib/auth'
 import { isSafeRedirectPath } from '@/lib/safeRedirect'
+import { SIGNED_IN_START } from '@/lib/redirectIntent'
 import { useAuthT } from '@/i18n/ns/auth'
 
 /**
@@ -39,7 +40,7 @@ export default function SignUp() {
   // accounts still in onboarding go back to it.
   useEffect(() => {
     if (authLoading || !user) return
-    navigate(profile?.onboarding_completed ? next ?? '/dashboard/profile' : '/complete-profile', { replace: true })
+    navigate(profile?.onboarding_completed ? next ?? SIGNED_IN_START : '/complete-profile', { replace: true })
   }, [authLoading, user, profile?.onboarding_completed, navigate, next])
 
   return (

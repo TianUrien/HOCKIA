@@ -35,7 +35,7 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import Landing from '@/pages/Landing'
 import NativeWelcome from '@/pages/NativeWelcome'
 import { IS_NATIVE } from '@/lib/isNative'
-import NativeLaunchSplash from '@/components/NativeLaunchSplash'
+import { PageLoader } from '@/components/PageLoader'
 import SignUp from '@/pages/SignUp'
 import CreateWithEmail from '@/pages/CreateWithEmail'
 import AuthScreen from '@/pages/AuthScreen'
@@ -55,9 +55,7 @@ import NativeDeepLinkRouter from '@/components/NativeDeepLinkRouter'
 import NativePushBridge from '@/components/NativePushBridge'
 import AgeGate from '@/components/AgeGate'
 import { loadOpportunityDetail } from '@/lib/prefetchRole'
-import { tCommon } from '@/i18n/ns/common'
 import { useAppKeyboardVar, useRevealFocusedField } from '@/hooks/useKeyboardInset'
-import { PageSpinner } from '@/components/ui/PageSpinner'
 import { CreateStartHost } from '@/components/create/CreateStartHost'
 
 // Lazy load heavy components
@@ -204,24 +202,6 @@ const RouteErrorFallback = () => (
     </div>
   </div>
 )
-
-// Loading fallback for lazy routes. On NATIVE this is the launch-splash
-// continuation (violet + white mark): during a cold launch the welcome's
-// redirect to /dashboard/profile suspends on the dashboard chunk, and a gray
-// spinner there would break the one-uninterrupted-splash sequence
-// (2026-08-17 launch-flicker fix). Chunks are local files in the app bundle,
-// so mid-session this paints for a frame at most. Web keeps the spinner.
-const PageLoader = () => {
-  if (IS_NATIVE) return <NativeLaunchSplash />
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="flex flex-col items-center gap-4">
-        <PageSpinner />
-        <p className="text-gray-600 text-sm">{tCommon('skeletons.page')}</p>
-      </div>
-    </div>
-  )
-}
 
 // /pulse → Inbox › Activity, keeping the query (?viewers=1 opens who viewed you).
 function PulseRedirect() {

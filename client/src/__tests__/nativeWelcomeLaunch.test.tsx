@@ -92,7 +92,7 @@ describe('NativeWelcome — launch frame selection', () => {
     renderWelcome()
     expect(splashVisible()).toBe(true)
     expect(welcomeVisible()).toBe(false)
-    expect(mocks.navigate).toHaveBeenCalledWith('/dashboard/profile', { replace: true })
+    expect(mocks.navigate).toHaveBeenCalledWith('/home', { replace: true })
   })
 
   it('RESOLVED, authenticated, pre-login redirect stashed: goes THERE, still no welcome', () => {

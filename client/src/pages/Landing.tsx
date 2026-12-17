@@ -11,6 +11,7 @@ import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
 import { useContactModal } from '@/lib/contact'
 import { safeRedirectPath } from '@/lib/safeRedirect'
+import { SIGNED_IN_START } from '@/lib/redirectIntent'
 import { trackSignupCtaClick } from '@/lib/analytics'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { setStatusBarForBackground } from '@/lib/nativeUi'
@@ -429,13 +430,14 @@ export default function Landing() {
     if (user && profile) {
       // Open-redirect guard: `redirectTo` traces back to the untrusted
       // `?next=` param / location.state.from.
-      const destination = safeRedirectPath(redirectTo, '/dashboard/profile')
+      const destination = safeRedirectPath(redirectTo, SIGNED_IN_START)
       try {
         sessionStorage.removeItem('hockia-redirect-after-login')
       } catch {
         /* noop */
       }
-      navigate(destination)
+      // Replace: Back from Home must not return here and bounce forward again.
+      navigate(destination, { replace: true })
     } else if (
       user && !profile &&
       (profileStatus === 'missing' || profileStatus === 'error' || profileStatus === 'loaded')

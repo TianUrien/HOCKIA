@@ -51,6 +51,7 @@ import { useProfileVideos } from '@/hooks/useProfileVideos'
 import { playerMediaCounts } from '@/lib/playerVideoChecklist'
 import { computeRecruiterVerdict } from '@/lib/recruiterVerdict'
 import { availabilityLabel } from '@/lib/availabilityLabel'
+import { signInPath } from '@/lib/redirectIntent'
 import RecruiterVerdictCard from '@/components/recruiting/RecruiterVerdictCard'
 import AIOpinionPanel from '@/components/recruiting/AIOpinionPanel'
 import MoreActionsMenu from '@/components/recruiting/MoreActionsMenu'
@@ -601,7 +602,7 @@ export default function ScoutingCard({ profile, onViewJourney }: ScoutingCardPro
                 signin: (
                   <button
                     type="button"
-                    onClick={() => navigate('/signin')}
+                    onClick={() => navigate(signInPath(window.location.pathname + window.location.search))}
                     className="font-medium text-hockia-primary hover:underline"
                   />
                 ),

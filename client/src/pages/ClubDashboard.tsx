@@ -36,6 +36,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useClubT } from '@/i18n/ns/club'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { signInPath } from '@/lib/redirectIntent'
 import { startCreate } from '@/components/create/createStartStore'
 // Club v2 phone screens: own chunks, so desktop never downloads them.
 const ClubProfileV2 = lazyWithRetry(() => import('@/components/profile/v2/ClubProfileV2'))
@@ -774,7 +775,7 @@ export default function ClubDashboard({
                       </p>
                       <button
                         type="button"
-                        onClick={() => navigate('/signin')}
+                        onClick={() => navigate(signInPath(location.pathname + location.search))}
                         className="rounded-lg bg-hockia-primary px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                       >
                         {t('dashboard.signInButton')}

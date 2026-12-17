@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
 import { safeRedirectPath } from '@/lib/safeRedirect'
+import { SIGNED_IN_START } from '@/lib/redirectIntent'
 import { trackSignupCtaClick } from '@/lib/analytics'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { setStatusBarForBackground } from '@/lib/nativeUi'
@@ -35,7 +36,7 @@ import { useAuthT } from '@/i18n/ns/auth'
  *    live one tap away on the signup screen, Apple-first per HIG.
  *
  * Auth redirect is identical to Landing's, so a returning member with a live
- * session never sees this screen — they go straight to their dashboard (or
+ * session never sees this screen — they go straight to Home (or
  * the pre-login redirect target, open-redirect-guarded).
  */
 
@@ -98,7 +99,7 @@ export default function NativeWelcome() {
   useEffect(() => {
     if (authLoading) return
     if (user && profile) {
-      const destination = safeRedirectPath(redirectTo, '/dashboard/profile')
+      const destination = safeRedirectPath(redirectTo, SIGNED_IN_START)
       try {
         sessionStorage.removeItem('hockia-redirect-after-login')
       } catch {

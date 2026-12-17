@@ -20,6 +20,7 @@ import { networkErrorCopy } from '@/lib/networkCopy'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { CheckCircle2, Loader2 } from 'lucide-react'
 import { Trans } from 'react-i18next'
+import { PageLoader } from '@/components/PageLoader'
 import { OAuthButtons } from '@/components/auth/OAuthButtons'
 import { detectInAppBrowser } from '@/lib/inAppBrowser'
 import { AuthHeading, AuthPage, FormError, OrDivider } from '@/components/auth/authUi'
@@ -35,7 +36,7 @@ import { isNetworkFailureError, reportAuthFlowError } from '@/lib/sentryHelpers'
 
 /** Same words as Community's "Couldn't load members" state: the problem is the connection, not the member. */
 import { isSafeRedirectPath } from '@/lib/safeRedirect'
-import { clearRedirectIntent, stashRedirectIntent } from '@/lib/redirectIntent'
+import { SIGNED_IN_START, clearRedirectIntent, stashRedirectIntent } from '@/lib/redirectIntent'
 import { captchaFailedCopy, captchaErrorMessage, getCaptchaToken, reportCaptchaCoverage, resetCaptcha, stopWarmCaptcha, warmCaptcha } from '@/lib/captcha'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useAuthT } from '@/i18n/ns/auth'
@@ -83,7 +84,7 @@ export default function AuthScreen() {
     if (authLoading || !user) return
     if (profile && profile.full_name) {
       clearRedirectIntent()
-      navigate(next || '/dashboard/profile', { replace: true })
+      navigate(next || SIGNED_IN_START, { replace: true })
       return
     }
     if (profileStatus === 'missing' || profileStatus === 'loaded' || profileStatus === 'error') {
@@ -224,6 +225,10 @@ export default function AuthScreen() {
   )
   // English / Español, in the footer above the switch line: found before any form is read.
   const languageSwitch = <LanguageSwitch />
+
+  // Signed in, and the effect above is about to leave. The Terms check mounts
+  // this screen again at that moment, so the form would come back empty.
+  if (user) return <PageLoader />
 
   // ── Sent state ──
   if (sentTo) {
