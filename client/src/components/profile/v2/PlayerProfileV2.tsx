@@ -19,6 +19,10 @@ import { useTrustedReferences } from '@/hooks/useTrustedReferences'
 import { useWeeklyVisibility } from '@/hooks/useWeeklyVisibility'
 import { useSearchAppearances } from '@/hooks/useSearchAppearances'
 import { useVideoAccessSummary } from '@/hooks/useVideoAccessSummary'
+import { usePreloadCover } from '@/hooks/useCoverPhotos'
+import { useSectionsReady } from '@/hooks/useSectionsReady'
+import { useCommentsPreview } from '@/hooks/useCommentsPreview'
+import { ProfileChipsSkeleton, ProfileSectionsSkeleton } from '@/components/ScreenSkeletons'
 import { useProfileEdited, useProfileScrollData, type ScrollVideo } from '@/hooks/useProfileScrollData'
 import { useRolesHealth } from '@/hooks/useRolesHealth'
 import type { ClubOpenRole } from '@/hooks/useClubProfileScrollData'
@@ -51,7 +55,7 @@ import { CompactHeader, SectionAnchors } from './ProfileChrome'
 import { useScrolledPast } from './profileChromeHooks'
 import { OwnerButtons, PrimaryCard, PrivateStats, RecruitingCard, OwnerCardsSkeleton } from './OwnerArea'
 import { GoalCard } from '@/components/home/goal/GoalCard'
-import { useMyGoal } from '@/hooks/useMemberGoal'
+import { useGoalPending } from '@/hooks/useMemberGoal'
 import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
 import { Chip, CommentsPreview, FacesRow, FactTile, PostsPhotosGrid, RoleRow, Section, type GridTile } from './ProfileSections'
@@ -89,6 +93,8 @@ export interface PlayerProfileV2Props {
   recruiter: RecruiterProps
   /** Club view cards (Applied to …, Fit for this role) — placed after the facts. */
   clubViewSlot?: ReactNode
+  /** Still finding out whether clubViewSlot has something. */
+  clubViewLoading?: boolean
   onMessage: () => void
   sendingMessage: boolean
   onEdit: (field?: string) => void
@@ -178,9 +184,12 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   // Hero photos: the gallery (first = cover), else the avatar.
   const photos = useMemo(() => {
     const urls = data.photos.map((p) => p.url).filter(Boolean)
-    if (urls.length === 0 && profile.avatar_url) urls.push(profile.avatar_url)
+    // The avatar stands in only once the gallery is known to be empty: shown
+    // before that, the cover swapped photos while opening.
+    if (urls.length === 0 && !data.loading && profile.avatar_url) urls.push(profile.avatar_url)
     return urls.slice(0, 4)
-  }, [data.photos, profile.avatar_url])
+  }, [data.photos, data.loading, profile.avatar_url])
+  usePreloadCover(data.loading ? profile.avatar_url : null)
 
   const share = async () => {
     const url = profileId ? publicProfileShareUrl(profile.role, profileId, profile.username) : null
@@ -212,10 +221,10 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   const refreshOwnProfile = useAuthStore((s) => s.refreshProfile)
   useProfileEdited(owner ? profileId : null, () => { void refreshOwnProfile(); void refetchCompleteness() })
   const step = owner ? nextStepPart(completeness.data?.parts) : null
-  const goal = useMyGoal()
+  const goalPending = useGoalPending()
   // The owner's cards (next step, goal) each load on their own: hold their
   // place until both are in, so nothing pushes the page down on open.
-  const ownerSettling = Boolean(owner) && (completeness.isLoading || goal.isLoading)
+  const ownerSettling = Boolean(owner) && (completeness.isLoading || goalPending)
   const stepCopy = step ? NEXT_STEP_COPY[step.key] : null
   const runStep = () => {
     if (!stepCopy) return
@@ -427,10 +436,15 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
     },
   })
   const coachRoles = coachRolesQ.data ?? []
+  const comments = useCommentsPreview(profileId)
+  const sectionsReady = useSectionsReady(profileId, data.loading || comments.loading || confirmed.isLoading || coachRolesQ.isLoading || (referenceCount > 0 && refsLoading) || Boolean(props.clubViewLoading) || ownerSettling || (owner && (vis.loading || searches.loading)))
   const coachHealth = useRolesHealth(owner && isCoach && (recruitsForTeam || coachRoles.length > 0))
 
   const anchors = ANCHORS_PUBLIC.filter((id) => (id === 'roles' ? isCoach && (coachRoles.length > 0 || (owner && recruitsForTeam)) : id === 'videos' ? (owner && !isCoach) || shownVideoCount > 0 : id === 'career' ? owner || careerCount > 0 : id === 'posts' ? owner || tiles.length > 0 : id === 'references' ? owner || referenceCount > 0 : id === 'about' ? owner || Boolean(bio) || Boolean(relocation) : true))
     .map((id) => ({ id, label: t(`playerProfileV2.anchors.${id}`) }))
+  // The overview comes from the profile itself, so it can show at once, as long
+  // as the row of chips above it is sure to exist (two known sections).
+  const overviewReady = sectionsReady || anchors.length >= 2
 
   // ⋯ (report / block) — in the hero and again in the compact header, so it
   // stays reachable after scrolling (PR10).
@@ -460,6 +474,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
       <ProfileLayout actions={buttons} hero={<div ref={heroRef}>
         <ProfileHero
           photos={photos}
+          photosPending={data.loading}
           name={name}
           age={age}
           roleLine={roleLine}
@@ -489,7 +504,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
               { key: 'club', label: t('playerProfileV2.preview.club'), detail: t('playerProfileV2.preview.clubDetail'), onSelect: props.onViewAsClub },
             ]}
           />
-          {ownerSettling ? <OwnerCardsSkeleton /> : <>
+          {ownerSettling || !sectionsReady ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && (
             <PrimaryCard role={profile.role} stepKey={step?.key ?? null} title={stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} />
           )}
@@ -513,10 +528,10 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         </>
       )}
 
-      <SectionAnchors items={anchors} refreshKey={data.loading} />
+      {overviewReady && (sectionsReady ? <SectionAnchors items={anchors} refreshKey={data.loading} /> : <ProfileChipsSkeleton />)}
 
       {/* Overview */}
-      <section id="overview" className="scroll-mt-[120px] flex flex-col gap-2.5 px-4 pt-3" data-testid="profile-section-overview">
+      {overviewReady && <section id="overview" className="scroll-mt-[120px] flex flex-col gap-2.5 px-4 pt-3" data-testid="profile-section-overview">
         {playsAt && !playsAt.missing && (
           <FactTile
             full
@@ -559,8 +574,9 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         {/* Level played first, then the club's own view (application, fit). Recruiters only. */}
         {showLevel && <div data-testid="profile-level"><LevelCard level={level} loading={levelLoading} /></div>}
         {props.clubViewSlot}
-      </section>
+      </section>}
 
+      {!sectionsReady ? <ProfileSectionsSkeleton chips={!overviewReady} /> : <>
       {/* Videos: highlights + full matches (reels live in the grid) */}
       {((owner && !isCoach) || shownVideoCount > 0) && (
         <Section id="videos" title={t('playerProfileV2.videos.title')} action={shownVideoCount > 0 ? t('playerProfileV2.videos.seeAll', { count: shownVideoCount }) : null} onAction={() => props.onOpenSection('videos')}>
@@ -687,7 +703,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         </Section>
       )}
 
-      {profileId && <CommentsPreview profileId={profileId} profileRole={profile.role} owner={owner} />}
+      {profileId && <CommentsPreview comments={comments} profileId={profileId} profileRole={profile.role} owner={owner} />}
 
       {/* About */}
       {(owner || bio || relocation) && (
@@ -705,6 +721,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           </div>
         </Section>
       )}
+      </>}
 
       </ProfileLayout>
 

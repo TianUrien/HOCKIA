@@ -2,9 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { Camera, Instagram, Settings, Share } from 'lucide-react'
 import { DrawerMenuButton } from '@/components/nav/NavDrawer'
-import { getImageUrl, getLqipUrl } from '@/lib/imageUrl'
+import { useCoverPhotos } from '@/hooks/useCoverPhotos'
 import { GLASS, roleGradient, type CommunityRole } from '@/lib/communityCard'
-import { BlurImage } from '@/components/home/v1/BlurImage'
+import { CoverPhoto } from './CoverPhoto'
 import { NationalityPills } from '@/components/ui/NationalityBadges'
 import type { NationalityCountry } from '@/lib/nationality'
 import { cn } from '@/lib/utils'
@@ -25,6 +25,8 @@ import { useProfileT } from '@/i18n/ns/profile'
  */
 export interface ProfileHeroProps {
   photos: string[]
+  /** The gallery is still being read: the role colour alone, no "no photo" figure yet. */
+  photosPending?: boolean
   name: string
   age?: number | null
   roleLine: string | null
@@ -58,19 +60,13 @@ const SCRIM =
 
 const GLASS_BTN = cn('flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] text-white', GLASS)
 
-export function ProfileHero({ photos, name, age, roleLine, place, nationalities = [], instagram, role, owner, fitPill, onBack, onShare, moreMenu, onCamera, onSettings, onAi, badge, roleLineAction }: ProfileHeroProps) {
+export function ProfileHero({ photos: urls, photosPending = false, name, age, roleLine, place, nationalities = [], instagram, role, owner, fitPill, onBack, onShare, moreMenu, onCamera, onSettings, onAi, badge, roleLineAction }: ProfileHeroProps) {
   const t = useProfileT()
   const [index, setIndex] = useState(0)
+  // The role colour is always the base; a photo covers it once decoded.
+  const { photos, settled, isReady } = useCoverPhotos(urls)
   const count = photos.length
   useEffect(() => { if (index >= count) setIndex(0) }, [count, index])
-
-  // Preload the neighbours so a tap never waits on the network.
-  useEffect(() => {
-    for (const i of [index + 1, index - 1]) {
-      const url = photos[(i + count) % count]
-      if (url && count > 1) { const img = new Image(); img.src = getImageUrl(url, 'lightbox') ?? url }
-    }
-  }, [index, photos, count])
 
   const tap = (e: React.MouseEvent<HTMLDivElement>) => {
     if (count < 2) return
@@ -82,18 +78,18 @@ export function ProfileHero({ photos, name, age, roleLine, place, nationalities 
 
   const current = photos[index] ?? null
   return (
-    <section className="relative h-[540px] w-full overflow-hidden bg-ink-1 lg:h-[min(480px,max(400px,calc(100dvh-200px)))] xl:h-[min(640px,max(400px,calc(100dvh-200px)))]" data-testid="profile-hero" style={current ? undefined : { backgroundImage: roleGradient(role) }}>
+    <section className="relative h-[540px] w-full overflow-hidden lg:h-[min(480px,max(400px,calc(100dvh-200px)))] xl:h-[min(640px,max(400px,calc(100dvh-200px)))]" data-testid="profile-hero" style={{ backgroundImage: roleGradient(role) }}>
       {current && (
         <div className="absolute inset-0" onClick={tap} aria-hidden="true">
-          <BlurImage key={current} src={getImageUrl(current, 'lightbox') ?? current} lqip={getLqipUrl(current)} eager className="h-full w-full" />
+          <CoverPhoto url={isReady(current) ? current : null} />
         </div>
       )}
-      {!current && !owner && (
+      {!current && !photosPending && !owner && (
         <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center pb-24">
           <span className="block h-32 w-32 overflow-hidden rounded-full ring-1 ring-white/25"><RolePlaceholder role={isRoleAvatarRole(role) ? role : 'player'} label="" /></span>
         </span>
       )}
-      {!current && owner && (
+      {!current && !photosPending && owner && (
         // PR25: a new profile gets the dashed photo target in the hero itself.
         <button type="button" onClick={onCamera} className="absolute left-1/2 top-[34%] z-10 flex h-[120px] w-[120px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1.5 rounded-full border-2 border-dashed border-white/50 bg-white/10 text-[13px] font-semibold text-white" data-testid="profile-hero-add-photos">
           <Camera className="h-6 w-6" strokeWidth={1.6} /> {t('profileHero.addPhotos')}
@@ -116,7 +112,7 @@ export function ProfileHero({ photos, name, age, roleLine, place, nationalities 
         </div>
       </div>
 
-      {count > 1 && (
+      {count > 1 && settled && (
         <div className="pointer-events-none absolute inset-x-4 top-[calc(max(env(safe-area-inset-top),12px)+56px)] flex gap-1" aria-label={t('profileHero.photoPosition', { index: index + 1, count })}>
           {photos.map((p, i) => (
             <span key={p} className={cn('h-[3px] flex-1 rounded-[2px] transition-colors duration-150', i === index ? 'bg-white' : 'bg-white/40')} />

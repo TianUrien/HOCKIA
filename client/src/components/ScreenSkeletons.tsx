@@ -69,6 +69,35 @@ export function RoleDetailSkeleton() {
   )
 }
 
+/**
+ * A profile's chips and sections while it is not known which of them exist
+ * (useSectionsReady): shapes in the sections' own spacing, then all of them at
+ * once. `chips` false: the row of chips is already up.
+ */
+export function ProfileSectionsSkeleton({ chips = true }: { chips?: boolean }) {
+  return (
+    <div data-testid="profile-sections-skeleton" aria-hidden="true">
+      {chips && <ProfileChipsSkeleton />}
+      {[0, 1].map((i) => (
+        <div key={i} className="flex flex-col gap-3 px-4 pt-6">
+          <Skeleton width={140} height={24} />
+          <Skeleton height={72} className="rounded-[20px]" />
+          <Skeleton height={72} className="rounded-[20px]" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** SectionAnchors' row: 34 px chips in 44 px targets. */
+export function ProfileChipsSkeleton() {
+  return (
+    <div className="flex gap-2 overflow-hidden px-4 pb-1.5 pt-3.5" aria-hidden="true">
+      {[96, 84, 110, 72].map((w, i) => <div key={i} className="flex h-11 shrink-0 items-center"><Skeleton width={w} height={34} className="rounded-full" /></div>)}
+    </div>
+  )
+}
+
 /** Own and public profiles (ProfileHero 540 px person hero, ClubHero 480 px with crest tile; ProfileLayout columns). */
 /** `visited`: someone else's profile has no tab bar, so none shows up before it. */
 export function ProfileSkeleton({ variant = 'person', visited = false }: { variant?: 'person' | 'club'; visited?: boolean }) {
@@ -89,21 +118,15 @@ export function ProfileSkeleton({ variant = 'person', visited = false }: { varia
             </div>
           </div>
         </div>
-        <div className="flex flex-col gap-7 px-5 pb-6 pt-5 lg:px-0 lg:pt-0">
-          <div className="flex gap-2.5 lg:hidden">
-            <Skeleton height={52} className="flex-1 rounded-full" />
-            <Skeleton height={52} className="flex-1 rounded-full" />
-          </div>
-          {[0, 1].map((i) => (
-            <div key={i} className="flex flex-col gap-3">
-              <Skeleton width="40%" height={20} />
-              <div className="grid grid-cols-2 gap-2.5">
-                <Skeleton height={64} className="rounded-[12px]" />
-                <Skeleton height={64} className="rounded-[12px]" />
-              </div>
-              <Skeleton width="90%" height={14} />
+        <div className="pb-6">
+          {/* The member's own buttons; on someone else's profile they are fixed at the bottom. */}
+          {!visited && (
+            <div className="flex gap-2.5 px-4 pt-4">
+              <Skeleton height={44} className="flex-1 rounded-full" />
+              <Skeleton height={44} className="flex-1 rounded-full" />
             </div>
-          ))}
+          )}
+          <ProfileSectionsSkeleton />
         </div>
       </div>
     </div>

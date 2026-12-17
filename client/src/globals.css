@@ -829,6 +829,7 @@ html {
 .hockia-step-out { animation: hockia-step-out 150ms cubic-bezier(.4, 0, 1, 1) both; }
 .hockia-pop { animation: hockia-pop 420ms cubic-bezier(.2, 0, 0, 1); }
 .hockia-count-roll { display: inline-block; animation: hockia-count-roll 250ms cubic-bezier(.2, 0, 0, 1) both; }
+.hockia-cover-in { animation: hockia-fade-in 200ms linear both; }
 .hockia-ball-spin { animation: hockia-ball-spin 600ms linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .hockia-step-in { animation: hockia-fade-in 150ms linear both; }
