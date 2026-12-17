@@ -697,7 +697,8 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
 
   return (
     <div className="flex h-app-screen flex-col bg-white lg:hidden" data-testid="applicant-review-screen">
-      <div className="flex-1 overflow-y-auto pb-40">
+      {/* Room for the decision bar when enlarged text wraps it to three rows. */}
+      <div className="flex-1 overflow-y-auto pb-[13.5rem]">
         {error && <p className="px-5 py-6 text-row text-ink-2">{error}</p>}
         {p && review && (
           <>
