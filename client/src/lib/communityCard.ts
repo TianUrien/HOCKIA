@@ -10,6 +10,7 @@ import { tCommunity } from '@/i18n/ns/community'
 import { tEnums } from '@/i18n/ns/enums'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { countryLabel } from '@/i18n/countryNames'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 export type CommunityRole = 'player' | 'coach' | 'club' | 'brand' | 'umpire'
 
@@ -70,7 +71,7 @@ export function cardRoleLine(m: CardMember): string {
       return spec && spec !== plain && spec !== tEnums('coachSpecialization.other_coach') ? tCommunity('card.roleLine.coach', { specialty: spec }) : plain
     }
     case 'umpire':
-      return m.umpire_level?.trim() ? tCommunity('card.roleLine.umpire', { level: m.umpire_level.trim() }) : tEnums('role.umpire')
+      return umpireLevelLabel(m.umpire_level) ? tCommunity('card.roleLine.umpire', { level: umpireLevelLabel(m.umpire_level) ?? '' }) : tEnums('role.umpire')
     case 'brand': {
       const cat = brandCategoryLabel(m.brand_category ?? null)
       return cat ? tCommunity('card.roleLine.brand', { category: cat }) : tEnums('role.brand')

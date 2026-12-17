@@ -3,6 +3,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet'
 import { FitCard } from '@/components/club/FitCard'
 import { categoryToDisplay } from '@/lib/hockeyCategories'
 import { fitHasConfirmedMiss, fitRows } from '@/lib/clubRecruiting'
+import { contextPillLabel } from '@/lib/findPlayers'
 import { appliedLine } from '@/lib/profileD2'
 import type { ClubRole, ClubViewApplication, ClubViewFit } from '@/hooks/useClubViewOfPlayer'
 import { useWorldT } from '@/i18n/ns/world'
@@ -54,7 +55,7 @@ export function FitForRoleCard({ fit, role, player, leagueSelfReported = false }
   })
   // Names the role it measures (round 6): the active "Ranked for" role, else
   // the one applied to, else the only open role.
-  return <FitCard state={fit.state} rows={rows} title={t('club.viewCards.fitFor', { title: role.title })} />
+  return <FitCard state={fit.state} rows={rows} title={t('club.viewCards.fitFor', { title: contextPillLabel({ type: 'opportunity', label: role.title, target_position: role.position ?? null, target_category: role.gender }) })} />
 }
 
 export function ShortlistRoleSheet({ open, roles, shortlistedRoleIds, appliedRoleId, onPick, onClose }: {

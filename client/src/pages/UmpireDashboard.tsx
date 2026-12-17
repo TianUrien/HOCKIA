@@ -82,6 +82,7 @@ import { trackReferenceBadgeClick } from '@/lib/analytics'
 import ShareProfileButton from '@/components/profile/ShareProfileButton'
 import { useProfileT } from '@/i18n/ns/profile'
 import { placeText } from '@/i18n/countryNames'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 export type UmpireProfileShape =
   Partial<Profile> &
@@ -516,7 +517,7 @@ export default function UmpireDashboard({
                 {profile.umpire_level && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-surface-grouped px-2.5 py-1 text-xs font-medium text-ink-2">
                     <Award className="w-3 h-3" />
-                    {profile.umpire_level}
+                    {umpireLevelLabel(profile.umpire_level)}
                   </span>
                 )}
                 {profile.federation && (
@@ -717,7 +718,7 @@ export default function UmpireDashboard({
                       {profile.umpire_level && (
                         <div>
                           <dt className="text-sm font-medium text-gray-500 mb-1">{t('umpireDashboard.certification.level')}</dt>
-                          <dd className="text-gray-900 font-medium">{profile.umpire_level}</dd>
+                          <dd className="text-gray-900 font-medium">{umpireLevelLabel(profile.umpire_level)}</dd>
                         </div>
                       )}
                       {profile.federation && (

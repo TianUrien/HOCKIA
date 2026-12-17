@@ -97,5 +97,15 @@
       "description": "Otro rol técnico o de staff"
     },
     "fallback": "Entrenador/a"
+  },
+  "umpireLevel": {
+    "fihWorldPanel": "Panel mundial de la FIH",
+    "fihInternational": "Árbitro/a internacional de la FIH",
+    "continentalPanel": "Panel continental",
+    "nationalPanel": "Panel nacional",
+    "national": "Nacional",
+    "regional": "Regional",
+    "club": "Club",
+    "learning": "En formación"
   }
 }

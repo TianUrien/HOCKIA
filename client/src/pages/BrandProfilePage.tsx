@@ -185,7 +185,7 @@ export default function BrandProfilePage() {
           </div>
         )}
 
-        <PublicProfileFooterCTA />
+        <PublicProfileFooterCTA aboveActionBar={false} />
       </div>
     </>
   )

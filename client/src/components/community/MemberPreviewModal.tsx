@@ -60,6 +60,7 @@ import { MemberPreviewSheet } from './MemberPreviewSheet'
 import { useCommunityT } from '@/i18n/ns/community'
 import { useEnumsT } from '@/i18n/ns/enums'
 import { placeText } from '@/i18n/countryNames'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 const BRAND_CATEGORIES = ['equipment', 'apparel', 'accessories', 'nutrition', 'technology', 'coaching', 'recruiting', 'media', 'services', 'other'] as const
 type BrandCategory = (typeof BRAND_CATEGORIES)[number]
@@ -406,7 +407,7 @@ export function MemberPreviewModal({ member, onClose }: MemberPreviewModalProps)
                 {member.role === 'umpire' && member.umpire_level && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-surface-grouped px-2 py-0.5 text-xs font-medium text-ink-2">
                     <Shield className="w-3 h-3" />
-                    {member.umpire_level}
+                    {umpireLevelLabel(member.umpire_level)}
                   </span>
                 )}
                 <ConditionalAvailabilityPill
