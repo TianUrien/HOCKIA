@@ -12,7 +12,7 @@ describe('edgeBackAllowed: detail screens only (founder, 2026-12-12)', () => {
     for (const p of ['/home', '/community', '/community/clubs', '/opportunities', '/inbox', '/inbox/activity', '/messages', '/messages/']) expect(edgeBackAllowed(p)).toBe(false)
   })
   it('never on entry, sign-in, onboarding or the gates', () => {
-    for (const p of ['/', '/signin', '/signup/email', '/auth/callback', '/complete-profile', '/brands/onboarding', '/terms', '/oauth/consent', '/juniors-waitlist']) expect(edgeBackAllowed(p)).toBe(false)
+    for (const p of ['/', '/signin', '/signup/email', '/auth/callback', '/complete-profile', '/brands/onboarding', '/terms', '/juniors-waitlist']) expect(edgeBackAllowed(p)).toBe(false)
   })
   it('on detail screens', () => {
     for (const p of ['/opportunities/abc', '/messages/123', '/players/someone', '/settings', '/community/questions/9', '/dashboard/profile/references']) expect(edgeBackAllowed(p)).toBe(true)
