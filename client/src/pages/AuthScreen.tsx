@@ -20,6 +20,7 @@ import { networkErrorCopy } from '@/lib/networkCopy'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { CheckCircle2, Loader2 } from 'lucide-react'
 import { Trans } from 'react-i18next'
+import { PageLoader } from '@/components/PageLoader'
 import { OAuthButtons } from '@/components/auth/OAuthButtons'
 import { detectInAppBrowser } from '@/lib/inAppBrowser'
 import { AuthHeading, AuthPage, FormError, OrDivider } from '@/components/auth/authUi'
@@ -224,6 +225,10 @@ export default function AuthScreen() {
   )
   // English / Español, in the footer above the switch line: found before any form is read.
   const languageSwitch = <LanguageSwitch />
+
+  // Signed in, and the effect above is about to leave. The Terms check mounts
+  // this screen again at that moment, so the form would come back empty.
+  if (user) return <PageLoader />
 
   // ── Sent state ──
   if (sentTo) {

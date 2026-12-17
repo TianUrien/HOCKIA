@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -53,6 +53,11 @@ describe('where a signed-in member starts', () => {
   })
 
   it('email sign-in opens Home', async () => { show('/signin', <AuthScreen />); await goes('/home') })
+  it('never shows the empty form again once the member is in', () => {
+    show('/signin', <AuthScreen />)
+    expect(screen.getByTestId('page-spinner')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+  })
   it('email sign-in from a shared opportunity opens that opportunity', async () => { show('/signin?next=%2Fopportunities%2Fabc', <AuthScreen />); await goes('/opportunities/abc') })
   it('the sign-in buttons carry the page the visitor is on, never the front page or an auth screen', () => {
     expect(signInPath('/opportunities/abc')).toBe('/signin?next=%2Fopportunities%2Fabc')
