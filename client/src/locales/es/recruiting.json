@@ -45,7 +45,7 @@
       "pending": "No hay postulaciones en espera. Las nuevas aparecen aquí.",
       "shortlisted": "Todavía no hay nadie en preselección.",
       "maybe": "No hay nadie en Tal vez.",
-      "rejected": "No hay postulaciones descartadas.",
+      "rejected": "No hay postulaciones en No encaja.",
       "closed": "Todavía no hay postulaciones cerradas."
     },
     "cancel": "Cancelar",
@@ -83,7 +83,7 @@
       "pending": "No hay postulaciones en espera. Las nuevas aparecen aquí.",
       "shortlisted": "Todavía no hay nadie en preselección.",
       "maybe": "No hay nadie en Tal vez.",
-      "rejected": "No hay postulaciones descartadas.",
+      "rejected": "No hay postulaciones en No encaja.",
       "closed": "Todavía no hay postulaciones cerradas."
     },
     "cancel": "Cancelar",

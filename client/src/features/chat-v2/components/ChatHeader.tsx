@@ -16,6 +16,7 @@ import { useReportAction } from '@/components/safety/useReportAction'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useInboxT } from '@/i18n/ns/inbox'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 interface ChatHeaderProps {
   participant?: ConversationParticipant
@@ -60,7 +61,7 @@ function useParticipantDetail(participant: ConversationParticipant | undefined):
           role === 'player' ? humanizeToken(data.position) :
           role === 'coach' ? (data.coach_specialization ? coachSpecialtyLabel(data.coach_specialization, data.coach_specialization_custom) : null) :
           role === 'club' ? clubLeadLeague(data.mens_league_division, data.womens_league_division) :
-          role === 'umpire' ? data.umpire_level : null
+          role === 'umpire' ? umpireLevelLabel(data.umpire_level) : null
         const active = Boolean(data.show_last_active && data.last_active_at && Date.now() - new Date(data.last_active_at).getTime() < 86_400_000)
         const next = { line: identityLine(role, extra), active }
         detailCache.set(id, next)

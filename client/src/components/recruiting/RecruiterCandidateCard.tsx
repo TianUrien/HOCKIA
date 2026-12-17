@@ -31,6 +31,7 @@ import { isRoleAvatarRole } from '@/lib/roleAvatar'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
 import { useEnumsT } from '@/i18n/ns/enums'
 import { placeText } from '@/i18n/countryNames'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 /** Fields the card reads — a structural subset of the Community member row, so
  *  PeopleListView can pass `member` straight through. Most are optional so a
@@ -157,11 +158,11 @@ function coachSpecLabel(t: CardT, member: RecruiterCardMember): string | null {
   return /coach/i.test(human) ? human : t('candidateCard.coachSpecFallback', { spec: human })
 }
 
-function umpireLevelLabel(t: CardT, member: RecruiterCardMember): string | null {
-  const raw = member.umpire_level?.trim()
+function umpireLevelFact(t: CardT, member: RecruiterCardMember): string | null {
+  const raw = umpireLevelLabel(member.umpire_level)
   if (!raw) return null
   const human = titleCase(raw)
-  return /umpire|official/i.test(human) ? human : t('candidateCard.umpireLevel', { level: human })
+  return /umpire|official|árbitr/i.test(human) ? human : t('candidateCard.umpireLevel', { level: human })
 }
 
 /** The role-defining noun under the name (line 4) — always present. */
@@ -225,7 +226,7 @@ function tileDetail(t: CardT, te: EnumsT, member: RecruiterCardMember): string {
       fact = coachSpecLabel(t, member)
       break
     case 'umpire':
-      fact = umpireLevelLabel(t, member)
+      fact = umpireLevelFact(t, member)
       break
     case 'club':
       // The club's league on Hockia (its linked club's league), else where it is.

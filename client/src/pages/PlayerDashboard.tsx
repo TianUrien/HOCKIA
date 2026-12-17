@@ -59,7 +59,7 @@ import { recruiterMinorMessage, recruiterCannotStartWith } from '@/lib/recruiter
 import type { KeyFactAction, KeyFactsViewer } from '@/lib/keyFacts'
 import type { ChecklistKey } from '@/lib/openToPlayScreen'
 import PlayerProfileV2 from '@/components/profile/v2/PlayerProfileV2'
-import { roleTitle } from '@/lib/homeEngagement'
+import { contextPillLabel } from '@/lib/findPlayers'
 import { useProfileT } from '@/i18n/ns/profile'
 import { countryLabel } from '@/i18n/countryNames'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
@@ -757,7 +757,7 @@ export default function PlayerDashboard({ profileData, readOnly = false, isOwnPr
                 : {
                     enabled: clubView.enabled,
                     fit: clubView.fit,
-                    fitRoleTitle: clubView.fitRole ? roleTitle(clubView.fitRole.position ?? null, clubView.fitRole.gender, clubView.fitRole.title) : null,
+                    fitRoleTitle: clubView.fitRole ? contextPillLabel({ type: 'opportunity', label: clubView.fitRole.title, target_position: clubView.fitRole.position ?? null, target_category: clubView.fitRole.gender }) : null,
                     shortlisted: clubView.shortlisted,
                     busy: clubView.busy,
                     onShortlist: handleShortlist,

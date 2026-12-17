@@ -222,9 +222,12 @@ export function OpportunityDetailMobile({
       <div ref={coverRef}>
       <RoleCover coverUrl={vacancy.cover_url} crestUrl={identity.displayLogo} palette={palette} scrim="hero" className="w-full" style={{ height: HERO_HEIGHT }}>
         <div className="absolute right-4 flex items-center gap-2.5" style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }}>
+          {/* Only the owner can open a draft: nothing to share yet. */}
+          {!draft && (
           <button type="button" onClick={() => void share()} aria-label={t('detail.share')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px] before:absolute before:-inset-1 before:content-['']" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
             <Share className="h-[18px] w-[18px]" strokeWidth={1.8} />
           </button>
+          )}
           {showMore && (
             <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
               <MoreMenu items={[report.item]} label={t('detail.moreOptions')} title={vacancy.title ?? undefined} triggerClassName="flex h-9 w-9 items-center justify-center rounded-full text-white" iconClassName="h-[18px] w-[18px]" testId="role-more-menu" />

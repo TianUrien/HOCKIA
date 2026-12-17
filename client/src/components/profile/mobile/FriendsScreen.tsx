@@ -17,6 +17,7 @@ import { getImageUrl } from '@/lib/imageUrl'
 import { coachSpecialtyLabel, humanizeToken, identityLine } from '@/lib/identity'
 import { profilePath } from '@/lib/profileNavigation'
 import { useProfileT } from '@/i18n/ns/profile'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 /**
  * Friends / Friends — public (Figma 101:460 · 250:581): one screen, two
@@ -38,7 +39,7 @@ interface FriendsScreenProps {
 function detailFor(p: FriendPerson): string | null {
   if (p.role === 'player') return humanizeToken(p.position)
   if (p.role === 'coach') return coachSpecialtyLabel(p.coachSpecialization, p.coachSpecializationCustom)
-  if (p.role === 'umpire') return p.umpireLevel
+  if (p.role === 'umpire') return umpireLevelLabel(p.umpireLevel)
   return null
 }
 

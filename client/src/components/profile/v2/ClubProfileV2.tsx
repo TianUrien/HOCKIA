@@ -37,6 +37,7 @@ import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
 import { CommentsPreview, FacesRow, PostsPhotosGrid, RoleRow, Section, type GridTile } from './ProfileSections'
 import { placeText } from '@/i18n/countryNames'
+import { midSentence } from '@/lib/midSentence'
 
 /**
  * Profile v2 — club, phone (Figma PR6 public 106:255 / PR7 own 107:302).
@@ -87,7 +88,7 @@ function DetailRow({ label, value, onClick, href, tone }: { label: string; value
   return (
     <div className="flex items-center gap-3 border-b border-line py-3 text-[14px] leading-[19px]">
       <span className="flex-1 text-ink-2">{label}</span>
-      {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="min-w-0">{v}</a> : onClick ? <button type="button" onClick={onClick} className="min-w-0">{v}</button> : v}
+      {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="-my-3 flex min-h-[44px] min-w-0 items-center">{v}</a> : onClick ? <button type="button" onClick={onClick} className="-my-3 flex min-h-[44px] min-w-0 items-center">{v}</button> : v}
     </div>
   )
 }
@@ -126,7 +127,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
   const flag = countries.find((c) => c.id === profile.nationality_country_id)?.flag_emoji ?? null
   const base = placeText(profile.base_location?.trim()) || null
   const founded = profile.year_founded ?? null
-  const placeLine = [base ? [flag, base].filter(Boolean).join(' ') : null, founded ? t('club.profile.founded', { year: founded }) : null].filter(Boolean).join(', ') || null
+  const placeLine = [base ? [flag, base].filter(Boolean).join(' ') : null, founded ? (base ? midSentence(t('club.profile.founded', { year: founded })) : t('club.profile.founded', { year: founded })) : null].filter(Boolean).join(', ') || null
   const openRoles = data.openRoles
   const recruiting = openRoles.length > 0
   const coverPhotos = useMemo(() => data.photos.map((p) => p.url).filter(Boolean).slice(0, 4), [data.photos])
@@ -276,7 +277,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
 
       <SectionAnchors items={anchors} refreshKey={data.loading} />
 
-      {visitor && socialText && (
+      {visitor && friendsHere > 0 && (
         <div className="px-4 pt-3">
           <FacesRow
             people={atClub.people.map((p) => ({ id: p.id, full_name: p.fullName, avatar_url: p.avatarUrl, role: p.role }))}
@@ -290,7 +291,8 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
       {(owner || recruiting) && (
         <Section
           id="roles"
-          title={recruiting ? t('club.profile.openRolesWithCount', { count: openRoles.length }) : t('club.profile.openRoles')}
+          title={t('club.profile.openRoles')}
+          count={recruiting ? openRoles.length : null}
           action={owner ? t('club.profile.postRole') : openRoles.length > 2 ? t('club.profile.seeAllRoles') : null}
           actionLabel={owner ? t('club.profile.postRoleAria') : undefined}
           onAction={owner ? props.onPostRole : () => navigate('/opportunities')}
@@ -309,11 +311,11 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
 
       {/* Squad */}
       {(owner || data.memberCount > 0) && (
-        <Section id="squad" title={data.memberCount > 0 ? t('club.profile.squadWithCount', { count: data.memberCount }) : t('club.profile.squad')} action={owner ? t('club.profile.manage') : data.memberCount > data.members.length ? t('club.profile.seeAllSquad') : null} onAction={props.onOpenSquad}>
+        <Section id="squad" title={t('club.profile.squad')} count={data.memberCount > 0 ? data.memberCount : null} action={owner ? t('club.profile.manage') : data.memberCount > data.members.length ? t('club.profile.seeAllSquad') : null} onAction={props.onOpenSquad}>
           {data.members.length > 0 ? (
-            <div className="flex gap-3.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex gap-1.5 overflow-x-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {data.members.map((m) => (
-                <button key={m.id} type="button" onClick={() => navigate(m.role === 'coach' ? `/coaches/id/${m.id}` : `/players/id/${m.id}`)} className="flex w-16 shrink-0 flex-col items-center gap-1" data-testid="club-squad-face">
+                <button key={m.id} type="button" onClick={() => navigate(m.role === 'coach' ? `/coaches/id/${m.id}` : `/players/id/${m.id}`)} className="flex w-[76px] shrink-0 flex-col items-center gap-1" data-testid="club-squad-face">
                   <FaceCircle url={m.avatarUrl} name={m.fullName} role={m.role} size="avatar-md" initialsClassName="text-[18px]" className="h-16 w-16" />
                   <span className="w-full truncate text-center text-secondary font-semibold text-ink-1">{m.fullName.split(/\s+/)[0]}</span>
                   <span className="w-full truncate text-center text-caption text-ink-3">{m.role === 'coach' ? tEnums('role.coach') : positionLabel(m.position) || tEnums('role.player')}</span>

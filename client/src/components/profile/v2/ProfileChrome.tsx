@@ -113,6 +113,8 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
     setActive(id)
   }
 
+  // One section has nothing to jump to.
+  if (items.length < 2) return null
   return (
     <nav
       // Phone: under the compact header; desktop: under the app header.

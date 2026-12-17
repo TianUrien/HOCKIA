@@ -57,6 +57,7 @@ const RecruiterFitExplain = lazyWithRetry(() => import('@/components/recruiting/
 import { FitBadge } from '@/components/ui/FitBadge'
 import { countryLabel } from '@/i18n/countryNames'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 /**
  * Member preview, full screen (Figma Community P7–P12, P16, P22–P24). Opens
@@ -293,7 +294,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
     switch (member.role) {
       case 'player': return [positionLabel(member.position) ?? tEnums('role.player'), teamLabel(member.playing_category)]
       case 'coach': return [coachSpecialtyLabel(member.coach_specialization, member.coach_specialization_custom) ?? tEnums('role.coach'), coachTeam]
-      case 'umpire': return [tEnums('role.umpire'), member.umpire_level]
+      case 'umpire': return [tEnums('role.umpire'), umpireLevelLabel(member.umpire_level)]
       case 'club': return [tEnums('role.club'), league]
       default: return [tEnums('role.brand'), brandCategoryLabel(member.brand_category)]
     }
@@ -317,7 +318,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
         list.push({ label: t('fullPreview.facts.available'), value: availableLabel(member) })
         break
       case 'umpire':
-        list.push({ label: t('fullPreview.facts.level'), value: member.umpire_level?.trim() || null })
+        list.push({ label: t('fullPreview.facts.level'), value: umpireLevelLabel(member.umpire_level) })
         list.push({ label: t('fullPreview.facts.passport'), value: passportText(passports) })
         list.push({ label: t('fullPreview.facts.basedIn'), value: city })
         break

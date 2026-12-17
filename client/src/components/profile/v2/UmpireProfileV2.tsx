@@ -42,6 +42,7 @@ import { useProfileT } from '@/i18n/ns/profile'
 import { useEnumsT } from '@/i18n/ns/enums'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { countryLabel } from '@/i18n/countryNames'
+import { languageLabel, umpireLevelLabel } from '@/lib/umpireLabels'
 
 /**
  * Profile v2 — umpire, phone (Figma PR23 137:1000 · PR25 empty 141:1056).
@@ -127,7 +128,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   // ── Identity ────────────────────────────────────────────────────────────
   const name = profile.full_name?.trim() || t('umpireProfileV2.nameFallback')
   const age = (profile as { server_age?: number | null }).server_age ?? (profile.date_of_birth ? calculateAge(profile.date_of_birth) : null)
-  const level = profile.umpire_level?.trim() || null
+  const level = umpireLevelLabel(profile.umpire_level)
   const spec = specializationLabel(profile.officiating_specialization, t)
   // Same lead as the Community card and preview ("Umpire · Regional"), then the format.
   const roleLine = [tEnum('role.umpire'), level, spec].filter(Boolean).join(', ')
@@ -373,7 +374,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
             {languages.length > 0 && (
               <div className="mt-2 flex items-center justify-between gap-3 border-b border-line py-3">
                 <span className="text-[14px] text-ink-2">{t('umpireProfileV2.about.languages')}</span>
-                <span className="min-w-0 truncate text-right text-[14px] font-semibold text-ink-1">{languages.join(', ')}</span>
+                <span className="min-w-0 text-right text-[14px] font-semibold text-ink-1">{languages.map(languageLabel).join(', ')}</span>
               </div>
             )}
           </div>

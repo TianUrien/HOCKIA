@@ -980,7 +980,7 @@
     "roles": {
       "title": "Oportunidades abiertas",
       "post": "+ Publicar",
-      "seeAll": "Ver todo",
+      "seeAll": "Ver todas",
       "empty": "No hay oportunidades abiertas por ahora.",
       "seeAllCount_one": "Ver {{count}} oportunidad",
       "seeAllCount_many": "Ver las {{count}} oportunidades",
@@ -1100,8 +1100,7 @@
     "label": "Incorporación vía Hockia"
   },
   "publicProfileFooterCTA": {
-    "eyebrow": "Con la tecnología de Hockia",
-    "title": "Crear tu perfil en Hockia",
+    "title": "Crea tu perfil en Hockia",
     "body": "Arma tu perfil de hockey sobre césped y compártelo con clubes, cuerpos técnicos y toda la comunidad del hockey.",
     "signUp": "Crear cuenta"
   },

@@ -196,7 +196,7 @@ export interface ContextLike {
 
 /** A saved context's name, or the title the club wrote for the opportunity (`title`: its current one);
  *  else "Midfielder, Men's" (position + team); else the label. */
-export function contextPillLabel(ctx: ContextLike | null, title?: string | null): string {
+export function contextPillLabel(ctx: Pick<ContextLike, 'type' | 'label' | 'target_position' | 'target_category'> | null, title?: string | null): string {
   if (!ctx) return tRecruiting('findPlayers.noContext')
   // Two posts can share position and team, so an opportunity reads by its own title; a default
   // title ("Men's midfielder") keeps position and team, like an unnamed search.

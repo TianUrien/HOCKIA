@@ -64,7 +64,7 @@ export function FactTile({ label, value, detail, tone, leading, onClick, full = 
       <span className="min-w-0 flex-1">
         <span className="block text-micro font-semibold uppercase text-ink-3">{label}</span>
         <span className={cn('block text-[16px] font-semibold leading-[21px]', 'line-clamp-2 break-words', tone === 'positive' ? 'text-[#15803d]' : tone === 'muted' ? 'text-ink-3' : 'text-ink-1')}>{value}</span>
-        {detail && <span className="block truncate text-secondary text-ink-2">{detail}</span>}
+        {detail && <span className="line-clamp-2 text-secondary text-ink-2">{detail}</span>}
       </span>
       {onClick && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink-4" strokeWidth={2} />}
     </>
@@ -123,7 +123,7 @@ export function PostsPhotosGrid({ tiles }: { tiles: GridTile[] }) {
     return cn(
       'rounded-[4px]',
       r === 0 && c === 0 && 'rounded-tl-[14px]',
-      r === 0 && c === 2 && 'rounded-tr-[14px]',
+      i === Math.min(2, shown.length - 1) && 'rounded-tr-[14px]',
       r === last && c === 0 && 'rounded-bl-[14px]',
       r === last && i === shown.length - 1 && 'rounded-br-[14px]',
     )

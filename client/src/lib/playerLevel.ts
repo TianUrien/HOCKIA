@@ -1,4 +1,5 @@
 import { tRecruiting } from '@/i18n/ns/recruiting'
+import { countryLabel } from '@/i18n/countryNames'
 
 /**
  * "Level played" (recruiter surfaces only): the facts a club reads to judge
@@ -122,7 +123,7 @@ export function levelRows(level: PlayerLevel): LevelRow[] {
       key: 'league',
       label: t('levelCard.league'),
       value: l.name,
-      detail: list([withFlag(l.flag, l.countryName), divisionLabel(l.tier), l.clubName ? (l.current ? t('levelCard.withClubNow', { club: l.clubName }) : t('levelCard.withClub', { club: l.clubName })) : null]) || null,
+      detail: list([withFlag(l.flag, countryLabel(l.countryName)), divisionLabel(l.tier), l.clubName ? (l.current ? t('levelCard.withClubNow', { club: l.clubName }) : t('levelCard.withClub', { club: l.clubName })) : null]) || null,
     })
   } else if (level.selfReported) {
     rows.push({
@@ -137,7 +138,7 @@ export function levelRows(level: PlayerLevel): LevelRow[] {
     rows.push({
       key: 'national',
       label: t('levelCard.nationalTeam'),
-      value: list([withFlag(n.flag, n.countryName) ?? t('levelCard.national.unnamed'), nationalLevelLabel(n.level)]),
+      value: list([withFlag(n.flag, countryLabel(n.countryName)) ?? t('levelCard.national.unnamed'), nationalLevelLabel(n.level)]),
       detail: n.caps && n.caps > 0 ? t('levelCard.caps', { count: n.caps }) : null,
     })
   }
@@ -150,6 +151,6 @@ export function levelLine(level: PlayerLevel | null | undefined): string | null 
   const parts: (string | null)[] = []
   if (level.league) parts.push(list([level.league.name, divisionLabel(level.league.tier)]))
   else if (level.selfReported) parts.push(level.selfReported.name)
-  if (level.national) parts.push(list([level.national.countryName, nationalLevelLabel(level.national.level)]).replace(', ', ' ') || t('levelCard.nationalTeam'))
+  if (level.national) parts.push(list([countryLabel(level.national.countryName), nationalLevelLabel(level.national.level)]).replace(', ', ' ') || t('levelCard.nationalTeam'))
   return list(parts) || null
 }
