@@ -112,6 +112,10 @@ export default function NativeWelcome() {
   // ── Redirect already-authenticated users out (same contract as Landing) ──
   useEffect(() => {
     if (authLoading) return
+    // A tapped notification or link already chose a page: this screen stays
+    // mounted while that page's code loads, and its redirect sent one start in
+    // a few to Home instead.
+    if (window.location.pathname !== '/') return
     if (user && profile) {
       const destination = safeRedirectPath(redirectTo, SIGNED_IN_START)
       try {
