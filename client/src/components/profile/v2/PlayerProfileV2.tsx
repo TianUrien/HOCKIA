@@ -22,7 +22,7 @@ import { useVideoAccessSummary } from '@/hooks/useVideoAccessSummary'
 import { usePreloadCover } from '@/hooks/useCoverPhotos'
 import { useSectionsReady } from '@/hooks/useSectionsReady'
 import { useCommentsPreview } from '@/hooks/useCommentsPreview'
-import { ProfileChipsSkeleton, ProfileSectionsSkeleton } from '@/components/ScreenSkeletons'
+import { ProfileSectionsSkeleton } from '@/components/ScreenSkeletons'
 import { useProfileEdited, useProfileScrollData, type ScrollVideo } from '@/hooks/useProfileScrollData'
 import { useRolesHealth } from '@/hooks/useRolesHealth'
 import type { ClubOpenRole } from '@/hooks/useClubProfileScrollData'
@@ -132,7 +132,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   useAiScreen(owner ? 'ownProfile' : null)
   const visitor = readOnly && !isOwnProfile
   const profileId = profile.id ?? null
-  const { countries } = useCountries()
+  const { countries, loading: countriesLoading } = useCountries()
   const data = useProfileScrollData(profileId)
   // "Fill my profile with Hockia AI" (ruling 2026-10-18): the owner opens the
   // builder from a thin Career section; after "Save all" the list reloads.
@@ -437,14 +437,11 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   })
   const coachRoles = coachRolesQ.data ?? []
   const comments = useCommentsPreview(profileId)
-  const sectionsReady = useSectionsReady(profileId, data.loading || comments.loading || confirmed.isLoading || coachRolesQ.isLoading || (referenceCount > 0 && refsLoading) || Boolean(props.clubViewLoading) || ownerSettling || (owner && (vis.loading || searches.loading)))
+  const sectionsReady = useSectionsReady(profileId, data.loading || countriesLoading || comments.loading || confirmed.isLoading || coachRolesQ.isLoading || (referenceCount > 0 && refsLoading) || Boolean(props.clubViewLoading) || ownerSettling || (owner && (vis.loading || searches.loading)))
   const coachHealth = useRolesHealth(owner && isCoach && (recruitsForTeam || coachRoles.length > 0))
 
   const anchors = ANCHORS_PUBLIC.filter((id) => (id === 'roles' ? isCoach && (coachRoles.length > 0 || (owner && recruitsForTeam)) : id === 'videos' ? (owner && !isCoach) || shownVideoCount > 0 : id === 'career' ? owner || careerCount > 0 : id === 'posts' ? owner || tiles.length > 0 : id === 'references' ? owner || referenceCount > 0 : id === 'about' ? owner || Boolean(bio) || Boolean(relocation) : true))
     .map((id) => ({ id, label: t(`playerProfileV2.anchors.${id}`) }))
-  // The overview comes from the profile itself, so it can show at once, as long
-  // as the row of chips above it is sure to exist (two known sections).
-  const overviewReady = sectionsReady || anchors.length >= 2
 
   // ⋯ (report / block) — in the hero and again in the compact header, so it
   // stays reachable after scrolling (PR10).
@@ -480,6 +477,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           roleLine={roleLine}
           place={place}
           nationalities={nationalities}
+          nationalitiesPending={countriesLoading && profile.nationality_country_id != null}
           instagram={instagram}
           // Coaches get the coach (teal) no-photo hero, never player blue (Batch C).
           role={isCoach ? 'coach' : 'player'}
@@ -528,10 +526,11 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         </>
       )}
 
-      {overviewReady && (sectionsReady ? <SectionAnchors items={anchors} refreshKey={data.loading} /> : <ProfileChipsSkeleton />)}
+      {!sectionsReady ? <ProfileSectionsSkeleton /> : <>
+      <SectionAnchors items={anchors} refreshKey={data.loading} />
 
       {/* Overview */}
-      {overviewReady && <section id="overview" className="scroll-mt-[120px] flex flex-col gap-2.5 px-4 pt-3" data-testid="profile-section-overview">
+      <section id="overview" className="scroll-mt-[120px] flex flex-col gap-2.5 px-4 pt-3" data-testid="profile-section-overview">
         {playsAt && !playsAt.missing && (
           <FactTile
             full
@@ -574,9 +573,8 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         {/* Level played first, then the club's own view (application, fit). Recruiters only. */}
         {showLevel && <div data-testid="profile-level"><LevelCard level={level} loading={levelLoading} /></div>}
         {props.clubViewSlot}
-      </section>}
+      </section>
 
-      {!sectionsReady ? <ProfileSectionsSkeleton chips={!overviewReady} /> : <>
       {/* Videos: highlights + full matches (reels live in the grid) */}
       {((owner && !isCoach) || shownVideoCount > 0) && (
         <Section id="videos" title={t('playerProfileV2.videos.title')} action={shownVideoCount > 0 ? t('playerProfileV2.videos.seeAll', { count: shownVideoCount }) : null} onAction={() => props.onOpenSection('videos')}>

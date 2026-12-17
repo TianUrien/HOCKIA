@@ -72,12 +72,12 @@ export function RoleDetailSkeleton() {
 /**
  * A profile's chips and sections while it is not known which of them exist
  * (useSectionsReady): shapes in the sections' own spacing, then all of them at
- * once. `chips` false: the row of chips is already up.
+ * once.
  */
-export function ProfileSectionsSkeleton({ chips = true }: { chips?: boolean }) {
+export function ProfileSectionsSkeleton() {
   return (
     <div data-testid="profile-sections-skeleton" aria-hidden="true">
-      {chips && <ProfileChipsSkeleton />}
+      <ProfileChipsSkeleton />
       {[0, 1].map((i) => (
         <div key={i} className="flex flex-col gap-3 px-4 pt-6">
           <Skeleton width={140} height={24} />
@@ -90,7 +90,7 @@ export function ProfileSectionsSkeleton({ chips = true }: { chips?: boolean }) {
 }
 
 /** SectionAnchors' row: 34 px chips in 44 px targets. */
-export function ProfileChipsSkeleton() {
+function ProfileChipsSkeleton() {
   return (
     <div className="flex gap-2 overflow-hidden px-4 pb-1.5 pt-3.5" aria-hidden="true">
       {[96, 84, 110, 72].map((w, i) => <div key={i} className="flex h-11 shrink-0 items-center"><Skeleton width={w} height={34} className="rounded-full" /></div>)}

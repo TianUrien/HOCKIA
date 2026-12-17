@@ -15,7 +15,7 @@ import { useSearchAppearances } from '@/hooks/useSearchAppearances'
 import { usePreloadCover } from '@/hooks/useCoverPhotos'
 import { useSectionsReady } from '@/hooks/useSectionsReady'
 import { useCommentsPreview } from '@/hooks/useCommentsPreview'
-import { ProfileChipsSkeleton, ProfileSectionsSkeleton } from '@/components/ScreenSkeletons'
+import { ProfileSectionsSkeleton } from '@/components/ScreenSkeletons'
 import { useProfileScrollData } from '@/hooks/useProfileScrollData'
 import { useUmpireAppointments, type UmpireAppointment } from '@/hooks/useUmpireAppointments'
 import { displayPlace } from '@/lib/communityCard'
@@ -117,7 +117,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   const owner = !readOnly
   const visitor = readOnly && !isOwnProfile
   const profileId = profile.id
-  const { countries } = useCountries()
+  const { countries, loading: countriesLoading } = useCountries()
   const data = useProfileScrollData(profileId)
   const appts = useUmpireAppointments({ userId: profileId })
   const { acceptedReferences, loading: refsLoading } = useTrustedReferences(profileId)
@@ -202,7 +202,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   }
   const vis = useWeeklyVisibility(owner, false)
   const searches = useSearchAppearances({ profileId: owner ? profileId : null })
-  const sectionsReady = useSectionsReady(profileId, data.loading || comments.loading || appts.loading || (referenceCount > 0 && refsLoading) || ownerSettling || (owner && (vis.loading || searches.loading)))
+  const sectionsReady = useSectionsReady(profileId, data.loading || countriesLoading || comments.loading || appts.loading || (referenceCount > 0 && refsLoading) || ownerSettling || (owner && (vis.loading || searches.loading)))
   const stats = owner ? [
     { value: vis.visibility?.views_7d ?? 0, label: t('umpireProfileV2.stats.views', { count: vis.visibility?.views_7d ?? 0 }) },
     { value: vis.visibility?.viewers_by_role?.club ?? 0, label: t('umpireProfileV2.stats.clubs', { count: vis.visibility?.viewers_by_role?.club ?? 0 }) },
@@ -265,9 +265,6 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
       : id === 'posts' ? owner || tiles.length > 0
         : true
   )).map((id) => ({ id, label: t(`umpireProfileV2.anchors.${id}`) }))
-  // The overview comes from the profile itself, so it can show at once, as long
-  // as the row of chips above it is sure to exist (two known sections).
-  const overviewReady = sectionsReady || anchors.length >= 2
 
   return (
     <div className="bg-white pb-8" data-testid="umpire-profile-v2">
@@ -283,6 +280,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
           roleLineAction={owner && !level ? () => (props.onEditLevel ? props.onEditLevel('level') : props.onEdit()) : null}
           place={place}
           nationalities={nationalities}
+          nationalitiesPending={countriesLoading && profile.nationality_country_id != null}
           role="umpire"
           owner={owner}
           onBack={back}
@@ -305,10 +303,11 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
         </>
       )}
 
-      {overviewReady && (sectionsReady ? <SectionAnchors items={anchors} refreshKey={data.loading || appts.loading} /> : <ProfileChipsSkeleton />)}
+      {!sectionsReady ? <ProfileSectionsSkeleton /> : <>
+      <SectionAnchors items={anchors} refreshKey={data.loading || appts.loading} />
 
       {/* Overview */}
-      {overviewReady && <section id="overview" className="scroll-mt-[120px] flex flex-col gap-2.5 px-4 pt-3" data-testid="profile-section-overview">
+      <section id="overview" className="scroll-mt-[120px] flex flex-col gap-2.5 px-4 pt-3" data-testid="profile-section-overview">
         {(federation || owner) && (
           <FactTile
             full
@@ -325,9 +324,8 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
           <FactTile label={t('umpireProfileV2.available.label')} value={available ? t('umpireProfileV2.available.open') : t('umpireProfileV2.available.notNow')} detail={available ? t('umpireProfileV2.available.detail') : null} tone={available ? 'positive' : 'muted'} />
         </div>
         {friendCount > 0 && <FacesRow people={faces} text={friendText} onClick={() => props.onOpenSection('friends')} />}
-      </section>}
+      </section>
 
-      {!sectionsReady ? <ProfileSectionsSkeleton chips={!overviewReady} /> : <>
       {/* Matches officiated (the record; never "appointments", founder 2026-10-03) */}
       {(owner || apptCount > 0) && (
         <Section id="appointments" title={t('umpireProfileV2.matches.title')} count={apptCount > 0 ? apptCount : null} action={owner ? t('umpireProfileV2.matches.add') : apptCount > 3 ? t('umpireProfileV2.matches.seeAll') : null} onAction={() => props.onOpenSection('officiating')}>

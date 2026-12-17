@@ -35,6 +35,8 @@ export interface ProfileHeroProps {
   place: string | null
   /** People: the nationality pills (flag + name) and the EU badge under the role line. */
   nationalities?: NationalityCountry[]
+  /** They have a nationality but its name and flag are still being read: the line's place is kept. */
+  nationalitiesPending?: boolean
   instagram?: string | null
   role: CommunityRole
   owner: boolean
@@ -60,7 +62,7 @@ const SCRIM =
 
 const GLASS_BTN = cn('flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] text-white', GLASS)
 
-export function ProfileHero({ photos: urls, photosPending = false, name, age, roleLine, place, nationalities = [], instagram, role, owner, fitPill, onBack, onShare, moreMenu, onCamera, onSettings, onAi, badge, roleLineAction }: ProfileHeroProps) {
+export function ProfileHero({ photos: urls, photosPending = false, name, age, roleLine, place, nationalities = [], nationalitiesPending = false, instagram, role, owner, fitPill, onBack, onShare, moreMenu, onCamera, onSettings, onAi, badge, roleLineAction }: ProfileHeroProps) {
   const t = useProfileT()
   const [index, setIndex] = useState(0)
   // The role colour is always the base; a photo covers it once decoded.
@@ -137,6 +139,7 @@ export function ProfileHero({ photos: urls, photosPending = false, name, age, ro
         {roleLineAction ? (
           <button type="button" onClick={roleLineAction} className="pointer-events-auto line-clamp-2 w-fit break-words text-left text-[15px] leading-5 text-white/90">{roleLine}{'\u00a0'}→</button>
         ) : roleLine && <p className="line-clamp-2 break-words text-[15px] leading-5 text-white/90">{roleLine}</p>}
+        {nationalities.length === 0 && nationalitiesPending && <span className="h-[33px]" aria-hidden="true" />}
         {nationalities.length > 0 && <NationalityPills nationalities={nationalities} className="pointer-events-auto pt-0.5" />}
         {(place || instagram) && (
           <div className="flex items-center gap-2.5">
