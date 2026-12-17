@@ -348,27 +348,28 @@ function FeedItem({ item, onLikeUpdate, onDelete }: {
 }
 
 /** H4: the first posts while the feed loads, in the shape of a text post
- *  (most posts are text; a tall media block read as a broken photo). */
-const SKELETON_LINES = [['w-full', 'w-[62%]'], ['w-full', 'w-[88%]', 'w-[40%]'], ['w-[74%]']]
+ *  (most posts are text; a tall media block read as a broken photo). Every
+ *  shape sits where UserPostCard puts the real one, so nothing shifts. */
+const SKELETON_LINES = [['w-[74%]'], ['w-full', 'w-[62%]'], ['w-[88%]']]
 function PostsSkeleton() {
   return (
     <div aria-hidden="true" data-testid="home-feed-skeleton">
       {SKELETON_LINES.map((lines, i) => (
         <Fragment key={i}>
           {i > 0 && <FeedBand />}
-          <div className="animate-pulse pb-5 pt-4">
-            <div className="flex items-center gap-2.5 px-4 pb-3">
-              <div className="h-9 w-9 rounded-full bg-surface-muted" />
-              <div className="flex flex-col gap-1.5">
+          <div className="animate-pulse pb-[19px] pt-4">
+            <div className="flex items-center gap-2.5 px-5 pb-3">
+              <div className="h-10 w-10 rounded-full bg-surface-muted" />
+              <div className="flex flex-col gap-2">
                 <div className="h-3 w-[120px] rounded-full bg-surface-muted" />
                 <div className="h-2.5 w-[80px] rounded-full bg-surface-muted" />
               </div>
             </div>
-            <div className="flex flex-col gap-2 px-5">
-              {lines.map((width) => <div key={width} className={`h-3 rounded-full bg-surface-muted ${width}`} />)}
+            <div className="flex flex-col px-5">
+              {lines.map((width) => <div key={width} className={`my-[5px] h-3 rounded-full bg-surface-muted ${width}`} />)}
             </div>
-            <div className="flex gap-5 px-5 pt-4">
-              {[0, 1, 2].map((n) => <div key={n} className="h-6 w-6 rounded-full bg-surface-muted" />)}
+            <div className="flex gap-7 px-5 pt-[23px]">
+              {[0, 1, 2].map((n) => <div key={n} className="h-[22px] w-[22px] rounded-full bg-surface-muted" />)}
             </div>
           </div>
         </Fragment>
