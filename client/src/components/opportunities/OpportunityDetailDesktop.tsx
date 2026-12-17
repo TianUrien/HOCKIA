@@ -42,6 +42,7 @@ import { isRelevantForViewer, roleStatus } from '@/lib/opportunityRails'
 import { CrestTile, GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { BenefitItem, Fact } from '@/components/opportunities/OpportunityDetailMobile'
 import { roleDates, shareRole, useOwnApplicationRow } from '@/components/opportunities/roleDetailShared'
+import { RoleOwnerActions } from '@/components/opportunities/RoleOwnerActions'
 import { countryLabel } from '@/i18n/countryNames'
 
 export interface OpportunityDetailDesktopProps {
@@ -176,6 +177,8 @@ export function OpportunityDetailDesktop({
               </div>
             </div>
           </RoleCover>
+
+          {isPublisher && <div className="mt-4" data-testid="role-owner-bar"><RoleOwnerActions vacancy={vacancy} /></div>}
 
           {!isPublisher && !closed && (canApply || hasApplied) && (
             <div className="mt-4" data-testid="role-action-bar">

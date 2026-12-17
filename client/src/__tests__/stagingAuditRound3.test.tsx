@@ -46,6 +46,7 @@ vi.mock('@/components/index', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }))
 
 import { OpportunityDetailMobile } from '@/components/opportunities/OpportunityDetailMobile'
+import { OpportunityDetailDesktop } from '@/components/opportunities/OpportunityDetailDesktop'
 import OpportunityDetailView from '@/components/OpportunityDetailView'
 import ApplicationTimeline from '@/components/ApplicationTimeline'
 import { playerVideoChecklist } from '@/lib/playerVideoChecklist'
@@ -126,6 +127,25 @@ describe('phone draft on its owner\'s page', () => {
     expect(screen.getByTestId('role-owner-edit')).toHaveTextContent('Continue editing')
     expect(screen.queryByTestId('role-owner-applicants')).toBeNull()
     expect(screen.queryByRole('button', { name: /share/i })).toBeNull()
+  })
+})
+
+describe('desktop page of the owner', () => {
+  const show = (status: string) => render(
+    <MemoryRouter>
+      <OpportunityDetailDesktop vacancy={{ ...vacancy, status } as typeof vacancy} clubName="QA Club" clubLogo={null} clubId="club-1" publisherRole="club" countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply={false} isPublisher isClosed={status !== 'open'} onApply={() => {}} onMessage={() => {}} />
+    </MemoryRouter>,
+  )
+  it('a draft can be finished from its page, and has nothing to share', () => {
+    show('draft')
+    expect(screen.getByTestId('role-owner-edit')).toHaveTextContent('Continue editing')
+    expect(screen.queryByTestId('role-owner-applicants')).toBeNull()
+    expect(screen.queryByRole('button', { name: /share/i })).toBeNull()
+  })
+  it('an open opportunity leads to its applicants, with Edit beside it', () => {
+    show('open')
+    expect(screen.getByTestId('role-owner-edit')).toHaveTextContent('Edit')
+    expect(screen.getByTestId('role-owner-applicants')).toHaveTextContent('View applicants')
   })
 })
 
