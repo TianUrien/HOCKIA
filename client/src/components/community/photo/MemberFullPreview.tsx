@@ -682,8 +682,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
             )}
             {fitPillText && fitState && <FitBadge state={fitState} surface="photo" suffix={fitSuffix} />}
             {!fitPillText && friendship.isIncomingRequest && !recruiterActions && (
-              <span className={`inline-flex items-center gap-1.5 rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
-                <span className="h-[7px] w-[7px] rounded-full bg-[#b79cff]" aria-hidden="true" />
+              <span className={`inline-flex items-center rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
                 <span className="text-[12px] font-semibold leading-4 text-white">{t('fullPreview.sentFriendRequest')}</span>
               </span>
             )}
@@ -1320,8 +1319,7 @@ function ImmersivePage(p: ImmersivePageProps) {
           )}
           {p.fitPill}
           {p.incomingRequest && (
-            <span className={`inline-flex items-center gap-1.5 rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
-              <span className="h-[7px] w-[7px] rounded-full bg-[#b79cff]" aria-hidden="true" />
+            <span className={`inline-flex items-center rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
               <span className="text-[12px] font-semibold leading-4 text-white">{t('fullPreview.sentFriendRequest')}</span>
             </span>
           )}
@@ -1512,8 +1510,7 @@ function DesktopPage(p: ImmersivePageProps) {
           <div className="pointer-events-none absolute inset-x-4 bottom-4 flex flex-col items-start gap-1.5">
             {p.fitPill}
             {p.incomingRequest && (
-              <span className={`inline-flex items-center gap-1.5 rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
-                <span className="h-[7px] w-[7px] rounded-full bg-brand-soft" aria-hidden="true" />
+              <span className={`inline-flex items-center rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
                 <span className="text-[12px] font-semibold leading-4 text-white">{t('fullPreview.sentFriendRequest')}</span>
               </span>
             )}

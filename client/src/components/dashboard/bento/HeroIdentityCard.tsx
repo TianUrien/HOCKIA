@@ -300,16 +300,14 @@ export default function HeroIdentityCard({
           </div>
           <div className="mb-1 flex min-w-0 flex-wrap items-center gap-1.5">
             {(isAvailable || isRecruiterMode) && (d2 && isOwnerView && !isCoach && onOpenToPlay ? (
-              <button type="button" onClick={onOpenToPlay} className="inline-flex items-center gap-1.5 rounded-full bg-positive-soft px-3 py-[7px] text-secondary font-semibold text-[#1b8a3f]" data-testid="open-to-play-pill">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1b8a3f]" aria-hidden="true" />
+              <button type="button" onClick={onOpenToPlay} className="inline-flex items-center rounded-full bg-positive-soft px-3 py-[7px] text-secondary font-semibold text-[#1b8a3f]" data-testid="open-to-play-pill">
                 {availabilityLabel}
               </button>
             ) : (
               // Coach (Figma D6.1 377:186): "Open to coach" from open_to_coach, in
               // the Open to play slot and tone. "Recruiting" only when the
               // coach recruits and is not open to coach.
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-positive-soft px-3 py-[7px] text-secondary font-semibold text-[#1b8a3f]" data-testid="hero-status-pill">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1b8a3f]" aria-hidden="true" />
+              <span className="inline-flex items-center rounded-full bg-positive-soft px-3 py-[7px] text-secondary font-semibold text-[#1b8a3f]" data-testid="hero-status-pill">
                 {isAvailable ? availabilityLabel : t('hero.recruiting')}
               </span>
             ))}

@@ -532,8 +532,8 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
             {placeLine && <p className="max-w-full truncate text-secondary text-white/85">{placeLine}</p>}
           </div>
           {brand.open_to_partners && (
-            <span className={cn('absolute right-4 bottom-[132px] inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="brand-partners-pill">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#4ade80]" aria-hidden="true" /> {t('profile.partners.pill')}
+            <span className={cn('absolute right-4 bottom-[132px] inline-flex items-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="brand-partners-pill">
+              {t('profile.partners.pill')}
             </span>
           )}
         </section>
