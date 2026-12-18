@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Search, MessageCircle, X, Plus, Pencil, Bell, UserPlus } from 'lucide-react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
+import { Search, MessageCircle, Plus, Pencil, Bell, UserPlus } from 'lucide-react'
 import * as Sentry from '@sentry/react'
 import { useAuthStore } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
@@ -1191,23 +1192,14 @@ export default function MessagesPage() {
                   aria-label={t('messagesPage.searchLabel')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-10 w-full rounded-[12px] bg-surface-muted pl-10 pr-10 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40 [&::-webkit-search-cancel-button]:hidden"
+                  className="h-10 w-full rounded-[12px] bg-surface-muted pl-10 pr-11 placeholder-shown:pr-3 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40 [&::-webkit-search-cancel-button]:hidden"
                   autoComplete="off"
                   enterKeyHint="search"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
                 />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-3"
-                    aria-label={t('messagesPage.clearSearch')}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
+                <SearchClearButton value={searchQuery} onClear={() => setSearchQuery('')} />
               </div>
               )}
             </div>

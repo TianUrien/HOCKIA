@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { Search, SlidersHorizontal, Loader2, X, ChevronDown } from 'lucide-react'
 import { Header } from '@/components'
@@ -450,23 +451,14 @@ export default function CommunityPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={SEARCH_HINT_TABS.includes(activeTab) ? t(`page.searchHint.${activeTab as 'players'}`) : t('page.searchHintAll')}
-                  className="min-h-[44px] w-full rounded-[12px] border-0 bg-surface-grouped py-2.5 pl-11 pr-10 text-body text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
+                  className="min-h-[44px] w-full rounded-[12px] border-0 bg-surface-grouped py-2.5 pl-11 pr-11 placeholder-shown:pr-3 text-body text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
                   autoComplete="off"
                   enterKeyHint="search"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
                 />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label={t('page.clearSearch')}
-                    className="absolute right-1 top-1/2 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center text-lg text-gray-400 hover:text-gray-600"
-                  >
-                    ×
-                  </button>
-                )}
+                <SearchClearButton value={searchQuery} onClear={() => setSearchQuery('')} />
                 {searchLoading && (
                   <div className="absolute right-10 top-1/2 -translate-y-1/2">
                     <Loader2 className="h-4 w-4 animate-spin text-hockia-primary" />

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
-import { ChevronRight, Clock, Search, X } from 'lucide-react'
+import { ChevronRight, Clock, Search } from 'lucide-react'
 import Flag from '@/components/Flag'
 import RoleBadge from '@/components/RoleBadge'
 import Skeleton from '@/components/Skeleton'
@@ -144,21 +145,10 @@ export function SearchV2Screen() {
               // Search field (Figma 42:195): a filled grey field, radius 12, no
               // border, in every state — the fill and the caret are the
               // affordance, so the global focus-visible outline is off here.
-              className="h-10 w-full rounded-[12px] bg-surface-grouped pl-10 pr-10 text-body text-ink-1 placeholder:text-ink-3 outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
+              className="h-10 w-full rounded-[12px] bg-surface-grouped pl-10 pr-11 placeholder-shown:pr-3 text-body text-ink-1 placeholder:text-ink-3 outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
               data-testid="search-v2-input"
             />
-            {query && (
-              <button
-                type="button"
-                onClick={() => { setQuery(''); setDebounced(''); inputRef.current?.focus() }}
-                aria-label={t('searchV2.clear')}
-                className="absolute right-1 flex h-9 w-9 items-center justify-center rounded-full text-ink-4"
-              >
-                <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-ink-4 text-white">
-                  <X className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
-                </span>
-              </button>
-            )}
+            <SearchClearButton value={query} onClear={() => { setQuery(''); setDebounced(''); inputRef.current?.focus() }} />
           </label>
           <button type="button" onClick={cancel} className="h-11 shrink-0 text-body text-hockia-primary">
             {t('searchV2.cancel')}

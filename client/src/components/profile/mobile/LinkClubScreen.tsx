@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Info, Search, X } from 'lucide-react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
+import { Check, ChevronDown, ChevronRight, Info, Search } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import CountrySelect from '@/components/CountrySelect'
@@ -213,11 +214,7 @@ export default function LinkClubScreen({ profile, onCancel, onLinked, mode = 'de
               aria-label={t('linkClub.search.label')}
               className="min-w-0 flex-1 bg-transparent text-body text-ink-1 outline-none placeholder:text-ink-3"
             />
-            {query && (
-              <button type="button" onClick={() => { setQuery(''); setPick(null) }} aria-label={t('linkClub.search.clear')} className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-4 text-white">
-                <X className="h-[11px] w-[11px]" strokeWidth={3} />
-              </button>
-            )}
+            <SearchClearButton inline value={query} onClear={() => { setQuery(''); setPick(null) }} />
           </label>
         </div>
 
