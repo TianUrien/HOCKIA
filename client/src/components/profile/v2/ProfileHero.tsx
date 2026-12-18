@@ -124,8 +124,8 @@ export function ProfileHero({ photos: urls, photosPending = false, name, age, ro
 
       <div className="pointer-events-none absolute inset-x-4 bottom-6 flex flex-col gap-1.5">
         {badge && (
-          <span className={cn('mb-1 inline-flex w-fit items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="profile-hero-badge">
-            <span className="h-[7px] w-[7px] rounded-full bg-[#a78bfa]" aria-hidden="true" /> {badge}
+          <span className={cn('mb-1 inline-flex w-fit items-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="profile-hero-badge">
+            {badge}
           </span>
         )}
         {fitPill && (

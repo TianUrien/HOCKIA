@@ -159,7 +159,7 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
           .from('career_history')
           .select('*, world_club:world_clubs!career_history_world_club_id_fkey(id, club_name, avatar_url, country:countries(flag_emoji))')
           .eq('user_id', profileId)
-          // Current entries (no end date) first, then by end date: lib/careerOrder.
+          // Current entries (no end date) first, then by end date: compareCareer in lib/utils.
           .order('end_date', { ascending: false, nullsFirst: true })
           .order('start_date', { ascending: false, nullsFirst: false })
           .order('display_order', { ascending: false })
