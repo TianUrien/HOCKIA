@@ -168,6 +168,7 @@ const INTRO_READY_MAX_MS = 1500
  * (getAppVersion takes 30 to 170 ms): only a new install or a new build holds.
  */
 export const INTRO_BUILD_KEY = 'hockia-splash-intro-build'
+// Per-commit id: a native-only rebuild of the same commit keeps it, so its first launch may show the old blank once (accepted, UX lead 2026-12-18).
 const currentBuild = (): string => import.meta.env.VITE_SENTRY_RELEASE ?? ''
 export function rememberIntroBuild(): void {
   const build = currentBuild()
