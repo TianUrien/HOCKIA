@@ -47,10 +47,12 @@ export default function NativeDeepLinkRouter() {
     const open = (url: string | null | undefined) => {
       const target = resolveDeepLink(url)
       if (!target) return
-      recordDeepLinkTouch(target.url)
       // A link to the screen already showing (Android can deliver the launch
-      // link both ways) replaces it, so Back never meets the same page twice.
-      navigateRef.current(target.to, { replace: hereRef.current === target.to })
+      // link both ways) replaces it, so Back never meets the same page twice,
+      // and it is not counted as a second touch.
+      const already = hereRef.current === target.to
+      if (!already) recordDeepLinkTouch(target.url)
+      navigateRef.current(target.to, { replace: already })
       // Both deliveries can land before the location effect runs.
       hereRef.current = target.to
     }
