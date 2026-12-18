@@ -25,7 +25,7 @@ vi.mock('@capacitor/core', () => ({
 }))
 vi.mock('@capacitor/splash-screen', () => ({ SplashScreen: { hide: m.hide } }))
 
-import { hideNativeSplash, armLaunchSplashFailsafe, holdLaunchCanvas, reportIntroDecided, warmLaunchArtwork, LAUNCH_ARTWORK_URL, LAUNCH_CANVAS_COLOR, paintBootLaunchCanvas, __resetLaunchSplashForTests } from '@/lib/launchSplash'
+import { hideNativeSplash, armLaunchSplashFailsafe, holdLaunchCanvas, reportIntroDecided, reportIntroReady, warmLaunchArtwork, LAUNCH_ARTWORK_URL, LAUNCH_CANVAS_COLOR, paintBootLaunchCanvas, __resetLaunchSplashForTests } from '@/lib/launchSplash'
 import NativeLaunchSplash from '@/components/NativeLaunchSplash'
 import LaunchSplashController from '@/components/LaunchSplashController'
 
@@ -40,8 +40,29 @@ describe('launch splash hand-off', () => {
     m.lightSurface.mockClear()
     m.release.mockReset().mockResolvedValue(undefined)
     __resetLaunchSplashForTests()
+    reportIntroReady() // no intro on these launches; see 'iOS: waits for the intro' below
   })
   afterEach(() => { vi.useRealTimers() })
+
+  it('iOS: the launch artwork waits for the intro\'s first frame', () => {
+    __resetLaunchSplashForTests()
+    hideNativeSplash(); flushFrames()
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(m.hide).not.toHaveBeenCalled()
+    reportIntroReady(); flushFrames()
+    expect(m.hide).toHaveBeenCalledTimes(1)
+  })
+
+  it('iOS: an intro that never shows a frame holds the artwork 1.5 s at most', () => {
+    __resetLaunchSplashForTests()
+    hideNativeSplash()
+    act(() => { vi.advanceTimersByTime(1450) })
+    expect(m.hide).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(50) }); flushFrames()
+    expect(m.hide).toHaveBeenCalledTimes(1)
+    reportIntroReady(); flushFrames()
+    expect(m.hide).toHaveBeenCalledTimes(1)
+  })
 
   it('hides the native splash exactly once, after two frames, with no fade', () => {
     hideNativeSplash()

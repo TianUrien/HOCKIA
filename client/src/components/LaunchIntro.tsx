@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { getAppVersion } from '@/lib/appVersion'
-import { holdLaunchCanvas, isAndroidApp, LAUNCH_CANVAS_COLOR, LAUNCH_MARK_BOX, LAUNCH_MARK_URL, reportIntroDecided, whenLaunchIconGone } from '@/lib/launchSplash'
+import { holdLaunchCanvas, isAndroidApp, LAUNCH_CANVAS_COLOR, LAUNCH_MARK_BOX, LAUNCH_MARK_URL, reportIntroDecided, reportIntroReady, whenLaunchIconGone } from '@/lib/launchSplash'
 
 /**
  * Splash intro (rebrand phase 2, assets/app/splash-intro): the mono logo
@@ -42,6 +42,17 @@ const ANDROID_CLIP = {
   top: `calc(50dvh + var(--launch-shift, 0px) + ${(A.cy - CLIP.cy * A.k).toFixed(2)}px)`,
 }
 const FAILSAFE_MS = 6000
+/**
+ * Clip timing, measured from splash-intro.webm (2026-12-18). Its first drawn
+ * frame is at 0.27 s; the lockup is formed at 1.37 s and settles until 2.33 s;
+ * the frames after that are still. iOS opens on the full-logo poster with no
+ * fade, so it starts at the first drawn frame (no blank between the poster and
+ * the streak). Android fades the mark for OPENING_MS, so it starts where the
+ * empty lead equals that fade. The intro leaves when the motion ends, not at
+ * the clip's last frame, so the first screen follows the settle at once.
+ */
+const CLIP_FIRST_INK_S = 0.27
+const CLIP_MOTION_ENDS_S = 2.35
 /** Android: the mark gives way to the clip. */
 const OPENING_MS = 200
 /** Longer than LaunchIcon.java's own limits: only for a signal that never comes. */
@@ -67,6 +78,8 @@ export default function LaunchIntro() {
   // never shows before the intro.
   useEffect(() => {
     if (phase !== 'deciding') reportIntroDecided()
+    // iOS: the launch artwork waits for the clip's first frame (onPlaying).
+    if (phase === 'leaving' || phase === 'done') reportIntroReady()
   }, [phase])
 
   const shown = phase === 'playing' || phase === 'leaving'
@@ -102,11 +115,17 @@ export default function LaunchIntro() {
     if (phase !== 'playing' || !started) return
     const v = videoRef.current
     if (!v) { setPhase('leaving'); return }
-    v.currentTime = 0
-    v.play().catch(() => setPhase('leaving'))
+    v.currentTime = android ? Math.max(0, CLIP_FIRST_INK_S - OPENING_MS / 1000) : CLIP_FIRST_INK_S
+    let leaveTimer: number | undefined
+    let cancelled = false
+    v.play().then(() => {
+      if (cancelled) return
+      const left = Math.max(0, CLIP_MOTION_ENDS_S - v.currentTime)
+      leaveTimer = window.setTimeout(() => setPhase('leaving'), left * 1000)
+    }, () => { if (!cancelled) setPhase('leaving') })
     const failsafe = window.setTimeout(() => setPhase('leaving'), FAILSAFE_MS)
-    return () => window.clearTimeout(failsafe)
-  }, [phase, started])
+    return () => { cancelled = true; window.clearTimeout(failsafe); window.clearTimeout(leaveTimer) }
+  }, [phase, started, android])
 
   useEffect(() => {
     if (phase !== 'leaving') return
@@ -148,7 +167,8 @@ export default function LaunchIntro() {
         playsInline
         preload="auto"
         poster={android ? NO_POSTER : '/native/splash-intro-last.png'}
-        onEnded={() => window.setTimeout(() => setPhase('leaving'), 300)}
+        onPlaying={() => reportIntroReady()}
+        onEnded={() => setPhase('leaving')}
         // React also fires this for a <source> the platform can't play (the
         // HEVC .mov on Android) even when the next source plays fine; only a
         // real MediaError on the element means the clip can't play.
