@@ -15,6 +15,10 @@ export function SearchClearButton({ value, onClear, inline = false, className }:
   return (
     <button
       type="button"
+      // Keep the field focused and the keyboard up: without this the tap
+      // moves focus to the button and the keyboard closes.
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerDown={(e) => e.preventDefault()}
       onClick={onClear}
       aria-label={t('searchField.clear')}
       className={cn(

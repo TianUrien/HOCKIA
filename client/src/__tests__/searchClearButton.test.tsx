@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
@@ -15,6 +16,22 @@ describe('search clear button', () => {
     expect(button.className).toContain('text-ink-3')
     fireEvent.click(button)
     expect(onClear).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the field focused when tapped, so the keyboard stays up', () => {
+    const Field = () => {
+      const [value, setValue] = useState('mont')
+      return (<div><input type="search" aria-label="q" value={value} onChange={(e) => setValue(e.target.value)} /><SearchClearButton value={value} onClear={() => setValue('')} /></div>)
+    }
+    render(<Field />)
+    const input = screen.getByLabelText('q')
+    input.focus()
+    const button = screen.getByRole('button', { name: 'Clear search' })
+    expect(fireEvent.mouseDown(button)).toBe(false) // default prevented: focus does not move
+    expect(fireEvent.pointerDown(button)).toBe(false)
+    fireEvent.click(button)
+    expect(document.activeElement).toBe(input)
+    expect((input as HTMLInputElement).value).toBe('')
   })
 
   it('hides the native cancel button on every search input', () => {
