@@ -276,6 +276,19 @@ Push texts live in `send-push`, which must be deployed with the migration.
   `pg_stat_activity` names the query. Fix:
   `select extensions.pg_stat_statements_reset()` (clears query statistics
   only; needs the founder's OK on production).
+- **Never merge `main` back into `staging` after release 1.3.30 / 1.31**
+  (2026-12-18, source: `release/store-1.3.30`): that release branch is
+  staging minus the assistant connector (`mcp-server/`, the OAuth consent
+  page and route, and its two migrations). Once it reaches `main`, a
+  `main` → `staging` merge would delete the connector from staging. Changes
+  flow staging → main only; the connector reaches `main` in a later
+  release of its own.
+- **`send-push` in production is ahead of `main` until 1.3.30 / 1.31 is on
+  `main`** (2026-12-17, source: production deploy, version 63): production
+  runs the Android tap fix (PR 867) and `main` does not have it yet.
+  Redeploying `send-push` from `main` before then brings back the
+  `click_action` fault (see "Android push taps" in section 5). After the
+  release merge, deploy `send-push` from `main` as usual.
 
 ## 8. Access and accounts (names only)
 
