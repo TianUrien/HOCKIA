@@ -51,3 +51,13 @@ describe('StatusBarStrip', () => {
     expect(screen.queryByTestId('status-bar-strip')).toBeNull()
   })
 })
+
+describe('StatusBarStrip solid (sign-in, sign-up)', () => {
+  it('is drawn at once, page-coloured, before any scroll', () => {
+    render(<StatusBarStrip solid />)
+    const strip = screen.getByTestId('status-bar-strip')
+    expect(strip.getAttribute('style') ?? '').not.toContain('opacity')
+    expect(strip.className).toContain('bg-white')
+    expect(strip.className).not.toContain('bg-white/80')
+  })
+})
