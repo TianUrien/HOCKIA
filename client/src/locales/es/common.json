@@ -436,5 +436,8 @@
       "settings": "Ajustes",
       "help": "Ayuda y comentarios"
     }
+  },
+  "searchField": {
+    "clear": "Borrar búsqueda"
   }
 }

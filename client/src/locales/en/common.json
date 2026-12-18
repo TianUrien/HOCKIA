@@ -432,5 +432,8 @@
       "settings": "Settings",
       "help": "Help and feedback"
     }
+  },
+  "searchField": {
+    "clear": "Clear search"
   }
 }

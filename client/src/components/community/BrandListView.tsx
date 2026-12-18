@@ -13,6 +13,7 @@ import { useBrands, type BrandCategory } from '@/hooks/useBrands'
 import { usePageState } from '@/hooks/usePageState'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { useCommunityT } from '@/i18n/ns/community'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
 export function BrandListView() {
   const t = useCommunityT()
@@ -62,13 +63,14 @@ export function BrandListView() {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t('brands.searchPlaceholder')}
-            className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-indigo-500 focus:border-transparent"
+            className="w-full pl-10 pr-11 py-2.5 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-indigo-500 focus:border-transparent"
             autoComplete="off"
             enterKeyHint="search"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
           />
+          <SearchClearButton value={searchInput} onClear={() => { setSearchInput(''); setSearch('') }} />
         </div>
       </form>
 

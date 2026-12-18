@@ -19,6 +19,7 @@ import { normalizeClubNameCasing } from '@/lib/clubNameCasing'
 import { Button } from '@/components'
 import ClubClaimConfirmModal from './ClubClaimConfirmModal'
 import { useOnboardingT } from '@/i18n/ns/onboarding'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
 interface Region {
   id: number
@@ -470,6 +471,7 @@ export default function ClubClaimStep({ onComplete, onSkip, profileId }: ClubCla
           ) : (
             <div className="space-y-3">
               {/* The list is now every country, so a filter is essential. */}
+              <div className="relative">
               <input
                 type="search"
                 value={countrySearch}
@@ -477,8 +479,10 @@ export default function ClubClaimStep({ onComplete, onSkip, profileId }: ClubCla
                 placeholder={t('claim.country.searchPlaceholder')}
                 aria-label={t('claim.country.searchLabel')}
                 autoComplete="off"
-                className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:border-transparent focus-visible:ring-2 focus-visible:ring-hockia-primary"
+                className="w-full rounded-xl border border-gray-300 py-3 pl-4 pr-11 focus:border-transparent focus-visible:ring-2 focus-visible:ring-hockia-primary"
               />
+              <SearchClearButton value={countrySearch} onClear={() => setCountrySearch('')} />
+              </div>
               {countries
                 .filter(country =>
                   !countrySearch.trim() ||
@@ -625,13 +629,14 @@ export default function ClubClaimStep({ onComplete, onSkip, profileId }: ClubCla
               placeholder={t('claim.club.searchPlaceholder')}
               value={clubSearch}
               onChange={(e) => setClubSearch(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl focus-visible:ring-2 focus-visible:ring-hockia-primary focus:border-transparent"
+              className="w-full pl-12 pr-11 py-3 border border-gray-200 rounded-xl focus-visible:ring-2 focus-visible:ring-hockia-primary focus:border-transparent"
               autoComplete="off"
               enterKeyHint="search"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
             />
+            <SearchClearButton value={clubSearch} onClear={() => setClubSearch('')} />
           </div>
 
           {/* Club list */}

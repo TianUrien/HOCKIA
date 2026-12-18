@@ -8,6 +8,7 @@ import Flag from './Flag'
 import type { WorldClubSearchResult } from './WorldClubSearch'
 import { useWorldT } from '@/i18n/ns/world'
 import { countryLabel } from '@/i18n/countryNames'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
 interface CountryItem {
   country_id: number
@@ -179,13 +180,14 @@ export default function WorldSearchDropdown({
           onChange={(e) => handleInputChange(e.target.value)}
           onFocus={() => { if (query.trim().length > 0) setShowDropdown(true) }}
           onKeyDown={handleKeyDown}
-          className="w-full pl-12 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus-visible:ring-2 focus-visible:ring-brand-primary focus:border-transparent shadow-sm"
+          className="w-full pl-12 pr-11 py-3 bg-white border border-gray-200 rounded-xl focus-visible:ring-2 focus-visible:ring-brand-primary focus:border-transparent shadow-sm"
           autoComplete="off"
           enterKeyHint="search"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
         />
+        <SearchClearButton value={isSearching ? '' : query} onClear={() => handleInputChange('')} />
         {isSearching && (
           <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-gray-400" />
         )}

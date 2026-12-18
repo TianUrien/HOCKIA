@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { PLAYING_CATEGORIES, CATEGORY_LABELS, type PlayingCategory } from '@/lib/hockeyCategories'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { placeText } from '@/i18n/countryNames'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
 interface PlayerResult {
   id: string
@@ -161,7 +162,7 @@ export function AddAmbassadorModal({ isOpen, onClose, onAdd, existingPlayerIds }
           <input
             type="search"
             placeholder={t('addAmbassador.searchPlaceholder')}
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-4 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/20"
+            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-11 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/20"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             autoFocus
@@ -171,6 +172,7 @@ export function AddAmbassadorModal({ isOpen, onClose, onAdd, existingPlayerIds }
             autoCorrect="off"
             spellCheck={false}
           />
+          <SearchClearButton value={isSearching ? '' : searchTerm} onClear={() => setSearchTerm('')} />
           {isSearching && (
             <div className="absolute right-3 top-1/2 -translate-y-1/2">
               <div className="w-4 h-4 border-2 border-hockia-primary border-t-transparent rounded-full animate-spin" />
