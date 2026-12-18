@@ -155,6 +155,57 @@ export function reportIntroDecided(): void {
   introDecided()
 }
 
+/**
+ * iOS: the launch artwork stays until the intro has its first frame on screen
+ * (or knows it will not play). Measured 2026-12-18 on a fresh install: the
+ * artwork went at 0.7 s and the clip's first frame came at 1.2 s, so the eye
+ * saw half a second of empty canvas between the logo and the streak.
+ */
+const INTRO_READY_MAX_MS = 1500
+/**
+ * The build the intro last ran its decision on. Launches of that same build
+ * have seen the intro, so the artwork goes without waiting for the decision
+ * (getAppVersion takes 30 to 170 ms): only a new install or a new build holds.
+ */
+export const INTRO_BUILD_KEY = 'hockia-splash-intro-build'
+// Per-commit id: a native-only rebuild of the same commit keeps it, so its first launch may show the old blank once (accepted, UX lead 2026-12-18).
+const currentBuild = (): string => import.meta.env.VITE_SENTRY_RELEASE ?? ''
+export function rememberIntroBuild(): void {
+  const build = currentBuild()
+  if (!build || build === 'dev') return
+  try { localStorage.setItem(INTRO_BUILD_KEY, build) } catch { /* private mode */ }
+}
+function introMayPlay(): boolean {
+  try {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  } catch { /* no matchMedia: assume motion */ }
+  const build = currentBuild()
+  if (!build || build === 'dev') return true
+  try { return localStorage.getItem(INTRO_BUILD_KEY) !== build } catch { return true }
+}
+let introIsReady = false
+let onIntroReady: (() => void) | null = null
+export function reportIntroReady(): void {
+  introIsReady = true
+  const go = onIntroReady
+  onIntroReady = null
+  go?.()
+}
+/** Runs `go` once the intro is ready, or after INTRO_READY_MAX_MS at most. */
+function whenIntroReady(go: () => void): void {
+  if (introIsReady || !introMayPlay()) { go(); return }
+  let done = false
+  const once = () => {
+    if (done) return
+    done = true
+    clearTimeout(cap)
+    onIntroReady = null
+    go()
+  }
+  const cap = setTimeout(once, INTRO_READY_MAX_MS)
+  onIntroReady = once
+}
+
 /** Android: the system icon is off the screen; the intro starts from there. */
 let iconGone: () => void = () => {}
 let iconGoneSignal = new Promise<void>((resolve) => { iconGone = resolve })
@@ -191,7 +242,7 @@ export function hideNativeSplash(): void {
   }
   // Two frames: the DOM the caller saw committed must actually be on screen
   // before the native layer above it goes away.
-  requestAnimationFrame(() => {
+  whenIntroReady(() => requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       void SplashScreen.hide({ fadeOutDuration: 0 })
         .catch(() => {
@@ -199,7 +250,7 @@ export function hideNativeSplash(): void {
         })
         .finally(switchToLightNativeSurface)
     })
-  })
+  }))
 }
 
 /**
@@ -244,6 +295,8 @@ export function __resetLaunchSplashForTests(): void {
   nameStartsAt = null
   nameListeners.clear()
   introDecision = new Promise<void>((resolve) => { introDecided = resolve })
+  introIsReady = false
+  onIntroReady = null
   iconGoneSignal = new Promise<void>((resolve) => { iconGone = resolve })
   canvasHolders = 0
   releaseBootCanvas = null
