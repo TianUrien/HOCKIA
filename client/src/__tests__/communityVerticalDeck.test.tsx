@@ -13,6 +13,7 @@ import { vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   isPhone: true,
   trackDbEvent: vi.fn(),
+  statusBar: vi.fn(),
 }))
 
 // No real client: CI has no Supabase env vars, and the module throws without them.
@@ -46,7 +47,7 @@ vi.mock('@/hooks/useCountries', () => ({
 vi.mock('@/hooks/useBodyScrollLock', () => ({ useBodyScrollLock: vi.fn() }))
 vi.mock('@/hooks/useFocusTrap', () => ({ useFocusTrap: vi.fn(), isTopFocusTrap: () => true }))
 vi.mock('@/hooks/useWorldClubLogo', () => ({ getPlayerLeagueName: () => null }))
-vi.mock('@/lib/nativeUi', () => ({ setStatusBarForBackground: vi.fn(() => Promise.resolve()) }))
+vi.mock('@/lib/nativeUi', () => ({ setStatusBarForBackground: mocks.statusBar }))
 vi.mock('@/lib/haptics', () => ({ hapticLight: vi.fn(() => Promise.resolve()), hapticSelection: vi.fn(() => Promise.resolve()) }))
 vi.mock('@/lib/squircle', () => ({ useSquircle: vi.fn() }))
 vi.mock('@/components/ProfileActionMenu', () => ({ default: () => <button type="button" aria-label="More options" /> }))
@@ -125,6 +126,20 @@ describe('Community preview: vertical deck on phones', () => {
     act(() => { fireEvent.keyDown(document, { key: 'ArrowUp' }) })
     expect(within(activeCard()).getByRole('heading', { level: 2 })).toHaveTextContent('Ana Ruiz')
     expect(mocks.trackDbEvent).toHaveBeenCalledWith('member_preview_swipe', 'profile', 'm1', { direction: 'prev' })
+  })
+
+  it('the white end screen gets dark status-bar text; a photo again gets light; closing restores dark', () => {
+    // Founder's iPhone, 18 Dec: the clock was white on the white end screen.
+    const { unmount } = renderDeck()
+    const last = () => mocks.statusBar.mock.calls.at(-1)?.[0]
+    expect(last()).toBe('dark-bg')
+    for (let i = 0; i < 3; i++) act(() => { fireEvent.keyDown(document, { key: 'ArrowDown' }) })
+    expect(screen.getByTestId('member-deck-end')).toBeInTheDocument()
+    expect(last()).toBe('light-bg')
+    act(() => { fireEvent.keyDown(document, { key: 'ArrowUp' }) })
+    expect(last()).toBe('dark-bg')
+    unmount()
+    expect(last()).toBe('light-bg')
   })
 
   it('records how many members were seen when the deck closes', () => {
