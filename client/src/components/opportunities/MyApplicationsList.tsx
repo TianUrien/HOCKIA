@@ -78,8 +78,7 @@ export function MyApplicationsList({ variant, initialSegment = 'active', onBrows
             </span>
           ) : (
             <span className="flex w-full items-center justify-between gap-2 text-secondary">
-              <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-caption font-semibold ${APPLICATION_TONE_CLASS[pill.tone]}`} data-testid="application-status">
-                {pill.tone === 'neutral' && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />}
+              <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-caption font-semibold ${APPLICATION_TONE_CLASS[pill.tone]}`} data-testid="application-status">
                 {pill.label}
               </span>
               {applied && <span className="shrink-0 whitespace-nowrap text-caption text-ink-3" data-testid="application-applied">{t('applications.appliedOn', { date: applied })}</span>}
