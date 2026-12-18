@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Clock, Search, X } from 'lucide-react'
+import { Clock, Search } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { ConversationRow } from './ConversationRow'
@@ -112,22 +113,14 @@ export function InboxMessages({ onCompose }: InboxMessagesProps) {
             placeholder={t('messages.searchPlaceholder')}
             aria-label={t('messages.searchLabel')}
             autoComplete="off"
+            enterKeyHint="search"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            className="h-10 w-full rounded-[12px] bg-surface-muted pl-10 pr-10 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40 [&::-webkit-search-cancel-button]:hidden"
+            className="h-10 w-full rounded-[12px] bg-surface-muted pl-10 pr-11 placeholder-shown:pr-3 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40 [&::-webkit-search-cancel-button]:hidden"
             data-testid="inbox-search"
           />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              aria-label={t('messages.clearSearch')}
-              className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-3"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
+          <SearchClearButton value={query} onClear={() => setQuery('')} />
         </label>
       </div>
 

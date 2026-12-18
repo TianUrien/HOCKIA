@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronRight, Link2, Loader2, MoreHorizontal, Search, Share, Users, X } from 'lucide-react'
+import { ChevronRight, Link2, Loader2, MoreHorizontal, Search, Share, Users } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
@@ -162,11 +163,7 @@ export default function SquadScreen({ profile, onBack, parent }: SquadScreenProp
             aria-label={t('squadScreen.searchPlaceholder')}
             className="min-w-0 flex-1 bg-transparent text-[17px] leading-[22px] text-ink-1 outline-none placeholder:text-ink-3 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
-          {query && (
-            <button type="button" onClick={() => setQuery('')} aria-label={t('squadScreen.clearSearch')} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-3">
-              <X className="h-4 w-4" strokeWidth={2} />
-            </button>
-          )}
+          <SearchClearButton inline value={query} onClear={() => setQuery('')} />
         </label>
       </div>
 

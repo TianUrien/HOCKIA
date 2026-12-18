@@ -119,8 +119,7 @@ export function ClubHero(props: ClubHeroProps) {
             )}
           </div>
           {props.recruiting && (
-            <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="club-recruiting-pill">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#4ade80]" aria-hidden="true" />
+            <span className={cn('inline-flex shrink-0 items-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="club-recruiting-pill">
               {t('club.hero.recruiting')}
             </span>
           )}
