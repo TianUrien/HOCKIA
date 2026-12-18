@@ -64,7 +64,7 @@ function PhoneMessages() {
     </IconButton>
   )
   return (
-    <div className="min-h-screen bg-white">
+    <div className="flex-1 bg-white">
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24" data-testid="messages-root">
         <LargeTitleBar title={t('page.messagesTitle')} leading={<DrawerAvatarButton />} trailing={newMessageButton} />
@@ -85,7 +85,7 @@ function PhoneActivity() {
   const requests = useInboxRequests()
   const pendingIds = usePendingRequestIds(requests)
   return (
-    <div className="min-h-screen bg-white">
+    <div className="flex-1 bg-white">
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24" data-testid="activity-root">
         <LargeTitleBar
@@ -110,7 +110,7 @@ function PhoneRequests() {
   const t = useInboxT()
   useDocumentTitle(t('page.requestsTitle'))
   return (
-    <div className="min-h-screen bg-white">
+    <div className="flex-1 bg-white">
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24" data-testid="requests-screen">
         <DetailNavBar pinned="white" parent={t('page.activityTitle')} title={t('page.requestsTitle')} fallbackPath={inboxSegmentPath('activity')} />
