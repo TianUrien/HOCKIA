@@ -6,7 +6,6 @@ import { getImageUrl, getImageSrcSet } from '@/lib/imageUrl'
 import { CLUB_BRAND_GRADIENT, CLUB_COVER_SCRIM, GLASS, HAIRLINE_ON_PHOTO, LIGHT_SHADOW, PRESS, clubCover, crestGradient } from '@/lib/communityCard'
 import { useSquircle } from '@/lib/squircle'
 import pitchHorizontal from '@/assets/community/pitch-full-horizontal.svg'
-import recruitingDot from '@/assets/community/recruiting-dot.svg'
 import { LogoTile } from './LogoTile'
 import RolePlaceholder from '@/components/RolePlaceholder'
 import { useCommunityT } from '@/i18n/ns/community'
@@ -97,8 +96,7 @@ export function ClubWideCard({ name, meta, coverUrl, crestUrl, crestColor = null
       )}
 
       {recruiting && (
-        <span className={`absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] py-[5px] pl-2 pr-2.5 ${GLASS}`}>
-          <img src={recruitingDot} alt="" width={7} height={7} />
+        <span className={`absolute left-4 top-4 inline-flex items-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] ${GLASS}`} data-testid="club-card-recruiting-pill">
           <span className="text-[12px] font-semibold leading-4 text-white">{t('clubCard.recruitingNow')}</span>
         </span>
       )}
