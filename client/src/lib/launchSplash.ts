@@ -162,6 +162,26 @@ export function reportIntroDecided(): void {
  * saw half a second of empty canvas between the logo and the streak.
  */
 const INTRO_READY_MAX_MS = 1500
+/**
+ * The build the intro last ran its decision on. Launches of that same build
+ * have seen the intro, so the artwork goes without waiting for the decision
+ * (getAppVersion takes 30 to 170 ms): only a new install or a new build holds.
+ */
+export const INTRO_BUILD_KEY = 'hockia-splash-intro-build'
+const currentBuild = (): string => import.meta.env.VITE_SENTRY_RELEASE ?? ''
+export function rememberIntroBuild(): void {
+  const build = currentBuild()
+  if (!build || build === 'dev') return
+  try { localStorage.setItem(INTRO_BUILD_KEY, build) } catch { /* private mode */ }
+}
+function introMayPlay(): boolean {
+  try {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  } catch { /* no matchMedia: assume motion */ }
+  const build = currentBuild()
+  if (!build || build === 'dev') return true
+  try { return localStorage.getItem(INTRO_BUILD_KEY) !== build } catch { return true }
+}
 let introIsReady = false
 let onIntroReady: (() => void) | null = null
 export function reportIntroReady(): void {
@@ -172,7 +192,7 @@ export function reportIntroReady(): void {
 }
 /** Runs `go` once the intro is ready, or after INTRO_READY_MAX_MS at most. */
 function whenIntroReady(go: () => void): void {
-  if (introIsReady) { go(); return }
+  if (introIsReady || !introMayPlay()) { go(); return }
   let done = false
   const once = () => {
     if (done) return

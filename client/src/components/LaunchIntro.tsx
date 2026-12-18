@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { getAppVersion } from '@/lib/appVersion'
-import { holdLaunchCanvas, isAndroidApp, LAUNCH_CANVAS_COLOR, LAUNCH_MARK_BOX, LAUNCH_MARK_URL, reportIntroDecided, reportIntroReady, whenLaunchIconGone } from '@/lib/launchSplash'
+import { holdLaunchCanvas, isAndroidApp, LAUNCH_CANVAS_COLOR, LAUNCH_MARK_BOX, LAUNCH_MARK_URL, rememberIntroBuild, reportIntroDecided, reportIntroReady, whenLaunchIconGone } from '@/lib/launchSplash'
 
 /**
  * Splash intro (rebrand phase 2, assets/app/splash-intro): the mono logo
@@ -92,6 +92,7 @@ export default function LaunchIntro() {
     void getAppVersion().then((info) => {
       if (cancelled) return
       const version = info ? `${info.version}+${info.build}` : 'unknown'
+      rememberIntroBuild()
       let seen: string | null = null
       try { seen = localStorage.getItem(SEEN_KEY) } catch { /* private mode */ }
       if (seen === version) { setPhase(android ? 'done' : 'leaving'); return }

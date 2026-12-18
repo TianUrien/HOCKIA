@@ -25,7 +25,7 @@ vi.mock('@capacitor/core', () => ({
 }))
 vi.mock('@capacitor/splash-screen', () => ({ SplashScreen: { hide: m.hide } }))
 
-import { hideNativeSplash, armLaunchSplashFailsafe, holdLaunchCanvas, reportIntroDecided, reportIntroReady, warmLaunchArtwork, LAUNCH_ARTWORK_URL, LAUNCH_CANVAS_COLOR, paintBootLaunchCanvas, __resetLaunchSplashForTests } from '@/lib/launchSplash'
+import { hideNativeSplash, armLaunchSplashFailsafe, holdLaunchCanvas, reportIntroDecided, reportIntroReady, rememberIntroBuild, INTRO_BUILD_KEY, warmLaunchArtwork, LAUNCH_ARTWORK_URL, LAUNCH_CANVAS_COLOR, paintBootLaunchCanvas, __resetLaunchSplashForTests } from '@/lib/launchSplash'
 import NativeLaunchSplash from '@/components/NativeLaunchSplash'
 import LaunchSplashController from '@/components/LaunchSplashController'
 
@@ -51,6 +51,39 @@ describe('launch splash hand-off', () => {
     expect(m.hide).not.toHaveBeenCalled()
     reportIntroReady(); flushFrames()
     expect(m.hide).toHaveBeenCalledTimes(1)
+  })
+
+  it('iOS: a later launch of a build that already decided does not wait for the intro', () => {
+    vi.stubEnv('VITE_SENTRY_RELEASE', 'build-a')
+    try {
+      __resetLaunchSplashForTests()
+      rememberIntroBuild()
+      expect(localStorage.getItem(INTRO_BUILD_KEY)).toBe('build-a')
+      hideNativeSplash(); flushFrames()
+      expect(m.hide).toHaveBeenCalledTimes(1)
+    } finally { vi.unstubAllEnvs(); localStorage.removeItem(INTRO_BUILD_KEY) }
+  })
+
+  it('iOS: a new build (an update) waits for the intro again', () => {
+    localStorage.setItem(INTRO_BUILD_KEY, 'build-a')
+    vi.stubEnv('VITE_SENTRY_RELEASE', 'build-b')
+    try {
+      __resetLaunchSplashForTests()
+      hideNativeSplash(); flushFrames()
+      expect(m.hide).not.toHaveBeenCalled()
+      reportIntroReady(); flushFrames()
+      expect(m.hide).toHaveBeenCalledTimes(1)
+    } finally { vi.unstubAllEnvs(); localStorage.removeItem(INTRO_BUILD_KEY) }
+  })
+
+  it('iOS: with Reduce Motion the artwork never waits', () => {
+    const before = window.matchMedia
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia
+    try {
+      __resetLaunchSplashForTests()
+      hideNativeSplash(); flushFrames()
+      expect(m.hide).toHaveBeenCalledTimes(1)
+    } finally { window.matchMedia = before }
   })
 
   it('iOS: an intro that never shows a frame holds the artwork 1.5 s at most', () => {
