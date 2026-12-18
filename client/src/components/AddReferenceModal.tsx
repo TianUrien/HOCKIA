@@ -375,7 +375,7 @@ export default function AddReferenceModal({ isOpen, onClose, friends, onSubmit, 
                             ref={searchInputRef}
                             type="search"
                             placeholder={t('references.add.searchPlaceholder')}
-                            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-11 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:outline-none"
+                            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-11 placeholder-shown:pr-3 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:outline-none"
                             value={searchTerm}
                             onChange={(event) => setSearchTerm(event.target.value)}
                             aria-label={t('references.add.searchLabel')}

@@ -162,7 +162,7 @@ export function AddAmbassadorModal({ isOpen, onClose, onAdd, existingPlayerIds }
           <input
             type="search"
             placeholder={t('addAmbassador.searchPlaceholder')}
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-11 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/20"
+            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-11 placeholder-shown:pr-3 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/20"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             autoFocus

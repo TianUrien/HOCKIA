@@ -460,7 +460,7 @@
       "signing": "Nueva incorporación"
     },
     "signing": {
-      "personSearch": "Buscar jugador/a o entrenador/a...",
+      "personSearch": "Jugador/a o entrenador/a",
       "personEmpty": "No se encontraron jugadores/as ni entrenadores/as",
       "taggedAria": "Se etiquetó a {{name}}. Toca para cambiar",
       "personLabel": "Incorporación (etiquetar integrante)",

@@ -479,7 +479,7 @@ export default function ClubClaimStep({ onComplete, onSkip, profileId }: ClubCla
                 placeholder={t('claim.country.searchPlaceholder')}
                 aria-label={t('claim.country.searchLabel')}
                 autoComplete="off"
-                className="w-full rounded-xl border border-gray-300 py-3 pl-4 pr-11 focus:border-transparent focus-visible:ring-2 focus-visible:ring-hockia-primary"
+                className="w-full rounded-xl border border-gray-300 py-3 pl-4 pr-11 placeholder-shown:pr-3 focus:border-transparent focus-visible:ring-2 focus-visible:ring-hockia-primary"
               />
               <SearchClearButton value={countrySearch} onClear={() => setCountrySearch('')} />
               </div>
@@ -629,7 +629,7 @@ export default function ClubClaimStep({ onComplete, onSkip, profileId }: ClubCla
               placeholder={t('claim.club.searchPlaceholder')}
               value={clubSearch}
               onChange={(e) => setClubSearch(e.target.value)}
-              className="w-full pl-12 pr-11 py-3 border border-gray-200 rounded-xl focus-visible:ring-2 focus-visible:ring-hockia-primary focus:border-transparent"
+              className="w-full pl-12 pr-11 placeholder-shown:pr-3 py-3 border border-gray-200 rounded-xl focus-visible:ring-2 focus-visible:ring-hockia-primary focus:border-transparent"
               autoComplete="off"
               enterKeyHint="search"
               autoCapitalize="none"

@@ -180,7 +180,7 @@ export default function WorldSearchDropdown({
           onChange={(e) => handleInputChange(e.target.value)}
           onFocus={() => { if (query.trim().length > 0) setShowDropdown(true) }}
           onKeyDown={handleKeyDown}
-          className="w-full pl-12 pr-11 py-3 bg-white border border-gray-200 rounded-xl focus-visible:ring-2 focus-visible:ring-brand-primary focus:border-transparent shadow-sm"
+          className="w-full pl-12 pr-11 placeholder-shown:pr-3 py-3 bg-white border border-gray-200 rounded-xl focus-visible:ring-2 focus-visible:ring-brand-primary focus:border-transparent shadow-sm"
           autoComplete="off"
           enterKeyHint="search"
           autoCapitalize="none"

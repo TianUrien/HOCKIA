@@ -134,7 +134,7 @@ export default function PublicConnectionsPage({ profileId, profileName }: Public
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder={t('publicConnectionsPage.searchPlaceholder')}
           aria-label={t('publicConnectionsPage.searchLabel')}
-          className="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-9 pr-11 text-sm text-gray-900 placeholder:text-gray-400 focus:border-hockia-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/20"
+          className="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-9 pr-11 placeholder-shown:pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-hockia-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/20"
         />
         <SearchClearButton value={searchInput} onClear={() => setSearchInput('')} />
       </div>

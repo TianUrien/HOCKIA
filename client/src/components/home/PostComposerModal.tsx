@@ -1072,7 +1072,7 @@ export function PostComposerModal({
                           value={personSearch}
                           onChange={(e) => handlePersonSearch(e.target.value)}
                           placeholder={t('composer.signing.personSearch')}
-                          className="w-full pl-9 pr-11 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]/30 focus:border-[#EA580C]"
+                          className="w-full pl-9 pr-11 placeholder-shown:pr-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30 focus:border-hockia-primary"
                           autoComplete="off"
                           enterKeyHint="search"
                           autoCapitalize="none"
@@ -1191,7 +1191,7 @@ export function PostComposerModal({
                           value={clubSearch}
                           onChange={(e) => handleClubSearch(e.target.value)}
                           placeholder={t('composer.transfer.clubSearch')}
-                          className="w-full pl-9 pr-11 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30 focus:border-hockia-primary"
+                          className="w-full pl-9 pr-11 placeholder-shown:pr-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30 focus:border-hockia-primary"
                           autoComplete="off"
                           enterKeyHint="search"
                           autoCapitalize="none"

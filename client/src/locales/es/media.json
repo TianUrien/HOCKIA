@@ -210,7 +210,7 @@
       "connection": "Conexión",
       "changeSelection": "Cambiar selección",
       "searchTrigger": "Buscar conexiones...",
-      "searchPlaceholder": "Buscar por nombre, club o ubicación",
+      "searchPlaceholder": "Nombre, club o ciudad",
       "searchLabel": "Buscar conexiones",
       "noMatches": "No hay conexiones que coincidan.",
       "relationship": "Relación",

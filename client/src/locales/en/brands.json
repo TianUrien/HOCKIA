@@ -504,7 +504,7 @@
     "failed": "Failed to add ambassador",
     "title": "Invite Ambassador",
     "subtitle": "Search for a player to invite",
-    "searchPlaceholder": "Search players by name...",
+    "searchPlaceholder": "Search by name",
     "withReferences": "With references",
     "results": "Search Results",
     "noResults": "No players found matching “{{term}}”",

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Camera, ChevronRight, MapPin, Plus, Trash2, Trophy, X } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { DateInput } from '@/components/ui/DateInput'
@@ -149,8 +149,7 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
     }
   }
 
-  const save = async () => {
-    if (!user) return
+  const checkFields = () => {
     const next: typeof errors = {}
     if (!clubName.trim()) next.name = isClub ? t('careerEntry.error.chooseClub') : t('careerEntry.error.giveTitle')
     if (!from) next.from = t('careerEntry.error.addStart')
@@ -158,6 +157,28 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
     // became a current one. Ask for the month, or for the switch.
     if (!stillHere && !to) next.to = t('careerEntry.error.addEnd')
     else if (!stillHere && to && from && to < from) next.to = t('careerEntry.error.endsBeforeStart')
+    return next
+  }
+
+  // An error goes away as soon as its field is valid, not on the next save.
+  // Only shown errors are re-checked: nothing new appears before a save.
+  useEffect(() => {
+    setErrors((prev) => {
+      const keys = Object.keys(prev) as (keyof typeof prev)[]
+      if (keys.length === 0) return prev
+      const now = checkFields()
+      const kept: typeof prev = {}
+      for (const k of keys) if (now[k]) kept[k] = now[k]
+      const same = keys.length === Object.keys(kept).length && keys.every((k) => kept[k] === prev[k])
+      return same ? prev : kept
+    })
+    // checkFields reads exactly these values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clubName, from, to, stillHere, isClub])
+
+  const save = async () => {
+    if (!user) return
+    const next = checkFields()
     setErrors(next)
     if (Object.keys(next).length > 0) {
       const nameId = isClub ? 'career-entry-club' : 'career-entry-title'
