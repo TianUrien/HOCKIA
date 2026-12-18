@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, type ComponentType } from 'react'
-import { compareCareer } from '@/lib/careerOrder'
+import { compareCareer } from '@/lib/utils'
 import {
   Building2,
   Calendar,

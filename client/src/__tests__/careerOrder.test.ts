@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sortCareer } from '@/lib/careerOrder'
+import { sortCareer } from '@/lib/utils'
 
 const e = (id: string, start: string | null, end: string | null, display_order = 0) => ({ id, start_date: start, end_date: end, display_order })
 
