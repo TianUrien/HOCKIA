@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Users, Star, HelpCircle, XCircle, Inbox, Search, X, Clock, CheckCircle2, Undo2, Handshake } from 'lucide-react'
+import { ArrowLeft, Users, Star, HelpCircle, XCircle, Inbox, Search, Clock, CheckCircle2, Undo2, Handshake } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
@@ -436,18 +437,9 @@ export default function ApplicantsList() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('applicantsList.searchPlaceholder')}
-                  className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-8 text-sm text-ink-1 placeholder:text-ink-4 focus:border-hockia-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-hockia-primary"
+                  className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-11 placeholder-shown:pr-3 text-sm text-ink-1 placeholder:text-ink-4 focus:border-hockia-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-hockia-primary"
                 />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    aria-label={t('applicantsList.clearSearch')}
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-4 hover:text-ink-2"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
+                <SearchClearButton value={searchQuery} onClear={() => setSearchQuery('')} />
               </div>
               {availablePositions.length > 1 && (
                 <select

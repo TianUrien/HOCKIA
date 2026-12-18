@@ -255,6 +255,9 @@ export default function LocationAutocomplete({
         {isSelected && (
           <button
             type="button"
+            // Keep the field focused and the keyboard up (same as SearchClearButton).
+            onMouseDown={(e) => e.preventDefault()}
+            onPointerDown={(e) => e.preventDefault()}
             onClick={() => {
               onChange('')
               onLocationClear()
