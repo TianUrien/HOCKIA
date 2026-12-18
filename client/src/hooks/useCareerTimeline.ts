@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { sortCareer } from '@/lib/careerOrder'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Database } from '@/lib/database.types'
@@ -103,7 +104,7 @@ export function useCareerTimeline(profileId: string | null | undefined) {
         })
         return
       }
-      setStored({ profileId, entries: ((data ?? []) as unknown as Row[]).map(toEntry), partial: false, failed: false })
+      setStored({ profileId, entries: sortCareer((data ?? []) as unknown as Row[]).map(toEntry), partial: false, failed: false })
     })()
     return () => { cancelled = true }
   }, [profileId, nonce, seed])

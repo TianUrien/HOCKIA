@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { sortCareer } from '@/lib/careerOrder'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Database } from '@/lib/database.types'
@@ -158,6 +159,8 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
           .from('career_history')
           .select('*, world_club:world_clubs!career_history_world_club_id_fkey(id, club_name, avatar_url, country:countries(flag_emoji))')
           .eq('user_id', profileId)
+          // Current entries (no end date) first, then by end date: lib/careerOrder.
+          .order('end_date', { ascending: false, nullsFirst: true })
           .order('start_date', { ascending: false, nullsFirst: false })
           .order('display_order', { ascending: false })
           .limit(CAREER_PREVIEW),
@@ -179,7 +182,7 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
       const allVideos = ((videos.data ?? []) as Array<{ id: string; title: string; kind: string; visibility: string | null; status: string | null; duration_seconds: number | null }>)
         .filter((v) => v.status === 'ready' || v.status === null)
         .map<ScrollVideo>((v) => ({ id: v.id, title: v.title, kind: v.kind as ScrollVideo['kind'], visibility: v.visibility, status: v.status, durationSeconds: v.duration_seconds }))
-      const careerRows = (career.data ?? []) as unknown as CareerRow[]
+      const careerRows = sortCareer((career.data ?? []) as unknown as CareerRow[])
       const postsPayload = (posts.data ?? null) as { items?: UserPostFeedItem[]; total?: number } | null
       const next = {
         highlights: allVideos.filter((v) => v.kind === 'highlight'),

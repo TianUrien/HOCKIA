@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, type ComponentType } from 'react'
+import { compareCareer } from '@/lib/careerOrder'
 import {
   Building2,
   Calendar,
@@ -1224,14 +1225,7 @@ export default function JourneyTab({
       )
     }
 
-    const orderedAll = [...journey].sort((a, b) => {
-      const aTime = a.start_date ? new Date(a.start_date).valueOf() : 0
-      const bTime = b.start_date ? new Date(b.start_date).valueOf() : 0
-      if (aTime === bTime) {
-        return (b.display_order ?? 0) - (a.display_order ?? 0)
-      }
-      return bTime - aTime
-    })
+    const orderedAll = [...journey].sort(compareCareer)
 
     // Public-portfolio cap: the inline visitor timeline shows the most
     // recent PREVIEW_LIMIT entries with an in-place "Show all" — keeps
