@@ -320,7 +320,8 @@ export default function ProfileLongScroll({ profile, readOnly, onEdit, onOpenVid
 
       {showCareer && (
         <section className="flex flex-col gap-4" data-testid="profile-career-section">
-          <SectionHeader title={t('profileLongScroll.career.title')} action={careerCount > 0 ? t('profileLongScroll.career.seeAll', { count: careerCount }) : null} onAction={onOpenCareer} />
+          {/* "See all N" only when the preview hides some; the owner still gets in to edit. */}
+          <SectionHeader title={t('profileLongScroll.career.title')} action={careerCount > data.career.length ? t('profileLongScroll.career.seeAll', { count: careerCount }) : owner && careerCount > 0 ? t('profileLongScroll.career.edit') : null} onAction={onOpenCareer} />
           {careerCount === 0 && !data.loading && empty(t('profileLongScroll.career.addFirst'), onOpenCareer)}
           {data.career.length > 0 && (
             <div className="flex flex-col">

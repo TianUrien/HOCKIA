@@ -424,7 +424,7 @@
       "signing": "New signing"
     },
     "signing": {
-      "personSearch": "Search for a player or coach...",
+      "personSearch": "Player or coach",
       "personEmpty": "No players or coaches found",
       "taggedAria": "Tagged {{name}}. Tap to change",
       "personLabel": "Signing (tag a member)",

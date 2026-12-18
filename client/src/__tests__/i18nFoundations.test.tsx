@@ -26,9 +26,10 @@ afterEach(async () => {
 })
 
 describe('resolveLanguage', () => {
-  it('prefers the saved profile choice, then the choice stored on the device', () => {
-    expect(resolveLanguage({ profileChoice: 'es', storedChoice: 'en' })).toBe('es')
+  it('prefers the choice made on this device, then the saved profile choice', () => {
+    expect(resolveLanguage({ profileChoice: 'es', storedChoice: 'en' })).toBe('en')
     expect(resolveLanguage({ profileChoice: null, storedChoice: 'es' })).toBe('es')
+    expect(resolveLanguage({ profileChoice: 'es', storedChoice: null })).toBe('es')
   })
 
   it('follows the device language by default, most preferred first', () => {

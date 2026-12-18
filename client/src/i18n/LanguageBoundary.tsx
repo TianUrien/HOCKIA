@@ -19,10 +19,14 @@ export function LanguageBoundary({ children }: { children: ReactNode }) {
   const signedIn = useAuthStore((state) => Boolean(state.profile))
 
   useEffect(() => {
+    // This device's explicit choice wins over the profile (resolveLanguage),
+    // but launching never writes a profile that already has a language: the
+    // profile follows the latest explicit switch on any device, written at
+    // the moment of the switch (chooseLanguage), not whichever device opened last.
     if (profileChoice) { void applyResolvedLanguage(profileChoice); return }
-    // Chosen on this device before signing in: copy it to the profile.
     const stored = storedLanguage()
     if (!signedIn) return
+    // Chosen on this device before signing in, and the profile has none: copy it up.
     if (stored) { void chooseLanguage(stored); return }
     // No choice anywhere and the device put the app in another language:
     // save it, so emails and pushes match what the member reads. English

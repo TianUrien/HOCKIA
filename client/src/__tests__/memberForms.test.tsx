@@ -25,6 +25,7 @@ import { DateInput } from '@/components/ui/DateInput'
 import CareerEntryScreen from '@/components/profile/mobile/CareerEntryScreen'
 import UmpireAppointmentEditor from '@/components/UmpireAppointmentEditor'
 import { tabBarHidden, useNavChrome } from '@/lib/navChrome'
+import { useAuthStore } from '@/lib/auth'
 
 function Field({ type }: { type?: 'date' | 'month' }) {
   const [value, setValue] = useState('')
@@ -64,6 +65,23 @@ describe('career entry', () => {
     expect(screen.getByTestId('career-entry-save').parentElement!.className).toContain('bottom-[var(--app-keyboard-inset,0px)]')
     unmount()
     expect(tabBarHidden(useNavChrome.getState())).toBe(false)
+  })
+
+  it('an error goes away as soon as its field is valid, without another save', () => {
+    useAuthStore.setState({ user: { id: 'u1' } as never })
+    render(<MemoryRouter><CareerEntryScreen entry={null} nextDisplayOrder={1} onClose={vi.fn()} /></MemoryRouter>)
+    fireEvent.click(screen.getAllByTestId('career-entry-type')[2]) // not a club: a plain title field
+    fireEvent.click(screen.getByTestId('career-entry-save'))
+    expect(screen.getByText('Give this entry a title.')).toBeTruthy()
+    expect(screen.getByText('Add the month it started.')).toBeTruthy()
+    expect(screen.getByText('Add the month it ended, or turn on “I’m still here”.')).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText(/title/i, { selector: 'input' }), { target: { value: 'Hockey Masters' } })
+    expect(screen.queryByText('Give this entry a title.')).toBeNull()
+    fireEvent.change(document.getElementById('career-entry-from')!, { target: { value: '2024-03' } })
+    expect(screen.queryByText('Add the month it started.')).toBeNull()
+    // Still missing, still shown.
+    expect(screen.getByText('Add the month it ended, or turn on “I’m still here”.')).toBeTruthy()
   })
 })
 

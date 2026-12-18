@@ -8,6 +8,7 @@ import { useRolePrefetch } from '@/hooks/useRolePrefetch'
 import { getImageUrl } from '@/lib/imageUrl'
 import { Trans } from 'react-i18next'
 import { useOpportunitiesT } from '@/i18n/ns/opportunities'
+import { ClubPlaceLine } from './ClubPlaceLine'
 import { countryLabel } from '@/i18n/countryNames'
 
 export interface RoleCardProps {
@@ -50,7 +51,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
   const youth = vacancy.gender === 'Girls' || vacancy.gender === 'Boys'
   const headline = roleHeadline(vacancy)
   const city = vacancy.location_city?.trim() || countryLabel(vacancy.location_country?.trim()) || ''
-  const subline = [clubName, countryFlag && city ? `${countryFlag} ${city}` : city].filter(Boolean).join(', ')
+  const place = countryFlag && city ? `${countryFlag} ${city}` : city
   const packageChips = [...(isPaid(vacancy) ? [t('list.paidChip')] : []), ...roleBenefits(vacancy).map((b) => b.label), ...(vacancy.custom_benefits ?? [])]
   const status = cardFooterStatus(vacancy, applied ? appliedAt ?? '' : null, now)
   const isCoachCircle = publisherRole === 'coach'
@@ -73,7 +74,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
             : <CrestTile src={clubLogo} name={clubName} size={52} radius={14} />}
           <div className="min-w-0 flex-1 pt-0.5">
             <p className="line-clamp-2 break-words text-body font-semibold text-ink-1">{headline.title}</p>
-            <p className="truncate text-secondary text-ink-2" data-testid="role-card-subline">{subline}</p>
+            <ClubPlaceLine club={clubName} place={place} className="text-secondary text-ink-2" testId="role-card-subline" />
             {league && <p className="truncate text-secondary text-ink-2" data-testid="role-card-league">{league}</p>}
           </div>
         </div>

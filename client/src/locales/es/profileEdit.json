@@ -5,13 +5,13 @@
       "coach": "Disponible para entrenar",
       "umpire": "Disponible para arbitrar",
       "partnerships": "Disponible para alianzas",
-      "recruiting": "Incorporando"
+      "recruiting": "Buscando incorporaciones"
     },
     "filter": {
       "play": "Disponible para jugar",
       "coach": "Disponible para entrenar",
       "umpire": "Disponible para arbitrar",
-      "club": "Incorporando",
+      "club": "Buscando incorporaciones",
       "brand": "Disponible para alianzas",
       "all": "Disponible para oportunidades"
     },
@@ -26,7 +26,7 @@
     "intro": "Disponible para:",
     "umpire": "Disponible para arbitrar",
     "umpireTip": "Disponible para que clubes y federaciones te designen en partidos.",
-    "club": "Incorporando",
+    "club": "Buscando incorporaciones",
     "clubTip": "Búsqueda activa de jugadores/as y entrenadores/as para tus equipos.",
     "brand": "Disponible para alianzas",
     "brandTip": "Interés en embajadores/as, patrocinios y alianzas.",
@@ -137,6 +137,7 @@
       "chooseClub": "Elige o escribe el club.",
       "giveTitle": "Falta un título para esta entrada.",
       "addStart": "Falta el mes de inicio.",
+      "addEnd": "Falta el mes de fin, o activa “Sigo aquí”.",
       "endsBeforeStart": "La fecha de fin es anterior a la de inicio."
     },
     "toast": {

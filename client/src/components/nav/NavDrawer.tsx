@@ -11,7 +11,7 @@ import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
 import { useCommonT } from '@/i18n/ns/common'
-import { roleLabel } from '@/lib/identity'
+import { positionLabel, roleLabel } from '@/lib/identity'
 import { DRAWER_FOOTER, drawerGroups, drawerSwipeCloses, isDrawerRole, viewProfileKey, type DrawerIcon, type DrawerRow } from '@/lib/navDrawer'
 import { SPRING, animateSpring, prefersReducedMotion, springValue, stopSpring } from '@/lib/spring'
 import { cn } from '@/lib/utils'
@@ -155,7 +155,8 @@ export default function NavDrawer() {
     animateSpring(value, 0, SPRING.sheetOpen)
   }
   const place = (profile as { base_location?: string | null }).base_location
-  const position = role === 'player' || role === 'coach' ? (profile as { position?: string | null }).position : null
+  // The stored position is our own enum: show its label in the member's language.
+  const position = role === 'player' || role === 'coach' ? positionLabel((profile as { position?: string | null }).position) : null
   const roleLine = [roleLabel(role), position || (role === 'club' && place ? t('navDrawer.inPlace', { place }) : null)].filter(Boolean).join(role === 'club' ? ' ' : ', ')
 
   const renderRow = (r: DrawerRow) => {

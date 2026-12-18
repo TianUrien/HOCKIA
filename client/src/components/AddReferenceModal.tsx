@@ -6,6 +6,7 @@ import RoleBadge from './RoleBadge'
 import { Trans } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { tMedia, useMediaT } from '@/i18n/ns/media'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
 export type ReferenceFriendOption = {
   id: string
@@ -374,7 +375,7 @@ export default function AddReferenceModal({ isOpen, onClose, friends, onSubmit, 
                             ref={searchInputRef}
                             type="search"
                             placeholder={t('references.add.searchPlaceholder')}
-                            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:outline-none"
+                            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-11 placeholder-shown:pr-3 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:outline-none"
                             value={searchTerm}
                             onChange={(event) => setSearchTerm(event.target.value)}
                             aria-label={t('references.add.searchLabel')}
@@ -384,6 +385,7 @@ export default function AddReferenceModal({ isOpen, onClose, friends, onSubmit, 
                             autoCorrect="off"
                             spellCheck={false}
                           />
+                          <SearchClearButton value={searchTerm} onClear={() => setSearchTerm('')} />
                         </div>
                       </div>
 

@@ -8,6 +8,7 @@ import {
   type AiChatGroup, type AiChatKind, type AiChatRow,
 } from '@/lib/aiChats'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
 const KIND_ICON: Record<AiChatKind, typeof Check> = {
   apply: Check,
@@ -129,6 +130,7 @@ export function ChatHistory({ onBack, onNewChat, onClose, onOpenChat, onOpenLink
             className="min-w-0 flex-1 bg-transparent text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none"
             data-testid="hockia-ai-history-search"
           />
+          <SearchClearButton inline value={query} onClear={() => setQuery('')} />
         </label>
 
         {failed ? (

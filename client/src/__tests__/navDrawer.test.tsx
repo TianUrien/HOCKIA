@@ -88,6 +88,20 @@ describe('NavDrawer', () => {
     expect(screen.queryByTestId('nav-drawer')).toBeNull()
   })
 
+  it('a player sees the position label, never the stored value', () => {
+    const club = h.profile
+    h.profile = { ...club, role: 'player', full_name: 'Ana', position: 'midfielder' }
+    try {
+      render(<><DrawerAvatarButton /><NavDrawer /></>)
+      fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+      const drawer = screen.getByRole('dialog', { name: 'Menu' })
+      expect(drawer.textContent).toContain('Player, Midfielder')
+      expect(drawer.textContent).not.toContain('midfielder')
+    } finally {
+      h.profile = club
+    }
+  })
+
   it('the scrim and Escape close it', () => {
     render(<NavDrawer />)
     act(() => useNavDrawer.getState().show())

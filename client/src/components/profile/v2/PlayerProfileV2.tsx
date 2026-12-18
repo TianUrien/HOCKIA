@@ -659,7 +659,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
 
       {/* Career */}
       {(owner || careerCount > 0) && (
-        <Section id="career" title={t('playerProfileV2.career.title')} action={careerCount > 0 ? t('playerProfileV2.career.seeAll', { count: careerCount }) : null} onAction={() => props.onOpenSection('journey')}>
+        <Section id="career" title={t('playerProfileV2.career.title')} action={careerCount > data.career.length ? t('playerProfileV2.career.seeAll', { count: careerCount }) : owner && careerCount > 0 ? t('playerProfileV2.career.edit') : null} onAction={() => props.onOpenSection('journey')}>
           {careerCount === 0 && !data.loading && dashed(t('playerProfileV2.career.addFirst'), () => props.onOpenSection('journey'))}
           {owner && careerCount < 2 && !data.loading && (
             <div className="px-4 pt-2">

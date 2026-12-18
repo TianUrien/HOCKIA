@@ -35,6 +35,12 @@ describe('player profile polish', () => {
     expect(row).not.toContain('shrink-0 text-secondary font-semibold')
   })
 
+  it('career says "See all" only when entries are hidden; the owner otherwise gets "Edit"', () => {
+    const rule = "careerCount > data.career.length ? t('playerProfileV2.career.seeAll', { count: careerCount }) : owner && careerCount > 0 ? t('playerProfileV2.career.edit') : null"
+    expect(page).toContain(rule)
+    expect(read('components/profile/mobile/ProfileLongScroll.tsx')).toContain("careerCount > data.career.length ? t('profileLongScroll.career.seeAll'")
+  })
+
   it('a fact tile wraps its value to two lines', () => {
     expect(read('components/profile/v2/ProfileSections.tsx')).toContain("'line-clamp-2 break-words', tone")
   })
