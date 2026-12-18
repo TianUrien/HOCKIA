@@ -24,7 +24,7 @@ export function OpportunityCard({ item }: { item: OpportunityPostedFeedItem }) {
   const clubName = item.world_club_name || item.club_name || t('feedV1.opportunity.clubFallback')
   const crest = item.world_club_avatar || item.club_logo
   const country = countries.find((c) => c.name === item.location_country || c.common_name === item.location_country)
-  const where = [clubName, [country?.flag_emoji, countryLabel(item.location_country)].filter(Boolean).join(' ') || item.location_city].filter(Boolean).join(', ')
+  const place = [country?.flag_emoji, countryLabel(item.location_country)].filter(Boolean).join(' ') || item.location_city || null
 
   return (
     <article className="p-4" data-testid="home-opportunity-card">
@@ -35,7 +35,8 @@ export function OpportunityCard({ item }: { item: OpportunityPostedFeedItem }) {
         clubName={clubName}
         crestUrl={crest}
         title={roleTitle(item.position, item.gender, item.title)}
-        subtitle={where}
+        subtitle={clubName}
+        place={place}
         onOpen={open}
         roleId={item.opportunity_id}
       />

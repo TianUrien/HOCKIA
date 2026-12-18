@@ -94,6 +94,20 @@ describe('AuthScreen — Log in (Figma 114:477)', () => {
     expect(screen.queryByRole('button', { name: /sign up with email/i })).not.toBeInTheDocument()
   })
 
+  it('the password never runs under the Show label', () => {
+    // jsdom has no layout: give the label button a width, as a phone would.
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('aria-label')?.match(/password/i) ? 84 : 0
+    })
+    try {
+      render(<AuthScreen />)
+      // Button width plus its 4 px from the edge; its own 12 px padding is the gap.
+      expect(screen.getByLabelText('Password').style.paddingRight).toBe('88px')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('OAuth on sign-in tracks login and does NOT stash pending_role', async () => {
     const user = userEvent.setup()
     render(<AuthScreen />)

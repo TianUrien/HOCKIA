@@ -528,7 +528,7 @@
     "failed": "No se pudo enviar la invitación de embajador/a",
     "title": "Invitar embajador/a",
     "subtitle": "Buscar jugadores/as para invitar",
-    "searchPlaceholder": "Buscar jugadores/as por nombre...",
+    "searchPlaceholder": "Buscar por nombre",
     "withReferences": "Con referencias",
     "results": "Resultados de búsqueda",
     "noResults": "No hay jugadores/as que coincidan con “{{term}}”",

@@ -135,6 +135,7 @@
       "chooseClub": "Choose or type the club.",
       "giveTitle": "Give this entry a title.",
       "addStart": "Add the month it started.",
+      "addEnd": "Add the month it ended, or turn on “I’m still here”.",
       "endsBeforeStart": "This ends before it starts."
     },
     "toast": {

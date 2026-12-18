@@ -124,6 +124,14 @@ html {
 }
 
 @layer base {
+  /* One clear button on search fields, ours (grey). The WebView's own
+     cancel button showed next to it on Android, tinted violet (2026-12-18). */
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
   * {
     @apply m-0 p-0 box-border;
   }

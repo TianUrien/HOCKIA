@@ -15,7 +15,7 @@
  */
 
 import { accountUnavailableMessage, isAccountUnavailable } from '@/lib/oauthErrorMessage'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { networkErrorCopy } from '@/lib/networkCopy'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { CheckCircle2, Loader2 } from 'lucide-react'
@@ -40,6 +40,7 @@ import { SIGNED_IN_START, clearRedirectIntent, stashRedirectIntent } from '@/lib
 import { captchaFailedCopy, captchaErrorMessage, getCaptchaToken, reportCaptchaCoverage, resetCaptcha, stopWarmCaptcha, warmCaptcha } from '@/lib/captcha'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useAuthT } from '@/i18n/ns/auth'
+import { enterMovesTo } from '@/lib/enterMovesTo'
 
 const RESEND_COOLDOWN_SECONDS = 60
 
@@ -64,6 +65,22 @@ export default function AuthScreen() {
   const [passwordMode, setPasswordMode] = useState(true)
   const [password, setPassword] = useState('')
   const [shown, setShown] = useState(false)
+  // The Show/Hide label is text, so its width changes with the language and
+  // the text size. Reserve the button's measured width (it already holds 12 px
+  // of its own padding before the label) so the password never runs under it.
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const [toggleSpace, setToggleSpace] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const button = toggleRef.current
+    if (!button) return
+    // Not laid out yet (width 0): keep the pr-16 fallback.
+    const measure = () => setToggleSpace(button.offsetWidth > 0 ? button.offsetWidth + 4 : null)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(button)
+    return () => observer.disconnect()
+  }, [passwordMode])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [userNotFound, setUserNotFound] = useState(false)
@@ -286,6 +303,8 @@ export default function AuthScreen() {
             autoComplete="email"
             inputMode="email"
             autoCapitalize="none"
+            enterKeyHint={passwordMode ? 'next' : 'go'}
+            onKeyDown={passwordMode ? enterMovesTo('auth-password') : undefined}
             required
           />
         </div>
@@ -303,10 +322,13 @@ export default function AuthScreen() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={`${webFieldInput} pr-16`}
+                style={toggleSpace ? { paddingRight: toggleSpace } : undefined}
                 autoComplete="current-password"
+                enterKeyHint="go"
                 required
               />
               <button
+                ref={toggleRef}
                 type="button"
                 onClick={() => setShown((v) => !v)}
                 aria-label={shown ? t('fields.hidePassword') : t('fields.showPassword')}

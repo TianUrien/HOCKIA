@@ -207,7 +207,7 @@
       "connection": "Connection",
       "changeSelection": "Change selection",
       "searchTrigger": "Search connections...",
-      "searchPlaceholder": "Search by name, club, or location",
+      "searchPlaceholder": "Name, club or city",
       "searchLabel": "Search connections",
       "noMatches": "No matching connections.",
       "relationship": "Relationship",

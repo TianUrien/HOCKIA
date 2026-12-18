@@ -13,7 +13,10 @@ import { useCommunityT } from '@/i18n/ns/community'
 
 /**
  * Card / Club wide (Figma 12:41): clubs always span both columns (founder
- * ruling 2026-10-11). Full width × 196, radius 24.
+ * ruling 2026-10-11). Full width × 196, radius 24. A long name takes two
+ * lines and the card grows below the crest instead of covering it: the text
+ * starts under the crest (pt 138 = crest bottom 134 + 4), and a one-line
+ * name still fits the 196 exactly (long-name check, 2026-12-18).
  *  - Cover=Photo: the club's cover photo, purple scrim, white crest tile 44.
  *  - Cover=Crest: no cover → the crest's colour as a gradient, faint pitch
  *    lines and the crest large and crisp at the top right.
@@ -52,7 +55,7 @@ export function ClubWideCard({ name, meta, coverUrl, crestUrl, crestColor = null
       aria-label={t('clubCard.openLabel', { name, meta })}
       data-testid="member-tile"
       ref={ref}
-      className={`relative flex h-[196px] w-full flex-col justify-end gap-1 overflow-hidden rounded-[24px] px-4 pb-4 text-left ${PRESS} focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary focus-visible:ring-offset-2`}
+      className={`relative flex min-h-[196px] w-full flex-col justify-end gap-1 overflow-hidden rounded-[24px] px-4 pb-4 pt-[138px] text-left ${PRESS} focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary focus-visible:ring-offset-2`}
       style={cover === 'photo' ? undefined : { backgroundImage: cover === 'crest' ? crestGradient(crestColor) : CLUB_BRAND_GRADIENT }}
     >
       {cover === 'photo' && coverUrl ? (
@@ -106,7 +109,7 @@ export function ClubWideCard({ name, meta, coverUrl, crestUrl, crestColor = null
           <LogoTile src={crestSrc} name={name} className="h-11 w-11 shrink-0" />
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[17px] font-semibold leading-[22px] text-white">{name}</span>
+          <span className="line-clamp-2 break-words text-[17px] font-semibold leading-[22px] text-white">{name}</span>
           <span className="truncate text-[13px] leading-[18px] text-white/80">{meta}</span>
         </span>
         <ChevronRight aria-hidden="true" className="h-[22px] w-[22px] shrink-0 text-white" strokeWidth={2} />

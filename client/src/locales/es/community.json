@@ -63,7 +63,7 @@
       "availability": {
         "play": "Disponible para jugar",
         "coach": "Disponible para entrenar",
-        "recruiting": "Incorporando",
+        "recruiting": "Buscando incorporaciones",
         "opportunities": "Disponible para oportunidades"
       },
       "hiringPlayers": "Busca jugadores/as",
@@ -94,7 +94,7 @@
     "availabilityOption": {
       "play": "Disponible para jugar",
       "coach": "Disponible para entrenar",
-      "recruiting": "Incorporando"
+      "recruiting": "Buscando incorporaciones"
     },
     "position": "Posición",
     "team": "Equipo",
@@ -124,7 +124,7 @@
     "openToOption": {
       "play": "Jugar",
       "coach": "Entrenar",
-      "recruiting": "Incorporar",
+      "recruiting": "Buscando incorporaciones",
       "opportunities": "Oportunidades"
     },
     "euDesktopTitle": "Solo perfiles con pasaporte de la UE",
@@ -273,8 +273,8 @@
       "umpire": "Árbitro/a, {{level}}",
       "brand": "Marca, {{category}}"
     },
-    "recruiting": "Incorporando",
-    "recruitingFor": "Incorporando: {{positions}}",
+    "recruiting": "Buscando incorporaciones",
+    "recruitingFor": "Busca: {{positions}}",
     "availableNow": "Ahora",
     "availableFrom": "Desde {{month}}",
     "availableFromYear": "Desde {{month}} {{year}}",
@@ -298,7 +298,7 @@
   },
   "clubCard": {
     "openLabel": "{{name}}, {{meta}}. Toca para ver la vista previa.",
-    "recruitingNow": "Incorporando ahora"
+    "recruitingNow": "Buscando incorporaciones"
   },
   "photoGrid": {
     "allMembers": "Todos los perfiles",
