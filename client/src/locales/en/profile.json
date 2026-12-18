@@ -1016,6 +1016,7 @@
     "career": {
       "title": "Career",
       "seeAll": "See all {{count}}",
+      "edit": "Edit",
       "addFirst": "Add your first club"
     },
     "skills": {

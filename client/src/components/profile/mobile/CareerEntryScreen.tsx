@@ -44,6 +44,25 @@ const LEGACY_LABEL: Record<string, TypeLabelKey> = { milestone: 'milestone', aca
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const BUCKET = 'journey'
 
+/**
+ * Scroll a field to the middle of what is visible between the sticky header
+ * and the Save bar (which rides above the keyboard), and focus it when it is
+ * a text field. Month pickers are not focused: that would open the picker.
+ */
+function revealField(id: string, focus: boolean) {
+  const el = document.getElementById(id)
+  if (!el) return
+  const box = el.closest('[data-career-field]') ?? el
+  const header = document.querySelector('[data-career-entry-header]')
+  const bar = document.querySelector('[data-career-entry-bar]')
+  const top = header ? header.getBoundingClientRect().bottom : 0
+  const bottom = bar ? bar.getBoundingClientRect().top : window.innerHeight
+  const rect = box.getBoundingClientRect()
+  const delta = rect.top + rect.height / 2 - (top + bottom) / 2
+  window.scrollBy({ top: delta, behavior: 'auto' })
+  if (focus && el instanceof HTMLInputElement) el.focus({ preventScroll: true })
+}
+
 const toMonth = (iso: string | null) => (iso ? iso.slice(0, 7) : '')
 const fromMonth = (month: string) => (month ? `${month}-01` : null)
 const monthLabel = (iso: string | null) => {
@@ -56,7 +75,8 @@ interface CareerEntryScreenProps {
   /** Crest of the entry's linked club, for the picker's left slot. */
   initialCrestUrl?: string | null
   nextDisplayOrder: number
-  onClose: (changed: boolean) => void
+  /** `removed`: the entry was deleted, so the list comes back at its top. */
+  onClose: (changed: boolean, removed?: boolean) => void
 }
 
 // Text field (Figma 472:243) — `ui/fieldClasses`.
@@ -134,9 +154,18 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
     const next: typeof errors = {}
     if (!clubName.trim()) next.name = isClub ? t('careerEntry.error.chooseClub') : t('careerEntry.error.giveTitle')
     if (!from) next.from = t('careerEntry.error.addStart')
-    if (!stillHere && to && from && to < from) next.to = t('careerEntry.error.endsBeforeStart')
+    // An empty "To" with the switch off used to save as "now": a past club
+    // became a current one. Ask for the month, or for the switch.
+    if (!stillHere && !to) next.to = t('careerEntry.error.addEnd')
+    else if (!stillHere && to && from && to < from) next.to = t('careerEntry.error.endsBeforeStart')
     setErrors(next)
-    if (Object.keys(next).length > 0) return
+    if (Object.keys(next).length > 0) {
+      const nameId = isClub ? 'career-entry-club' : 'career-entry-title'
+      const firstId = next.name ? nameId : next.from ? 'career-entry-from' : 'career-entry-to'
+      // After the error text has rendered, so the measured field includes it.
+      requestAnimationFrame(() => revealField(firstId, Boolean(next.name)))
+      return
+    }
 
     const startDate = fromMonth(from)
     const endDate = stillHere ? null : fromMonth(to)
@@ -206,7 +235,7 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
       const path = entry.image_url ? extractStoragePath(entry.image_url, BUCKET) : null
       if (path) void deleteStorageObject({ bucket: BUCKET, path, context: 'career-entry:delete' })
       addToast(t('careerEntry.toast.removed'), 'success')
-      onClose(true)
+      onClose(true, true)
     } catch (err) {
       logger.error('[CareerEntryScreen] delete failed', err)
       addToast(t('careerEntry.toast.deleteFailed'), 'error')
@@ -216,8 +245,8 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
   }
 
   return (
-    <div className="min-h-screen bg-white pb-32 lg:hidden" data-testid="career-entry-screen">
-      <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
+    <div className="min-h-screen bg-white pb-[calc(96px+env(safe-area-inset-bottom)+var(--app-keyboard-inset,0px))] lg:hidden" data-testid="career-entry-screen">
+      <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]" data-career-entry-header>
         <DetailNavBar parent={t('careerEntry.nav.parent')} title={entry ? t('careerEntry.nav.edit') : t('careerEntry.nav.new')} onBack={() => onClose(false)} />
         {entry?.signed_via_hockia && (
           // D4: the signing itself created this entry; club and season stay as signed (server trigger).
@@ -235,7 +264,7 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
 
       <div className="flex flex-col gap-5 px-5 pt-1">
         {isClub ? (
-          <div>
+          <div data-career-field>
             <WorldClubSearch
               id="career-entry-club"
               appearance="field"
@@ -260,7 +289,7 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
             {worldClubId && <p className="mt-1.5 text-caption text-ink-3">{t('careerEntry.field.claimedHint')}</p>}
           </div>
         ) : (
-          <div>
+          <div data-career-field>
             <Label htmlFor="career-entry-title">{isNational ? t('careerEntry.field.team') : t('careerEntry.field.title')}</Label>
             <input id="career-entry-title" value={clubName} onChange={(e) => setClubName(e.target.value)} placeholder={isNational ? t('careerEntry.field.nationalPlaceholder') : t('careerEntry.field.titlePlaceholder')} className={field} />
             {errors.name && <p className="mt-1 text-caption text-red-600">{errors.name}</p>}
@@ -317,12 +346,12 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div>
+          <div data-career-field>
             <Label htmlFor="career-entry-from">{t('careerEntry.field.from')}</Label>
             <DateInput id="career-entry-from" type="month" value={from} onChange={(e) => setFrom(e.target.value)} className={field} />
             {errors.from && <p className="mt-1 text-caption text-red-600">{errors.from}</p>}
           </div>
-          <div>
+          <div data-career-field>
             <Label htmlFor="career-entry-to">{t('careerEntry.field.to')}</Label>
             {stillHere ? (
               <div className="flex h-[50px] w-full items-center rounded-[12px] bg-surface-muted px-3.5 text-[16px] leading-[22px] text-ink-2">{t('careerEntry.field.present')}</div>
@@ -394,7 +423,7 @@ export default function CareerEntryScreen({ entry, initialCrestUrl = null, nextD
         )}
       </div>
 
-      <div data-keyboard-bar className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] z-30 border-t border-line bg-white px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),12px)] pt-3 lg:hidden">
+      <div data-keyboard-bar data-career-entry-bar className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] z-30 border-t border-line bg-white px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),12px)] pt-3 lg:hidden">
         <button type="button" onClick={() => void save()} disabled={saving || uploading} className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full', block: true })} data-testid="career-entry-save">
           {saving ? t('careerEntry.field.saving') : t('careerEntry.field.save')}
         </button>

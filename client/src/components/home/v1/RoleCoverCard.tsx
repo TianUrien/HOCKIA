@@ -6,6 +6,7 @@ import { useClubCrestColors } from '@/hooks/useClubCrestColors'
 import pitchHorizontal from '@/assets/community/pitch-full-horizontal.svg'
 import { LogoTile } from '@/components/community/photo/LogoTile'
 import { cn } from '@/lib/utils'
+import { ClubPlaceLine } from '@/components/opportunities/ClubPlaceLine'
 import { GlassChip, SquircleBox } from './primitives'
 import { useRolePrefetch } from '@/hooks/useRolePrefetch'
 
@@ -29,6 +30,8 @@ interface RoleCoverCardProps {
   crestUrl: string | null
   title: string
   subtitle: string
+  /** For a role: the place shown after the club name in the subtitle, kept visible when the name is long. */
+  place?: string | null
   size: 'rail' | 'feed'
   chip?: string
   cta?: ReactNode
@@ -37,7 +40,7 @@ interface RoleCoverCardProps {
   roleId?: string | null
 }
 
-export function RoleCoverCard({ clubId, clubName, crestUrl, title, subtitle, size, chip, cta, onOpen, roleId = null }: RoleCoverCardProps) {
+export function RoleCoverCard({ clubId, clubName, crestUrl, title, subtitle, place = null, size, chip, cta, onOpen, roleId = null }: RoleCoverCardProps) {
   const prefetch = useRolePrefetch(roleId)
   const photos = useMemberPhotos(clubId)
   const [small, setSmall] = useState<ReadonlySet<string>>(new Set())
@@ -130,7 +133,9 @@ export function RoleCoverCard({ clubId, clubName, crestUrl, title, subtitle, siz
           {/* In the rail the column is `items-start`: without the full width the text takes its own length and the card cuts it with no ellipsis. */}
           <span className={cn('min-w-0 flex-1', !feed && 'w-full')}>
             <span className="block truncate text-[16px] font-semibold leading-[21px] text-white">{title}</span>
-            <span className={cn('block truncate text-white/80', feed ? 'text-secondary' : 'text-caption')}>{subtitle}</span>
+            {place
+              ? <ClubPlaceLine club={subtitle} place={place} className={cn('text-white/80', feed ? 'text-secondary' : 'text-caption')} />
+              : <span className={cn('block truncate text-white/80', feed ? 'text-secondary' : 'text-caption')}>{subtitle}</span>}
           </span>
           {cta && <span className="pointer-events-auto">{cta}</span>}
         </div>

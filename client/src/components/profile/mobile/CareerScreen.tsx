@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { buttonClassName } from '@/components/ui/buttonClasses'
@@ -31,6 +31,20 @@ export default function CareerScreen({ profileId, mode, profileRole, onBack }: C
   // undefined = timeline · null = new entry · row = editing that entry
   const [editing, setEditing] = useState<CareerHistoryRow | null | undefined>(undefined)
   const editingCrest = editing ? entries.find((e) => e.id === editing.id)?.crestUrl ?? null : null
+  // The editor scrolls the same window as the list. Coming back, put the list
+  // where it was, or at the top after a delete, never at the editor's offset.
+  const listScroll = useRef(0)
+  const returnTo = useRef<number | null>(null)
+  const open = (row: CareerHistoryRow | null) => {
+    listScroll.current = window.scrollY
+    setEditing(row)
+    window.scrollTo(0, 0)
+  }
+  useLayoutEffect(() => {
+    if (editing !== undefined || returnTo.current === null) return
+    window.scrollTo(0, returnTo.current)
+    returnTo.current = null
+  }, [editing])
 
   if (own && editing !== undefined) {
     const nextOrder = entries.reduce((max, e) => Math.max(max, e.row.display_order ?? 0), 0) + 1
@@ -39,7 +53,11 @@ export default function CareerScreen({ profileId, mode, profileRole, onBack }: C
         entry={editing}
         initialCrestUrl={editingCrest}
         nextDisplayOrder={nextOrder}
-        onClose={(changed) => { setEditing(undefined); if (changed) refresh() }}
+        onClose={(changed, removed) => {
+          returnTo.current = removed ? 0 : listScroll.current
+          setEditing(undefined)
+          if (changed) refresh()
+        }}
       />
     )
   }
@@ -73,7 +91,7 @@ export default function CareerScreen({ profileId, mode, profileRole, onBack }: C
                   last={i === entries.length - 1}
                   flag={e.representedCountryId ? countries.find((c) => c.id === e.representedCountryId)?.flag_emoji ?? null : null}
                   locationFlag={flagForCountryName(countries, e.locationCountry)}
-                  onOpen={own ? () => setEditing(e.row) : undefined}
+                  onOpen={own ? () => open(e.row) : undefined}
                 />
               ))}
             </ul>
@@ -87,7 +105,7 @@ export default function CareerScreen({ profileId, mode, profileRole, onBack }: C
       </div>
       {own && (
         <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 bg-gradient-to-t from-white via-white to-white/0 px-5 pb-3 pt-4 lg:hidden">
-          <button type="button" onClick={() => setEditing(null)} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full', block: true })} data-testid="career-add-entry">
+          <button type="button" onClick={() => open(null)} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full', block: true })} data-testid="career-add-entry">
             <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" /> {t('career.screen.addEntry')}
           </button>
         </div>

@@ -1042,6 +1042,7 @@
     "career": {
       "title": "Trayectoria",
       "seeAll": "Ver todo ({{count}})",
+      "edit": "Editar",
       "addFirst": "Agregar tu primer club"
     },
     "skills": {

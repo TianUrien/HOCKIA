@@ -19,6 +19,7 @@ import { passwordHelp, PASSWORD_MIN_LENGTH, passwordPolicyMessage, passwordProbl
 import { captchaErrorMessage, getCaptchaToken, reportCaptchaCoverage, stopWarmCaptcha, warmCaptcha } from '@/lib/captcha'
 import { useAuthT } from '@/i18n/ns/auth'
 import { currentLanguage } from '@/i18n'
+import { enterMovesTo } from '@/lib/enterMovesTo'
 
 /**
  * Create with email (Figma 04 Player 114:434): email, password ("At least 8
@@ -151,6 +152,8 @@ export default function CreateWithEmail() {
               inputMode="email"
               autoCapitalize="none"
               autoFocus
+              enterKeyHint="next"
+              onKeyDown={enterMovesTo('signup-password')}
               required
             />
           </div>
@@ -166,6 +169,7 @@ export default function CreateWithEmail() {
                 autoComplete="new-password"
                 minLength={PASSWORD_MIN_LENGTH}
                 aria-describedby="signup-password-help"
+                enterKeyHint="go"
                 required
               />
               <button

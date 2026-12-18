@@ -40,6 +40,7 @@ import { SIGNED_IN_START, clearRedirectIntent, stashRedirectIntent } from '@/lib
 import { captchaFailedCopy, captchaErrorMessage, getCaptchaToken, reportCaptchaCoverage, resetCaptcha, stopWarmCaptcha, warmCaptcha } from '@/lib/captcha'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useAuthT } from '@/i18n/ns/auth'
+import { enterMovesTo } from '@/lib/enterMovesTo'
 
 const RESEND_COOLDOWN_SECONDS = 60
 
@@ -286,6 +287,8 @@ export default function AuthScreen() {
             autoComplete="email"
             inputMode="email"
             autoCapitalize="none"
+            enterKeyHint={passwordMode ? 'next' : 'go'}
+            onKeyDown={passwordMode ? enterMovesTo('auth-password') : undefined}
             required
           />
         </div>
@@ -304,6 +307,7 @@ export default function AuthScreen() {
                 onChange={(e) => setPassword(e.target.value)}
                 className={`${webFieldInput} pr-16`}
                 autoComplete="current-password"
+                enterKeyHint="go"
                 required
               />
               <button

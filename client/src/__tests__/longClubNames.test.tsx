@@ -38,6 +38,16 @@ describe('long club names', () => {
     render(<RoleCard vacancy={vacancy} clubName={NAME} clubLogo={null} publisherRole="club" countryFlag="🇮🇪" league={null} applied={false} onOpen={vi.fn()} />)
     expect(screen.queryByTestId('role-card-league')).toBeNull()
   })
+  it('opportunity card: the club name gives way before the flag and city', () => {
+    const vacancy = { id: 'v2', club_id: 'c1', title: 'Forward', opportunity_type: 'player', position: 'forward', gender: 'Women', location_city: 'Dublin', location_country: 'Ireland', created_at: new Date().toISOString(), benefits: [], status: 'open' } as unknown as Vacancy
+    render(<RoleCard vacancy={vacancy} clubName={NAME} clubLogo={null} publisherRole="club" countryFlag="🇮🇪" league={null} applied={false} onOpen={vi.fn()} />)
+    const line = screen.getByTestId('role-card-subline')
+    const [club, , place] = [...line.children] as HTMLElement[]
+    expect(club.textContent).toBe(NAME)
+    expect(club.className).toContain('[flex-shrink:1000]')
+    expect(club.style.minWidth).toBe('12ch')
+    expect(place.textContent).toBe('🇮🇪 Dublin')
+  })
   it('applicants card: short labels that never wrap, with the full accessible name', () => {
     render(<RecruitingCard pending={3} openRoleCount={15} roleNames={['Midfielder', 'Goalkeeper']} hasNextStep={false} onReview={vi.fn()} onPostRole={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Review applicants' }).textContent).toBe('Review')
