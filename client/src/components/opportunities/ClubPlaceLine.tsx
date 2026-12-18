@@ -9,12 +9,15 @@ import { cn } from '@/lib/utils'
 export function ClubPlaceLine({ club, place, className, testId }: { club: string; place?: string | null; className?: string; testId?: string }) {
   if (!place) return <span className={cn('block truncate', className)} data-testid={testId}>{club}</span>
   if (!club) return <span className={cn('block truncate', className)} data-testid={testId}>{place}</span>
+  // The place never shrinks; it is only capped so the club keeps about 12
+  // characters (fewer if the name is shorter). The club takes what is left
+  // and truncates. Shrink ratios alone let the place lose width too (simulator).
+  const keep = Math.min([...club].length, 12)
   return (
     <span className={cn('flex min-w-0 whitespace-nowrap', className)} data-testid={testId}>
-      {/* Shrinks a thousand times faster than the place, but not below ~12 characters. */}
-      <span className="truncate [flex-shrink:1000]" style={{ minWidth: `${Math.min([...club].length, 12)}ch` }}>{club}</span>
+      <span className="min-w-0 truncate">{club}</span>
       <span className="shrink-0">,&nbsp;</span>
-      <span className="min-w-0 truncate">{place}</span>
+      <span className="shrink-0 truncate" style={{ maxWidth: `calc(100% - ${keep + 1}ch)` }}>{place}</span>
     </span>
   )
 }

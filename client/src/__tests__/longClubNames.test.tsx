@@ -44,9 +44,11 @@ describe('long club names', () => {
     const line = screen.getByTestId('role-card-subline')
     const [club, , place] = [...line.children] as HTMLElement[]
     expect(club.textContent).toBe(NAME)
-    expect(club.className).toContain('[flex-shrink:1000]')
-    expect(club.style.minWidth).toBe('12ch')
+    expect(club.className).toContain('truncate')
     expect(place.textContent).toBe('🇮🇪 Dublin')
+    // The place never shrinks; it is only capped so the club keeps ~12 characters.
+    expect(place.className).toContain('shrink-0')
+    expect(place.style.maxWidth).toBe('calc(100% - 13ch)')
   })
   it('applicants card: short labels that never wrap, with the full accessible name', () => {
     render(<RecruitingCard pending={3} openRoleCount={15} roleNames={['Midfielder', 'Goalkeeper']} hasNextStep={false} onReview={vi.fn()} onPostRole={vi.fn()} />)
