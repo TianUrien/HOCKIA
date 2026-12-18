@@ -976,6 +976,7 @@
     "career": {
       "title": "Career",
       "seeAll": "See all {{count}}",
+      "edit": "Edit",
       "addFirst": "Add your first club",
       "fillWithAi": "Fill my profile with Hockia AI",
       "fillWithAiDetail": "From your CV, photos, links or a few lines. You check it first."

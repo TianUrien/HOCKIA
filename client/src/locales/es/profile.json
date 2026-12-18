@@ -1002,6 +1002,7 @@
     "career": {
       "title": "Trayectoria",
       "seeAll": "Ver todo ({{count}})",
+      "edit": "Editar",
       "addFirst": "Agregar tu primer club",
       "fillWithAi": "Completar mi perfil con Hockia AI",
       "fillWithAiDetail": "A partir de tu CV, fotos, enlaces o unas líneas. Lo revisas antes de guardar."
