@@ -1758,10 +1758,10 @@ function VerticalMemberDeck(props: MemberFullPreviewProps & { deck: MemberPrevie
   const member = atEnd ? null : members[index]
   const [height, setHeight] = useState(() => (typeof window !== 'undefined' ? window.innerHeight : 852))
 
-  useEffect(() => {
-    void setStatusBarForBackground('dark-bg')
-    return () => { void setStatusBarForBackground('light-bg') }
-  }, [])
+  // Light status-bar icons over the photos; dark on the white end screen, or
+  // the clock is white on white (founder's iPhone, 18 Dec). Dark again on close.
+  useEffect(() => { void setStatusBarForBackground(atEnd ? 'light-bg' : 'dark-bg') }, [atEnd])
+  useEffect(() => () => { void setStatusBarForBackground('light-bg') }, [])
   useBodyScrollLock(true)
   useFocusTrap({ containerRef, isActive: !nested })
   useLayoutEffect(() => {
