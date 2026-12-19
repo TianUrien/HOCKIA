@@ -15,6 +15,7 @@
 import { useCallback, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
+import { clearFeedbackDraft } from '@/lib/feedbackDraft'
 import { captureFeedbackContext } from '@/lib/feedbackContext'
 import { trackFeedbackSubmitted } from '@/lib/analytics'
 import { tSettings } from '@/i18n/ns/settings'
@@ -86,6 +87,7 @@ export function useFeedback(): {
       }
 
       const id = typeof data === 'string' ? data : ''
+      clearFeedbackDraft()
       setStatus({ kind: 'success', id })
       trackFeedbackSubmitted(input.category, input.isUrgent ?? false)
 

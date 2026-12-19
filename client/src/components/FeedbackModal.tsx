@@ -7,16 +7,18 @@
  * submit_user_feedback RPC).
  *
  * The X, the scrim, a drag down and Escape close it, never while it is sending.
+ * None of them loses what the member wrote.
  */
 
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { X, Bug, HelpCircle, Sparkles, Heart, MessageSquare, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { useFeedback, type FeedbackCategory } from '@/hooks/useFeedback'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/IconButton'
 import { fieldArea, fieldLabel } from '@/components/ui/fieldClasses'
+import { useFeedbackDraft } from '@/lib/feedbackDraft'
 import { cn } from '@/lib/utils'
 import { Trans } from 'react-i18next'
 import { useSettingsT } from '@/i18n/ns/settings'
@@ -44,20 +46,15 @@ const MAX_BODY_LENGTH = 2000
 export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
   const t = useSettingsT()
   const { status, submitFeedback, reset } = useFeedback()
-  const [category, setCategory] = useState<FeedbackCategory | null>(null)
-  const [body, setBody] = useState('')
-  const [isUrgent, setIsUrgent] = useState(false)
+  const { category, body, isUrgent } = useFeedbackDraft()
 
-  // Reset transient state when the modal opens/closes so re-opens
-  // start clean.
+  // Re-opens start without the last result. What the member wrote stays
+  // (feedbackDraft.ts).
   useEffect(() => {
     if (open) return
     // Defer the reset to avoid a flash of "idle" state during the
     // close animation.
     const id = window.setTimeout(() => {
-      setCategory(null)
-      setBody('')
-      setIsUrgent(false)
       reset()
     }, 150)
     return () => window.clearTimeout(id)
@@ -116,7 +113,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
                       <button
                         key={cat.id}
                         type="button"
-                        onClick={() => setCategory(cat.id)}
+                        onClick={() => useFeedbackDraft.setState({ category: cat.id })}
                         aria-pressed={selected}
                         className={cn('flex min-h-[44px] w-full items-center gap-3 rounded-[16px] px-4 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary', selected ? 'bg-brand-soft ring-[1.5px] ring-inset ring-brand-primary' : 'bg-surface-subtle active:bg-surface-muted-pressed')}
                         data-testid={`feedback-category-${cat.id}`}
@@ -137,7 +134,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
                 <textarea
                   id="feedback-body"
                   value={body}
-                  onChange={(e) => setBody(e.target.value.slice(0, MAX_BODY_LENGTH))}
+                  onChange={(e) => useFeedbackDraft.setState({ body: e.target.value.slice(0, MAX_BODY_LENGTH) })}
                   rows={5}
                   placeholder={t('feedbackModal.bodyPlaceholder')}
                   className={fieldArea}
@@ -154,7 +151,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
                 <input
                   type="checkbox"
                   checked={isUrgent}
-                  onChange={(e) => setIsUrgent(e.target.checked)}
+                  onChange={(e) => useFeedbackDraft.setState({ isUrgent: e.target.checked })}
                   className="mt-0.5 h-5 w-5 shrink-0 accent-brand-primary"
                 />
                 <span>

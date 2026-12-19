@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PageSurface } from '@/components/nav/PageSurface'
 import { SuggestionCard } from '@/components/club/SuggestionCard'
 import FeedbackModal from '@/components/FeedbackModal'
+import { clearFeedbackDraft } from '@/lib/feedbackDraft'
 import { ageLabel } from '@/lib/findPlayers'
 import { useNavChrome } from '@/lib/navChrome'
 import type { RoleSuggestion } from '@/lib/roleSuggestions'
@@ -56,7 +57,7 @@ it('Find players shortlists with the star, not a plus or a check', () => {
 })
 
 describe('Send feedback', () => {
-  beforeEach(() => { feedback.status = { kind: 'idle' }; feedback.submitFeedback.mockClear() })
+  beforeEach(() => { feedback.status = { kind: 'idle' }; feedback.submitFeedback.mockClear(); clearFeedbackDraft() })
   const LONG = 'The list of applicants does not open when I tap it twice.'
 
   it('sends the category, the text and the urgent flag, only once it is complete', () => {
