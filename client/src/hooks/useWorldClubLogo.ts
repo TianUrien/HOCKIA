@@ -54,8 +54,7 @@ export function getClubLevelBand(
 /**
  * Read a player's current league display name, picking the
  * gender-appropriate league based on the player's playing_category.
- * Mirrors the SQL CASE in get_top_community_members so server- and
- * client-rendered cards display the same name.
+ * Never the other category's league (design 2026-12-19).
  *
  * Reads the linked WORLD CLUB's league only (the verified one). A league the
  * player typed themselves (profiles.mens/womens_league_id — D2 "Add league",
@@ -70,12 +69,21 @@ export function getPlayerLeagueName(
   const entry = clubLeagueCache.get(worldClubId)
   if (!entry) return null
   if (playingCategory === 'adult_men' || playingCategory === 'boys') {
-    return entry.men_name ?? entry.women_name
+    return entry.men_name
   }
   if (playingCategory === 'adult_women' || playingCategory === 'girls') {
-    return entry.women_name ?? entry.men_name
+    return entry.women_name
   }
+  // Mixed or unknown: a name only when there is one, never a guess between two
+  // (iPhone 2026-12-19, a men's player under the club's women's league).
+  if (entry.men_name && entry.women_name && entry.men_name !== entry.women_name) return null
   return entry.women_name ?? entry.men_name
+}
+
+/** A club's own leagues, women's first. */
+export function getClubLeagues(worldClubId: string | null | undefined): { women: string | null; men: string | null } {
+  const entry = worldClubId ? clubLeagueCache.get(worldClubId) : undefined
+  return { women: entry?.women_name ?? null, men: entry?.men_name ?? null }
 }
 
 async function fetchLogo(worldClubId: string): Promise<string | null> {

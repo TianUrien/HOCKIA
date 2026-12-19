@@ -377,6 +377,7 @@
     },
     "nameWithAge": "{{name}}, {{age}}",
     "facts": {
+      "twoLeagues": "Femenino: {{women}}, Masculino: {{men}}",
       "coachesAt": "Entrena en",
       "playsAt": "Juega en",
       "passport": "Pasaporte",

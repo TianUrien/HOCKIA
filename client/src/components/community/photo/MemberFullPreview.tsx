@@ -29,7 +29,7 @@ import { useClubViewOfPlayer } from '@/hooks/useClubViewOfPlayer'
 import { useCountries, isEuCountryCode, type Country } from '@/hooks/useCountries'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
-import { getPlayerLeagueName } from '@/hooks/useWorldClubLogo'
+import { getClubLeagues, getPlayerLeagueName } from '@/hooks/useWorldClubLogo'
 import { prefetchAvatarFull, useAvatarFull } from '@/hooks/useAvatarFull'
 import { loadedVariant, preloadPhoto } from '@/lib/imageWarm'
 import { getImageUrl } from '@/lib/imageUrl'
@@ -295,6 +295,9 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
   const place = isPerson ? [where.city, where.country].filter(Boolean).join(', ') || null : placeLabel(where, true)
   const nationalities = isPerson ? nationalityCountries([member.nationality_country_id, member.nationality2_country_id], countries) : []
   const league = isClub ? (member as { competition_name?: string | null }).competition_name?.trim() || getPlayerLeagueName(member.current_world_club_id, null) : null
+  // Two different leagues: both, each with its team, never one alone.
+  const clubLeagues = isClub && !league ? getClubLeagues(member.current_world_club_id) : null
+  const leagueFact = league ?? (clubLeagues?.women && clubLeagues.men ? t('fullPreview.facts.twoLeagues', { women: clubLeagues.women, men: clubLeagues.men }) : null)
   const coachTeam = member.coaching_categories?.length === 1 ? teamLabel(member.coaching_categories[0]) : null
   const subParts = (() => {
     switch (member.role) {
@@ -329,7 +332,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
         list.push({ label: t('fullPreview.facts.basedIn'), value: city })
         break
       case 'club':
-        list.push(league ? { label: t('fullPreview.facts.league'), value: league } : { label: t('fullPreview.facts.founded'), value: member.year_founded ? String(member.year_founded) : null })
+        list.push(leagueFact ? { label: t('fullPreview.facts.league'), value: leagueFact } : { label: t('fullPreview.facts.founded'), value: member.year_founded ? String(member.year_founded) : null })
         list.push({ label: t('fullPreview.facts.basedIn'), value: city })
         if (atClub.linked && user) list.push({ label: t('fullPreview.facts.friendsHere'), value: atClub.loading ? null : String(atClub.people.length) })
         break
@@ -558,7 +561,9 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
           const club = member.current_club?.trim() || null
           if (!club) return null
           const team = member.role === 'player' ? teamLabel(member.playing_category) : coachTeam
-          return { label: member.role === 'coach' ? t('fullPreview.facts.coachesAt') : t('fullPreview.facts.playsAt'), value: [club, team].filter(Boolean).join(', '), detail: getPlayerLeagueName(member.current_world_club_id, null) }
+          // Their own team's league, as on the full profile.
+          const category = member.role === 'player' ? member.playing_category : member.coaching_categories?.length === 1 ? member.coaching_categories[0] : null
+          return { label: member.role === 'coach' ? t('fullPreview.facts.coachesAt') : t('fullPreview.facts.playsAt'), value: [club, team].filter(Boolean).join(', '), detail: getPlayerLeagueName(member.current_world_club_id, category) }
         })(),
       references: isPerson ? member.accepted_reference_count ?? 0 : 0,
       hasHighlights: isPerson && Boolean(member.highlight_video_url),
