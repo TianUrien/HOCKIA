@@ -255,6 +255,22 @@ describe('World: club', () => {
     expect(screen.getByRole('link', { name: /1\. Bundesliga/ })).toHaveTextContent(/Women$/)
   })
 
+  it('"National" is a heading on the country page, never a place', async () => {
+    db.tables.world_provinces = [{ id: 8, name: 'National', slug: 'national', country_id: 1 }]
+    db.tables.world_leagues = [{ id: 13, name: 'Hockey One', country_id: 1, province_id: 8 }]
+    db.tables.world_clubs = [club(9, 'Both HC', { women_league_id: 13, men_league_id: 13 })]
+    open('/world/de')
+    expect(await screen.findByRole('region', { name: 'National' })).toBeInTheDocument()
+    cleanup()
+    open('/world/de/leagues/13')
+    expect(await screen.findByText('Germany', { selector: 'p' })).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('National')
+    cleanup()
+    open(`/world/clubs/${uuid(9)}`)
+    expect((await screen.findAllByRole('link', { name: /Hockey One/ })).map((a) => a.textContent)).toEqual([expect.stringMatching(/Women$/), expect.stringMatching(/Men$/)])
+    expect(document.body.textContent).not.toContain('National')
+  })
+
   it('a club not on Hockia can be shared', async () => {
     const share = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })

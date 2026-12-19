@@ -47,6 +47,7 @@ import { useEnumsT } from '@/i18n/ns/enums'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { countryLabel } from '@/i18n/countryNames'
 import { languageLabel, umpireLevelLabel } from '@/lib/umpireLabels'
+import { rememberOpenedPost } from '@/lib/openedPost'
 
 /**
  * Profile v2 — umpire, phone (Figma PR23 137:1000 · PR25 empty 141:1056).
@@ -217,7 +218,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
       const media = (post.images ?? []).filter((m) => m.url || m.thumb_url || m.video_id)
       const first = media[0]
       const url = first ? (first.media_type === 'video' ? first.thumb_url ?? null : first.url ?? null) : null
-      out.push({ kind: 'post', id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => navigate(`/post/${post.post_id}`) })
+      out.push({ kind: 'post', id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => { rememberOpenedPost(post); navigate(`/post/${post.post_id}`) } })
     }
     return out.sort((a, b) => (b.at || '').localeCompare(a.at || ''))
   }, [data.photos, data.posts, navigate])

@@ -41,6 +41,7 @@ import { ProfileLayout } from './ProfileLayout'
 import { CommentsPreview, FacesRow, PostsPhotosGrid, RoleRow, Section, type GridTile } from './ProfileSections'
 import { placeText } from '@/i18n/countryNames'
 import { midSentence } from '@/lib/midSentence'
+import { rememberOpenedPost } from '@/lib/openedPost'
 
 /**
  * Profile v2 — club, phone (Figma PR6 public 106:255 / PR7 own 107:302).
@@ -194,7 +195,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
     const media = (post.images ?? []).filter((m) => m.url || m.thumb_url || m.video_id)
     const first = media[0]
     const url = first ? (first.media_type === 'video' ? first.thumb_url ?? null : first.url ?? null) : null
-    return { kind: 'post' as const, id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => navigate(`/post/${post.post_id}`) }
+    return { kind: 'post' as const, id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => { rememberOpenedPost(post); navigate(`/post/${post.post_id}`) } }
   }), [data.posts, navigate])
 
   // ── Action bar (visitors) ───────────────────────────────────────────────

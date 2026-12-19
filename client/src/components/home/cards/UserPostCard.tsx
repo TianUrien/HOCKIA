@@ -22,6 +22,7 @@ import { useToastStore } from '@/lib/toast'
 import type { UserPostFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { rememberOpenedPost } from '@/lib/openedPost'
 
 // Signed Cloudflare player (mints a playback token from video_id). Lazy so its
 // HLS path stays off the entry bundle.
@@ -135,9 +136,9 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
   // Questions are consumed on their own screen (Home v2 DEV NOTE: "Tap
   // anywhere → Post detail"); posts expand their comments in place.
   const openConversation = useCallback(() => {
-    if (isQuestion && !detail) navigate(detailPath)
+    if (isQuestion && !detail) { rememberOpenedPost(item); navigate(detailPath) }
     else setShowComments((v) => !v)
-  }, [isQuestion, detail, navigate, detailPath])
+  }, [isQuestion, detail, item, navigate, detailPath])
 
   const handleShareFromViewer = useCallback(async () => {
     const url = `${getShareOrigin()}${detailPath}`

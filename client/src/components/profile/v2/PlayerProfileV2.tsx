@@ -60,6 +60,7 @@ import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
 import { Chip, CommentsPreview, FacesRow, FactTile, PostsPhotosGrid, RoleRow, Section, type GridTile } from './ProfileSections'
 import { safeVideoHref, videoPlatformLabel, videoThumbnailUrl, videoLinkSite } from '@/lib/videoUrlValidator'
+import { rememberOpenedPost } from '@/lib/openedPost'
 import { useProfileT } from '@/i18n/ns/profile'
 import { useEnumsT } from '@/i18n/ns/enums'
 import { countryLabel } from '@/i18n/countryNames'
@@ -365,7 +366,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
       const media = (post.images ?? []).filter((m) => m.url || m.thumb_url || m.video_id)
       const first = media[0]
       const url = first ? (first.media_type === 'video' ? first.thumb_url ?? null : first.url ?? null) : null
-      out.push({ kind: 'post', id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => navigate(`/post/${post.post_id}`) })
+      out.push({ kind: 'post', id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => { rememberOpenedPost(post); navigate(`/post/${post.post_id}`) } })
     }
     for (const r of data.reels) out.push({ kind: 'reel', id: r.id, poster: null, at: '', onOpen: () => openVideo(r, false) })
     return out.sort((a, b) => (b.at || '').localeCompare(a.at || ''))
