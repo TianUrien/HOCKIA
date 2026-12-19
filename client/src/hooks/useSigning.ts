@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { useToastStore } from '@/lib/toast'
+import { patchKeptApplication } from '@/hooks/useClubRoles'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { hasTalked, signingErrorMessage, type OfferDraft, type OfferRow } from '@/lib/signing'
@@ -194,6 +195,14 @@ export function useSigningData(applicationId: string | null) {
 
 // ── Writes ──
 
+/** Where a club's own signing step leaves the application, for the list it goes Back to. */
+function movedTo(fn: string, data: unknown): string | null {
+  if (fn === 'make_offer') return 'offered'
+  if (fn === 'withdraw_offer') return 'shortlisted'
+  if (fn === 'mark_signed' || fn === 'undo_mark_signed') return (data as { status?: string } | null)?.status ?? null
+  return null
+}
+
 type RpcResult = { ok: true; data: Record<string, unknown> } | { ok: false; error: string }
 
 /**
@@ -218,6 +227,8 @@ export function useSigningActions() {
         return { ok: false, error: message }
       }
       if (event) trackDbEvent(event[0], event[1], event[2], event[3] ?? {})
+      const moved = movedTo(fn, data)
+      if (event && moved) patchKeptApplication(event[2], moved)
       void queryClient.invalidateQueries({ queryKey: SIGNING_KEY })
       return { ok: true, data: (data ?? {}) as Record<string, unknown> }
     } catch (err) {
