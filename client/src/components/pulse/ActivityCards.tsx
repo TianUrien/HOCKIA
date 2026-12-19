@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Shield } from 'lucide-react'
+import { Shield, TrendingUp } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
 import { useWeeklyVisibility } from '@/hooks/useWeeklyVisibility'
 import { useTrustedReferences } from '@/hooks/useTrustedReferences'
@@ -85,7 +85,7 @@ export function ActivityCards({ cap }: { cap?: number } = {}) {
 
   const cards: ReactNode[] = []
   cards.push(...primary.map((s, i) => (
-          <SquircleBox key={s.key} radius={20} className={i === 0 ? 'bg-hockia-soft' : 'bg-surface-subtle'}>
+          <SquircleBox key={s.key} radius={20} className={i === 0 && s.key !== 'brand' ? 'bg-hockia-soft' : 'bg-surface-subtle'}>
             <button type="button" onClick={() => go(s)} className="flex w-full items-center gap-3 px-4 py-4 text-left active:opacity-80">
               <Stack visual={s.visual} />
               <span className="min-w-0 flex-1">
@@ -118,7 +118,8 @@ export function ActivityCards({ cap }: { cap?: number } = {}) {
           </SquircleBox>
   )
 
-  if (views > 0) cards.push(
+  // A brand's own step already says it and opens its viewers: one card, not two (UX lead 2026-12-19).
+  if (views > 0 && !primary.some((s) => s.key === 'brand')) cards.push(
           <SquircleBox key="views" radius={20} className="bg-surface-subtle">
             <button type="button" onClick={() => setShowViewers((v) => !v)} aria-expanded={showViewers} className="flex w-full items-center gap-3 px-4 py-4 text-left">
               {/* Masked viewers: a generic placeholder, never a blurred crest (ruling 11 Oct). */}
@@ -177,7 +178,7 @@ export function ActivityCards({ cap }: { cap?: number } = {}) {
   const shown = hidden > 0 ? cards.slice(0, cap) : cards
   return (
     <div data-testid="activity-cards">
-      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-3 pt-1">
+      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-3">
         {shown}
         {hidden > 0 && (
           <button type="button" onClick={() => setExpanded(true)} className="flex h-11 items-center justify-center text-secondary font-semibold text-hockia-primary" data-testid="activity-cards-more">
@@ -197,8 +198,11 @@ function Stack({ visual }: { visual: NextStep['visual'] }) {
       </span>
     )
   }
+  if (visual.kind === 'icon' && visual.icon === 'chart') {
+    return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-primary" aria-hidden="true"><TrendingUp className="h-5 w-5" strokeWidth={2} /></span>
+  }
   if (visual.kind === 'icon') {
-    return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[18px]" aria-hidden="true">{visual.icon === 'user' ? '👤' : visual.icon === 'chart' ? '📈' : visual.icon === 'camera' ? '📷' : '🏑'}</span>
+    return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[18px]" aria-hidden="true">{visual.icon === 'user' ? '👤' : visual.icon === 'camera' ? '📷' : '🏑'}</span>
   }
   if (visual.kind === 'faces') {
     const people = visual.people.slice(0, 3)

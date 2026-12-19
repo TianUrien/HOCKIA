@@ -3,6 +3,8 @@ import { useLocation, useNavigationType } from 'react-router-dom'
 
 /** In-memory map — fast writes on scroll, survives within a single SPA session */
 const SCROLL_POSITIONS = new Map<string, number>()
+/** Where the member left the screen of this history entry. */
+export const savedScroll = (key: string): number => SCROLL_POSITIONS.get(key) ?? 0
 /** The entry being restored: its own scroll events are not saved meanwhile. */
 let restoringKey: string | null = null
 

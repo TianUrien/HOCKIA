@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { squirclePath } from '@/lib/squircle'
+import { describe, expect, it, vi } from 'vitest'
+import { renderHook } from '@testing-library/react'
+import { squirclePath, useSquircle } from '@/lib/squircle'
 import { easedScrim } from '@/lib/communityCard'
 
 describe('squircle path (finish pass)', () => {
@@ -32,5 +33,17 @@ describe('eased scrim', () => {
     expect(stops[0]).toBe('rgba(15, 15, 20, 0.000) 40.0%')
     expect(stops[6]).toBe('rgba(15, 15, 20, 0.820) 100.0%')
     expect(stops[3]).toBe('rgba(15, 15, 20, 0.410) 70.0%')
+  })
+})
+
+describe('squircle clip', () => {
+  it('follows the border box: a padding change alone must move the clip (sheet cut short, 2026-12-19)', () => {
+    const observe = vi.fn()
+    vi.stubGlobal('ResizeObserver', class { observe = observe; disconnect() {} })
+    vi.stubGlobal('CSS', { supports: () => true })
+    const el = document.createElement('div')
+    renderHook(() => useSquircle({ current: el }, 28))
+    expect(observe).toHaveBeenCalledWith(el, { box: 'border-box' })
+    vi.unstubAllGlobals()
   })
 })

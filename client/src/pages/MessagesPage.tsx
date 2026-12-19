@@ -679,10 +679,12 @@ export default function MessagesPage() {
   const handleBackToList = useCallback(() => {
     // Context-aware back: if the caller passed a returnTo via
     // location.state (e.g. profile Message button stores the profile
-    // path before navigating here), honor it so the user lands back
-    // on the surface they came from. `replace: true` collapses the
-    // conversation entry so browser-back from the returnTo destination
-    // doesn't loop right back to the conversation.
+    // path before navigating here), the user lands back on the surface
+    // they came from. Its history entry is right behind this one (every
+    // URL change of the chat replaces), so a real Back brings its scroll
+    // and state with it; opening returnTo made a second copy at the top
+    // (UX lead 2026-12-19). Only a chat with nothing behind it opens
+    // returnTo, replacing itself so browser-back doesn't loop.
     //
     // Fall back to the inbox-style behavior (clear conversation
     // selection, stay on /messages) when no returnTo is present —
@@ -690,7 +692,8 @@ export default function MessagesPage() {
     const state = location.state as { returnTo?: unknown; from?: unknown } | null
     const returnTo = typeof state?.returnTo === 'string' ? state.returnTo : typeof state?.from === 'string' ? state.from : null
     if (returnTo) {
-      navigate(returnTo, { replace: true })
+      if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1)
+      else navigate(returnTo, { replace: true })
       return
     }
     if (isPhone) {

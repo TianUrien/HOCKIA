@@ -27,7 +27,9 @@ import { RolesRail } from './RolesRail'
 import { EndOfFeed } from './EndOfFeed'
 import { FeedOffer } from './FeedOffer'
 import { CommentsSheet } from './CommentsSheet'
+import { POST_FIELD_BAR, usePostFieldBar } from './postFieldBar'
 import { useHomeT } from '@/i18n/ns/home'
+import { usePreviewOnReturn } from '@/lib/previewReturn'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 const MemberFullPreview = lazyWithRetry(() => import('@/components/community/photo/MemberFullPreview'))
@@ -193,6 +195,8 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
       })
   }, [addToast, t])
 
+  usePreviewOnReturn(({ ids, memberId, label }) => { openDeckByIds(ids, Math.max(0, ids.indexOf(memberId)), label); return true })
+
   const ctx = useMemo<HomeV1ContextValue>(() => ({
     patchItem,
     removeItem,
@@ -209,7 +213,7 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
         <div ref={topRef} />
 
         {newCount > 0 && (
-          <div className="sticky top-[calc(var(--app-header-height,56px)+8px)] z-20 flex justify-center">
+          <NewPostsSpot>
             <button
               type="button"
               onClick={() => { void showNewItems().then(() => topRef.current?.scrollIntoView({ behavior: 'smooth' })) }}
@@ -217,7 +221,7 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
             >
               <ArrowUp className="h-4 w-4" /> {newCount > 99 ? t('feedV1.newPostsOverflow') : t('feedV1.newPosts', { count: newCount })}
             </button>
-          </div>
+          </NewPostsSpot>
         )}
 
         {firstLoad && <PostsSkeleton />}
@@ -304,6 +308,19 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
         )}
       </FeedAuthorContext.Provider>
     </HomeV1Context.Provider>
+  )
+}
+
+/** Where "New posts" floats: under the header, and under the post field while that is showing (phones). */
+function NewPostsSpot({ children }: { children: ReactNode }) {
+  const postField = usePostFieldBar((s) => s.showing)
+  return (
+    <div
+      className="sticky top-[calc(var(--app-header-height,56px)+8px)] z-20 flex justify-center transition-transform duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] lg:!transform-none"
+      style={postField ? { transform: `translate3d(0, ${POST_FIELD_BAR}px, 0)` } : undefined}
+    >
+      {children}
+    </div>
   )
 }
 

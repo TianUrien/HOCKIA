@@ -108,7 +108,7 @@ export function CommunityFiltersDrawer({ state, resultCount, euCount = null, onS
 
   if (isPhone) {
     return (
-      <BottomSheet open={showFilters} onClose={close} ariaLabel={t('filters.title')}>
+      <BottomSheet open={showFilters} onClose={close} ariaLabel={t('filters.title')} initialFocus="panel">
         <div className="flex flex-col gap-5 px-5 pb-2 pt-1" data-testid="community-filters-sheet">
           <div className="flex items-center justify-between">
             <h2 className="text-[22px] font-bold leading-[27px] tracking-[-0.006em] text-ink-1">{t('filters.title')}</h2>
@@ -181,7 +181,7 @@ export function CommunityFiltersDrawer({ state, resultCount, euCount = null, onS
   }
 
   return (
-    <BottomSheet open={showFilters} onClose={close} ariaLabel={t('filters.title')}>
+    <BottomSheet open={showFilters} onClose={close} ariaLabel={t('filters.title')} initialFocus="panel">
       <div className="flex flex-col gap-[18px] px-5 pb-2 pt-1">
         <div className="flex items-center justify-between">
           <h2 className="text-title text-ink-1">{t('filters.title')}</h2>

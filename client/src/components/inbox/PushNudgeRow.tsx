@@ -33,7 +33,7 @@ export function PushNudgeRow() {
   }
 
   return (
-    <div className="mx-5 mb-2 flex items-center gap-3 rounded-[16px] bg-surface-muted p-3" data-testid="inbox-push-nudge">
+    <div className="mx-4 mb-3 flex items-center gap-3 rounded-[16px] bg-surface-muted p-3" data-testid="inbox-push-nudge">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-primary" aria-hidden="true">
         <Bell className="h-5 w-5" strokeWidth={2} />
       </span>

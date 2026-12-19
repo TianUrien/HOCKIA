@@ -19,6 +19,9 @@ import { useOpportunityNotifications } from '@/hooks/useOpportunityNotifications
 import { useCountries, isEuCountryCode, type Country } from '@/hooks/useCountries'
 import { isEuEligible } from '@/lib/euEligibility'
 import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
+import { usePassedTop } from '@/hooks/usePassedTop'
+import { CompactBar, FiltersButton } from '@/components/nav/CompactBar'
+import { useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { IconButton } from '@/components/ui/IconButton'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { RoleCard } from '@/components/opportunities/RoleCard'
@@ -639,6 +642,12 @@ export default function OpportunitiesPage() {
   const eligibleCount = useMemo(() => vacancies.filter((v) => !v.eu_passport_required || viewerIsEuEligible).length, [vacancies, viewerIsEuEligible])
   const passportHint = profile?.role === 'player' && nationalityWord ? t('filters.passportHint', { nationality: nationalityWord, eligible: eligibleCount, total: vacancies.length }) : null
 
+  // Phone: on scroll up the filters come back in a compact bar (UX lead 2026-12-19).
+  const showFiltersChip = !showMyRoles && !coachEmpty && !showAppliedTab
+  const controlsRef = useRef<HTMLDivElement>(null)
+  const compactRef = useRef<HTMLDivElement>(null)
+  const passedControls = usePassedTop(controlsRef, compactRef, isPhone)
+  const { hidden: barHidden } = useHideOnScroll(isPhone)
   const hasActiveFilters = filters.country !== '' || filters.role !== 'all' || filters.gender !== 'all' || filters.position !== '' || filters.euPassport || filters.applied !== 'all'
 
   const clearFilters = () => {
@@ -675,9 +684,24 @@ export default function OpportunitiesPage() {
           {/* Phone header (Figma Opportunities v2): large title, one filters
               button, a search pill, and Open roles | Applied. */}
           {isPhone && (
-          <div>
+            <CompactBar ref={compactRef} shown={passedControls} hidden={barHidden} testId="opportunities-compact-header">
+              <p className="flex-1 text-center text-[17px] font-semibold text-ink-1">{t('list.title')}</p>
+              {showFiltersChip && (
+                <div className="absolute right-4 top-1">
+                <FiltersButton
+                  count={shownFilterCount}
+                  label={shownFilterCount > 0 ? t('list.filtersCount', { count: shownFilterCount }) : t('list.filters')}
+                  onClick={() => setFiltersOpen(true)}
+                />
+                </div>
+              )}
+            </CompactBar>
+          )}
+          {isPhone && (
+          <div ref={controlsRef}>
             <LargeTitleBar
               title={t('list.title')}
+              className={showFiltersChip && profile?.role !== 'player' && profile?.role !== 'coach' ? 'pb-3' : undefined /* 12 above the chips where no tabs sit between */}
               leading={user ? <DrawerAvatarButton /> : undefined}
               trailing={showMyRoles ? (
                 <IconButton label={t('list.postOpportunity')} onClick={postNew}>
@@ -742,7 +766,7 @@ export default function OpportunitiesPage() {
             {/* Quick filters (founder 2026-12-11): Filters, the member's team, the
                 countries that have results with their count, then Paid, Housing,
                 Flights and "No EU passport needed". Nothing that would show zero. */}
-            {!showMyRoles && !coachEmpty && !showAppliedTab && (
+            {showFiltersChip && (
             <div className="-mt-1 flex gap-2 overflow-x-auto px-5 pb-1 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('list.quickFiltersAria')} data-testid="opportunity-quick-chips">
               {isLoading ? (
                 [84, 104, 112, 96].map((w, i) => <Skeleton key={i} width={w} height={44} className="shrink-0 rounded-full bg-white" />)

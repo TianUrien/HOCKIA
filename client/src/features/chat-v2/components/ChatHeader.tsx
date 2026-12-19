@@ -111,8 +111,9 @@ export function ChatHeader({ participant, onBack, backLabel: backLabelProp, prof
     const identityText = detail?.line ?? identityLine(participant?.role)
     const roleLine = (
       <>
-        {identityText}
-        {detail?.active ? <>{identityText ? ' ' : null}<span className={identityText ? 'ml-2 text-ink-3' : undefined}>{t('chat.header.activeToday')}</span></> : null}
+        {identityText ? <span className="min-w-0 truncate">{identityText} </span> : null}
+        {/* Never cut: the role and league give way first (UX lead 2026-12-19). */}
+        {detail?.active ? <span className={cn('shrink-0 whitespace-nowrap', identityText && 'ml-2 text-ink-3')}>{t('chat.header.activeToday')}</span> : null}
       </>
     )
     const avatar = participant?.avatar_url ? getImageUrl(participant.avatar_url, 'avatar-sm') ?? participant.avatar_url : null
@@ -121,7 +122,7 @@ export function ChatHeader({ participant, onBack, backLabel: backLabelProp, prof
         <EntityAvatar src={avatar} name={participantName} role={participant?.role} size={32} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-row font-semibold text-ink-1">{participantName}</span>
-          <span className="block truncate text-caption text-ink-2">{roleLine}</span>
+          <span className="flex overflow-hidden text-caption text-ink-2">{roleLine}</span>
         </span>
       </>
     )

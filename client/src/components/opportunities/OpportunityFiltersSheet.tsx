@@ -66,7 +66,7 @@ export function OpportunityFiltersSheet({ open, onClose, value, onApply, countFo
   const categories = CATEGORIES.filter((c) => c.value !== 'Mixed' || draft.gender === 'Mixed' || !base || base.some((v) => v.gender === 'Mixed'))
 
   return (
-    <BottomSheet open={open} onClose={onClose} ariaLabel={t('filters.title')}>
+    <BottomSheet open={open} onClose={onClose} ariaLabel={t('filters.title')} initialFocus="panel">
       <div className="flex flex-col gap-[18px] px-5 pb-2 pt-1">
         <div className="flex items-center justify-between">
           <h2 className="text-title text-ink-1">{t('filters.title')}</h2>

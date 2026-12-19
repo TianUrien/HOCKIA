@@ -103,7 +103,7 @@ export function InboxMessages({ onCompose }: InboxMessagesProps) {
 
   return (
     <section aria-label={t('messages.label')}>
-      <div className="px-5 pb-1.5">
+      <div className="px-4 pb-1.5">
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-3" strokeWidth={2} aria-hidden="true" />
           <input
@@ -125,7 +125,7 @@ export function InboxMessages({ onCompose }: InboxMessagesProps) {
       </div>
 
       {notice && !query && (
-        <div className="px-5 pb-2">
+        <div className="px-4 pb-2">
           <div className="flex items-center gap-3 rounded-2xl bg-[#fdf1e4] py-3 pl-3.5 pr-3" role="status" data-testid="club-inbox-waiting-notice">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white text-[#b45309]"><Clock className="h-5 w-5" strokeWidth={2} aria-hidden="true" /></span>
             <span className="min-w-0 flex-1">
