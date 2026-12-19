@@ -9,6 +9,7 @@ import { currentDetailBack, dropScreenStills, edgeBackAllowed, edgeBackCommits, 
 import { dropKeptRole, patchKeptApplication, patchKeptRole, settleKeptApplications } from '@/hooks/useClubRoles'
 import { patchRoleApplicantStatus } from '@/hooks/useRoleApplicants'
 
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/spring', async (orig) => ({ ...(await orig<typeof import('@/lib/spring')>()), prefersReducedMotion: () => false }))
 
 describe('edgeBackAllowed: detail screens only (founder, 2026-12-12)', () => {
