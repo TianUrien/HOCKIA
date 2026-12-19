@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useEffect, type RefObject } from 'react'
+import { holdBars } from '@/hooks/useHideOnScroll'
 
 /**
  * Home on phones (founder 2026-12-19): the post field sticks under the header
@@ -23,8 +24,12 @@ export const usePostFieldBar = create<PostFieldBar>(() => ({ stuck: false, showi
 /** Where the field's box sticks: its own 8 pt top padding sits half under the header, which leaves 4. */
 const STICK_OVERLAP = 4
 
-/** Watches `mark`, an empty element at the field's own place in the page. */
-export function useStuckPostField(mark: RefObject<HTMLElement | null>) {
+/**
+ * Watches `mark`, an empty element at the field's own place in the page.
+ * Header and field stay until that place has left the screen: sliding away
+ * sooner would leave a blank strip where the field was.
+ */
+export function useStuckPostField(mark: RefObject<HTMLElement | null>, field: RefObject<HTMLElement | null>) {
   useEffect(() => {
     let frame = 0
     const measure = () => {
@@ -35,13 +40,15 @@ export function useStuckPostField(mark: RefObject<HTMLElement | null>) {
     }
     const onMove = () => { if (!frame) frame = requestAnimationFrame(measure) }
     measure()
+    const release = holdBars(() => !!mark.current && mark.current.getBoundingClientRect().top + (field.current?.offsetHeight ?? 0) > 0)
     window.addEventListener('scroll', onMove, { passive: true })
     window.addEventListener('resize', onMove)
     return () => {
+      release()
       window.removeEventListener('scroll', onMove)
       window.removeEventListener('resize', onMove)
       cancelAnimationFrame(frame)
       usePostFieldBar.setState({ stuck: false, showing: false })
     }
-  }, [mark])
+  }, [mark, field])
 }

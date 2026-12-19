@@ -15,7 +15,7 @@ let y = 0
 const scrollTo = (to: number) => {
   y = to
   Object.defineProperty(window, 'scrollY', { configurable: true, value: to })
-  act(() => { window.dispatchEvent(new Event('scroll')) })
+  act(() => { window.dispatchEvent(new Event('touchmove')); window.dispatchEvent(new Event('scroll')) })
 }
 const entry = () => screen.getByTestId('home-post-entry')
 const oneField = () => {
@@ -53,6 +53,15 @@ describe('the Home post field and the header', () => {
     expect(entry().style.transform).toContain(`${POST_FIELD_BAR}px`)
     expect(usePostFieldBar.getState()).toEqual({ stuck: true, showing: false })
     oneField()
+  })
+
+  it('stays while its own place is still on screen, wherever that is', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60)
+    show()
+    scrollTo(60); scrollTo(100); scrollTo(139)
+    expect(entry()).not.toHaveAttribute('data-away')
+    scrollTo(141)
+    expect(entry()).toHaveAttribute('data-away')
   })
 
   it('a small scroll up mid-feed brings it back, and the top lets it go', () => {

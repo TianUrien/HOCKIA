@@ -24,9 +24,9 @@ export function PostEntry({ onCompose, onPhotos }: { onCompose: () => void; onPh
   const club = profile?.role === 'club'
   const fileRef = useRef<HTMLInputElement>(null)
   const markRef = useRef<HTMLDivElement>(null)
-  useStuckPostField(markRef)
+  const fieldRef = useRef<HTMLDivElement>(null)
+  useStuckPostField(markRef, fieldRef)
   const stuck = usePostFieldBar((s) => s.stuck)
-  // Same thresholds as the header: both read the same scroll.
   const { hidden } = useHideOnScroll(true)
   const away = stuck && hidden
   useEffect(() => { usePostFieldBar.setState({ showing: stuck && !hidden }) }, [stuck, hidden])
@@ -34,6 +34,7 @@ export function PostEntry({ onCompose, onPhotos }: { onCompose: () => void; onPh
     <>
     <div ref={markRef} aria-hidden="true" />
     <div
+      ref={fieldRef}
       className={cn(
         'flex items-center gap-3 bg-white px-4 pb-2 pt-2',
         'max-lg:sticky max-lg:top-[calc(var(--app-header-height,56px)-4px)] max-lg:z-30 max-lg:transition-transform max-lg:duration-[250ms] max-lg:ease-[cubic-bezier(.2,0,0,1)] lg:!transform-none',
