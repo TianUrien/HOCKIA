@@ -231,7 +231,7 @@ export default function MobileBottomNav() {
 
     return (
       <>
-        <div className="h-20 lg:hidden" aria-hidden="true" />
+        <div className={cn('h-20 lg:hidden', surface.room)} aria-hidden="true" />
         <nav className={barClassName} aria-label={t('bottomNav.guestLabel')}>
           <div className={rowClassName}>
             {guestItems.map((item) => renderTab(item, isActive(item.path)))}

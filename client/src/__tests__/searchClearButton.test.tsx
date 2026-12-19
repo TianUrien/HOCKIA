@@ -37,7 +37,7 @@ describe('search clear button', () => {
   it('an empty field keeps its whole width for the placeholder', () => {
     // pr-11 makes room for the clear button; it only shows with text, so an
     // empty field drops back to normal padding and the placeholder is not cut.
-    const files = ['../pages/CommunityPage', '../pages/MessagesPage', 'inbox/InboxMessages', 'search/SearchV2Screen', 'search/SearchBar', 'search/SearchOverlay', 'community/QuestionsListView', 'ClubClaimStep', 'AddReferenceModal', 'WorldSearchDropdown', 'NewMessageModal', 'home/PostComposerModal', 'brands/AddAmbassadorModal', 'profile/PublicConnectionsPage', 'community/BrandListView']
+    const files = ['../pages/CommunityPage', '../pages/MessagesPage', 'inbox/InboxMessages', 'search/SearchV2Screen', 'search/SearchBar', 'search/SearchOverlay', 'community/QuestionsListView', 'ClubClaimStep', 'AddReferenceModal', '../pages/WorldPage', 'NewMessageModal', 'home/PostComposerModal', 'brands/AddAmbassadorModal', 'profile/PublicConnectionsPage', 'community/BrandListView']
     for (const f of files) {
       const src = readFileSync(resolve(__dirname, `../components/${f}.tsx`), 'utf8')
       const withClear = src.match(/ pr-11 [^"`']*/g) ?? []

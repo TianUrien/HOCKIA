@@ -58,9 +58,7 @@ describe('shared chip tones (audit A4)', () => {
     expect(s).not.toMatch(/\? 'bg-hockia-primary text-white'/)
   })
 
-  it.each(['pages/WorldProvincePage.tsx', 'pages/WorldCountryPage.tsx'])('%s segment is soft, not solid violet', (f) => {
-    const s = src(f)
-    expect(s).not.toContain("'bg-hockia-primary text-white shadow-sm'")
-    expect(s).toContain("'bg-brand-soft text-brand-primary'")
+  it('a World league switches Women and Men with the shared segmented control', () => {
+    expect(src('pages/WorldLeaguePage.tsx')).toContain('<SegmentedControl')
   })
 })

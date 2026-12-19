@@ -51,6 +51,12 @@ export const qk = {
   coachPostedOpportunities: (profileId: string | null) =>
     ['opportunities', 'coach-posted', profileId] as const,
   /** Batch world_clubs logo + league-metadata prefetch (useWorldClubLogo). */
+  /** World directory. Lists carry what this viewer may see (clubs on Hockia, open opportunities). */
+  worldCountries: () => ['world', 'countries'] as const,
+  worldCountry: (viewerId: string | null, slug: string) => ['world', 'country', viewerId, slug] as const,
+  worldLeague: (viewerId: string | null, leagueId: string) => ['world', 'league', viewerId, leagueId] as const,
+  worldClub: (viewerId: string | null, clubId: string) => ['world', 'club', viewerId, clubId] as const,
+  worldClubSearch: (viewerId: string | null, query: string) => ['world', 'search', viewerId, query] as const,
   worldClubLogosBatch: (sortedIds: string[]) =>
     ['world-club-logos', 'batch', sortedIds.join(',')] as const,
   /** Club Pulse availability-ranked candidate pool (useScopedMatches). */
