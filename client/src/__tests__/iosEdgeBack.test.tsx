@@ -125,7 +125,7 @@ describe('the previous screen under the finger', () => {
       <BrowserRouter>
         <IosEdgeBack force />
         <Routes>
-          <Route path="/opportunities" element={<div id="list"><p>Opportunities list</p><input type="radio" name="kind" defaultChecked /><Link to="/opportunities/a">Open</Link></div>} />
+          <Route path="/opportunities" element={<div id="list"><p>Opportunities list</p><i data-glass className="border border-white/20 bg-white/20" /><input type="radio" name="kind" defaultChecked /><Link to="/opportunities/a">Open</Link></div>} />
           <Route path="/opportunities/:id" element={<><DetailNavBar parent="Opportunities" /><p>Role detail</p></>} />
         </Routes>
       </BrowserRouter>, { container: root }))
@@ -182,6 +182,7 @@ describe('the previous screen under the finger', () => {
     const words = [...under()!.querySelectorAll('span')].filter((el) => !el.firstElementChild)
     expect(words.map((el) => el.textContent)).toEqual(['Opportunities list', 'Open'])
     for (const el of words) { expect(el.style.color).toBe('transparent'); expect(el).toHaveClass('bg-gray-200') }
+    expect(under()!.querySelector<HTMLElement>('[data-glass]')!.style.visibility).toBe('hidden')
   })
 })
 

@@ -225,18 +225,18 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
           <Chip key={c.id} label={counts[c.id] ? `${c.label} ${counts[c.id]}` : c.label} ref={chip === c.id ? chipRef : undefined} selected={chip === c.id} role="tab" aria-selected={chip === c.id} aria-pressed={undefined} onClick={() => changeChip(c.id)} />
         ))}
       </div>
-      <div className="flex items-center gap-3 px-4 pb-2.5 pt-3.5">
+      {(selecting || data.loading || list.length > 0) && <div className="flex items-center gap-3 px-4 pb-2.5 pt-3.5">
         <p className="min-w-0 flex-1 text-secondary text-ink-2">{selecting ? t('applicantsScreen.selectHint') : caption}</p>
         {!selecting && selectable && list.length > 0 && (
           <button type="button" onClick={() => setSelecting(true)} className="-my-2 flex min-h-11 shrink-0 items-center text-secondary font-semibold text-brand-primary" data-testid="applicants-select">{t('applicantsScreen.select')}</button>
         )}
-      </div>
+      </div>}
 
       {chip === 'pending' && !selecting && role && clubId && role.club_id === clubId && (
         <div className="px-4 pb-2.5"><ApplicantsAiSummary roleId={roleId} pending={list} expiryDays={data.expiryDays} /></div>
       )}
-      {data.error && <p className="px-4 py-3 text-row text-ink-2">{data.error}</p>}
-      {!data.loading && !data.error && list.length === 0 && <p className="px-4 py-3 text-row text-ink-3">{emptyCopy[chip]}</p>}
+      {data.error && <p className="px-4 pb-3 pt-4 text-row text-ink-2">{data.error}</p>}
+      {!data.loading && !data.error && list.length === 0 && <p className="px-4 pb-3 pt-4 text-row text-ink-3">{emptyCopy[chip]}</p>}
       {data.loading && !data.error && list.length === 0 && <div className="px-4"><ApplicantRowsSkeleton /></div>}
 
       <div className="flex flex-col gap-2.5 px-4">

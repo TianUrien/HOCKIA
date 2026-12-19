@@ -159,6 +159,7 @@ describe('Applicants of a closed opportunity', () => {
     expect(screen.getByText('No applicants')).toBeTruthy()
     expect(screen.getByText('This opportunity is closed.')).toBeTruthy()
     expect(screen.queryByText(/14 days/)).toBeNull()
+    expect(screen.queryByText('Oldest first')).toBeNull()
   })
 
   it('an open one is as it was', () => {
@@ -167,6 +168,10 @@ describe('Applicants of a closed opportunity', () => {
     expect(screen.queryByTestId('club-role-outcome')).toBeNull()
     expect(screen.getByText(/New applicants show up here/)).toBeTruthy()
     expect(screen.getByText(/14 days/)).toBeTruthy()
+    // Nothing to order in an empty list, whichever the chip.
+    expect(screen.queryByText('Oldest first')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Shortlisted' }))
+    expect(screen.queryByText('Most recent decision first')).toBeNull()
   })
 })
 

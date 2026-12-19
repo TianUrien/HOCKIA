@@ -160,7 +160,8 @@ function toPlaceholders(node: HTMLElement, path: string): void {
   }
   for (const el of node.querySelectorAll<HTMLElement>('*')) {
     if (inFrame(el, tab)) continue
-    if (el instanceof SVGElement) { el.style.visibility = 'hidden'; continue }
+    // Icons, and a glass pill over a photo with its outline and bars: nothing is left on a grey tile.
+    if (el instanceof SVGElement || (/(^|\s)(border-white\/|ring-white\/|backdrop-blur)/.test(el.className) && !el.matches('.fixed, .sticky'))) { el.style.visibility = 'hidden'; continue }
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) { el.value = ''; el.placeholder = '' }
     if (el.matches('img, canvas, video')) {
       const box = document.createElement('div')

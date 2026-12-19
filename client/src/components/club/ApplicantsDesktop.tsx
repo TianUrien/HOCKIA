@@ -214,7 +214,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
                 <Chip key={c.id} label={counts[c.id] ? `${c.label} ${counts[c.id]}` : c.label} selected={chip === c.id} role="tab" aria-selected={chip === c.id} aria-pressed={undefined} onClick={() => changeChip(c.id)} />
               ))}
             </div>
-            <div className="-mt-1 flex items-center gap-3">
+            {(selecting || data.loading || list.length > 0) && <div className="-mt-1 flex items-center gap-3">
               <p className="min-w-0 flex-1 text-secondary text-ink-2">{selecting ? t('applicantsDesktop.selectHint') : caption}</p>
               {selecting ? (
                 <>
@@ -224,7 +224,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
               ) : selectable && list.length > 0 && (
                 <button type="button" onClick={() => setSelecting(true)} className="shrink-0 text-secondary font-semibold text-brand-primary hover:underline" data-testid="applicants-select">{t('applicantsDesktop.select')}</button>
               )}
-            </div>
+            </div>}
 
             {chip === 'pending' && !selecting && role && clubId && role.club_id === clubId && (
               <ApplicantsAiSummary roleId={roleId} pending={list} expiryDays={data.expiryDays} />
