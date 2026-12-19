@@ -11,6 +11,7 @@ import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useHockiaAiSuggestion } from '@/components/hockiaAi/hockiaAiSuggestionStore'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
+import { POST_FIELD_BAR, usePostFieldBar } from '@/components/home/v1/postFieldBar'
 import { signInPath } from '@/lib/redirectIntent'
 import { useCommonT } from '@/i18n/ns/common'
 
@@ -28,6 +29,8 @@ function NavDot({ className }: { className: string }) {
 export default function Header({ mobileHidden = false, hideOnScroll = false }: { mobileHidden?: boolean; onNewPost?: () => void; hideOnScroll?: boolean } = {}) {
   const t = useCommonT()
   const { hidden, edge } = useHideOnScroll(hideOnScroll)
+  // Home on phones: the post field sticks under the header; the two move as one block with one hairline, under the field.
+  const carriesPostField = usePostFieldBar((s) => s.stuck) && hideOnScroll
   const {
     user,
     profile,
@@ -105,8 +108,8 @@ export default function Header({ mobileHidden = false, hideOnScroll = false }: {
     )}
     <header
       ref={headerRef}
-      className={`${mobileHidden ? 'hidden lg:block ' : ''}fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200 pt-[env(safe-area-inset-top)] [backface-visibility:hidden] transition-transform duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] lg:!transform-none`}
-      style={{ transform: hidden ? 'translate3d(0, -100%, 0)' : 'translate3d(0, 0, 0)' }}
+      className={`${mobileHidden ? 'hidden lg:block ' : ''}fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200 ${carriesPostField ? 'max-lg:border-transparent ' : ''}pt-[env(safe-area-inset-top)] [backface-visibility:hidden] transition-transform duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] lg:!transform-none`}
+      style={{ transform: hidden ? (carriesPostField ? `translate3d(0, calc(-100% - ${POST_FIELD_BAR}px), 0)` : 'translate3d(0, -100%, 0)') : 'translate3d(0, 0, 0)' }}
     >
       <nav className="max-w-7xl mx-auto px-4 md:px-6 py-4 max-lg:pb-1 max-lg:pt-3">
         <div className="relative flex items-center justify-between">
