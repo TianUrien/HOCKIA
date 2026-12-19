@@ -260,4 +260,15 @@ describe('focusQuietly', () => {
     focusQuietly(button)
     expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
   })
+  it('a field keeps its ring after a touch', () => {
+    fireEvent.touchStart(document)
+    for (const html of ['<input>', '<textarea></textarea>', '<select></select>', '<div contenteditable="true"></div>']) {
+      const box = document.createElement('div')
+      box.innerHTML = html
+      const field = box.firstElementChild as HTMLElement
+      const focus = vi.spyOn(field, 'focus')
+      focusQuietly(field)
+      expect(focus, html).toHaveBeenLastCalledWith({ preventScroll: true })
+    }
+  })
 })
