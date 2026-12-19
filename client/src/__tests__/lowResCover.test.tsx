@@ -38,16 +38,34 @@ describe('RoleCover', () => {
     expect(container.querySelector('img')).toBeNull()
   })
 
-  it('keeps a small photo of a person (portrait): avatars were stored at 512 px', () => {
-    const { container } = render(<RoleCover coverUrl="https://x.test/person.jpg" palette={null} scrim="portrait" />)
+  it('keeps a small photo of a person: avatars were stored at 512 px', () => {
+    const { container } = render(<RoleCover coverUrl="https://x.test/person.jpg" palette={null} keepSmallPhoto />)
     loadWith(container.querySelector('img') as HTMLImageElement, 512)
     expect(screen.getByTestId('role-cover').getAttribute('data-cover')).toBe('photo')
     expect(container.querySelector('img')).not.toBeNull()
   })
 
-  it('the applicant page shows the applicant photo as a portrait', () => {
+  it('shows the fallback when the photo is missing or fails to load', () => {
+    const fallback = <span data-testid="person-fallback" />
+    const { container, rerender } = render(<RoleCover coverUrl="https://x.test/gone.jpg" palette={null} keepSmallPhoto photoFallback={fallback} />)
+    expect(screen.queryByTestId('person-fallback')).toBeNull()
+    fireEvent.error(container.querySelector('img') as HTMLImageElement)
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByTestId('person-fallback')).toBeInTheDocument()
+    // The next person starts clean.
+    rerender(<RoleCover coverUrl="https://x.test/next.jpg" palette={null} keepSmallPhoto photoFallback={fallback} />)
+    expect(container.querySelector('img')).not.toBeNull()
+    expect(screen.queryByTestId('person-fallback')).toBeNull()
+    rerender(<RoleCover coverUrl={null} palette={null} keepSmallPhoto photoFallback={fallback} />)
+    expect(screen.getByTestId('person-fallback')).toBeInTheDocument()
+  })
+
+  it('the applicant page opts in to both', () => {
     const source = readFileSync(resolve(__dirname, '../components/club/ApplicantReviewScreen.tsx'), 'utf8')
-    expect(source).toMatch(/<RoleCover coverUrl=\{p\.avatar_url\}[^>]*scrim="portrait"/)
+    const hero = source.slice(source.indexOf('<RoleCover'), source.indexOf('height: HERO_HEIGHT'))
+    expect(hero).toContain('coverUrl={p.avatar_url}')
+    expect(hero).toContain('keepSmallPhoto')
+    expect(hero).toContain('photoFallback={')
   })
 })
 

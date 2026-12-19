@@ -13,6 +13,10 @@ interface RoleCoverProps {
   palette: CrestPalette | null | undefined
   /** Bottom scrim strength: 'card' (rail / featured) or 'hero' (detail). */
   scrim?: 'card' | 'hero' | 'band' | 'portrait' | 'none'
+  /** The photo is a person, not a cover: show it however small it is. */
+  keepSmallPhoto?: boolean
+  /** Shown over the generated cover when there is no photo, or it fails to load. */
+  photoFallback?: ReactNode
   className?: string
   style?: CSSProperties
   children?: ReactNode
@@ -48,16 +52,16 @@ const WATERMARK: Record<NonNullable<RoleCoverProps['scrim']>, CSSProperties> = {
  * there is no crest. Never a grey placeholder. The category colour never
  * tints a cover. White text always reads: the bottom scrim is on top.
  */
-export function RoleCover({ coverUrl, crestUrl, palette, scrim = 'card', className, style, children }: RoleCoverProps) {
+export function RoleCover({ coverUrl, crestUrl, palette, scrim = 'card', keepSmallPhoto = false, photoFallback, className, style, children }: RoleCoverProps) {
   // A cover photo under 600 px (natural width) falls back to the crest cover (Batch C).
-  // A portrait is the person: it always shows, since no generated cover can stand in for a face.
-  const keepsSmallPhoto = scrim === 'portrait'
   const [lowResFor, setLowResFor] = useState<string | null>(null)
-  const photo = coverUrl && lowResFor !== coverUrl ? getImageUrl(coverUrl, 'feed-full') ?? coverUrl : null
+  const [failedFor, setFailedFor] = useState<string | null>(null)
+  const photo = coverUrl && lowResFor !== coverUrl && failedFor !== coverUrl ? getImageUrl(coverUrl, 'feed-full') ?? coverUrl : null
   const crest = !photo && crestUrl ? getImageUrl(crestUrl, 'avatar-xl') ?? crestUrl : null
   return (
     <div className={`relative overflow-hidden ${className ?? ''}`} style={{ background: photo ? '#0f0f14' : coverBackground(palette), ...style }} data-testid="role-cover" data-cover={photo ? 'photo' : palette ? 'crest' : 'fallback'}>
-      {photo && <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" onLoad={(e) => { if (!keepsSmallPhoto && coverUrl && isLowResCover(e.currentTarget.naturalWidth)) setLowResFor(coverUrl) }} />}
+      {photo && <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" onLoad={(e) => { if (!keepSmallPhoto && coverUrl && isLowResCover(e.currentTarget.naturalWidth)) setLowResFor(coverUrl) }} onError={() => { if (photoFallback && coverUrl) setFailedFor(coverUrl) }} />}
+      {!photo && photoFallback}
       {crest && (
         <div
           aria-hidden="true"
