@@ -104,9 +104,11 @@ const CATEGORY_TAG_CLASSES: Record<CategoryFamily, string> = {
   mixed: 'bg-category-mixed-soft text-category-mixed',
 }
 
-/** Filter dot / inline marker colour class for a category. */
+/** Filter dot / inline marker colour class for a category. Mixed is
+ *  violet, as on the cards: its text colour read as a black dot, and the cards'
+ *  lilac disappears on a light chip. */
 export const CATEGORY_DOT_CLASSES: Record<CategoryFamily, string> = {
-  women: 'bg-category-women', men: 'bg-category-men', mixed: 'bg-category-mixed',
+  women: 'bg-category-women', men: 'bg-category-men', mixed: 'bg-brand-primary',
 }
 
 /** The dot on a glass or dark tag over a photo (rebrand 2026-10-25,

@@ -163,6 +163,20 @@ html {
     height: var(--app-keyboard-room, 0px);
   }
 
+  /* Phones: while a search inside a sheet is being typed in, the buttons
+     pinned to the sheet's bottom leave the room to its results. */
+  @media (pointer: coarse) {
+    [role='dialog']:has([data-sheet-search] input:focus) [data-sheet-footer] {
+      display: none;
+    }
+  }
+
+  /* The layer around a centred dialog: the dialog stays clear of the notch and
+     of the keyboard, which covers the iOS app's page without resizing it. */
+  .dialog-clear-of-keyboard {
+    padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, calc(var(--app-keyboard-inset, 0px) + 0.5rem));
+  }
+
   body {
     @apply font-sans leading-normal text-gray-900;
     min-height: 100dvh;

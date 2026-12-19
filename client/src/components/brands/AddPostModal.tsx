@@ -12,6 +12,7 @@ import { validateImage, optimizeImage } from '@/lib/imageOptimization'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { useKeepFocusedFieldInside } from '@/hooks/useKeyboardInset'
 import type { BrandPost, CreatePostInput, UpdatePostInput } from '@/hooks/useBrandPosts'
 import { Trans } from 'react-i18next'
 import { useBrandsT } from '@/i18n/ns/brands'
@@ -40,6 +41,7 @@ export function AddPostModal({
   const dialogRef = useRef<HTMLDivElement>(null)
 
   useFocusTrap({ containerRef: dialogRef, isActive: isOpen })
+  useKeepFocusedFieldInside(dialogRef, isOpen)
 
   const [content, setContent] = useState('')
   const [imageUrl, setImageUrl] = useState<string | null>(null)
@@ -162,8 +164,8 @@ export function AddPostModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex min-h-full items-center justify-center p-4">
+    <div className="fixed inset-0 z-50">
+      <div className="dialog-clear-of-keyboard flex h-full items-center justify-center">
         <div className="fixed inset-0 bg-black/50" onClick={onClose} />
         <div
           ref={dialogRef}
@@ -171,10 +173,10 @@ export function AddPostModal({
           aria-modal="true"
           aria-labelledby="add-post-title"
           tabIndex={-1}
-          className="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto focus:outline-none"
+          className="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[min(90vh,100%)] overflow-y-auto focus:outline-none"
         >
           {/* Header */}
-          <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+          <div data-sheet-header className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
             <h2 id="add-post-title" className="text-xl font-semibold text-gray-900">
               {isEdit ? t('addPost.titleEdit') : t('addPost.titleCreate')}
             </h2>
