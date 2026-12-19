@@ -9,6 +9,7 @@ import { useDiscoverChat } from '@/hooks/useDiscover'
 import DiscoverChat from '@/components/DiscoverChat'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
+import { focusQuietly } from '@/lib/focusQuietly'
 import { useAuthStore } from '@/lib/auth'
 import { greetingName } from '@/lib/profile'
 import { COMPOSER_MAX_LENGTH, HOCKIA_AI_TITLE, aiIntroFor, checkProfileAgainstRole, exampleQueriesFor, eyebrowLabel, isRecruiterProfile, postDraftOption, roleOptionsFor, screenOptionsFor, type RoleOption } from '@/lib/hockiaAi'
@@ -200,8 +201,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const headerBottom = document.querySelector('header.fixed')?.getBoundingClientRect().bottom
     if (headerBottom) setPanelTop(Math.round(headerBottom))
-    const frame = requestAnimationFrame(() => { setEntered(true); panelRef.current?.focus({ preventScroll: true }) })
-    return () => { cancelAnimationFrame(frame); setEntered(false); trigger?.focus({ preventScroll: true }) }
+    const frame = requestAnimationFrame(() => { setEntered(true); focusQuietly(panelRef.current) })
+    return () => { cancelAnimationFrame(frame); setEntered(false); focusQuietly(trigger) }
   }, [open, panel])
   useEffect(() => { if ((hasMessages || special) && open && detent === 'medium') setDetent('large') }, [hasMessages, special, open, detent, setDetent])
   // Follow the conversation to its newest message. Without messages there is

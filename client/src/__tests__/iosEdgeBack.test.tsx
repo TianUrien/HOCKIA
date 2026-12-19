@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { BrowserRouter, Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import IosEdgeBack from '@/components/nav/IosEdgeBack'
 import { barsAreHidden, keepBars } from '@/hooks/useHideOnScroll'
+import { focusQuietly } from '@/lib/focusQuietly'
+import { takeStill } from '@/lib/screenStills'
 import { SPRING, springFrames } from '@/lib/spring'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { currentDetailBack, dropScreenStills, edgeBackAllowed, edgeBackCommits, registerDetailBack, resolveBack, setStillsDropper } from '@/lib/edgeBack'
@@ -217,5 +219,56 @@ describe('what drops the copies (UX lead, 2026-12-19)', () => {
     const sources = import.meta.glob(['../hooks/usePostInteractions.ts', '../hooks/useSavedProfiles.ts', '../hooks/useFriendship.ts', '../hooks/friendshipEdgeCache.ts', '../lib/submitApplication.ts'], { query: '?raw', import: 'default', eager: true })
     expect(Object.keys(sources)).toHaveLength(5)
     for (const source of Object.values(sources)) expect(source).not.toContain('dropScreenStills')
+  })
+})
+
+describe('photos in a copy', () => {
+  it('one that is not ready in the copy is drawn from the screen, at its size', () => {
+    const draw = vi.fn()
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: draw } as never)
+    const root = document.createElement('div')
+    const photo = (ready: boolean) => {
+      const img = document.createElement('img')
+      img.className = ready ? 'ready' : 'late'
+      for (const [k, v] of Object.entries({ complete: true, naturalWidth: 160, naturalHeight: 80, offsetWidth: 20, offsetHeight: 20 })) Object.defineProperty(img, k, { value: v })
+      img.getBoundingClientRect = () => new DOMRect(10, 10, 20, 20)
+      // What the browser says of the clone.
+      img.cloneNode = () => { const b = document.createElement('img'); b.className = img.className; Object.defineProperty(b, 'complete', { value: ready }); return b }
+      root.appendChild(img)
+      return img
+    }
+    photo(true)
+    const late = photo(false)
+    const { node } = takeStill(root)
+    expect(node.querySelector('img.ready')).not.toBeNull()
+    expect(node.querySelector('img.late')).toBeNull()
+    const canvas = node.querySelector<HTMLCanvasElement>('canvas.late')!
+    expect([canvas.width, canvas.height, canvas.style.width, canvas.style.height]).toEqual([40, 20, '20px', '20px'])
+    expect(draw).toHaveBeenCalledWith(late, 0, 0, 40, 20)
+    context.mockRestore()
+  })
+})
+
+describe('focusQuietly', () => {
+  it('no focus ring by touch; by keyboard the browser decides', () => {
+    const button = document.createElement('button')
+    const focus = vi.spyOn(button, 'focus')
+    fireEvent.touchStart(document)
+    focusQuietly(button)
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false })
+    fireEvent.keyDown(document, { key: 'Tab' })
+    focusQuietly(button)
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+  })
+  it('a field keeps its ring after a touch', () => {
+    fireEvent.touchStart(document)
+    for (const html of ['<input>', '<textarea></textarea>', '<select></select>', '<div contenteditable="true"></div>']) {
+      const box = document.createElement('div')
+      box.innerHTML = html
+      const field = box.firstElementChild as HTMLElement
+      const focus = vi.spyOn(field, 'focus')
+      focusQuietly(field)
+      expect(focus, html).toHaveBeenLastCalledWith({ preventScroll: true })
+    }
   })
 })

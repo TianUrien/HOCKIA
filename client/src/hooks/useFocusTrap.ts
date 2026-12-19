@@ -1,4 +1,5 @@
 import { type RefObject, useEffect } from 'react'
+import { focusQuietly } from '@/lib/focusQuietly'
 
 interface FocusTrapOptions {
   containerRef: RefObject<HTMLElement | null>
@@ -68,7 +69,7 @@ function focusWithin(container: HTMLElement) {
   const fallback = getFocusableElements(container)[0] ?? container
   refocusing = true
   try {
-    fallback.focus({ preventScroll: true })
+    focusQuietly(fallback)
   } finally {
     refocusing = false
   }
@@ -123,7 +124,7 @@ export function useFocusTrap({ containerRef, isActive, initialFocusRef }: FocusT
       // the modal itself is in viewport via fixed positioning.
       refocusing = true
       try {
-        initialElement.focus({ preventScroll: true })
+        focusQuietly(initialElement)
       } finally {
         refocusing = false
       }
@@ -206,9 +207,9 @@ export function useFocusTrap({ containerRef, isActive, initialFocusRef }: FocusT
         if (next && !(target && target.isConnected && next.container.contains(target))) {
           // The trap beneath resumes: keep focus inside it.
           const fallback = getFocusableElements(next.container)[0] ?? next.container
-          fallback.focus({ preventScroll: true })
+          focusQuietly(fallback)
         } else {
-          target?.focus({ preventScroll: true })
+          focusQuietly(target)
         }
       } finally {
         refocusing = false
