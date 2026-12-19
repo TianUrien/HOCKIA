@@ -195,6 +195,9 @@ export async function fetchWorldCountry(slugRaw: string, signedIn: boolean): Pro
   }
 }
 
+/** The data keeps national leagues under a region called "National". It groups them on the country page; it is not a place. */
+const placeRegion = (name: string | null | undefined): string | null => (!name || name === 'National' ? null : name)
+
 export interface WorldLeagueDetail { id: number; name: string; region: string | null; country: { code: string; name: string } | null; clubs: WorldClub[] }
 
 export async function fetchWorldLeague(id: number, signedIn: boolean): Promise<WorldLeagueDetail | null> {
@@ -210,7 +213,7 @@ export async function fetchWorldLeague(id: number, signedIn: boolean): Promise<W
     supabase.from('world_clubs').select(CLUB_COLUMNS).or(`women_league_id.eq.${id},men_league_id.eq.${id}`).returns<ClubRow[]>(),
   ])
   if (clubs.error) throw clubs.error
-  return { id, name: league.data.name, region: region?.name ?? null, country: country.data, clubs: await withOpenOpportunities((clubs.data ?? []).map(toClub), signedIn) }
+  return { id, name: league.data.name, region: placeRegion(region?.name), country: country.data, clubs: await withOpenOpportunities((clubs.data ?? []).map(toClub), signedIn) }
 }
 
 export interface WorldClubDetail {
@@ -239,7 +242,7 @@ export async function fetchWorldClub(id: string): Promise<WorldClubDetail | null
     { id: club.menLeagueId, category: 'men' as const },
   ].flatMap(({ id: leagueId, category }) => {
     const league = leagues.data?.find((l) => l.id === leagueId)
-    return league ? [{ id: league.id, name: league.name, category, region: regions.find((r) => r.id === league.province_id)?.name ?? null }] : []
+    return league ? [{ id: league.id, name: league.name, category, region: placeRegion(regions.find((r) => r.id === league.province_id)?.name) }] : []
   })
   return { club, country: country.data ? { code: country.data.code, name: country.data.name, flag: country.data.flag_emoji } : null, leagues: rows }
 }
