@@ -205,6 +205,8 @@ describe('World: league', () => {
     expect(screen.getByText('Germany', { selector: 'p' })).toBeInTheDocument()
     // The page is the track's usual grey: here the track is one step darker.
     expect(screen.getByRole('tablist')).toHaveClass('bg-surface-muted-pressed')
+    // Ink 2 on that track is under 4.5 to 1.
+    expect(screen.getByRole('tab', { name: 'Men' })).toHaveClass('text-ink-1')
   })
 
   it('a hidden club is a club not on Hockia: no profile link, no crest, no opportunities', async () => {

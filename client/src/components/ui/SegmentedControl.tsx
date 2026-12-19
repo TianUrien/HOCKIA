@@ -93,7 +93,8 @@ export function SegmentedControl<T extends string>({
               many ? 'min-w-max flex-auto px-2 text-[13px] min-[430px]:px-3.5 min-[430px]:text-[14px]' : 'min-w-0 px-3.5 text-[14px]',
               active
                 ? 'bg-white text-ink-1 shadow-[0_1px_2px_rgba(30,10,60,0.04),0_8px_24px_rgba(30,10,60,0.08)]'
-                : 'text-ink-2 active:text-ink-1',
+                // Ink 2 on the darker track is 4.28 to 1; the white pill says which one is selected.
+                : ground === 'muted' ? 'text-ink-1' : 'text-ink-2 active:text-ink-1',
             )}
           >
             {option.shortLabel ? (
