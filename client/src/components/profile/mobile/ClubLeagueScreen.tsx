@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Check, ChevronRight, Info } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import type { BackTarget } from '@/lib/edgeBack'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { supabase } from '@/lib/supabase'
@@ -37,6 +38,8 @@ interface ClubLeagueScreenProps {
   /** Back label: the screen it returns to ("Profile", or "Edit profile" from D1.27). */
   parent?: string
   onBack: () => void
+  /** The screen onBack returns to, for the iPhone swipe. */
+  backTo?: BackTarget
   /** Not linked yet → Link your club (Figma 338:495). */
   onLink: () => void
 }
@@ -45,7 +48,7 @@ type Side = 'men' | 'women'
 type League = { id: number; name: string; tier: number | null; band: number | null; province: string | null }
 type WorldClub = { id: string; clubName: string; crestUrl: string | null; claimedAt: string | null; country: { name: string; flag: string | null } | null; countryId: number }
 
-export default function ClubLeagueScreen({ profile, parent: parentLabel, onBack, onLink }: ClubLeagueScreenProps) {
+export default function ClubLeagueScreen({ profile, parent: parentLabel, onBack, backTo, onLink }: ClubLeagueScreenProps) {
   const t = useProfileEditT()
   const parent = parentLabel ?? t('leagueClub.parent')
   const setProfile = useAuthStore((s) => s.setProfile)
@@ -157,7 +160,7 @@ export default function ClubLeagueScreen({ profile, parent: parentLabel, onBack,
 
   return (
     <div className="min-h-screen bg-white lg:hidden" data-testid="club-league-screen">
-      <DetailNavBar pinned="white" parent={parent} onBack={onBack} trailing={<button type="button" onClick={onBack} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('leagueClub.done')}</button>} />
+      <DetailNavBar pinned="white" parent={parent} onBack={onBack} backTo={backTo} trailing={<button type="button" onClick={onBack} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('leagueClub.done')}</button>} />
       <div className="px-5 pb-2 pt-1.5">
         <h1 className="text-title-xl text-ink-1">{t('leagueClub.title')}</h1>
         <p className="mt-1 text-[14px] leading-5 text-ink-2">{t('leagueClub.intro')}</p>

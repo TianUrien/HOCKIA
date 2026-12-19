@@ -5,7 +5,7 @@ import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
 import { pinnedBar, type PinnedGround } from '@/lib/pinnedBar'
-import { registerDetailBack } from '@/lib/edgeBack'
+import { registerDetailBack, type BackTarget } from '@/lib/edgeBack'
 
 interface DetailNavBarProps {
   /** Name of the screen the chevron returns to ("Opportunities", "Home"). Omit when it varies: arrow alone, "Back". */
@@ -21,6 +21,8 @@ interface DetailNavBarProps {
   /** Where "back" goes when there is no history (deep links). */
   fallbackPath?: string
   onBack?: () => void
+  /** With onBack: the path it returns to, or how many entries back, so the iPhone swipe can show that screen. */
+  backTo?: BackTarget | (() => BackTarget)
   trailing?: ReactNode
   className?: string
   /** Keep the bar on desktop too (full-screen surfaces such as Hockia AI). */
@@ -42,6 +44,7 @@ export function DetailNavBar({
   wideParent = false,
   fallbackPath = '/home',
   onBack,
+  backTo = onBack ? null : -1,
   trailing,
   className,
   alwaysVisible = false,
@@ -58,7 +61,9 @@ export function DetailNavBar({
   // The iOS edge swipe (IosEdgeBack) goes back the same way as the chevron.
   const backRef = useRef(back)
   backRef.current = back
-  useEffect(() => registerDetailBack(() => backRef.current()), [])
+  const targetRef = useRef(backTo)
+  targetRef.current = backTo
+  useEffect(() => registerDetailBack(() => backRef.current(), () => (typeof targetRef.current === 'function' ? targetRef.current() : targetRef.current)), [])
 
   const bar = (
     <div className={cn('relative flex h-[52px] items-center justify-between px-2', !alwaysVisible && 'lg:hidden', className)}>

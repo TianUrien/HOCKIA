@@ -533,6 +533,7 @@ export default function ClubDashboard({
   const fromSettings = searchParams.get('from') === 'settings'
   const editPath = searchParams.get('via') === 'settings' ? '/dashboard/club/edit?from=settings' : '/dashboard/club/edit'
   const leafParent = fromEdit ? t('dashboard.parent.editProfile') : fromSettings ? t('dashboard.parent.settings') : t('dashboard.parent.profile')
+  const leafBackTo = fromEdit ? editPath : fromSettings ? '/settings' : '/dashboard/profile'
   const leafBack = () => (fromEdit ? navigate(editPath) : fromSettings ? navigate('/settings', { state: IN_SETTINGS }) : handleTabChange('profile'))
 
   return (
@@ -550,17 +551,17 @@ export default function ClubDashboard({
               profile={profile}
               // Opened from Edit club profile (?from=edit) or Settings: back names and returns there.
               parent={leafParent}
-              onBack={leafBack}
+              onBack={leafBack} backTo={leafBackTo}
               onLink={() => handleTabChange('link')}
             />
           )}
           {isLinkLeaf && <LinkClubScreen profile={profile} onCancel={() => handleTabChange('league')} onLinked={() => handleTabChange('league')} />}
-          {isSquadLeaf && <SquadScreen profile={profile} parent={leafParent} onBack={leafBack} />}
+          {isSquadLeaf && <SquadScreen profile={profile} parent={leafParent} onBack={leafBack} backTo={leafBackTo} />}
           {isMediaLeaf && (
             <ClubManageMediaScreen
               clubId={profile.id}
               parent={leafParent}
-              onBack={leafBack}
+              onBack={leafBack} backTo={leafBackTo}
             />
           )}
         </Suspense>

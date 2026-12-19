@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
+import { dropScreenStills } from '@/lib/edgeBack'
 
 /**
  * Hook that maintains a live set of "blocked" user IDs as the bidirectional
@@ -21,6 +22,7 @@ const blockListListeners = new Set<() => void>()
 
 /** Call after a successful block/unblock to re-derive the blocked-id set. */
 export function notifyBlockListChanged(): void {
+  dropScreenStills()
   blockListListeners.forEach((fn) => fn())
 }
 

@@ -162,6 +162,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
         parent={home.label}
         fallbackPath={home.path}
         onBack={backToList}
+        backTo={home.path}
         // Hockia AI first, then the ⋯ menu (slice 5, design 2026-12-12): the applicants context needs an entry.
         trailing={<div className="flex items-center">
           <HockiaAiButton onClick={() => showAi('header')} hasSuggestion={false} testId="applicants-hockia-ai" />

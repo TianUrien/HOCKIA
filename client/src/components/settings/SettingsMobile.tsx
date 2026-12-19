@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Check, ChevronRight, FileText, HelpCircle, Lock, MessageSquare } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import type { BackTarget } from '@/lib/edgeBack'
 import { IN_SETTINGS, settingsBackDelta, settingsOpened } from '@/lib/settingsReturn'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
@@ -120,12 +121,12 @@ function dobFooter(isPlayer: boolean): string {
 const PROVIDER: Record<string, string> = { google: 'Google', apple: 'Apple' }
 
 /** `id` names the screen in its test id; it stays the same in every language. */
-function Screen({ id, parent, title, onBack, children }: { id: string; /** Omitted on the hub: Back returns to wherever the member was. */ parent?: string; title: string; onBack: () => void; children: React.ReactNode }) {
+function Screen({ id, parent, title, onBack, backTo, children }: { id: string; /** The screen Back names, for the iPhone swipe. */ backTo: BackTarget | (() => BackTarget); /** Omitted on the hub: Back returns to wherever the member was. */ parent?: string; title: string; onBack: () => void; children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-surface-grouped pb-28 lg:hidden" data-testid={`settings-${id}`}>
       <PageSurface tone="muted" />
       <div className="sticky top-0 z-20 bg-surface-grouped pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={parent} onBack={onBack} />
+        <DetailNavBar parent={parent} onBack={onBack} backTo={backTo} />
       </div>
       <h1 className="px-5 pb-1 text-large-title text-ink-1">{title}</h1>
       <div className="px-4">{children}</div>
@@ -167,7 +168,7 @@ function Hub({ go, back }: { go: (s: SettingsSection | 'account') => void; back:
   const isClub = profile?.role === 'club'
 
   return (
-    <Screen id="settings" title={t('hub.title')} onBack={back}>
+    <Screen id="settings" title={t('hub.title')} onBack={back} backTo={settingsBackDelta}>
       <SettingsGroup>
         <button type="button" onClick={() => navigate(isClub ? `${CLUB_EDIT_PATH}?from=settings` : '/dashboard/profile?action=edit')} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left" data-testid="settings-identity">
           <EntityAvatar src={profile?.avatar_url ? getImageUrl(profile.avatar_url, 'avatar-md') ?? profile.avatar_url : null} name={name} role={profile?.role} size={64} />
@@ -333,7 +334,7 @@ function Notifications({ back }: { back: () => void }) {
   }
 
   return (
-    <Screen id="notifications" parent={t('notifications.parent')} title={t('notifications.title')} onBack={back}>
+    <Screen id="notifications" parent={t('notifications.parent')} title={t('notifications.title')} onBack={back} backTo="/settings">
       {/* Push is the only channel that can be switched as a whole. Email has no
           master flag, so it is not a row — a row that looks like a setting but
           can't be changed teaches people to distrust the screen. */}
@@ -389,7 +390,7 @@ function Privacy({ back, go }: { back: () => void; go: (s: SettingsSection) => v
   }
 
   return (
-    <Screen id="privacy" parent={t('mobilePrivacy.parent')} title={t('mobilePrivacy.title')} onBack={back}>
+    <Screen id="privacy" parent={t('mobilePrivacy.parent')} title={t('mobilePrivacy.title')} onBack={back} backTo="/settings">
       {profile?.role === 'player' && (
         <SettingsGroup label={t('mobilePrivacy.fullMatchLabel')} footer={t('mobilePrivacy.fullMatchFooter')}>
           {options.map((o) => (
@@ -436,7 +437,7 @@ export default function SettingsMobile({ section }: { section: SettingsSection }
   if (section === 'privacy') return <Privacy back={() => go('hub')} go={go} />
   if (section === 'blocked') {
     return (
-      <Screen id="blocked-members" parent={t('blocked.parent')} title={t('blocked.title')} onBack={() => go('privacy')}>
+      <Screen id="blocked-members" parent={t('blocked.parent')} title={t('blocked.title')} onBack={() => go('privacy')} backTo="/settings/privacy">
         <div className="mt-2 overflow-hidden rounded-card bg-white p-4"><BlockedAccountsList /></div>
       </Screen>
     )

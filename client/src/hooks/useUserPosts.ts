@@ -7,6 +7,7 @@ import { withTimeout } from '@/lib/retry'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useAuthStore } from '@/lib/auth'
 import { tCommunity } from '@/i18n/ns/community'
+import { dropScreenStills } from '@/lib/edgeBack'
 
 export interface PostImage {
   url?: string
@@ -123,6 +124,7 @@ export function useUserPosts() {
 
       const result = data as unknown as SimpleResult
       if (result.success) {
+        dropScreenStills()
         invalidatePostQueries()
       }
       return result
@@ -154,6 +156,7 @@ export function useUserPosts() {
       const result = data as unknown as SimpleResult
       if (result.success) {
         trackDbEvent('post_delete', 'post', postId, { type: 'user' })
+        dropScreenStills()
         invalidatePostQueries()
         void refreshAuthProfile()
       }

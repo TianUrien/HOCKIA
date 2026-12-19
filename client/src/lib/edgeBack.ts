@@ -25,7 +25,12 @@ const NEVER = [
 export function edgeBackAllowed(pathname: string): boolean {
   const p = pathname.replace(/\/+$/, '') || '/'
   if (isRootPath(p) || p === '/messages') return false
-  return !NEVER.some((re) => re.test(p))
+  return !isEntryPath(p)
+}
+
+/** Entry, sign-in, onboarding and the gates. */
+export function isEntryPath(pathname: string): boolean {
+  return NEVER.some((re) => re.test(pathname))
 }
 
 /** A drag commits past 35 % of the width, or on a flick (> 0.5 px/ms over more than 24 px). */
@@ -35,23 +40,52 @@ export function edgeBackCommits(dx: number, ms: number, width: number): boolean 
 }
 
 /**
+ * Where a back action lands: a number of entries back, the path of the screen
+ * it names (the nearest entry showing it), or null when only the screen knows.
+ */
+export type BackTarget = number | string | null
+
+/** Entries back (negative) to the target, given the path of each entry behind. */
+export function resolveBack(target: BackTarget, index: number, behind: ReadonlyMap<number, string>): number | null {
+  if (target === null) return null
+  if (typeof target === 'number') return behind.has(index + target) ? target : null
+  const whole = target.includes('?')
+  for (let i = index - 1; i >= 0; i--) {
+    const path = behind.get(i)
+    if (path !== undefined && (whole ? path : path.split('?')[0]) === target) return i - index
+  }
+  return null
+}
+
+/**
  * The detail screen's own back action (DetailNavBar registers it while
  * mounted), so the swipe uses the same fallback path or custom onBack as
  * the chevron. The latest registration wins.
  */
-const detailBacks: Array<() => void> = []
+export interface DetailBack { back: () => void; target: () => BackTarget }
+const detailBacks: DetailBack[] = []
 
-export function registerDetailBack(back: () => void): () => void {
-  detailBacks.push(back)
+export function registerDetailBack(back: () => void, target: () => BackTarget = () => null): () => void {
+  const entry = { back, target }
+  detailBacks.push(entry)
   return () => {
-    const i = detailBacks.lastIndexOf(back)
+    const i = detailBacks.lastIndexOf(entry)
     if (i >= 0) detailBacks.splice(i, 1)
   }
 }
 
-export function currentDetailBack(): (() => void) | null {
+export function currentDetailBack(): DetailBack | null {
   return detailBacks.length ? detailBacks[detailBacks.length - 1] : null
 }
+
+/**
+ * The swipe keeps still copies of the screens behind (lib/screenStills.ts,
+ * iPhone app only). What changes a list from another screen drops them, so no
+ * swipe shows the list as it was before.
+ */
+let dropper: (() => void) | null = null
+export function setStillsDropper(fn: (() => void) | null): void { dropper = fn }
+export function dropScreenStills(): void { dropper?.() }
 
 /**
  * A PushStack takes the edge swipe over while it has a pushed screen: it moves

@@ -8,6 +8,7 @@ import { trackDbEvent } from '@/lib/trackDbEvent'
 import { currentSurface } from '@/lib/homeInstrumentation'
 import type { PostComment } from '@/types/homeFeed'
 import { tCommunity } from '@/i18n/ns/community'
+import { dropScreenStills } from '@/lib/edgeBack'
 
 interface LikeResult {
   success: boolean
@@ -71,6 +72,7 @@ export function usePostInteractions() {
       const result = data as unknown as LikeResult
       if (result.success) {
         trackDbEvent('post_like', 'post', postId, { liked: result.liked, surface: currentSurface() })
+        dropScreenStills()
         markPostQueriesStale()
       }
       return result
@@ -134,6 +136,7 @@ export function usePostInteractions() {
       const result = data as unknown as CommentCreateResult
       if (result.success) {
         trackDbEvent('post_comment_create', 'post', postId, { surface: currentSurface() })
+        dropScreenStills()
         invalidatePostQueries()
       }
       return result
@@ -164,6 +167,7 @@ export function usePostInteractions() {
       const result = data as unknown as SimpleResult
       if (result.success) {
         trackDbEvent('post_comment_delete', 'comment', commentId)
+        dropScreenStills()
         invalidatePostQueries()
       }
       return result

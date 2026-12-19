@@ -35,6 +35,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
 import { tCommon } from '@/i18n/ns/common'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
+import { dropScreenStills } from '@/lib/edgeBack'
 
 export interface SavedProfileSummary {
   id: string
@@ -167,12 +168,14 @@ const useSavedProfileIdsStore = create<SavedProfileIdsStoreState>((set, get) => 
 
 /** A player was added to some list → mark them saved (idempotent). */
 export function markSavedProfileId(ownerId: string, profileId: string): void {
+  dropScreenStills()
   const store = useSavedProfileIdsStore.getState()
   if (store.ownerId === ownerId) store.addLocally(profileId)
 }
 
 /** Every saved row of a player was removed → mark them unsaved. */
 export function unmarkSavedProfileId(ownerId: string, profileId: string): void {
+  dropScreenStills()
   const store = useSavedProfileIdsStore.getState()
   if (store.ownerId === ownerId) store.removeLocally(profileId)
 }
@@ -185,6 +188,7 @@ export function unmarkSavedProfileId(ownerId: string, profileId: string): void {
  * stale, and it must not blow away a set it doesn't own).
  */
 export async function resyncSavedProfileIds(ownerId: string): Promise<void> {
+  dropScreenStills()
   const store = useSavedProfileIdsStore.getState()
   if (store.ownerId === ownerId) await store.refresh()
 }

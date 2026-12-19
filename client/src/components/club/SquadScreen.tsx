@@ -3,6 +3,7 @@ import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight, Link2, Loader2, MoreHorizontal, Search, Share, Users } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import type { BackTarget } from '@/lib/edgeBack'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { useClubSquad, useInviteSearch, type SquadInvitation, type SquadMember } from '@/hooks/useClubSquad'
@@ -26,13 +27,15 @@ import { useRecruitingT } from '@/i18n/ns/recruiting'
 interface SquadScreenProps {
   profile: { id: string; full_name: string | null }
   onBack: () => void
+  /** The screen onBack returns to, for the iPhone swipe. */
+  backTo?: BackTarget
   /** Back label ("Settings" when opened from Settings). */
   parent?: string
 }
 
 type Menu = { kind: 'member'; person: SquadMember } | { kind: 'pending'; person: SquadInvitation } | { kind: 'link' }
 
-export default function SquadScreen({ profile, onBack, parent }: SquadScreenProps) {
+export default function SquadScreen({ profile, onBack, backTo, parent }: SquadScreenProps) {
   const t = useRecruitingT()
   const navigate = useNavigate()
   const location = useLocation()
@@ -117,7 +120,7 @@ export default function SquadScreen({ profile, onBack, parent }: SquadScreenProp
 
   return (
     <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="squad-screen">
-      <DetailNavBar pinned="white" parent={parent ?? t('squadScreen.backProfile')} onBack={onBack} />
+      <DetailNavBar pinned="white" parent={parent ?? t('squadScreen.backProfile')} onBack={onBack} backTo={backTo} />
       <div className="px-5 pt-1.5">
         <h1 className="text-title-xl text-ink-1">{t('squadScreen.title')}</h1>
         <p className="mt-1 text-[14px] leading-5 text-ink-2">{t('squadScreen.subtitle')}</p>

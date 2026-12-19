@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Database } from '@/lib/database.types'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
+import { dropScreenStills } from '@/lib/edgeBack'
 
 export type FriendEdge = Database['public']['Views']['profile_friend_edges']['Row']
 
@@ -112,6 +113,7 @@ export async function loadFriendshipEdges(viewerId: string, force = false): Prom
  * state; no-op if nothing was ever loaded.
  */
 export function invalidateFriendshipEdges(): void {
+  dropScreenStills()
   if (edgeCacheViewer) void loadFriendshipEdges(edgeCacheViewer, true)
 }
 

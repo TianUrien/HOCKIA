@@ -6,6 +6,7 @@ import { trackApplicationSubmit } from '@/lib/analytics'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { extractErrorMessage } from '@/lib/utils'
 import { tClub } from '@/i18n/ns/club'
+import { dropScreenStills } from '@/lib/edgeBack'
 
 /**
  * Send an application — the one write shared by the Apply sheet and Hockia
@@ -37,6 +38,7 @@ export async function submitApplication(
       ...(trimmed ? { metadata: { message: trimmed } } : {}),
     } as never)
   if (!error) {
+    dropScreenStills()
     trackDbEvent('application_submit', 'vacancy', vacancy.id, { position: vacancy.position ?? undefined, source: opts.source ?? 'direct', via: opts.via ?? 'apply_sheet' })
     void trackApplicationSubmit(vacancy.id, vacancy.position ?? undefined)
     return { ok: true, already: false }

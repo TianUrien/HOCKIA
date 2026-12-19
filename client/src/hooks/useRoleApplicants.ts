@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger'
 import type { Vacancy } from '@/lib/supabase'
 import { DEFAULT_EXPIRY_DAYS, fitTarget, type FitComponents, type FitState } from '@/lib/clubRecruiting'
 import { heldDecision } from '@/lib/pendingDecisions'
+import { dropScreenStills } from '@/lib/edgeBack'
 import { tRecruiting } from '@/i18n/ns/recruiting'
 
 /**
@@ -73,6 +74,7 @@ export function patchRoleApplicantStatus(roleId: string, applicationId: string, 
     hit.at = Date.now()
   }
   listeners.forEach((fn) => fn(roleId, applicationId, status))
+  dropScreenStills()
 }
 
 /** Mark an application opened by this club (drops its "New" dot). */
