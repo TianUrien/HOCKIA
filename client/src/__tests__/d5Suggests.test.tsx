@@ -142,6 +142,7 @@ const state = vi.hoisted(() => ({
   limitReached: false,
 }))
 
+vi.mock('@/hooks/useMemberAges', () => ({ useMemberAges: () => new Map<string, number>() }))
 vi.mock('@/hooks/useRoleSuggestions', () => ({
   useRoleSuggestions: () => ({
     data: state.payload,

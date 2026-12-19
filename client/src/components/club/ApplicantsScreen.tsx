@@ -23,6 +23,8 @@ import { useAuthStore } from '@/lib/auth'
 import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
 import { nationalityCountries } from '@/lib/nationality'
 import { useCountries } from '@/hooks/useCountries'
+import { useMemberAges } from '@/hooks/useMemberAges'
+import { ageLabel } from '@/lib/findPlayers'
 import { useRoleApplicants, type Applicant } from '@/hooks/useRoleApplicants'
 import { useRoleSuggestions } from '@/hooks/useRoleSuggestions'
 import { suggestsCopy, suggestsEntryDetail } from '@/lib/roleSuggestions'
@@ -74,6 +76,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
   const showAi = useHockiaAiSheet((st) => st.show)
   const cover = useOwnerCrest(owner)
   const { countries } = useCountries()
+  const ages = useMemberAges(useMemo(() => data.applicants.map((a) => a.person.id), [data.applicants]))
   // Opens on To review, or on the first group with people when nobody waits.
   // Settled once the list has loaded: answering the last one never moves the club to another chip.
   const [chosenChip, setChip] = useState<Chip | null>(null)
@@ -272,7 +275,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
                 <span className="line-clamp-2 text-secondary text-ink-2">{roleLine(a.person)}</span>
                 {levelLine(levels.get(a.person.id)) && <span className="line-clamp-3 text-secondary text-ink-1" data-testid="applicant-level-line">{levelLine(levels.get(a.person.id))}</span>}
                 {a.fit?.state && a.fit.state !== 'grey' ? <span className="mt-1 flex"><FitBadge state={a.fit.state} /></span> : null}
-                <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} className="mt-1" />
+                <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} tail={ageLabel(ages.get(a.person.id))} className="mt-1" />
                 {selecting && daysLine}
               </span>
               {!selecting && daysLine}

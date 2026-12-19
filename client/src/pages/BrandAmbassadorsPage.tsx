@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Instagram } from 'lucide-react'
@@ -66,6 +67,7 @@ export default function BrandAmbassadorsPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle" data-testid="brand-ambassadors">
+      <PageSurface tone="subtle" />
       <Header mobileHidden />
       <DetailNavBar pinned="subtle" parent={t('ambassadors.navParent')} title={t('ambassadors.title')} fallbackPath="/dashboard/profile" />
       <main className="mx-auto max-w-[960px] px-4 pb-28 pt-3 lg:pt-under-header-lg">

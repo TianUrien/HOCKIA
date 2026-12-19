@@ -19,6 +19,8 @@ import { useAuthStore } from '@/lib/auth'
 import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
 import { nationalityCountries } from '@/lib/nationality'
 import { useCountries } from '@/hooks/useCountries'
+import { useMemberAges } from '@/hooks/useMemberAges'
+import { ageLabel } from '@/lib/findPlayers'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useRoleApplicants, type Applicant } from '@/hooks/useRoleApplicants'
 import { getImageUrl } from '@/lib/imageUrl'
@@ -62,6 +64,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
   const data = useRoleApplicants(roleId, clubId)
   const cover = useOwnerCrest(owner)
   const { countries } = useCountries()
+  const ages = useMemberAges(useMemo(() => data.applicants.map((a) => a.person.id), [data.applicants]))
   const wide = useMediaQuery('(min-width: 1200px)')
   const statuses = data.applicants.map((a) => a.status)
   const p = pipelineOf(statuses)
@@ -270,7 +273,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
                       </span>
                       <span className="line-clamp-2 text-secondary text-ink-2">{roleLine(a.person)}</span>
                       {a.fit?.state && a.fit.state !== 'grey' ? <span className="mt-1 flex"><FitBadge state={a.fit.state} /></span> : null}
-                <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} className="mt-1" />
+                      <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} tail={ageLabel(ages.get(a.person.id))} className="mt-1" />
                     </span>
                     {right && <span className={cn('shrink-0 text-secondary font-semibold', clubReplyLineClass(a.status === 'pending' && isClubReplyUrgent(a.appliedAt, days)))}>{right}</span>}
                   </button>

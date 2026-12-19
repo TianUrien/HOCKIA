@@ -313,8 +313,6 @@
     "urgentLabel": "This is urgent (affecting my work)",
     "urgentHint": "Use sparingly so the urgent label keeps its signal.",
     "disclosure": "We'll include with your message: your role, the page you're on, and the time. We will <strong>not</strong> capture a screenshot or your console.",
-    "cancel": "Cancel",
-    "sending": "Sending…",
     "send": "Send feedback",
     "rateLimited": "You’ve submitted a lot recently. Try again in an hour.",
     "sendFailed": "Couldn’t send feedback. Please try again."

@@ -36,6 +36,13 @@ const TAB_IOS = 'flex min-h-[50px] min-w-12 flex-none flex-col items-center gap-
 const TAB_ANDROID = 'flex h-16 flex-1 flex-col items-center justify-center gap-1 transition-colors'
 const TAB_FOCUS = 'focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-hockia-primary focus-visible:rounded-xl'
 
+/** The room under the page and the fade behind the bar, in the page's own colour. */
+const SURFACE = {
+  white: { room: '', fade: 'from-white via-white/70' },
+  subtle: { room: 'bg-surface-subtle', fade: 'from-surface-subtle via-surface-subtle/70' },
+  muted: { room: 'bg-surface-grouped', fade: 'from-surface-grouped via-surface-grouped/70' },
+} as const
+
 /**
  * Tab bar v3, rebrand styling 2026-10-25 (Figma Nav / Tab bar 72:388 and
  * Android / Navigation bar 128:238): Home · Community ·
@@ -61,6 +68,7 @@ export default function MobileBottomNav() {
   const [isHidden, setIsHidden] = useState(false)
   // A screen with its own bottom bar (Profile v2 action bar) hides this one.
   const chromeHidden = useNavChrome(tabBarHidden)
+  const surface = SURFACE[useNavChrome((s) => s.pageSurfaces[s.pageSurfaces.length - 1]) ?? 'white']
   // The bar arrives with a page's header, never over the loader before it: on
   // launch, and after a screen without a bar such as sign-in (UX lead
   // 2026-12-17). Once on screen it stays put between pages.
@@ -270,14 +278,14 @@ export default function MobileBottomNav() {
   return (
     <>
       {/* Spacer so content never ends behind the floating bar */}
-      <div className="h-24 lg:hidden" aria-hidden="true" />
+      <div className={cn('h-24 lg:hidden', surface.room)} aria-hidden="true" data-testid="tab-bar-room" />
 
       {/* Strip under the clock on the root tabs once content scrolls under it.
           Home's header draws its own; detail screens carry their own top bars. */}
       <StatusBarStrip enabled={current !== null && current !== 'home' && isRootPath(location.pathname)} />
 
       {/* Soft fade to the surface behind the pill (decision 10). */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t from-white via-white/70 to-transparent transition-opacity duration-[250ms] lg:hidden" ref={placeStackBar} data-stack-bar style={{ opacity: scrolledAway ? 0 : 1 }} />
+      <div aria-hidden="true" className={`pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(env(safe-area-inset-bottom)+88px)] bg-gradient-to-t to-transparent transition-opacity duration-[250ms] lg:hidden ${surface.fade}`} ref={placeStackBar} data-stack-bar style={{ opacity: scrolledAway ? 0 : 1 }} />
       <nav
         ref={placeStackBar}
         data-stack-bar

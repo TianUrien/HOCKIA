@@ -11,6 +11,8 @@ import { UserBubble } from '@/components/discover/UserBubble'
 import SoftErrorCard from '@/components/discover/SoftErrorCard'
 import { SearchingIndicator } from '@/components/discover/AssistantMessage'
 import { useCountries } from '@/hooks/useCountries'
+import { useMemberAges } from '@/hooks/useMemberAges'
+import { ageLabel } from '@/lib/findPlayers'
 import { useRoleSuggestions } from '@/hooks/useRoleSuggestions'
 import { useSuggestRefine } from '@/hooks/useSuggestRefine'
 import { useClubInviteStatuses, useInviteAllowance } from '@/hooks/useInvites'
@@ -58,6 +60,7 @@ export default function SuggestRefineScreen({ roleId }: { roleId: string }) {
   const poolIds = useMemo(() => suggestions.map((s) => s.player_id), [suggestions])
   const { turns, pending, ask } = useSuggestRefine(roleId, poolIds)
   const { countries } = useCountries()
+  const ages = useMemberAges(poolIds)
   const inviteStatuses = useClubInviteStatuses(poolIds)
   const allowance = useInviteAllowance()
   const limitReason = allowance.reached ? inviteLimitReason(allowance.limit) : null
@@ -125,7 +128,7 @@ export default function SuggestRefineScreen({ roleId }: { roleId: string }) {
                                   <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">{s.full_name || t('suggestRefine.playerFallback')}</span>
                                   {facts && <span className="line-clamp-2 text-[14px] leading-[19px] text-ink-2">{facts}</span>}
                                   <span className="flex pt-[3px] empty:hidden"><FitBadge state={s.fit_state} /></span>
-                                  <NationalityFlagsLine nationalities={nationalityCountries([s.nationality_country_id, s.nationality2_country_id], countries)} className="pt-[3px]" />
+                                  <NationalityFlagsLine nationalities={nationalityCountries([s.nationality_country_id, s.nationality2_country_id], countries)} tail={ageLabel(ages.get(s.player_id))} className="pt-[3px]" />
                                 </span>
                               </button>
                               <span className="shrink-0">
