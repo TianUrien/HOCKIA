@@ -366,10 +366,12 @@ html {
     color: white;
   }
 
-  .btn-primary:hover:not(:disabled) {
-    opacity: 0.9;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(109, 40, 217, 0.3);
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) {
+      opacity: 0.9;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(109, 40, 217, 0.3);
+    }
   }
 
   .btn-glass {
@@ -380,8 +382,10 @@ html {
     color: white;
   }
 
-  .btn-glass:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.15);
+  @media (hover: hover) and (pointer: fine) {
+    .btn-glass:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.15);
+    }
   }
 
   .btn:disabled {

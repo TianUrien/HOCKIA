@@ -257,7 +257,7 @@ export function PostMediaUploader({
             <button
               type="button"
               onClick={() => onRemove(i)}
-              className="absolute top-2 right-2 p-1.5 bg-black/60 rounded-full text-white hover:bg-black/80 transition-colors opacity-0 group-hover:opacity-100"
+              className="absolute top-2 right-2 before:absolute before:-bottom-2.5 before:-left-2.5 before:-right-2 before:-top-2 before:content-[''] p-1.5 bg-black/60 rounded-full text-white hover:bg-black/80 transition-colors opacity-0 group-hover:opacity-100 touch:opacity-100"
               aria-label={item.media_type === 'video' ? t('mediaUploader.removeVideo', { number: i + 1 }) : t('mediaUploader.removeImage', { number: i + 1 })}
             >
               <X className="w-3.5 h-3.5" />

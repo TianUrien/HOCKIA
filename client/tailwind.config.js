@@ -12,6 +12,9 @@ export default {
   // Light only in v1 (rebrand, founder 2026-10-25): `dark:` variants need a
   // .dark class that nothing sets, so they never apply.
   darkMode: 'class',
+  // Hover styles only where there is a real pointer: on a phone they stuck after
+  // a touch (a row stayed grey after scrolling over it, iPhone 2026-12-19).
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     screens: {
       'xs': '420px',
@@ -293,5 +296,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Where hover never applies (see `future`): what appears on hover must show there.
+    ({ addVariant }) => addVariant('touch', '@media (hover: none), (pointer: coarse)'),
+  ],
 }
