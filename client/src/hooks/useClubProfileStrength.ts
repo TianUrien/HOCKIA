@@ -112,6 +112,9 @@ export function useClubProfileStrength({ profile }: UseClubProfileStrengthOption
       (profile?.contact_email?.trim() && profile?.contact_email_public === true) ||
         profile?.website?.trim(),
     )
+    // Same weight as the server; only what it asks for changes: an email kept
+    // private is not asked for again.
+    const contactCopy = profile?.contact_email?.trim() && !hasContact ? 'website' : 'contact'
 
     return [
       {
@@ -166,13 +169,13 @@ export function useClubProfileStrength({ profile }: UseClubProfileStrengthOption
       },
       {
         id: 'contact',
-        label: t('club.strength.contact.label'),
-        hint: t('club.strength.contact.hint'),
+        label: t(`club.strength.${contactCopy}.label`),
+        hint: t(`club.strength.${contactCopy}.hint`),
         unlockCopy: t('club.strength.contact.unlock'),
         weight: 10,
         completed: hasContact,
         actionId: 'edit-profile',
-        actionLabel: t('club.strength.contact.action'),
+        actionLabel: t(`club.strength.${contactCopy}.action`),
       },
       {
         id: 'gallery',

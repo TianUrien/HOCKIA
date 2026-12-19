@@ -366,6 +366,7 @@
     },
     "nameWithAge": "{{name}}, {{age}}",
     "facts": {
+      "twoLeagues": "Women: {{women}}\nMen: {{men}}",
       "coachesAt": "Coaches at",
       "playsAt": "Plays at",
       "passport": "Passport",

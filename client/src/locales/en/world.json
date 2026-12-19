@@ -48,6 +48,7 @@
         "unlock": "Adds credibility and history to your profile.",
         "action": "Add Year"
       },
+      "website": { "label": "Add a website", "hint": "Your contact email is private. A website gives players a way to find you.", "action": "Add website" },
       "contact": {
         "label": "Add a contact method",
         "hint": "Add a public contact email or a website",
@@ -142,6 +143,8 @@
       "menLabel": "Men",
       "websiteLabel": "Website",
       "addWebsite": "Add website",
+      "contactPrivate": "Private",
+      "websiteStepTitle": "Add a website",
       "contactLabel": "Contact",
       "addContactEmail": "Add contact email",
       "messageClub": "Message the club",

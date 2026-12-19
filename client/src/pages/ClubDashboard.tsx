@@ -224,6 +224,10 @@ export default function ClubDashboard({
     if (isPhone) navigate('/dashboard/club/edit')
     else setShowEditModal(true)
   }
+  const openField = (field: 'contact' | 'website') => {
+    if (isPhone) navigate(`/dashboard/club/edit?edit=${field}`)
+    else setShowEditModal(true)
+  }
 
   // ?action=edit deep-link from Home cards opens the editor. Owner view only —
   // never in the read-only public profile render. Ref-guarded so it fires once
@@ -573,6 +577,7 @@ export default function ClubDashboard({
               isOwnProfile={isOwnProfile}
               authProfileRole={authProfile?.role}
               onEdit={openEditor}
+              onEditField={openField}
               onViewPublic={handleViewPublic}
               onMessage={() => void handleSendMessage()}
               sendingMessage={sendingMessage}

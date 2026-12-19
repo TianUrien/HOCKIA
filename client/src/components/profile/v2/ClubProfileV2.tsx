@@ -56,6 +56,8 @@ export interface ClubProfileV2Props {
   isOwnProfile: boolean
   authProfileRole?: string | null
   onEdit: () => void
+  /** Owner: opens that field's own editor. Default: the whole editor. */
+  onEditField?: (field: 'contact' | 'website') => void
   onViewPublic: () => void
   onMessage: () => void
   sendingMessage?: boolean
@@ -140,6 +142,9 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
   const bio = profile.club_bio?.trim() || null
   const website = profile.website?.trim() || null
   const publicEmail = profile.contact_email_public ? profile.contact_email?.trim() || null : null
+  // Owner only: an email kept private is not a missing one.
+  const privateEmail = Boolean(owner && !publicEmail && profile.contact_email?.trim())
+  const editField = (field: 'contact' | 'website') => (props.onEditField ? props.onEditField(field) : props.onEdit())
   const canMessage = props.authProfileRole !== 'brand'
 
   const share = async () => {
@@ -174,7 +179,9 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
   const ownerSettling = Boolean(owner) && (completeness.isLoading || goalPending)
   const sectionsReady = useSectionsReady(profile.id, data.loading || comments.loading || atClub.loading || ownerSettling || (owner && health.loading))
   const stepCopy = step ? NEXT_STEP_COPY[step.key] : null
+  const websiteStep = step?.key === 'contact' && privateEmail
   const runStep = () => {
+    if (websiteStep) { editField('website'); return }
     const a = stepCopy?.action
     if (!a) return
     if (a.kind === 'leaf') props.onOpenMedia()
@@ -254,7 +261,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
           />
           {ownerSettling || !sectionsReady ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && (
-            <PrimaryCard role="club" stepKey={step?.key ?? null} title={stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} secondary={toReview} />
+            <PrimaryCard role="club" stepKey={websiteStep ? 'website' : step?.key ?? null} title={websiteStep ? t('club.profile.websiteStepTitle') : stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} secondary={toReview} />
           )}
           <RecruitingCard
             pending={pending}
@@ -363,9 +370,9 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
             {(founded || owner) && <DetailRow label={t('club.profile.foundedLabel')} value={founded ? String(founded) : t('club.profile.add')} tone={founded ? undefined : 'link'} onClick={!founded && owner ? props.onEdit : undefined} />}
             {women && <DetailRow label={t('club.profile.womenLabel')} value={women} />}
             {men && <DetailRow label={t('club.profile.menLabel')} value={men} />}
-            {(website || owner) && <DetailRow label={t('club.profile.websiteLabel')} value={website ? hostOf(website) : t('club.profile.addWebsite')} tone="link" href={website ? websiteHref(website) : undefined} onClick={!website && owner ? props.onEdit : undefined} />}
+            {(website || owner) && <DetailRow label={t('club.profile.websiteLabel')} value={website ? hostOf(website) : t('club.profile.addWebsite')} tone="link" href={website ? websiteHref(website) : undefined} onClick={!website && owner ? () => editField('website') : undefined} />}
             {owner ? (
-              <DetailRow label={t('club.profile.contactLabel')} value={publicEmail ?? t('club.profile.addContactEmail')} tone="link" onClick={props.onEdit} />
+              <DetailRow label={t('club.profile.contactLabel')} value={publicEmail ?? (privateEmail ? t('club.profile.contactPrivate') : t('club.profile.addContactEmail'))} tone="link" onClick={() => editField('contact')} />
             ) : visitor && canMessage ? (
               <DetailRow label={t('club.profile.contactLabel')} value={t('club.profile.messageClub')} tone="link" onClick={signedIn ? props.onMessage : () => setSignIn(true)} />
             ) : publicEmail ? (

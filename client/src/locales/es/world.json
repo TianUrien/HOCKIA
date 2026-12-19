@@ -48,6 +48,7 @@
         "unlock": "Suma credibilidad e historia a tu perfil.",
         "action": "Agregar año"
       },
+      "website": { "label": "Agregar un sitio web", "hint": "Tu email de contacto es privado. Con un sitio web, quienes juegan pueden encontrarte.", "action": "Agregar sitio web" },
       "contact": {
         "label": "Agregar un medio de contacto",
         "hint": "Agrega un email de contacto público o un sitio web",
@@ -145,6 +146,8 @@
       "menLabel": "Caballeros",
       "websiteLabel": "Sitio web",
       "addWebsite": "Agregar sitio web",
+      "contactPrivate": "Privado",
+      "websiteStepTitle": "Agregar un sitio web",
       "contactLabel": "Contacto",
       "addContactEmail": "Agregar email de contacto",
       "messageClub": "Enviar mensaje al club",

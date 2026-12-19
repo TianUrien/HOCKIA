@@ -29,7 +29,7 @@ import { useClubViewOfPlayer } from '@/hooks/useClubViewOfPlayer'
 import { useCountries, isEuCountryCode, type Country } from '@/hooks/useCountries'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
-import { getPlayerLeagueName } from '@/hooks/useWorldClubLogo'
+import { getClubLeagues, getPlayerLeagueName } from '@/hooks/useWorldClubLogo'
 import { prefetchAvatarFull, useAvatarFull } from '@/hooks/useAvatarFull'
 import { loadedVariant, preloadPhoto } from '@/lib/imageWarm'
 import { getImageUrl } from '@/lib/imageUrl'
@@ -295,6 +295,9 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
   const place = isPerson ? [where.city, where.country].filter(Boolean).join(', ') || null : placeLabel(where, true)
   const nationalities = isPerson ? nationalityCountries([member.nationality_country_id, member.nationality2_country_id], countries) : []
   const league = isClub ? (member as { competition_name?: string | null }).competition_name?.trim() || getPlayerLeagueName(member.current_world_club_id, null) : null
+  // Two different leagues: both, each with its team, never one alone.
+  const clubLeagues = isClub && !league ? getClubLeagues(member.current_world_club_id) : null
+  const leagueFact = league ?? (clubLeagues?.women && clubLeagues.men ? t('fullPreview.facts.twoLeagues', { women: clubLeagues.women, men: clubLeagues.men }) : null)
   const coachTeam = member.coaching_categories?.length === 1 ? teamLabel(member.coaching_categories[0]) : null
   const subParts = (() => {
     switch (member.role) {
@@ -329,7 +332,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
         list.push({ label: t('fullPreview.facts.basedIn'), value: city })
         break
       case 'club':
-        list.push(league ? { label: t('fullPreview.facts.league'), value: league } : { label: t('fullPreview.facts.founded'), value: member.year_founded ? String(member.year_founded) : null })
+        list.push(leagueFact ? { label: t('fullPreview.facts.league'), value: leagueFact } : { label: t('fullPreview.facts.founded'), value: member.year_founded ? String(member.year_founded) : null })
         list.push({ label: t('fullPreview.facts.basedIn'), value: city })
         if (atClub.linked && user) list.push({ label: t('fullPreview.facts.friendsHere'), value: atClub.loading ? null : String(atClub.people.length) })
         break
@@ -558,7 +561,9 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
           const club = member.current_club?.trim() || null
           if (!club) return null
           const team = member.role === 'player' ? teamLabel(member.playing_category) : coachTeam
-          return { label: member.role === 'coach' ? t('fullPreview.facts.coachesAt') : t('fullPreview.facts.playsAt'), value: [club, team].filter(Boolean).join(', '), detail: getPlayerLeagueName(member.current_world_club_id, null) }
+          // Their own team's league, as on the full profile.
+          const category = member.role === 'player' ? member.playing_category : member.coaching_categories?.length === 1 ? member.coaching_categories[0] : null
+          return { label: member.role === 'coach' ? t('fullPreview.facts.coachesAt') : t('fullPreview.facts.playsAt'), value: [club, team].filter(Boolean).join(', '), detail: getPlayerLeagueName(member.current_world_club_id, category) }
         })(),
       references: isPerson ? member.accepted_reference_count ?? 0 : 0,
       hasHighlights: isPerson && Boolean(member.highlight_video_url),
@@ -710,7 +715,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
               {facts.map((f, i) => (
                 <div key={f.label} className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-[12px] bg-surface-muted px-3 py-2.5 ${framed && facts.length === 3 && i === 0 ? 'col-span-2' : ''}`}>
                   <span className="line-clamp-2 break-words text-[11px] font-semibold uppercase leading-[14px] text-ink-3">{f.label}</span>
-                  <span className="line-clamp-2 break-words text-[14px] font-semibold leading-[19px] text-ink-1">{f.value}</span>
+                  <span className={`break-words text-[14px] font-semibold leading-[19px] text-ink-1 ${f.value.includes('\n') ? 'whitespace-pre-line' : 'line-clamp-2'}`}>{f.value}</span>
                 </div>
               ))}
             </div>
@@ -1452,7 +1457,7 @@ function DetailTile({ label, value, detail = null }: { label: string; value: str
   return (
     <div className="flex flex-col gap-[3px] rounded-[14px] bg-surface-muted px-3.5 py-2.5">
       <span className="text-[12px] font-semibold uppercase leading-4 tracking-[0.04em] text-ink-2">{label}</span>
-      <span className="text-[16px] leading-[22px] text-ink-1">{value}</span>
+      <span className="whitespace-pre-line break-words text-[16px] leading-[22px] text-ink-1">{value}</span>
       {detail && <span className="text-[13px] leading-[18px] text-ink-2">{detail}</span>}
     </div>
   )

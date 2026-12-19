@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { ChevronRight, Info, MoreHorizontal, Plus } from 'lucide-react'
 import { categoryFamily, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
 import { midSentence } from '@/lib/midSentence'
@@ -20,6 +20,7 @@ import { shortDayOf } from '@/lib/signing'
 import { isFirstRunOpportunities } from '@/lib/clubEdit'
 import { cn } from '@/lib/utils'
 import { RoleActions } from './RoleActions'
+import { useKeptState } from '@/hooks/useKeptState'
 import { useYourReplies } from '@/hooks/useYourReplies'
 import { yourRepliesCopy } from '@/lib/yourReplies'
 import { ClubRoleCardSkeleton } from '@/components/ScreenSkeletons'
@@ -305,7 +306,7 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
   // waiting, then "Is this one still open?", then "Closed. Did you fill it?".
   // A prompt held back waits for a later visit. "Your replies" is information, not a prompt.
   const waitingShown = shown === 'open' && Boolean(notice)
-  const [stillOpenShowing, setStillOpenShowing] = useState(false)
+  const [stillOpenShowing, setStillOpenShowing] = useKeptState(`stillOpenShowing:${owner?.id}`, false)
   const stillOpenHeld = shown !== 'open' || waitingShown
   const outcomeHeld = shown === 'drafts' || waitingShown || (!stillOpenHeld && stillOpenShowing)
 
@@ -430,8 +431,8 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
 
 export default function ClubOpportunitiesScreen() {
   const profile = useAuthStore((s) => s.profile)
-  const data = useClubRoles(profile?.id)
-  // Back from a role's applicants lands where the club left the list.
+  // Back from a role's applicants lands where the club left the list, already drawn.
+  const data = useClubRoles(profile?.id, useNavigationType() === 'POP')
   useScrollRestore(!data.loading)
   // "+" asks how to start: Hockia AI, post again or from scratch (one start sheet everywhere).
   const navigate = useNavigate()
