@@ -23,7 +23,7 @@ export function BrandHomeSummary() {
   const step = nextStep(r, (id) => names([id])[0] ?? null)
 
   return (
-    <section className="mx-4 mt-3 space-y-2" aria-label={t('brandSummary.ariaLabel')} data-testid="brand-home-summary">
+    <section className="mx-4 space-y-2" aria-label={t('brandSummary.ariaLabel')} data-testid="brand-home-summary">
       {r.waiting.count > 0 ? (
         <button type="button" onClick={() => navigate('/messages')} className="flex w-full items-center gap-3 rounded-[20px] bg-status-warning-soft p-4 text-left">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-status-warning" aria-hidden="true" />

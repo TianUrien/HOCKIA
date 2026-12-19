@@ -67,7 +67,7 @@ function PhoneMessages() {
     <div className="flex-1 bg-white">
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24" data-testid="messages-root">
-        <LargeTitleBar title={t('page.messagesTitle')} leading={<DrawerAvatarButton />} trailing={newMessageButton} />
+        <LargeTitleBar className="pb-3" title={t('page.messagesTitle')} leading={<DrawerAvatarButton />} trailing={newMessageButton} />
         <PushNudgeRow />
         <InboxMessages onCompose={() => setComposeOpen(true)} />
       </main>
@@ -89,6 +89,7 @@ function PhoneActivity() {
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24" data-testid="activity-root">
         <LargeTitleBar
+          className="pb-3"
           title={t('page.activityTitle')}
           leading={<DrawerAvatarButton />}
           trailing={<HockiaAiButton onClick={() => showAi('header')} testId="activity-hockia-ai" className="mr-1" />}

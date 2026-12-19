@@ -96,7 +96,7 @@ export default function HomePage() {
                 <CountryConfirmCard />
                 {/* Brands: their own results first, the feed below (2026-11-07). Desktop
                     only since nav v2: on phones it opens Activity (decision 7). */}
-                <div className="hidden lg:block"><BrandHomeSummary /></div>
+                <div className="hidden pt-3 lg:block"><BrandHomeSummary /></div>
               </>
             }
           />

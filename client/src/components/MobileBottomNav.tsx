@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { UserPlus } from 'lucide-react'
 import { CommunityIcon, HomeIcon, MessagesIcon, NotificationsIcon, OpportunitiesIcon } from '@/components/icons/HockiaIcons'
 import { useNavigation } from '@/hooks/useNavigation'
@@ -12,7 +12,7 @@ import { StatusBarStrip } from '@/components/nav/StatusBarStrip'
 import { useNavChrome, tabBarHidden, placeStackBar } from '@/lib/navChrome'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
-import { useHideOnScroll } from '@/hooks/useHideOnScroll'
+import { showBarsOnArrival, useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { isNativeIOSKeyboard } from '@/hooks/useKeyboardInset'
 
 const HIDE_ON_SCROLL_TABS = new Set(['home', 'community', 'opportunities'])
@@ -60,6 +60,7 @@ export default function MobileBottomNav() {
   // Decision 10: the pill slides away on scroll down on Home, Community and
   // Opportunities, and returns on scroll up; fixed on Activity, Messages and forms.
   const { hidden: scrolledAway } = useHideOnScroll(HIDE_ON_SCROLL_TABS.has(tabForPath(location.pathname) ?? ''))
+  useLayoutEffect(() => { showBarsOnArrival() }, [location.pathname])
   const t = useCommonT()
   const pointerTapRef = useRef(false)
   const inboxDots = useInboxSegmentDots()
