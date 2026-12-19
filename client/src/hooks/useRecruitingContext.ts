@@ -34,6 +34,7 @@
  *     write will silently 403.
  */
 
+import { dropScreenStills } from '@/lib/edgeBack'
 import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import { supabase } from '@/lib/supabase'
@@ -525,6 +526,7 @@ export const useRecruitingContextStore = create<RecruitingContextStoreState>((se
   clearError: () => set({ error: null }),
 
   roleStatusChanged: async (opportunityId, status) => {
+    dropScreenStills()
     const { ownerId, eligibleRole, rows, refresh, activate } = get()
     if (!ownerId || !eligibleRole) return
     const hit = rows.filter((r) => r.opportunity_id === opportunityId)

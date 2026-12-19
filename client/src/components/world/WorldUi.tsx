@@ -7,6 +7,7 @@ import { BackGlyph } from '@/components/ui/BackGlyph'
 import { Button } from '@/components/ui/Button'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { OrgLogo } from '@/components/ui/OrgLogo'
+import { openedInApp } from '@/components/world/worldNav'
 import { useScrolled } from '@/hooks/useScrolled'
 import { useCommonT } from '@/i18n/ns/common'
 import { useWorldT } from '@/i18n/ns/world'
@@ -39,7 +40,7 @@ export function WorldScreen({ title = '', flag, subtitle, compact = false, ownHe
     <div className="flex-1 bg-surface-muted pb-8">
       <PageSurface tone="muted" />
       <Header mobileHidden />
-      <DetailNavBar pinned="muted" parent={backLabel} title={title && (compact || scrolled) ? title : undefined} onBack={onBack} />
+      <DetailNavBar pinned="muted" parent={backLabel} title={title && (compact || scrolled) ? title : undefined} onBack={onBack} backTo={() => (openedInApp() ? -1 : null)} />
       <main className="mx-auto w-full max-w-[752px] px-4 lg:pt-24">
         <button type="button" onClick={onBack} className="mb-1 hidden min-h-[44px] items-center gap-1 text-[15px] text-brand-text lg:inline-flex">
           <BackGlyph className="h-5 w-5 text-ink-1" strokeWidth={1.75} /> {backLabel ?? t('detailNav.back')}

@@ -178,6 +178,7 @@ export default function BrandEditScreen({ brand, onClose, onPreview, onSave }: {
           title={t('brandEdit.navTitle')}
           showParent
           onBack={onPreview}
+          backTo={`/brands/${brand.slug}`}
           trailing={<button type="button" onClick={onClose} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('brandEdit.done')}</button>}
         />
       </div>

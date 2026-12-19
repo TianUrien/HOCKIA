@@ -203,7 +203,7 @@ describe('opened from Settings', () => {
   it('the club leaves name Settings and return there', () => {
     expect(dashboardSource).toContain("fromSettings ? t('dashboard.parent.settings')")
     expect(dashboardSource).toContain("navigate('/settings', { state: IN_SETTINGS })")
-    expect(dashboardSource).toContain('<SquadScreen profile={profile} parent={leafParent} onBack={leafBack} />')
+    expect(dashboardSource).toContain('<SquadScreen profile={profile} parent={leafParent} onBack={leafBack} backTo={leafBackTo} />')
   })
 })
 
