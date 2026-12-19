@@ -96,7 +96,7 @@ export function FeedCardMenu({ authorId, authorName, sharePath, report, onRemove
       <MoreMenu
         items={items}
         label={t('cardMenu.menuLabel')}
-        triggerClassName="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-1 transition-colors hover:bg-surface-muted"
+        triggerClassName="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-surface-muted"
         iconClassName="h-[22px] w-[22px]"
         testId="feed-card-menu"
       />

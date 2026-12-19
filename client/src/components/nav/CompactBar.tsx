@@ -23,15 +23,25 @@ export function CompactBar({ ref, shown, hidden, children, testId }: { ref?: Ref
   )
 }
 
-/** The round 44 pt filters button, with how many filters are on. */
-export function FiltersButton({ count, label, onClick, expanded, className }: { count: number; label: string; onClick: () => void; expanded?: boolean; className?: string }) {
+/**
+ * The round 44 pt filters button, with how many filters are on. One tap works
+ * while a search field has the keyboard up: the tap does not take the focus
+ * (closing the keyboard moves the bar away before the click lands), and the
+ * field lets go once the click has.
+ */
+export function FiltersButton({ count, label, onClick, expanded }: { count: number; label: string; onClick: () => void; expanded?: boolean }) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        const field = document.activeElement
+        if (field instanceof HTMLInputElement) field.blur()
+        onClick()
+      }}
       aria-expanded={expanded}
       aria-label={label}
-      className={cn('relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-1 transition-colors active:bg-surface-muted-pressed', count > 0 ? 'bg-hockia-soft' : 'bg-surface-muted', className)}
+      className={cn('relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-1 transition-colors active:bg-surface-muted-pressed', count > 0 ? 'bg-hockia-soft' : 'bg-surface-muted')}
     >
       <SlidersHorizontal className="h-[22px] w-[22px]" strokeWidth={1.8} />
       {count > 0 && (

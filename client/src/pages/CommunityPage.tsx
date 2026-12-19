@@ -22,6 +22,7 @@ import { Search, SlidersHorizontal, Loader2, X, ChevronDown } from 'lucide-react
 import { Header } from '@/components'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { usePassedTop } from '@/hooks/usePassedTop'
+import { quietFocus } from '@/lib/quietFocus'
 import { CompactBar, FiltersButton } from '@/components/nav/CompactBar'
 import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { PullToRefresh } from '@/components/PullToRefresh'
@@ -405,6 +406,7 @@ export default function CommunityPage() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => { setSearchQuery(e.target.value); resultsFromTop() }}
+                  onMouseDown={quietFocus}
                   onFocus={() => setBarFocused(true)}
                   onBlur={() => setBarFocused(false)}
                   placeholder={searchHint}

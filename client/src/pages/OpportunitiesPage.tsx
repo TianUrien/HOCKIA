@@ -687,12 +687,13 @@ export default function OpportunitiesPage() {
             <CompactBar ref={compactRef} shown={passedControls} hidden={barHidden} testId="opportunities-compact-header">
               <p className="flex-1 text-center text-[17px] font-semibold text-ink-1">{t('list.title')}</p>
               {showFiltersChip && (
+                <div className="absolute right-4 top-1">
                 <FiltersButton
-                  className="absolute right-4 top-1"
                   count={shownFilterCount}
                   label={shownFilterCount > 0 ? t('list.filtersCount', { count: shownFilterCount }) : t('list.filters')}
                   onClick={() => setFiltersOpen(true)}
                 />
+                </div>
               )}
             </CompactBar>
           )}
@@ -700,6 +701,7 @@ export default function OpportunitiesPage() {
           <div ref={controlsRef}>
             <LargeTitleBar
               title={t('list.title')}
+              className={showFiltersChip && profile?.role !== 'player' && profile?.role !== 'coach' ? 'pb-3' : undefined /* 12 above the chips where no tabs sit between */}
               leading={user ? <DrawerAvatarButton /> : undefined}
               trailing={showMyRoles ? (
                 <IconButton label={t('list.postOpportunity')} onClick={postNew}>
