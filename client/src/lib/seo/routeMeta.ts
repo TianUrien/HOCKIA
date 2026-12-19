@@ -54,6 +54,7 @@ export const ROUTE_META: RouteMetaEntry[] = [
   { match: /^\/community\/[^/]+$/, title: 'Field Hockey Community | Hockia', description: 'Meet field hockey players, coaches, clubs and umpires from around the world on Hockia.' },
   { match: /^\/world\/clubs\/[^/]+$/, dynamic: true },
   { match: /^\/world\/[^/]+$/, dynamic: true },
+  { match: /^\/world\/[^/]+\/leagues\/[^/]+$/, dynamic: true },
   { match: /^\/opportunities\/[0-9a-f-]{36}$/i, dynamic: true },
   { match: /^\/opportunities\/in\/[^/]+$/, dynamic: true },
   { match: '/world', title: 'Field Hockey Clubs by Country – World Directory | Hockia', description: 'Browse field hockey clubs and leagues by country, region and division in the Hockia world directory.' },

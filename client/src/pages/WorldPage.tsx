@@ -1,212 +1,144 @@
-/**
- * WorldPage - Global clubs directory landing page
- * 
- * Shows countries with clubs directory support
- * Uses world_countries_with_directory view as source of truth
- * Navigation: /world → /world/:countrySlug → /world/:countrySlug/:regionSlug (or direct to leagues)
- */
-
-import { useState, useEffect, useCallback } from 'react'
-import { PageSurface } from '@/components/nav/PageSurface'
-import { useNavigate } from 'react-router-dom'
-import { ChevronRight, Globe, RefreshCw } from 'lucide-react'
-import { Header } from '@/components'
-import WorldSearchDropdown from '@/components/WorldSearchDropdown'
-import { supabase } from '@/lib/supabase'
-import { logger } from '@/lib/logger'
-import { useWorldT } from '@/i18n/ns/world'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { Search } from 'lucide-react'
+import { WorldClubRow, WorldFlag, WorldGroup, WorldLoadError, WorldMessage, WorldRow, WorldScreen, WorldSkeleton } from '@/components/world/WorldUi'
+import { useWorldBack } from '@/components/world/worldNav'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
+import { useKeptState } from '@/hooks/useKeptState'
+import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { useScrollRestore } from '@/hooks/useScrollRestore'
+import { currentLanguage } from '@/i18n'
 import { countryLabel } from '@/i18n/countryNames'
+import { useWorldT } from '@/i18n/ns/world'
+import { useAuthStore } from '@/lib/auth'
+import { logger } from '@/lib/logger'
+import { qk } from '@/lib/queryKeys'
+import { byName, fetchWorldCountries, searchWorldClubs, type WorldCountry } from '@/lib/worldDirectory'
 
-interface CountryWithStats {
-  country_id: number
-  country_code: string
-  country_name: string
-  flag_emoji: string
-  region: string
-  has_regions: boolean
-  total_clubs: number
-  league_count: number
-}
+const plain = (value: string) => value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
-// Daily shuffle: deterministic seed from today's date so order is
-// stable within a day but rotates across days.
-function dailyShuffle<T>(arr: T[]): T[] {
-  const today = new Date().toISOString().slice(0, 10) // "2026-02-13"
-  let seed = 0
-  for (let i = 0; i < today.length; i++) seed = (seed * 31 + today.charCodeAt(i)) | 0
-
-  const shuffled = [...arr]
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    seed = (seed * 16807 + 0) % 2147483647 // LCG
-    const j = ((seed < 0 ? -seed : seed) % (i + 1))
-    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
-  }
-  return shuffled
-}
-
+/**
+ * World: every country with clubs or leagues (Figma 34 World · redesign, frames
+ * 1 to 3 and 8 to 10). The member's own country first, then A to Z by the name
+ * in the app's language; countries without clubs go last.
+ */
 export default function WorldPage() {
-  const navigate = useNavigate()
   const t = useWorldT()
-  const [countries, setCountries] = useState<CountryWithStats[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
+  const language = currentLanguage()
+  const location = useLocation()
+  const user = useAuthStore((s) => s.user)
+  const profile = useAuthStore((s) => s.profile)
+  const { back } = useWorldBack(user ? '/home' : '/')
+  // Kept per visit: Back from a result returns to the results, a new visit starts empty.
+  const [query, setQuery] = useKeptState(`world-search:${location.key}`, '')
+  const [typed, setTyped] = useState(query)
+  const [focused, setFocused] = useState(false)
+  const { inset } = useKeyboardInset(focused)
 
-  const fetchCountries = useCallback(async () => {
-    try {
-      setError(false)
-      setLoading(true)
+  const countries = useQuery({ queryKey: qk.worldCountries(), queryFn: fetchWorldCountries, staleTime: 5 * 60_000 })
+  const term = query.trim()
+  const searching = term.length > 0
+  useScrollRestore(!countries.isPending)
 
-      // The view already provides total_clubs and total_leagues — no extra queries needed
-      const { data, error: fetchErr } = await supabase
-        .from('world_countries_with_directory')
-        .select('*')
+  useEffect(() => { document.title = t('worldPage.documentTitle') }, [t])
+  useEffect(() => { if (countries.error) logger.error('[WorldPage] countries failed', countries.error) }, [countries.error])
 
-      if (fetchErr) throw fetchErr
-
-      const mapped: CountryWithStats[] = (data || [])
-        .filter(row => row.country_id)
-        .map(row => ({
-          country_id: row.country_id ?? 0,
-          country_code: row.country_code ?? '',
-          country_name: row.country_name ?? '',
-          flag_emoji: row.flag_emoji ?? '🏳️',
-          region: row.region ?? '',
-          has_regions: row.has_regions ?? false,
-          total_clubs: row.total_clubs ?? 0,
-          league_count: row.total_leagues ?? 0,
-        }))
-
-      setCountries(dailyShuffle(mapped))
-    } catch (err) {
-      logger.error('[WorldPage] Failed to fetch countries:', err)
-      setError(true)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
+  // The club search asks the server: wait for a pause in the typing.
   useEffect(() => {
-    document.title = t('worldPage.documentTitle')
-  }, [t])
+    const timer = setTimeout(() => setTyped(term), 300)
+    return () => clearTimeout(timer)
+  }, [term])
+  const asksClubs = typed.length >= 2 && term.length >= 2
+  const clubs = useQuery({ queryKey: qk.worldClubSearch(user?.id ?? null, typed), queryFn: () => searchWorldClubs(typed), enabled: asksClubs })
+  useEffect(() => { if (clubs.error) logger.error('[WorldPage] club search failed', clubs.error) }, [clubs.error])
 
-  useEffect(() => {
-    fetchCountries()
-  }, [fetchCountries])
-
-  const filteredCountries = countries.filter(country =>
-    [country.country_name, countryLabel(country.country_name)].some((n) => n.toLowerCase().includes(searchQuery.toLowerCase()))
+  const named = useMemo(
+    () => (countries.data ?? []).map((c) => ({ ...c, english: c.name, name: countryLabel(c.name) })).sort(byName(language)),
+    [countries.data, language],
+  )
+  const meta = (c: WorldCountry) => {
+    const parts = [c.clubs > 0 && t('worldPage.clubCount', { count: c.clubs }), c.leagues > 0 && t('worldPage.leagueCount', { count: c.leagues })].filter(Boolean) as string[]
+    return parts.length === 2 ? t('worldPage.pair', { first: parts[0], second: parts[1] }) : parts[0] ?? null
+  }
+  const title = t('worldPage.title')
+  const row = (c: WorldCountry) => (
+    <WorldRow key={c.id} to={`/world/${c.code.toLowerCase()}`} fromLabel={title} leading={<WorldFlag code={c.code} emoji={c.flag} />} title={c.name} meta={meta(c)} />
   )
 
-  // Get the correct flag URL based on country code (e.g. "GB-ENG" → "gb-eng")
-  const getFlagUrl = (countryCode: string) => {
-    return `https://flagcdn.com/w160/${countryCode.toLowerCase()}.png`
+  const change = (value: string) => {
+    if (!searching && value.trim()) window.scrollTo({ top: 0, behavior: 'instant' })
+    setQuery(value)
   }
 
-  // Handle country card click - open to public for discovery
-  const handleCountryClick = (countryCode: string) => {
-    navigate(`/world/${countryCode.toLowerCase()}`)
+  const results = () => {
+    const q = plain(term)
+    const found = named.filter((c) => plain(c.name).includes(q) || plain(c.english).includes(q))
+    const clubHits = asksClubs ? clubs.data ?? [] : []
+    const waiting = term.length >= 2 && (typed !== term || clubs.isFetching)
+    if (found.length === 0 && clubHits.length === 0) {
+      if (waiting) return <WorldSkeleton rows={3} />
+      if (clubs.isError && asksClubs) return <WorldLoadError onRetry={() => void clubs.refetch()} />
+      return <WorldMessage title={t('worldPage.noResults')} body={t('worldPage.noResultsHint')} />
+    }
+    return (
+      <>
+        {found.length > 0 && <WorldGroup label={t('worldPage.countries')}>{found.map(row)}</WorldGroup>}
+        {clubHits.length > 0 && (
+          <WorldGroup label={t('worldPage.clubs')}>
+            {clubHits.map((club) => <WorldClubRow key={club.id} club={club} meta={countryLabel(club.countryName)} fromLabel={title} />)}
+          </WorldGroup>
+        )}
+        {clubs.isError && asksClubs && !waiting && <WorldLoadError onRetry={() => void clubs.refetch()} />}
+      </>
+    )
+  }
+
+  const list = () => {
+    const own = profile?.nationality_country_id ?? profile?.base_country_id
+    const mine = own ? named.find((c) => c.id === own) : undefined
+    const withClubs = named.filter((c) => c.clubs > 0)
+    const leaguesOnly = named.filter((c) => c.clubs === 0)
+    if (named.length === 0) return <WorldMessage title={t('worldPage.noCountries')} />
+    return (
+      <>
+        {mine && <WorldGroup label={t('worldPage.yourCountry')}>{row(mine)}</WorldGroup>}
+        {withClubs.length > 0 && <WorldGroup label={t('worldPage.allCountries')} columns>{withClubs.map(row)}</WorldGroup>}
+        {leaguesOnly.length > 0 && <WorldGroup label={t('worldPage.leaguesOnly')} note={t('worldPage.leaguesOnlyNote')} columns>{leaguesOnly.map(row)}</WorldGroup>}
+      </>
+    )
   }
 
   return (
-    <div className="min-h-screen bg-surface-subtle">
-      <PageSurface tone="subtle" />
-      <Header />
-
-      <main className="mx-auto max-w-3xl px-4 pt-under-header-lg pb-12 md:px-6">
-        {/* Page Header */}
-        <div className="mb-5">
-          <h1 className="text-title text-ink-1">{t('worldPage.title')}</h1>
-          <p className="mt-2 text-[17px] leading-[22px] text-ink-2">{t('worldPage.subtitle')}</p>
-        </div>
-
-        {/* Search */}
-        <div className="mb-5">
-          <WorldSearchDropdown
-            query={searchQuery}
-            onQueryChange={setSearchQuery}
-            countries={countries}
-            getFlagUrl={getFlagUrl}
-          />
-        </div>
-
-        {/* Countries Grid */}
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="bg-white rounded-2xl border border-gray-200 p-6 animate-pulse">
-                <div className="flex items-start gap-4 mb-4">
-                  <div className="w-14 h-14 bg-gray-200 rounded-full" />
-                  <div className="flex-1">
-                    <div className="h-5 bg-gray-200 rounded w-24 mb-2" />
-                    <div className="h-4 bg-gray-100 rounded w-32" />
-                  </div>
-                </div>
-                <div className="h-10 bg-gray-100 rounded-lg" />
-              </div>
-            ))}
+    <WorldScreen title={title} subtitle={t('worldPage.subtitle')} compact={searching} onBack={back}>
+      {countries.isError ? <WorldLoadError onRetry={() => void countries.refetch()} /> : (
+        <>
+          <form role="search" className="relative" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur() }}>
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-2" strokeWidth={1.75} aria-hidden="true" />
+            <input
+              type="search"
+              data-keyboard-shortcut="search"
+              aria-label={t('worldPage.search')}
+              placeholder={t('worldPage.search')}
+              value={query}
+              onChange={(e) => change(e.target.value)}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              className="h-12 w-full rounded-[16px] bg-white pl-[46px] pr-11 placeholder-shown:pr-3 text-[17px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary"
+              autoComplete="off"
+              enterKeyHint="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+            <SearchClearButton value={query} onClear={() => change('')} />
+          </form>
+          {/* The keyboard lies over the page: the same height of room lets the last result scroll above it. */}
+          <div className="pt-4" style={inset > 0 ? { paddingBottom: inset } : undefined}>
+            {countries.isPending ? <WorldSkeleton /> : searching ? results() : list()}
           </div>
-        ) : error ? (
-          <div className="text-center py-12">
-            <Globe className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-            <p className="text-gray-700 font-medium mb-1">{t('worldPage.loadFailed')}</p>
-            <p className="text-sm text-gray-500 mb-4">{t('worldPage.loadFailedHint')}</p>
-            <button
-              type="button"
-              onClick={() => fetchCountries()}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-            >
-              <RefreshCw className="w-4 h-4" />
-              {t('worldPage.retry')}
-            </button>
-          </div>
-        ) : filteredCountries.length === 0 ? (
-          <div className="text-center py-12">
-            <Globe className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-            <p className="text-gray-500">
-              {searchQuery ? t('worldPage.noMatch') : t('worldPage.noCountries')}
-            </p>
-          </div>
-        ) : (
-          // Rebrand page 28 · Explore clubs & leagues: one compact row per
-          // country (flag, name, counts, chevron), two columns on wide screens.
-          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
-            {filteredCountries.map((country) => (
-              <li key={country.country_id}>
-                <button
-                  type="button"
-                  className="flex min-h-[60px] w-full items-center gap-3 rounded-[16px] bg-white px-4 py-3 text-left ring-1 ring-inset ring-line transition-colors hover:bg-surface-subtle active:bg-surface-muted"
-                  onClick={() => handleCountryClick(country.country_code)}
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-surface-muted ring-1 ring-inset ring-line">
-                    <img
-                      src={getFlagUrl(country.country_code)}
-                      alt=""
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                      onError={(e) => {
-                        // Fallback to the emoji flag if the image fails
-                        const target = e.currentTarget
-                        const span = document.createElement('span')
-                        span.className = 'text-xl'
-                        span.textContent = country.flag_emoji || '🏳️'
-                        target.parentElement?.replaceChildren(span)
-                      }}
-                    />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">{countryLabel(country.country_name)}</span>
-                    <span className="block truncate text-secondary text-ink-2">
-                      {t('worldPage.countsLine', { clubs: t('worldPage.clubCount', { count: country.total_clubs }), leagues: t('worldPage.leagueCount', { count: country.league_count }) })}
-                    </span>
-                  </span>
-                  <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink-4" strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </main>
-    </div>
+        </>
+      )}
+    </WorldScreen>
   )
 }
