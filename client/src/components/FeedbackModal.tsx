@@ -118,7 +118,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
                         type="button"
                         onClick={() => setCategory(cat.id)}
                         aria-pressed={selected}
-                        className={cn('flex min-h-[44px] w-full items-center gap-3 rounded-[16px] px-4 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary', selected ? 'bg-brand-soft shadow-[inset_0_0_0_1.5px_var(--brand-primary)]' : 'bg-surface-subtle active:bg-surface-muted-pressed')}
+                        className={cn('flex min-h-[44px] w-full items-center gap-3 rounded-[16px] px-4 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary', selected ? 'bg-brand-soft ring-[1.5px] ring-inset ring-brand-primary' : 'bg-surface-subtle active:bg-surface-muted-pressed')}
                         data-testid={`feedback-category-${cat.id}`}
                       >
                         <Icon className="h-5 w-5 shrink-0 text-ink-2" aria-hidden="true" />
