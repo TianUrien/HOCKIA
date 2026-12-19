@@ -20,6 +20,7 @@ import { shortDayOf } from '@/lib/signing'
 import { isFirstRunOpportunities } from '@/lib/clubEdit'
 import { cn } from '@/lib/utils'
 import { RoleActions } from './RoleActions'
+import { RoleOutcomePill } from './RoleOutcomePill'
 import { useKeptState } from '@/hooks/useKeptState'
 import { useYourReplies } from '@/hooks/useYourReplies'
 import { yourRepliesCopy } from '@/lib/yourReplies'
@@ -54,12 +55,6 @@ const monthDay = (iso: string | null | undefined) => shortDayOf(iso)
 function whenLine(r: ClubRole): string {
   const from = r.start_date ? tClub('clubRoles.starts', { date: monthDay(r.start_date) }) : tClub('clubRoles.startsNow')
   return [from, formatDurationText(r.duration_text)].filter(Boolean).join(', ')
-}
-
-function closedLabel(r: ClubRole): { label: string; tone: 'positive' | 'grey' } {
-  if (r.closed_reason === 'filled') return r.filled_via_hockia ? { label: tClub('clubRoles.outcome.filledHockia'), tone: 'positive' } : { label: tClub('clubRoles.outcome.filled'), tone: 'grey' }
-  if (r.closed_reason === 'withdrawn') return { label: tClub('clubRoles.outcome.withoutHiring'), tone: 'grey' }
-  return { label: tClub('clubRoles.outcome.closed'), tone: 'grey' }
 }
 
 /** Draft card (Figma O5 162:542): dashed outline; Draft pill, Continue and "…"
@@ -120,14 +115,13 @@ function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue
  * a reply is owed, quiet otherwise. Closed roles lead with their outcome
  * pill ("Filled through Hockia" positive, the rest neutral).
  */
-function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPostAgain }: { role: ClubRole; expiryDays: number; cover: OwnerCrest; onReview: () => void; onChanged: () => void; onEdit?: () => void; onPostAgain?: () => void }) {
+function RoleCard({ role, expiryDays, cover, onOpen, onReview, onChanged, onEdit, onPostAgain }: { role: ClubRole; expiryDays: number; cover: OwnerCrest; onOpen: () => void; onReview: () => void; onChanged: () => void; onEdit?: () => void; onPostAgain?: () => void }) {
   const press = usePressSpring<HTMLButtonElement>()
   const t = useClubT()
   const pill = genderPill(role.gender)
   const family = categoryFamily(role.gender)
   const p = role.pipeline
   const open = role.status === 'open'
-  const outcome = open ? null : closedLabel(role)
   const names = ownRoleNames(role)
   const meta = [
     t('clubRoles.posted', { date: monthDay(rolePostedAt(role)) }),
@@ -145,21 +139,22 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
   }
   const reviewLabel = open && p.toReview > 0 ? t('clubRoles.review', { count: p.toReview }) : p.total > 0 ? t('clubRoles.viewApplicants') : open ? t('clubRoles.noApplicants') : t('clubRoles.noApplicantsClosed')
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-[24px] border border-line bg-white shadow-[0_4px_16px_rgba(0,0,0,0.05)] lg:transition-[transform,box-shadow] lg:duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[0_12px_24px_rgba(15,15,20,0.1)]" data-testid="club-role-card" data-status={role.status}>
+    <article className="relative flex h-full flex-col overflow-hidden rounded-[24px] border border-line bg-white shadow-[0_4px_16px_rgba(0,0,0,0.05)] lg:transition-[transform,box-shadow] lg:duration-200 lg:hover:-translate-y-0.5 lg:hover:shadow-[0_12px_24px_rgba(15,15,20,0.1)]" data-testid="club-role-card" data-status={role.status}>
       <RoleCover coverUrl={role.cover_url} crestUrl={cover.crestUrl} palette={cover.palette} scrim="band" className="h-[88px]">
         {pill && family && <span className="absolute left-3 top-3"><GlassChip dotClass={CATEGORY_DOT_ON_PHOTO_CLASSES[family]}>{pill.label}</GlassChip></span>}
-        <span className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full text-white backdrop-blur-[8px]" style={{ backgroundColor: 'rgba(0,0,0,0.32)' }}>
+        <span className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full text-white backdrop-blur-[8px]" style={{ backgroundColor: 'rgba(0,0,0,0.32)' }}>
           <RoleActions role={role} onChanged={onChanged} onEdit={onEdit} onPostAgain={onPostAgain} className="relative before:absolute before:content-[''] before:-inset-1.5 flex h-8 w-8 items-center justify-center rounded-full text-white" />
         </span>
       </RoleCover>
       <div className="flex flex-1 flex-col gap-1 px-4 pb-4 pt-3.5">
-        {outcome && (
-          <span className={cn('mb-1 self-start rounded-full px-2.5 py-[3px] text-caption font-semibold', outcome.tone === 'positive' ? 'bg-positive-soft text-positive' : 'bg-surface-muted text-ink-2')} data-testid="club-role-outcome">{outcome.label}</span>
-        )}
-        <h3 className="line-clamp-2 break-words text-body font-semibold text-ink-1">{names.title}</h3>
+        {!open && <RoleOutcomePill role={role} className="mb-1 self-start" />}
+        <h3 className="break-words text-body font-semibold text-ink-1">
+          {/* The title is the button; its tap area covers the card down to the figures. */}
+          <button type="button" onClick={onOpen} className="max-w-full text-left after:absolute after:inset-0 after:content-['']" data-testid="role-open"><span className="line-clamp-2">{names.title}</span></button>
+        </h3>
         {names.detail && <p className="text-secondary text-ink-2" data-testid="club-role-position">{names.detail}</p>}
         <p className="text-secondary text-ink-2">{meta}</p>
-        <button type="button" onClick={onReview} className="flex gap-2 pt-3 text-left" aria-label={t('clubRoles.openApplicantsAria')}>
+        <button type="button" onClick={onReview} className="relative flex gap-2 pt-3 text-left" aria-label={t('clubRoles.openApplicantsAria', { title: names.title })}>
           {stat(p.toReview, t('clubRoles.stat.toReview'), open)}
           {stat(p.shortlisted, t('clubRoles.stat.shortlisted'))}
           {stat(p.declined, t('clubRoles.stat.notFit'))}
@@ -172,7 +167,7 @@ function RoleCard({ role, expiryDays, cover, onReview, onChanged, onEdit, onPost
         )}
         <span aria-hidden="true" className="h-3 shrink-0" />
         {/* Primary only while this role owes a reply (Figma O5); quiet otherwise. */}
-        <button ref={press.ref} type="button" onClick={onReview} {...press.handlers} data-testid="role-review-button" className={cn('mt-auto flex h-11 items-center justify-center rounded-full text-[16px] font-semibold leading-[21px] [transform-origin:center]', open && p.toReview > 0 ? 'bg-brand-primary text-white' : 'bg-surface-subtle text-ink-1')}>
+        <button ref={press.ref} type="button" onClick={onReview} {...press.handlers} data-testid="role-review-button" className={cn('relative mt-auto flex h-11 items-center justify-center rounded-full text-[16px] font-semibold leading-[21px] [transform-origin:center]', open && p.toReview > 0 ? 'bg-brand-primary text-white' : 'bg-surface-subtle text-ink-1')}>
           {reviewLabel}
         </button>
       </div>
@@ -403,7 +398,7 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
         {(() => {
           const cards = roles.map((r) => (r.status === 'draft'
             ? <DraftCard key={r.id} role={r} onContinue={() => editRole(r)} onChanged={data.refresh} />
-            : <RoleCard key={r.id} role={r} expiryDays={data.expiryDays} cover={cover} onReview={() => navigate(applicantsPath(r.id), { state: { from } })} onChanged={data.refresh} onEdit={onEditRole ? () => onEditRole(r) : undefined} onPostAgain={onPostAgainRole ? () => onPostAgainRole(r) : undefined} />
+            : <RoleCard key={r.id} role={r} expiryDays={data.expiryDays} cover={cover} onOpen={() => navigate(`/opportunities/${r.id}`)} onReview={() => navigate(applicantsPath(r.id), { state: { from } })} onChanged={data.refresh} onEdit={onEditRole ? () => onEditRole(r) : undefined} onPostAgain={onPostAgainRole ? () => onPostAgainRole(r) : undefined} />
           ))
           return desktop
             ? cards.length > 0 && <div className="grid grid-cols-2 gap-4 min-[1200px]:grid-cols-3" data-testid="club-role-grid">{cards}</div>

@@ -1,4 +1,4 @@
-import { contactEmailSubtitle } from '@/lib/clubSettingsCopy'
+import { clubLeagueNames, contactEmailSubtitle } from '@/lib/clubSettingsCopy'
 import { tClub } from '@/i18n/ns/club'
 
 /**
@@ -54,7 +54,7 @@ export function websiteLabel(value: string | null | undefined): string | null {
 /** Club & league row: "Linked: Leinster Division 1A", both leagues when there are two (women's first), "Linked", or null (not linked). */
 export function clubLeagueRowValue(linked: boolean, men: string | null | undefined, women: string | null | undefined): string | null {
   if (!linked) return null
-  const league = [...new Set([women?.trim(), men?.trim()].filter(Boolean))].join(', ')
+  const league = clubLeagueNames(men, women)
   return league ? tClub('clubEditLib.linkedLeague', { league }) : tClub('clubEditLib.linked')
 }
 

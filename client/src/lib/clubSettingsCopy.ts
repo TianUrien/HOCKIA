@@ -1,4 +1,3 @@
-import { clubLeadLeague } from '@/lib/clubProfileCopy'
 import { tClub } from '@/i18n/ns/club'
 
 /**
@@ -14,10 +13,15 @@ export const CLUB_EDIT_PATH = '/dashboard/club/edit'
 export const CLUB_GROUP_FOOTER = 'Your league and crest show on your opportunities and profile. Recruiting lives in Opportunities.'
 export const clubGroupFooter = (): string => tClub('clubSettings.groupFooter')
 
+/** A club's leagues in one line: both when there are two, women's first; null when none is set. */
+export function clubLeagueNames(men: string | null | undefined, women: string | null | undefined): string | null {
+  return [...new Set([women?.trim(), men?.trim()].filter(Boolean))].join(', ') || null
+}
+
 /** "Linked · Leinster Division 1A" / "Not linked yet · link your club" (same as the own profile). */
 export function clubLeagueSubtitle(p: { current_world_club_id?: string | null; mens_league_division?: string | null; womens_league_division?: string | null }): string {
   if (!p.current_world_club_id) return tClub('clubSettings.notLinked')
-  const league = clubLeadLeague(p.mens_league_division, p.womens_league_division)
+  const league = clubLeagueNames(p.mens_league_division, p.womens_league_division)
   return league ? tClub('clubSettings.linkedLeague', { league }) : tClub('clubSettings.linkedNoLeague')
 }
 

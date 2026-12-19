@@ -43,6 +43,7 @@
     },
     "empty": {
       "pending": "No hay postulaciones en espera. Las nuevas aparecen aquí.",
+      "roleClosed": "Esta oportunidad está cerrada.",
       "shortlisted": "Todavía no hay nadie en preselección.",
       "maybe": "No hay nadie en Tal vez.",
       "rejected": "No hay postulaciones en No encaja.",
@@ -81,6 +82,7 @@
     },
     "empty": {
       "pending": "No hay postulaciones en espera. Las nuevas aparecen aquí.",
+      "roleClosed": "Esta oportunidad está cerrada.",
       "shortlisted": "Todavía no hay nadie en preselección.",
       "maybe": "No hay nadie en Tal vez.",
       "rejected": "No hay postulaciones en No encaja.",

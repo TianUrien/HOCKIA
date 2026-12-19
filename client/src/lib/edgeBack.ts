@@ -81,8 +81,8 @@ export function currentDetailBack(): DetailBack | null {
 /**
  * The swipe keeps still copies of the screens behind (lib/screenStills.ts,
  * iPhone app only). What takes someone or something off a list, or changes what
- * it is, drops them: block, report, a deleted or edited post, a changed
- * opportunity, a decision on an applicant. A like, a comment, a shortlist, a
+ * it is, turns them into placeholders: block, report, a deleted or edited post,
+ * a changed opportunity, a decision on an applicant. A like, a comment, a shortlist, a
  * connection or a sent application do not: only a label differs, for half a
  * second (UX lead 2026-12-19).
  */

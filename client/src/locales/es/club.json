@@ -840,7 +840,7 @@
     "viewApplicants": "Ver postulaciones",
     "noApplicants": "Todavía no hay postulaciones",
     "noApplicantsClosed": "Sin postulaciones",
-    "openApplicantsAria": "Abrir postulaciones",
+    "openApplicantsAria": "Abrir postulaciones para {{title}}",
     "stat": {
       "toReview": "Por revisar",
       "shortlisted": "En preselección",
