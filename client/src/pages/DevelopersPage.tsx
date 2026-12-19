@@ -21,7 +21,7 @@ function CodeBlock({ code, language = 'bash' }: { code: string; language?: strin
       </pre>
       <button
         onClick={handleCopy}
-        className="absolute top-2 right-2 p-2 bg-gray-700 hover:bg-gray-600 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+        className="absolute top-2 right-2 p-2 bg-gray-700 hover:bg-gray-600 rounded-md opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity"
         aria-label="Copy code"
       >
         {copied ? (
@@ -51,7 +51,7 @@ function JsonBlock({ json }: { json: object }) {
       </pre>
       <button
         onClick={handleCopy}
-        className="absolute top-2 right-2 p-2 bg-gray-700 hover:bg-gray-600 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+        className="absolute top-2 right-2 p-2 bg-gray-700 hover:bg-gray-600 rounded-md opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity"
         aria-label="Copy code"
       >
         {copied ? (

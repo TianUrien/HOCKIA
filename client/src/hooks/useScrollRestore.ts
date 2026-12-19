@@ -26,9 +26,12 @@ export function useScrollRestore(ready = true) {
   const hasRestoredRef = useRef(false)
   // Back to a list still loading: the page is short, so the browser pulls the
   // window up. Saving that lost the place it is about to restore (iPhone 17
-  // simulator, the club's Opportunities, 2026-12-19).
+  // simulator, the club's Opportunities, 2026-12-19). It holds until the restore
+  // below has read the place: when the cards arrive the browser keeps the foot
+  // of the short page on screen, and that scroll came first (iPhone, same day).
   const waitingRef = useRef(false)
-  waitingRef.current = navigationType === 'POP' && !ready
+  if (navigationType !== 'POP') waitingRef.current = false
+  else if (!ready) waitingRef.current = true
 
   // Reset restoration flag when the location changes
   useEffect(() => {
@@ -66,8 +69,10 @@ export function useScrollRestore(ready = true) {
 
   // Restore scroll position on POP navigation when ready
   useEffect(() => {
-    if (navigationType !== 'POP' || hasRestoredRef.current) return
     if (!ready) return
+    // From here restoringKey guards the place; nothing runs in between.
+    waitingRef.current = false
+    if (navigationType !== 'POP' || hasRestoredRef.current) return
 
     const savedY = SCROLL_POSITIONS.get(location.key)
     if (savedY == null || savedY === 0) {

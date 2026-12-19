@@ -156,7 +156,7 @@ export function ProductImageUploader({
                 <button
                   type="button"
                   onClick={() => handleRemove(i)}
-                  className="absolute top-2 right-2 p-1 bg-black/60 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/80"
+                  className="absolute top-2 right-2 before:absolute before:-bottom-3 before:-left-3 before:-right-2 before:-top-2 before:content-[''] p-1 bg-black/60 rounded-full text-white opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity hover:bg-black/80"
                   aria-label={t('productImage.remove', { n: i + 1 })}
                 >
                   <X className="w-4 h-4" />

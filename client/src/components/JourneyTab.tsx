@@ -1344,19 +1344,20 @@ export default function JourneyTab({
                         <div className="group relative rounded-xl border border-gray-100 bg-white p-3 transition-shadow hover:shadow-md sm:p-4">
                           {/* Action icons — absolutely positioned so they don't consume text width */}
                           {!readOnly && (
-                            <div className="absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-lg bg-white/90 opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100">
+                            <div className="absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-lg bg-white/90 opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100 touch:opacity-100">
                               <button
                                 type="button"
                                 onClick={() => startEditEntry(entry)}
-                                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 touch:p-[15px]"
                                 title={t('journey.entry.edit')}
+                                aria-label={t('journey.entry.edit')}
                               >
                                 <Edit2 className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEntryToDelete(entry)}
-                                className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500"
+                                className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500 touch:p-[15px]"
                                 title={t('journey.entry.delete')}
                                 aria-label={t('journey.entry.delete')}
                               >
@@ -1365,8 +1366,8 @@ export default function JourneyTab({
                             </div>
                           )}
 
-                          {/* Header row: Logo + Title */}
-                          <div className="flex items-start gap-2.5 sm:gap-3">
+                          {/* Header row: Logo + Title. On touch the icons stay, so the title leaves them room. */}
+                          <div className={`flex items-start gap-2.5 sm:gap-3 ${readOnly ? '' : 'touch:pr-24'}`}>
                             {/* Club/Event logo — prefer world club avatar when linked */}
                             <StorageImage
                               src={

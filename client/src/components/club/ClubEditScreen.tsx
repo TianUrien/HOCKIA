@@ -79,14 +79,19 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 export default function ClubEditScreen() {
   const t = useClubT()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const fromSettings = searchParams.get('from') === 'settings'
   const { user, profile, refreshProfile } = useAuthStore()
   const addToast = useToastStore((s) => s.addToast)
   const { getCountryById } = useCountries()
   const fileRef = useRef<HTMLInputElement | null>(null)
   const requestCrop = useImageCrop()
-  const [editing, setEditing] = useState<Field | null>(null)
+  // ?edit=contact opens that editor once (the profile's Contact row).
+  const asked = searchParams.get('edit')
+  const [editing, setEditing] = useState<Field | null>(asked === 'contact' || asked === 'website' ? asked : null)
+  useEffect(() => {
+    if (asked) setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete('edit'); return next }, { replace: true })
+  }, [asked, setSearchParams])
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
