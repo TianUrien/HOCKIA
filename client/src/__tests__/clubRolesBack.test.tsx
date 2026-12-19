@@ -8,7 +8,7 @@ vi.mock('@/lib/supabase', () => {
   const rows: Record<string, unknown> = {
     opportunities: [{ id: 'r1', club_id: 'club1', status: 'open', created_at: '2026-06-02' }],
     application_response_settings: { expiry_days: 14 },
-    opportunity_applications: [],
+    opportunity_applications: [{ id: 'a1', opportunity_id: 'r1', applicant_id: 'p1', status: 'pending', applied_at: '2026-06-03' }, { id: 'a2', opportunity_id: 'r1', applicant_id: 'p2', status: 'shortlisted', applied_at: '2026-06-03' }],
   }
   const query = (table: string) => {
     const q: Record<string, unknown> = {}
@@ -41,5 +41,48 @@ describe('the club list on Back', () => {
     const first = renderHook(() => useClubRoles('club1'))
     await waitFor(() => expect(first.result.current.loading).toBe(false))
     expect(renderHook(() => useClubRoles('club1', true)).result.current.loading).toBe(true)
+  })
+
+  // A closed opportunity showed as open for half a second on Back (iPhone 2026-12-19).
+  const loaded = async () => {
+    const mod = await import('@/hooks/useClubRoles')
+    const first = renderHook(() => mod.useClubRoles('club1'))
+    await waitFor(() => expect(first.result.current.loading).toBe(false))
+    first.unmount()
+    reads.hold = true
+    return { ...mod, back: () => renderHook(() => mod.useClubRoles('club1', true)).result.current }
+  }
+
+  it('a closed opportunity is already closed, and an answered one already counted', async () => {
+    const { back, patchKeptRole, settleKeptApplications } = await loaded()
+    patchKeptRole('r1', { status: 'closed', closed_reason: 'filled' })
+    settleKeptApplications('r1', ['pending', 'shortlisted'], 'filled')
+    expect(back().open).toEqual([])
+    expect(back().closed[0]).toMatchObject({ id: 'r1', pipeline: { toReview: 0, filled: 2 }, pendingAppliedAt: [] })
+    patchKeptRole('r1', { status: 'open' })
+    expect(back().open).toHaveLength(1)
+  })
+
+  it('a decision on an applicant, an edit, a new opportunity and a deleted draft are there too', async () => {
+    const { back, dropKeptRole, patchKeptRole } = await loaded()
+    const { patchRoleApplicantStatus } = await import('@/hooks/useRoleApplicants')
+    patchRoleApplicantStatus('r1', 'a1', 'shortlisted')
+    expect(back().open[0].pipeline).toMatchObject({ toReview: 0, shortlisted: 2 })
+    patchKeptRole('r1', { title: 'New title' })
+    expect(back().open[0].title).toBe('New title')
+    patchKeptRole('r2', { club_id: 'club1', status: 'draft' })
+    patchKeptRole('r3', { club_id: 'another', status: 'open' })
+    expect(back().open.map((r) => r.id)).toEqual(['r2', 'r1'])
+    dropKeptRole('r2')
+    expect(back().open.map((r) => r.id)).toEqual(['r1'])
+  })
+
+  it('a decision inside its Undo window counts, though the server does not have it yet', async () => {
+    const { holdDecision, undoDecision } = await import('@/lib/pendingDecisions')
+    const { back } = await loaded()
+    holdDecision({ kind: 'decline', applicationId: 'a1', reason: 'other', message: 'm' })
+    expect(back().open[0].pipeline).toMatchObject({ toReview: 0, declined: 1 })
+    undoDecision('a1')
+    expect(back().open[0].pipeline).toMatchObject({ toReview: 1, declined: 0 })
   })
 })

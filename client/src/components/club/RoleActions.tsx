@@ -7,6 +7,7 @@ import { logger } from '@/lib/logger'
 import { useToastStore } from '@/lib/toast'
 import { useFindForRole } from '@/hooks/useFindForRole'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
+import { patchKeptRole } from '@/hooks/useClubRoles'
 import { reopenRoleToast, reopenRolePatch } from '@/lib/roleLifecycle'
 import { CloseRoleSheet } from './CloseRoleSheet'
 import { roleTitle } from '@/lib/opportunityCopy'
@@ -77,8 +78,10 @@ export function RoleActions({ role, onChanged, className, onEdit, onPostAgain }:
     if (busy) return
     setBusy(true)
     try {
-      const { error } = await supabase.from('opportunities').update(reopenRolePatch(role.application_deadline) as never).eq('id', role.id).eq('club_id', role.club_id)
+      const patch = reopenRolePatch(role.application_deadline)
+      const { error } = await supabase.from('opportunities').update(patch as never).eq('id', role.id).eq('club_id', role.club_id)
       if (error) throw error
+      patchKeptRole(role.id, patch)
       void useRecruitingContextStore.getState().roleStatusChanged(role.id, 'open')
       setSheet(null)
       addToast(reopenRoleToast(), 'success')

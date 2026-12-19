@@ -1,3 +1,4 @@
+import { renderHook, waitFor } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 const row = (id: string, men: string | null, women: string | null) => ({
@@ -6,9 +7,9 @@ const row = (id: string, men: string | null, women: string | null) => ({
   women_league: women ? { name: women, level_band_global: 7 } : null,
 })
 vi.mock('@/lib/supabase', () => ({
-  supabase: { from: () => ({ select: () => ({ in: () => Promise.resolve({ data: [row('two', 'Hockey One', 'Premier'), row('same', 'Serie A', 'Serie A'), row('one', 'Serie B', null)], error: null }) }) }) },
+  supabase: { from: () => ({ select: () => ({ in: () => Promise.resolve({ data: [row('two', 'Hockey One', 'Premier'), row('same', 'Serie A', 'Serie A'), row('one', 'Serie B', null), row('seen', 'Hockey One', 'Premier')], error: null }) }) }) },
 }))
-import { getClubLeagues, getPlayerLeagueName, prefetchWorldClubLogos } from '@/hooks/useWorldClubLogo'
+import { getClubLeagues, getClubLevelBand, getPlayerLeagueName, prefetchWorldClubLogos, useWorldClubLogo } from '@/hooks/useWorldClubLogo'
 
 // A men's player read the club's women's league (iPhone 2026-12-19).
 describe('the league on a member card', () => {
@@ -37,4 +38,15 @@ describe('the league on a member card', () => {
     expect(getClubLeagues('two')).toEqual({ women: 'Premier', men: 'Hockey One' })
     expect(getClubLeagues('missing')).toEqual({ women: null, men: null })
   })
+})
+
+// Opening the full profile first left the club known by its crest only: no
+// league and no level on any later card (iPhone 2026-12-19).
+it('a club first met through its crest still has its leagues and levels', async () => {
+  const { unmount } = renderHook(() => useWorldClubLogo('seen'))
+  await waitFor(() => expect(getClubLeagues('seen')).toEqual({ women: 'Premier', men: 'Hockey One' }))
+  await prefetchWorldClubLogos(['seen'])
+  expect(getPlayerLeagueName('seen', 'adult_men')).toBe('Hockey One')
+  expect(getClubLevelBand('seen', 'Men')).toBe(5)
+  unmount()
 })

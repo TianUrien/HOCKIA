@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Vacancy } from '@/lib/supabase'
 import { DEFAULT_EXPIRY_DAYS, pipelineOf, type Pipeline } from '@/lib/clubRecruiting'
+import { heldDecision } from '@/lib/pendingDecisions'
 
 /**
  * Data for the club's Opportunities tab (Figma 04 Club 324:264, DEV NOTE
@@ -26,11 +27,78 @@ export interface ClubRolesData {
 }
 
 type Loaded = Omit<ClubRolesData, 'refresh'>
-/** The last list read, for Back only: it opens at its full height while a fresh read runs. */
-let last: { clubId: string; state: Loaded } | null = null
+interface AppRow { id: string; opportunity_id: string; status: string; applied_at: string | null }
+interface Kept { clubId: string; roles: Vacancy[]; apps: AppRow[]; expiryDays: number }
+
+/**
+ * The last list read, for Back only: it opens at its full height while a fresh
+ * read runs. Whatever changes an opportunity or an application from inside it
+ * writes the change here too, so the first frame is already right: a closed
+ * opportunity showed as open for half a second (iPhone 2026-12-19).
+ */
+let kept: Kept | null = null
+
+/** An opportunity was saved, closed or reopened. One the list has not read yet joins it. */
+export function patchKeptRole(id: string, patch: Partial<Vacancy>): void {
+  if (!kept) return
+  if (kept.roles.some((r) => r.id === id)) kept = { ...kept, roles: kept.roles.map((r) => (r.id === id ? { ...r, ...patch } : r)) }
+  else if (patch.club_id === kept.clubId) kept = { ...kept, roles: [{ ...patch, id, created_at: new Date().toISOString() } as Vacancy, ...kept.roles] }
+}
+
+/** A draft was deleted. */
+export function dropKeptRole(id: string): void {
+  if (kept) kept = { ...kept, roles: kept.roles.filter((r) => r.id !== id) }
+}
+
+/** One application moved. */
+export function patchKeptApplication(applicationId: string, status: string): void {
+  if (kept) kept = { ...kept, apps: kept.apps.map((a) => (a.id === applicationId ? { ...a, status } : a)) }
+}
+
+/** Closing a role answers everyone still waiting on it. */
+export function settleKeptApplications(roleId: string, from: readonly string[], to: string): void {
+  if (kept) kept = { ...kept, apps: kept.apps.map((a) => (a.opportunity_id === roleId && from.includes(a.status) ? { ...a, status: to } : a)) }
+}
+
+function build({ roles, apps, expiryDays }: Kept): Loaded {
+  const byRole = new Map<string, AppRow[]>()
+  for (const a of apps) {
+    // A decision inside its Undo window is not written yet: the club already made it.
+    const held = heldDecision(a.id)
+    const row = held ? { ...a, status: held.kind === 'decline' ? 'rejected' : held.status } : a
+    byRole.set(a.opportunity_id, [...(byRole.get(a.opportunity_id) ?? []), row])
+  }
+  const withPipeline: ClubRole[] = roles.map((r) => {
+    const rows = byRole.get(r.id) ?? []
+    return {
+      ...r,
+      pipeline: pipelineOf(rows.map((x) => x.status)),
+      pendingAppliedAt: rows.filter((x) => x.status === 'pending' && x.applied_at).map((x) => x.applied_at as string),
+    }
+  })
+  return {
+    loading: false,
+    // Roles with applicants waiting first, oldest waiting first; then newest.
+    // Drafts first (newest first), then open roles (Figma DEV NOTE 330:769:
+    // drafts show under Open with a "Draft" pill).
+    open: [
+      ...withPipeline.filter((r) => r.status === 'draft').sort((a, b) => (b.updated_at ?? b.created_at ?? '').localeCompare(a.updated_at ?? a.created_at ?? '')),
+      ...withPipeline.filter((r) => r.status === 'open').sort((a, b) => {
+        const oa = a.pendingAppliedAt.length ? a.pendingAppliedAt.reduce((x, y) => (x < y ? x : y)) : null
+        const ob = b.pendingAppliedAt.length ? b.pendingAppliedAt.reduce((x, y) => (x < y ? x : y)) : null
+        if (oa && ob) return oa.localeCompare(ob)
+        if (oa) return -1
+        if (ob) return 1
+        return (b.created_at ?? '').localeCompare(a.created_at ?? '')
+      }),
+    ],
+    closed: withPipeline.filter((r) => r.status === 'closed'),
+    expiryDays,
+  }
+}
 
 export function useClubRoles(clubId: string | null | undefined, back = false): ClubRolesData {
-  const [state, setState] = useState<Loaded>(() => (back && last && last.clubId === clubId ? last.state : { loading: true, open: [], closed: [], expiryDays: DEFAULT_EXPIRY_DAYS }))
+  const [state, setState] = useState<Loaded>(() => (back && kept && kept.clubId === clubId ? build(kept) : { loading: true, open: [], closed: [], expiryDays: DEFAULT_EXPIRY_DAYS }))
   const [nonce, setNonce] = useState(0)
   const refresh = useCallback(() => setNonce((n) => n + 1), [])
 
@@ -46,44 +114,12 @@ export function useClubRoles(clubId: string | null | undefined, back = false): C
       const list = (roles ?? []) as Vacancy[]
       const ids = list.map((r) => r.id)
       const { data: apps } = ids.length
-        ? await supabase.from('opportunity_applications').select('opportunity_id, applicant_id, status, applied_at').in('opportunity_id', ids)
-        : { data: [] as { opportunity_id: string; applicant_id: string; status: string; applied_at: string | null }[] }
+        ? await supabase.from('opportunity_applications').select('id, opportunity_id, applicant_id, status, applied_at').in('opportunity_id', ids)
+        : { data: [] as AppRow[] }
       if (cancelled) return
-      const byRole = new Map<string, { status: string; applied_at: string | null }[]>()
-      for (const a of (apps ?? []) as { opportunity_id: string; applicant_id: string; status: string; applied_at: string | null }[]) {
-        const arr = byRole.get(a.opportunity_id) ?? []
-        arr.push(a)
-        byRole.set(a.opportunity_id, arr)
-      }
-      const withPipeline: ClubRole[] = list.map((r) => {
-        const rows = byRole.get(r.id) ?? []
-        return {
-          ...r,
-          pipeline: pipelineOf(rows.map((x) => x.status)),
-          pendingAppliedAt: rows.filter((x) => x.status === 'pending' && x.applied_at).map((x) => x.applied_at as string),
-        }
-      })
-      const next: Loaded = {
-        loading: false,
-        // Roles with applicants waiting first, oldest waiting first; then newest.
-        // Drafts first (newest first), then open roles (Figma DEV NOTE 330:769:
-        // drafts show under Open with a "Draft" pill).
-        open: [
-          ...withPipeline.filter((r) => r.status === 'draft').sort((a, b) => (b.updated_at ?? b.created_at ?? '').localeCompare(a.updated_at ?? a.created_at ?? '')),
-          ...withPipeline.filter((r) => r.status === 'open').sort((a, b) => {
-          const oa = a.pendingAppliedAt.length ? a.pendingAppliedAt.reduce((x, y) => (x < y ? x : y)) : null
-          const ob = b.pendingAppliedAt.length ? b.pendingAppliedAt.reduce((x, y) => (x < y ? x : y)) : null
-          if (oa && ob) return oa.localeCompare(ob)
-          if (oa) return -1
-          if (ob) return 1
-          return (b.created_at ?? '').localeCompare(a.created_at ?? '')
-        }),
-        ],
-        closed: withPipeline.filter((r) => r.status === 'closed'),
-        expiryDays: (settings as { expiry_days?: number } | null)?.expiry_days ?? DEFAULT_EXPIRY_DAYS,
-      }
-      if (!error) last = { clubId, state: next }
-      setState(next)
+      const next: Kept = { clubId, roles: list, apps: (apps ?? []) as AppRow[], expiryDays: (settings as { expiry_days?: number } | null)?.expiry_days ?? DEFAULT_EXPIRY_DAYS }
+      if (!error) kept = next
+      setState(build(next))
     })().catch((err) => {
       logger.debug('[useClubRoles] failed', err)
       if (!cancelled) setState((s) => ({ ...s, loading: false }))

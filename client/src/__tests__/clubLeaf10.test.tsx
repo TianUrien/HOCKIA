@@ -36,6 +36,7 @@ describe('Edit club helpers', () => {
   it('Club & league row: linked with the lead league, or not linked', () => {
     expect(clubLeagueRowValue(true, 'Leinster Division 1A', 'Leinster Division 1A')).toBe('Linked: Leinster Division 1A')
     expect(clubLeagueRowValue(true, null, 'Serie A1')).toBe('Linked: Serie A1')
+    expect(clubLeagueRowValue(true, 'Hockey One League', 'Premier League')).toBe('Linked: Premier League, Hockey One League')
     expect(clubLeagueRowValue(true, null, null)).toBe('Linked')
     expect(clubLeagueRowValue(false, 'Anything', null)).toBeNull()
   })
@@ -272,7 +273,7 @@ describe('ClubEditScreen (D1.27)', () => {
 const roles = vi.hoisted(() => ({ state: { loading: false, open: [] as unknown[], closed: [] as unknown[], expiryDays: 14, refresh: vi.fn() } }))
 // Opportunities v2 covers read the owner's crest through react-query; no provider here.
 vi.mock('@/hooks/useOwnerCrest', () => ({ useOwnerCrest: () => ({ crestUrl: null, palette: null, clubName: 'Club' }) }))
-vi.mock('@/hooks/useClubRoles', () => ({ useClubRoles: () => roles.state }))
+vi.mock('@/hooks/useClubRoles', () => ({ useClubRoles: () => roles.state, dropKeptRole: () => undefined }))
 vi.mock('@/hooks/useScouting', () => ({
   useScoutingContext: () => ({ ctx: null, roleTitle: null }),
   useRoleShortlist: () => ({ loading: false, rows: [] }),
