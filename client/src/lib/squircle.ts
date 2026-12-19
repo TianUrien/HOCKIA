@@ -68,7 +68,10 @@ export function useSquircle<T extends HTMLElement>(ref: RefObject<T | null>, rad
     }
     apply()
     const ro = new ResizeObserver(apply)
-    ro.observe(el)
+    // The clip is the border box. The default watches the content box, which a
+    // padding change leaves alone: a sheet opened as the keyboard went down got
+    // its home-indicator padding back and stayed cut 26 pt short (2026-12-19).
+    ro.observe(el, { box: 'border-box' })
     return () => { ro.disconnect(); el.style.clipPath = '' }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ref, key, enabled])

@@ -95,8 +95,8 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
     record()
     if (typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(record)
-    ro.observe(panel)
-    ro.observe(frame)
+    ro.observe(panel, { box: 'border-box' })
+    ro.observe(frame) // its lift is padding: that changes the content box
     return () => ro.disconnect()
   })
   const floatingRef = useRef(floating)
