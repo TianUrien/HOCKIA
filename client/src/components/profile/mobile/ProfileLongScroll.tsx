@@ -22,6 +22,7 @@ import { careerSpan, flagForCountryName, isCurrentEntry } from '@/lib/careerCopy
 import { SignedThroughHockiaPill } from '@/components/profile/SignedThroughHockiaPill'
 import { cn } from '@/lib/utils'
 import { dayFirst } from '@/lib/dayFirst'
+import { rememberOpenedPost } from '@/lib/openedPost'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import type { PlayerProfileShape } from '@/pages/PlayerDashboard'
 import type { UserPostFeedItem } from '@/types/homeFeed'
@@ -393,7 +394,7 @@ export default function ProfileLongScroll({ profile, readOnly, onEdit, onOpenVid
           {data.posts.length === 0 && !data.loading && empty(t('profileLongScroll.posts.newPost'), () => setComposer(true))}
           {data.posts.length > 0 && (
             <div className="-mx-5 flex snap-x scroll-pl-5 gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {data.posts.map((p) => <PostTile key={p.post_id} post={p} onOpen={() => navigate(`/post/${p.post_id}`)} />)}
+              {data.posts.map((p) => <PostTile key={p.post_id} post={p} onOpen={() => { rememberOpenedPost(p); navigate(`/post/${p.post_id}`) }} />)}
             </div>
           )}
         </section>
