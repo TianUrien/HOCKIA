@@ -715,7 +715,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
               {facts.map((f, i) => (
                 <div key={f.label} className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-[12px] bg-surface-muted px-3 py-2.5 ${framed && facts.length === 3 && i === 0 ? 'col-span-2' : ''}`}>
                   <span className="line-clamp-2 break-words text-[11px] font-semibold uppercase leading-[14px] text-ink-3">{f.label}</span>
-                  <span className="line-clamp-2 break-words text-[14px] font-semibold leading-[19px] text-ink-1">{f.value}</span>
+                  <span className={`break-words text-[14px] font-semibold leading-[19px] text-ink-1 ${f.value.includes('\n') ? 'whitespace-pre-line' : 'line-clamp-2'}`}>{f.value}</span>
                 </div>
               ))}
             </div>
@@ -1457,7 +1457,7 @@ function DetailTile({ label, value, detail = null }: { label: string; value: str
   return (
     <div className="flex flex-col gap-[3px] rounded-[14px] bg-surface-muted px-3.5 py-2.5">
       <span className="text-[12px] font-semibold uppercase leading-4 tracking-[0.04em] text-ink-2">{label}</span>
-      <span className="text-[16px] leading-[22px] text-ink-1">{value}</span>
+      <span className="whitespace-pre-line break-words text-[16px] leading-[22px] text-ink-1">{value}</span>
       {detail && <span className="text-[13px] leading-[18px] text-ink-2">{detail}</span>}
     </div>
   )

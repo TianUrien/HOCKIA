@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Award, BookOpen, Briefcase, CalendarDays, Camera, ChevronRight, CircleCheck, Crosshair, Eye, FileText, Flag, Image as ImageIcon, Images,
+  Award, BookOpen, Briefcase, CalendarDays, Camera, ChevronRight, CircleCheck, Crosshair, Eye, FileText, Flag, Globe, Image as ImageIcon, Images,
   Landmark, Link2, Lock, Mail, MapPin, Medal, MessageSquare, Pencil, PenLine, Plus, Route, Shield, Sparkles, Trophy, UserPlus, Video,
   type LucideIcon,
 } from 'lucide-react'
@@ -61,7 +61,7 @@ const STEP_ICONS: Record<string, LucideIcon> = {
   bio: PenLine, career: Route, references: Award, work_permit: FileText, nationality_base: Flag,
   specialization: Crosshair, gallery: Images, friends: UserPlus, open_to_coach: CircleCheck, level: Medal,
   federation: Landmark, available: CircleCheck, appointments: CalendarDays, country: Flag, year_founded: CalendarDays,
-  contact: Mail, media: Images, posts: MessageSquare, links: Link2, ambassadors: UserPlus,
+  contact: Mail, website: Globe, media: Images, posts: MessageSquare, links: Link2, ambassadors: UserPlus,
 }
 
 /** The next missing item's own icon in a white tile. */

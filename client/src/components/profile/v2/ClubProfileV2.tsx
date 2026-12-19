@@ -261,7 +261,7 @@ export default function ClubProfileV2(props: ClubProfileV2Props) {
           />
           {ownerSettling || !sectionsReady ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && (
-            <PrimaryCard role="club" stepKey={step?.key ?? null} title={websiteStep ? t('club.profile.websiteStepTitle') : stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} secondary={toReview} />
+            <PrimaryCard role="club" stepKey={websiteStep ? 'website' : step?.key ?? null} title={websiteStep ? t('club.profile.websiteStepTitle') : stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} secondary={toReview} />
           )}
           <RecruitingCard
             pending={pending}
