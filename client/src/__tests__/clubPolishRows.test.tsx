@@ -110,8 +110,8 @@ describe('the area behind the tab bar', () => {
   })
 
   it('every grey page with the tab bar says so', () => {
-    for (const p of ['components/settings/SettingsMobile.tsx', ...['SettingsPage', 'WorldPage', 'BrandResultsPage', 'BrandAmbassadorsPage', 'CampaignReportPage', 'MyApplicationsPage', 'BrandPartnershipsPage', 'NeedPage'].map((n) => `pages/${n}.tsx`)]) {
-      expect(source(p), p).toMatch(/min-h-screen bg-surface-(subtle|grouped)[^>]*>\s*<PageSurface tone="(subtle|muted)" \/>/)
+    for (const p of ['components/settings/SettingsMobile.tsx', 'components/world/WorldUi.tsx', ...['SettingsPage', 'BrandResultsPage', 'BrandAmbassadorsPage', 'CampaignReportPage', 'MyApplicationsPage', 'BrandPartnershipsPage', 'NeedPage'].map((n) => `pages/${n}.tsx`)]) {
+      expect(source(p), p).toMatch(/(min-h-screen|flex-1) bg-surface-(subtle|muted|grouped)[^>]*>\s*<PageSurface tone="(subtle|muted)" \/>/)
     }
   })
 })

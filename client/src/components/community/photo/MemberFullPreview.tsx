@@ -334,7 +334,8 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
       case 'club':
         list.push(leagueFact ? { label: t('fullPreview.facts.league'), value: leagueFact } : { label: t('fullPreview.facts.founded'), value: member.year_founded ? String(member.year_founded) : null })
         list.push({ label: t('fullPreview.facts.basedIn'), value: city })
-        if (atClub.linked && user) list.push({ label: t('fullPreview.facts.friendsHere'), value: atClub.loading ? null : String(atClub.people.length) })
+        // Only with someone to show: "0" says nothing (founder 2026-12-19).
+        if (atClub.linked && user && !atClub.loading && atClub.people.length > 0) list.push({ label: t('fullPreview.facts.friendsHere'), value: String(atClub.people.length) })
         break
       default:
         list.push({ label: t('fullPreview.facts.category'), value: brandCategoryLabel(member.brand_category) })
@@ -390,13 +391,13 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
     ? `flex shrink-0 items-center justify-center rounded-full border border-white/[0.28] bg-white/[0.18] h-12 w-12 text-white ${GLASS} disabled:text-white/50`
     : `flex shrink-0 items-center justify-center rounded-full border-[1.5px] ${surface !== 'card' || framed ? 'h-12 w-12' : 'h-[52px] w-[52px]'} border-line bg-white text-ink-1 disabled:text-ink-4`
 
-  const messageButton = (variant: 'primary' | 'secondary') => (
+  const messageButton = (variant: 'primary' | 'secondary', fit = false) => (
     <button
       type="button"
       onClick={() => void message()}
       disabled={sending || Boolean(messageBlockedReason)}
       aria-describedby={messageBlockedReason ? 'member-preview-message-note' : undefined}
-      className={variant === 'primary' && !messageBlockedReason ? primary : secondary}
+      className={variant === 'primary' && !messageBlockedReason ? primary : fit ? secondary.replace('min-w-0 flex-1', 'min-w-fit flex-[1_1_auto]') : secondary}
       data-testid="member-preview-message"
     >
       <MessageSquare className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" /> {t('fullPreview.actions.message')}
@@ -406,11 +407,14 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
   return (() => {
     if (friendship.isOwnProfile) return null
     if (isClub) {
+      // The long label keeps its text and 16 pt on each side; Message gives way,
+      // and on a narrow card it goes to its own line.
+      const roomy = primary.replace('min-w-0 flex-1', 'min-w-fit flex-[1_0_auto]').replace('px-2.5', 'px-4')
       return (member.open_role_count ?? 0) > 0 ? (
-        <>
-          <button type="button" onClick={openRoles} className={primary} data-testid="member-preview-open-roles">{t('fullPreview.actions.seeOpenOpportunities')}</button>
-          {messageButton('secondary')}
-        </>
+        <div className="flex min-w-0 flex-1 flex-wrap gap-2 [&>*]:grow">
+          <button type="button" onClick={openRoles} className={roomy} data-testid="member-preview-open-roles">{t('fullPreview.actions.seeOpenOpportunities')}</button>
+          {messageButton('secondary', true)}
+        </div>
       ) : messageButton('primary')
     }
     if (isBrand) return messageButton('primary')
