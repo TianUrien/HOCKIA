@@ -67,6 +67,16 @@ export function showBarsOnArrival() {
   set({ ...useScrollBars.getState(), hidden: false })
 }
 
+/** Whether the member's scroll has put the bars away. */
+export const barsAreHidden = () => useScrollBars.getState().hidden
+
+/**
+ * The iOS edge swipe shows the screen as it was left, bars included, so it
+ * comes back with them that way (UX lead 2026-12-19). Any scroll up, or the
+ * chevron, still brings them.
+ */
+export function keepBars(hidden: boolean) { set({ ...useScrollBars.getState(), hidden }) }
+
 /** Keeps the bars on screen while `until` says so. Returns the release. */
 export function holdBars(until: () => boolean) {
   hold = until

@@ -249,7 +249,7 @@ export default function ClubEditScreen() {
   return (
     <div className="min-h-screen bg-white pb-12 lg:hidden" data-testid="club-edit-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={fromSettings ? t('clubEdit.nav.settings') : t('clubEdit.nav.profile')} title={t('clubEdit.nav.title')} showParent onBack={toParent} trailing={<button type="button" onClick={toParent} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('clubEdit.nav.done')}</button>} />
+        <DetailNavBar parent={fromSettings ? t('clubEdit.nav.settings') : t('clubEdit.nav.profile')} title={t('clubEdit.nav.title')} showParent onBack={toParent} backTo={fromSettings ? '/settings' : '/dashboard/profile'} trailing={<button type="button" onClick={toParent} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('clubEdit.nav.done')}</button>} />
       </div>
 
       <div className="px-5">

@@ -52,7 +52,7 @@ export default function NeedPage() {
     <div className="min-h-screen bg-surface-subtle" data-testid="need-page">
       <PageSurface tone="subtle" />
       <Header mobileHidden />
-      <DetailNavBar pinned="subtle" parent={t('needPage.parent')} fallbackPath="/community/brands" onBack={() => navigate(`/community/brands${countryId != null ? `?near=${countryId}` : ''}`)} />
+      <DetailNavBar pinned="subtle" parent={t('needPage.parent')} fallbackPath="/community/brands" onBack={() => navigate(`/community/brands${countryId != null ? `?near=${countryId}` : ''}`)} backTo={`/community/brands${countryId != null ? `?near=${countryId}` : ''}`} />
       <main className="mx-auto max-w-[760px] px-4 pb-28 lg:pt-under-header-lg">
         <h1 className="text-title-xl text-ink-1">{meta.label}</h1>
         <p className="mt-1 text-body text-ink-2">{meta.pageSubtitle}</p>
