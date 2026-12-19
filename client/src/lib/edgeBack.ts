@@ -80,8 +80,11 @@ export function currentDetailBack(): DetailBack | null {
 
 /**
  * The swipe keeps still copies of the screens behind (lib/screenStills.ts,
- * iPhone app only). What changes a list from another screen drops them, so no
- * swipe shows the list as it was before.
+ * iPhone app only). What takes someone or something off a list, or changes what
+ * it is, drops them: block, report, a deleted or edited post, a changed
+ * opportunity, a decision on an applicant. A like, a comment, a shortlist, a
+ * connection or a sent application do not: only a label differs, for half a
+ * second (UX lead 2026-12-19).
  */
 let dropper: (() => void) | null = null
 export function setStillsDropper(fn: (() => void) | null): void { dropper = fn }

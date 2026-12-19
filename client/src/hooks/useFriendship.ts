@@ -16,7 +16,6 @@ import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { friendRequestErrorMessage, friendRequestToastType } from '@/lib/friendshipErrors'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { tProfile } from '@/i18n/ns/profile'
-import { dropScreenStills } from '@/lib/edgeBack'
 
 type FriendStatus = Database['public']['Enums']['friendship_status']
 
@@ -129,7 +128,6 @@ export function useFriendship(profileId: string): FriendshipState {
         )
 
       if (error) throw error
-      dropScreenStills()
       trackDbEvent('friend_request_send', 'friendship', profileId)
       addToast(tProfile('useFriendship.toasts.requestSent'), 'success')
       await fetchRelationship()
