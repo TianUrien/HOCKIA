@@ -14,6 +14,7 @@ import { ApplicantsAiSummary } from './ApplicantsAiSummary'
 import { useBulkDecisions } from '@/hooks/useBulkDecisions'
 import { firstWord, namesLine } from '@/lib/declineNotes'
 import { RoleActions } from './RoleActions'
+import { RoleOutcomePill } from './RoleOutcomePill'
 import ApplicantReviewScreen, { type ReviewActions } from './ApplicantReviewScreen'
 import { useAuthStore } from '@/lib/auth'
 import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
@@ -146,6 +147,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
 
   const role = data.role
   const names = role ? ownRoleNames(role) : null
+  const closed = role?.status === 'closed'
   const pill = role ? genderPill(role.gender) : null
   const family = role ? categoryFamily(role.gender) : null
   const chips: { id: ChipId; label: string }[] = [
@@ -159,7 +161,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
     ? t('applicantsDesktop.caption.pending')
     : chip === 'no_response' ? t('applicantsDesktop.caption.closed', { days: data.expiryDays }) : t('applicantsDesktop.caption.recent')
   const emptyCopy: Record<ChipId, string> = {
-    pending: t('applicantsDesktop.empty.pending'),
+    pending: closed ? t('applicantsDesktop.empty.roleClosed') : t('applicantsDesktop.empty.pending'),
     shortlisted: t('applicantsDesktop.empty.shortlisted'),
     maybe: t('applicantsDesktop.empty.maybe'),
     rejected: t('applicantsDesktop.empty.rejected'),
@@ -186,12 +188,13 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
                   <h1 className="break-words text-[22px] font-bold leading-[27px] tracking-[-0.01em] text-ink-1">{names?.title}</h1>
             {names?.detail && <p className="text-secondary text-ink-2" data-testid="applicants-role-position">{names.detail}</p>}
                   <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {closed && <RoleOutcomePill role={role} />}
                     {pill && family && (
                       <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-secondary font-semibold', pill.className)}>
                         <span aria-hidden="true" className={`h-[7px] w-[7px] rounded-full ${CATEGORY_DOT_CLASSES[family]}`} />{pill.label}
                       </span>
                     )}
-                    <span className="text-secondary text-ink-2">{appliedSinceLine(data.applicants, monthDay)}</span>
+                    <span className="text-secondary text-ink-2">{appliedSinceLine(data.applicants, monthDay, closed)}</span>
                   </div>
                 </div>
                 {clubId && role.club_id === clubId && role.status !== 'draft' && (
@@ -281,7 +284,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
               })}
             </div>
 
-            {chip === 'pending' && !data.loading && (
+            {chip === 'pending' && !data.loading && (!closed || list.length > 0) && (
               <div className="flex items-start gap-2.5 rounded-[12px] bg-white p-3.5">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" strokeWidth={2} />
                 <p className="text-secondary leading-[18px] text-ink-2">

@@ -111,9 +111,9 @@ export function toReviewClosedNote(p: Pick<Pipeline, 'noReply' | 'withdrawn'>): 
  * and created_at can predate publishing (drafts), so neither describes when
  * applications came in.
  */
-export function appliedSinceLine(apps: { status: AppStatus; appliedAt: string | null }[], formatDay: (iso: string) => string | null): string {
+export function appliedSinceLine(apps: { status: AppStatus; appliedAt: string | null }[], formatDay: (iso: string) => string | null, closed = false): string {
   const counted = apps
-  if (!counted.length) return tClub('recruitingCopy.noApplicants')
+  if (!counted.length) return closed ? tClub('clubRoles.noApplicantsClosed') : tClub('recruitingCopy.noApplicants')
   const first = counted.map((a) => a.appliedAt).filter((x): x is string => Boolean(x)).sort()[0]
   const day = first ? formatDay(first) : null
   return day ? tClub('recruitingCopy.appliedSince', { count: counted.length, day }) : tClub('recruitingCopy.applied', { count: counted.length })

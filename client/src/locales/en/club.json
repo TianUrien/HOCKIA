@@ -818,7 +818,7 @@
     "viewApplicants": "View applicants",
     "noApplicants": "No applicants yet",
     "noApplicantsClosed": "No applicants",
-    "openApplicantsAria": "Open applicants",
+    "openApplicantsAria": "Open applicants for {{title}}",
     "stat": {
       "toReview": "To review",
       "shortlisted": "Shortlisted",

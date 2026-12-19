@@ -43,6 +43,7 @@
     },
     "empty": {
       "pending": "Nobody waiting. New applicants show up here.",
+      "roleClosed": "This opportunity is closed.",
       "shortlisted": "No one shortlisted yet.",
       "maybe": "No one on maybe.",
       "rejected": "No one marked not a fit.",
@@ -80,6 +81,7 @@
     },
     "empty": {
       "pending": "Nobody waiting. New applicants show up here.",
+      "roleClosed": "This opportunity is closed.",
       "shortlisted": "No one shortlisted yet.",
       "maybe": "No one on maybe.",
       "rejected": "No one marked not a fit.",

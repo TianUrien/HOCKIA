@@ -34,6 +34,7 @@ const fx = vi.hoisted(() => ({
   tables: {} as Record<string, unknown[]>,
   road: null as Record<string, unknown> | null,
   roleOwner: 'coach1',
+  closed: null as { closed_reason: string } | null,
 }))
 const navigateSpy = vi.hoisted(() => vi.fn())
 
@@ -74,7 +75,7 @@ vi.mock('@/hooks/useRoleApplicants', () => ({
   cachedRoleApplicants: () => null,
   useRoleApplicants: () => ({
     loading: false, error: null, expiryDays: 14, refresh: vi.fn(), setLocalStatus: vi.fn(), applicants: [],
-    role: { id: 'r1', club_id: fx.roleOwner, status: 'open', title: 'Men’s 1st player', position: 'midfielder', gender: 'Men', opportunity_type: 'player' },
+    role: { id: 'r1', club_id: fx.roleOwner, status: fx.closed ? 'closed' : 'open', ...fx.closed, title: 'Men’s 1st player', position: 'midfielder', gender: 'Men', opportunity_type: 'player' },
   }),
 }))
 vi.mock('@/hooks/useSigning', () => ({
@@ -127,6 +128,7 @@ beforeEach(() => {
   fx.tables = {}
   fx.road = null
   fx.roleOwner = 'coach1'
+  fx.closed = null
   as(null)
 })
 
@@ -147,6 +149,26 @@ const renderRoute = (path: string, pattern: string, element: ReactNode) =>
     </MemoryRouter>,
   ))
 const inRouter = (ui: ReactNode) => render(withClient(<MemoryRouter>{ui}</MemoryRouter>))
+
+// It kept speaking of an open opportunity after closing it (iPhone 2026-12-19).
+describe('Applicants of a closed opportunity', () => {
+  it.each([['withdrawn', 'Closed without hiring'], ['filled', 'Filled']])('%s: the outcome, and nothing about new applicants or days to reply', (closed_reason, label) => {
+    as(COACH); fx.closed = { closed_reason }
+    inRouter(<ApplicantsScreen roleId="r1" />)
+    expect(screen.getByTestId('club-role-outcome')).toHaveTextContent(label)
+    expect(screen.getByText('No applicants')).toBeTruthy()
+    expect(screen.getByText('This opportunity is closed.')).toBeTruthy()
+    expect(screen.queryByText(/14 days/)).toBeNull()
+  })
+
+  it('an open one is as it was', () => {
+    as(COACH)
+    inRouter(<ApplicantsScreen roleId="r1" />)
+    expect(screen.queryByTestId('club-role-outcome')).toBeNull()
+    expect(screen.getByText(/New applicants show up here/)).toBeTruthy()
+    expect(screen.getByText(/14 days/)).toBeTruthy()
+  })
+})
 
 // ── 1 · route guard matrix ─────────────────────────────────────────────────
 const APPLICANTS = '/dashboard/opportunities/r1/applicants'

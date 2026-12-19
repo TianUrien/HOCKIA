@@ -172,6 +172,9 @@ describe('New context', () => {
 describe('Settings — club', () => {
   it('copy helpers', () => {
     expect(clubLeagueSubtitle({ current_world_club_id: 'w', mens_league_division: 'Leinster Division 1A' })).toBe('Linked: Leinster Division 1A')
+    // Both leagues, women's first, as Edit club profile says them (iPhone 2026-12-19).
+    expect(clubLeagueSubtitle({ current_world_club_id: 'w', mens_league_division: 'Premier', womens_league_division: 'Division One' })).toBe('Linked: Division One, Premier')
+    expect(clubLeagueSubtitle({ current_world_club_id: 'w', mens_league_division: 'Premier', womens_league_division: 'Premier' })).toBe('Linked: Premier')
     expect(clubLeagueSubtitle({ current_world_club_id: null })).toBe('Not linked yet. Link your club')
     expect(contactEmailSubtitle(null, false)).toBe('Private. Players message you on Hockia')
     expect(contactEmailSubtitle('a@b.co', true)).toBe('Shown on your profile: a@b.co')

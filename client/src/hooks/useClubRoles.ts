@@ -36,7 +36,7 @@ interface Kept { clubId: string; roles: Vacancy[]; apps: AppRow[]; expiryDays: n
  * read runs. Whatever changes an opportunity or an application from inside it
  * writes the change here too, so the first frame is already right: a closed
  * opportunity showed as open for half a second (iPhone 2026-12-19). The swipe's
- * copies of the screens behind show the old one too, so they go.
+ * copies of the screens behind show the old one too, so they become placeholders.
  */
 let kept: Kept | null = null
 

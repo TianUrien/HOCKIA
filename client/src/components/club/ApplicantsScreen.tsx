@@ -19,6 +19,7 @@ import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 import { useBulkDecisions } from '@/hooks/useBulkDecisions'
 import { firstWord } from '@/lib/declineNotes'
 import { RoleActions } from './RoleActions'
+import { RoleOutcomePill } from './RoleOutcomePill'
 import { ReportProblemLink } from '@/components/ReportProblemLink'
 import { useAuthStore } from '@/lib/auth'
 import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
@@ -124,6 +125,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
 
   const role = data.role
   const names = role ? ownRoleNames(role) : null
+  const closed = role?.status === 'closed'
   const pill = role ? genderPill(role.gender) : null
   const family = role ? categoryFamily(role.gender) : null
   const chips: { id: Chip; label: string }[] = [
@@ -137,7 +139,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
     ? t('applicantsScreen.caption.pending')
     : chip === 'no_response' ? t('applicantsScreen.caption.closed', { days: data.expiryDays }) : t('applicantsScreen.caption.recent')
   const emptyCopy: Record<Chip, string> = {
-    pending: t('applicantsScreen.empty.pending'),
+    pending: closed ? t('applicantsScreen.empty.roleClosed') : t('applicantsScreen.empty.pending'),
     shortlisted: t('applicantsScreen.empty.shortlisted'),
     maybe: t('applicantsScreen.empty.maybe'),
     rejected: t('applicantsScreen.empty.rejected'),
@@ -186,12 +188,13 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
             <h1 className="break-words text-title-xl text-ink-1">{names?.title}</h1>
             {names?.detail && <p className="text-secondary text-ink-2" data-testid="applicants-role-position">{names.detail}</p>}
             <div className="mt-1 flex flex-wrap items-center gap-2">
+              {closed && <RoleOutcomePill role={role} />}
               {pill && family && (
                 <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-secondary font-semibold', pill.className)}>
                   <span aria-hidden="true" className={`h-[7px] w-[7px] rounded-full ${CATEGORY_DOT_CLASSES[family]}`} />{pill.label}
                 </span>
               )}
-              <span className="text-secondary text-ink-2">{appliedSinceLine(data.applicants, monthDay)}</span>
+              <span className="text-secondary text-ink-2">{appliedSinceLine(data.applicants, monthDay, closed)}</span>
             </div>
           </div>
         </div>
@@ -288,7 +291,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
         })}
       </div>
 
-      {chip === 'pending' && !data.loading && !selecting && (
+      {chip === 'pending' && !data.loading && (!closed || list.length > 0) && !selecting && (
         <div className="px-4 pt-[18px]">
           <div className="flex items-start gap-2.5 rounded-[12px] bg-surface-subtle p-3.5">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" strokeWidth={2} />
