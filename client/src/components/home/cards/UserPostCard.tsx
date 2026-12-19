@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, Suspense } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Pencil, Trash2, Flag, CircleHelp } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
 import { usePostInteractions } from '@/hooks/usePostInteractions'
@@ -47,6 +47,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
   const t = useHomeT()
   const { user } = useAuthStore()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const addToast = useToastStore((s) => s.addToast)
   const { toggleLike } = usePostInteractions()
   const { deletePost } = useUserPosts()
@@ -136,9 +137,9 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
   // Questions are consumed on their own screen (Home v2 DEV NOTE: "Tap
   // anywhere → Post detail"); posts expand their comments in place.
   const openConversation = useCallback(() => {
-    if (isQuestion && !detail) { rememberOpenedPost(item); navigate(detailPath) }
+    if (isQuestion && !detail) { rememberOpenedPost(item); navigate(detailPath, { state: { openedFrom: pathname } }) }
     else setShowComments((v) => !v)
-  }, [isQuestion, detail, item, navigate, detailPath])
+  }, [isQuestion, detail, item, navigate, detailPath, pathname])
 
   const handleShareFromViewer = useCallback(async () => {
     const url = `${getShareOrigin()}${detailPath}`

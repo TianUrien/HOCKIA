@@ -70,7 +70,13 @@ function copy(a: Element, scrolls: Still['scrolls']): Element {
   b.removeAttribute('name')
   if (a instanceof HTMLImageElement) {
     // Already shown: drawn with the first frame of the copy, not a beat later.
-    if (a.complete && onScreen(a)) { (b as HTMLImageElement).loading = 'eager'; (b as HTMLImageElement).decoding = 'sync' }
+    if (a.complete && a.naturalWidth > 0 && onScreen(a)) {
+      const img = b as HTMLImageElement
+      img.loading = 'eager'
+      img.decoding = 'sync'
+      // A lazy photo or a flag is asked for again and misses that frame: draw the one on screen.
+      if (!img.complete) return picture(a)
+    }
     return b
   }
   // Nothing in a copy plays or loads.
@@ -106,14 +112,24 @@ export function takeStill(root: HTMLElement): Still {
   }
 }
 
-/** The frame a video or a canvas is showing: a clone of either is blank. */
-function picture(el: HTMLVideoElement | HTMLCanvasElement): HTMLCanvasElement {
+/** What a video, a canvas or a photo is showing now, where a clone would be blank. */
+function picture(el: HTMLVideoElement | HTMLCanvasElement | HTMLImageElement): HTMLCanvasElement {
   const out = document.createElement('canvas')
   out.className = el.className
   out.style.cssText = el.style.cssText
-  out.width = el instanceof HTMLVideoElement ? el.videoWidth : el.width
-  out.height = el instanceof HTMLVideoElement ? el.videoHeight : el.height
-  try { out.getContext('2d')?.drawImage(el, 0, 0) } catch { /* not drawable yet: stays empty */ }
+  if (el instanceof HTMLImageElement) {
+    // No more pixels than the screen shows, in the photo's own shape, so object-fit crops it the same.
+    const { offsetWidth: w, offsetHeight: h } = el
+    const k = Math.min(1, Math.max(w / el.naturalWidth, h / el.naturalHeight) * window.devicePixelRatio)
+    out.width = Math.max(1, Math.round(el.naturalWidth * k))
+    out.height = Math.max(1, Math.round(el.naturalHeight * k))
+    out.style.width = `${w}px`
+    out.style.height = `${h}px`
+  } else {
+    out.width = el instanceof HTMLVideoElement ? el.videoWidth : el.width
+    out.height = el instanceof HTMLVideoElement ? el.videoHeight : el.height
+  }
+  try { out.getContext('2d')?.drawImage(el, 0, 0, out.width, out.height) } catch { /* not drawable yet: stays empty */ }
   return out
 }
 

@@ -7,6 +7,7 @@ import { backGuardHoldsSwipe, backOverlayCount, pressEscape, runBackGuard } from
 import { SHEET_VELOCITY_WINDOW_MS, sheetDragVelocity } from '@/lib/sheetDrag'
 import { barsAreHidden, keepBars } from '@/hooks/useHideOnScroll'
 import { useAuthStore } from '@/lib/auth'
+import { focusQuietly } from '@/lib/focusQuietly'
 import { clearStills, dropStill, historyIndex, keepStills, showStill, showsLoading, stillFor, takeStill, waitsForPhotos, type Still } from '@/lib/screenStills'
 import { SPRING, animateSpring, prefersReducedMotion, springFrames, springValue, stopSpring, type SpringValue } from '@/lib/spring'
 
@@ -177,7 +178,7 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
           const to = root.querySelector<HTMLElement>('main') ?? root
           if (!to.hasAttribute('tabindex')) to.tabIndex = -1
           to.style.outline = 'none'
-          to.focus({ preventScroll: true })
+          focusQuietly(to)
         }
         // Anything that differs (a newer count) comes in softly.
         settle = () => { if (!drawn) return false; reset(); return true }

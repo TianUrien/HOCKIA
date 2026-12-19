@@ -30,7 +30,7 @@ import { openedPost, rememberOpenedPost } from '@/lib/openedPost'
 
 const item = { post_id: 'p1', author_id: 'a1', content: 'From the card', like_count: 1, has_liked: false } as UserPostFeedItem
 const row = { id: 'p1', author_id: 'a1', content: 'Latest', images: null, like_count: 4, comment_count: 0, created_at: '2026-12-19' }
-const open = () => render(<MemoryRouter initialEntries={['/post/p1']}><Routes><Route path="/post/:postId" element={<PostPage />} /></Routes></MemoryRouter>)
+const open = (openedFrom?: string) => render(<MemoryRouter initialEntries={[{ pathname: '/post/p1', state: openedFrom ? { openedFrom } : null }]}><Routes><Route path="/post/:postId" element={<PostPage />} /></Routes></MemoryRouter>)
 const bar = () => {
   expect(screen.getByRole('button', { name: 'Back to Home' })).toBeInTheDocument()
   expect(screen.queryByText('app header')).toBeNull()
@@ -39,6 +39,7 @@ const bar = () => {
 describe('a post page has its back bar in every state', () => {
   let answer: (v: { data: unknown; error: unknown }) => void = () => {}
   beforeEach(() => {
+    window.history.replaceState(null, '')
     db.reads = {
       user_posts: () => new Promise((ok) => { answer = ok }),
       profiles: () => Promise.resolve({ data: { id: 'a1', full_name: 'Ana', avatar_url: null, role: 'player' }, error: null }),
@@ -68,6 +69,25 @@ describe('a post page has its back bar in every state', () => {
     expect(openedPost('p1')).toBeNull()
     answer({ data: row, error: null })
     expect(await screen.findByText('Latest 2')).toBeInTheDocument()
+  })
+
+  it('says "Home" only when Back goes there', () => {
+    window.history.replaceState({ idx: 2 }, '')
+    const fromHome = open('/home')
+    bar()
+    fromHome.unmount()
+    for (const from of ['/players/id/a1', undefined]) {
+      const { unmount } = open(from)
+      expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+      expect(screen.queryByText('Home')).toBeNull()
+      unmount()
+    }
+  })
+
+  it('a short post takes the whole width', () => {
+    rememberOpenedPost(item)
+    open()
+    expect(screen.getByText('From the card 1').parentElement).toHaveClass('w-full', 'max-w-2xl')
   })
 
   it('going straight to another post shows nothing of the one before', async () => {

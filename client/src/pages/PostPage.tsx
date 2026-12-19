@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useLocation, useParams, useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
@@ -11,6 +11,7 @@ import { MoreMenu } from '@/components/safety/MoreMenu'
 import { useReportAction } from '@/components/safety/useReportAction'
 import { canReport } from '@/lib/report'
 import { forgetOpenedPost, openedPost } from '@/lib/openedPost'
+import { openedInApp } from '@/components/world/worldNav'
 import type { UserPostFeedItem, PostMediaItem, PostType, TransferMetadata, SigningMetadata } from '@/types/homeFeed'
 import type { Profile } from '@/lib/supabase'
 import { useCommunityT, tCommunity } from '@/i18n/ns/community'
@@ -56,6 +57,9 @@ export default function PostPage() {
 
 function PostDetail({ postId }: { postId: string | undefined }) {
   const navigate = useNavigate()
+  // "Home" only when Back goes there: opened from Home, or by a link with nothing behind.
+  const from = (useLocation().state as { openedFrom?: unknown } | null)?.openedFrom
+  const [homeBehind] = useState(() => from === '/home' || !openedInApp())
   const t = useCommunityT()
   const { user } = useAuthStore()
 
@@ -177,7 +181,7 @@ function PostDetail({ postId }: { postId: string | undefined }) {
   let body: ReactNode
   if (item) {
     body = (
-      <div className="mx-auto max-w-2xl lg:px-4 lg:py-6">
+      <div className="mx-auto w-full max-w-2xl lg:px-4 lg:py-6">
         <UserPostCard item={item} onLikeUpdate={handleLikeUpdate} onDelete={handleDelete} detail />
       </div>
     )
@@ -222,7 +226,7 @@ function PostDetail({ postId }: { postId: string | undefined }) {
         {/* Figma Post detail: chevron + "Home" on the left, more on the right */}
         <DetailNavBar
           pinned="white"
-          parent={t('post.parent')}
+          parent={homeBehind ? t('post.parent') : undefined}
           fallbackPath="/home"
           trailing={item && canReport(user?.id, item.author_id) ? (
             <MoreMenu items={[report.item]} label={t('post.moreOptions')} triggerClassName="flex h-11 w-11 items-center justify-center text-ink-1" iconClassName="h-6 w-6" testId="post-more-menu" />
