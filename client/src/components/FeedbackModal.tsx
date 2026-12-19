@@ -79,7 +79,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
   return (
     <BottomSheet open={open} onClose={handleClose} ariaLabel={t('feedbackModal.title')} initialFocus="panel">
       <div data-testid="feedback-modal">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white pb-1 pl-5 pr-2.5 pt-1">
+        <div data-sheet-header="" className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white pb-1 pl-5 pr-2.5 pt-1">
           <h2 className="text-[22px] font-bold leading-7 tracking-[-0.11px] text-ink-1">{t('feedbackModal.title')}</h2>
           <IconButton label={t('feedbackModal.close')} onClick={handleClose} disabled={status.kind === 'submitting'}>
             <X className="h-5 w-5" aria-hidden="true" />
@@ -172,7 +172,7 @@ export default function FeedbackModal({ open, onClose }: FeedbackModalProps) {
               )}
             </div>
 
-            <div className="sticky bottom-0 bg-white px-5 pb-1 pt-3 border-t border-line">
+            <div data-sheet-footer="" className="sticky bottom-0 bg-white px-5 pb-1 pt-3 border-t border-line">
               <Button block onClick={handleSubmit} disabled={!canSubmit} loading={status.kind === 'submitting'}>{t('feedbackModal.send')}</Button>
             </div>
           </>

@@ -4,6 +4,7 @@ import Button from '../Button'
 import { useAuthStore } from '@/lib/auth'
 import Input from '../Input'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
+import { useKeepFocusedFieldInside } from '@/hooks/useKeyboardInset'
 import { useNativeVideoUpload } from '@/hooks/useNativeVideoUpload'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
@@ -50,6 +51,7 @@ export default function UploadVideoModal({ isOpen, onClose, onUploaded, kind = '
   const busy = phase === 'creating' || phase === 'uploading' || phase === 'processing'
 
   useFocusTrap({ containerRef: dialogRef, isActive: isOpen })
+  useKeepFocusedFieldInside(dialogRef, isOpen)
 
   useEffect(() => {
     if (isOpen) {
@@ -98,13 +100,13 @@ export default function UploadVideoModal({ isOpen, onClose, onUploaded, kind = '
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dialog-clear-of-keyboard">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md rounded-2xl bg-white shadow-2xl"
+        className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
           <h2 id={titleId} className="flex items-center gap-2 text-lg font-bold text-gray-900">

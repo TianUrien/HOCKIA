@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight, Info, MoreHorizontal, Plus } from 'lucide-react'
 import { categoryFamily, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
@@ -12,6 +12,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { useAuthStore } from '@/lib/auth'
 import { useRoleShortlist, useScoutingContext } from '@/hooks/useScouting'
 import { useRecruitingViewKind } from '@/hooks/useRecruitingContext'
+import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { useClubRoles, type ClubRole, type ClubRolesData } from '@/hooks/useClubRoles'
 import { formatDurationText, genderPill, ownRoleNames, rolePostedAt } from '@/lib/opportunityCopy'
 import { closedBreakdown, waitingNotice } from '@/lib/clubRecruiting'
@@ -43,6 +44,8 @@ import { useToastStore } from '@/lib/toast'
  */
 /** Drafts is a phone segment only, shown while at least one draft exists (Addendum 6, export 44). */
 type Segment = 'open' | 'drafts' | 'closed'
+/** The list each history entry was left on, so Back returns to it. */
+const SEGMENTS = new Map<string, Segment>()
 
 // Dates read day first app-wide ("2 Oct"), the one format the signing road uses.
 const monthDay = (iso: string | null | undefined) => shortDayOf(iso)
@@ -239,8 +242,9 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
   const title = titleProp === undefined ? t('clubRoles.opportunities') : titleProp
   const desktop = layout === 'desktop'
   const navigate = useNavigate()
-  const [segment, setSegment] = useState<Segment>('open')
   const location = useLocation()
+  const [segment, setSegmentState] = useState<Segment>(() => SEGMENTS.get(location.key) ?? 'open')
+  const setSegment = useCallback((next: Segment) => { SEGMENTS.set(location.key, next); setSegmentState(next) }, [location.key])
   const owner = useAuthStore((s) => s.profile)
   const cover = useOwnerCrest(owner)
   const highlight = (location.state as { highlight?: string } | null)?.highlight ?? null
@@ -255,7 +259,7 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
     if (landedOnDraft.current || !highlight || !drafts.some((r) => r.id === highlight)) return
     landedOnDraft.current = true
     setSegment('drafts')
-  }, [highlight, drafts])
+  }, [highlight, drafts, setSegment])
   const roles = useMemo(() => {
     const list = shown === 'closed' ? data.closed : shown === 'drafts' ? drafts : desktop ? data.open : data.open.filter((r) => r.status !== 'draft')
     if (!highlight) return list
@@ -427,6 +431,8 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
 export default function ClubOpportunitiesScreen() {
   const profile = useAuthStore((s) => s.profile)
   const data = useClubRoles(profile?.id)
+  // Back from a role's applicants lands where the club left the list.
+  useScrollRestore(!data.loading)
   // "+" asks how to start: Hockia AI, post again or from scratch (one start sheet everywhere).
   const navigate = useNavigate()
   const postRole = () => startCreate('opportunity', navigate)

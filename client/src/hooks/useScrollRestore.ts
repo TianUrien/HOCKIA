@@ -24,6 +24,11 @@ export function useScrollRestore(ready = true) {
   const location = useLocation()
   const navigationType = useNavigationType()
   const hasRestoredRef = useRef(false)
+  // Back to a list still loading: the page is short, so the browser pulls the
+  // window up. Saving that lost the place it is about to restore (iPhone 17
+  // simulator, the club's Opportunities, 2026-12-19).
+  const waitingRef = useRef(false)
+  waitingRef.current = navigationType === 'POP' && !ready
 
   // Reset restoration flag when the location changes
   useEffect(() => {
@@ -43,7 +48,7 @@ export function useScrollRestore(ready = true) {
     const handleScroll = () => {
       cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
-        if (isCurrent() && restoringKey !== key && !bodyLocked()) SCROLL_POSITIONS.set(key, window.scrollY)
+        if (isCurrent() && restoringKey !== key && !waitingRef.current && !bodyLocked()) SCROLL_POSITIONS.set(key, window.scrollY)
       })
     }
 

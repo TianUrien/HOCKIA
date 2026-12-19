@@ -139,7 +139,7 @@ export default function OfferSheet({ open, firstName, roleLabel, role, current, 
           rows={2}
           placeholder={t('offerSheet.notePlaceholder')}
           aria-label={t('offerSheet.noteLabel')}
-          className="mt-3 w-full resize-none rounded-card border border-line px-3.5 py-3 text-[15px] text-ink-1 outline-none placeholder:text-ink-3 focus:border-hockia-primary"
+          className="mt-3 w-full resize-none rounded-card border border-line px-3.5 py-3 text-[15px] text-ink-1 placeholder:text-ink-3 focus:border-hockia-primary focus:outline-none"
           data-testid="offer-note"
         />
         <p className="mt-2 text-caption leading-4 text-ink-2" data-testid="offer-contract-note">{offerContractNote(publisherIsClub, organisation)}</p>

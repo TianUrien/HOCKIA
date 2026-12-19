@@ -11,6 +11,7 @@ import { ProductImageUploader } from './ProductImageUploader'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { useKeepFocusedFieldInside } from '@/hooks/useKeyboardInset'
 import type { BrandProduct, ProductImage, CreateProductInput, UpdateProductInput } from '@/hooks/useBrandProducts'
 import { useQuery } from '@tanstack/react-query'
 import { NeedPicker } from '@/components/marketplace/NeedPicker'
@@ -69,6 +70,7 @@ export function AddProductModal({
   const dialogRef = useRef<HTMLDivElement>(null)
 
   useFocusTrap({ containerRef: dialogRef, isActive: isOpen })
+  useKeepFocusedFieldInside(dialogRef, isOpen)
 
   // The saved need (or the brand category's default) for the product being edited.
   const { data: needs } = useQuery({ queryKey: ['my-brand-item-needs'], queryFn: fetchMyItemNeeds, enabled: isOpen, staleTime: 60_000 })
@@ -212,8 +214,8 @@ export function AddProductModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex min-h-full items-center justify-center p-4">
+    <div className="fixed inset-0 z-50">
+      <div className="dialog-clear-of-keyboard flex h-full items-center justify-center">
         <div className="fixed inset-0 bg-black/50" onClick={onClose} />
         <div
           ref={dialogRef}
@@ -221,10 +223,10 @@ export function AddProductModal({
           aria-modal="true"
           aria-labelledby="add-product-title"
           tabIndex={-1}
-          className="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto focus:outline-none"
+          className="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[min(90vh,100%)] overflow-y-auto focus:outline-none"
         >
           {/* Header */}
-          <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+          <div data-sheet-header className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
             <h2 id="add-product-title" className="text-xl font-semibold text-gray-900">
               {isEdit ? t('addProduct.titleEdit') : t('addProduct.titleAdd')}
             </h2>

@@ -139,14 +139,16 @@ export function OpportunityFiltersSheet({ open, onClose, value, onApply, countFo
           />
         )}
 
-        <button
-          type="button"
-          onClick={() => { onApply(draft); onClose() }}
-          className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full', block: true, className: 'mt-1' })}
-          data-testid="opportunity-filter-show"
-        >
-          {t('filters.show', { count })}
-        </button>
+        <div data-sheet-footer="" className="sticky bottom-0 -mx-5 -mb-2 border-t border-line bg-white px-5 pb-1 pt-3">
+          <button
+            type="button"
+            onClick={() => { onApply(draft); onClose() }}
+            className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full', block: true })}
+            data-testid="opportunity-filter-show"
+          >
+            {t('filters.show', { count })}
+          </button>
+        </div>
       </div>
     </BottomSheet>
   )
