@@ -6,7 +6,7 @@ import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { cn } from '@/lib/utils'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useSquircle } from '@/lib/squircle'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { useKeepFocusedFieldInside, useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { SPRING, animateSpring, prefersReducedMotion, springValue, stopSpring } from '@/lib/spring'
 import { SHEET_CLOSE_EASING, SHEET_OVERSHOOT_PX, SHEET_SHADOW_PX, slideOutGhost, springToward } from '@/lib/sheetGhost'
 import type { SpringValue } from '@/lib/spring'
@@ -53,6 +53,9 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
   // iOS lays the keyboard over the page: lift the sheet so a text field in it stays in view.
   // `present`, not `open`: a closing sheet follows the keyboard down.
   const kb = useKeyboardInset(present)
+  // The sheet gets shorter as the keyboard rises: the field being typed in stays in view.
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  useKeepFocusedFieldInside(scrollerRef, open)
   // iOS app: pinned to the full screen height and lifted with the keyboard as
   // it moves, so the web view shrinking under it never moves the sheet
   // (design spec 2026-12-13). Web: lifted by the visual-viewport inset.
@@ -411,7 +414,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
           {/* No grabber on desktop dialogs (design audit B5). */}
           <span className="h-[5px] w-9 rounded-full bg-ink-4 lg:hidden" />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{open ? children : lastChildren.current}</div>
+        <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto">{open ? children : lastChildren.current}</div>
       </div>
     </div>,
     document.body,

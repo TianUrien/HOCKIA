@@ -295,21 +295,45 @@ function revealAboveNativeKeyboard(): () => void {
   return () => { stop(); document.removeEventListener('input', onInput) }
 }
 
-/** A dialog whose form scrolls between a fixed title and the keyboard: the
- *  form gets shorter as the keyboard rises, so the field being typed in is
- *  kept inside what is left. */
+/** How far `box` must scroll for `el` to clear its bottom edge, or the buttons
+ *  pinned there (`data-sheet-footer`). Never so far that the top of the field
+ *  goes under the pinned title (`data-sheet-header`). */
+function hiddenBy(el: HTMLElement, box: HTMLElement): number {
+  const edge = box.getBoundingClientRect()
+  const field = el.getBoundingClientRect()
+  const footer = box.querySelector<HTMLElement>('[data-sheet-footer]')
+  if (footer?.contains(el)) return 0
+  const header = box.querySelector<HTMLElement>('[data-sheet-header]')
+  // A search with its results under it: its label goes to the top, so the
+  // results get all the room there is (the pinned buttons hide, globals.css).
+  const search = el.closest<HTMLElement>('[data-sheet-search]')
+  if (search) return search.getBoundingClientRect().top - 12 - (header ? header.getBoundingClientRect().bottom : edge.top)
+  const bottom = footer ? footer.getBoundingClientRect().top : edge.bottom
+  const top = header ? header.getBoundingClientRect().bottom : edge.top
+  // Above pinned buttons, room for the one line under the field too (a counter, an error).
+  return Math.min(field.bottom + (footer ? 36 : 12) - bottom, field.top - 12 - top)
+}
+
+/** A sheet or dialog whose form scrolls between a fixed title and the
+ *  keyboard: the form gets shorter as the keyboard rises, so the field being
+ *  typed in is kept inside what is left. Also when the next field is tapped
+ *  with the keyboard already up: nothing changes size then. */
 export function useKeepFocusedFieldInside(scroller: RefObject<HTMLElement | null>, active: boolean): void {
   useEffect(() => {
     const box = scroller.current
     if (!active || !box || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => {
+    const keep = () => {
       const el = document.activeElement
       if (!(el instanceof HTMLElement) || !el.matches(EDITABLE) || !box.contains(el)) return
-      const over = el.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().bottom
+      const over = hiddenBy(el, box)
       if (over > 0) scrollUpBy(box, over)
-    })
+    }
+    let frame = 0
+    const onFocus = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(keep) }
+    const observer = new ResizeObserver(keep)
     observer.observe(box)
-    return () => observer.disconnect()
+    box.addEventListener('focusin', onFocus)
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); box.removeEventListener('focusin', onFocus) }
   }, [scroller, active])
 }
 

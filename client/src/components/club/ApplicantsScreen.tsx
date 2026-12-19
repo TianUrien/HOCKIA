@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, ChevronRight, Info, Sparkles } from 'lucide-react'
 import { CrestTile } from '@/components/opportunities/RoleCover'
 import { useOwnerCrest } from '@/hooks/useOwnerCrest'
+import { stepsBackTo } from '@/lib/returnTo'
 import { CATEGORY_DOT_CLASSES, categoryFamily } from '@/lib/opportunityCopy'
 import { Chip } from '@/components/ui/Chip'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
@@ -70,6 +71,8 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
   // Edit role is their own role form there (the phone editor is the club's).
   const home = recruiterRolesHome(owner)
   const coachOwner = isRecruitingCoach(owner)
+  // The list where it was left; a new one only when there is none to go back to.
+  const backToList = () => { const steps = stepsBackTo(home.path); if (steps) navigate(steps); else navigate(home.path) }
   const data = useRoleApplicants(roleId, clubId)
   // Hockia AI opened here: "You are on: Applicants, <position>" (slice 5, export 21).
   useAiScreen('applicants', data.role ? roleTitle(data.role) : null)
@@ -158,7 +161,7 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
         pinned="white"
         parent={home.label}
         fallbackPath={home.path}
-        onBack={() => navigate(home.path)}
+        onBack={backToList}
         // Hockia AI first, then the ⋯ menu (slice 5, design 2026-12-12): the applicants context needs an entry.
         trailing={<div className="flex items-center">
           <HockiaAiButton onClick={() => showAi('header')} hasSuggestion={false} testId="applicants-hockia-ai" />

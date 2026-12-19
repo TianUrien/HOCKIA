@@ -55,6 +55,7 @@ import NativeDeepLinkRouter from '@/components/NativeDeepLinkRouter'
 import NativePushBridge from '@/components/NativePushBridge'
 import AgeGate from '@/components/AgeGate'
 import { loadOpportunityDetail } from '@/lib/prefetchRole'
+import { rememberEntry } from '@/lib/returnTo'
 import { useAppKeyboardVar, useRevealFocusedField } from '@/hooks/useKeyboardInset'
 import { CreateStartHost } from '@/components/create/CreateStartHost'
 
@@ -327,8 +328,10 @@ function SessionTracker() {
 
 // Scroll to top on forward navigation; skip on back/forward (POP) to allow scroll restoration
 function ScrollToTop() {
-  const { pathname } = useLocation()
+  const { pathname, search, key } = useLocation()
   const navigationType = useNavigationType()
+  // Every entry, so "Back to a list" can find the one the member left.
+  useEffect(() => { rememberEntry(pathname + search) }, [pathname, search, key])
   const shown = useRef<string | null>(null)
   useEffect(() => {
     // The same screen writing its own URL (a search, a filter) after a cold open
