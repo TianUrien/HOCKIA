@@ -49,13 +49,15 @@ const WATERMARK: Record<NonNullable<RoleCoverProps['scrim']>, CSSProperties> = {
  * tints a cover. White text always reads: the bottom scrim is on top.
  */
 export function RoleCover({ coverUrl, crestUrl, palette, scrim = 'card', className, style, children }: RoleCoverProps) {
-  // A photo under 600 px (natural width) falls back to the crest cover (Batch C).
+  // A cover photo under 600 px (natural width) falls back to the crest cover (Batch C).
+  // A portrait is the person: it always shows, since no generated cover can stand in for a face.
+  const keepsSmallPhoto = scrim === 'portrait'
   const [lowResFor, setLowResFor] = useState<string | null>(null)
   const photo = coverUrl && lowResFor !== coverUrl ? getImageUrl(coverUrl, 'feed-full') ?? coverUrl : null
   const crest = !photo && crestUrl ? getImageUrl(crestUrl, 'avatar-xl') ?? crestUrl : null
   return (
     <div className={`relative overflow-hidden ${className ?? ''}`} style={{ background: photo ? '#0f0f14' : coverBackground(palette), ...style }} data-testid="role-cover" data-cover={photo ? 'photo' : palette ? 'crest' : 'fallback'}>
-      {photo && <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" onLoad={(e) => { if (coverUrl && isLowResCover(e.currentTarget.naturalWidth)) setLowResFor(coverUrl) }} />}
+      {photo && <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" onLoad={(e) => { if (!keepsSmallPhoto && coverUrl && isLowResCover(e.currentTarget.naturalWidth)) setLowResFor(coverUrl) }} />}
       {crest && (
         <div
           aria-hidden="true"
