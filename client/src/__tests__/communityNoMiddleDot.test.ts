@@ -58,7 +58,7 @@ const FILES = [
   'components/ui/FriendListItem.tsx',
   'components/DiscoverResultCard.tsx',
   'components/WorldClubSearch.tsx',
-  'components/WorldSearchDropdown.tsx',
+  'components/world/WorldUi.tsx',
   'components/MemberCard.tsx',
   'components/Footer.tsx',
   'lib/brandOffers.ts',

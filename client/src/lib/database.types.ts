@@ -11041,6 +11041,10 @@ export type Database = {
       }
       validate_social_links: { Args: { links: Json }; Returns: boolean }
       video_posts_enabled: { Args: never; Returns: boolean }
+      viewer_can_view_open_opportunity: {
+        Args: { p_club_id: string }
+        Returns: boolean
+      }
       withdraw_reference: {
         Args: { p_reference_id: string }
         Returns: {

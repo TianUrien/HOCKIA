@@ -104,6 +104,7 @@ const SearchPage = lazyWithRetry(() => import('@/pages/SearchPage'))
 const WorldPage = lazyWithRetry(() => import('@/pages/WorldPage'))
 const WorldCountryPage = lazyWithRetry(() => import('@/pages/WorldCountryPage'))
 const WorldProvincePage = lazyWithRetry(() => import('@/pages/WorldProvincePage'))
+const WorldLeaguePage = lazyWithRetry(() => import('@/pages/WorldLeaguePage'))
 const WorldClubPage = lazyWithRetry(() => import('@/pages/WorldClubPage'))
 const PostPage = lazyWithRetry(() => import('@/pages/PostPage'))
 
@@ -479,6 +480,7 @@ function App() {
                 <Route path="/world" element={<WorldPage />} />
                 <Route path="/world/clubs/:id" element={<WorldClubPage />} />
                 <Route path="/world/:countrySlug" element={<WorldCountryPage />} />
+                <Route path="/world/:countrySlug/leagues/:leagueId" element={<WorldLeaguePage />} />
                 <Route path="/world/:countrySlug/:provinceSlug" element={<WorldProvincePage />} />
 
                 {/* Single-post permalink. Public-readable (matches the

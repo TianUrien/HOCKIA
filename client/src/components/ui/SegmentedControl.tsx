@@ -24,6 +24,8 @@ interface SegmentedControlProps<T extends string> {
   value: T
   onChange: (value: T) => void
   ariaLabel: string
+  /** The grey the track sits on: on a 'muted' page it goes one step darker, or it would disappear. */
+  ground?: 'default' | 'muted'
   className?: string
 }
 
@@ -40,6 +42,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   ariaLabel,
+  ground = 'default',
   className,
 }: SegmentedControlProps<T>) {
   const t = useCommonT()
@@ -67,7 +70,7 @@ export function SegmentedControl<T extends string>({
       ref={track}
       role="tablist"
       aria-label={ariaLabel}
-      className={cn('gap-1 rounded-full bg-surface-muted p-1', many ? 'flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'grid auto-cols-[minmax(0,1fr)] grid-flow-col', className)}
+      className={cn('gap-1 rounded-full p-1', ground === 'muted' ? 'bg-surface-muted-pressed' : 'bg-surface-muted', many ? 'flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'grid auto-cols-[minmax(0,1fr)] grid-flow-col', className)}
     >
       {options.map((option) => {
         const active = option.value === value
@@ -90,7 +93,8 @@ export function SegmentedControl<T extends string>({
               many ? 'min-w-max flex-auto px-2 text-[13px] min-[430px]:px-3.5 min-[430px]:text-[14px]' : 'min-w-0 px-3.5 text-[14px]',
               active
                 ? 'bg-white text-ink-1 shadow-[0_1px_2px_rgba(30,10,60,0.04),0_8px_24px_rgba(30,10,60,0.08)]'
-                : 'text-ink-2 active:text-ink-1',
+                // Ink 2 on the darker track is 4.28 to 1; the white pill says which one is selected.
+                : ground === 'muted' ? 'text-ink-1' : 'text-ink-2 active:text-ink-1',
             )}
           >
             {option.shortLabel ? (
