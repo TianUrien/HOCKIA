@@ -8,6 +8,7 @@
  */
 import { barsAreHidden } from '@/hooks/useHideOnScroll'
 import { resolveBack, setStillsDropper, type BackTarget } from '@/lib/edgeBack'
+import { isRootPath } from '@/lib/navDrawer'
 
 /** Copies kept: the last few screens behind the current one. */
 export const STILLS_KEPT = 4
@@ -24,6 +25,10 @@ export interface Still {
   ground: string
   width: number
   lang: string
+  /** Something in it changed since: it shows as placeholders. */
+  changed?: boolean
+  /** The placeholders are drawn in it already. */
+  blank?: boolean
 }
 
 /** By history index. */
@@ -133,8 +138,72 @@ function picture(el: HTMLVideoElement | HTMLCanvasElement | HTMLImageElement): H
   return out
 }
 
+/** The skeletons' ground (components/Skeleton). */
+const BLANK = 'bg-gray-200'
+/** Grounds that say nothing: the page, a card, a hairline, the fade over the tab bar. */
+const PLAIN = /^bg-(white|surface|transparent|line|gradient|\[length)/
+
+/** Part of the screen's frame: the tab bar, and on a tab its header, title and segments. */
+function inFrame(el: Element | null, tab: boolean): boolean {
+  if (el?.closest('nav')) return true
+  return tab && !!el?.closest('header, h1, [role="tablist"]') && !el.closest('article, section')
+}
+
+/**
+ * A copy of a screen that has changed since, as placeholders in the same
+ * places: nothing in it can be read as true (a closed opportunity, a blocked
+ * person), and the finger still moves over a screen (UX lead, 2026-12-19).
+ */
+function toPlaceholders(node: HTMLElement, path: string): void {
+  const tab = isRootPath(path.split('?')[0])
+  const hide = (text: Text, ground: string) => {
+    const bar = document.createElement('span')
+    bar.className = ground
+    bar.style.cssText = 'color:transparent;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone'
+    text.replaceWith(bar)
+    bar.appendChild(text)
+  }
+  const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+  const texts: Text[] = []
+  while (walk.nextNode()) texts.push(walk.currentNode as Text)
+  for (const text of texts) {
+    const parent = text.parentElement
+    if (!text.data.trim() || !parent || parent.closest('svg')) continue
+    if (!inFrame(parent, tab)) { hide(text, BLANK); continue }
+    // The count beside a label ("Open 12") is the first thing to be wrong; its room stays.
+    const count = parent.closest('[role="tablist"]') ? text.data.search(/\s*\(?\d/) : -1
+    if (count >= 0) hide(text.splitText(count), '')
+  }
+  for (const el of node.querySelectorAll<HTMLElement>('*')) {
+    if (inFrame(el, tab)) continue
+    // Icons, and a glass pill over a photo with its outline and bars: nothing is left on a grey tile.
+    if (el instanceof SVGElement || (/(^|\s)(border-white\/|ring-white\/|backdrop-blur)/.test(el.className) && !el.matches('.fixed, .sticky'))) { el.style.visibility = 'hidden'; continue }
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) { el.value = ''; el.placeholder = '' }
+    if (el.matches('img, canvas, video')) {
+      const box = document.createElement('div')
+      box.className = `${el.className} ${BLANK}`
+      box.style.cssText = el.style.cssText
+      for (const side of ['width', 'height'] as const) {
+        const given = el instanceof HTMLImageElement && el.getAttribute(side)
+        if (given && !box.style[side]) box.style[side] = `${parseFloat(given)}px`
+      }
+      el.replaceWith(box)
+      continue
+    }
+    // A cover, a coloured pill or a button keeps its shape, not its colour.
+    const painted = Boolean(el.style.background || el.style.backgroundColor || el.style.backgroundImage)
+    const coloured = [...el.classList].filter((c) => c.startsWith('bg-') && !PLAIN.test(c))
+    if (!painted && !coloured.length) continue
+    el.style.background = ''
+    el.classList.remove(...coloured)
+    // Scrims and watermarks lie over a cover that is grey already.
+    if (!el.classList.contains('pointer-events-none')) el.classList.add(BLANK)
+  }
+}
+
 /** Puts a copy on a layer, at its place. The layer must be in the page. */
 export function showStill(layer: HTMLElement, still: Still): void {
+  if (still.changed && !still.blank) { toPlaceholders(still.node, still.path); still.blank = true }
   layer.style.background = still.ground
   // The outer layer holds the fixed bars, the inner one the page's scroll.
   const page = document.createElement('div')
@@ -161,6 +230,7 @@ export function stillFor(target: BackTarget): { still: Still; steps: number } | 
 
 export function dropStill(index: number): void { stills.delete(index) }
 export function clearStills(): void { stills.clear() }
+function markChanged(): void { for (const s of stills.values()) s.changed = true }
 
 /** Copies the screen each time the router pushes the next one over it. */
 export function keepStills(root: HTMLElement): () => void {
@@ -176,7 +246,7 @@ export function keepStills(root: HTMLElement): () => void {
     return push.apply(this, args)
   }
   history.pushState = wrapped
-  setStillsDropper(clearStills)
+  setStillsDropper(markChanged)
   return () => {
     if (history.pushState === wrapped) history.pushState = push
     setStillsDropper(null)

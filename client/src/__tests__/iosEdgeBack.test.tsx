@@ -127,7 +127,7 @@ describe('the previous screen under the finger', () => {
       <BrowserRouter>
         <IosEdgeBack force />
         <Routes>
-          <Route path="/opportunities" element={<div id="list"><p>Opportunities list</p><input type="radio" name="kind" defaultChecked /><Link to="/opportunities/a">Open</Link></div>} />
+          <Route path="/opportunities" element={<div id="list"><p>Opportunities list</p><i data-glass className="border border-white/20 bg-white/20" /><input type="radio" name="kind" defaultChecked /><Link to="/opportunities/a">Open</Link></div>} />
           <Route path="/opportunities/:id" element={<><DetailNavBar parent="Opportunities" /><p>Role detail</p></>} />
         </Routes>
       </BrowserRouter>, { container: root }))
@@ -176,11 +176,15 @@ describe('the previous screen under the finger', () => {
     expect(layers()).toHaveLength(0)
   })
 
-  it('a list changed since shows no old copy', () => {
+  // Closing an opportunity uncovered an empty page (iPhone 2026-12-19).
+  it('a list changed since shows its own places, with nothing to read in them', () => {
     dropScreenStills()
-    touch('touchStart', 5); touch('touchMove', 60)
-    expect(under()).not.toBeNull()
-    expect(under()?.textContent).toBe('')
+    for (const x of [60, 80]) { touch('touchStart', 5); touch('touchMove', x) }
+    expect(under()?.childElementCount).toBeGreaterThan(0)
+    const words = [...under()!.querySelectorAll('span')].filter((el) => !el.firstElementChild)
+    expect(words.map((el) => el.textContent)).toEqual(['Opportunities list', 'Open'])
+    for (const el of words) { expect(el.style.color).toBe('transparent'); expect(el).toHaveClass('bg-gray-200') }
+    expect(under()!.querySelector<HTMLElement>('[data-glass]')!.style.visibility).toBe('hidden')
   })
 })
 

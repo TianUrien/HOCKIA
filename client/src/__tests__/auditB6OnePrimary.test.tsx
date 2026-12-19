@@ -5,10 +5,10 @@
  * card. Inbox: New message is an icon button; the only solid one is the
  * empty-state action.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -51,6 +51,17 @@ describe('club Opportunities on desktop: one Primary', () => {
     expect(screen.getByTestId('desktop-post-role')).toHaveAttribute('data-emphasis', 'primary')
     expect(screen.getByTestId('role-review-button').className).not.toContain('bg-brand-primary')
   })
+})
+
+// Its cover and title did nothing (iPhone 2026-12-19).
+it('an opportunity card: the title opens the opportunity, the figures its applicants, by name', () => {
+  const Where = () => <p data-testid="where">{useLocation().pathname}</p>
+  const data = { loading: false, open: [{ ...role('r1', 2), title: 'Midfielder for spring' }], closed: [], expiryDays: 14, refresh: vi.fn() } as unknown as ClubRolesData
+  render(<MemoryRouter><RecruiterRoles data={data} onPostRole={vi.fn()} layout="desktop" /><Where /></MemoryRouter>)
+  fireEvent.click(screen.getByRole('button', { name: 'Open applicants for Midfielder for spring' }))
+  expect(screen.getByTestId('where')).toHaveTextContent('/dashboard/opportunities/r1/applicants')
+  fireEvent.click(screen.getByRole('button', { name: 'Midfielder for spring' }))
+  expect(screen.getByTestId('where')).toHaveTextContent('/opportunities/r1')
 })
 
 describe('Home and Inbox on desktop', () => {

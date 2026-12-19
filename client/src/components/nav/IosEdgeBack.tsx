@@ -165,8 +165,10 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
         if (historyIndex() !== wanted || showsLoading(root)) return false
         const page = document.documentElement
         if (barsAreHidden() !== still.barsHidden) { keepBars(still.barsHidden); return false }
-        if (still.top > 0 && page.scrollHeight < still.top + window.innerHeight - 2) return false
-        if (Math.abs(window.scrollY - still.top) > 1) { window.scrollTo({ top: still.top, left: 0, behavior: 'instant' }); return false }
+        // A list that lost a row can end before the place it was left at.
+        const top = still.changed ? Math.min(still.top, Math.max(0, page.scrollHeight - window.innerHeight)) : still.top
+        if (top > 0 && page.scrollHeight < top + window.innerHeight - 2) return false
+        if (Math.abs(window.scrollY - top) > 1) { window.scrollTo({ top, left: 0, behavior: 'instant' }); return false }
         return !waitsForPhotos(root)
       }
       const leave = () => {
