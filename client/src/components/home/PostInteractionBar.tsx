@@ -62,6 +62,8 @@ export function PostInteractionBar({
   }, [user, isLiking, onToggleLike])
 
   const btn = 'relative before:absolute before:inset-y-0 before:-inset-x-[3px] inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 -ml-2 text-[14px] tabular-nums transition-colors'
+  // Room for three digits, so the icons line up from post to post (UX lead 2026-12-19).
+  const counted = `${btn} min-w-[72px]`
   const answersLabel = t('interactions.answerCount', { count: commentCount })
 
   return (
@@ -73,7 +75,7 @@ export function PostInteractionBar({
           disabled={!user || isLiking}
           aria-pressed={hasLiked}
           aria-label={likeCount ? (hasLiked ? t('interactions.unlikeWithCount', { count: likeCount }) : t('interactions.likeWithCount', { count: likeCount })) : (hasLiked ? t('interactions.unlike') : t('interactions.like'))}
-          className={`${btn} ${hasLiked ? 'text-hockia-primary' : 'text-ink-2 hover:text-ink-1'} disabled:opacity-50`}
+          className={`${counted} ${hasLiked ? 'text-hockia-primary' : 'text-ink-2 hover:text-ink-1'} disabled:opacity-50`}
         >
           <Heart className={`h-[22px] w-[22px] ${hasLiked ? 'fill-hockia-primary' : ''}`} strokeWidth={1.7} />
           {likeCount > 0 && <span>{likeCount}</span>}
@@ -84,7 +86,7 @@ export function PostInteractionBar({
           onClick={onToggleComments}
           aria-expanded={showComments}
           aria-label={isQuestion ? t('interactions.answersAria', { total: commentCount }) : commentCount ? t('interactions.commentsAriaWithTotal', { total: commentCount }) : t('interactions.commentsAria')}
-          className={`${btn} ${showComments ? 'text-hockia-primary' : 'text-ink-2 hover:text-ink-1'}`}
+          className={`${counted} ${showComments ? 'text-hockia-primary' : 'text-ink-2 hover:text-ink-1'}`}
         >
           <MessageCircle className="h-[22px] w-[22px]" strokeWidth={1.7} />
           {isQuestion ? <span>{answersLabel}</span> : commentCount > 0 && <span>{commentCount}</span>}

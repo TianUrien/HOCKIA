@@ -162,7 +162,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
       ]
     : [{ key: 'report', label: reportMenuLabel(), icon: <Flag className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => setShowReport(true) }]
   const menu = user ? (
-    <MoreMenu items={menuItems} label={t('cards.post.menuLabel')} title={item.author_name ?? undefined} triggerClassName="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface-muted hover:text-ink-1" testId="post-more-menu" />
+    <MoreMenu items={menuItems} label={t('cards.post.menuLabel')} title={item.author_name ?? undefined} triggerClassName="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-surface-muted hover:text-ink-1" testId="post-more-menu" />
   ) : null
 
   const body = item.content.trim() ? (

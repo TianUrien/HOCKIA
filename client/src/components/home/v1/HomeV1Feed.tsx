@@ -29,6 +29,7 @@ import { FeedOffer } from './FeedOffer'
 import { CommentsSheet } from './CommentsSheet'
 import { POST_FIELD_BAR, usePostFieldBar } from './postFieldBar'
 import { useHomeT } from '@/i18n/ns/home'
+import { usePreviewOnReturn } from '@/lib/previewReturn'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 const MemberFullPreview = lazyWithRetry(() => import('@/components/community/photo/MemberFullPreview'))
@@ -193,6 +194,8 @@ export function HomeV1Feed({ prependItemRef, header, afterFirst, onCompose }: {
         addToast(t('feedV1.deckFailed'), 'error')
       })
   }, [addToast, t])
+
+  usePreviewOnReturn(({ ids, memberId, label }) => { openDeckByIds(ids, Math.max(0, ids.indexOf(memberId)), label); return true })
 
   const ctx = useMemo<HomeV1ContextValue>(() => ({
     patchItem,

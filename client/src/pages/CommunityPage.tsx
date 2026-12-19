@@ -21,6 +21,8 @@ import { useParams, useNavigate, useSearchParams, useLocation } from 'react-rout
 import { Search, SlidersHorizontal, Loader2, X, ChevronDown } from 'lucide-react'
 import { Header } from '@/components'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
+import { usePassedTop } from '@/hooks/usePassedTop'
+import { CompactBar, FiltersButton } from '@/components/nav/CompactBar'
 import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { PullToRefresh } from '@/components/PullToRefresh'
 import {
@@ -365,16 +367,21 @@ export default function CommunityPage() {
 
   // Phone: the large title collapses into a compact centred bar once it has
   // scrolled away (Figma Community P2 — inset + 44, blur, 1 px hairline).
+  // On scroll up it brings the search field and the filters back with it.
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const [compactHeader, setCompactHeader] = useState(false)
+  const searchRef = useRef<HTMLDivElement>(null)
+  const compactRef = useRef<HTMLDivElement>(null)
+  const [barFocused, setBarFocused] = useState(false)
+  const passed = usePassedTop(isMembers ? searchRef : titleRef, compactRef, isPhone)
   const { hidden: compactHidden } = useHideOnScroll(isPhone)
-  useEffect(() => {
-    const el = titleRef.current
-    if (!el || !isPhone || typeof IntersectionObserver === 'undefined') { setCompactHeader(false); return }
-    const io = new IntersectionObserver(([entry]) => setCompactHeader(!entry.isIntersecting), { threshold: 0 })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [isPhone])
+
+  /** Typing in the bar: the results start right under it. */
+  const resultsFromTop = () => {
+    const field = searchRef.current?.getBoundingClientRect()
+    if (field) window.scrollTo({ top: Math.max(0, window.scrollY + field.bottom - (compactRef.current?.offsetHeight ?? 0)), behavior: 'instant' })
+  }
+  const searchHint = SEARCH_HINT_TABS.includes(activeTab) ? t(`page.searchHint.${activeTab as 'players'}`) : t('page.searchHintAll')
+  const filtersLabel = activeFilterChips.length > 0 ? t('page.filtersActive', { count: activeFilterChips.length }) : t('page.filters')
 
   const handleRefresh = useCallback(async () => {
     setRefreshKey(k => k + 1)
@@ -388,46 +395,62 @@ export default function CommunityPage() {
 
       {/* The strip under the clock comes from the tab bar (StatusBarStrip), from the first point of scroll. */}
       {isPhone && (
-        <div
-          aria-hidden={!compactHeader}
-          className={`fixed inset-x-0 top-0 z-30 border-b border-line bg-surface-base/[0.92] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] ${compactHeader ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-          // Decision 10: the compact bar slides away on scroll down and returns on scroll up.
-          style={{ transform: compactHidden ? 'translate3d(0, -100%, 0)' : 'translate3d(0, 0, 0)' }}
-          data-testid="community-compact-header"
-        >
-          <p className="flex h-11 items-center justify-center text-[17px] font-semibold text-ink-1">{t('page.compactTitle')}</p>
-        </div>
+        // Typing here keeps the bar, also when the list is now too short to scroll.
+        <CompactBar ref={compactRef} shown={passed || barFocused} hidden={compactHidden && !barFocused} testId="community-compact-header">
+          {isMembers ? (
+            <>
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-3" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => { setSearchQuery(e.target.value); resultsFromTop() }}
+                  onFocus={() => setBarFocused(true)}
+                  onBlur={() => setBarFocused(false)}
+                  placeholder={searchHint}
+                  aria-label={searchHint}
+                  className="h-11 w-full rounded-[12px] border-0 bg-surface-grouped pl-10 pr-11 text-[16px] text-ink-1 placeholder:text-ink-3 placeholder-shown:pr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-testid="community-compact-search"
+                />
+                <SearchClearButton value={searchQuery} onClear={() => setSearchQuery('')} />
+              </div>
+              <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />
+            </>
+          ) : (
+            <p className="flex-1 text-center text-[17px] font-semibold text-ink-1">{t('page.compactTitle')}</p>
+          )}
+        </CompactBar>
       )}
 
       <PullToRefresh onRefresh={handleRefresh}>
-        <main className="max-w-7xl mx-auto px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:max-w-[1248px] lg:pt-24 pb-12">
+        {/* While typing in the bar the page stays tall enough to hold its place, however few the results. */}
+        <main className={`max-w-7xl mx-auto px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:max-w-[1248px] lg:pt-24 pb-12 ${barFocused ? 'min-h-[200vh]' : ''}`}>
           {/* Title row: "Community" + the filters button (members only).
               The badge shows how many filters are narrowing the grid. */}
-          <div className="mb-2 flex items-center justify-between lg:mb-3">
+          <div className={`mb-2 flex items-center justify-between lg:mb-3 ${barFocused ? 'invisible' : ''}`}>
             <div className="flex min-w-0 items-center gap-2">
               {isPhone && viewerProfile && <DrawerAvatarButton className="-ml-1.5" />}
               <h1 ref={titleRef} className="text-large-title text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
             </div>
-            {isMembers && (
+            {isMembers && (isPhone ? (
+              <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />
+            ) : (
               <button
                 type="button"
                 onClick={() => setShowFilters(!showFilters)}
                 aria-expanded={showFilters}
-                aria-label={activeFilterChips.length > 0 ? t('page.filtersActive', { count: activeFilterChips.length }) : t('page.filters')}
-                className={isPhone
-                  ? `relative flex h-11 w-11 items-center justify-center rounded-full text-ink-1 transition-colors ${activeFilterChips.length > 0 ? 'bg-hockia-soft' : 'bg-surface-muted'} active:bg-surface-muted-pressed`
-                  : 'relative -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-1 transition-colors hover:bg-gray-200/60'}
+                aria-label={filtersLabel}
+                className="relative -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-1 transition-colors hover:bg-gray-200/60"
               >
-                <SlidersHorizontal className={isPhone ? 'h-[22px] w-[22px]' : 'h-6 w-6'} strokeWidth={1.8} />
-                {activeFilterChips.length > 0 && (isPhone ? (
-                  <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-hockia-primary px-1 text-[11px] font-semibold leading-none text-white ring-2 ring-white">
-                    {activeFilterChips.length}
-                  </span>
-                ) : (
-                  <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-hockia-primary ring-2 ring-white" />
-                ))}
+                <SlidersHorizontal className="h-6 w-6" strokeWidth={1.8} />
+                {activeFilterChips.length > 0 && <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-hockia-primary ring-2 ring-white" />}
               </button>
-            )}
+            ))}
           </div>
 
           {/* The one context control (Figma U1): recruiters only, self-hides for everyone else.
@@ -443,14 +466,14 @@ export default function CommunityPage() {
             <>
 
               {/* Search */}
-              <div className="relative mb-3">
+              <div ref={searchRef} className={`relative mb-3 ${barFocused ? 'invisible' : ''}`}>
                 <Search className="absolute left-4 top-1/2 z-10 h-[18px] w-[18px] -translate-y-1/2 text-gray-400" />
                 <input
                   type="search"
                   data-keyboard-shortcut="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={SEARCH_HINT_TABS.includes(activeTab) ? t(`page.searchHint.${activeTab as 'players'}`) : t('page.searchHintAll')}
+                  placeholder={searchHint}
                   className="min-h-[44px] w-full rounded-[12px] border-0 bg-surface-grouped py-2.5 pl-11 pr-11 placeholder-shown:pr-3 text-body text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
                   autoComplete="off"
                   enterKeyHint="search"

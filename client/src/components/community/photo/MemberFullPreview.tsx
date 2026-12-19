@@ -3,8 +3,9 @@ import { personActionGate, useAmbassadorInvite } from '@/lib/ambassadorInvite'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
 import RolePlaceholder from '@/components/RolePlaceholder'
 import { NationalityLine } from '@/components/ui/NationalityBadges'
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LogoTile } from './LogoTile'
+import { rememberPreview } from '@/lib/previewReturn'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MessageSquare, Play, Star, UserPlus, Users, X } from 'lucide-react'
@@ -135,6 +136,9 @@ interface MemberPreviewBodyProps extends MemberFullPreviewProps {
   desktop?: boolean
 }
 
+/** The deck around the member, for coming back to it from a chat. */
+const DeckContext = createContext<MemberPreviewDeck | undefined>(undefined)
+
 /** The preview's content — photo area, summary panel and action bar — for one member. */
 function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, crestColor: crestProp = null, onBlocked, framed = false, onNestedModal, active = true, immersive = false, contextLabel, onDetailsChange, desktop = false }: MemberPreviewBodyProps) {
   const t = useCommunityT()
@@ -142,6 +146,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
   const { user, profile: viewer } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
+  const deck = useContext(DeckContext)
   const addToast = useToastStore((s) => s.addToast)
   // Brands have followers, not friends (audit A7): Message + Invite as ambassador.
   const personGate = personActionGate(viewer?.role, member.role)
@@ -249,6 +254,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
     try {
       const route = await resolveConversationRoute(user.id, member.id)
       trackEvent({ action: 'community_preview_message', category: 'community', label: member.role })
+      rememberPreview({ key: location.key, memberId: member.id, ids: deck?.members.map((m) => m.id) ?? [member.id], label: deck?.contextLabel ?? '' })
       onClose()
       navigate(route, { state: { returnTo: location.pathname + location.search, messageOrigin: 'Community' } })
     } catch (err) {
@@ -799,9 +805,13 @@ const prefersReducedMotion = () =>
 const PHONE_QUERY = '(max-width: 1023px)'
 export function MemberFullPreview(props: MemberFullPreviewProps & { deck?: MemberPreviewDeck }) {
   const isPhone = useMediaQuery(PHONE_QUERY)
-  if (!isPhone) return <DesktopMemberDeck {...props} />
-  if (props.deck) return <VerticalMemberDeck {...props} deck={props.deck} />
-  return <ClassicMemberPreview {...props} />
+  return (
+    <DeckContext.Provider value={props.deck}>
+      {!isPhone ? <DesktopMemberDeck {...props} />
+        : props.deck ? <VerticalMemberDeck {...props} deck={props.deck} />
+          : <ClassicMemberPreview {...props} />}
+    </DeckContext.Provider>
+  )
 }
 
 function ClassicMemberPreview(props: MemberFullPreviewProps & { deck?: MemberPreviewDeck }) {

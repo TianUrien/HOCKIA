@@ -330,8 +330,13 @@ function SessionTracker() {
 function ScrollToTop() {
   const { pathname } = useLocation()
   const navigationType = useNavigationType()
+  const shown = useRef<string | null>(null)
   useEffect(() => {
-    if (navigationType === 'POP') return
+    // The same screen writing its own URL (a search, a filter) after a cold open
+    // or a Back is not a navigation: it sent the list to the top (2026-12-19).
+    const same = shown.current === pathname
+    shown.current = pathname
+    if (navigationType === 'POP' || same) return
     // A profile sub-screen pushed or popped by PushStack keeps its own scroll.
     if (takeStackNavigation()) return
     // behavior: 'instant' overrides `scroll-smooth` on <html> so route
