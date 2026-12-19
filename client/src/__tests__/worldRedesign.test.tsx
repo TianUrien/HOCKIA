@@ -202,6 +202,9 @@ describe('World: league', () => {
     expect(names(screen.getByRole('region', { name: 'More clubs' }))).toEqual(['Alpha HC', 'Hidden HC'])
     expect(screen.getByRole('tab', { name: 'Women' })).toHaveAttribute('aria-selected', 'true')
     expect(document.body.textContent).not.toMatch(/Unclaimed|Claimed|Active/)
+    expect(screen.getByText('Germany', { selector: 'p' })).toBeInTheDocument()
+    // The page is the track's usual grey: here the track is one step darker.
+    expect(screen.getByRole('tablist')).toHaveClass('bg-surface-muted-pressed')
   })
 
   it('a hidden club is a club not on Hockia: no profile link, no crest, no opportunities', async () => {
@@ -233,12 +236,22 @@ describe('World: league', () => {
   it('a league with one category has no control and says how many teams', async () => {
     open('/world/de/leagues/11')
     expect(await screen.findByText('1 men’s team')).toBeInTheDocument()
+    // A regional league says where it is, in the document title too: names repeat inside a country.
+    expect(screen.getByText('North, Germany')).toBeInTheDocument()
+    expect(document.title).toContain('North, Germany')
     expect(screen.queryByRole('tab')).toBeNull()
     expect(screen.queryByText('More clubs')).toBeNull()
   })
 })
 
 describe('World: club', () => {
+  it('its leagues say the category, and the region when there is one', async () => {
+    db.tables.world_clubs.push(club(9, 'Both HC', { women_league_id: 10, men_league_id: 11 }))
+    open(`/world/clubs/${uuid(9)}`)
+    expect(await screen.findByRole('link', { name: /Regional league/ })).toHaveTextContent('Men, North')
+    expect(screen.getByRole('link', { name: /1\. Bundesliga/ })).toHaveTextContent(/Women$/)
+  })
+
   it('a club not on Hockia can be shared', async () => {
     const share = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })

@@ -313,12 +313,14 @@
     "goToWorld": "Ver todos los países"
   },
   "worldLeague": {
+    "place": "{{region}}, {{country}}",
     "documentTitle": "{{league}} | {{country}} | Hockia",
     "categoryLabel": "Damas o caballeros",
     "notFound": "No se encontró la liga",
     "notFoundBody": "Puede que ya no esté. En Mundo puedes buscar ligas por país."
   },
   "worldClub": {
+    "categoryRegion": "{{category}}, {{region}}",
     "documentTitle": "{{club}} – Club de hockey sobre césped | Hockia",
     "documentTitleCountry": "{{club}} – Club de hockey sobre césped en {{country}} | Hockia",
     "notFound": "No se encontró el club",

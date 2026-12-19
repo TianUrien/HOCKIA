@@ -302,12 +302,14 @@
     "goToWorld": "See all countries"
   },
   "worldLeague": {
+    "place": "{{region}}, {{country}}",
     "documentTitle": "{{league}} | {{country}} | Hockia",
     "categoryLabel": "Women or men",
     "notFound": "League not found",
     "notFoundBody": "It may have been removed. You can find leagues by country in World."
   },
   "worldClub": {
+    "categoryRegion": "{{category}}, {{region}}",
     "documentTitle": "{{club}} – Field Hockey Club | Hockia",
     "documentTitleCountry": "{{club}} – Field Hockey Club in {{country}} | Hockia",
     "notFound": "Club not found",

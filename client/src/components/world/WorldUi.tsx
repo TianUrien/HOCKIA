@@ -17,7 +17,8 @@ interface WorldScreenProps {
   /** Large title; it moves to the bar once it has scrolled away. Empty while loading. */
   title?: string
   flag?: ReactNode
-  subtitle?: string | null
+  /** One line, or several: where a league is, then its teams. */
+  subtitle?: string | string[] | null
   /** Search results: the bar carries the title and the large one steps aside. */
   compact?: boolean
   /** The screen draws its own heading (a club). */
@@ -35,7 +36,7 @@ export function WorldScreen({ title = '', flag, subtitle, compact = false, ownHe
   useLayoutEffect(() => { if (heading.current) setHeight(heading.current.offsetHeight) }, [title, compact])
   const scrolled = useScrolled(height)
   return (
-    <div className="min-h-screen bg-surface-muted pb-8">
+    <div className="flex-1 bg-surface-muted pb-8">
       <PageSurface tone="muted" />
       <Header mobileHidden />
       <DetailNavBar pinned="muted" parent={backLabel} title={title && (compact || scrolled) ? title : undefined} onBack={onBack} />
@@ -49,7 +50,7 @@ export function WorldScreen({ title = '', flag, subtitle, compact = false, ownHe
               {flag && <span className="flex h-12 shrink-0 items-center">{flag}</span>}
               <h1 className="min-w-0 break-words text-large-title text-ink-1">{title}</h1>
             </div>
-            {subtitle && <p className="pt-1 text-[15px] leading-[22px] text-ink-2">{subtitle}</p>}
+            {subtitle && [subtitle].flat().map((line, i) => <p key={line} className={cn('text-[15px] leading-[22px] text-ink-2', i === 0 && 'pt-1')}>{line}</p>)}
           </div>
         )}
         {children}

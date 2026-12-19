@@ -88,9 +88,10 @@ export default function WorldClubPage() {
       </div>
       {data.leagues.length > 0 && data.country && (
         <WorldGroup>
-          {data.leagues.map((l) => (
-            <WorldRow key={l.category} to={worldLeaguePath(data.country!.code, l.id, l.category)} fromLabel={club.name} title={l.name} meta={t(l.category === 'men' ? 'worldPage.men' : 'worldPage.women')} />
-          ))}
+          {data.leagues.map((l) => {
+            const category = t(l.category === 'men' ? 'worldPage.men' : 'worldPage.women')
+            return <WorldRow key={l.category} to={worldLeaguePath(data.country!.code, l.id, l.category)} fromLabel={club.name} title={l.name} meta={l.region ? t('worldClub.categoryRegion', { category, region: l.region }) : category} />
+          })}
         </WorldGroup>
       )}
       <section className="mt-4 rounded-[24px] bg-white p-5">

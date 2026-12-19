@@ -35,10 +35,12 @@ export default function WorldLeaguePage() {
     queryFn: () => (id === null ? Promise.resolve(null) : fetchWorldLeague(id, viewer !== null)),
   })
   const country = data?.country ? countryLabel(data.country.name) : null
+  // Two leagues of a country can share a name (Premier League): say where each one is.
+  const place = country && data?.region ? t('worldLeague.place', { region: data.region, country }) : country
   const { label, back } = useWorldBack(`/world/${(data?.country?.code ?? countrySlug).toLowerCase()}`, country)
   useScrollRestore(!isPending)
   useEffect(() => { if (error) logger.error('[WorldLeaguePage] failed', error) }, [error])
-  useEffect(() => { if (data) document.title = t('worldLeague.documentTitle', { league: data.name, country: country ?? t('worldPage.title') }) }, [t, data, country])
+  useEffect(() => { if (data) document.title = t('worldLeague.documentTitle', { league: data.name, country: place ?? t('worldPage.title') }) }, [t, data, place])
 
   const screen = { backLabel: label, onBack: back }
   if (isPending) return <WorldScreen {...screen}><WorldSkeleton heading /></WorldScreen>
@@ -65,12 +67,13 @@ export default function WorldLeaguePage() {
   const only = both || shown.length === 0 ? null : t(category === 'men' ? 'worldPage.menTeams' : 'worldPage.womenTeams', { count: shown.length })
 
   return (
-    <WorldScreen {...screen} title={data.name} subtitle={only}>
+    <WorldScreen {...screen} title={data.name} subtitle={[place, only].filter((line): line is string => line !== null)}>
       {both && (
         <SegmentedControl<WorldCategory>
           ariaLabel={t('worldLeague.categoryLabel')}
           options={[{ value: 'women', label: t('worldPage.women') }, { value: 'men', label: t('worldPage.men') }]}
           value={category}
+          ground="muted"
           onChange={setTapped}
           className="mb-4"
         />

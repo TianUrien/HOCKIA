@@ -195,29 +195,28 @@ export async function fetchWorldCountry(slugRaw: string, signedIn: boolean): Pro
   }
 }
 
-export interface WorldLeagueDetail { id: number; name: string; country: { code: string; name: string } | null; clubs: WorldClub[] }
+export interface WorldLeagueDetail { id: number; name: string; region: string | null; country: { code: string; name: string } | null; clubs: WorldClub[] }
 
 export async function fetchWorldLeague(id: number, signedIn: boolean): Promise<WorldLeagueDetail | null> {
   const league = await supabase.from('world_leagues').select('id, name, country_id, province_id').eq('id', id).maybeSingle()
   if (league.error) throw league.error
   if (!league.data) return null
-  let countryId = league.data.country_id
-  if (!countryId && league.data.province_id) {
-    const province = await supabase.from('world_provinces').select('country_id').eq('id', league.data.province_id).maybeSingle()
-    countryId = province.data?.country_id ?? null
-  }
+  const region = league.data.province_id
+    ? (await supabase.from('world_provinces').select('name, country_id').eq('id', league.data.province_id).maybeSingle()).data
+    : null
+  const countryId = league.data.country_id ?? region?.country_id ?? null
   const [country, clubs] = await Promise.all([
     countryId ? supabase.from('countries').select('code, name').eq('id', countryId).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from('world_clubs').select(CLUB_COLUMNS).or(`women_league_id.eq.${id},men_league_id.eq.${id}`).returns<ClubRow[]>(),
   ])
   if (clubs.error) throw clubs.error
-  return { id, name: league.data.name, country: country.data, clubs: await withOpenOpportunities((clubs.data ?? []).map(toClub), signedIn) }
+  return { id, name: league.data.name, region: region?.name ?? null, country: country.data, clubs: await withOpenOpportunities((clubs.data ?? []).map(toClub), signedIn) }
 }
 
 export interface WorldClubDetail {
   club: WorldClub
   country: { code: string; name: string; flag: string | null } | null
-  leagues: { id: number; name: string; category: WorldCategory }[]
+  leagues: { id: number; name: string; category: WorldCategory; region: string | null }[]
 }
 
 export async function fetchWorldClub(id: string): Promise<WorldClubDetail | null> {
@@ -230,15 +229,17 @@ export async function fetchWorldClub(id: string): Promise<WorldClubDetail | null
   const ids = [club.womenLeagueId, club.menLeagueId].filter((v): v is number => v !== null)
   const [country, leagues] = await Promise.all([
     club.countryId ? supabase.from('countries').select('code, name, flag_emoji').eq('id', club.countryId).maybeSingle() : Promise.resolve({ data: null }),
-    ids.length > 0 ? supabase.from('world_leagues').select('id, name').in('id', ids) : Promise.resolve({ data: [] as { id: number; name: string }[] }),
+    ids.length > 0 ? supabase.from('world_leagues').select('id, name, province_id').in('id', ids) : Promise.resolve({ data: [] as { id: number; name: string; province_id: number | null }[] }),
   ])
-  const nameOf = (leagueId: number | null) => leagues.data?.find((l) => l.id === leagueId)?.name
+  const provinceIds = (leagues.data ?? []).map((l) => l.province_id).filter((v): v is number => v !== null)
+  // Two leagues of a country can share a name (Premier League): the region tells them apart.
+  const regions = provinceIds.length > 0 ? (await supabase.from('world_provinces').select('id, name').in('id', provinceIds)).data ?? [] : []
   const rows = [
     { id: club.womenLeagueId, category: 'women' as const },
     { id: club.menLeagueId, category: 'men' as const },
   ].flatMap(({ id: leagueId, category }) => {
-    const name = nameOf(leagueId)
-    return leagueId !== null && name ? [{ id: leagueId, name, category }] : []
+    const league = leagues.data?.find((l) => l.id === leagueId)
+    return league ? [{ id: league.id, name: league.name, category, region: regions.find((r) => r.id === league.province_id)?.name ?? null }] : []
   })
   return { club, country: country.data ? { code: country.data.code, name: country.data.name, flag: country.data.flag_emoji } : null, leagues: rows }
 }
