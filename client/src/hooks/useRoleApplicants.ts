@@ -5,6 +5,7 @@ import type { Vacancy } from '@/lib/supabase'
 import { DEFAULT_EXPIRY_DAYS, fitTarget, type FitComponents, type FitState } from '@/lib/clubRecruiting'
 import { heldDecision } from '@/lib/pendingDecisions'
 import { dropScreenStills } from '@/lib/edgeBack'
+import { patchKeptApplication } from '@/hooks/useClubRoles'
 import { tRecruiting } from '@/i18n/ns/recruiting'
 
 /**
@@ -68,6 +69,7 @@ const TTL = 30_000
 const listeners = new Set<(roleId: string, applicationId: string, status: string) => void>()
 
 export function patchRoleApplicantStatus(roleId: string, applicationId: string, status: string): void {
+  patchKeptApplication(applicationId, status)
   const hit = cache.get(roleId)
   if (hit) {
     hit.value = { ...hit.value, applicants: hit.value.applicants.map((a) => (a.applicationId === applicationId ? { ...a, status, updatedAt: new Date().toISOString() } : a)) }

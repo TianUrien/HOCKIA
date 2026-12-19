@@ -11,7 +11,6 @@ import { qk } from '@/lib/queryKeys'
  * and auth store re-renders.
  */
 const logoCache = new Map<string, string | null>()
-const pendingFetches = new Map<string, Promise<string | null>>()
 
 /**
  * P1.2 + P1.4 — parallel cache of per-club league metadata
@@ -86,41 +85,15 @@ export function getClubLeagues(worldClubId: string | null | undefined): { women:
   return { women: entry?.women_name ?? null, men: entry?.men_name ?? null }
 }
 
+/**
+ * One club goes through the same read as a list, so a club in logoCache always
+ * has its leagues too. A crest-only read here left the club known without
+ * them, and every later card read it as "no league" until the app restarted,
+ * level for the fit included (iPhone 2026-12-19).
+ */
 async function fetchLogo(worldClubId: string): Promise<string | null> {
-  // Return cached result
-  if (logoCache.has(worldClubId)) {
-    return logoCache.get(worldClubId)!
-  }
-
-  // De-duplicate in-flight requests
-  if (pendingFetches.has(worldClubId)) {
-    return pendingFetches.get(worldClubId)!
-  }
-
-  const promise = (async () => {
-    try {
-      const { data, error } = await supabase
-        .from('world_clubs')
-        .select('avatar_url, claimed_profile:profiles!world_clubs_claimed_profile_id_fkey(avatar_url)')
-        .eq('id', worldClubId)
-        .single()
-
-      if (error) {
-        logger.error('[useWorldClubLogo] Failed to fetch:', error)
-        return null
-      }
-      // COALESCE: prefer world club logo, fall back to claimed profile avatar
-      const claimedAvatar = (data?.claimed_profile as { avatar_url: string | null } | null)?.avatar_url
-      const url = data?.avatar_url || claimedAvatar || null
-      logoCache.set(worldClubId, url)
-      return url
-    } finally {
-      pendingFetches.delete(worldClubId)
-    }
-  })()
-
-  pendingFetches.set(worldClubId, promise)
-  return promise
+  await prefetchWorldClubLogos([worldClubId])
+  return logoCache.get(worldClubId) ?? null
 }
 
 /**

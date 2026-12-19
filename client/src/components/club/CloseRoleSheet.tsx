@@ -5,8 +5,9 @@ import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { useToastStore } from '@/lib/toast'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
-import { closeRolePatch, closeRoleToast, closeRoleToldToast, type RoleCloseOutcome } from '@/lib/roleLifecycle'
-import { countWaitingApplicants, fetchTellableApplicants, tellWaitingApplicants, type WaitingApplicant } from '@/lib/roleWaiting'
+import { patchKeptRole, settleKeptApplications } from '@/hooks/useClubRoles'
+import { WAITING_APPLICATION_STATUSES, closeRolePatch, closeRoleToast, closeRoleToldToast, type RoleCloseOutcome } from '@/lib/roleLifecycle'
+import { TELLABLE_STATUSES, countWaitingApplicants, fetchTellableApplicants, tellWaitingApplicants, type WaitingApplicant } from '@/lib/roleWaiting'
 import { DECLINE_BODY_MAX, declineGreeting, declineNoteBody, personalDeclineNote } from '@/lib/declineNotes'
 import { roleTitle } from '@/lib/opportunityCopy'
 import { closeOutcome, fetchOutcomeApplicants, saveRoleOutcome, trackRoleOutcomeAsked, type OutcomeApplicant } from '@/lib/roleOutcome'
@@ -80,6 +81,10 @@ export function CloseRoleSheet({ open, role, onCancel, onClosed }: Props) {
       const left = chosen === 'filled' ? await countWaitingApplicants(role.id) : 0
       const { error } = await supabase.from('opportunities').update(closeRolePatch(chosen) as never).eq('id', role.id).eq('club_id', role.club_id)
       if (error) throw error
+      // The club's list is right on the first frame when Back shows it.
+      patchKeptRole(role.id, { ...closeRolePatch(chosen), closed_at: new Date().toISOString() })
+      if (told && told.failed === 0) settleKeptApplications(role.id, TELLABLE_STATUSES, 'rejected')
+      if (chosen === 'filled') settleKeptApplications(role.id, WAITING_APPLICATION_STATUSES, 'filled')
       // A closed role never stays the active "Ranked for" context.
       void useRecruitingContextStore.getState().roleStatusChanged(role.id, 'closed')
       // Private measurement answer; never blocks the close.

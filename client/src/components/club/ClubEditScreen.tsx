@@ -5,6 +5,7 @@ import { rememberCrestColor } from '@/hooks/useClubCrestColors'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Lock } from 'lucide-react'
 import { IN_SETTINGS } from '@/lib/settingsReturn'
+import { stepsBackTo } from '@/lib/returnTo'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
@@ -134,7 +135,13 @@ export default function ClubEditScreen() {
   const d = <T,>(key: string) => draft[key] as T
   const set = (patch: Record<string, unknown>) => setDraft((prev) => ({ ...prev, ...patch }))
   // Opened from Settings (?from=settings): back names and returns there.
-  const toParent = () => (fromSettings ? navigate('/settings', { state: IN_SETTINGS }) : navigate('/dashboard/profile'))
+  const toParent = () => {
+    if (fromSettings) { navigate('/settings', { state: IN_SETTINGS }); return }
+    // The profile the member left, at its place, not a new one at the top.
+    const steps = stepsBackTo('/dashboard/profile')
+    if (steps !== null) navigate(steps)
+    else navigate('/dashboard/profile')
+  }
   const via = fromSettings ? '&via=settings' : ''
 
   const persist = async (patch: Record<string, unknown>) => {
