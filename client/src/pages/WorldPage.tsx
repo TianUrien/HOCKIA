@@ -7,6 +7,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight, Globe, RefreshCw } from 'lucide-react'
 import { Header } from '@/components'
@@ -109,6 +110,7 @@ export default function WorldPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle">
+      <PageSurface tone="subtle" />
       <Header />
 
       <main className="mx-auto max-w-3xl px-4 pt-under-header-lg pb-12 md:px-6">

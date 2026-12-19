@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Header from '@/components/Header'
@@ -52,6 +53,7 @@ export default function BrandResultsPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle" data-testid="brand-results">
+      <PageSurface tone="subtle" />
       <Header mobileHidden />
       <DetailNavBar pinned="subtle" parent={t('results.navParent')} title={t('results.title')} fallbackPath="/dashboard/profile" />
       <main className="mx-auto max-w-[720px] space-y-3 px-4 pb-28 pt-3 lg:pt-under-header-lg">

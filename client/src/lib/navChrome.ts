@@ -11,6 +11,8 @@ import { create } from 'zustand'
  * screen, the bar stays on screen under the moving layer and slides with the
  * base (`stackShowBar`), as a native tab bar does with hidesBottomBarWhenPushed.
  */
+export type PageSurfaceTone = 'subtle' | 'muted'
+
 interface NavChromeState {
   hideTabBar: number
   leafHide: number
@@ -20,6 +22,8 @@ interface NavChromeState {
   leafOverStatusBar: boolean
   /** The page loader (App's Suspense fallback, sign-in) is on screen. */
   pageLoading: number
+  /** Grey pages on screen, newest last: the room under the page and the fade behind the bar take this colour. */
+  pageSurfaces: PageSurfaceTone[]
   setPageLoading: (by: 1 | -1) => void
   push: () => void
   pop: () => void
@@ -35,6 +39,7 @@ export const useNavChrome = create<NavChromeState>((set) => ({
   stackShowBar: false,
   leafOverStatusBar: false,
   pageLoading: 0,
+  pageSurfaces: [],
   setPageLoading: (by) => set((s) => ({ pageLoading: Math.max(0, s.pageLoading + by) })),
   push: () => set((s) => ({ hideTabBar: s.hideTabBar + 1 })),
   pop: () => set((s) => ({ hideTabBar: Math.max(0, s.hideTabBar - 1) })),
@@ -125,4 +130,19 @@ export function setStackBaseX(px: number): void {
 export function setStackBarStill(on: boolean): void {
   stackBarStill = on
   setStackBaseX(stackBaseX)
+}
+
+/**
+ * The calling screen's page is grey, not white. The tab bar keeps room under
+ * every page, outside it: without this that room stayed white and showed as a
+ * strip at the end of a grey page.
+ */
+export function usePageSurface(tone: PageSurfaceTone) {
+  useLayoutEffect(() => {
+    useNavChrome.setState((s) => ({ pageSurfaces: [...s.pageSurfaces, tone] }))
+    return () => useNavChrome.setState((s) => {
+      const at = s.pageSurfaces.lastIndexOf(tone)
+      return { pageSurfaces: s.pageSurfaces.filter((_, i) => i !== at) }
+    })
+  }, [tone])
 }

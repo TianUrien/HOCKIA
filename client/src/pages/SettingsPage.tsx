@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
 import {
   Mail,
@@ -553,6 +554,7 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle">
+      <PageSurface tone="subtle" />
       <Header />
 
       <main className="mx-auto max-w-[1100px] px-4 pb-32 pt-under-header-lg md:px-6">

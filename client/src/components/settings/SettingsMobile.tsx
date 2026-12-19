@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Check, ChevronRight, FileText, HelpCircle, Lock, MessageSquare } from 'lucide-react'
@@ -122,6 +123,7 @@ const PROVIDER: Record<string, string> = { google: 'Google', apple: 'Apple' }
 function Screen({ id, parent, title, onBack, children }: { id: string; /** Omitted on the hub: Back returns to wherever the member was. */ parent?: string; title: string; onBack: () => void; children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-surface-grouped pb-28 lg:hidden" data-testid={`settings-${id}`}>
+      <PageSurface tone="muted" />
       <div className="sticky top-0 z-20 bg-surface-grouped pt-[env(safe-area-inset-top)]">
         <DetailNavBar parent={parent} onBack={onBack} />
       </div>

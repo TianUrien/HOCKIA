@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Header from '@/components/Header'
@@ -61,6 +62,7 @@ export default function BrandPartnershipsPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle" data-testid="brand-partnerships">
+      <PageSurface tone="subtle" />
       <Header mobileHidden />
       <DetailNavBar pinned="subtle" parent={t('partnerships.navParent')} title={t('partnerships.title')} fallbackPath="/settings" />
       <main className="mx-auto max-w-[640px] pb-28 pt-2 lg:pt-under-header-lg">

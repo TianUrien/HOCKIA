@@ -314,8 +314,6 @@
     "urgentLabel": "Es urgente (afecta mi trabajo)",
     "urgentHint": "Úsalo con moderación para que la etiqueta de urgente siga sirviendo.",
     "disclosure": "Con tu mensaje incluimos: tu rol, la página en la que estás y la hora. <strong>No</strong> tomamos capturas de pantalla ni datos de la consola.",
-    "cancel": "Cancelar",
-    "sending": "Enviando…",
     "send": "Enviar comentarios",
     "rateLimited": "Enviaste muchos comentarios en poco tiempo. Intenta de nuevo en una hora.",
     "sendFailed": "No se pudieron enviar tus comentarios. Intenta de nuevo."

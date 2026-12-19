@@ -5,9 +5,8 @@ import { FitBadge } from '@/components/ui/FitBadge'
 import { getImageUrl } from '@/lib/imageUrl'
 import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
 import { playerPositionsLine } from '@/lib/clubRecruiting'
-import { rowFactsLine, type ScoutRow } from '@/lib/findPlayers'
+import { ageLabel, rowFactsLine, type ScoutRow } from '@/lib/findPlayers'
 import { nationalityCountries } from '@/lib/nationality'
-import { tRecruiting } from '@/i18n/ns/recruiting'
 import type { Country } from '@/hooks/useCountries'
 
 /**
@@ -70,7 +69,7 @@ export function ScoutPlayerRow({ row, countries, meta, below, trailing, onOpen, 
             {playerPositionsLine({ role: row.role, position: row.position, secondaryPosition: row.secondary_position })}
           </span>
           {(row.fitState === 'green' || row.fitState === 'yellow') && <span className="flex pt-[3px]"><FitBadge state={row.fitState} /></span>}
-          <NationalityFlagsLine nationalities={nationalities} tail={row.age !== null ? tRecruiting('findPlayers.age', { age: row.age }) : null} className="pt-[3px]" />
+          <NationalityFlagsLine nationalities={nationalities} tail={ageLabel(row.age)} className="pt-[3px]" />
           {facts && <span className="line-clamp-2 pt-[3px] text-secondary text-ink-2" data-testid="scout-row-facts">{facts}</span>}
           {meta && (
             <span className="flex items-start gap-1.5 pt-[3px] text-secondary text-ink-3">
