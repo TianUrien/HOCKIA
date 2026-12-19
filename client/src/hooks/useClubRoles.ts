@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Vacancy } from '@/lib/supabase'
 import { DEFAULT_EXPIRY_DAYS, pipelineOf, type Pipeline } from '@/lib/clubRecruiting'
+import { dropScreenStills } from '@/lib/edgeBack'
 import { heldDecision } from '@/lib/pendingDecisions'
 
 /**
@@ -34,12 +35,14 @@ interface Kept { clubId: string; roles: Vacancy[]; apps: AppRow[]; expiryDays: n
  * The last list read, for Back only: it opens at its full height while a fresh
  * read runs. Whatever changes an opportunity or an application from inside it
  * writes the change here too, so the first frame is already right: a closed
- * opportunity showed as open for half a second (iPhone 2026-12-19).
+ * opportunity showed as open for half a second (iPhone 2026-12-19). The swipe's
+ * copies of the screens behind show the old one too, so they go.
  */
 let kept: Kept | null = null
 
 /** An opportunity was saved, closed or reopened. One the list has not read yet joins it. */
 export function patchKeptRole(id: string, patch: Partial<Vacancy>): void {
+  dropScreenStills()
   if (!kept) return
   if (kept.roles.some((r) => r.id === id)) kept = { ...kept, roles: kept.roles.map((r) => (r.id === id ? { ...r, ...patch } : r)) }
   else if (patch.club_id === kept.clubId) kept = { ...kept, roles: [{ ...patch, id, created_at: new Date().toISOString() } as Vacancy, ...kept.roles] }
@@ -47,16 +50,19 @@ export function patchKeptRole(id: string, patch: Partial<Vacancy>): void {
 
 /** A draft was deleted. */
 export function dropKeptRole(id: string): void {
+  dropScreenStills()
   if (kept) kept = { ...kept, roles: kept.roles.filter((r) => r.id !== id) }
 }
 
 /** One application moved. */
 export function patchKeptApplication(applicationId: string, status: string): void {
+  dropScreenStills()
   if (kept) kept = { ...kept, apps: kept.apps.map((a) => (a.id === applicationId ? { ...a, status } : a)) }
 }
 
 /** Closing a role answers everyone still waiting on it. */
 export function settleKeptApplications(roleId: string, from: readonly string[], to: string): void {
+  dropScreenStills()
   if (kept) kept = { ...kept, apps: kept.apps.map((a) => (a.opportunity_id === roleId && from.includes(a.status) ? { ...a, status: to } : a)) }
 }
 

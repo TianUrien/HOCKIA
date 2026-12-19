@@ -53,6 +53,7 @@ vi.mock('@/lib/auth', () => ({ useAuthStore: (pick: (s: typeof auth) => unknown)
 vi.mock('@/components', () => ({ Header: () => null }))
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }))
 
+import { currentDetailBack } from '@/lib/edgeBack'
 import WorldPage from '@/pages/WorldPage'
 import WorldCountryPage from '@/pages/WorldCountryPage'
 import WorldProvincePage from '@/pages/WorldProvincePage'
@@ -276,6 +277,20 @@ describe('World: club', () => {
   it('a wrong address says the club was not found', async () => {
     open('/world/clubs/not-an-id')
     expect(await screen.findByText('Club not found')).toBeInTheDocument()
+  })
+})
+
+describe('World: swipe back', () => {
+  it('names the screen behind when opened in the app, none after a link', async () => {
+    for (const path of ['/world/de', '/world/de/leagues/10']) {
+      open(path)
+      await screen.findByRole('heading', { level: 1 })
+      window.history.replaceState({ idx: 2 }, '')
+      expect(currentDetailBack()?.target()).toBe(-1)
+      window.history.replaceState({ idx: 0 }, '')
+      expect(currentDetailBack()?.target()).toBeNull()
+      cleanup()
+    }
   })
 })
 

@@ -102,6 +102,25 @@ export function animateSpring(s: SpringValue, target: number, opts: SpringOption
   }
 }
 
+/** A spring's whole way at 60 frames a second, for element.animate: it goes on while the page is busy. */
+export function springFrames(from: number, to: number, opts: SpringOptions = {}): number[] {
+  const k = Math.pow((2 * Math.PI) / (opts.response ?? SPRING.default.response), 2)
+  const c = (4 * Math.PI * (opts.damping ?? SPRING.default.damping)) / (opts.response ?? SPRING.default.response)
+  let x = from
+  let v = opts.v ?? 0
+  const out = [x]
+  // The last pixels are not seen.
+  while (Math.abs(x - to) > 5e-3 && out.length < 120) {
+    for (let i = 0; i < 4; i++) {
+      v += (-k * (x - to) - c * v) / 240
+      x += v / 240
+    }
+    out.push(x)
+  }
+  out[out.length - 1] = to
+  return out
+}
+
 /** Stop a spring where it is (unmount). */
 export function stopSpring(s: SpringValue): void {
   active.delete(s)

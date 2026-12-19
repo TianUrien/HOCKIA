@@ -3,8 +3,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { BrowserRouter, Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import IosEdgeBack from '@/components/nav/IosEdgeBack'
 import { barsAreHidden, keepBars } from '@/hooks/useHideOnScroll'
+import { SPRING, springFrames } from '@/lib/spring'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
-import { currentDetailBack, dropScreenStills, edgeBackAllowed, edgeBackCommits, registerDetailBack, resolveBack } from '@/lib/edgeBack'
+import { currentDetailBack, dropScreenStills, edgeBackAllowed, edgeBackCommits, registerDetailBack, resolveBack, setStillsDropper } from '@/lib/edgeBack'
+import { dropKeptRole, patchKeptApplication, patchKeptRole, settleKeptApplications } from '@/hooks/useClubRoles'
+import { patchRoleApplicantStatus } from '@/hooks/useRoleApplicants'
 
 vi.mock('@/lib/spring', async (orig) => ({ ...(await orig<typeof import('@/lib/spring')>()), prefersReducedMotion: () => false }))
 
@@ -175,5 +178,43 @@ describe('the previous screen under the finger', () => {
     touch('touchStart', 5); touch('touchMove', 60)
     expect(under()).not.toBeNull()
     expect(under()?.textContent).toBe('')
+  })
+})
+
+describe('springFrames: the slide handed to the system', () => {
+  it('starts at the finger, never turns back, and ends in place in under half a second', () => {
+    for (const v of [0, 2, 8]) {
+      const frames = springFrames(0.4, 1, { ...SPRING.sheetClose, v })
+      expect(frames[0]).toBe(0.4)
+      expect(frames.at(-1)).toBe(1)
+      expect(frames.length).toBeLessThan(40)
+    }
+    const still = springFrames(0.4, 1, SPRING.sheetClose)
+    expect([...still].sort((a, b) => a - b)).toEqual(still)
+  })
+})
+
+describe('what drops the copies (UX lead, 2026-12-19)', () => {
+  it('an opportunity saved, closed or deleted, and a decision on an applicant', () => {
+    const drop = vi.fn()
+    setStillsDropper(drop)
+    for (const change of [
+      () => patchKeptRole('r1', { status: 'closed' }),
+      () => dropKeptRole('r1'),
+      () => settleKeptApplications('r1', ['pending'], 'no_response'),
+      () => patchKeptApplication('a1', 'rejected'),
+      () => patchRoleApplicantStatus('r1', 'a1', 'shortlisted'),
+    ]) {
+      drop.mockClear()
+      change()
+      expect(drop).toHaveBeenCalled()
+    }
+    setStillsDropper(null)
+  })
+
+  it('not a like, a comment, a shortlist, a connection or a sent application', () => {
+    const sources = import.meta.glob(['../hooks/usePostInteractions.ts', '../hooks/useSavedProfiles.ts', '../hooks/useFriendship.ts', '../hooks/friendshipEdgeCache.ts', '../lib/submitApplication.ts'], { query: '?raw', import: 'default', eager: true })
+    expect(Object.keys(sources)).toHaveLength(5)
+    for (const source of Object.values(sources)) expect(source).not.toContain('dropScreenStills')
   })
 })

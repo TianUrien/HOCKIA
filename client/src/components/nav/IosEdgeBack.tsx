@@ -8,7 +8,7 @@ import { SHEET_VELOCITY_WINDOW_MS, sheetDragVelocity } from '@/lib/sheetDrag'
 import { barsAreHidden, keepBars } from '@/hooks/useHideOnScroll'
 import { useAuthStore } from '@/lib/auth'
 import { clearStills, dropStill, historyIndex, keepStills, showStill, showsLoading, stillFor, takeStill, waitsForPhotos, type Still } from '@/lib/screenStills'
-import { SPRING, animateSpring, prefersReducedMotion, springValue, stopSpring, type SpringValue } from '@/lib/spring'
+import { SPRING, animateSpring, prefersReducedMotion, springFrames, springValue, stopSpring, type SpringValue } from '@/lib/spring'
 
 /** The copy of the previous screen goes by now, whatever the real one is doing (UX lead, 2026-12-19). */
 const HOLD_MAX_MS = 1000
@@ -136,8 +136,24 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       root.style.transition = ''
     }
 
+    /**
+     * The rest of a committed slide, handed to the system whole: the real screen
+     * draws meanwhile, and a long Home keeps the page busy for half a second.
+     */
+    const slideOut = (frames: number[]) => {
+      if (!slide?.over) return
+      const w = window.innerWidth
+      const play = (el: HTMLElement, at: (p: number) => Keyframe) => {
+        Object.assign(el.style, at(1))
+        el.animate?.(frames.map(at), { duration: frames.length * 1000 / 60 })
+      }
+      play(slide.over, (p) => ({ transform: `translate3d(${p * w}px,0,0)` }))
+      play(slide.under, (p) => ({ transform: `translate3d(${-30 * (1 - p)}%,0,0)` }))
+      play(slide.dim, (p) => ({ opacity: String(0.1 * (1 - p)) }))
+    }
+
     /** Back at once, under the copies; they go when the real screen is there. */
-    const commitTo = ({ still, steps }: { still: Still; steps: number }, value: SpringValue, v: number) => {
+    const commitTo = ({ still, steps }: { still: Still; steps: number }, from: number, v: number) => {
       const released = performance.now()
       const wanted = historyIndex() + steps
       let slid = 0
@@ -174,16 +190,21 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       }
       settle = () => { if (!slid || steady < 2) return false; reset(); return true }
       const watch = () => {
+        if (performance.now() >= over) slid ||= over
         steady = there() ? steady + 1 : 0
         if ((slid && steady >= 2) || performance.now() - released >= HOLD_MAX_MS) { leave(); return }
         frame = requestAnimationFrame(watch)
       }
-      animateSpring(value, 1, { ...SPRING.sheetClose, v, onDone: () => { slid ||= performance.now() } })
-      const paint = value.onUpdate
-      // The spring's last pixels are not seen: the slide is over before them.
-      value.onUpdate = (p) => { paint(p); if (p > 0.995) slid ||= performance.now() }
-      navigateRef.current(steps)
-      frame = requestAnimationFrame(watch)
+      const frames = springFrames(from, 1, { ...SPRING.sheetClose, v })
+      const over = performance.now() + frames.length * 1000 / 60
+      slideOut(frames)
+      // One frame for the slide to be under way before the real screen draws.
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          navigateRef.current(steps)
+          frame = requestAnimationFrame(watch)
+        })
+      })
     }
 
     const onStart = (e: TouchEvent) => {
@@ -268,10 +289,10 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       if (!slide) return
       const last = samples[samples.length - 1]
       const v = last && performance.now() - last.t < SHEET_VELOCITY_WINDOW_MS ? sheetDragVelocity(samples) / w : 0
+      if (commit && slide.found) { commitTo(slide.found, dx / w, v); return }
       const value = springValue(dx / w, (p) => setOffset(p * w))
       spring = value
       if (!commit) { animateSpring(value, 0, { ...SPRING.sheetOpen, onDone: reset }); return }
-      if (slide.found) { commitTo(slide.found, value, v); return }
       animateSpring(value, 1, {
         ...SPRING.sheetClose,
         v,
