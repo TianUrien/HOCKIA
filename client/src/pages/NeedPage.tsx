@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import Header from '@/components/Header'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
@@ -49,6 +50,7 @@ export default function NeedPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle" data-testid="need-page">
+      <PageSurface tone="subtle" />
       <Header mobileHidden />
       <DetailNavBar pinned="subtle" parent={t('needPage.parent')} fallbackPath="/community/brands" onBack={() => navigate(`/community/brands${countryId != null ? `?near=${countryId}` : ''}`)} />
       <main className="mx-auto max-w-[760px] px-4 pb-28 lg:pt-under-header-lg">

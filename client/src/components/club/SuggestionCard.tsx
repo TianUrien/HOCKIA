@@ -6,6 +6,7 @@ import { InviteAction } from './InviteAction'
 import { getImageUrl } from '@/lib/imageUrl'
 import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
 import { playerPositionsLine } from '@/lib/clubRecruiting'
+import { ageLabel } from '@/lib/findPlayers'
 import type { NationalityCountry } from '@/lib/nationality'
 import type { InvitePill } from '@/lib/invites'
 import type { RoleSuggestion } from '@/lib/roleSuggestions'
@@ -15,7 +16,7 @@ import { useRecruitingT } from '@/i18n/ns/recruiting'
 /**
  * Card / Suggestion (Figma "New-Hockia" D5.1 398:83): rank (ink-3), Avatar 48,
  * name, positions, the Fit badge (existing club-only FitBadge), every flag
- * with the EU badge on its own line, up to 4 reason lines (met = green check, missing = grey dash —
+ * with the EU badge and the age on its own line, up to 4 reason lines (met = green check, missing = grey dash —
  * never amber), then the card's two actions: Muted star = Shortlist (the
  * role's own list), Tonal "Invite" (InviteAction + InviteSheet and its
  * limits). No Primary per card.
@@ -25,6 +26,8 @@ interface Props {
   /** Display rank (1..5) after the server's live fences. */
   rank: number
   nationalities: NationalityCountry[]
+  /** Server-computed; null when the member has no known age. */
+  age: number | null
   reasons: ReasonLine[]
   shortlisted: boolean
   onToggleShortlist: () => void
@@ -34,7 +37,7 @@ interface Props {
   onOpen: () => void
 }
 
-export function SuggestionCard({ suggestion: s, rank, nationalities, reasons, shortlisted, onToggleShortlist, invitePill, inviteLimitReason, onInvite, onOpen }: Props) {
+export function SuggestionCard({ suggestion: s, rank, nationalities, age, reasons, shortlisted, onToggleShortlist, invitePill, inviteLimitReason, onInvite, onOpen }: Props) {
   const t = useRecruitingT()
   const avatar = s.avatar_url ? getImageUrl(s.avatar_url, 'avatar-md') ?? s.avatar_url : null
   const name = s.full_name || t('suggestionCard.playerFallback')
@@ -50,7 +53,7 @@ export function SuggestionCard({ suggestion: s, rank, nationalities, reasons, sh
           {(s.fit_state === 'green' || s.fit_state === 'yellow') && (
             <span className="block pt-1"><FitBadge state={s.fit_state} /></span>
           )}
-          <NationalityFlagsLine nationalities={nationalities} className="pt-1" />
+          <NationalityFlagsLine nationalities={nationalities} tail={ageLabel(age)} className="pt-1" />
         </span>
       </button>
 

@@ -36,6 +36,7 @@ const fx = vi.hoisted(() => ({
   offerMade: null as boolean | null,
 }))
 
+vi.mock('@/hooks/useMemberAges', () => ({ useMemberAges: () => new Map<string, number>() }))
 vi.mock('@/hooks/useSigning', () => ({
   useSigningActions: () => ({ busy: false, withdrawApplication: vi.fn() }),
   useOwnOfferMade: () => fx.offerMade,

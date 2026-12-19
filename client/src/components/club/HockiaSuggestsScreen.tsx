@@ -7,6 +7,7 @@ import { SuggestionCard } from './SuggestionCard'
 import { InviteLimitNotice } from './InviteAction'
 import type { InviteSheetPlayer } from './InviteSheet'
 import { useCountries } from '@/hooks/useCountries'
+import { useMemberAges } from '@/hooks/useMemberAges'
 import { useRoleSuggestions } from '@/hooks/useRoleSuggestions'
 import { useShortlistWrites } from '@/hooks/useScouting'
 import { useClubInviteStatuses, useInviteAllowance } from '@/hooks/useInvites'
@@ -40,6 +41,7 @@ export default function HockiaSuggestsScreen({ roleId }: { roleId: string }) {
   const role = data?.role ?? null
   const writes = useShortlistWrites(role?.title ?? null)
   const ids = useMemo(() => suggestions.map((s) => s.player_id), [suggestions])
+  const ages = useMemberAges(ids)
   const inviteStatuses = useClubInviteStatuses(ids)
   const allowance = useInviteAllowance()
   const limitReason = allowance.reached ? inviteLimitReason(allowance.limit) : null
@@ -83,6 +85,7 @@ export default function HockiaSuggestsScreen({ roleId }: { roleId: string }) {
                 suggestion={s}
                 rank={i + 1}
                 nationalities={nationalityCountries([s.nationality_country_id, s.nationality2_country_id], countries)}
+                age={ages.get(s.player_id) ?? null}
                 reasons={suggestionReasons(s.evidence, role)}
                 shortlisted={saved}
                 onToggleShortlist={() => void (saved ? writes.remove(s.player_id) : writes.add(s.player_id))}

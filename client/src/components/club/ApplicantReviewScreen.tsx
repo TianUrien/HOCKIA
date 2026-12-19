@@ -705,10 +705,15 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
             {/* Figma O9 169:642: the applicant's photo as a hero under the status bar; glass back + "…". */}
             <CoverStatusBar cover={coverRef} />
             <div ref={coverRef}>
-            <RoleCover coverUrl={p.avatar_url} palette={null} scrim="portrait" className="w-full" style={{ height: HERO_HEIGHT }}>
-              {!p.avatar_url && (
-                <span className="absolute inset-0 flex items-center justify-center"><EntityAvatar src={null} name={p.full_name} role={p.role} size={120} /></span>
-              )}
+            <RoleCover
+              coverUrl={p.avatar_url}
+              palette={null}
+              scrim="portrait"
+              keepSmallPhoto
+              photoFallback={<span className="absolute inset-0 flex items-center justify-center"><EntityAvatar src={null} name={p.full_name} role={p.role} size={120} /></span>}
+              className="w-full"
+              style={{ height: HERO_HEIGHT }}
+            >
               <div className="absolute inset-x-4 flex items-center justify-between" style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }}>
                 <button type="button" onClick={backToApplicants} aria-label={t('applicantReview.backToApplicants')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }} data-testid="review-back">
                   <BackGlyph className="h-5 w-5" strokeWidth={2.2} />

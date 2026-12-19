@@ -1,4 +1,5 @@
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { Header } from '@/components'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { backLabelFrom } from '@/lib/backLabel'
@@ -24,6 +25,7 @@ export default function MyApplicationsPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle">
+      <PageSurface tone="subtle" />
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24 lg:pt-24">
         <DetailNavBar pinned="subtle" parent={backLabelFrom(location.state, t('applications.backFallback'))} title={t('applications.title')} fallbackPath="/opportunities" />

@@ -275,3 +275,8 @@ export function keepAdultPlayers<T extends { id: string; role: string | null }>(
     return typeof age === 'number' && age >= 18
   })
 }
+
+/** "Age 31" on the recruiting rows' flags line; null when the age is not known. */
+export function ageLabel(age: number | null | undefined): string | null {
+  return typeof age === 'number' ? tRecruiting('findPlayers.age', { age }) : null
+}
