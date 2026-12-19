@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Calendar, Camera, Check, ChevronDown, ChevronRight, Lock, MapPin, Sparkles } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import type { Vacancy } from '@/lib/supabase'
+import { patchKeptRole } from '@/hooks/useClubRoles'
 import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
 import { logger } from '@/lib/logger'
@@ -340,6 +341,7 @@ export default function PostRoleScreen({ draftId }: Props) {
     if (existingId) {
       const { error } = await supabase.from('opportunities').update(row as never).eq('id', existingId).eq('club_id', profile.id)
       if (error) throw error
+      patchKeptRole(existingId, row as Partial<Vacancy>)
       return existingId
     }
     if (isCoachPublisher) {
@@ -357,6 +359,7 @@ export default function PostRoleScreen({ draftId }: Props) {
     if (error) throw error
     const id = (data as { id: string }).id
     idRef.current = id
+    patchKeptRole(id, row as Partial<Vacancy>)
     trackDbEvent('opportunity_create', 'vacancy', id, { type: row.opportunity_type, source: 'post_role_v2' })
     trackVacancyCreate(row.position || row.opportunity_type || 'unknown')
     return id
@@ -445,8 +448,10 @@ export default function PostRoleScreen({ draftId }: Props) {
     if (saving || !draft.id || !profile?.id) return
     setSaving('post')
     try {
-      const { error } = await supabase.from('opportunities').update(draftToEditPatch(draft, profile.id) as never).eq('id', draft.id).eq('club_id', profile.id)
+      const patch = draftToEditPatch(draft, profile.id)
+      const { error } = await supabase.from('opportunities').update(patch as never).eq('id', draft.id).eq('club_id', profile.id)
       if (error) throw error
+      patchKeptRole(draft.id, patch as Partial<Vacancy>)
       initial.current = JSON.stringify(draft)
       // The role's recruiting scope copies its fields; re-sync it when it's the active one.
       const active = useRecruitingContextStore.getState().rows.find((r) => r.is_active)

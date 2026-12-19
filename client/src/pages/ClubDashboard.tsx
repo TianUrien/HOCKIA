@@ -36,6 +36,7 @@ import PortfolioSectionNav from '@/components/profile/PortfolioSectionNav'
 import PublicConnectionsPage from '@/components/profile/PublicConnectionsPage'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { useClubT } from '@/i18n/ns/club'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { signInPath } from '@/lib/redirectIntent'
@@ -219,6 +220,8 @@ export default function ClubDashboard({
   // Phone: the Figma Club profile (own / public) replaces the bento and the
   // portfolio on the landing view only — section pages keep their surface.
   const isPhone = useMediaQuery('(max-width: 1023px)')
+  // Back from Edit club profile (or an opportunity) lands where the member left the profile.
+  useScrollRestore()
   // Phone owners edit on Edit club profile (Figma D1.27); desktop keeps the modal.
   const openEditor = () => {
     if (isPhone) navigate('/dashboard/club/edit')

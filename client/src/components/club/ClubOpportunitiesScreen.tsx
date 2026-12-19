@@ -13,7 +13,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useRoleShortlist, useScoutingContext } from '@/hooks/useScouting'
 import { useRecruitingViewKind } from '@/hooks/useRecruitingContext'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
-import { useClubRoles, type ClubRole, type ClubRolesData } from '@/hooks/useClubRoles'
+import { dropKeptRole, useClubRoles, type ClubRole, type ClubRolesData } from '@/hooks/useClubRoles'
 import { formatDurationText, genderPill, ownRoleNames, rolePostedAt } from '@/lib/opportunityCopy'
 import { closedBreakdown, waitingNotice } from '@/lib/clubRecruiting'
 import { shortDayOf } from '@/lib/signing'
@@ -77,6 +77,7 @@ function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue
       // Drafts only: a posted opportunity is closed, never deleted from here.
       const { error } = await supabase.from('opportunities').delete().eq('id', role.id).eq('club_id', role.club_id).eq('status', 'draft')
       if (error) throw error
+      dropKeptRole(role.id)
       setConfirming(false)
       addToast(t('clubRoles.deleted'), 'success')
       onChanged()
@@ -432,7 +433,10 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
 export default function ClubOpportunitiesScreen() {
   const profile = useAuthStore((s) => s.profile)
   // Back from a role's applicants lands where the club left the list, already drawn.
-  const data = useClubRoles(profile?.id, useNavigationType() === 'POP')
+  // So does the way out of the Post form, with the change it just saved.
+  const saved = Boolean((useLocation().state as { highlight?: string } | null)?.highlight)
+  const popped = useNavigationType() === 'POP'
+  const data = useClubRoles(profile?.id, popped || saved)
   useScrollRestore(!data.loading)
   // "+" asks how to start: Hockia AI, post again or from scratch (one start sheet everywhere).
   const navigate = useNavigate()
