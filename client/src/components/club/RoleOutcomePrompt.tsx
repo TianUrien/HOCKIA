@@ -5,6 +5,7 @@ import { roleTitle } from '@/lib/opportunityCopy'
 import { shortDayOf } from '@/lib/signing'
 import { cn } from '@/lib/utils'
 import { useClubT } from '@/i18n/ns/club'
+import { useKeptState } from '@/hooks/useKeptState'
 import { EXPIRY_OUTCOMES, fetchOutcomeApplicants, fetchRoleOutcomeStates, nextRoleToAsk, saveRoleOutcome, trackRoleOutcomeAsked, type OutcomeApplicant, type RoleOutcome, type RoleOutcomeState } from '@/lib/roleOutcome'
 
 /**
@@ -44,7 +45,7 @@ interface Props {
 
 export function RoleOutcomePrompt({ recruiterId, closed, held = false, className }: Props) {
   const t = useClubT()
-  const [states, setStates] = useState<Map<string, RoleOutcomeState> | null>(null)
+  const [states, setStates] = useKeptState<Map<string, RoleOutcomeState> | null>(`roleOutcome:${recruiterId}`, null)
   // One question per app session: answering or closing one role never chains into the next.
   const [doneThisVisit, setDoneThisVisit] = useState(() => askedThisSession())
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -60,7 +61,7 @@ export function RoleOutcomePrompt({ recruiterId, closed, held = false, className
     let cancelled = false
     void fetchRoleOutcomeStates(recruiterId).then((found) => { if (!cancelled) setStates(found) })
     return () => { cancelled = true }
-  }, [recruiterId])
+  }, [recruiterId, setStates])
 
   // Held: not asked, not counted as asked, and its applicants are not read.
   const role = useMemo(() => (states && !doneThisVisit && !held ? nextRoleToAsk(closed, states) : null), [states, closed, doneThisVisit, held])

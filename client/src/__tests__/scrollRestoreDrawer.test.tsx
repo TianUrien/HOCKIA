@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, render } from '@testing-library/react'
 import { BrowserRouter, Route, Routes, useNavigate, type NavigateFunction } from 'react-router-dom'
@@ -51,6 +51,40 @@ describe('useScrollRestore on a list that loads again on Back', () => {
     act(() => navigate(-1))
     await settle()
     await scrolledTo(185)
+    act(() => loaded(true))
+    await settle()
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 920 }))
+  })
+
+  // iPhone 2026-12-19, 4 of 4: the cards arrive above the sections at the foot
+  // of the short page, the browser keeps those on screen, and that scroll came
+  // before the restore had read the place.
+  it('keeps the place when the cards arriving move the window first', async () => {
+    Object.defineProperty(document.documentElement, 'scrollHeight', { value: 4000, configurable: true })
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    let back = false
+    function Cards() {
+      const [ready, setReady] = useState(false); loaded = setReady
+      useLayoutEffect(() => {
+        if (!ready || !back) return
+        const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(0); return 0 })
+        Object.defineProperty(window, 'scrollY', { value: 3100, configurable: true })
+        window.dispatchEvent(new Event('scroll'))
+        raf.mockRestore()
+      }, [ready])
+      useScrollRestore(ready); navigate = useNavigate()
+      return <p>cards</p>
+    }
+    window.history.replaceState({ idx: 0, key: 'cards1' }, '', '/cards')
+    render(<BrowserRouter><Routes><Route path="/cards" element={<Cards />} /><Route path="/applicants" element={<Other />} /></Routes></BrowserRouter>)
+    act(() => loaded(true))
+    await settle()
+    await scrolledTo(920)
+    act(() => navigate('/applicants'))
+    await settle()
+    back = true
+    act(() => navigate(-1))
+    await settle()
     act(() => loaded(true))
     await settle()
     expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 920 }))

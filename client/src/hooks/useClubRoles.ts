@@ -25,8 +25,12 @@ export interface ClubRolesData {
   refresh: () => void
 }
 
-export function useClubRoles(clubId: string | null | undefined): ClubRolesData {
-  const [state, setState] = useState<Omit<ClubRolesData, 'refresh'>>({ loading: true, open: [], closed: [], expiryDays: DEFAULT_EXPIRY_DAYS })
+type Loaded = Omit<ClubRolesData, 'refresh'>
+/** The last list read, for Back only: it opens at its full height while a fresh read runs. */
+let last: { clubId: string; state: Loaded } | null = null
+
+export function useClubRoles(clubId: string | null | undefined, back = false): ClubRolesData {
+  const [state, setState] = useState<Loaded>(() => (back && last && last.clubId === clubId ? last.state : { loading: true, open: [], closed: [], expiryDays: DEFAULT_EXPIRY_DAYS }))
   const [nonce, setNonce] = useState(0)
   const refresh = useCallback(() => setNonce((n) => n + 1), [])
 
@@ -59,7 +63,7 @@ export function useClubRoles(clubId: string | null | undefined): ClubRolesData {
           pendingAppliedAt: rows.filter((x) => x.status === 'pending' && x.applied_at).map((x) => x.applied_at as string),
         }
       })
-      setState({
+      const next: Loaded = {
         loading: false,
         // Roles with applicants waiting first, oldest waiting first; then newest.
         // Drafts first (newest first), then open roles (Figma DEV NOTE 330:769:
@@ -77,7 +81,9 @@ export function useClubRoles(clubId: string | null | undefined): ClubRolesData {
         ],
         closed: withPipeline.filter((r) => r.status === 'closed'),
         expiryDays: (settings as { expiry_days?: number } | null)?.expiry_days ?? DEFAULT_EXPIRY_DAYS,
-      })
+      }
+      if (!error) last = { clubId, state: next }
+      setState(next)
     })().catch((err) => {
       logger.debug('[useClubRoles] failed', err)
       if (!cancelled) setState((s) => ({ ...s, loading: false }))

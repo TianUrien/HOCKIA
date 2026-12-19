@@ -7,6 +7,7 @@ import { genderPill, roleTitle } from '@/lib/opportunityCopy'
 import { shortDayOf } from '@/lib/signing'
 import { cn } from '@/lib/utils'
 import { useClubT } from '@/i18n/ns/club'
+import { useKeptState } from '@/hooks/useKeptState'
 import { confirmStillOpen, fetchStillOpenQuestions, nextStillOpenQuestion, stillOpenBody, type StillOpenQuestion } from '@/lib/opportunityFreshness'
 import { CloseRoleSheet } from './CloseRoleSheet'
 
@@ -51,7 +52,7 @@ export function StillOpenPrompt({ recruiterId, open, onChanged, held = false, on
   const t = useClubT()
   const addToast = useToastStore((s) => s.addToast)
   const navigate = useNavigate()
-  const [questions, setQuestions] = useState<StillOpenQuestion[]>([])
+  const [questions, setQuestions] = useKeptState<StillOpenQuestion[]>(`stillOpen:${recruiterId}`, [])
   const [busy, setBusy] = useState(false)
   const [closing, setClosing] = useState(false)
 
@@ -60,7 +61,7 @@ export function StillOpenPrompt({ recruiterId, open, onChanged, held = false, on
     let cancelled = false
     void fetchStillOpenQuestions(recruiterId).then((rows) => { if (!cancelled) setQuestions(rows) })
     return () => { cancelled = true }
-  }, [recruiterId])
+  }, [recruiterId, setQuestions])
 
   const next = useMemo(() => nextStillOpenQuestion(questions, open), [questions, open])
   const showing = Boolean(next && recruiterId && !held)
