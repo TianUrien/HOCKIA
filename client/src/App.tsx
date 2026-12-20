@@ -474,6 +474,7 @@ function App() {
                 <Route path="/terms" element={<Terms />} />
                 <Route path="/developers" element={<DevelopersPage />} />
                 <Route path="/oauth/consent" element={<ErrorBoundary fallback={<RouteErrorFallback />}><OAuthConsentPage /></ErrorBoundary>} />
+                <Route path="/es" element={IS_NATIVE ? <Navigate to="/" replace /> : <ErrorBoundary fallback={<RouteErrorFallback />}><LandingRoute /></ErrorBoundary>} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/faq" element={<FaqPage />} />
                 <Route path="/offline" element={<OfflinePage />} />

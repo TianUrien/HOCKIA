@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Shield } from 'lucide-react'
 import { getImageUrl } from '@/lib/imageUrl'
-import type { LandingRole } from '@/lib/landingRoles'
+import { useLandingT } from '@/i18n/ns/landing'
+import { roleText, type LandingRole } from '@/lib/landingRoles'
 
 /**
  * Open opportunities as a list: crest, position, club, team and place, start.
@@ -12,6 +13,8 @@ import type { LandingRole } from '@/lib/landingRoles'
 const ROW = 'grid min-h-[112px] grid-cols-[56px_1fr] items-center gap-x-4 py-5 lg:grid-cols-[72px_1.1fr_1.3fr_1.2fr_96px] lg:gap-x-8'
 
 function Role({ role, onOpen }: { role: LandingRole; onOpen: () => void }) {
+  const t = useLandingT()
+  const { position, detail, starts } = roleText(role)
   return (
     <li className="border-t border-night-line transition-opacity duration-200 last:border-b motion-reduce:transition-none lg:[@media(hover:hover)]:group-hover/list:opacity-40 lg:[@media(hover:hover)]:hover:!opacity-100">
       <Link
@@ -26,10 +29,10 @@ function Role({ role, onOpen }: { role: LandingRole; onOpen: () => void }) {
             : <Shield aria-hidden="true" className="h-7 w-7 text-night" />}
         </span>
         <span className="min-w-0 lg:contents">
-          <span className="block font-display text-[28px] font-bold leading-8 tracking-[-0.035em] text-night-ink [overflow-wrap:anywhere] lg:text-[32px] lg:leading-9 xl:text-[44px] xl:leading-[48px]">{role.position}</span>
-          <span className="mt-1 block text-[16px] font-semibold leading-[22px] text-night-ink lg:mt-0 lg:text-[18px] lg:leading-6"><span className="sr-only">at </span>{role.clubName}</span>
-          <span className="block text-[15px] leading-[22px] text-night-muted lg:text-[17px] lg:leading-6">{role.detail}</span>
-          <span className="block text-[15px] leading-[22px] text-night-muted lg:text-right lg:text-[16px]">{role.starts && <><span className="lg:sr-only">Starts </span>{role.starts}</>}</span>
+          <span className="block font-display text-[28px] font-bold leading-8 tracking-[-0.035em] text-night-ink [overflow-wrap:anywhere] lg:text-[32px] lg:leading-9 xl:text-[44px] xl:leading-[48px]">{position}</span>
+          <span className="mt-1 block text-[16px] font-semibold leading-[22px] text-night-ink lg:mt-0 lg:text-[18px] lg:leading-6"><span className="sr-only">{t('open.at')}</span>{role.clubName}</span>
+          <span className="block text-[15px] leading-[22px] text-night-muted lg:text-[17px] lg:leading-6">{detail}</span>
+          <span className="block text-[15px] leading-[22px] text-night-muted lg:text-right lg:text-[16px]">{starts && <><span className="lg:sr-only">{t('open.starts')}</span>{starts}</>}</span>
         </span>
       </Link>
     </li>

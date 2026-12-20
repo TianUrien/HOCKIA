@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pickRoles, startMonth, teamTag, type PublicOpportunity } from '@/lib/landingRoles'
+import { pickRoles, roleText, startMonth, teamTag, type PublicOpportunity } from '@/lib/landingRoles'
+import esCommon from '@/locales/es/common.json'
+import esEnums from '@/locales/es/enums.json'
+import esLanding from '@/locales/es/landing.json'
 
 /**
  * The public home page ("Night", founder choice 2026-12-20): two doors
@@ -32,9 +35,11 @@ const rows = (n: number) => Array.from({ length: n }, (_, i) => row(i + 1))
 
 const arm = (data: PublicOpportunity[], total = data.length) => h.invoke.mockResolvedValue({ data: { data, meta: { total } }, error: null })
 
-async function renderLanding() {
+const Where = () => { const l = useLocation(); return <p data-testid="where">{l.pathname}{l.search}</p> }
+
+async function renderLanding(path = '/') {
   const { default: Landing } = await import('@/pages/Landing')
-  const view = render(<MemoryRouter><Landing /></MemoryRouter>)
+  const view = render(<MemoryRouter initialEntries={[path]}><Landing /></MemoryRouter>)
   await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
   return view
 }
@@ -148,7 +153,7 @@ describe('pickRoles', () => {
 
   it('a club with several open shows the position listed least', () => {
     const list = pickRoles([row(1), row(2), row(5, { position: 'goalkeeper', club: row(2).club })])
-    expect(list.map((r) => r.position)).toEqual(['Forward', 'Goalkeeper'])
+    expect(list.map((r) => roleText(r).position)).toEqual(['Forward', 'Goalkeeper'])
   })
 
   it('clubs without a crest go last; a publisher without a club never shows', () => {
@@ -158,7 +163,7 @@ describe('pickRoles', () => {
 
   it('leaves out what is missing', () => {
     const [role] = pickRoles([row(1, { position: null, title: 'Assistant coach', gender: null, location: { city: ' ', country: 'Spain' } })])
-    expect(role).toMatchObject({ position: 'Assistant coach', detail: 'Spain', starts: null })
+    expect(roleText(role)).toEqual({ position: 'Assistant coach', detail: 'Spain', starts: null })
   })
 })
 
@@ -169,4 +174,56 @@ it('a start date shows as a month, and not once it has passed', () => {
 
 it('team names are possessive', () => {
   expect(['Women', 'Men', 'Girls', 'Boys', 'Mixed', null].map(teamTag)).toEqual(["Women's", "Men's", "Girls'", "Boys'", 'Mixed', null])
+})
+
+describe('in Spanish', () => {
+  // The page reads "native or web" once, at import: start from the web.
+  beforeEach(() => { vi.resetModules() })
+  afterEach(async () => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    await (await import('@/i18n')).setLanguage('en')
+  })
+  const spanish = async () => {
+    const catalogs: Record<string, unknown> = { common: esCommon, enums: esEnums, landing: esLanding }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const ns = Object.keys(catalogs).find((n) => String(url).includes(`/${n}`))
+      return new Response(JSON.stringify(ns ? catalogs[ns] : {}), { status: 200 })
+    }))
+    await (await import('@/i18n')).setLanguage('es')
+  }
+
+  it('reads in Spanish from the headline to the list, with its own app screens', async () => {
+    await spanish()
+    arm([row(1), row(2, { position: 'goalkeeper', gender: 'Men', location: { city: 'Cork', country: 'Ireland' } })])
+    const { container } = await renderLanding('/es')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Encuentra tu próximo club de hockey.')
+    expect(screen.getByRole('heading', { name: '2 abiertas, en 2 países.' })).toBeInTheDocument()
+    expect(screen.getAllByTestId('open-role').map((r) => r.textContent)).toEqual([
+      'Delantero/aen Club 1Damas, Bologna, Italia', 'Arquero/aen Club 2Caballeros, Cork, Irlanda',
+    ])
+    expect(container.querySelectorAll('img[src^="/landing/es/"]')).toHaveLength(2)
+    expect(container.textContent).not.toMatch(/[—–·•]/)
+    expect(screen.getByRole('link', { name: 'Inicio de Hockia' })).toHaveAttribute('href', '/es')
+    expect(screen.getByRole('link', { name: 'Para clubes' })).toHaveAttribute('href', '/es#clubs')
+  })
+
+  it('a Spanish reader who follows a link to "/" lands on the Spanish address', async () => {
+    await spanish()
+    const { default: Landing } = await import('@/pages/Landing')
+    render(<MemoryRouter initialEntries={['/?utm=x']}><Routes><Route path="/" element={<Landing />} /><Route path="/es" element={<Where />} /></Routes></MemoryRouter>)
+    expect(screen.getByTestId('where')).toHaveTextContent('/es?utm=x')
+  })
+})
+
+it('each language is a link to its own address, and choosing one is remembered', async () => {
+  await renderLanding()
+  const [top] = screen.getAllByRole('link', { name: /Español/ })
+  expect(top).toHaveAttribute('href', '/es')
+  expect(top).toHaveAttribute('hreflang', 'es')
+  top.addEventListener('click', (e) => e.preventDefault())
+  fireEvent.click(top)
+  expect(localStorage.getItem('hockia.uiLanguage')).toBe('es')
+  localStorage.clear()
+  expect(screen.getByRole('link', { name: 'English' })).toHaveAttribute('aria-current', 'true')
 })

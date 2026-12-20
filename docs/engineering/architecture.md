@@ -95,6 +95,10 @@ Verified patterns:
   `/signin` and `/signup/email` also carry the robots tag in their HTML.
 - **PWA**: `vite-plugin-pwa` with `autoUpdate`; `/app.html` is the SPA shell
   and `/index.html` the prerendered landing (`scripts/prerender-landing.mjs`).
+  The landing has one address per language: `/` English, `/es` Spanish
+  (`dist/es/index.html`), linked with hreflang. On `/` an inline script sends a
+  visitor who reads Hockia in Spanish to `/es` before the first paint
+  (`lib/publicHome.ts`, 2026-12-20).
   Since 2026-12-20 the landing is its own chunk (`src/lib/landingRoute.ts`),
   outside the first load of the app and the native builds; `main.tsx` waits
   for it before mounting on `/`. The build bakes the open opportunities it read

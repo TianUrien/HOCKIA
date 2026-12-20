@@ -126,7 +126,7 @@ describe('post-onboarding overlays — one at a time', () => {
     await waitFor(() => expect(cookieBanner()).toBeInTheDocument())
     expect(installCard()).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /^accept$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^accept cookies$/i }))
     expect(cookieBanner()).not.toBeInTheDocument()
     // Still the first app visit after onboarding: no install pitch.
     expect(installCard()).not.toBeInTheDocument()
@@ -143,7 +143,7 @@ describe('post-onboarding overlays — one at a time', () => {
     expect(termsModal()).not.toBeInTheDocument()
     expect(installCard()).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /^accept$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^accept cookies$/i }))
     await waitFor(() => expect(installCard()).toBeInTheDocument())
   })
 

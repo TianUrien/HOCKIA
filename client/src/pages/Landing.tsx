@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useLocation, Link } from 'react-router-dom'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Trans } from 'react-i18next'
+import { Navigate, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
 import StoreBadges from '@/components/StoreBadges'
 import OpenRoles from '@/components/landing/OpenRoles'
@@ -14,6 +15,10 @@ import { SIGNED_IN_START } from '@/lib/redirectIntent'
 import { trackSignupCtaClick } from '@/lib/analytics'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { setStatusBarForBackground } from '@/lib/nativeUi'
+import { currentLanguage } from '@/i18n'
+import { useLandingT } from '@/i18n/ns/landing'
+import { hasPersistedSession } from '@/lib/persistedSession'
+import { HOME_PATHS, isSpanishHome } from '@/lib/publicHome'
 import { bakedRoles, fetchLandingRoles, handOverRoles, isPrerendering, type LandingRoles } from '@/lib/landingRoles'
 
 /**
@@ -26,8 +31,9 @@ import { bakedRoles, fetchLandingRoles, handOverRoles, isPrerendering, type Land
  * scroll. Both stores at the top and at the end. Adult, high-level hockey
  * only, women and men. Photos and their licence: docs/design-handoff/decisions.md.
  *
- * Prerendered at build (scripts/prerender-landing.mjs). The script checks that
- * the <h1> contains "Find your next hockey club" and bakes the list in. The
+ * English at "/", Spanish at "/es" (lib/publicHome), each prerendered at build
+ * (scripts/prerender-landing.mjs). The script checks the <h1> of both against
+ * the catalogs and bakes the list in. The
  * page loads in its own chunk (lib/landingRoute).
  *
  * NOTE: this page scrolls, so it must NOT use useImmersiveChrome.
@@ -42,7 +48,7 @@ const PRIMARY_ON_DARK = webButtonClassName({ variant: 'primary', size: 'large', 
 const OUTLINE = webButtonClassName({ variant: 'onDarkSecondary', size: 'large' })
 const CARD = 'landing-card overflow-hidden rounded-[32px] border border-line bg-white shadow-[0_24px_64px_-24px_rgba(15,15,20,0.16)] lg:rounded-[48px]'
 const H2 = 'font-display text-[clamp(36px,11.6vw,52px)] font-bold leading-[0.98] tracking-[-0.04em] [text-wrap:balance] lg:text-[clamp(60px,6vw,88px)]'
-const LEAD = 'mt-5 max-w-[30em] text-[17px] leading-[26px] text-ink-2 lg:mt-7 lg:text-[20px] lg:leading-[30px]'
+const LEAD = 'mt-5 max-w-[30em] [text-wrap:pretty] text-[17px] leading-[26px] text-ink-2 lg:mt-7 lg:text-[20px] lg:leading-[30px]'
 
 /** A real app screen in a plain device frame. */
 function Phone({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
@@ -62,6 +68,13 @@ function Stores({ source }: { source: 'hero' | 'closing' }) {
     </div>
   )
 }
+
+/** A heading whose line breaks are part of the copy. */
+function Lines({ children }: { children: string }) {
+  return children.split('\n').map((line, i) => <Fragment key={line}>{i > 0 && <> <br /></>}{line}</Fragment>)
+}
+
+const soft = <span className="text-ink-3" />
 
 /** The baked list first, then the live one. A failed read keeps what is there. */
 function useLandingRoles(): { open: LandingRoles | null; failed: boolean } {
@@ -86,6 +99,7 @@ function useLandingRoles(): { open: LandingRoles | null; failed: boolean } {
 }
 
 export default function Landing() {
+  const t = useLandingT()
   const navigate = useNavigate()
   const location = useLocation()
   const { user, profile, profileStatus, loading: authLoading } = useAuthStore()
@@ -167,6 +181,14 @@ export default function Landing() {
     }
   }, [user, profile, profileStatus, authLoading, navigate, redirectTo])
 
+  // One address per language: a visitor reading Hockia in Spanish who lands on
+  // the English address (an in-app link to "/") goes to the Spanish one.
+  const spanish = currentLanguage() === 'es'
+  if (spanish && !isNativeApp && !isSpanishHome(location.pathname) && !hasPersistedSession()) {
+    return <Navigate to={{ pathname: HOME_PATHS.es, search: location.search, hash: location.hash }} state={location.state} replace />
+  }
+
+  const screens = spanish ? '/landing/es' : '/landing'
   const total = open?.total ?? 0
   const showList = !failed || !!open
   const countries = open?.countries ?? null
@@ -183,7 +205,7 @@ export default function Landing() {
             <source media="(max-width: 1023px)" srcSet="/landing/hero-phone.webp" width={900} height={938} />
             <img
               src="/landing/hero.webp"
-              alt="A hockey player seen from behind, number 11 on a red shirt, stick in hand."
+              alt={t('hero.photo')}
               width={1600}
               height={2000}
               fetchPriority="high"
@@ -191,17 +213,17 @@ export default function Landing() {
             />
           </picture>
           <div className={`${CONTAINER} pb-8 pt-[38svh] lg:pb-14 lg:pt-28`}>
-            <h1 id="hero-title" className="font-display text-[clamp(48px,15.6vw,84px)] font-bold leading-[0.94] tracking-[-0.045em] lg:text-[clamp(84px,8.4vw,132px)]">
-              Find your <br />next hockey <br />club.
+            <h1 id="hero-title" className={`font-display text-[clamp(48px,15.6vw,84px)] font-bold leading-[0.94] tracking-[-0.045em] ${spanish ? 'lg:text-[clamp(72px,7vw,112px)]' : 'lg:text-[clamp(84px,8.4vw,132px)]'}`}>
+              <Lines>{t('hero.title')}</Lines>
             </h1>
-            <p className="mt-4 max-w-[26em] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:text-[21px] lg:leading-[31px]">
-              Clubs post opportunities. Players and coaches apply with their full profile. Free.
+            <p className="mt-4 max-w-[26em] [text-wrap:pretty] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:text-[21px] lg:leading-[31px]">
+              {t('hero.lead')}
             </p>
             <div className="mt-6 flex flex-wrap gap-2.5 max-sm:[&>a]:px-[18px] max-sm:[&>a]:text-[15px] lg:mt-8 lg:gap-3">
               <Link to="/opportunities" onClick={() => handleCta('open_roles_all', 'hero')} className={PRIMARY_ON_DARK}>
-                {total > 1 ? `See ${total} opportunities` : 'See opportunities'}
+                {total > 1 ? t('hero.seeTotal', { total }) : t('hero.see')}
               </Link>
-              <a href="#clubs" onClick={() => handleCta('for_clubs', 'hero')} className={OUTLINE}>I run a club</a>
+              <a href="#clubs" onClick={() => handleCta('for_clubs', 'hero')} className={OUTLINE}>{t('hero.club')}</a>
             </div>
             <div className="mt-6 lg:mt-7"><Stores source="hero" /></div>
           </div>
@@ -211,10 +233,10 @@ export default function Landing() {
           <section aria-labelledby="open-title" className="pb-14 pt-20 lg:pb-24 lg:pt-32">
             <div className={CONTAINER}>
               <h2 id="open-title" className={`${H2} mb-10 lg:mb-16`}>
-                {total > 1 ? `${total} open now` : 'Open now'}{countries && countries > 1 ? <>, <br />in {countries} countries.</> : '.'}
+                <Lines>{total < 2 ? t('open.title') : countries && countries > 1 ? t('open.titleCountries', { total, countries }) : t('open.titleTotal', { total })}</Lines>
               </h2>
               <OpenRoles roles={open?.roles ?? null} onOpen={() => handleCta('open_role_teaser', 'list')} />
-              <Link to="/opportunities" onClick={() => handleCta('open_roles_all', 'list')} className={`${OUTLINE} mt-10`}>See all opportunities</Link>
+              <Link to="/opportunities" onClick={() => handleCta('open_roles_all', 'list')} className={`${OUTLINE} mt-10`}>{t('open.all')}</Link>
             </div>
           </section>
         )}
@@ -224,33 +246,33 @@ export default function Landing() {
           <div className="mx-auto max-w-[1440px] space-y-3 lg:space-y-6">
             <section id="players" aria-labelledby="players-title" className={`${CARD} grid scroll-mt-20 lg:grid-cols-2`}>
               <div className="flex flex-col items-start justify-center px-5 pb-10 pt-12 sm:px-8 lg:p-12 xl:p-20">
-                <h2 id="players-title" className={H2}>One profile. <span className="text-ink-3">A club reads it in a minute.</span></h2>
-                <p className={LEAD}>Position, passports, availability, career and references from people you have played with. This one is Valentina's.</p>
-                <Link to="/signup" onClick={() => handleCta('create_profile', 'players')} className={`${PRIMARY} mt-8`}>Create your profile</Link>
+                <h2 id="players-title" className={H2}><Trans t={t} i18nKey="players.title" components={{ soft }} /></h2>
+                <p className={LEAD}>{t('players.lead')}</p>
+                <Link to="/signup" onClick={() => handleCta('create_profile', 'players')} className={`${PRIMARY} mt-8`}>{t('players.cta')}</Link>
               </div>
               <div className="relative h-[520px] overflow-hidden lg:h-auto lg:min-h-[720px]">
-                <img src="/landing/dribble.webp" alt="A player dribbling at speed: one boot, the stick and the ball on a wet pitch." width={1200} height={1500} loading="lazy" decoding="async" className="landing-zoom absolute inset-0 h-full w-full object-cover object-[100%_100%]" />
-                <Phone src="/landing/profile.webp" alt="Valentina's profile in Hockia: photo, positions, passport, club and career." className="absolute -bottom-32 left-4 !w-[200px] lg:-bottom-24 lg:left-10 lg:!w-[300px]" />
+                <img src="/landing/dribble.webp" alt={t('players.photo')} width={1200} height={1500} loading="lazy" decoding="async" className="landing-zoom absolute inset-0 h-full w-full object-cover object-[100%_100%]" />
+                <Phone src={`${screens}/profile.webp`} alt={t('players.screen')} className="absolute -bottom-32 left-4 !w-[200px] lg:-bottom-24 lg:left-10 lg:!w-[300px]" />
               </div>
             </section>
 
             <section id="clubs" aria-labelledby="clubs-title" className={`${CARD} grid scroll-mt-20 lg:grid-cols-2`}>
               <div className="flex flex-col items-start justify-center px-5 pb-10 pt-12 sm:px-8 lg:p-12 xl:p-20">
-                <h2 id="clubs-title" className={H2}>Say who you need. <span className="text-ink-3">Players come to you.</span></h2>
-                <p className={LEAD}>Post the position, the dates and what you offer. Players and coaches apply with their full profile, and you answer them in Hockia. Free for clubs.</p>
-                <Link to="/signup" onClick={() => handleCta('create_profile', 'clubs')} className={`${PRIMARY} mt-8`}>Create your club's profile</Link>
+                <h2 id="clubs-title" className={H2}><Trans t={t} i18nKey="clubs.title" components={{ soft }} /></h2>
+                <p className={LEAD}>{t('clubs.lead')}</p>
+                <Link to="/signup" onClick={() => handleCta('create_profile', 'clubs')} className={`${PRIMARY} mt-8`}>{t('clubs.cta')}</Link>
               </div>
               <div className="relative h-[520px] overflow-hidden bg-surface-muted lg:h-auto lg:min-h-[720px]">
-                <Phone src="/landing/opportunity.webp" className="absolute inset-x-0 top-12 mx-auto !w-[min(280px,82%)] lg:top-20 lg:!w-[360px]" alt="An open opportunity in Hockia: a men's forward for AZ Hockey Team in Avezzano, Italy, with dates and an Apply button." />
+                <Phone src={`${screens}/opportunity.webp`} className="absolute inset-x-0 top-12 mx-auto !w-[min(280px,82%)] lg:top-20 lg:!w-[360px]" alt={t('clubs.screen')} />
               </div>
             </section>
 
             <section aria-labelledby="join-title" className="relative isolate flex min-h-[640px] flex-col justify-end overflow-hidden rounded-[32px] bg-night text-night-ink lg:min-h-[720px] lg:justify-center lg:rounded-[48px]">
-              <img src="/landing/keeper.webp" alt="A goalkeeper against the sky, stick raised above the helmet." width={1400} height={1441} loading="lazy" decoding="async" className="absolute inset-x-0 top-0 -z-10 h-[56%] w-full object-cover object-[60%_70%] [mask-image:linear-gradient(#000_60%,transparent)] lg:left-auto lg:h-full lg:w-[58%] lg:object-[50%_100%] lg:[mask-image:linear-gradient(90deg,transparent,#000_36%)]" />
+              <img src="/landing/keeper.webp" alt={t('join.photo')} width={1400} height={1441} loading="lazy" decoding="async" className="absolute inset-x-0 top-0 -z-10 h-[56%] w-full object-cover object-[60%_70%] [mask-image:linear-gradient(#000_60%,transparent)] lg:left-auto lg:h-full lg:w-[58%] lg:object-[50%_100%] lg:[mask-image:linear-gradient(90deg,transparent,#000_36%)]" />
               <div className="flex flex-col items-start px-5 pb-10 pt-[320px] sm:px-8 lg:max-w-[60%] lg:p-12 xl:p-20">
-                <h2 id="join-title" className={H2}>Join the field hockey network.</h2>
-                <p className="mt-5 max-w-[30em] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:text-[20px] lg:leading-[30px]">Free for players, coaches, clubs, umpires and brands.</p>
-                <Link to="/signup" onClick={() => handleCta('create_profile', 'closing_cta')} className={`${PRIMARY_ON_DARK} mt-8`}>Create a profile</Link>
+                <h2 id="join-title" className={H2}>{t('join.title')}</h2>
+                <p className="mt-5 max-w-[30em] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:text-[20px] lg:leading-[30px]">{t('join.lead')}</p>
+                <Link to="/signup" onClick={() => handleCta('create_profile', 'closing_cta')} className={`${PRIMARY_ON_DARK} mt-8`}>{t('join.cta')}</Link>
                 <div className="mt-6"><Stores source="closing" /></div>
               </div>
             </section>

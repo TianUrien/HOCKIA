@@ -17,6 +17,8 @@ import enCommon from '@/locales/en/common.json'
 import { loadDateFnsLocale } from './format'
 import { setCountryNamesLanguage } from './countryNames'
 import { pseudoCatalog, type Catalog } from './pseudo'
+import { hasPersistedSession } from '@/lib/persistedSession'
+import { isSpanishHome } from '@/lib/publicHome'
 import {
   DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY, isUiLanguage, resolveLanguage, type UiLanguage,
 } from './languages'
@@ -139,9 +141,7 @@ export async function setLanguage(language: UiLanguage, options: { remember?: bo
   await setCountryNamesLanguage(language).catch((error) => logger.warn('[i18n] could not load country names', error))
   await i18n.changeLanguage(language)
   if (typeof document !== 'undefined') document.documentElement.lang = language
-  if (options.remember) {
-    try { window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language) } catch (error) { logger.debug('[i18n] could not store the language', error) }
-  }
+  if (options.remember) rememberLanguage(language)
 }
 
 function storedChoice(): string | null {
@@ -149,6 +149,9 @@ function storedChoice(): string | null {
 }
 
 function resolveNow(profileChoice?: string | null): UiLanguage {
+  // "/es" is the Spanish home page whatever the device says. Not for a member:
+  // they are on their way to Home, in their own language.
+  if (!profileChoice && typeof window !== 'undefined' && isSpanishHome(window.location.pathname) && !hasPersistedSession()) return 'es'
   return resolveLanguage({
     profileChoice,
     storedChoice: typeof window === 'undefined' ? null : storedChoice(),
@@ -168,6 +171,11 @@ export function startupNeedsCatalogs(): boolean {
 export function applyResolvedLanguage(profileChoice?: string | null): Promise<void> {
   const next = resolveNow(profileChoice)
   return next === currentLanguage() ? Promise.resolve() : setLanguage(next)
+}
+
+/** Keeps a choice for the next page load (the public site's language links). */
+export function rememberLanguage(language: UiLanguage): void {
+  try { window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language) } catch (error) { logger.debug('[i18n] could not store the language', error) }
 }
 
 /** The choice stored on this device, if it is a supported language. */

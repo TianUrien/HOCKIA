@@ -49,6 +49,7 @@ export const NOINDEX: RegExp[] = [
 
 export const ROUTE_META: RouteMetaEntry[] = [
   { match: '/', title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION },
+  { match: '/es', title: 'Hockia – La red del hockey sobre césped', description: 'Encuentra tu próximo club de hockey sobre césped. Clubes de todo el mundo publican oportunidades para jugadores/as y entrenadores/as. Crea tu perfil gratis.' },
   { match: '/opportunities', title: 'Field Hockey Jobs & Opportunities – Players & Coaches Worldwide | Hockia', description: 'Open field hockey jobs for players and coaches: clubs across Europe, the Americas, Africa, Asia and Oceania recruiting on Hockia. Apply directly, free.' },
   { match: '/community', title: 'Field Hockey Community – Players, Coaches & Clubs | Hockia', description: 'Meet field hockey players, coaches, clubs and umpires from around the world on Hockia.' },
   { match: /^\/community\/[^/]+$/, title: 'Field Hockey Community | Hockia', description: 'Meet field hockey players, coaches, clubs and umpires from around the world on Hockia.' },

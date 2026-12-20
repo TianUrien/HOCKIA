@@ -4,13 +4,14 @@ import { useAuthStore } from '@/lib/auth'
 import { IS_NATIVE } from '@/lib/isNative'
 import { logger } from '@/lib/logger'
 import { hasPersistedSession } from '@/lib/persistedSession'
+import { isPublicHome } from '@/lib/publicHome'
 import { PageLoader } from '@/components/PageLoader'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
 }
 
-const PUBLIC_ROUTES = ['/', '/signup', '/signin', '/verify-email', '/auth/callback', '/forgot-password', '/reset-password', '/privacy-policy', '/terms', '/developers', '/about', '/faq', '/offline', '/opportunities', '/community', '/world', '/investors', '/invite', '/brands', '/marketplace', '/post', '/players', '/coaches', '/clubs', '/umpires', '/members', '/email-action', '/juniors-waitlist', '/oauth/consent']
+const PUBLIC_ROUTES = ['/', '/es', '/signup', '/signin', '/verify-email', '/auth/callback', '/forgot-password', '/reset-password', '/privacy-policy', '/terms', '/developers', '/about', '/faq', '/offline', '/opportunities', '/community', '/world', '/investors', '/invite', '/brands', '/marketplace', '/post', '/players', '/coaches', '/clubs', '/umpires', '/members', '/email-action', '/juniors-waitlist', '/oauth/consent']
 
 /**
  * ProtectedRoute - Centralized auth guard
@@ -20,6 +21,7 @@ const PUBLIC_ROUTES = ['/', '/signup', '/signin', '/verify-email', '/auth/callba
  *
  * PUBLIC ROUTES (no auth required):
  * - /                    Landing page (hero + CTAs only after 2026 redesign)
+ * - /es                  The landing page in Spanish
  * - /signup              Role selection → AuthScreen in signup mode
  * - /signin              AuthScreen in signin mode (added in redesign)
  * - /verify-email        Email verification instructions
@@ -121,7 +123,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   // The website's home page with no stored session is the exception: nobody
   // can turn out to be signed in, and the prerendered page is already on
   // screen. A loader here wiped it for a moment on every visit.
-  const isSignedOutHome = !IS_NATIVE && location.pathname === '/' && !hasPersistedSession()
+  const isSignedOutHome = !IS_NATIVE && isPublicHome(location.pathname) && !hasPersistedSession()
   if (loading && !isSignedOutHome) {
     // The route's own loader is the same one, so the two read as one wait.
     return <PageLoader />
