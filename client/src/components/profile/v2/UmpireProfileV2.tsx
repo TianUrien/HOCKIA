@@ -24,7 +24,7 @@ import { humanizeToken } from '@/lib/identity'
 import { flagForCountryName } from '@/lib/careerCopy'
 import { publicProfileShareUrl } from '@/lib/profileShare'
 import { dayFirst } from '@/lib/dayFirst'
-import { nextStepPart, NEXT_STEP_COPY, type CompletenessPart } from '@/lib/profileV2'
+import { nextStepPart, NEXT_STEP_COPY, ADD_MATCH_ROUTE, type CompletenessPart } from '@/lib/profileV2'
 import type { Profile } from '@/lib/supabase'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
 import SignInPromptModal from '@/components/SignInPromptModal'
@@ -329,7 +329,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
 
       {/* Matches officiated (the record; never "appointments", founder 2026-10-03) */}
       {(owner || apptCount > 0) && (
-        <Section id="appointments" title={t('umpireProfileV2.matches.title')} count={apptCount > 0 ? apptCount : null} action={owner ? t('umpireProfileV2.matches.add') : apptCount > 3 ? t('umpireProfileV2.matches.seeAll') : null} onAction={() => props.onOpenSection('officiating')}>
+        <Section id="appointments" title={t('umpireProfileV2.matches.title')} count={apptCount > 0 ? apptCount : null} action={owner ? t('umpireProfileV2.matches.add') : apptCount > 3 ? t('umpireProfileV2.matches.seeAll') : null} onAction={() => { if (owner) navigate(ADD_MATCH_ROUTE); else props.onOpenSection('officiating') }}>
           <div className="flex flex-col px-4">
             {appts.appointments.slice(0, 3).map((a) => <AppointmentRow key={a.id} a={a} flag={flagForCountryName(countries, a.location_country)} />)}
             {apptCount === 0 && !appts.loading && <p className="text-body text-ink-3">{t('umpireProfileV2.matches.empty')}</p>}

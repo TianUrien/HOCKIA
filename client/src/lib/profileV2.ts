@@ -44,6 +44,9 @@ function step(key: string, action: NextStepAction): { title: string; subtitle: s
   })
 }
 
+/** The umpire's Matches officiated, opened on its Add editor. */
+export const ADD_MATCH_ROUTE = '/dashboard/profile?tab=officiating&add=match'
+
 export const NEXT_STEP_COPY: Record<string, { title: string; subtitle: string; cta: string; action: NextStepAction }> = {
   photo: step('photo', { kind: 'leaf', section: 'media' }),
   crest: step('crest', { kind: 'edit' }),
@@ -68,7 +71,9 @@ export const NEXT_STEP_COPY: Record<string, { title: string; subtitle: string; c
   level: step('level', { kind: 'edit' }),
   federation: step('federation', { kind: 'edit' }),
   available: step('available', { kind: 'edit' }),
-  appointments: step('appointments', { kind: 'edit' }),
+  // Matches officiated with the Add editor open: Edit profile has no match
+  // fields (iPhone check of 1.3.30, fault 31).
+  appointments: step('appointments', { kind: 'route', to: ADD_MATCH_ROUTE }),
   country: step('country', { kind: 'edit' }),
   year_founded: step('yearFounded', { kind: 'edit' }),
   contact: step('contact', { kind: 'edit' }),
