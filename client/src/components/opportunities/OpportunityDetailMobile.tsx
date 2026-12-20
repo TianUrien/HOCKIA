@@ -2,7 +2,8 @@ import { RoleAiEntry } from '@/components/hockiaAi/RoleAiEntry'
 import { ClubNoteOriginal } from './ClubNoteOriginal'
 import { roleViewerGate } from '@/lib/roleViewerGate'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { savedScroll } from '@/hooks/useScrollRestore'
 import { supabase } from '@/lib/supabase'
 import { Check, ChevronRight, MessageCircle, Share, X } from 'lucide-react'
 import type { Vacancy } from '@/lib/supabase'
@@ -157,6 +158,27 @@ export function OpportunityDetailMobile({
   const heroTitleRef = useRef<HTMLHeadingElement>(null)
   const coverRestTop = useRef<number | null>(null)
   const [barOn, setBarOn] = useState(false)
+  // The bar, the glass buttons and the clock cross-fade only when the member
+  // scrolls. Until their first own touch, wheel or key on this page, a change
+  // comes from the first measure or from Back returning to the place being
+  // read (useScrollRestore): a jump, so it happens at once. Cross-fading it
+  // showed both titles over each other (iPhone check of 1.3.30, fault 30).
+  const [barFades, setBarFades] = useState(false)
+  // Back to a place being read: be there before the first paint, so the screen
+  // never shows its top (glass buttons, light clock) for a frame first. The
+  // page's useScrollRestore then finds the window in place and keeps it there.
+  const navigationType = useNavigationType()
+  const restoreTo = useRef(navigationType === 'POP' ? savedScroll(location.key) : 0)
+  useEffect(() => {
+    const opts = { passive: true, capture: true } as const
+    const events = ['touchstart', 'wheel', 'keydown'] as const
+    const on = () => { setBarFades(true); off() }
+    const off = () => events.forEach((e) => document.removeEventListener(e, on, { capture: true }))
+    events.forEach((e) => document.addEventListener(e, on, opts))
+    return off
+  }, [])
+  const barFade = barFades ? 'transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none' : ''
+  const controlsFade = barFades ? 'transition-opacity duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none' : ''
   useLayoutEffect(() => {
     const update = () => {
       const cover = coverRef.current
@@ -168,6 +190,7 @@ export function OpportunityDetailMobile({
       const scrolled = coverTop < coverRestTop.current - 1
       setBarOn(scrolled && title.getBoundingClientRect().top <= controls.getBoundingClientRect().bottom)
     }
+    if (restoreTo.current > 1 && Math.abs(window.scrollY - restoreTo.current) > 1) window.scrollTo({ top: restoreTo.current, left: 0, behavior: 'instant' })
     update()
     // Captured: an inner box's scroll event does not bubble to the document.
     document.addEventListener('scroll', update, { passive: true, capture: true })
@@ -240,10 +263,11 @@ export function OpportunityDetailMobile({
     <div className="bg-white pb-[calc(84px+env(safe-area-inset-bottom))]" data-testid="role-detail">
       <CoverStatusBar cover={coverRef} covered={barOn} />
       <div
-        className={`fixed inset-x-0 top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-[20px] transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none lg:hidden ${barOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'}`}
+        className={`fixed inset-x-0 top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-[20px] ${barFade} lg:hidden ${barOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'}`}
         aria-hidden={!barOn}
         inert={!barOn}
         data-testid="role-top-bar"
+        data-fades={barFades}
       >
         <div className="flex h-12 items-center pl-4 pr-1">
           <p className="min-w-0 flex-1 truncate text-body font-semibold text-ink-1" data-testid="role-top-bar-title">{headline.title}</p>
@@ -261,7 +285,7 @@ export function OpportunityDetailMobile({
       {/* Hero: the cover under the status bar, glass controls, the title pinned to the bottom. */}
       <div ref={coverRef}>
       <RoleCover coverUrl={vacancy.cover_url} crestUrl={identity.displayLogo} palette={palette} scrim="hero" className="w-full" style={{ height: HERO_HEIGHT }}>
-        <div ref={heroControlsRef} className={`fixed right-4 z-30 flex items-center gap-2.5 transition-opacity duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none lg:absolute ${barOn ? 'pointer-events-none opacity-0' : ''}`} style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }} aria-hidden={barOn} inert={barOn} data-testid="role-hero-controls">
+        <div ref={heroControlsRef} className={`fixed right-4 z-30 flex items-center gap-2.5 ${controlsFade} lg:absolute ${barOn ? 'pointer-events-none opacity-0' : ''}`} style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }} aria-hidden={barOn} inert={barOn} data-testid="role-hero-controls">
           {/* Only the owner can open a draft: nothing to share yet. */}
           {!draft && (
           <button type="button" onClick={() => void share()} aria-label={t('detail.share')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px] before:absolute before:-inset-1 before:content-['']" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
