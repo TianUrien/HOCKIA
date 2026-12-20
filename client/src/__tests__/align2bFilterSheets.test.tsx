@@ -100,7 +100,7 @@ describe('OpportunityFiltersSheet', () => {
 
 describe('CommunityFiltersDrawer', () => {
   const state = (over: Partial<CommunityFiltersState> = {}): CommunityFiltersState => ({
-    searchQuery: '', setSearchQuery: vi.fn(),
+    searchQuery: '', setSearchQuery: vi.fn(), clearFiltersKeepSearch: vi.fn(),
     filters: { ...defaultFilters('player'), position: ['forward'] },
     updateFilter: vi.fn() as CommunityFiltersState['updateFilter'], clearFilters: vi.fn(), togglePosition: vi.fn(),
     showFilters: true, setShowFilters: vi.fn(), sort: 'newest' as CommunityFiltersState['sort'], setSort: vi.fn(),

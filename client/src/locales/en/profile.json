@@ -531,7 +531,7 @@
       "umpire": "Peer notes from Hockia members.",
       "club": "Notes from players, coaches, and visitors.",
       "brand": "Notes from the Hockia community.",
-      "default": "Verified testimonials from Hockia members."
+      "default": "What other members say."
     },
     "ownerHint": {
       "umpire": "You can't leave a comment on your own profile, but other members can. Ask a colleague, umpire manager, or coach to share one.",
@@ -563,18 +563,18 @@
       "title": "Posting tips",
       "constructive": "Stay constructive. Your profile name is shown with every comment.",
       "specific": "Reference specific games, training moments, or character traits.",
-      "minimum": "Respect the minimum length and select a sentiment before submitting."
+      "minimum": "Respect the minimum length and choose a rating before posting."
     },
     "toasts": {
       "loadFailed": "Failed to load comments. Please try again.",
       "signInRequired": "You need to sign in with a profile to leave a comment.",
       "tooShort_one": "Comments must be at least {{count}} character.",
       "tooShort_other": "Comments must be at least {{count}} characters.",
-      "sentimentToPost": "Select a sentiment to post your comment.",
+      "sentimentToPost": "Choose a rating to post your comment.",
       "contentBlocked": "Content violates community guidelines.",
       "posted": "Thanks for sharing feedback!",
       "postFailed": "Unable to post your comment. Please try again.",
-      "sentimentToSave": "Select a sentiment before saving changes.",
+      "sentimentToSave": "Choose a rating before saving your changes.",
       "updated": "Your comment was updated.",
       "updateFailed": "Unable to save your changes. Please try again.",
       "deleted": "Comment deleted.",

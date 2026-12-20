@@ -230,6 +230,8 @@ export default function CommunityPage() {
   const { searchQuery, setSearchQuery, filters, updateFilter, clearFilters, isNarrowed, sort, setSort, showFilters, setShowFilters, setApplyContextFit } = filtersState
   const { countries } = useCountries()
   const scopeLine = scopedRole && !scopePending ? scopeBannerLine(scopeFilters(activeScopeRow, countries), scopedRole) : null
+  // A search looks past the scope's team and region (PeopleListView), so the banner stops naming them.
+  const shownScopeLine = scopedRole && scopeLine && searchQuery.trim() ? scopeBannerLine(scopeFilters(null, countries), scopedRole) : scopeLine
   useEffect(() => { if (viewerId && scopeLine) writeScopeLine(viewerId, hintTab, scopeLine) }, [viewerId, hintTab, scopeLine])
   const pendingScopeLine = useMemo(() => (scopePending ? readScopeLine(viewerId, hintTab) : null), [scopePending, viewerId, hintTab])
   // A player scope that narrows the grid (team / region): the heading counts
@@ -239,6 +241,21 @@ export default function CommunityPage() {
     const f = scopeFilters(activeScopeRow, countries)
     return f.categories.length > 0 || f.countryIds.length > 0 || !!f.location
   })()
+  // "Search everyone", offered when a search finds nobody: drops what narrows
+  // the list besides the words (picked filters, the scope's role on All). The
+  // scope's role comes back when the search is cleared.
+  const widenedForSearch = useRef(false)
+  const roleFromScope = scopeReshaping && activeTab === 'all'
+  const searchEveryone = filtersState.hasActiveFilters || roleFromScope ? () => {
+    filtersState.clearFiltersKeepSearch()
+    if (roleFromScope) { widenedForSearch.current = true; setShowEveryone(true) }
+  } : undefined
+  const searchEmpty = searchQuery.trim() === ''
+  useEffect(() => {
+    if (!searchEmpty || !widenedForSearch.current) return
+    widenedForSearch.current = false
+    setShowEveryone(false)
+  }, [searchEmpty])
   // Removable active-filter chips shown below the search bar; its length is also
   // the "Filters · N" badge count. Role is intentionally excluded (the chip row
   // already shows it). Rebuilt each render so onRemove closes over current state.
@@ -596,7 +613,7 @@ export default function CommunityPage() {
                         <Trans
                           t={t}
                           i18nKey="page.scopeBanner"
-                          values={{ scope: scopeLine }}
+                          values={{ scope: shownScopeLine }}
                           components={{ b: <span className="font-semibold" /> }}
                         />
                       ) : (
@@ -628,6 +645,7 @@ export default function CommunityPage() {
                       scopeReshaping={scopeReshaping}
                       scopePending={scopePending && contextTab}
                       clubView={clubView}
+                      onSearchEveryone={searchEveryone}
                     />
                   </BrandOffersSection>
                 ) : (
@@ -641,6 +659,7 @@ export default function CommunityPage() {
                   scopeReshaping={scopeReshaping}
                   scopePending={scopePending && contextTab}
                   clubView={clubView}
+                  onSearchEveryone={searchEveryone}
                 />
                 )}
               </div>

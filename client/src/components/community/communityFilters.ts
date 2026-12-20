@@ -137,6 +137,8 @@ export interface CommunityFiltersState {
   setApplyContextFit: (value: boolean) => void
   /** Has the user narrowed beyond the chip-driven role? */
   hasActiveFilters: boolean
+  /** Drops the picked filters, not the words being searched ("Search everyone"). */
+  clearFiltersKeepSearch: () => void
   /** Search query OR any active filter — drives the carousel hide. */
   isNarrowed: boolean
 }
@@ -201,6 +203,10 @@ export function useCommunityFiltersState(
     setSearchQuery('')
   }, [roleFilter, setFilters, setSearchQuery])
 
+  const clearFiltersKeepSearch = useCallback(() => {
+    setFilters(defaultFilters(roleFilter ?? 'all'))
+  }, [roleFilter, setFilters])
+
   const hasActiveFilters = useMemo(() => {
     const expectedRole = roleFilter ?? 'all'
     return (
@@ -233,6 +239,7 @@ export function useCommunityFiltersState(
     filters,
     updateFilter,
     clearFilters,
+    clearFiltersKeepSearch,
     togglePosition,
     showFilters,
     setShowFilters,

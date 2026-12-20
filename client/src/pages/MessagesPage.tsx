@@ -13,6 +13,8 @@ import Header from '@/components/Header'
 import { ConversationSkeleton } from '@/components/Skeleton'
 import { NewMessageModal } from '@/components'
 import { queryClient } from '@/lib/queryClient'
+import { entryBehind } from '@/lib/returnTo'
+import { openedInApp } from '@/components/world/worldNav'
 import { qk } from '@/lib/queryKeys'
 import { monitor } from '@/lib/monitor'
 import { logger } from '@/lib/logger'
@@ -94,23 +96,25 @@ interface Conversation {
   origin?: ConversationOrigin
 }
 
-/** "‹ Inbox" by default; when the chat was opened from somewhere else, name
- *  that destination ("‹ Profile", "‹ Opportunity"); "Back" only as a fallback. */
-function backLabelFor(state: { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null): string {
+/** The screen the arrow goes to: the one the opener named, else the one right
+ *  behind. "Messages" when that is the list, or nothing is behind (Back opens
+ *  it). A screen without a name here gives the arrow alone (iPhone review
+ *  2026-12-20: a chat opened from Activity said "Messages"). */
+function backLabelFor(state: { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null, behind: string | null): string | undefined {
   // The opener names itself (Applicant review → the applicant's first name, D1.21).
   if (typeof state?.backLabel === 'string' && state.backLabel.trim()) return state.backLabel.trim()
-  const path = typeof state?.returnTo === 'string' ? state.returnTo : typeof state?.from === 'string' ? state.from : null
-  if (!path) return tInbox('messagesPage.back.inbox')
+  const path = typeof state?.returnTo === 'string' ? state.returnTo : typeof state?.from === 'string' ? state.from : behind
+  if (!path) return openedInApp() ? undefined : tInbox('messagesPage.back.inbox')
   if (/^\/(players|coaches|clubs|brands|umpires)\b/.test(path)) return tInbox('messagesPage.back.profile')
-  if (/^\/dashboard\b/.test(path)) return tInbox('messagesPage.back.profile')
+  if (/^\/dashboard\/profile\b/.test(path)) return tInbox('messagesPage.back.profile')
   if (/^\/opportunities\/[^/]+/.test(path)) return tInbox('messagesPage.back.opportunity')
   if (/^\/opportunities\b/.test(path)) return tInbox('messagesPage.back.opportunities')
   if (/^\/community\b/.test(path)) return tInbox('messagesPage.back.community')
   // Phone tabs (nav v2): /inbox is Messages, /inbox/activity and /inbox/requests are Activity.
   if (/^\/(inbox\/(activity|requests)|notifications)\b/.test(path)) return tInbox('messagesPage.back.activity')
-  if (/^\/inbox\b/.test(path)) return tInbox('messagesPage.back.inbox')
+  if (/^\/(inbox|messages)\b/.test(path)) return tInbox('messagesPage.back.inbox')
   if (/^\/home\b/.test(path)) return tInbox('messagesPage.back.home')
-  return tInbox('messagesPage.back.fallback')
+  return undefined
 }
 
 export default function MessagesPage() {
@@ -118,6 +122,7 @@ export default function MessagesPage() {
   const { user, profile: viewerProfile } = useAuthStore()
   const location = useLocation()
   const navigate = useNavigate()
+  const [behind] = useState(entryBehind)
   const { conversationId: conversationIdParam } = useParams<{ conversationId?: string }>()
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
   const conversationIdFromQuery = searchParams.get('conversation')
@@ -1119,7 +1124,7 @@ export default function MessagesPage() {
     return <Navigate to="/inbox" replace />
   }
 
-  const threadBackLabel = backLabelFor(location.state as { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null)
+  const threadBackLabel = backLabelFor(location.state as { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null, behind)
   if (loading && shouldHideGlobalHeader) return <ThreadSkeleton onBack={handleBackToList} backLabel={threadBackLabel} fullScreen />
 
   if (loading) {

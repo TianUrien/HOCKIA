@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { Flag, MessageSquare, MessageSquarePlus, ShieldAlert, UserCheck, Share2 } from 'lucide-react'
 import * as Sentry from '@sentry/react'
@@ -140,6 +140,13 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
   const [creating, setCreating] = useState(false)
   const [composerContent, setComposerContent] = useState('')
   const [composerRating, setComposerRating] = useState<CommentRating | ''>('')
+  // What is missing to post or save, said next to it and not only in a passing message.
+  const [missing, setMissing] = useState<{ field: 'text' | 'rating'; message: string } | null>(null)
+  const missingRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { if (missing) missingRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [missing])
+  const missingLine = (field: 'text' | 'rating') => missing?.field === field ? (
+    <p ref={missingRef} role="alert" className="scroll-my-6 text-sm font-medium text-status-danger" data-testid={`comment-missing-${field}`}>{missing.message}</p>
+  ) : null
   const [isEditing, setIsEditing] = useState(false)
   const [editContent, setEditContent] = useState('')
   const [editRating, setEditRating] = useState<CommentRating | ''>('')
@@ -285,21 +292,22 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
 
     const trimmed = composerContent.trim()
     if (trimmed.length < MIN_LENGTH) {
-      addToast(t('commentsTab.toasts.tooShort', { count: MIN_LENGTH }), 'error')
+      setMissing({ field: 'text', message: t('commentsTab.toasts.tooShort', { count: MIN_LENGTH }) })
       return
     }
 
     if (!composerRating) {
-      addToast(t('commentsTab.toasts.sentimentToPost'), 'error')
+      setMissing({ field: 'rating', message: t('commentsTab.toasts.sentimentToPost') })
       return
     }
 
     const filterResult = checkContent(trimmed)
     if (!filterResult.allowed) {
-      addToast(filterResult.reason || t('commentsTab.toasts.contentBlocked'), 'error')
+      setMissing({ field: 'text', message: filterResult.reason || t('commentsTab.toasts.contentBlocked') })
       return
     }
 
+    setMissing(null)
     setCreating(true)
     try {
       Sentry.addBreadcrumb({
@@ -352,15 +360,16 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
 
     const trimmed = editContent.trim()
     if (trimmed.length < MIN_LENGTH) {
-      addToast(t('commentsTab.toasts.tooShort', { count: MIN_LENGTH }), 'error')
+      setMissing({ field: 'text', message: t('commentsTab.toasts.tooShort', { count: MIN_LENGTH }) })
       return
     }
 
     if (!editRating) {
-      addToast(t('commentsTab.toasts.sentimentToSave'), 'error')
+      setMissing({ field: 'rating', message: t('commentsTab.toasts.sentimentToSave') })
       return
     }
 
+    setMissing(null)
     setEditing(true)
     try {
       Sentry.addBreadcrumb({
@@ -510,7 +519,7 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
                 <textarea
                   id="comment-content"
                   value={composerContent}
-                  onChange={(event) => setComposerContent(event.target.value.slice(0, MAX_LENGTH))}
+                  onChange={(event) => { setComposerContent(event.target.value.slice(0, MAX_LENGTH)); if (missing?.field === 'text') setMissing(null) }}
                   rows={4}
                   placeholder={composerPlaceholderFor(t, profileRole)}
                   autoCapitalize="sentences"
@@ -523,6 +532,7 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
                     {composerContent.trim().length}/{MAX_LENGTH}
                   </span>
                 </div>
+                {missingLine('text')}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
@@ -540,13 +550,14 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
                       value={option.value}
                       className="sr-only"
                       checked={composerRating === option.value}
-                      onChange={() => setComposerRating(option.value)}
+                      onChange={() => { setComposerRating(option.value); if (missing?.field === 'rating') setMissing(null) }}
                     />
                     <p className="font-semibold">{t(`commentsTab.rating.${option.key}.label`)}</p>
                     <p className="text-xs text-gray-500 mt-0.5">{t(`commentsTab.rating.${option.key}.description`)}</p>
                   </label>
                 ))}
               </div>
+              {missingLine('rating')}
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-gray-500">
@@ -650,7 +661,7 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
                       <textarea
                         aria-label={t('commentsTab.edit.fieldLabel')}
                         value={editContent}
-                        onChange={(event) => setEditContent(event.target.value.slice(0, MAX_LENGTH))}
+                        onChange={(event) => { setEditContent(event.target.value.slice(0, MAX_LENGTH)); if (missing?.field === 'text') setMissing(null) }}
                         rows={4}
                         autoCapitalize="sentences"
                         spellCheck
@@ -660,6 +671,7 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
                         <span>{t('commentsTab.minLength', { count: MIN_LENGTH })}</span>
                         <span>{editContent.trim().length}/{MAX_LENGTH}</span>
                       </div>
+                      {missingLine('text')}
 
                       <div className="grid gap-3 sm:grid-cols-3">
                         {ratingOptions.map((option) => (
@@ -676,18 +688,19 @@ export default function CommentsTab({ profileId, highlightedCommentIds, profileR
                               value={option.value}
                               className="sr-only"
                               checked={editRating === option.value}
-                              onChange={() => setEditRating(option.value)}
+                              onChange={() => { setEditRating(option.value); if (missing?.field === 'rating') setMissing(null) }}
                             />
                             <p className="font-semibold">{t(`commentsTab.rating.${option.key}.label`)}</p>
                             <p className="text-xs text-gray-500 mt-0.5">{t(`commentsTab.rating.${option.key}.description`)}</p>
                           </label>
                         ))}
                       </div>
+                      {missingLine('rating')}
 
                       <div className="flex flex-wrap items-center gap-3">
                         <button
                           type="button"
-                          onClick={() => setIsEditing(false)}
+                          onClick={() => { setIsEditing(false); setMissing(null) }}
                           className="inline-flex items-center justify-center rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
                         >
                           {t('commentsTab.edit.cancel')}
