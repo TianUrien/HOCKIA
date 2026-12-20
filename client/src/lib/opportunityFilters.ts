@@ -99,3 +99,25 @@ export function countryCounts(list: Vacancy[]): [string, number][] {
   }
   return [...tally.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 }
+
+/**
+ * The list's filters as kept on its own history entry, so Back from an
+ * opportunity returns to the same filtered list (iPhone check of 1.3.30,
+ * fault 27). Anything that is not exactly this shape reads as "nothing kept".
+ */
+export function roleFiltersFromState(state: unknown): RoleFilters | null {
+  const f = (state as { listFilters?: unknown } | null)?.listFilters as Partial<RoleFilters> | null | undefined
+  if (!f || typeof f !== 'object') return null
+  if (f.type !== 'all' && f.type !== 'player' && f.type !== 'coach') return null
+  if (typeof f.position !== 'string' || typeof f.gender !== 'string' || typeof f.eligibleOnly !== 'boolean') return null
+  if (!Array.isArray(f.package) || f.package.some((k) => typeof k !== 'string')) return null
+  return {
+    type: f.type,
+    position: f.position,
+    gender: f.gender,
+    package: f.package,
+    eligibleOnly: f.eligibleOnly,
+    noEuPassport: f.noEuPassport === true,
+    country: typeof f.country === 'string' ? f.country : '',
+  }
+}
