@@ -202,7 +202,7 @@ export default function Landing() {
         <section aria-labelledby="hero-title" data-testid="hero" className="relative isolate flex min-h-[100svh] flex-col justify-end lg:max-h-[1100px] lg:min-h-[max(100svh,720px)]">
           {/* The photo runs into the page's night on the side of the words. */}
           <picture>
-            <source media="(max-width: 1023px)" srcSet="/landing/hero-phone.webp" width={900} height={962} />
+            <source media="(max-width: 1023px)" srcSet="/landing/hero-phone.webp" width={720} height={770} />
             <img
               src="/landing/hero.webp"
               alt={t('hero.photo')}
