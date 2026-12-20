@@ -12,9 +12,10 @@ import { afterPaint } from '@/lib/afterPaint'
  * the window and for one with its own scrolling box. On desktop and the web
  * the strip has no height.
  */
-export function CoverStatusBar({ cover }: { cover: RefObject<HTMLElement | null> }) {
+export function CoverStatusBar({ cover, covered }: { cover: RefObject<HTMLElement | null>; /** A screen whose own top bar takes over before the cover has gone says when: the clock turns dark with that bar. */ covered?: boolean }) {
   const strip = useRef<HTMLDivElement>(null)
-  const [past, setPast] = useState(false)
+  const [coverGone, setPast] = useState(false)
+  const past = covered ?? coverGone
   useEffect(() => {
     const update = () => {
       const el = cover.current

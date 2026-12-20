@@ -511,4 +511,80 @@ describe('Role detail header', () => {
     expect(screen.getByTestId('role-detail-position')).toHaveTextContent('Forward')
     expect(screen.getByTestId('role-detail-team-tag')).toHaveTextContent("Women's")
   })
+  // iPhone check of 1.3.30, fault 26: Close, Share and More scrolled away with the cover.
+  it('Close stays on screen: glass buttons over the cover, then a white bar with the title', () => {
+    const onClose = vi.fn()
+    render(
+      <MemoryRouter>
+        <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+          countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} onClose={onClose} />
+      </MemoryRouter>,
+    )
+    const hero = screen.getByTestId('role-hero-controls')
+    const bar = screen.getByTestId('role-top-bar')
+    const title = screen.getByTestId('role-title')
+    const cover = title.closest('div[class*="w-full"]')?.parentElement as HTMLElement
+    const box = (top: number, height: number) => () => ({ top, bottom: top + height, left: 0, right: 393, width: 393, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    // The glass buttons sit at 55..91; the cover is 440 tall and its title starts 330 down it.
+    hero.getBoundingClientRect = box(55, 36)
+    const scrollTo = (y: number) => {
+      cover.getBoundingClientRect = box(-y, 440)
+      title.getBoundingClientRect = box(330 - y, 40)
+      fireEvent.scroll(document)
+    }
+    // At rest, and while the title is still below the buttons: glass buttons held in place.
+    scrollTo(0)
+    scrollTo(200)
+    expect(hero.className).toContain('fixed')
+    expect(hero).not.toHaveAttribute('inert')
+    expect(bar).toHaveAttribute('inert')
+    expect(bar).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'false')
+    // The title reaches the buttons, with most of the cover still on screen: the bar takes over.
+    scrollTo(239)
+    expect(bar).not.toHaveAttribute('inert')
+    expect(hero).toHaveAttribute('inert')
+    expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'true')
+    expect(screen.getByTestId('role-top-bar-title')).toHaveTextContent('Forward')
+    expect(within(bar).getByTestId('role-top-bar-share')).toHaveAccessibleName(within(hero).getAllByRole('button', { hidden: true })[0].getAttribute('aria-label') ?? '')
+    fireEvent.click(screen.getByTestId('role-top-bar-close'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    // The same line on the way up.
+    scrollTo(238)
+    expect(bar).toHaveAttribute('inert')
+    expect(hero).not.toHaveAttribute('inert')
+  })
+
+  it('the line over the title ends 8 pt before the glass buttons and wraps, never cut', () => {
+    authState = { user: { id: 'me' }, profile: { id: 'me', role: 'player' } }
+    detail({})
+    const eyebrow = screen.getByTestId('role-eyebrow')
+    const buttons = screen.getByTestId('role-hero-controls').children.length
+    expect(eyebrow.style.paddingRight).toBe(`${buttons * 36 + (buttons - 1) * 10 + 8}px`)
+    expect(eyebrow.className).toContain('break-words')
+    expect(eyebrow.className).not.toMatch(/truncate|line-clamp|whitespace-nowrap/)
+  })
+
+  it('a title that starts above the buttons at rest keeps the glass buttons until the first scroll', () => {
+    render(
+      <MemoryRouter>
+        <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+          countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} />
+      </MemoryRouter>,
+    )
+    const hero = screen.getByTestId('role-hero-controls')
+    const bar = screen.getByTestId('role-top-bar')
+    const title = screen.getByTestId('role-title')
+    const cover = title.closest('div[class*="w-full"]')?.parentElement as HTMLElement
+    const box = (top: number, height: number) => () => ({ top, bottom: top + height, left: 0, right: 393, width: 393, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    hero.getBoundingClientRect = box(55, 36)
+    title.getBoundingClientRect = box(60, 320)
+    cover.getBoundingClientRect = box(0, 440)
+    fireEvent.scroll(document)
+    expect(bar).toHaveAttribute('inert')
+    cover.getBoundingClientRect = box(-4, 440)
+    title.getBoundingClientRect = box(56, 320)
+    fireEvent.scroll(document)
+    expect(bar).not.toHaveAttribute('inert')
+  })
 })

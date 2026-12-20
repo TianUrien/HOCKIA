@@ -80,6 +80,8 @@ interface OpportunityDetailMobileProps {
 }
 
 const HERO_HEIGHT = 440
+/** Width of the glass buttons on the cover: 36 pt each, 10 pt apart. */
+const heroControlsWidth = (count: number) => count * 36 + (count - 1) * 10
 
 /**
  * Opportunity detail (Figma O2 148:231 / O2b 156:606, Opportunities v2):
@@ -140,6 +142,35 @@ export function OpportunityDetailMobile({
   const [wordsOpen, setWordsOpen] = useState(false)
 
   const coverRef = useRef<HTMLDivElement>(null)
+  // Close, Share and More stay on screen all the way down (iPhone check of
+  // 1.3.30, fault 26). Over the cover they are the glass buttons, held in
+  // place. When the cover's title reaches them, the white bar takes over with
+  // the title on one line, so nothing ever passes under the buttons; the same
+  // line hands back on the way up. The title is measured: it takes 1 to 3
+  // lines. A title that already starts above the line (very long, or a short
+  // screen) keeps the glass buttons at rest and hands over on the first scroll.
+  const heroControlsRef = useRef<HTMLDivElement>(null)
+  const heroControlCount = 1 + (draft ? 0 : 1) + (showMore ? 1 : 0)
+  const heroTitleRef = useRef<HTMLHeadingElement>(null)
+  const coverRestTop = useRef<number | null>(null)
+  const [barOn, setBarOn] = useState(false)
+  useEffect(() => {
+    const update = () => {
+      const cover = coverRef.current
+      const title = heroTitleRef.current
+      const controls = heroControlsRef.current
+      if (!cover || !title || !controls) return
+      const coverTop = cover.getBoundingClientRect().top
+      if (coverRestTop.current === null) coverRestTop.current = coverTop
+      const scrolled = coverTop < coverRestTop.current - 1
+      setBarOn(scrolled && title.getBoundingClientRect().top <= controls.getBoundingClientRect().bottom)
+    }
+    update()
+    // Captured: an inner box's scroll event does not bubble to the document.
+    document.addEventListener('scroll', update, { passive: true, capture: true })
+    window.addEventListener('resize', update)
+    return () => { document.removeEventListener('scroll', update, { capture: true }); window.removeEventListener('resize', update) }
+  }, [])
 
   // A decline can carry the club's own note (Figma 04 Club · Decline). The
   // player reads it here, where My applications' "Read the club's note" lands.
@@ -204,11 +235,30 @@ export function OpportunityDetailMobile({
 
   return (
     <div className="bg-white pb-[calc(84px+env(safe-area-inset-bottom))]" data-testid="role-detail">
-      <CoverStatusBar cover={coverRef} />
+      <CoverStatusBar cover={coverRef} covered={barOn} />
+      <div
+        className={`fixed inset-x-0 top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-[20px] transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none lg:hidden ${barOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'}`}
+        aria-hidden={!barOn}
+        inert={!barOn}
+        data-testid="role-top-bar"
+      >
+        <div className="flex h-12 items-center pl-4 pr-1">
+          <p className="min-w-0 flex-1 truncate text-body font-semibold text-ink-1" data-testid="role-top-bar-title">{headline.title}</p>
+          {!draft && (
+            <button type="button" onClick={() => void share()} aria-label={t('detail.share')} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-1" data-testid="role-top-bar-share">
+              <Share className="h-[22px] w-[22px]" strokeWidth={1.6} />
+            </button>
+          )}
+          {showMore && <MoreMenu items={[report.item]} label={t('detail.moreOptions')} title={vacancy.title ?? undefined} triggerClassName="flex h-11 w-11 shrink-0 items-center justify-center text-ink-1" iconClassName="h-[22px] w-[22px]" testId="role-top-bar-more" />}
+          <button type="button" onClick={close} aria-label={t('detail.close')} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-1" data-testid="role-top-bar-close">
+            <X className="h-[22px] w-[22px]" strokeWidth={1.8} />
+          </button>
+        </div>
+      </div>
       {/* Hero: the cover under the status bar, glass controls, the title pinned to the bottom. */}
       <div ref={coverRef}>
       <RoleCover coverUrl={vacancy.cover_url} crestUrl={identity.displayLogo} palette={palette} scrim="hero" className="w-full" style={{ height: HERO_HEIGHT }}>
-        <div className="absolute right-4 flex items-center gap-2.5" style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }}>
+        <div ref={heroControlsRef} className={`fixed right-4 z-30 flex items-center gap-2.5 transition-opacity duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none lg:absolute ${barOn ? 'pointer-events-none opacity-0' : ''}`} style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }} aria-hidden={barOn} inert={barOn} data-testid="role-hero-controls">
           {/* Only the owner can open a draft: nothing to share yet. */}
           {!draft && (
           <button type="button" onClick={() => void share()} aria-label={t('detail.share')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px] before:absolute before:-inset-1 before:content-['']" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
@@ -225,8 +275,9 @@ export function OpportunityDetailMobile({
           </button>
         </div>
         <div className="absolute inset-x-4 bottom-5 flex flex-col gap-2.5">
-          {eyebrow && <p className="text-caption font-semibold tracking-[0.04em] text-white/85" data-testid="role-eyebrow">{eyebrow}</p>}
-          <h1 className="break-words text-title-xl text-white" data-testid="role-title">{headline.title}</h1>
+          {/* It meets the held glass buttons just before the hand-over: it ends 8 pt before the first of them and wraps, never cut. */}
+          {eyebrow && <p className="break-words text-caption font-semibold tracking-[0.04em] text-white/85" style={{ paddingRight: heroControlsWidth(heroControlCount) + 8 }} data-testid="role-eyebrow">{eyebrow}</p>}
+          <h1 ref={heroTitleRef} className="break-words text-title-xl text-white" data-testid="role-title">{headline.title}</h1>
           <div className="flex flex-wrap gap-1.5" data-testid="role-detail-meta">
             {positionText && <GlassChip testId="role-detail-position">{positionText}</GlassChip>}
             {pill && family && <GlassChip dotClass={CATEGORY_DOT_ON_PHOTO_CLASSES[family]} testId="role-detail-team-tag">{pill.label}</GlassChip>}
