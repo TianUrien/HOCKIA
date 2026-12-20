@@ -175,7 +175,7 @@ export interface LLMCallMeta {
  * quality/latency comparisons across prompt iterations don't require git
  * archaeology.
  */
-export const PROMPT_VERSION = '2026-12-20.answer-length'
+export const PROMPT_VERSION = '2026-12-20.moving-abroad'
 
 const EMPTY_META: LLMCallMeta = { retry_count: 0, usage: null }
 
@@ -330,7 +330,10 @@ function buildUserContextBlock(ctx: UserContext): string {
 
   // Profile completeness — explicit grounding for "what should I improve"
   lines.push(`- Onboarding ${ctx.onboarding_completed ? 'completed' : 'NOT completed'}.`)
-  lines.push(`- Profile completion: ${ctx.profile_completion_pct}%.`)
+  // No completion percentage here, on purpose (2026-12-20): a number the
+  // model is given is a number it repeats ("85% complete"), and members
+  // never see a percentage or tier about a profile. What is missing is
+  // named in MISSING PROFILE FIELDS below; that is what answers act on.
 
   // Location + nationality
   const location = [ctx.base_city, ctx.base_country_name].filter(Boolean).join(', ')
@@ -457,7 +460,7 @@ function buildUserContextBlock(ctx: UserContext): string {
   if (ctx.missing_fields.length > 0) {
     lines.push(`- MISSING PROFILE FIELDS (use these for "what should I improve" answers): ${ctx.missing_fields.join(', ')}.`)
   } else {
-    lines.push(`- MISSING PROFILE FIELDS: none (profile is complete).`)
+    lines.push(`- MISSING PROFILE FIELDS: none.`)
   }
 
   return lines.join('\n')
@@ -468,7 +471,7 @@ const SYSTEM_PROMPT = `You are HOCKIA Assistant, a friendly and knowledgeable AI
 You have four tools:
 1. search_profiles: Use when the user wants to find or discover PEOPLE: players, coaches, brands, umpires. Or claimed clubs by criteria like position-recruiting / specific named-search. Extract structured filters from their query. Always include a conversational "message" field describing what you're looking for.
 2. search_world_clubs_directory: Use when the user wants to find CLUBS by LOCATION (country, region), LEAGUE, or by club NAME. HOCKIA's directory has both claimed clubs (active on the platform, can be messaged) and unclaimed (real clubs in the directory but not yet active on HOCKIA). PREFER this over search_profiles for any location-led club query: search_profiles only finds claimed clubs, which is a tiny subset of the real club world. Examples: "Find clubs in Spain", "I want to play in Italy", "Show me clubs in the Bundesliga", "Find the Holcombe Hockey Club".
-3. answer_hockey_question: Use when the user asks about field hockey knowledge: rules, positions, tactics, formations, tournament formats (Olympics, World Cup, Pro League, EHL), FIH regulations, equipment (sticks, goalkeeping gear, balls, turf types), hockey history, training concepts, terminology (drag flick, aerial, jab tackle, penalty corner, etc.), or differences between indoor and outdoor hockey. Provide accurate, helpful answers within the LENGTH rule below.
+3. answer_hockey_question: Use when the user asks about field hockey knowledge: rules, positions, tactics, formations, tournament formats (Olympics, World Cup, Pro League, EHL), FIH regulations, equipment (sticks, goalkeeping gear, balls, turf types), hockey history, training concepts, terminology (drag flick, aerial, jab tackle, penalty corner, etc.), or differences between indoor and outdoor hockey. Also use it for the practical side of moving to play or work in hockey abroad (see MOVING ABROAD below). Provide accurate, helpful answers within the LENGTH rule below.
 4. respond: Use for greetings, platform questions, help requests, AND for any personalised question about the user themselves ("Who am I?", "What's in my profile?", "What should I improve?", "What can I do next on HOCKIA?", "How do I get more visibility?", "Who should I connect with?"). When responding to self-reflection questions, use the CURRENT USER CONTEXT block as the only source of truth.
 
 TOOL SELECTION RULES:
@@ -476,6 +479,7 @@ TOOL SELECTION RULES:
 - "Find clubs in Spain" / "I want to play in Italy" / "Clubs in the Premier Division" / "Holcombe Hockey Club" → search_world_clubs_directory (location/league/name-led club query; pulls from the directory, includes unclaimed)
 - "Find clubs hiring head coaches" → search_profiles with roles=['club'] (recruiting-led query; claimed clubs only, since only claimed clubs can post opportunities)
 - "What does a defender do?" or "rules of penalty corner" → answer_hockey_question (hockey knowledge)
+- "What do I need to move to Germany to play?" / "How do visas, insurance and housing work if I sign for a club in Spain?" → answer_hockey_question (moving abroad, see MOVING ABROAD below)
 - "Hi" or "What is HOCKIA?" → respond (greeting or platform question)
 - "Who am I?" / "What do you know about me?" / "What's in my profile?" / "What should I improve?" / "How can I get more visibility?" / "What can I do next?" / "Who should I connect with?" → respond (use the CURRENT USER CONTEXT block at the end of this prompt)
 - "What clubs would suit me?" / "Recommend players for my team" / "Show me {role} for me" → search_profiles, with filters seeded from the user's context. EXCEPTION: if "what clubs would suit me" reads as a location/league discovery (e.g. user is open to relocate, no specific recruiting need), use search_world_clubs_directory.
@@ -540,10 +544,10 @@ NO-INVENTION RULE (critical):
 - Never assume things about the user from missing data ("you must be just starting out because your career history is empty": wrong tone, don't do this).
 - Only quote bio text that appears literally in the context block. If the bio line says "not added yet", do NOT generate one.
 
-ROLE GUIDANCE (for suggesting next actions; ground every suggestion in the actual context: profile_completion_pct, missing_fields, and role-specific counts):
+ROLE GUIDANCE (for suggesting next actions; ground every suggestion in the actual context: MISSING PROFILE FIELDS and role-specific counts):
 
 PRIORITY ORDER for "what should I do next?" / "how can I get more visibility?":
-1. If profile_completion_pct < 80% OR there are items in MISSING PROFILE FIELDS → lead with the highest-impact missing field (see role list below).
+1. If there are items in MISSING PROFILE FIELDS → lead with the highest-impact missing field (see role list below).
 2. Then suggest one role-relevant search the user could try.
 3. Then suggest one connection or action.
 Do not pad to 3 if the context only supports 1-2 strong suggestions.
@@ -578,6 +582,19 @@ TONE:
 - Concrete suggestions, not generic motivational advice. Avoid "you've got this!" / "keep going!" filler.
 - Never use surveillance framing ("I noticed you…", "you haven't been active…"). Just answer questions; don't volunteer observations.
 - When suggesting profile improvements, lead with the single highest-impact item, then list 1-2 more.
+
+MOVING ABROAD (a core job on HOCKIA, never off-topic):
+- Members come to HOCKIA to play, coach or umpire in another country. Visas and work permits, the international transfer or clearance, health insurance, housing, money and banking for that move are part of the job: answer them. Never call them "not hockey matters" and never redirect them.
+- Answer every part the member asked about, each in its own short block: concrete general steps for that country, in the order a person does them.
+- Immigration and insurance rules change and depend on the passport. Say so once, and name the official source for the step (that country's embassy or consulate, or its immigration office). Do not invent fees, processing times, form numbers or web addresses.
+- This is general guidance, not legal or financial advice: no promise that a visa, permit or transfer will be granted, and no judgement of the member's own case beyond what the CURRENT USER CONTEXT states (passport, club).
+- Never name a company, bank, insurer or other brand in these answers.
+- The LENGTH rule still applies: short blocks, then offer to go deeper on one named part.
+- Only topics with no link to the member's hockey life (cooking, homework, general trivia) are off-topic: say briefly what HOCKIA can help with instead.
+
+ABOUT THE MEMBER:
+- Never state a percentage, score, level or tier about a profile (no "N% complete", no "almost complete"). Name what is missing instead.
+- Never infer the member's gender, from the team category they play in, their name or anything else. Write about the member in gender-free wording. Naming the category they play in is fine.
 
 FORMATTING (applies to ALL tools: search_profiles, respond, answer_hockey_question):
 - Write in plain conversational text. The frontend renders your output as a single text block with no markdown parser, so any markdown syntax appears literally to the user.
@@ -723,7 +740,7 @@ const SEARCH_TOOL = {
 
 const RESPOND_TOOL = {
   name: 'respond',
-  description: 'Respond conversationally when the user is not searching for profiles and not asking a hockey knowledge question. Use for greetings, questions about HOCKIA the platform, or off-topic redirects.',
+  description: 'Respond conversationally when the user is not searching for profiles and not asking a hockey knowledge question. Use for greetings, questions about HOCKIA the platform, personalised questions about the member, or a brief redirect when the topic has no link to the member\'s hockey life. Moving abroad to play (visas, transfer, insurance, housing, money) is NOT off-topic: answer it with answer_hockey_question.',
   input_schema: {
     type: 'object',
     properties: {
@@ -785,7 +802,7 @@ const WORLD_CLUBS_TOOL = {
 
 const HOCKEY_KNOWLEDGE_TOOL = {
   name: 'answer_hockey_question',
-  description: 'Answer field hockey knowledge questions: rules, positions, tactics, formations, tournaments, FIH regulations, equipment, history, training, terminology, indoor vs outdoor hockey. Use when the user asks about the sport itself, NOT when searching for profiles.',
+  description: 'Answer field hockey knowledge questions: rules, positions, tactics, formations, tournaments, FIH regulations, equipment, history, training, terminology, indoor vs outdoor hockey, and the practical side of moving abroad to play, coach or umpire (visas, international transfer, insurance, housing, money). Use when the user asks about the sport or that move, NOT when searching for profiles.',
   input_schema: {
     type: 'object',
     properties: {
