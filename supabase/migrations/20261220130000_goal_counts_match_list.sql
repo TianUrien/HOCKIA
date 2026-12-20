@@ -6,11 +6,16 @@
 -- iPhone check of release 1.3.30 (fault 22). Two changes, decided with the UX
 -- lead and approved by the founder for this release:
 --
--- 1. The count only holds opportunities the member can apply to. A player's
---    team side now limits it the way the application check does (men's side:
---    Men, Boys, Mixed; women's side: Women, Girls, Mixed; no team on the
---    profile or on the opportunity: counted). Coaches are not limited. The
---    member's own opportunities are left out. Counts can go DOWN for players.
+-- 1. The count only holds opportunities the member can apply to, by the two
+--    rules of check_application_eligibility (20260928240000):
+--    - EU passport: an opportunity that requires one is left out when the
+--      member has a nationality on file and neither is EU
+--      (public.eu_country_ids()). No nationality on file: counted. This rule
+--      has no limit by type, so it holds for players and coaches.
+--    - Team side, players only: men's side sees Men, Boys, Mixed; women's side
+--      sees Women, Girls, Mixed; no team on the profile or on the opportunity:
+--      counted. Coaches are not limited by team.
+--    The member's own opportunities are left out. Counts can go DOWN.
 -- 2. The ids behind each count come back too (abroad_ids, home_ids, newest
 --    first), so the list can open on exactly those.
 --
@@ -34,6 +39,8 @@ DECLARE
   v_family text;
   v_type text;
   v_side text;
+  v_eu_ids int[] := public.eu_country_ids();
+  v_no_eu boolean := false;
   v_abroad_ids uuid[] := '{}';
   v_home_ids uuid[] := '{}';
   v_abroad integer := 0;
@@ -42,7 +49,7 @@ DECLARE
   v_waiting integer := 0;
 BEGIN
   IF v_me IS NULL THEN RETURN '{}'::jsonb; END IF;
-  SELECT p.id, p.role, p.position, p.base_country_id, p.gender INTO m FROM public.profiles p WHERE p.id = v_me;
+  SELECT p.id, p.role, p.position, p.base_country_id, p.gender, p.nationality_country_id, p.nationality2_country_id INTO m FROM public.profiles p WHERE p.id = v_me;
   SELECT CASE WHEN c.code LIKE 'GB%' THEN 'GB' ELSE c.code END INTO v_family FROM public.countries c WHERE c.id = m.base_country_id;
 
   IF m.role IN ('player', 'coach') THEN
@@ -55,6 +62,11 @@ BEGIN
       WHEN lower(btrim(coalesce(m.gender, ''))) IN ('women', 'woman', 'female') THEN 'women'
       ELSE NULL
     END;
+    -- Has a nationality on file and neither is EU: opportunities that require
+    -- an EU passport are not theirs to apply to. None on file: no limit.
+    v_no_eu := (m.nationality_country_id IS NOT NULL OR m.nationality2_country_id IS NOT NULL)
+      AND NOT (coalesce(m.nationality_country_id = ANY (v_eu_ids), false)
+               OR coalesce(m.nationality2_country_id = ANY (v_eu_ids), false));
     WITH roles AS (
       SELECT o.id, o.created_at, public.country_family_by_name(o.location_country) AS fam
         FROM public.opportunities o
@@ -66,6 +78,7 @@ BEGIN
          AND NOT public.profile_is_hidden(club.is_blocked, club.frozen_minor_at)
          AND NOT public.is_blocked_pair(v_me, o.club_id)
          AND o.club_id <> v_me
+         AND NOT (v_no_eu AND coalesce(o.eu_passport_required, false))
          AND (v_side IS NULL OR o.gender IS NULL
               OR (v_side = 'men' AND o.gender::text IN ('Men', 'Boys', 'Mixed'))
               OR (v_side = 'women' AND o.gender::text IN ('Women', 'Girls', 'Mixed')))
