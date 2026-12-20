@@ -239,6 +239,7 @@ Push texts live in `send-push`, which must be deployed with the migration.
 
 ## 7. Known traps
 
+- **A Vercel build that stands still** (2026-12-20): the browser that prerenders the home page started and never answered, and the build held the queue for 25 minutes. `prerender-landing.mjs` now limits each attempt and tries once more, then ships the plain shell. If a build passes 5 minutes, read its last log line and cancel it: a normal one takes about 40 seconds.
 - **Wrong project linked**: check `supabase/.temp/project-ref` before every
   `db push` or `functions deploy`.
 - **verify_jwt drift**: see 2.3.

@@ -705,128 +705,20 @@ html {
   display: none !important;
 }
 
-/* ════════════════════════════════════════════════════════════════════════
-   LANDING v3 MOTION (Figma Hockia-UI-UX "Landing v3" 122:1885, motion spec
-   139:518, approved 6 Oct 2026)
-   Keyframes only — no library. Every rule here is gated on a class that
-   React adds AFTER hydration (`lv3-enter` on the hero), so the prerendered
-   static HTML and a no-JS read show the FINAL state: nothing is hidden by
-   default. Under prefers-reduced-motion every animation is off and content
-   simply appears. All animations touch transform/opacity only.
-   ════════════════════════════════════════════════════════════════════════ */
-
-:root {
-  --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --lv3-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* ── Copy: fade up 12 px, 600 ms, delay per element (--d) ──────────────── */
-@keyframes lv3-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+/* Public home page: the app screens and the last photo drift with the scroll.
+   Driven by the scroll position itself, so there is no script and nothing
+   moves on its own. Browsers without scroll timelines show it still. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-drift { animation: landing-drift linear both; animation-timeline: view(); }
+    .landing-zoom { animation: landing-zoom linear both; animation-timeline: view(); }
   }
 }
-
-.lv3-enter [data-enter] {
-  animation: lv3-fade-up 600ms var(--lv3-ease) both;
-  animation-delay: var(--d, 0ms);
-}
-
-/* ── Phones: the front one rises 24 px and fades (700 ms); the side ones
-      slide out from behind it ±32 px (800 ms, +100 ms); then every phone
-      floats ±6 px on a 6 s cycle, each on its own phase. ─────────────── */
-@keyframes lv3-phone-front {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes lv3-phone-left {
-  from {
-    opacity: 0;
-    transform: translateX(32px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes lv3-phone-right {
-  from {
-    opacity: 0;
-    transform: translateX(-32px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes lv3-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-.lv3-enter [data-phone='front'] {
-  animation: lv3-phone-front 700ms var(--lv3-ease) both;
-}
-
-.lv3-enter [data-phone='left'] {
-  animation: lv3-phone-left 800ms var(--lv3-ease) 100ms both;
-}
-
-.lv3-enter [data-phone='right'] {
-  animation: lv3-phone-right 800ms var(--lv3-ease) 100ms both;
-}
-
-.lv3-enter [data-float] {
-  animation: lv3-float 6s ease-in-out infinite;
-  animation-delay: var(--float-delay, 0s);
-}
-
-/* ── Carousel (open roles on phones): native momentum + snap, scrollbar
-      hidden; the next card peeks past the gutter. ───────────────────── */
-.snap-rail {
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.snap-rail::-webkit-scrollbar {
-  display: none;
-}
-
-/* Club crests: many uploads carry a baked-in white square; multiply over
-   the white page removes it. */
-.lv3-crest {
-  mix-blend-mode: multiply;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lv3-enter [data-enter],
-  .lv3-enter [data-phone],
-  .lv3-enter [data-float] {
-    animation: none !important;
-  }
-}
+/* The two white cards stack: the next one slides over the one before. Only
+   where a whole card fits on the screen. */
+@media (min-width: 1024px) and (min-height: 860px) { .landing-card { position: sticky; top: 92px; } }
+@keyframes landing-drift { from { transform: translate3d(0, 48px, 0); } to { transform: translate3d(0, -48px, 0); } }
+@keyframes landing-zoom { from { transform: scale(1.14); } to { transform: scale(1); } }
 
 /* ── Home v1 motion (Figma "Motion spec · Home v1" 95:1012) ──────────────────
    Durations fast 150 / base 250 / slow 400 ms. Standard ease (.2,0,0,1),

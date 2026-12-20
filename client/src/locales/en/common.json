@@ -70,9 +70,10 @@
   },
   "cookies": {
     "label": "Cookie consent",
-    "body": "We use cookies and analytics to improve your experience. <privacyLink>Privacy Policy</privacyLink>",
+    "title": "Help us make hockey recruiting better",
+    "body": "Cookies show us what works for players and clubs. Never for ads. <privacyLink>Privacy Policy</privacyLink>",
     "decline": "Decline",
-    "accept": "Accept"
+    "accept": "Accept cookies"
   },
   "errorBoundary": {
     "title": "Something went wrong",

@@ -69,9 +69,9 @@ export type WebButtonStyle =
   | 'primary'
   | 'secondary'
   | 'link'
-  /** On the dark closing panel: white fill, brand label. */
+  /** On the dark public pages: white fill, dark label. */
   | 'onDarkPrimary'
-  /** On the dark closing panel: outlined, white label. */
+  /** On the dark public pages: outlined, white label. */
   | 'onDarkSecondary'
 export type WebButtonSize = 'large' | 'medium'
 
@@ -86,9 +86,9 @@ const WEB_STYLES: Record<WebButtonStyle, string> = {
   link:
     'group gap-1 rounded-lg px-0 text-brand-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring',
   onDarkPrimary:
-    'bg-white text-brand-primary hover:bg-brand-soft hover:shadow-[0_8px_24px_rgba(255,255,255,0.25)] active:scale-[0.98] active:bg-brand-soft-hover active:shadow-none focus-visible:ring-4 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a0a45]',
+    'bg-white text-night hover:bg-night-ink active:scale-[0.98] focus-visible:ring-4 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-night',
   onDarkSecondary:
-    'border-[1.5px] border-white/35 bg-transparent text-white hover:border-white/60 hover:bg-white/10 active:bg-white/15 focus-visible:ring-4 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1a0a45]',
+    'border-[1.5px] border-white/35 bg-transparent text-white hover:border-white/60 hover:bg-white/10 active:bg-white/15 focus-visible:ring-4 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-night',
 }
 
 const WEB_SIZES: Record<WebButtonSize, string> = {
@@ -118,6 +118,3 @@ export function webButtonClassName({ variant = 'primary', size = 'large', block 
     className,
   )
 }
-
-/** The chevron that follows a web Link button: nudges 2 px right on hover. */
-export const WEB_LINK_CHEVRON = 'h-4 w-4 shrink-0 transition-transform duration-[160ms] group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none'

@@ -1,0 +1,66 @@
+{
+  "nav": {
+    "primary": "Primary",
+    "home": "Hockia home",
+    "opportunities": "Opportunities",
+    "clubs": "Clubs",
+    "community": "Community",
+    "forClubs": "For clubs",
+    "logIn": "Log in",
+    "join": "Join free"
+  },
+  "hero": {
+    "title": "Find your\nnext hockey\nclub.",
+    "lead": "Clubs post opportunities. Players and coaches apply with their full profile. Free.",
+    "see": "See opportunities",
+    "seeTotal": "See {{total}} opportunities",
+    "club": "I run a club",
+    "photo": "A player dribbling at speed: one boot, the stick and the ball on a wet pitch."
+  },
+  "open": {
+    "title": "Open now.",
+    "titleTotal": "{{total}} open now.",
+    "titleCountries": "{{total}} open now,\nin {{countries}} countries.",
+    "all": "See all opportunities",
+    "at": "at ",
+    "starts": "Starts ",
+    "untitled": "Open opportunity"
+  },
+  "team": {
+    "Women": "Women's",
+    "Men": "Men's",
+    "Girls": "Girls'",
+    "Boys": "Boys'",
+    "Mixed": "Mixed"
+  },
+  "players": {
+    "title": "One profile. <soft>A club reads it in a minute.</soft>",
+    "lead": "Position, passports, availability, career and references from people you have played with. This one is Valentina's.",
+    "cta": "Create your profile",
+    "photo": "An empty blue hockey pitch at dusk, its floodlights against the clouds.",
+    "screen": "Valentina's profile in Hockia: photo, positions, passport, club and career."
+  },
+  "clubs": {
+    "title": "Say who you need. <soft>Players come to you.</soft>",
+    "lead": "Post the position, the dates and what you offer. Players and coaches apply with their full profile, and you answer them in Hockia. Free for clubs.",
+    "cta": "Create your club's profile",
+    "screen": "An open opportunity in Hockia: a men's forward for AZ Hockey Team in Avezzano, Italy, with dates and an Apply button."
+  },
+  "join": {
+    "title": "Join the field hockey network.",
+    "lead": "Free for players, coaches, clubs, umpires and brands.",
+    "cta": "Create a profile",
+    "photo": "A goalkeeper against the sky, stick raised above the helmet."
+  },
+  "footer": {
+    "explore": "Explore",
+    "brands": "Brands",
+    "about": "About",
+    "faq": "Questions",
+    "developers": "Developers",
+    "legal": "Legal",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "language": "Language"
+  }
+}

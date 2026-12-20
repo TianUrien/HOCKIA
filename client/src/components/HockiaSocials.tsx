@@ -52,6 +52,7 @@ export default function HockiaSocials({
 
   return (
     <div
+      role="group"
       className={`flex items-center ${gap} ${className}`}
       aria-label={tCommon('socials.follow')}
     >

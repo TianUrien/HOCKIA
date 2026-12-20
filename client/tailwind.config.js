@@ -170,6 +170,8 @@ export default {
         // Additive Figma namespaces (new class names only; nothing existing moves):
         // brand-*, status-*, accent-*, social-*, focus-ring, overlay-scrim.
         brand: { DEFAULT: t.brand.primary, ...t.brand },
+        // Public website only ("Night", founder choice 2026-12-20).
+        night: { DEFAULT: '#0b0d0b', raised: '#161916', ink: '#f4f4f1', muted: '#a7aca5', line: 'rgba(255,255,255,0.14)' },
         // category-women / -men / -mixed (+ -dark, -soft): the team a role is for.
         // Chips, filter dots and the detail "Team" fact only — never a background
         // (Opportunities v2 ruling, 2026-10-16).

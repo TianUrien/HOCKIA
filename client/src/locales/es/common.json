@@ -70,9 +70,10 @@
   },
   "cookies": {
     "label": "Consentimiento de cookies",
-    "body": "Usamos cookies y herramientas de análisis para mejorar tu experiencia. <privacyLink>Política de privacidad</privacyLink>",
+    "title": "Ayúdanos a mejorar el reclutamiento en el hockey",
+    "body": "Las cookies nos muestran qué les sirve a jugadores/as y clubes. Nunca para publicidad. <privacyLink>Política de privacidad</privacyLink>",
     "decline": "Rechazar",
-    "accept": "Aceptar"
+    "accept": "Aceptar cookies"
   },
   "errorBoundary": {
     "title": "Algo salió mal",
