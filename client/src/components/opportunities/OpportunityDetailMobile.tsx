@@ -19,7 +19,6 @@ import { useCountries } from '@/hooks/useCountries'
 import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
 import { getShareOrigin } from '@/lib/profileShare'
 import { humanizeToken, positionLabel } from '@/lib/identity'
-import { dayFirst, parseDayFirst } from '@/lib/dayFirst'
 import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
 import { getImageUrl } from '@/lib/imageUrl'
 import {
@@ -36,9 +35,7 @@ import {
   closedRoleView,
   clubNoteFromFeedback,
   clubNoteOriginalFromFeedback,
-  closesSoonLabel,
   compensationText,
-  formatDurationText,
   genderPill,
   postedOnlyLine,
   roleBenefits,
@@ -46,11 +43,11 @@ import {
   CATEGORY_DOT_ON_PHOTO_CLASSES,
 } from '@/lib/opportunityCopy'
 import { useOpportunitiesT } from '@/i18n/ns/opportunities'
-import { intlLocale, isEnglish } from '@/i18n/format'
 import { askWhenApplying, asksHeading, messageLabel, offersHeading, onBehalfNote, reviewsLine, roleIdentity, wordsHeading, type RoleIdentity } from '@/lib/opportunityIdentity'
-import { daysUntil, isRelevantForViewer, postedAgo, roleStatus } from '@/lib/opportunityRails'
+import { isRelevantForViewer, postedAgo, roleStatus } from '@/lib/opportunityRails'
 import { confirmedOpenLine } from '@/lib/opportunityFreshness'
 import { SimilarOpportunities } from '@/components/opportunities/SimilarOpportunities'
+import { roleDates } from '@/components/opportunities/roleDetailShared'
 import { CrestTile, GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { countryLabel } from '@/i18n/countryNames'
 
@@ -140,7 +137,6 @@ export function OpportunityDetailMobile({
   const closed = closedView !== 'open'
   const confirmedOpen = confirmedOpenLine(vacancy.still_open_confirmed_at)
   const roleStat = closed || draft ? null : roleStatus(vacancy)
-  const deadlineDays = daysUntil(vacancy.application_deadline)
   const [wordsOpen, setWordsOpen] = useState(false)
 
   const coverRef = useRef<HTMLDivElement>(null)
@@ -200,17 +196,7 @@ export function OpportunityDetailMobile({
     </div>
   )
   const compensationKey = (vacancy.compensation ?? '').toLowerCase()
-  const startsValue = (() => {
-    if (!vacancy.start_date) return t('detail.startsImmediately')
-    // start_date is a calendar day: read as a local day so it never slips into the month before.
-    const d = parseDayFirst(vacancy.start_date)
-    return !d ? t('detail.startsImmediately') : d.toLocaleDateString(isEnglish() ? 'en-GB' : intlLocale(), { month: 'short', year: 'numeric' })
-  })()
-  const duration = formatDurationText(vacancy.duration_text)
-  const applyByValue = vacancy.application_deadline ? dayFirst(vacancy.application_deadline, { year: 'never' }) ?? t('detail.applyByOpen') : t('detail.applyByOpen')
-  const applyBySub = vacancy.application_deadline
-    ? (deadlineDays !== null && deadlineDays >= 0 ? closesSoonLabel(vacancy.application_deadline) : t('detail.deadlinePassed'))
-    : t('detail.untilFilled')
+  const { startsValue, duration, applyByValue, applyBySub } = roleDates(vacancy, closed)
   const eyebrow = [identity.hiringClub?.name ?? clubName, pill?.label].filter(Boolean).join(', ').toUpperCase()
   const words = vacancy.description?.trim() ?? ''
   const wordsLong = words.length > 260
