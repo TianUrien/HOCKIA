@@ -10,6 +10,8 @@ vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => (ids: number[
 
 import {
   detailReasonLine,
+  fetchOffersForMe,
+  hockiaAiOfferNeed,
   hockiaAiOfferTopic,
   hockiaAiReasonLine,
   offerForLine,
@@ -48,6 +50,35 @@ describe('Hockia AI: which questions may carry an offer (founder default topics)
   it('says the offer did not change the answer', () => {
     expect(hockiaAiReasonLine('moving abroad', 'England')).toBe('Shown because you asked about moving to England. It did not change the answer.')
     expect(hockiaAiReasonLine('physio', 'England')).toBe('Shown because you asked about physio. It did not change the answer.')
+  })
+})
+
+describe('Hockia AI: the campaign fits the question (fault 36)', () => {
+  it('maps each topic to the need a campaign must have', () => {
+    expect(hockiaAiOfferNeed('moving abroad')).toBe('moving_abroad')
+    expect(hockiaAiOfferNeed('gear')).toBe('gear')
+    expect(hockiaAiOfferNeed('kit')).toBe('gear')
+    expect(hockiaAiOfferNeed('training')).toBe('training_recovery')
+    expect(hockiaAiOfferNeed('camps')).toBe('training_recovery')
+    expect(hockiaAiOfferNeed('physio')).toBe('training_recovery')
+  })
+  it('a topic with no need, or for clubs, gets no campaign', () => {
+    expect(hockiaAiOfferNeed('recruiting')).toBeNull()
+    expect(hockiaAiOfferNeed('for_clubs')).toBeNull()
+    expect(hockiaAiOfferNeed('toString')).toBeNull()
+  })
+  it('every topic a question can have maps to a need', () => {
+    for (const q of ['moving to England', 'which stick', 'club kit', 'drills', 'summer camps', 'physio']) {
+      const topic = hockiaAiOfferTopic(q)
+      expect(topic && hockiaAiOfferNeed(topic)).toBeTruthy()
+    }
+  })
+  it('sends the need only when asked: Home keeps the call every build makes', async () => {
+    rpc.mockResolvedValue({ data: [], error: null })
+    await fetchOffersForMe(1)
+    expect(rpc).toHaveBeenLastCalledWith('get_brand_offers_for_me', { p_limit: 1 })
+    await fetchOffersForMe(1, 'moving_abroad')
+    expect(rpc).toHaveBeenLastCalledWith('get_brand_offers_for_me', { p_limit: 1, p_need: 'moving_abroad' })
   })
 })
 

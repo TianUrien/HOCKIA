@@ -1,15 +1,18 @@
 import { useOffersForMe } from '@/hooks/useMemberOffers'
+import { hockiaAiOfferNeed } from '@/lib/memberOffers'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { MemberOfferCard } from './MemberOfferCard'
 
 /**
  * One offer under a finished Hockia AI answer (Figma 08 · Brands P2 H3):
  * below a thin "From brands" divider, never inside the answer, and the answer
- * is never changed. Renders nothing when no offer is eligible.
+ * is never changed. Only a campaign whose need is the question's topic; nothing
+ * when there is none, or when the topic has no need.
  */
 export function HockiaAiOffer({ answerId, topic, role }: { answerId: string; topic: string; role: string | null }) {
   const t = useBrandsT()
-  const { data } = useOffersForMe(1, { visitId: `ai-${answerId}` })
+  const need = hockiaAiOfferNeed(topic)
+  const { data } = useOffersForMe(1, { visitId: `ai-${answerId}`, need: need ?? undefined, enabled: need !== null })
   const offer = data?.[0]
   if (!offer) return null
   return (

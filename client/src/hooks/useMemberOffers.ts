@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@/lib/auth'
-import { fetchOfferDetail, fetchOffersForMe, trackImpressionOnce, type OfferSurface } from '@/lib/memberOffers'
+import { fetchOfferDetail, fetchOffersForMe, trackImpressionOnce, type OfferNeed, type OfferSurface } from '@/lib/memberOffers'
 
 /** A random id for one visit of a surface (one mount): the Home card and the
  *  impressions are fixed for the visit; pull-to-refresh doesn't change them. */
@@ -11,14 +11,14 @@ export function useVisitId(): string {
 }
 
 /** Offers for the signed-in member, best first (server-side eligibility). */
-export function useOffersForMe(limit: number, opts: { enabled?: boolean; visitId?: string } = {}) {
+export function useOffersForMe(limit: number, opts: { enabled?: boolean; visitId?: string; /** Only campaigns about this need (under a Hockia AI answer). */ need?: OfferNeed } = {}) {
   const user = useAuthStore((s) => s.user)
   const role = useAuthStore((s) => s.profile?.role ?? null)
   // Brands never get offers from other brands (Phase 2 targets player, coach, club, umpire).
   const enabled = (opts.enabled ?? true) && Boolean(user) && role !== null && role !== 'brand'
   return useQuery({
-    queryKey: ['member-offers', user?.id ?? 'anon', limit, opts.visitId ?? 'shared'],
-    queryFn: () => fetchOffersForMe(limit),
+    queryKey: ['member-offers', user?.id ?? 'anon', limit, opts.visitId ?? 'shared', opts.need ?? 'any'],
+    queryFn: () => fetchOffersForMe(limit, opts.need),
     enabled,
     // Fixed for the visit: never refetched behind the member's back.
     staleTime: opts.visitId ? Infinity : 60_000,
