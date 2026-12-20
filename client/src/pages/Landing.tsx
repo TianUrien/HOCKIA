@@ -200,23 +200,24 @@ export default function Landing() {
       {/* Layout already provides the page's <main>. */}
       <div className="overflow-x-clip">
         <section aria-labelledby="hero-title" data-testid="hero" className="relative isolate flex min-h-[100svh] flex-col justify-end lg:max-h-[1100px] lg:min-h-[max(100svh,720px)]">
-          {/* The photo's own dark background runs into the page's. */}
+          {/* Two members, cut out of their own match photos on the page's night
+              (permission: docs/design-handoff/decisions.md, 2026-10-26, 2026-12-20). */}
           <picture>
-            <source media="(max-width: 1023px)" srcSet="/landing/hero-phone.webp" width={900} height={938} />
+            <source media="(max-width: 1023px)" srcSet="/landing/hero-phone.webp" width={900} height={1120} />
             <img
               src="/landing/hero.webp"
               alt={t('hero.photo')}
-              width={1600}
-              height={2000}
+              width={1200}
+              height={1300}
               fetchPriority="high"
-              className="absolute inset-x-0 top-0 -z-10 h-[62%] w-full object-cover object-[35%_0] [mask-image:linear-gradient(#000_60%,transparent)] sm:object-[50%_12%] lg:left-auto lg:h-full lg:w-[62%] lg:object-[50%_14%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_34%),linear-gradient(#000_72%,transparent)]"
+              className="absolute inset-x-0 top-0 -z-10 mx-auto h-[62%] w-full max-w-[560px] object-cover object-top [mask-image:linear-gradient(#000_50%,transparent_94%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_72%)] sm:[mask-composite:intersect] sm:[mask-image:linear-gradient(90deg,transparent,#000_18%,#000_90%,transparent),linear-gradient(#000_50%,transparent_94%)] lg:bottom-0 lg:left-auto lg:right-[max(0px,calc(50vw-760px))] lg:top-auto lg:mx-0 lg:h-[calc(100%-56px)] lg:w-[58%] lg:max-w-none lg:object-contain lg:object-[100%_100%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_16%,#000_88%,transparent),linear-gradient(#000_88%,transparent)]"
             />
           </picture>
           <div className={`${CONTAINER} pb-8 pt-[38svh] lg:pb-14 lg:pt-28`}>
             <h1 id="hero-title" className={`font-display text-[clamp(48px,15.6vw,84px)] font-bold leading-[0.94] tracking-[-0.045em] ${spanish ? 'lg:text-[clamp(72px,7vw,112px)]' : 'lg:text-[clamp(84px,8.4vw,132px)]'}`}>
               <Lines>{t('hero.title')}</Lines>
             </h1>
-            <p className="mt-4 max-w-[26em] [text-wrap:pretty] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:text-[21px] lg:leading-[31px]">
+            <p className="mt-4 max-w-[26em] [text-wrap:pretty] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:max-w-[min(26em,40vw)] lg:text-[21px] lg:leading-[31px]">
               {t('hero.lead')}
             </p>
             <div className="mt-6 flex flex-wrap gap-2.5 max-sm:[&>a]:px-[18px] max-sm:[&>a]:text-[15px] lg:mt-8 lg:gap-3">
@@ -271,7 +272,7 @@ export default function Landing() {
               <img src="/landing/keeper.webp" alt={t('join.photo')} width={1400} height={1441} loading="lazy" decoding="async" className="absolute inset-x-0 top-0 -z-10 h-[56%] w-full object-cover object-[60%_70%] [mask-image:linear-gradient(#000_60%,transparent)] lg:left-auto lg:h-full lg:w-[58%] lg:object-[50%_100%] lg:[mask-image:linear-gradient(90deg,transparent,#000_36%)]" />
               <div className="flex flex-col items-start px-5 pb-10 pt-[320px] sm:px-8 lg:max-w-[60%] lg:p-12 xl:p-20">
                 <h2 id="join-title" className={H2}>{t('join.title')}</h2>
-                <p className="mt-5 max-w-[30em] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:text-[20px] lg:leading-[30px]">{t('join.lead')}</p>
+                <p className="mt-5 max-w-[30em] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:max-w-[min(26em,40vw)] lg:text-[20px] lg:leading-[30px]">{t('join.lead')}</p>
                 <Link to="/signup" onClick={() => handleCta('create_profile', 'closing_cta')} className={`${PRIMARY_ON_DARK} mt-8`}>{t('join.cta')}</Link>
                 <div className="mt-6"><Stores source="closing" /></div>
               </div>
