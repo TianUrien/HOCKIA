@@ -458,7 +458,7 @@ describe('Application sent', () => {
   it('O3b (rebrand page 20): green check, "Application sent", What happens next, Primary "View my applications", Secondary back', () => {
     sent()
     expect(screen.getByRole('heading', { name: 'Application sent' })).toBeInTheDocument()
-    expect(screen.getByText('Hockey Team Bologna has your profile, career and highlights. Their answer arrives in your Inbox.')).toBeInTheDocument()
+    expect(screen.getByText('Hockey Team Bologna has your profile, career and highlights. Their answer arrives in Activity.')).toBeInTheDocument()
     expect(screen.getByTestId('what-happens-next')).toHaveTextContent('You get an answer')
     expect(screen.getByTestId('what-happens-next').textContent).not.toMatch(/within|days/i)
     const view = screen.getByTestId('application-sent-view')

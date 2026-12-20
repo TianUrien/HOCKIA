@@ -61,7 +61,7 @@ describe('the sheet copy (D3.2)', () => {
   })
   it('the footer is gender-neutral', () => {
     const footer = inviteSheetFooter('Facundo')
-    expect(footer).toBe('Facundo sees the opportunity and your note in Inbox. If they apply, they go straight to To review, marked Invited.')
+    expect(footer).toBe('Facundo sees the opportunity and your note in Messages. If they apply, they go straight to To review, marked Invited.')
     expect(footer).not.toMatch(/\b(he|his|him|she|her)\b/i)
   })
   it('maps the server’s refusals to what the club reads', () => {

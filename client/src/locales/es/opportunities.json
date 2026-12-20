@@ -513,13 +513,13 @@
   "sent": {
     "title": "Postulación enviada",
     "fullMatchTip": "Agrega ahora un video de partido completo. Es lo que más piden los clubes después de una postulación.",
-    "fallbackLine": "{{club}} ya tiene tu perfil, tu trayectoria y tus highlights. La respuesta te llega a Mensajes.",
+    "fallbackLine": "{{club}} ya tiene tu perfil, tu trayectoria y tus highlights. La respuesta te llega a Actividad.",
     "steps": {
       "sentTitle": "Enviada",
       "sentDetail": "Hoy, {{time}}",
       "reviewNamedTitle": "{{name}} la revisa",
       "reviewClubTitle": "El club la revisa",
-      "reviewDetail": "La respuesta te llega a Mensajes",
+      "reviewDetail": "La respuesta te llega a Actividad",
       "answerTitle": "Recibes la respuesta",
       "answerDetail": "En preselección o esta vez no"
     },
