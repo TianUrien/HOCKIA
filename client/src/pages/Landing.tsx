@@ -200,17 +200,16 @@ export default function Landing() {
       {/* Layout already provides the page's <main>. */}
       <div className="overflow-x-clip">
         <section aria-labelledby="hero-title" data-testid="hero" className="relative isolate flex min-h-[100svh] flex-col justify-end lg:max-h-[1100px] lg:min-h-[max(100svh,720px)]">
-          {/* Two members, cut out of their own match photos on the page's night
-              (permission: docs/design-handoff/decisions.md, 2026-10-26, 2026-12-20). */}
+          {/* The photo runs into the page's night on the side of the words. */}
           <picture>
-            <source media="(max-width: 1023px)" srcSet="/landing/hero-phone.webp" width={900} height={1120} />
+            <source media="(max-width: 1023px)" srcSet="/landing/hero-phone.webp" width={900} height={962} />
             <img
               src="/landing/hero.webp"
               alt={t('hero.photo')}
-              width={1200}
-              height={1300}
+              width={1500}
+              height={1875}
               fetchPriority="high"
-              className="absolute inset-x-0 top-0 -z-10 mx-auto h-[62%] w-full max-w-[560px] object-cover object-top [mask-image:linear-gradient(#000_50%,transparent_94%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_72%)] sm:[mask-composite:intersect] sm:[mask-image:linear-gradient(90deg,transparent,#000_18%,#000_90%,transparent),linear-gradient(#000_50%,transparent_94%)] lg:bottom-0 lg:left-auto lg:right-[max(0px,calc(50vw-760px))] lg:top-auto lg:mx-0 lg:h-[calc(100%-56px)] lg:w-[58%] lg:max-w-none lg:object-contain lg:object-[100%_100%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_16%,#000_88%,transparent),linear-gradient(#000_88%,transparent)]"
+              className="absolute inset-x-0 top-0 -z-10 h-[58%] w-full object-cover object-bottom [mask-image:linear-gradient(#000_45%,transparent_96%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_80%)] lg:left-auto lg:h-full lg:w-[60%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_38%),linear-gradient(#000_74%,transparent)]"
             />
           </picture>
           <div className={`${CONTAINER} pb-8 pt-[38svh] lg:pb-14 lg:pt-28`}>
@@ -252,7 +251,7 @@ export default function Landing() {
                 <Link to="/signup" onClick={() => handleCta('create_profile', 'players')} className={`${PRIMARY} mt-8`}>{t('players.cta')}</Link>
               </div>
               <div className="relative h-[520px] overflow-hidden lg:h-auto lg:min-h-[720px]">
-                <img src="/landing/dribble.webp" alt={t('players.photo')} width={1200} height={1500} loading="lazy" decoding="async" className="landing-zoom absolute inset-0 h-full w-full object-cover object-[100%_100%]" />
+                <img src="/landing/pitch.webp" alt={t('players.photo')} width={1200} height={1500} loading="lazy" decoding="async" className="landing-zoom absolute inset-0 h-full w-full object-cover" />
                 <Phone src={`${screens}/profile.webp`} alt={t('players.screen')} className="absolute -bottom-32 left-4 !w-[200px] lg:-bottom-24 lg:left-10 lg:!w-[300px]" />
               </div>
             </section>
