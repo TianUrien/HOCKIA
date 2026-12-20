@@ -239,6 +239,24 @@ export default function CommunityPage() {
     const f = scopeFilters(activeScopeRow, countries)
     return f.categories.length > 0 || f.countryIds.length > 0 || !!f.location
   })()
+  // A name typed on All is looked for in every role: the scope only says who
+  // to show first, and it comes back when the search is cleared.
+  const widenedForSearch = useRef(false)
+  const searchEmpty = searchQuery.trim() === ''
+  useEffect(() => {
+    if (searchEmpty) {
+      if (widenedForSearch.current) setShowEveryone(false)
+      widenedForSearch.current = false
+    } else if (scopedRole && activeTab === 'all') {
+      setShowEveryone((on) => { if (!on) widenedForSearch.current = true; return true })
+    }
+  }, [searchEmpty, scopedRole, activeTab])
+  // "Search everyone", when a search finds nobody: opens All with the same
+  // words and drops the picked filters. A role tab is a filter picked by hand too.
+  const searchEveryone = activeTab !== 'all' || filtersState.hasActiveFilters ? () => {
+    filtersState.clearFiltersKeepSearch()
+    if (activeTab !== 'all') navigate(pathWithSearch(roleToPath('all'), searchQuery))
+  } : undefined
   // Removable active-filter chips shown below the search bar; its length is also
   // the "Filters · N" badge count. Role is intentionally excluded (the chip row
   // already shows it). Rebuilt each render so onRemove closes over current state.
@@ -570,7 +588,7 @@ export default function CommunityPage() {
                   it explicit that results are role-filtered + ranked for
                   the active recruiting search, with a one-tap escape to
                   widen back to everyone (without clearing the scope). */}
-              {scopePending && (scopedRole || layoutUnknown) && contextTab && !(clubView && activeTab === 'players') && (
+              {searchEmpty && scopePending && (scopedRole || layoutUnknown) && contextTab && !(clubView && activeTab === 'players') && (
                 // The banner below with its words hidden, so it takes the same
                 // lines while the search it names is read.
                 <div aria-hidden="true" className="relative mb-3 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-2.5" data-testid="scope-banner-pending">
@@ -586,7 +604,8 @@ export default function CommunityPage() {
                   <span className="absolute left-4 top-1/2 h-3 w-40 -translate-y-1/2 animate-pulse rounded bg-surface-muted motion-reduce:animate-none" />
                 </div>
               )}
-              {!scopePending && scopedRole && contextTab && !(clubView && activeTab === 'players') && (
+              {/* Not while there is text: the words decide what shows, not the scope. */}
+              {searchEmpty && !scopePending && scopedRole && contextTab && !(clubView && activeTab === 'players') && (
                 <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-hockia-primary/20 bg-hockia-primary/[0.04] px-4 py-2.5">
                   <p className="min-w-0 text-xs text-gray-700">
                     {/* Keyed so the banner copy crossfades when toggling between
@@ -617,7 +636,7 @@ export default function CommunityPage() {
               {/* All Members grid */}
               <div key={`${activeTab}-${refreshKey}`} className={swapFade}>
                 {memberRoleFilter === 'brand' ? (
-                  <BrandOffersSection>
+                  <BrandOffersSection searching={!searchEmpty}>
                     <PeopleListView
                       roleFilter={memberRoleFilter}
                       state={filtersState}
@@ -628,6 +647,7 @@ export default function CommunityPage() {
                       scopeReshaping={scopeReshaping}
                       scopePending={scopePending && contextTab}
                       clubView={clubView}
+                      onSearchEveryone={searchEveryone}
                     />
                   </BrandOffersSection>
                 ) : (
@@ -641,6 +661,7 @@ export default function CommunityPage() {
                   scopeReshaping={scopeReshaping}
                   scopePending={scopePending && contextTab}
                   clubView={clubView}
+                  onSearchEveryone={searchEveryone}
                 />
                 )}
               </div>

@@ -44,7 +44,6 @@
     "newMessagesToast_other": "{{label}} new messages",
     "empty": "No messages yet. Say hello.",
     "header": {
-      "backDefault": "Messages",
       "memberFallback": "Hockia Member",
       "viewProfile": "View profile",
       "markUnread": "Mark as unread",

@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import { RoleApplyActionContext } from './roleApplyAction'
-import { useNavigate } from 'react-router-dom'
+import { useLeaveForScreen } from '@/components/hockiaAi/useLeaveForScreen'
 import { ChevronRight, Sparkles } from 'lucide-react'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import type { OpportunityResultItem } from '@/hooks/useDiscover'
@@ -18,7 +18,7 @@ interface RoleResultRowProps {
  * applicant count or reply time.
  */
 export default function RoleResultRow({ role }: RoleResultRowProps) {
-  const navigate = useNavigate()
+  const leaveFor = useLeaveForScreen()
   const t = useHockiaAiT()
   const prepare = useContext(RoleApplyActionContext)
   const meta = roleResultMeta(role)
@@ -26,7 +26,7 @@ export default function RoleResultRow({ role }: RoleResultRowProps) {
     <li>
       <button
         type="button"
-        onClick={() => navigate(role.navigate_to)}
+        onClick={() => leaveFor(role.navigate_to)}
         className="flex min-h-[64px] w-full items-center gap-3 rounded-[12px] px-2 py-2 text-left transition-colors active:bg-surface-muted-pressed"
         data-testid="ai-role-result"
       >

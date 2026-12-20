@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { rememberEntry, stepsBackTo } from '@/lib/returnTo'
+import { entryBehind, rememberEntry, stepsBackTo } from '@/lib/returnTo'
 
 const at = (idx: number, path: string) => { window.history.replaceState({ idx }, ''); rememberEntry(path) }
 
@@ -24,5 +24,12 @@ describe('Back to the list the member left', () => {
   it('ignores entries ahead of the current one', () => {
     at(3, '/opportunities'); at(1, '/applicants')
     expect(stepsBackTo('/opportunities')).toBeNull()
+  })
+
+  it('knows the screen right behind, and says nothing when there is none', () => {
+    at(0, '/inbox/activity'); at(1, '/dashboard/opportunities/r1/applicants')
+    expect(entryBehind()).toBe('/inbox/activity')
+    at(0, '/messages/c1')
+    expect(entryBehind()).toBeNull()
   })
 })

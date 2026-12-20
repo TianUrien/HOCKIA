@@ -159,6 +159,9 @@ interface PeopleListViewProps {
    *  grid that reads state from props — it no longer owns search,
    *  filters, sort, or shows-filters-drawer state. */
   state: CommunityFiltersState
+  /** Nobody matches the words, and something other than the words narrows the
+   *  list: search everyone with the same words. Absent = nothing to widen. */
+  onSearchEveryone?: () => void
   /** Fires once after the initial fetch with the total members count
    *  (scoped to role + test-account visibility). CommunityPage uses
    *  this to render "12,458 members" under the All members heading. */
@@ -206,7 +209,7 @@ const memberEvidence = (m: Profile) =>
 const EMPTY_CATEGORIES: PlayingCategory[] = []
 const EMPTY_IDS: number[] = []
 
-export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilteredCountChange, onVideoCountChange, onEuCountChange, scopeReshaping = false, clubView = false, scopePending = false }: PeopleListViewProps) {
+export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilteredCountChange, onVideoCountChange, onEuCountChange, scopeReshaping = false, clubView = false, scopePending = false, onSearchEveryone }: PeopleListViewProps) {
   const t = useCommunityT()
   const navigationType = useNavigationType()
   // `loading` flips false once the auth session + profile resolve.
@@ -281,13 +284,19 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
     [countries],
   )
   const { active: activeContext } = useRecruitingContext()
-  const euFilterActive = scopeReshaping && euRequired
+  // Words in the search look for someone in particular: the scope's own
+  // narrowing steps aside while they are there (a club ranked for a men's team
+  // searched a woman by name and got nobody, iPhone review 2026-12-20). Filters
+  // the member picked by hand stay.
+  const searching = searchQuery.trim() !== ''
+  const scopeNarrowing = scopeReshaping && !searching
+  const euFilterActive = scopeNarrowing && euRequired
   // A PLAYER scope narrows the grid while it reshapes the page: the target
   // team's categories and, for a saved search, its region (lib/
   // recruitingScopeFilters). "Show everyone" lifts it like the EU filter.
   const scopeNarrow = useMemo(
-    () => (scopeReshaping && contextTargetRole !== 'coach' ? scopeFilters(activeContext, countries) : null),
-    [scopeReshaping, contextTargetRole, activeContext, countries],
+    () => (scopeNarrowing && contextTargetRole !== 'coach' ? scopeFilters(activeContext, countries) : null),
+    [scopeNarrowing, contextTargetRole, activeContext, countries],
   )
   const scopeCategories = scopeNarrow?.categories ?? EMPTY_CATEGORIES
   const scopeCountryIds = scopeNarrow?.countryIds ?? EMPTY_IDS
@@ -1412,6 +1421,18 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
           <button type="button" onClick={() => void fetchMembers()} className="mt-5 inline-flex h-11 items-center rounded-full bg-hockia-primary px-6 text-body font-semibold text-white">
             {t('people.retry')}
           </button>
+        </div>
+      ) : (!isBusy && displayedMembers.length === 0 && searching) ? (
+        // Right under the search field, with no drawing: the keyboard is up and
+        // the way out has to be above it.
+        <div className="flex flex-col items-center px-4 pb-10 pt-3 text-center" data-testid="community-search-empty">
+          <h3 className="text-[20px] font-bold leading-6 text-ink-1">{t('people.emptyMatchTitle')}</h3>
+          <p className="mt-1 text-row text-ink-2">{onSearchEveryone ? t('people.emptySearchWidenBody') : t('people.emptySearchBody')}</p>
+          {onSearchEveryone && (
+            <button type="button" onClick={onSearchEveryone} className="mt-3 inline-flex h-11 items-center rounded-full border-[1.5px] border-line bg-white px-6 text-row font-semibold text-ink-1">
+              {t('people.searchEveryone')}
+            </button>
+          )}
         </div>
       ) : (!isBusy && displayedMembers.length === 0) ? (
         <div className="flex flex-col items-center px-6 pb-10 pt-16 text-center">

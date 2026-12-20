@@ -1,6 +1,8 @@
 import { safeVideoHref, videoLinkSite } from '@/lib/videoUrlValidator'
 import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useCommonT } from '@/i18n/ns/common'
+import { entryBehind, stepsBackTo } from '@/lib/returnTo'
 import { ExternalLink, Lock, MessageCircle, MoreHorizontal, Target, UserRound } from 'lucide-react'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
 import { GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
@@ -117,6 +119,7 @@ const monthDay = (iso: string | null) => shortDayOf(iso)
 
 export default function ApplicantReviewScreen({ roleId, applicationId, layout = 'screen', onDecided, actionsRef }: Props) {
   const t = useRecruitingT()
+  const tCommon = useCommonT()
   const pane = layout === 'pane'
   const navigate = useNavigate()
   const location = useLocation()
@@ -301,10 +304,14 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   const appliedLine = review
     ? onRoad ? roadHeaderLine(roadData?.shortlistedAt, review.appliedAt, undefined, review.status) : [t('applicantReview.appliedOn', { date: monthDay(review.appliedAt) }), review.status === 'pending' && replyLine ? midSentence(replyLine) : null].filter(Boolean).join(', ')
     : ''
+  // Back to the list that is already behind, not to a second copy on top of it
+  // (its Back led here again); opened from Activity, back to Activity.
+  const listPath = (location.state as { from?: string } | null)?.from ?? `/dashboard/opportunities/${roleId}/applicants`
+  const [behind] = useState(entryBehind)
   const backToApplicants = () => {
-    const from = (location.state as { from?: string } | null)?.from
-    if (from) navigate(from)
-    else navigate(`/dashboard/opportunities/${roleId}/applicants`)
+    const steps = stepsBackTo(listPath) ?? (behind ? -1 : null)
+    if (steps) navigate(steps)
+    else navigate(listPath)
   }
 
   // Club speed CS7 (Figma 05 204:1358): on the phone, after a decision on an
@@ -715,7 +722,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
               style={{ height: HERO_HEIGHT }}
             >
               <div className="absolute inset-x-4 flex items-center justify-between" style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }}>
-                <button type="button" onClick={backToApplicants} aria-label={t('applicantReview.backToApplicants')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }} data-testid="review-back">
+                <button type="button" onClick={backToApplicants} aria-label={behind && !/\/applicants(\?|$)/.test(behind) ? tCommon('detailNav.back') : t('applicantReview.backToApplicants')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }} data-testid="review-back">
                   <BackGlyph className="h-5 w-5" strokeWidth={2.2} />
                 </button>
                 {showCounter && (

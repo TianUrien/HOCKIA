@@ -99,3 +99,13 @@ describe('compositor slide', () => {
     }
   })
 })
+
+// Said on every redraw, it wiped the message a comment had just raised (iPhone review 2026-12-20).
+it('tells the rest of the app it opened once, not on every redraw', () => {
+  const heard = vi.fn()
+  document.addEventListener('hockia:overlay-opened', heard)
+  const { rerender } = render(<BottomSheet open onClose={() => {}} ariaLabel="Sheet"><p>A</p></BottomSheet>)
+  rerender(<BottomSheet open onClose={() => {}} ariaLabel="Sheet"><p>B</p></BottomSheet>)
+  document.removeEventListener('hockia:overlay-opened', heard)
+  expect(heard).toHaveBeenCalledTimes(1)
+})

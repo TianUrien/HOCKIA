@@ -1,5 +1,5 @@
 import { OrgLogo } from '@/components/ui/OrgLogo'
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { BetaPill } from './BetaPill'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -110,6 +110,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   const [drag, setDrag] = useState(0)
   const dragStart = useRef<number | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const mediumScrollRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const [entered, setEntered] = useState(false)
   // The panel starts where the app's fixed header ends (its height changes with the safe area).
@@ -206,8 +207,20 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   }, [open, panel])
   useEffect(() => { if ((hasMessages || special) && open && detent === 'medium') setDetent('large') }, [hasMessages, special, open, detent, setDetent])
   // Follow the conversation to its newest message. Without messages there is
-  // nothing to follow: the sheet opens at its top, on the greeting.
-  useEffect(() => { if (messages.length > 0) bottomRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }) }, [messages, reduced])
+  // nothing to follow: the sheet opens at its top, on the greeting. Coming
+  // back to a chat (after opening someone from an answer, or from Chats) it
+  // is already on the last question and its answer, with no scroll to watch.
+  const conversing = open && hasMessages && !special
+  const landedRef = useRef(false)
+  useLayoutEffect(() => {
+    if (!conversing) { landedRef.current = false; return }
+    if (landedRef.current) { bottomRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); return }
+    landedRef.current = true
+    const el = mediumScrollRef.current
+    const asked = el?.querySelectorAll('[data-testid="ai-user-bubble"]')
+    const last = asked?.[asked.length - 1]
+    if (el && last) el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top - 8
+  }, [conversing, messages, reduced])
   // Android system Back closes this sheet first (it has no focus trap to be counted by).
   useEffect(() => { if (open) return registerBackOverlay() }, [open])
   useEffect(() => {
@@ -228,7 +241,9 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     sendMessage(t, roleContext ? { mode: 'role_ask', opportunity_id: roleContext.id } : undefined, meta)
     setInput('')
     setDetent('large')
-  }, [isPending, sendMessage, setDetent, roleContext])
+    // On the phone the keyboard leaves with the question: it covered the answer (2026-12-20).
+    if (!panel) inputRef.current?.blur()
+  }, [isPending, sendMessage, setDetent, roleContext, panel])
 
   // Opened with text (Search, the Home bar, an old /discover?q= link): send
   // what the member already asked, or leave a link's text in the composer.
@@ -258,12 +273,14 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     else if (Math.abs(dy) < 6) setDetent(detent === 'large' ? 'medium' : 'large')
   }
 
-  const large = panel || detent === 'large'
+  // A chat is always full height: it opens that way instead of growing out of the greeting.
+  const large = panel || detent === 'large' || hasMessages
   // The medium sheet scrolls when its cards are taller than it. While there
   // is more below, the last row fades out at the edge instead of ending in a
   // hard cut that reads as a broken layout.
-  const mediumScrollRef = useRef<HTMLDivElement>(null)
   const [moreBelow, setMoreBelow] = useState(false)
+  /** Dragging the answers puts the keyboard away, as in the chats. */
+  const dropKeyboard = () => { if (!panel && document.activeElement === inputRef.current) inputRef.current?.blur() }
   const checkMoreBelow = useCallback(() => {
     const el = mediumScrollRef.current
     if (el) setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 8)
@@ -516,7 +533,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
         ) : posting ? (
           <PostDraftComposer onWritten={(post) => toComposer(post)} onWriteMyself={() => toComposer('')} />
         ) : builder ? <ProfileBuilder onClose={close} /> : (<>
-        <div ref={mediumScrollRef} onScroll={checkMoreBelow} data-more-below={!large && moreBelow ? '' : undefined} className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', panel ? 'px-6' : 'px-4', !large && moreBelow && '[mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]')}>
+        <div ref={mediumScrollRef} onScroll={checkMoreBelow} onTouchMove={dropKeyboard} data-more-below={!large && moreBelow ? '' : undefined} className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', panel ? 'px-6' : 'px-4', !large && moreBelow && '[mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]')}>
           {(!large || (panel && !hasMessages)) && (
             <div className="flex flex-col gap-3 pb-3" data-testid="hockia-ai-medium">
               {panel ? (

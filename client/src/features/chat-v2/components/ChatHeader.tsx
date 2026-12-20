@@ -72,9 +72,8 @@ function useParticipantDetail(participant: ConversationParticipant | undefined):
   return detail
 }
 
-export function ChatHeader({ participant, onBack, backLabel: backLabelProp, profilePath, isMobile, conversationId, onMarkUnread, onDeleteConversation, onBlock }: ChatHeaderProps) {
+export function ChatHeader({ participant, onBack, backLabel, profilePath, isMobile, conversationId, onMarkUnread, onDeleteConversation, onBlock }: ChatHeaderProps) {
   const t = useInboxT()
-  const backLabel = backLabelProp ?? t('chat.header.backDefault')
   const participantName = participant?.full_name || participant?.username || t('chat.header.memberFallback')
   const initials = participant?.full_name?.charAt(0).toUpperCase() || 'P'
   const detail = useParticipantDetail(participant)
@@ -129,9 +128,9 @@ export function ChatHeader({ participant, onBack, backLabel: backLabelProp, prof
     return (
       <header className="relative flex h-[52px] flex-shrink-0 items-center gap-2 border-b border-line bg-white pl-2 pr-4" data-testid="chat-header">
         {/* iOS: chevron + where the chat was opened from. Android: the Material arrow alone, in ink. */}
-        <button type="button" onClick={onBack} aria-label={t('chat.header.backTo', { label: backLabel })} className={cn('flex h-11 items-center pr-1 text-body', ANDROID_CHROME ? 'text-ink-1' : 'text-hockia-primary')}>
+        <button type="button" onClick={onBack} aria-label={backLabel ? t('chat.header.backTo', { label: backLabel }) : t('messagesPage.back.fallback')} className={cn('flex h-11 items-center pr-1 text-body', ANDROID_CHROME ? 'text-ink-1' : 'text-hockia-primary')}>
           <span className="flex h-11 w-9 items-center justify-center"><BackGlyph className="h-6 w-6" strokeWidth={2} /></span>
-          {!ANDROID_CHROME && <span className="max-w-[96px] truncate">{backLabel}</span>}
+          {!ANDROID_CHROME && backLabel && <span className="max-w-[96px] truncate">{backLabel}</span>}
         </button>
         {profilePath ? (
           <Link to={profilePath} className="flex min-w-0 flex-1 items-center gap-2.5" aria-label={t('chat.header.viewNamedProfile', { name: participantName })}>{identity}</Link>
