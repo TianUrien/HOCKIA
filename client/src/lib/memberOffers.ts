@@ -60,8 +60,9 @@ export const DISMISS_REASONS: { value: DismissReason; label: string }[] = [
 
 // ── Server calls ────────────────────────────────────────────────────────────
 
-export async function fetchOffersForMe(limit: number): Promise<MemberOffer[]> {
-  const { data, error } = await supabase.rpc('get_brand_offers_for_me', { p_limit: limit })
+export async function fetchOffersForMe(limit: number, need?: OfferNeed): Promise<MemberOffer[]> {
+  // p_need is only sent when asked for: Home's call stays the one every build makes.
+  const { data, error } = await supabase.rpc('get_brand_offers_for_me', need ? { p_limit: limit, p_need: need } : { p_limit: limit })
   if (error) throw error
   return (data ?? []) as unknown as MemberOffer[]
 }
@@ -189,6 +190,20 @@ const AI_TOPICS: { topic: string; re: RegExp }[] = [
 
 /** Topic tokens (also sent with events) to their catalog keys. */
 const AI_TOPIC_KEYS = { 'moving abroad': 'movingAbroad', gear: 'gear', kit: 'kit', training: 'training', camps: 'camps', physio: 'physio' } as const
+
+/** The need a campaign must have to sit under an answer on that topic. */
+export type OfferNeed = 'gear' | 'moving_abroad' | 'training_recovery'
+const AI_TOPIC_NEED: Record<keyof typeof AI_TOPIC_KEYS, OfferNeed> = {
+  'moving abroad': 'moving_abroad', gear: 'gear', kit: 'gear', training: 'training_recovery', camps: 'training_recovery', physio: 'training_recovery',
+}
+
+/**
+ * Only a campaign about what was asked may follow the answer; a topic with no
+ * need gets no card (iPhone check of 1.3.30, fault 36).
+ */
+export function hockiaAiOfferNeed(topic: string): OfferNeed | null {
+  return hasKey(AI_TOPIC_NEED, topic) ? AI_TOPIC_NEED[topic] : null
+}
 
 /** The topic of a member's question when it may carry an offer, else null. */
 export function hockiaAiOfferTopic(question: string | null | undefined): string | null {
