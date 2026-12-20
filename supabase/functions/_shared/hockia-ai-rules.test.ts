@@ -79,3 +79,14 @@ Deno.test('the member\'s gender is never inferred, in either language', async ()
 Deno.test('the waiting step has a Spanish label', () => {
   assertEquals(STEP_ES['Preparing your answer'], 'Preparando tu respuesta')
 })
+
+Deno.test('a fact the profile does not hold is never taken from the language', async () => {
+  const { system } = await sentFor(PLAYER)
+  assertStringIncludes(system, 'Never infer a fact the CURRENT USER CONTEXT does not state')
+  assertStringIncludes(system, 'never from the language they write in')
+  // The Spanish rule no longer names a country to write like.
+  assert(!/as used in Argentina/.test(SPANISH_OUTPUT_INSTRUCTION))
+  assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, 'not the Spanish of any one country')
+  assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, 'says nothing about where the member lives')
+  assertEquals(STEP_ES['Reviewing your answer'], 'Revisando tu respuesta')
+})
