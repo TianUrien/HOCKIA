@@ -19,6 +19,7 @@ import { useClubCrestPalettes, useWorldClubCrestPalettes } from '@/hooks/useClub
 import OwnApplicationRoad from '../components/opportunities/OwnApplicationRoad'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { loadRoleDetail } from '@/lib/roleDetail'
 import { isNetworkFailureError } from '@/lib/sentryHelpers'
 import { RoleDetailSkeleton } from '@/components/ScreenSkeletons'
@@ -99,6 +100,11 @@ export default function OpportunityDetailPage() {
   // the desktop tree with CSS still MOUNTS it, so its lock froze the phone
   // page (iPhone, 15 Oct 2026). Mount one tree or the other, never both.
   const isDesktop = useMediaQuery('(min-width: 1024px)')
+  // Back to an opportunity returns to the place the member was reading (from
+  // the club's profile, the publisher's profile, Messages; iPhone check of
+  // 1.3.30, fault 29). A fresh open still starts at the top (ScrollToTop).
+  // Phone only: the desktop page is left as it is in this version.
+  useScrollRestore(!isLoading && !isDesktop)
   // Cover palette for the hero: the directory club's crest when the role is linked to one, else the publisher's.
   const profilePalettes = useClubCrestPalettes(useMemo(() => (club && club.role !== 'coach' ? [{ id: club.id, avatar_url: club.avatar_url }] : []), [club]))
   const worldPalettes = useWorldClubCrestPalettes(useMemo(() => (worldClub ? [{ id: worldClub.id, avatar_url: worldClub.avatarUrl }] : []), [worldClub]))
