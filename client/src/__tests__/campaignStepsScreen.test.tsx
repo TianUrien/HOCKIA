@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/trackDbEvent', () => ({ trackDbEvent: vi.fn() }))
 vi.mock('@/components/hockiaAi/HockiaAiButton', () => ({ HockiaAiButton: ({ testId }: { testId: string }) => <button data-testid={testId} /> }))
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
+vi.mock('@/hooks/useCountries', () => {
+  const c = (id: number, name: string) => ({ id, code: 'XX', code_alpha3: 'XXX', name, common_name: null, nationality_name: '', region: null, flag_emoji: null })
+  const countries = [c(7, 'Argentina'), c(8, 'Chile'), c(9, 'Spain')]
+  return { useCountries: () => ({ countries, loading: false, error: null, getCountryById: (id: number | null) => countries.find((x) => x.id === id), getCountryByCode: () => undefined, isEuCountry: () => false }) }
+})
 const infer = vi.hoisted(() => vi.fn())
 const reviseMock = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/campaignSteps', async (orig) => ({ ...(await orig<typeof import('@/lib/campaignSteps')>()), inferCampaignNeed: infer, reviseCampaign: reviseMock }))
@@ -122,6 +127,19 @@ describe('three-step campaign screen (slice 3)', () => {
     act(() => { vi.advanceTimersByTime(300) })
     vi.useRealTimers()
     expect(screen.queryByTestId('ai-question')).toBeNull()
+    expect(screen.getByTestId('campaign-revise')).toBeTruthy()
+  })
+
+  it('a country typed at "Where do they live?" is taken as written, without asking Hockia AI (fault 37)', async () => {
+    window.scrollTo = vi.fn()
+    infer.mockReset().mockResolvedValue({ need: null })
+    reviseMock.mockReset()
+    const drafted = { ...EMPTY_OFFER, objective: 'offer' as const, title: 'Sticks 15% off', body: 'Any stick.', everywhere: true, roles: ['player' as const], ends_at: null }
+    draw({ offer: { id: 'd1', status: 'draft' } as never, initial: drafted, savedNeed: 'gear', aiCheck: true })
+    fireEvent.change(screen.getByTestId('ai-question-input'), { target: { value: 'argentina y Chile' } })
+    fireEvent.submit(screen.getByTestId('ai-question-input').closest('form') as HTMLFormElement)
+    await waitFor(() => expect(screen.queryByTestId('ai-question')).toBeNull())
+    expect(reviseMock).not.toHaveBeenCalled()
     expect(screen.getByTestId('campaign-revise')).toBeTruthy()
   })
 
