@@ -9,6 +9,7 @@ vi.mock('@/lib/trackDbEvent', () => ({ trackDbEvent: (...a: unknown[]) => track(
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => (ids: number[] | null | undefined) => (ids ?? []).map((id) => (id === 46 ? 'England' : 'Netherlands')) }))
 
 import {
+  answerMayCarryOffer,
   detailReasonLine,
   fetchOffersForMe,
   hockiaAiOfferNeed,
@@ -51,8 +52,9 @@ describe('Hockia AI: which questions may carry an offer (founder default topics)
     expect(hockiaAiOfferTopic('')).toBeNull()
   })
   it('says the offer did not change the answer', () => {
-    expect(hockiaAiReasonLine('moving abroad', 'England')).toBe('Shown because you asked about moving to England. It did not change the answer.')
-    expect(hockiaAiReasonLine('physio', 'England')).toBe('Shown because you asked about physio. It did not change the answer.')
+    // Never a country: the one known here is where the member lives, not where they asked about (fault 46).
+    expect(hockiaAiReasonLine('moving abroad')).toBe('Shown because you asked about moving abroad. It did not change the answer.')
+    expect(hockiaAiReasonLine('physio')).toBe('Shown because you asked about physio. It did not change the answer.')
   })
 })
 
@@ -121,6 +123,40 @@ describe('Hockia AI card: one per chat, and only when a campaign fits (fault 36)
   })
 })
 
+describe('Hockia AI card: never next to a failure, and the chat makes way for the campaign (faults 44 and 45)', () => {
+  it('only a finished answer may carry a campaign', () => {
+    expect(answerMayCarryOffer({ role: 'assistant', status: 'complete', kind: 'text' })).toBe(true)
+    // Answers saved before kinds existed.
+    expect(answerMayCarryOffer({ role: 'assistant', status: 'complete' })).toBe(true)
+    // What the function sends when it could not answer, and what the app shows when the call itself failed.
+    expect(answerMayCarryOffer({ role: 'assistant', status: 'complete', kind: 'soft_error' })).toBe(false)
+    expect(answerMayCarryOffer({ role: 'assistant', status: 'error' })).toBe(false)
+    expect(answerMayCarryOffer({ role: 'assistant', status: 'sending' })).toBe(false)
+    expect(answerMayCarryOffer({ role: 'user', status: 'complete' })).toBe(false)
+    expect(answerMayCarryOffer(undefined)).toBe(false)
+  })
+
+  it('opening the campaign closes the chat first, from the card and from "See details"', async () => {
+    rpc.mockResolvedValue({ data: [OFFER], error: null })
+    useAuthStore.setState({ user: { id: 'u1' } as never, profile: { role: 'player' } as never })
+    const onOpen = vi.fn()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter><HockiaAiOffer answerId="a1" topic="gear" role="player" onOpen={onOpen} /></MemoryRouter></QueryClientProvider>)
+    fireEvent.click(await screen.findByTestId('member-offer-see'))
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByText(OFFER.title))
+    expect(onOpen).toHaveBeenCalledTimes(2)
+    // The line under the card names the topic, never a country (fault 46).
+    expect(screen.getByText('Shown because you asked about gear. It did not change the answer.')).toBeTruthy()
+  })
+
+  it('a card outside the chat opens the same way with nothing to close', async () => {
+    render(<MemoryRouter><MemberOfferCard offer={OFFER} surface="home" visitId="v1" role="player" /></MemoryRouter>)
+    fireEvent.click(screen.getByTestId('member-offer-see'))
+    expect(track).toHaveBeenCalled()
+  })
+})
+
 describe('offer detail wording (OD1)', () => {
   it('For, Store and the reason line', () => {
     expect(offerForLine(['player', 'coach'], ['England', 'Netherlands'])).toBe('Players and coaches who live in England or the Netherlands')
@@ -128,7 +164,6 @@ describe('offer detail wording (OD1)', () => {
     expect(offerForLine(['player', 'coach', 'club'], ['England'])).toBe('Players, coaches and clubs who live in England')
     expect(detailReasonLine('United Kingdom')).toBe('You see this because you live in the United Kingdom.')
     expect(offerReasonLine('Netherlands', 'coach')).toBe('You see this because you live in the Netherlands and coach.')
-    expect(hockiaAiReasonLine('moving abroad', 'United States')).toBe('Shown because you asked about moving to the United States. It did not change the answer.')
     expect(storeLabel('https://www.northlinehockey.com/hockia/')).toBe('northlinehockey.com/hockia')
     expect(detailReasonLine('England')).toBe('You see this because you live in England.')
     expect(detailReasonLine(null)).toBeNull()
