@@ -1,7 +1,7 @@
 import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { navState } from '@/lib/navSource'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, ChevronDown, ChevronRight, Shield, Plus, SlidersHorizontal } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Shield, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../lib/auth'
 import type { Vacancy } from '../lib/supabase'
@@ -52,6 +52,11 @@ import { coachingRolesOpenLine, isCandidateCoach, isRecruitingCoach } from '@/li
 import { isActiveApplication } from '@/hooks/useMyApplicationsAll'
 import { tOpportunities, useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { countryLabel, nationalityLabel } from '@/i18n/countryNames'
+import { isEnglish } from '@/i18n/format'
+import { countryInSentence } from '@/lib/brandOffers'
+import { idList, parseListSet, type ListSet } from '@/lib/opportunityListSet'
+import { useGoalActions } from '@/hooks/useMemberGoal'
+import { useOpportunitiesForYou } from '@/hooks/useOpportunitiesForYou'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import Skeleton from '@/components/Skeleton'
@@ -216,8 +221,14 @@ export default function OpportunitiesPage() {
   // painted from the cache is already the filtered one (design review of
   // PR 834: the first frame showed every team, then swapped to Women's).
   const myTeam = ownTeam(profile)
-  const teamPreselected = useRef(Boolean(isPhone && myTeam))
-  const [roleFilters, setRoleFilters] = useState<RoleFilters>(() => (isPhone && myTeam ? { ...EMPTY_ROLE_FILTERS, gender: myTeam } : EMPTY_ROLE_FILTERS))
+  // A counted set (?set=abroad|home|matches) opens the phone list on exactly
+  // the opportunities behind a count the member tapped: the goal card's rows
+  // and "N opportunities match you". It lives in the URL, so Back from an
+  // opportunity returns to it. The member's team is not preselected on top:
+  // the count already holds only what they can apply to.
+  const [listSet, setListSet] = useState<ListSet | null>(() => (isPhone ? parseListSet(searchParams.get('set')) : null))
+  const teamPreselected = useRef(Boolean(isPhone && myTeam) || listSet !== null)
+  const [roleFilters, setRoleFilters] = useState<RoleFilters>(() => (isPhone && myTeam && !listSet ? { ...EMPTY_ROLE_FILTERS, gender: myTeam } : EMPTY_ROLE_FILTERS))
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [sortOpen, setSortOpen] = useState(false)
   // Phone: Applied is a tab in place (founder 2026-12-11), not a separate page.
@@ -229,7 +240,39 @@ export default function OpportunitiesPage() {
     teamPreselected.current = true
     setRoleFilters((f) => (f.gender ? f : { ...f, gender: myTeam }))
   }, [isPhone, myTeam])
-  const [isLoading, setIsLoading] = useState(() => !cached.feed)
+  const [feedLoading, setIsLoading] = useState(() => !cached.feed)
+  const goalActions = useGoalActions(listSet === 'abroad' || listSet === 'home')
+  const setMatches = useOpportunitiesForYou(listSet === 'matches' && (profile?.role === 'player' || profile?.role === 'coach'), profile?.role === 'coach' ? 'coach' : 'player')
+  // undefined: still reading. null: the set cannot be shown (an older server
+  // function, a failed read, nothing matched), so the general list opens.
+  const setIds = useMemo<ReadonlySet<string> | null | undefined>(() => {
+    if (!listSet) return null
+    if (listSet === 'matches') {
+      if (!profile) return undefined
+      if (profile.role !== 'player' && profile.role !== 'coach') return null
+      if (setMatches.loading) return undefined
+      return setMatches.mode === 'matched' && setMatches.items.length > 0 ? new Set(setMatches.items.map((o) => o.id)) : null
+    }
+    if (!user) return null
+    if (goalActions.isPending) return undefined
+    const ids = idList(listSet === 'abroad' ? goalActions.data?.abroad_ids : goalActions.data?.home_ids)
+    return ids && ids.length > 0 ? new Set(ids) : null
+  }, [listSet, profile, user, setMatches.loading, setMatches.mode, setMatches.items, goalActions.isPending, goalActions.data])
+  const clearListSet = useCallback(() => {
+    setListSet(null)
+    if (myTeam) setRoleFilters((f) => (f.gender ? f : { ...f, gender: myTeam }))
+  }, [myTeam])
+  useEffect(() => { if (listSet && setIds === null) clearListSet() }, [listSet, setIds, clearListSet])
+  // The list may already be on screen when a count is tapped (or the tab is
+  // tapped again): follow the address, which is where the set lives.
+  const setParam = isPhone ? parseListSet(searchParams.get('set')) : null
+  const listSetRef = useRef(listSet)
+  useEffect(() => { listSetRef.current = listSet }, [listSet])
+  useEffect(() => {
+    if (setParam === listSetRef.current) return
+    if (setParam) { setListSet(setParam); setRoleFilters(EMPTY_ROLE_FILTERS) } else clearListSet()
+  }, [setParam, clearListSet])
+  const isLoading = feedLoading || (listSet !== null && setIds === undefined)
   // Hockia AI (beta): the header mascot opens the sheet; a one-time tip says so.
   const showAi = useHockiaAiSheet((st) => st.show)
   const [aiTip, setAiTip] = useState(() => { try { return !localStorage.getItem('hockia-ai-tip-seen') } catch { return false } })
@@ -280,8 +323,9 @@ export default function OpportunitiesPage() {
     if (sort !== 'newest') params.set('sort', sort)
     if (recruitingCoach && coachView === 'mine') params.set('view', 'mine')
     if (isPhone && phoneTab === 'applied' && filters.applied === 'all') params.set('tab', 'applied')
+    if (listSet) params.set('set', listSet)
     setSearchParams(params, { replace: true })
-  }, [filters, sort, recruitingCoach, coachView, isPhone, phoneTab, setSearchParams])
+  }, [filters, sort, recruitingCoach, coachView, isPhone, phoneTab, listSet, setSearchParams])
 
   const { count: opportunityCount, markSeen, refresh: refreshOpportunityNotifications } = useOpportunityNotifications()
 
@@ -558,16 +602,19 @@ export default function OpportunitiesPage() {
   const euCountryIds = useMemo(() => new Set(countries.filter((c) => isEuCountryCode(c.code)).map((c) => c.id)), [countries])
   const viewerIsEuEligible = isEuEligible(profile?.nationality_country_id, profile?.nationality2_country_id, euCountryIds)
   // The phone list's base: coaching roles only for a candidate coach.
-  const phoneBase = useMemo(
+  const roleBase = useMemo(
     () => (candidateCoach ? filteredOpportunities.filter((v) => v.opportunity_type === 'coach') : filteredOpportunities),
     [candidateCoach, filteredOpportunities],
   )
+  // A counted set narrows the base itself, so the tab count, the quick chips
+  // and the cards all speak about the same opportunities.
+  const phoneBase = useMemo(() => (listSet && setIds ? roleBase.filter((v) => setIds.has(v.id)) : roleBase), [listSet, setIds, roleBase])
   const mobileList = useMemo(() => applyRoleFilters(phoneBase, roleFilters, viewerIsEuEligible), [phoneBase, roleFilters, viewerIsEuEligible])
   // Hockia AI's context chip says what this screen says: "Opportunities · N open".
   const setAiOpenCount = useHockiaAiSheet((st) => st.setOpenOpportunities)
   useEffect(() => { setAiOpenCount(isLoading || fetchError ? null : mobileList.length) }, [setAiOpenCount, isLoading, fetchError, mobileList.length])
   // No coaching role open at all (before any phone filter): the D6.2 empty state.
-  const coachEmpty = candidateCoach && !isLoading && !fetchError && filters.applied !== 'mine' && phoneBase.length === 0
+  const coachEmpty = candidateCoach && !isLoading && !fetchError && filters.applied !== 'mine' && roleBase.length === 0
 
   const leagueFor = useCallback((v: Vacancy) => {
     const wc = v.world_club_id ? worldClubsMap[v.world_club_id] : null
@@ -644,6 +691,14 @@ export default function OpportunitiesPage() {
 
   // Phone: on scroll up the filters come back in a compact bar (UX lead 2026-12-19).
   const showFiltersChip = !showMyRoles && !coachEmpty && !showAppliedTab
+  const setLabel = useMemo(() => {
+    if (!listSet) return null
+    if (listSet === 'abroad') return t('list.set.abroad')
+    if (listSet === 'matches') return t('list.set.matches')
+    const c = profile?.base_country_id != null ? countries.find((x) => x.id === profile.base_country_id) : undefined
+    const name = c ? countryLabel(c.common_name || c.name) : ''
+    return name ? t('list.set.home', { country: isEnglish() ? countryInSentence(name) : name }) : null
+  }, [listSet, profile?.base_country_id, countries, t])
   const controlsRef = useRef<HTMLDivElement>(null)
   const compactRef = useRef<HTMLDivElement>(null)
   const passedControls = usePassedTop(controlsRef, compactRef, isPhone)
@@ -772,6 +827,17 @@ export default function OpportunitiesPage() {
                 [84, 104, 112, 96].map((w, i) => <Skeleton key={i} width={w} height={44} className="shrink-0 rounded-full bg-white" />)
               ) : (
               <>
+              {listSet && setLabel && (
+                <Chip
+                  label={setLabel}
+                  selected
+                  leading={<X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+                  className="flex-row-reverse"
+                  aria-label={t('list.set.remove', { name: setLabel })}
+                  onClick={() => { void hapticSelection(); clearListSet() }}
+                  data-testid="list-set-chip"
+                />
+              )}
               <Chip
                 label={shownFilterCount > 0 ? t('list.filtersCount', { count: shownFilterCount }) : t('list.filters')}
                 selected={shownFilterCount > 0}
@@ -1082,7 +1148,7 @@ export default function OpportunitiesPage() {
                           </ul>
                         </>
                       ) : (
-                        <button type="button" onClick={() => setRoleFilters(EMPTY_ROLE_FILTERS)} className="-ml-2 mt-1 flex min-h-[44px] items-center px-2 text-row font-semibold text-hockia-primary">{t('list.resetFilters')}</button>
+                        <button type="button" onClick={() => { if (listSet && countActiveRoleFilters(roleFilters) === 0) clearListSet(); else setRoleFilters(EMPTY_ROLE_FILTERS) }} className="-ml-2 mt-1 flex min-h-[44px] items-center px-2 text-row font-semibold text-hockia-primary" data-testid="no-match-way-out">{listSet && setLabel && countActiveRoleFilters(roleFilters) === 0 ? t('list.set.remove', { name: setLabel }) : t('list.resetFilters')}</button>
                       )}
                     </div>
                   )

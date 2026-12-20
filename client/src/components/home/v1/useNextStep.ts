@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { listSetPath } from '@/lib/opportunityListSet'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
@@ -117,7 +118,8 @@ export function useNextStep() {
           subtitle: [positionLabel(profile.position) || null, matched[0].club_name].filter(Boolean).join(', ') || null,
           cta: t('nextStep.roles.cta'),
           visual: { kind: 'crests', urls: matched.slice(0, 3).map((o) => o.club_avatar_url) },
-          to: '/opportunities',
+          // The count opens what it counted: one opportunity directly, several as a set.
+          to: listSetPath('matches', matched.map((o) => o.id)),
         })
       }
       if (views > 0) {

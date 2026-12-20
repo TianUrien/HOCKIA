@@ -19,7 +19,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
 // ── mocks ───────────────────────────────────────────────────────────────────
@@ -95,6 +95,7 @@ vi.mock('@/hooks/useRolesHealth', () => ({ useRolesHealth: (enabled: boolean) =>
 vi.mock('@/hooks/useScopedMatches', () => ({ useScopedMatches: () => ({ loading: false, fitCount: 0 }) }))
 
 import OpportunitiesPage from '@/pages/OpportunitiesPage'
+import { supabase } from '@/lib/supabase'
 import CoachMyRoles from '@/components/opportunities/CoachMyRoles'
 import { CoachRolesEmptyState } from '@/components/opportunities/CoachRolesEmptyState'
 import { queryClient } from '@/lib/queryClient'
@@ -139,6 +140,68 @@ beforeEach(() => {
   myRoles = { loading: false, open: [], closed: [], expiryDays: 14, refresh: () => undefined }
   history = { postedThisYear: null, recentlyClosed: [], loading: false }
   authState = { user: { id: 'coach-1' }, profile: coachProfile() }
+})
+
+// ── A count opens what it counted (iPhone check of 1.3.30, fault 22) ─────────
+describe('Opportunities · a counted set', () => {
+  const mens = role('r-men', 'player', 'Striker wanted')
+  const mixed = { ...role('r-mixed', 'player', 'Mixed side forward'), gender: 'Mixed' }
+  const other = role('r-other', 'player', 'Second striker')
+  const goalActions = (data: unknown) => vi.mocked(supabase.rpc).mockImplementation(((name: string) => Promise.resolve({ data: name === 'get_my_goal_actions' ? data : [], error: null })) as never)
+  const tabs = () => screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label') ?? t.textContent)
+
+  beforeEach(() => {
+    authState = { user: { id: 'p1' }, profile: { id: 'p1', role: 'player', gender: 'Men' } }
+    tables = { opportunities: [mens, mixed, other] }
+  })
+  afterEach(() => { vi.mocked(supabase.rpc).mockImplementation((() => Promise.resolve({ data: [], error: null })) as never) })
+
+  it('shows exactly the counted opportunities, the same number on the tab, and a chip that removes it', async () => {
+    goalActions({ roles_abroad: 2, roles_home: 0, position: 'forward', abroad_ids: ['r-mixed', 'r-men'], home_ids: [] })
+    wrap(<OpportunitiesPage />, '/opportunities?set=abroad')
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
+    // The Mixed opportunity is in: the member's team is not preselected on top of a set.
+    expect(screen.getByText('Mixed side forward')).toBeInTheDocument()
+    expect(screen.queryByText('Second striker')).toBeNull()
+    expect(tabs()).toEqual(['Open opportunities (2)', 'Applied'])
+    const chip = screen.getByTestId('list-set-chip')
+    expect(chip).toHaveAccessibleName('Remove filter: Abroad')
+    expect(chip.textContent).toBe('Abroad')
+    expect(screen.getByTestId('opportunity-quick-chips').firstElementChild).toBe(chip)
+
+    fireEvent.click(chip)
+    // Back to the usual list: the member's own team, preselected.
+    await waitFor(() => expect(screen.queryByTestId('list-set-chip')).toBeNull())
+    expect(screen.getAllByTestId('role-card')).toHaveLength(2)
+    expect(screen.getByText('Second striker')).toBeInTheDocument()
+    expect(screen.queryByText('Mixed side forward')).toBeNull()
+  })
+
+  it('an older server function (no ids): the usual list, no chip and no error', async () => {
+    goalActions({ roles_abroad: 2, roles_home: 0, position: 'forward' })
+    wrap(<OpportunitiesPage />, '/opportunities?set=abroad')
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
+    expect(screen.queryByTestId('list-set-chip')).toBeNull()
+    expect(screen.getByText('Second striker')).toBeInTheDocument()
+    expect(tabs()).toEqual(['Open opportunities (2)', 'Applied'])
+  })
+
+  it('everything counted has closed since: the empty state offers to remove the chip', async () => {
+    goalActions({ roles_abroad: 1, roles_home: 0, position: 'forward', abroad_ids: ['r-gone'], home_ids: [] })
+    wrap(<OpportunitiesPage />, '/opportunities?set=abroad')
+    const out = await screen.findByTestId('no-match-way-out')
+    expect(out.textContent).toBe('Remove filter: Abroad')
+    fireEvent.click(out)
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
+  })
+
+  it('desktop keeps the list it had: the set is a phone chip', async () => {
+    phone = false
+    goalActions({ roles_abroad: 1, roles_home: 0, position: 'forward', abroad_ids: ['r-mixed'], home_ids: [] })
+    wrap(<OpportunitiesPage />, '/opportunities?set=abroad')
+    await waitFor(() => expect(screen.getAllByTestId('role-card').length).toBeGreaterThan(1))
+    expect(screen.queryByTestId('list-set-chip')).toBeNull()
+  })
 })
 
 // ── Opportunities · Roles ───────────────────────────────────────────────────

@@ -452,6 +452,12 @@
     "sortNewest": "Más recientes",
     "noMatch": "Ninguna oportunidad coincide con estos filtros",
     "resetFilters": "Restablecer filtros",
+    "set": {
+      "abroad": "En el exterior",
+      "home": "En {{country}}",
+      "matches": "Coinciden contigo",
+      "remove": "Quitar filtro: {{name}}"
+    },
     "appliedOn": "Postulaste el {{date}}",
     "posted": "Publicada {{when}}",
     "ago": {
