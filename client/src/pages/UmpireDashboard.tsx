@@ -360,7 +360,7 @@ export default function UmpireDashboard({
   return (
     <div className={`min-h-screen ${isLanding ? 'bg-white' : 'bg-gray-50'}`}>
       <Header mobileHidden={!readOnly || isPhone} />
-      {readOnly && isOwnProfile && <PublicViewBanner />}
+      {readOnly && isOwnProfile && <PublicViewBanner compactOnPhone />}
       <PushStack
         enabled={isPhone}
         top={stackTop}

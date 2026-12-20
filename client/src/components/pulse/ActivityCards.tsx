@@ -137,9 +137,10 @@ export function ActivityCards({ cap }: { cap?: number } = {}) {
                 <span className="line-clamp-2 text-secondary text-ink-2">{t('pulse.activity.viewsHint')}</span>
               </span>
             </button>
-            {showViewers && !viewers.loading && viewers.viewers.length > 0 && (
-              <div className="pb-3"><WhoLookedAtYou rows={viewers.viewers} /></div>
-            )}
+            {/* The tap always answers once the read is in: the names, or one line saying there are none to show (iPhone check of 1.3.30, fault 33). */}
+            {showViewers && !viewers.loading && (viewers.viewers.length > 0
+              ? <div className="pb-3"><WhoLookedAtYou rows={viewers.viewers} /></div>
+              : <p className="px-4 pb-4 text-secondary text-ink-2" data-testid="activity-views-empty">{t('pulse.activity.noViewerNames')}</p>)}
           </SquircleBox>
   )
 

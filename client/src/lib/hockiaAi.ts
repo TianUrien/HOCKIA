@@ -18,6 +18,7 @@ import en from '@/locales/en/hockiaAi.json'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
 import { lazyTextRecord, withLazyText } from '@/lib/opportunityLazyText'
 import { placeText } from '@/i18n/countryNames'
+import { ADD_MATCH_ROUTE } from '@/lib/profileV2'
 
 export const HOCKIA_AI_TITLE = 'Hockia AI'
 export const COMPOSER_MAX_LENGTH = 500
@@ -188,7 +189,7 @@ export function roleOptionsFor(profile: AiViewer, activeRoleTitle?: string | nul
       ]
     case 'umpire':
       return [
-        go('options.umpireAddMatch', '/dashboard/profile?tab=officiating&add=match'),
+        go('options.umpireAddMatch', ADD_MATCH_ROUTE),
         ask('LEARN', 'options.umpireMissing'),
         ask('FIND', 'options.umpireCountry'),
       ]

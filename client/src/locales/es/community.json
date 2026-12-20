@@ -841,6 +841,7 @@
       "profileViews_many": "{{count}} visitas al perfil",
       "profileViews_other": "{{count}} visitas al perfil",
       "viewsHint": "Esta semana. Con nombre cuando es visible",
+      "noViewerNames": "No hay nombres para mostrar esta semana.",
       "leftReference": "{{name}} te dejó una referencia",
       "receivedReference": "Recibiste una referencia",
       "emptyTitle": "Nada nuevo esta semana",
