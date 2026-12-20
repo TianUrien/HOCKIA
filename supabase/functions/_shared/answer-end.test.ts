@@ -114,7 +114,7 @@ Deno.test('the failure has Retry, no search chips, and reads in Spanish', () => 
   assertEquals(es.suggested_actions.map((a) => a.label), ['Reintentar', 'Empezar de nuevo'])
 })
 
-Deno.test('the main call asks for low reasoning effort, inside the limit and the wait', async () => {
+Deno.test('the main call keeps the model\'s own reasoning and gives it room', async () => {
   const before = { fetch: globalThis.fetch, provider: Deno.env.get('LLM_PROVIDER'), key: Deno.env.get('ANTHROPIC_API_KEY') }
   let sent: Record<string, unknown> = {}
   Deno.env.set('LLM_PROVIDER', 'claude')
@@ -130,7 +130,11 @@ Deno.test('the main call asks for low reasoning effort, inside the limit and the
   }) as unknown as typeof fetch
   try {
     const { result, meta } = await parseSearchQuery('hello')
-    assertEquals(sent.output_config, { effort: 'low' })
+    // Reasoning is kept on purpose (founder, 2026-12-20): no setting that turns it down.
+    assertEquals(sent.output_config, undefined)
+    assertEquals(sent.thinking, undefined)
+    // More than twice the longest answer measured with its reasoning (1,106 tokens).
+    assert(ANSWER_MAX_TOKENS >= 2 * 1106)
     assertEquals(sent.max_tokens, ANSWER_MAX_TOKENS)
     assertEquals(result as unknown, { type: 'conversation', message: 'Hi there.' })
     assertEquals(meta.usage?.completion_tokens, 20)

@@ -5,23 +5,19 @@
  * limit arrives as half a message or as no message at all. Before
  * 2026-12-20 both were shown to the member as a finished answer.
  *
- * The numbers go together. Production writes about 53 output tokens a
- * second (discovery_events, 120 days to 2026-12-20), so ANSWER_MAX_TOKENS
- * takes about 29 s and must stay inside ANSWER_TIMEOUT_MS. Raise one and
- * the other has to follow, or long answers turn into timeouts.
+ * The numbers go together, and they include the model's reasoning. Newer
+ * Claude models reason before they write and that counts toward the limit: on
+ * staging (2026-12-20) answers of about 300 tokens cost 613 to 1,106 in all,
+ * at about 63 tokens a second, 9 to 18 s. The reasoning is kept on purpose
+ * (founder, 2026-12-20: the answer has to solve what was asked, a few seconds
+ * more is fine), so the limit gives it room: more than twice the longest run
+ * seen. ANSWER_MAX_TOKENS must finish inside ANSWER_TIMEOUT_MS even at the
+ * slower 53 tokens a second production has logged. Raise one and the other
+ * has to follow, or long answers turn into timeouts. Do not lower the
+ * reasoning effort here to save tokens without asking.
  */
-export const ANSWER_MAX_TOKENS = 1536
-export const ANSWER_TIMEOUT_MS = 35000
-
-/**
- * Newer Claude models reason before they write, and that reasoning counts
- * toward max_tokens. Without this the main Hockia AI call spent 600 to 800
- * output tokens before the first word of a 200-word answer (staging,
- * 2026-12-20: 613 to 1,106 tokens for answers of about 300), which is what
- * pushed long answers into the limit. Same setting as the short-answer calls
- * (`role-ask.ts`, found 2026-11-15).
- */
-export const ANSWER_OUTPUT = { effort: 'low' } as const
+export const ANSWER_MAX_TOKENS = 2560
+export const ANSWER_TIMEOUT_MS = 60000
 
 /** Shown when the model produced nothing a member can read. In nl-search-es.ts too. */
 export const ANSWER_EMPTY_MESSAGE = "I couldn't generate an answer. Try rephrasing your question."
