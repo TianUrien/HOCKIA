@@ -12,8 +12,8 @@ import { AUTH_STORAGE_KEY } from '@/lib/authStorageKey'
  *            system launch screen, so a cold launch is ONE uninterrupted
  *            splash — never the old gray "Loading..." spinner sandwiched
  *            between the violet system splash and the app.
- *   WEB    → the gray spinner, except the home page of a visitor with no
- *            stored session: the prerendered page stays (2026-12-20).
+ *   WEB    → the gray spinner, except the painted pages of a visitor with no
+ *            stored session: what is on screen stays (2026-12-20).
  *
  * IS_NATIVE is a module constant, so each case isolates modules and re-mocks.
  */
@@ -27,12 +27,12 @@ vi.mock('@/lib/auth', () => ({
 }))
 vi.mock('@/lib/logger', () => ({ logger: { debug: vi.fn(), error: vi.fn() } }))
 
-async function mountHydrating(isNative: boolean) {
+async function mountHydrating(isNative: boolean, path = '/') {
   vi.resetModules()
   vi.doMock('@/lib/isNative', () => ({ IS_NATIVE: isNative }))
   const { default: ProtectedRoute } = await import('@/components/ProtectedRoute')
   return render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[path]}>
       <ProtectedRoute>
         <div data-testid="content">route content</div>
       </ProtectedRoute>
@@ -63,8 +63,8 @@ describe('ProtectedRoute — auth hydrating (loading: true)', () => {
     expect(screen.queryByTestId('content')).toBeNull()
   })
 
-  it('WEB, signed out: the home page never gives way to a loader', async () => {
-    await mountHydrating(false)
+  it.each(['/', '/es', '/about', '/es/faq', '/developers'])('WEB, signed out: the painted page at %s never gives way to a loader', async (path) => {
+    await mountHydrating(false, path)
     expect(screen.getByTestId('content')).toBeInTheDocument()
     expect(screen.queryByText('Loading...')).toBeNull()
   })

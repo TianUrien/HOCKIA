@@ -61,6 +61,15 @@
       ]
     },
     {
+      "source": "/site/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/(l|invite|investors)/(.+)",
       "headers": [
         {

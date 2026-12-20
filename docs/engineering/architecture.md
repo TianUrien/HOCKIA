@@ -99,10 +99,14 @@ Verified patterns:
   (`dist/es/index.html`), linked with hreflang. On `/` an inline script sends a
   visitor who reads Hockia in Spanish to `/es` before the first paint
   (`lib/publicHome.ts`, 2026-12-20). `/about`, `/faq` and `/developers` have a
-  Spanish address too (`/es/about`, …): not prerendered, their head, language,
-  hreflang and body come from `api/page-head.ts`. A new Spanish page needs a
-  route, a rewrite in `vercel.json`, a `ROUTE_META` entry and `TRANSLATED` in
-  `lib/publicHome.ts`.
+  Spanish address too (`/es/about`, …). The same script paints the six into
+  `dist/site/**.html`; `api/page-head.ts` serves them at their public address and
+  adds the head, hreflang, JSON-LD and, on `/faq`, today's number of countries
+  (`window.__DIRECTORY_FACTS__`). One that fails at build time falls back to the
+  shell. A new page of this kind needs a loader in `lib/landingRoute.ts`,
+  `SITE_PAGES` in the script, a rewrite in `vercel.json`, a `ROUTE_META` entry,
+  `TRANSLATED` in `lib/publicHome.ts` and the service worker's
+  `navigateFallbackDenylist` (a returning visitor gets the painted page too).
   Since 2026-12-20 the landing is its own chunk (`src/lib/landingRoute.ts`),
   outside the first load of the app and the native builds; `main.tsx` waits
   for it before mounting on `/`. The build bakes the open opportunities it read
