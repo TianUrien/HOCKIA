@@ -109,7 +109,6 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [drag, setDrag] = useState(0)
   const dragStart = useRef<number | null>(null)
-  const bottomRef = useRef<HTMLDivElement>(null)
   const mediumScrollRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const [entered, setEntered] = useState(false)
@@ -206,21 +205,37 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     return () => { cancelAnimationFrame(frame); setEntered(false); focusQuietly(trigger) }
   }, [open, panel])
   useEffect(() => { if ((hasMessages || special) && open && detent === 'medium') setDetent('large') }, [hasMessages, special, open, detent, setDetent])
-  // Follow the conversation to its newest message. Without messages there is
-  // nothing to follow: the sheet opens at its top, on the greeting. Coming
-  // back to a chat (after opening someone from an answer, or from Chats) it
-  // is already on the last question and its answer, with no scroll to watch.
+  // The view rests on the last question, 8 px under the header, with its
+  // answer below: on coming back to a chat (after opening someone from an
+  // answer, or from Chats) with no scroll to watch, and after each question
+  // sent. An answer arrives short and grows (steps, rows, photos), so the
+  // question is put back as the content grows, until the member touches the
+  // answers: from then on the view is theirs. Without messages there is
+  // nothing to follow: the sheet opens at its top, on the greeting.
   const conversing = open && hasMessages && !special
   const landedRef = useRef(false)
-  useLayoutEffect(() => {
-    if (!conversing) { landedRef.current = false; return }
-    if (landedRef.current) { bottomRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); return }
-    landedRef.current = true
+  const followRef = useRef(false)
+  const restOnLastQuestion = useCallback((smooth: boolean) => {
     const el = mediumScrollRef.current
     const asked = el?.querySelectorAll('[data-testid="ai-user-bubble"]')
     const last = asked?.[asked.length - 1]
-    if (el && last) el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top - 8
-  }, [conversing, messages, reduced])
+    if (!el || !last) return
+    const box = last.getBoundingClientRect()
+    const fromTop = box.top - el.getBoundingClientRect().top
+    // A question taller than most of the view leaves the lower 40% to its answer.
+    const room = el.clientHeight * 0.6
+    const top = el.scrollTop + (box.height > room ? fromTop + box.height - room : fromTop - 8)
+    if (Math.abs(top - el.scrollTop) < 1) return
+    if (smooth && typeof el.scrollTo === 'function') el.scrollTo({ top, behavior: 'smooth' })
+    else el.scrollTop = top
+  }, [])
+  useLayoutEffect(() => {
+    if (!conversing) { landedRef.current = false; followRef.current = false; return }
+    const arriving = !landedRef.current
+    landedRef.current = true
+    followRef.current = !arriving
+    restOnLastQuestion(!arriving && !reduced)
+  }, [conversing, messages, reduced, restOnLastQuestion])
   // Android system Back closes this sheet first (it has no focus trap to be counted by).
   useEffect(() => { if (open) return registerBackOverlay() }, [open])
   useEffect(() => {
@@ -295,6 +310,18 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     if (el.firstElementChild) ro.observe(el.firstElementChild)
     return () => ro.disconnect()
   }, [open, large, mode, checkMoreBelow])
+  // The last question is put back under the header while its answer grows.
+  useEffect(() => {
+    const el = mediumScrollRef.current
+    if (!conversing || !el) return
+    const mine = () => { followRef.current = false }
+    const events = ['touchstart', 'wheel', 'pointerdown', 'keydown'] as const
+    for (const e of events) el.addEventListener(e, mine, { passive: true })
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (followRef.current) restOnLastQuestion(!reduced) })
+    ro?.observe(el)
+    if (el.firstElementChild) ro?.observe(el.firstElementChild)
+    return () => { for (const e of events) el.removeEventListener(e, mine); ro?.disconnect() }
+  }, [conversing, large, mode, reduced, restOnLastQuestion])
 
   if (!open && !leaving) return null
   const askFromPlan = (text: string, shown?: string) => { setMode('chat'); setTimeout(() => send(text, shown), 0) }
@@ -605,7 +632,6 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
               {isPending && <ThinkingSteps steps={steps} />}
             </div>
           )}
-          <div ref={bottomRef} />
         </div>
 
         <div className={cn('shrink-0 pt-2', panel ? 'px-6 pb-4' : 'px-4 pb-[max(env(safe-area-inset-bottom),12px)]')} style={kb.inset ? { paddingBottom: 12 } : undefined}>

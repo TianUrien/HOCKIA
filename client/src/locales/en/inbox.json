@@ -339,7 +339,7 @@
   "invites": {
     "limitReason_one": "You’ve sent {{count}} invite today, the daily limit. You can invite again tomorrow.",
     "limitReason_other": "You’ve sent {{count}} invites today, the daily limit. You can invite again tomorrow.",
-    "sheetFooter": "{{name}} sees the opportunity and your note in Inbox. If they apply, they go straight to To review, marked Invited.",
+    "sheetFooter": "{{name}} sees the opportunity and your note in Messages. If they apply, they go straight to To review, marked Invited.",
     "thisPlayer": "this player",
     "roleFallback": "Role",
     "offerLine": {
