@@ -46,6 +46,16 @@ type Confirm = { offer: BrandOffer; action: 'pause' | 'end' | 'delete' } | null
  * /dashboard/offers, /dashboard/offers/new, /dashboard/offers/:offerId/edit.
  * Phones push the editor as its own screen; desktop shows it beside the list.
  */
+/**
+ * Where the campaigns list sits in the history while a phone shows it, so an
+ * editor opened on top of it closes back onto that same entry. Closing used to
+ * put a second copy of the list in the editor's place, one more for every
+ * campaign opened (iPhone review, 2026-12-20).
+ */
+let listEntry: number | null = null
+const historyIndex = (): number | null => (window.history.state as { idx?: number } | null)?.idx ?? null
+const isEditorPath = (path: string) => path === '/dashboard/offers/new' || /^\/dashboard\/offers\/[^/]+\/edit$/.test(path)
+
 export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'new' | 'edit' }) {
   const navigate = useNavigate()
   const t = useBrandsT()
@@ -82,6 +92,13 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   }, [isPhone, mode, offerId])
   // A different offer (or a new one) starts from its own saved need.
   useEffect(() => { setNeedDraft(null) }, [offerId, mode, deskOpen])
+  useEffect(() => {
+    if (mode !== 'list') return
+    const at = historyIndex()
+    listEntry = at
+    // Kept only while the next screen is an editor opened right on top of the list.
+    return () => { if (at === null || historyIndex() !== at + 1 || !isEditorPath(window.location.pathname)) listEntry = null }
+  }, [mode])
 
   const editing = mode === 'edit' ? offers.find((o) => o.id === offerId) ?? null : null
   const deskOffer = deskOpen && deskOpen !== 'new' ? offers.find((o) => o.id === deskOpen) ?? null : null
@@ -121,8 +138,12 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   const openRow = (o: BrandOffer) => (o.status === 'ended' ? openReport(o) : openEdit(o))
   const closeEditor = () => {
     if (!isPhone) setDeskOpen(null)
+    // Opened from the list: back to that entry, at its place. Opened any other
+    // way (a link, the report, Hockia AI): the list takes the editor's place.
+    const here = historyIndex()
+    if (isPhone && listEntry !== null && here === listEntry + 1) navigate(-1)
     // Leave the edit or new address, on desktop too, so closing does not reopen it.
-    if (isPhone || mode !== 'list') navigate('/dashboard/offers', { replace: true })
+    else if (isPhone || mode !== 'list') navigate('/dashboard/offers', { replace: true })
   }
 
   // `need` (the three-step editor): its own need, inferred or chosen, in place of needDraft.

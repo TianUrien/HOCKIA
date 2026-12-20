@@ -725,7 +725,6 @@
       "liveIn": "You see this because you live in {{country}}."
     },
     "aiTopic": {
-      "movingTo": "moving to {{country}}",
       "movingAbroad": "moving abroad",
       "gear": "gear",
       "kit": "kit",

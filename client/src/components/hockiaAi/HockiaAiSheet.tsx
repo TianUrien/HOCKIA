@@ -40,7 +40,7 @@ import type { DiscoverChatMessage } from '@/hooks/useDiscover'
 import type { AiStep } from '@/lib/aiStream'
 import { HockiaAiOffer } from '@/components/offers/HockiaAiOffer'
 import { AnswerFeedback } from './AnswerFeedback'
-import { hockiaAiOfferTopic } from '@/lib/memberOffers'
+import { answerMayCarryOffer, hockiaAiOfferTopic } from '@/lib/memberOffers'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { registerBackOverlay } from '@/lib/nativeBack'
 import { useBottomPrompt } from '@/lib/bottomPrompt'
@@ -98,7 +98,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     if (!finished || revealId || isPending || aiOffer) return
     const i = messages.findIndex((m) => m.id === finished)
     const answer = messages[i]
-    if (!answer || answer.role !== 'assistant' || answer.status !== 'complete') return
+    if (!answer || !answerMayCarryOffer(answer)) return
     const question = messages[i - 1]?.role === 'user' ? messages[i - 1].content : answer.search_query ?? null
     const topic = hockiaAiOfferTopic(question)
     if (topic) setAiOffer({ answerId: answer.id, topic })
@@ -627,7 +627,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
                 <RevealingChat messages={messages} revealId={revealId} onRevealed={finishReveal} afterAnswer={(m) => (
                   <>
                     {answerFeedback(m)}
-                    {aiOffer && m.id === aiOffer.answerId ? <HockiaAiOffer answerId={aiOffer.answerId} topic={aiOffer.topic} role={profile?.role ?? null} onNone={freeAiOffer} /> : null}
+                    {aiOffer && m.id === aiOffer.answerId ? <HockiaAiOffer answerId={aiOffer.answerId} topic={aiOffer.topic} role={profile?.role ?? null} onNone={freeAiOffer} onOpen={close} /> : null}
                   </>
                 )} />
               </RoleApplyActionContext.Provider>

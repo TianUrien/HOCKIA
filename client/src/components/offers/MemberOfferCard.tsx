@@ -36,9 +36,11 @@ interface CardProps {
   role: string | null
   /** Compact card under a Hockia AI answer (H3): the topic the member asked about. */
   aiTopic?: string
+  /** Runs just before the campaign page opens, for a card shown inside a sheet that would cover it. */
+  onOpen?: () => void
 }
 
-export function MemberOfferCard({ offer, surface, visitId, role, aiTopic }: CardProps) {
+export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen }: CardProps) {
   const t = useBrandsT()
   const navigate = useNavigate()
   const names = useCountryNames()
@@ -49,6 +51,7 @@ export function MemberOfferCard({ offer, surface, visitId, role, aiTopic }: Card
 
   const open = () => {
     trackOffer('brand_offer_open', offer.id, surface)
+    onOpen?.()
     navigate(`/offers/${offer.id}`, { state: { surface } })
   }
   const notUseful = async () => {
@@ -103,7 +106,7 @@ export function MemberOfferCard({ offer, surface, visitId, role, aiTopic }: Card
     )
   }
 
-  const reasonText = aiTopic ? hockiaAiReasonLine(aiTopic, country) : offerReasonLine(country, role, offer.everywhere ?? false)
+  const reasonText = aiTopic ? hockiaAiReasonLine(aiTopic) : offerReasonLine(country, role, offer.everywhere ?? false)
   const reasonBox = (
     <p className="mt-3 flex gap-2 rounded-[14px] bg-surface-subtle p-3 text-row text-ink-2">
       <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
