@@ -33,6 +33,8 @@ import { parseScreenKind } from '../_shared/screen-context.ts'
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { currentAiLanguage, inCurrentLanguage, resolveAiLanguage, runWithAiLanguage, setCurrentAiLanguage, type AiLanguageHolder } from '../_shared/ai-language.ts'
+import { spanishPlaceName } from '../_shared/country-names-es.ts'
+import { slowStep } from '../_shared/slow-step.ts'
 import { buildRoleSummaryEs, canonicalQuery, countryNameEs, entityPluralEs, entitySingularEs, localizeNlBody, positionPluralEs, positionSingularEs, stepLabelEs } from '../_shared/nl-search-es.ts'
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import type { Database } from '../_shared/database.types.ts'
@@ -834,7 +836,8 @@ function buildRecommendationCaveats(
   }
   const pct = a.profile_completeness_pct ?? 100
   if (pct < 40) {
-    return [`Profile is ${pct}% complete, still thin overall`]
+    // No percentage in front of a member (founder: no completeness numbers).
+    return ['Profile is still thin overall']
   }
   return []
 }
@@ -894,7 +897,7 @@ function buildRecruitmentOrientationEs(opp: OwnerOpportunity): string {
 
 /** "I couldn't find any clubs…" for the world-club directory, in the reader's language. */
 function noClubsMessage(locationLabel: string | null | undefined): string {
-  if (currentAiLanguage() === 'es') return `No encontré clubes que coincidan en el directorio de Hockia${locationLabel ? ` para ${locationLabel}` : ''}.`
+  if (currentAiLanguage() === 'es') return `No encontré clubes que coincidan en el directorio de Hockia${locationLabel ? ` para ${spanishPlaceName(locationLabel)}` : ''}.`
   return `I couldn't find any clubs matching that in HOCKIA's directory${locationLabel ? ` for ${locationLabel}` : ''}.`
 }
 
@@ -2237,6 +2240,8 @@ async function handleApplicantsSummary(params: {
 // event carrying the usual JSON body and status. Everyone else (old native
 // builds, /discover, curl) gets plain JSON exactly as before. The step sink
 // lives in AsyncLocalStorage so concurrent requests in one isolate never mix.
+/** How long the model call runs before the second, neutral step appears. */
+const PREPARING_STEP_MS = 4000
 type StepState = 'now' | 'done'
 type StepEvent = { id: string; label: string; state: StepState }
 const stepChannel = new AsyncLocalStorage<(e: StepEvent) => void>()
@@ -3326,9 +3331,23 @@ async function handleRequestInner(req: Request): Promise<Response> {
     // Pass the intent hint so the LLM knows what entity type the user is
     // asking for. The hint is informational; the backend ENFORCES below
     // for HIGH-confidence intents regardless of the LLM's output.
-    const { result: parseResult, meta: parseMeta } = await parseSearchQuery(query, history, userContext, intent)
+    // The model call is the long wait (10 to 20 s on a full answer). After a
+    // few seconds a second step shows, so the screen is not frozen on one
+    // line. It is neutral on purpose: until the model answers nobody knows
+    // whether this ends in a written answer or a search.
+    const stopSlowStep = slowStep(PREPARING_STEP_MS, () => {
+      step('understand', 'Understanding your question', 'done')
+      step('prepare', 'Preparing your answer')
+    })
+    let parsed0: Awaited<ReturnType<typeof parseSearchQuery>>
+    let preparing: boolean
+    try {
+      parsed0 = await parseSearchQuery(query, history, userContext, intent)
+    } finally {
+      preparing = stopSlowStep()
+    }
+    const { result: parseResult, meta: parseMeta } = parsed0
     step('understand', 'Understanding your question', 'done')
-    step('search', 'Searching profiles')
 
     // ── Phase 0 forced-search override ──────────────────────────────────
     // When the keyword router is HIGH confidence on a profile-entity type
@@ -3367,6 +3386,13 @@ async function handleRequestInner(req: Request): Promise<Response> {
       }
       backendForcedSearch = true
       forcedReason = `router=${intent.entity_type}/high + imperative present, but LLM chose ${parseResult.type}`
+    }
+
+    // "Searching profiles" is shown only when a search really runs: a
+    // written answer never claims one (it used to flash at the end).
+    if (llmResult.type !== 'conversation' && llmResult.type !== 'knowledge') {
+      if (preparing) step('prepare', 'Preparing your answer', 'done')
+      step('search', 'Searching profiles')
     }
 
     // ── Conversation or knowledge response (no search needed) ────────
@@ -3680,7 +3706,7 @@ async function handleRequestInner(req: Request): Promise<Response> {
         const es = currentAiLanguage() === 'es'
         const noun = es ? (total === 1 ? 'club' : 'clubes') : total === 1 ? 'club' : 'clubs'
         const where = es
-          ? (locationLabel ? ` en ${locationLabel}` : wcFilters.text_query ? ` que coinciden con "${wcFilters.text_query}"` : '')
+          ? (locationLabel ? ` en ${spanishPlaceName(locationLabel)}` : wcFilters.text_query ? ` que coinciden con "${wcFilters.text_query}"` : '')
           : locationLabel ? ` in ${locationLabel}` : wcFilters.text_query ? ` matching "${wcFilters.text_query}"` : ''
         const isAre = (n: number) => (n === 1 ? 'is' : 'are')
         // The UI shows the top 3 first (claimed clubs lead) with a "Show
@@ -3756,7 +3782,9 @@ async function handleRequestInner(req: Request): Promise<Response> {
         category_label: null,
         gender_label: null,
         location_label: locationLabel,
-        role_summary: locationLabel ? `clubs in ${locationLabel}` : 'clubs',
+        role_summary: currentAiLanguage() === 'es'
+          ? (locationLabel ? `clubes en ${spanishPlaceName(locationLabel)}` : 'clubes')
+          : locationLabel ? `clubs in ${locationLabel}` : 'clubs',
       }
       const wcResponseKind: ResponseKind = mapped.length === 0 ? 'no_results' : 'results'
       let wcSuggestedActions: SuggestedAction[] = wcResponseKind === 'no_results'
@@ -4788,7 +4816,7 @@ async function handleRequestInner(req: Request): Promise<Response> {
           })
         : esSearch
           ? (geoLabel
-            ? `Encontré ${shown} ${shown === 1 ? entitySingularEs(entityNoun) : entityPluralEs(entityNoun)} con base en ${geoLabel}. Si quieres ampliar la zona, escribe "ampliar la ubicación".`
+            ? `Encontré ${shown} ${shown === 1 ? entitySingularEs(entityNoun) : entityPluralEs(entityNoun)} con base en ${spanishPlaceName(geoLabel)}. Si quieres ampliar la zona, escribe "ampliar la ubicación".`
             : `Encontré ${shown} ${shown === 1 ? entitySingularEs(entityNoun) : entityPluralEs(entityNoun)} para tu búsqueda.`)
           : geoLabel
             ? `I found ${shown} ${noun} based in ${geoLabel}. Say "broaden the location" to widen this.`

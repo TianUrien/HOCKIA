@@ -19,6 +19,8 @@
 
 // ── Words ──────────────────────────────────────────────────────────────────
 
+import { spanishCountryName, spanishPlaceName } from './country-names-es.ts'
+
 export const ENTITY_ES: Record<string, { plural: string; singular: string }> = {
   clubs: { plural: 'clubes', singular: 'club' },
   players: { plural: 'jugadores/as', singular: 'jugador/a' },
@@ -86,8 +88,11 @@ function positionNounFromSingularEs(singularEs: string): string | null {
   return null
 }
 
-/** A country's Spanish name from its ISO code ("NL" → "Países Bajos"); the stored name when unknown. */
+/** A country's Spanish name: the app's table by stored name, else from its ISO code ("NL" → "Países Bajos"); the stored name when unknown. */
 export function countryNameEs(code: string | null | undefined, fallback: string): string {
+  // The app's own name first, so the AI and the screens say the same thing.
+  const known = spanishCountryName(fallback)
+  if (known !== fallback) return known
   if (!code || !/^[A-Za-z]{2}$/.test(code)) return fallback
   try {
     return new Intl.DisplayNames(['es'], { type: 'region' }).of(code.toUpperCase()) ?? fallback
@@ -126,7 +131,7 @@ export function buildRoleSummaryEs(applied: {
   const cat = applied.category_label ?? (applied.gender_label === 'Women' ? 'adult_women' : applied.gender_label === 'Men' ? 'adult_men' : null)
   if (cat && CATEGORY_SUMMARY_ES[cat]) parts.push(CATEGORY_SUMMARY_ES[cat])
   if (applied.age?.max != null) parts.push(`sub-${applied.age.max + 1}`)
-  if (applied.location_label) parts.push(`en ${applied.location_label}`)
+  if (applied.location_label) parts.push(`en ${spanishPlaceName(applied.location_label)}`)
   return parts.join(' ')
 }
 
@@ -362,6 +367,7 @@ export function messageEs(text: string): string {
 
 export const STEP_ES: Record<string, string> = {
   'Understanding your question': 'Entendiendo tu pregunta',
+  'Preparing your answer': 'Preparando tu respuesta',
   'Matching team, position and passport': 'Comparando equipo, posición y pasaporte',
   'Writing your answer': 'Escribiendo tu respuesta',
   'Reading this role': 'Leyendo esta oportunidad',
