@@ -36,6 +36,9 @@ Deno.test('counts words that state the member\'s gender, not role doublets or th
   assertEquals(countSpanishIssues('Como no comunitaria, necesitas un permiso.').gendered, 1)
   assertEquals(countSpanishIssues('Tendrás que contratarlo tú misma.').gendered, 1)
   assertEquals(countSpanishIssues('Si estás interesada, te muestro más. ¡Bienvenida!').gendered, 2)
+  assertEquals(countSpanishIssues('Llega a la cadera cuando lo apoyas parado.').gendered, 1)
+  assertEquals(countSpanishIssues('Antes de que puedas estar habilitado para jugar.').gendered, 1)
+  assertEquals(countSpanishIssues('Una bocha parada. El pase queda habilitado cuando llega el certificado.').gendered, 0)
   assertEquals(countSpanishIssues('Como Jugador/a puedes postularte. ¿Busco clubes de Damas?').gendered, 0)
   assertEquals(countSpanishIssues('Como deportista, conviene tener video. Sin pasaporte de la UE necesitas visa.').gendered, 0)
 })
@@ -77,7 +80,9 @@ Deno.test('a good review replaces the draft and reports its tokens', async () =>
   assertEquals(countSpanishIssues(r.text), { voseo: 0, gendered: 0 })
   // The draft travels as data; the job and the rules are the system prompt.
   assertEquals(sent.max_tokens, REVIEW_MAX_TOKENS)
-  assertEquals(sent.output_config, { effort: 'low' })
+  // Default reasoning effort: no effort setting and no thinking override is sent.
+  assert(!('output_config' in sent) && !('thinking' in sent))
+  assert(REVIEW_MAX_TOKENS >= 2560)
   assertStringIncludes(JSON.stringify(sent.messages), '<draft>')
   assertStringIncludes(JSON.stringify(sent.system), 'You are not answering the member')
 })
@@ -121,5 +126,6 @@ Deno.test('the review prompt holds the rules it is there for', () => {
   for (const must of ['Voseo, always', 'assumes the member\'s gender', 'Doublets for people who are not role names', 'takes from the language it is written in', 'English words in the middle of Spanish text', 'Do not add information', 'return it unchanged, word for word', 'Never voseo']) {
     assertStringIncludes(SPANISH_REVIEW_SYSTEM, must)
   }
-  assert(REVIEW_TIMEOUT_MS <= 15_000, 'the review may not add more than a few seconds')
+  assert(REVIEW_TIMEOUT_MS <= 25_000, 'the review may not hold an answer longer than this')
+  for (const must of ['"bocha"', '"palo"', 'manejo de palo', 'says nothing or contradicts itself']) assertStringIncludes(SPANISH_REVIEW_SYSTEM, must)
 })
