@@ -17,7 +17,7 @@ import { renderFeatureKnowledge } from './hockia-features.ts'
 import { screenContextLine, type ScreenKind } from './screen-context.ts'
 import { currentAiLanguage, inCurrentLanguage, SPANISH_OUTPUT_INSTRUCTION } from './ai-language.ts'
 import { labelFor, labelForInline, scrubInternalValues } from './display-labels.ts'
-import { ANSWER_CUT_MESSAGE, ANSWER_EMPTY_MESSAGE, ANSWER_MAX_TOKENS, ANSWER_TIMEOUT_MS, completePart } from './answer-end.ts'
+import { ANSWER_CUT_MESSAGE, ANSWER_EMPTY_MESSAGE, ANSWER_MAX_TOKENS, ANSWER_OUTPUT, ANSWER_TIMEOUT_MS, completePart } from './answer-end.ts'
 import {
   REFINE_FALLBACK,
   REFINE_SYSTEM_PROMPT,
@@ -937,6 +937,7 @@ async function callClaude(
       body: JSON.stringify({
         model: CLAUDE_MODEL,
         max_tokens: ANSWER_MAX_TOKENS,
+        output_config: ANSWER_OUTPUT,
         system: systemBlocks,
         tools: [
           { name: SEARCH_TOOL.name, description: SEARCH_TOOL.description, input_schema: SEARCH_TOOL.input_schema },

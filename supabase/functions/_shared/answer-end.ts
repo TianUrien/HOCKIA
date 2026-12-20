@@ -13,6 +13,16 @@
 export const ANSWER_MAX_TOKENS = 1536
 export const ANSWER_TIMEOUT_MS = 35000
 
+/**
+ * Newer Claude models reason before they write, and that reasoning counts
+ * toward max_tokens. Without this the main Hockia AI call spent 600 to 800
+ * output tokens before the first word of a 200-word answer (staging,
+ * 2026-12-20: 613 to 1,106 tokens for answers of about 300), which is what
+ * pushed long answers into the limit. Same setting as the short-answer calls
+ * (`role-ask.ts`, found 2026-11-15).
+ */
+export const ANSWER_OUTPUT = { effort: 'low' } as const
+
 /** Shown when the model produced nothing a member can read. In nl-search-es.ts too. */
 export const ANSWER_EMPTY_MESSAGE = "I couldn't generate an answer. Try rephrasing your question."
 /** Shown when the answer stopped at the limit with no complete part to keep. In nl-search-es.ts too. */

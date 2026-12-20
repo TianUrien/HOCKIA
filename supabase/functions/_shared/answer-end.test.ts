@@ -1,6 +1,6 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
 import { ANSWER_CUT_MESSAGE, ANSWER_EMPTY_MESSAGE, ANSWER_MAX_TOKENS, ANSWER_TIMEOUT_MS, completePart } from './answer-end.ts'
-import { claudeReplyToResult } from './llm-client.ts'
+import { claudeReplyToResult, parseSearchQuery } from './llm-client.ts'
 import { getAnswerFailedActions } from './suggested-actions.ts'
 import { localizeNlBody } from './nl-search-es.ts'
 
@@ -112,4 +112,31 @@ Deno.test('the failure has Retry, no search chips, and reads in Spanish', () => 
   const es = localizeNlBody(body) as typeof body
   assertEquals(es.ai_message, 'La respuesta quedó demasiado larga para terminarla. Intenta de nuevo o pregunta por una sola parte.')
   assertEquals(es.suggested_actions.map((a) => a.label), ['Reintentar', 'Empezar de nuevo'])
+})
+
+Deno.test('the main call asks for low reasoning effort, inside the limit and the wait', async () => {
+  const before = { fetch: globalThis.fetch, provider: Deno.env.get('LLM_PROVIDER'), key: Deno.env.get('ANTHROPIC_API_KEY') }
+  let sent: Record<string, unknown> = {}
+  Deno.env.set('LLM_PROVIDER', 'claude')
+  Deno.env.set('ANTHROPIC_API_KEY', 'test-key')
+  globalThis.fetch = ((_url: string, init: RequestInit) => {
+    sent = JSON.parse(String(init.body))
+    return Promise.resolve(Response.json({
+      stop_reason: 'tool_use',
+      // A reasoning block comes first on the newer models and is never the answer.
+      content: [{ type: 'thinking', thinking: '' }, tool('respond', { message: 'Hi there.' })],
+      usage: { input_tokens: 10, output_tokens: 20 },
+    }))
+  }) as unknown as typeof fetch
+  try {
+    const { result, meta } = await parseSearchQuery('hello')
+    assertEquals(sent.output_config, { effort: 'low' })
+    assertEquals(sent.max_tokens, ANSWER_MAX_TOKENS)
+    assertEquals(result as unknown, { type: 'conversation', message: 'Hi there.' })
+    assertEquals(meta.usage?.completion_tokens, 20)
+  } finally {
+    globalThis.fetch = before.fetch
+    if (before.provider === undefined) Deno.env.delete('LLM_PROVIDER'); else Deno.env.set('LLM_PROVIDER', before.provider)
+    if (before.key === undefined) Deno.env.delete('ANTHROPIC_API_KEY'); else Deno.env.set('ANTHROPIC_API_KEY', before.key)
+  }
 })
