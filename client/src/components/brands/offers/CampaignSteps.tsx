@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBackGuard } from '@/hooks/useBackGuard'
 import { Check, ChevronRight, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -57,6 +57,8 @@ import { PhotoField, PlaceField, ReachLine } from './OfferEditor'
 import { ReviseBar, type ReviseResult } from '@/components/hockiaAi/ReviseBar'
 import { AiQuestionCard, type AnswerResult } from '@/components/hockiaAi/AiQuestionCard'
 import { answerInstruction, campaignQuestions, takeCampaignAnswer, type CampaignQuestionKey } from '@/lib/aiQuestions'
+import { countriesFromText } from '@/lib/countriesFromText'
+import { useCountries } from '@/hooks/useCountries'
 import { AiFilledBanner, AiFilledMark } from '@/components/hockiaAi/AiFilledMark'
 import { stillFilled } from '@/lib/aiFilled'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
@@ -103,6 +105,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   const addToast = useToastStore((s) => s.addToast)
   const showAi = useHockiaAiSheet((s) => s.show)
   const names = useCountryNames()
+  const { countries } = useCountries()
   const isChange = offer?.status === 'live' || offer?.status === 'paused'
   const anchor = isChange && offer?.ends_at ? offer.starts_at ?? offer.live_at : null
 
@@ -290,8 +293,21 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     trackDbEvent('hockia_ai_question', 'brand_offer', draftId ?? undefined, { key, how })
   }
   // A typed answer keeps only the asked field from the revised draft (UX 2026-12-12).
-  const answerTyped = async (key: CampaignQuestionKey, instruction: string): Promise<AnswerResult> => {
+  const answerTyped = async (key: CampaignQuestionKey, question: string, text: string): Promise<AnswerResult> => {
     try {
+      // "Where do they live?" answered with country names: taken as written,
+      // no AI call. Anything else goes to Hockia AI as before (fault 37).
+      if (key === 'where') {
+        const ids = await countriesFromText(text, countries).catch(() => null)
+        if (ids?.length) {
+          const next = { ...f, everywhere: false, country_ids: ids, regions: [] }
+          setF(next)
+          setPlace(placeMode(next, brandCountryId))
+          answered(key, 'typed')
+          return 'done'
+        }
+      }
+      const instruction = answerInstruction(question, text)
       const res = await reviseCampaign(f, need.need, brandCountryId, instruction)
       trackDbEvent('hockia_ai_revise', 'brand_offer', draftId ?? undefined, { result: res.draft ? 'draft' : res.reason, question: key })
       if (!res.draft) return res.reason === 'limit' ? 'limit' : 'failed'
@@ -312,6 +328,18 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     else setPlaceMode(value as PlaceMode)
     answered(key, 'chip')
   }
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [panelHeight, setPanelHeight] = useState(0)
+  useLayoutEffect(() => {
+    const el = panelRef.current
+    if (!el) return
+    const read = () => setPanelHeight(el.offsetHeight)
+    read()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const needsLink = !linkOptional(f.objective)
   const photoMissing = !f.image_url
   const linkMissing = needsLink && !normalizeOfferLink(f.link_url)
@@ -343,8 +371,9 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   const countryNames = names(f.country_ids)
 
   return (
-    <div className="flex min-h-screen flex-col bg-white pt-[env(safe-area-inset-top)]" data-testid="campaign-steps" data-step={step}>
-      <header className="sticky top-[env(safe-area-inset-top)] z-10 shrink-0 bg-white/95 backdrop-blur">
+    <div className="flex min-h-screen flex-col bg-white" data-testid="campaign-steps" data-step={step}>
+      {/* The header's own background runs up behind the clock: the page used to show through that strip (fault 39). */}
+      <header className="sticky top-0 z-10 shrink-0 bg-white pt-[env(safe-area-inset-top)]">
         <div className="relative flex h-11 items-center justify-between px-4">
           <button type="button" onClick={back} className="flex h-11 items-center gap-0.5 text-body text-brand-primary" data-testid="campaign-steps-back">
             {step > 1 && !(offer && step === 3) ? <BackGlyph className="-ml-1.5 h-6 w-6" strokeWidth={2} /> : null}
@@ -371,7 +400,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         </div>
       </header>
 
-      <main className={cn('flex-1 space-y-6 px-5 pt-2', checkView ? 'pb-64' : 'pb-44')}>
+      {/* Room for the bottom panel as tall as it really is: with a question open it outgrew a fixed space and covered "Add photo" (fault 38). */}
+      <main className={cn('flex-1 space-y-6 px-5 pt-2', checkView ? 'pb-64' : 'pb-44')} style={panelHeight ? { paddingBottom: panelHeight + 24 } : undefined}>
         <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.02em] text-ink-1">{stepTitle}</h1>
 
         {aiBanner && aiBanner.step === step && !checkView ? <AiFilledBanner count={aiBanner.count} here={aiBanner.here} kept={aiBanner.kept} /> : null}
@@ -601,7 +631,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         ) : null}
       </main>
 
-      <div className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] z-20 border-t border-line bg-white/95 px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),12px)] pt-3 backdrop-blur">
+      <div ref={panelRef} data-testid="campaign-bottom-panel" className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] z-20 border-t border-line bg-white/95 px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),12px)] pt-3 backdrop-blur">
         {checkView ? (
           <>
             {openQuestion ? (
@@ -610,7 +640,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
                 index={questions.indexOf(openQuestion)}
                 total={questions.length}
                 onChip={(v) => answerChip(openQuestion.key, v)}
-                onTyped={(text) => answerTyped(openQuestion.key, answerInstruction(openQuestion.text, text))}
+                onTyped={(text) => answerTyped(openQuestion.key, openQuestion.text, text)}
                 onSkip={() => answered(openQuestion.key, 'skip')}
               />
             ) : <ReviseBar onRevise={revise} testId="campaign-revise" />}

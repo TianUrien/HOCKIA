@@ -94,6 +94,8 @@ export interface BrandProfileV2Props {
   isFollowing?: boolean
   followBusy?: boolean
   onFollow?: () => void
+  /** The brand looking at its own public page: no Follow, no Message, no report menu. */
+  selfPreview?: boolean
   onMessage?: () => void
   canMessage?: boolean
   sendingMessage?: boolean
@@ -262,7 +264,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
     ? { key: 'follow', label: t('profile.bar.following'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'done', onClick: props.onFollow, disabled: props.followBusy, testId: 'brand-follow' }
     : { key: 'follow', label: t('profile.bar.follow'), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: props.onFollow, disabled: props.followBusy, testId: 'brand-follow' }
   const messageButton: ActionBarButton = { key: 'message', label: props.sendingMessage ? t('profile.bar.opening') : t('profile.bar.message'), icon: <MessageCircle className="h-5 w-5" strokeWidth={1.8} />, tone: 'secondary', onClick: props.onMessage, disabled: props.sendingMessage, testId: 'brand-message' }
-  const buttons: ActionBarButton[] = owner ? [] : props.canMessage ? [followButton, messageButton] : [followButton]
+  const buttons: ActionBarButton[] = owner || props.selfPreview ? [] : props.canMessage ? [followButton, messageButton] : [followButton]
 
 
   // Shared by the phone page and the desktop dashboard.
@@ -355,7 +357,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
     )
   })
 
-  const moreMenu = (cls: string) => (!owner ? <ProfileActionMenu targetId={brand.profile_id} targetName={brand.name} triggerClassName={cls} iconClassName="h-[22px] w-[22px]" /> : null)
+  const moreMenu = (cls: string) => (!owner && !props.selfPreview ? <ProfileActionMenu targetId={brand.profile_id} targetName={brand.name} triggerClassName={cls} iconClassName="h-[22px] w-[22px]" /> : null)
 
   const anchors = ANCHORS.filter((id) => (
     id === 'products' ? owner || props.products.length > 0

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { ArrowLeft, Loader2, Store } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { Header, Button } from '@/components'
+import { Header, Button, PublicViewBanner } from '@/components'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import { useBrand } from '@/hooks/useBrand'
 import { useBrandProducts } from '@/hooks/useBrandProducts'
@@ -92,8 +92,11 @@ export default function BrandProfilePage() {
     return (
       <>
       {!isMobile && <Header />}
+      {/* The brand on its own public page: the same preview bar as the other roles (iPhone check of 1.3.30, fault 41). */}
+      {isOwnBrand && <PublicViewBanner compactOnPhone />}
       <div className="lg:pt-24">
       <BrandProfileV2
+        selfPreview={isOwnBrand}
         brand={brand}
         owner={false}
         products={products}
