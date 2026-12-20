@@ -318,13 +318,13 @@
   },
   "sent": {
     "title": "Application sent",
-    "fallbackLine": "{{club}} has your profile, career and highlights. Their answer arrives in your Inbox.",
+    "fallbackLine": "{{club}} has your profile, career and highlights. Their answer arrives in Activity.",
     "steps": {
       "sentTitle": "Sent",
       "sentDetail": "Today, {{time}}",
       "reviewNamedTitle": "{{name}} reviews it",
       "reviewClubTitle": "The club reviews it",
-      "reviewDetail": "The answer arrives in your Inbox",
+      "reviewDetail": "The answer arrives in Activity",
       "answerTitle": "You get an answer",
       "answerDetail": "Shortlisted or not this time"
     },
