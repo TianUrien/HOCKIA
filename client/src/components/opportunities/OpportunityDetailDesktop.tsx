@@ -118,7 +118,7 @@ export function OpportunityDetailDesktop({
   const showApplyCopy = viewerGate.applyCopy || hasApplied
   const closed = closedView !== 'open'
   const roleStat = closed || draft ? null : roleStatus(vacancy)
-  const { startsValue, duration, applyByValue, applyBySub } = roleDates(vacancy)
+  const { startsValue, duration, applyByValue, applyBySub } = roleDates(vacancy, closed)
   const userId = profile?.id ?? null
   const needsOwnRow = hasApplied && !!userId && (applicationStatus === 'rejected' || closed)
   const { clubNote, clubNoteOriginal, appliedAt } = useOwnApplicationRow(vacancy.id, userId, needsOwnRow, applicationStatus)

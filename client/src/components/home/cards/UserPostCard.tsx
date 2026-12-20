@@ -292,7 +292,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
           isOpen={isEditing}
           onClose={() => setIsEditing(false)}
           onPostCreated={() => {
-            // Refetch will handle the update
+            // useUserPosts puts the edit in every list and page that shows this post.
             setIsEditing(false)
           }}
           editingPost={{

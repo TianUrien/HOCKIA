@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
@@ -8,6 +8,7 @@ import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useAuthStore } from '@/lib/auth'
 import { tCommunity } from '@/i18n/ns/community'
 import { dropScreenStills } from '@/lib/edgeBack'
+import { announcePostChange, changePostIn, type PostChange } from '@/lib/postChanges'
 
 export interface PostImage {
   url?: string
@@ -49,6 +50,15 @@ export function useUserPosts() {
   const invalidatePostQueries = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['home-feed'] })
     queryClient.invalidateQueries({ queryKey: ['profile-posts'] })
+  }, [queryClient])
+
+  // An edit or a deletion shows everywhere at once; the refetch above only confirms it.
+  const applyPostChange = useCallback((postId: string, change: PostChange) => {
+    for (const key of ['home-feed', 'profile-posts']) {
+      queryClient.setQueriesData<InfiniteData<{ items: unknown[] }>>({ queryKey: [key] }, (old) =>
+        old?.pages ? { ...old, pages: old.pages.map((page) => ({ ...page, items: changePostIn(page.items, postId, change) })) } : old)
+    }
+    announcePostChange(postId, change)
   }, [queryClient])
 
   // Create-only invalidator — skips home-feed because:
@@ -125,6 +135,7 @@ export function useUserPosts() {
       const result = data as unknown as SimpleResult
       if (result.success) {
         dropScreenStills()
+        applyPostChange(postId, { content, images: images?.length ? images : null })
         invalidatePostQueries()
       }
       return result
@@ -139,7 +150,7 @@ export function useUserPosts() {
         error: err instanceof Error ? err.message : tCommunity('posts.errors.updatePost'),
       }
     }
-  }, [invalidatePostQueries])
+  }, [applyPostChange, invalidatePostQueries])
 
   const deletePost = useCallback(async (postId: string): Promise<SimpleResult> => {
     try {
@@ -157,6 +168,7 @@ export function useUserPosts() {
       if (result.success) {
         trackDbEvent('post_delete', 'post', postId, { type: 'user' })
         dropScreenStills()
+        applyPostChange(postId, null)
         invalidatePostQueries()
         void refreshAuthProfile()
       }
@@ -171,7 +183,7 @@ export function useUserPosts() {
         error: err instanceof Error ? err.message : tCommunity('posts.errors.deletePost'),
       }
     }
-  }, [invalidatePostQueries, refreshAuthProfile])
+  }, [applyPostChange, invalidatePostQueries, refreshAuthProfile])
 
   const createTransferPost = useCallback(async (
     clubName: string,

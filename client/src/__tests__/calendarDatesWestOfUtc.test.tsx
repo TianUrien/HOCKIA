@@ -40,3 +40,15 @@ describe.each([['America/Argentina/Buenos_Aires', 31], ['America/Los_Angeles', 3
     expect(dates.startsValue).toMatch(/^Sept? 2026$/)
   })
 })
+
+// iPhone, 20 Dec: a closed opportunity still said "Apply by: Open, Until filled".
+describe('Apply by on a closed opportunity', () => {
+  const role = (over: object) => ({ start_date: null, duration_text: null, application_deadline: null, closed_at: '2026-12-13T12:00:00Z', ...over }) as unknown as Vacancy
+  it('says it is closed, and the day, with or without a deadline', () => {
+    for (const deadline of [null, '2099-01-01']) {
+      expect(roleDates(role({ application_deadline: deadline }), true)).toMatchObject({ applyByValue: 'Closed', applyBySub: '13 Dec 2026' })
+    }
+    expect(roleDates(role({ closed_at: null }), true)).toMatchObject({ applyByValue: 'Closed', applyBySub: null })
+    expect(roleDates(role({}))).toMatchObject({ applyByValue: 'Open', applyBySub: 'Until filled' })
+  })
+})

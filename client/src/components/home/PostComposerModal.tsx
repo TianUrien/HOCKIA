@@ -1429,8 +1429,8 @@ export function PostComposerModal({
             )}
 
             {/* Submit — the nav pill is the primary control on the phone; this
-                full-width button stays for announcements and wide screens. */}
-            {((mode === 'transfer' && !(isClubRole && isPhone)) || isEdit) && (
+                full-width button stays for announcements, and for an edit on wide screens. */}
+            {((mode === 'transfer' && !(isClubRole && isPhone)) || (isEdit && !isPhone)) && (
             <button
               type="button"
               onClick={handleSubmit}

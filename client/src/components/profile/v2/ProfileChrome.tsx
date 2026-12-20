@@ -48,6 +48,16 @@ export function CompactHeader({ name, avatarUrl, role = 'player', visible, owner
   )
 }
 
+/** Space between the chips and the title under them. */
+const TITLE_GAP = 12
+/** Where the pinned bars end: the chip row's own place on screen, clock and header included. */
+const barsBottom = (nav: HTMLElement | null) => {
+  const top = nav ? parseFloat(getComputedStyle(nav).top) : NaN
+  return (Number.isFinite(top) ? top : COMPACT_HEADER_PX) + (nav?.getBoundingClientRect().height ?? 0)
+}
+/** Where a section's title starts, past the section's own space on top. */
+const titleTop = (el: HTMLElement) => el.getBoundingClientRect().top + (parseFloat(getComputedStyle(el).paddingTop) || 0)
+
 export interface AnchorItem { id: string; label: string }
 
 /**
@@ -65,8 +75,8 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
   const pinnedUntil = useRef(0)
 
   useEffect(() => {
-    // The current section is the last one whose top has passed under the
-    // sticky chip row. Worked out from positions on every scroll frame, so a
+    // The current section is the last one whose title has reached its
+    // place under the sticky chip row. Worked out from positions on every scroll frame, so a
     // short section that left the screen never stays highlighted (an
     // IntersectionObserver band kept "Videos" over References and Career on
     // the founder's iPhone, 18 Dec).
@@ -80,11 +90,12 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
       // At the very bottom the last section can't reach the line (it's too
       // short to scroll up to the top), so the last chip becomes current.
       if (!isPageScrollHeld() && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) { setActive(items[items.length - 1].id); return }
-      const line = (navRef.current?.getBoundingClientRect().bottom ?? COMPACT_HEADER_PX + 60) + 8
+      // The line a tap scrolls a title to, and the pixels a scroll may stop short.
+      const line = barsBottom(navRef.current) + TITLE_GAP + 2
       let current = items[0].id
       for (const item of items) {
         const el = document.getElementById(item.id)
-        if (el && el.getBoundingClientRect().top <= line) current = item.id
+        if (el && titleTop(el) <= line) current = item.id
       }
       setActive(current)
     }
@@ -111,7 +122,7 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
   const go = (id: string) => {
     const el = document.getElementById(id)
     if (!el) return
-    const top = el.getBoundingClientRect().top + window.scrollY - (COMPACT_HEADER_PX + 60)
+    const top = titleTop(el) + window.scrollY - barsBottom(navRef.current) - TITLE_GAP
     pinnedUntil.current = Date.now() + 1000
     window.scrollTo({ top, behavior: 'smooth' })
     setActive(id)
