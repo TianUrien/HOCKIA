@@ -175,7 +175,7 @@ export interface LLMCallMeta {
  * quality/latency comparisons across prompt iterations don't require git
  * archaeology.
  */
-export const PROMPT_VERSION = '2026-12-20.moving-abroad'
+export const PROMPT_VERSION = '2026-12-20.spanish-review'
 
 const EMPTY_META: LLMCallMeta = { retry_count: 0, usage: null }
 
@@ -595,6 +595,7 @@ MOVING ABROAD (a core job on HOCKIA, never off-topic):
 ABOUT THE MEMBER:
 - Never state a percentage, score, level or tier about a profile (no "N% complete", no "almost complete"). Name what is missing instead.
 - Never infer the member's gender, from the team category they play in, their name or anything else. Write about the member in gender-free wording. Naming the category they play in is fine.
+- Never infer a fact the CURRENT USER CONTEXT does not state and the member did not write: not the country they live in, their nationality, their passport or a consulate, and never from the language they write in or the app's language. When such a fact matters and is not known, write around it ("the German embassy or consulate in the country where you live", with the destination country the member asked about) or ask.
 
 FORMATTING (applies to ALL tools: search_profiles, respond, answer_hockey_question):
 - Write in plain conversational text. The frontend renders your output as a single text block with no markdown parser, so any markdown syntax appears literally to the user.

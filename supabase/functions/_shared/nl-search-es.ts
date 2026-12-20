@@ -368,6 +368,7 @@ export function messageEs(text: string): string {
 export const STEP_ES: Record<string, string> = {
   'Understanding your question': 'Entendiendo tu pregunta',
   'Preparing your answer': 'Preparando tu respuesta',
+  'Reviewing your answer': 'Revisando tu respuesta',
   'Matching team, position and passport': 'Comparando equipo, posición y pasaporte',
   'Writing your answer': 'Escribiendo tu respuesta',
   'Reading this role': 'Leyendo esta oportunidad',

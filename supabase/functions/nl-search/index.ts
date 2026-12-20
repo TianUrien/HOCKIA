@@ -35,6 +35,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { currentAiLanguage, inCurrentLanguage, resolveAiLanguage, runWithAiLanguage, setCurrentAiLanguage, type AiLanguageHolder } from '../_shared/ai-language.ts'
 import { spanishPlaceName } from '../_shared/country-names-es.ts'
 import { slowStep } from '../_shared/slow-step.ts'
+import { countSpanishIssues, reviewSpanishAnswer, type SpanishReview } from '../_shared/spanish-review.ts'
 import { buildRoleSummaryEs, canonicalQuery, countryNameEs, entityPluralEs, entitySingularEs, localizeNlBody, positionPluralEs, positionSingularEs, stepLabelEs } from '../_shared/nl-search-es.ts'
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import type { Database } from '../_shared/database.types.ts'
@@ -2240,6 +2241,11 @@ async function handleApplicantsSummary(params: {
 // event carrying the usual JSON body and status. Everyone else (old native
 // builds, /discover, curl) gets plain JSON exactly as before. The step sink
 // lives in AsyncLocalStorage so concurrent requests in one isolate never mix.
+/** Add token counts; null only when neither side reported any. */
+function sumTokens(a: number | null | undefined, b: number | null | undefined): number | null {
+  return a == null && b == null ? null : (a ?? 0) + (b ?? 0)
+}
+
 /** How long the model call runs before the second, neutral step appears. */
 const PREPARING_STEP_MS = 4000
 type StepState = 'now' | 'done'
@@ -3415,6 +3421,28 @@ async function handleRequestInner(req: Request): Promise<Response> {
       const convoKind: ResponseKind = answerFailed ? 'soft_error' : 'text'
       if (answerFailed) convoActions = getAnswerFailedActions()
 
+      // Spanish written answers get one more pass before the member sees
+      // them: a short review of the wording only (tú, no gender, no English
+      // mid-sentence). It cannot fail the answer: on any doubt the draft is
+      // shown. English answers and failed answers skip it.
+      let convoMessage = llmResult.message
+      let esReview: SpanishReview | null = null
+      let esDraftIssues: { voseo: number; gendered: number } | null = null
+      const reviewKey = Deno.env.get('ANTHROPIC_API_KEY')
+      if (currentAiLanguage() === 'es' && !answerFailed && llmProvider === 'claude' && reviewKey && convoMessage.trim()) {
+        esDraftIssues = countSpanishIssues(convoMessage)
+        if (preparing) step('prepare', 'Preparing your answer', 'done')
+        step('review', 'Reviewing your answer')
+        esReview = await reviewSpanishAnswer(convoMessage, { apiKey: reviewKey, model: Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6' })
+        convoMessage = esReview.text
+        if (esReview.outcome.startsWith('kept_draft')) {
+          // Outcome and time only: never the member's text. The same outcome
+          // is on the question's log row (es_review).
+          console.warn(`[nl-search] Spanish review not applied: ${esReview.outcome} (${esReview.ms} ms)`)
+        }
+      }
+      const esShownIssues = esReview ? countSpanishIssues(convoMessage) : null
+
       const convoMeta = {
         _meta: {
           router_entity_type: intent.entity_type,
@@ -3428,6 +3456,16 @@ async function handleRequestInner(req: Request): Promise<Response> {
           // The answer stopped at the output limit (kept in part, or failed).
           ...(llmResult.cut ? { answer_cut: true } : {}),
           ...(answerFailed ? { answer_failed: true } : {}),
+          // Spanish review: what it did, how long it took, and the list-based
+          // counts before and after (for measuring, never shown to anyone).
+          ...(esReview && esDraftIssues && esShownIssues ? {
+            es_review: esReview.outcome,
+            es_review_ms: esReview.ms,
+            es_voseo_draft: esDraftIssues.voseo,
+            es_gendered_draft: esDraftIssues.gendered,
+            es_voseo: esShownIssues.voseo,
+            es_gendered: esShownIssues.gendered,
+          } : {}),
         },
       }
       fireAndForget(logDiscoveryEvent(adminClient, {
@@ -3441,9 +3479,11 @@ async function handleRequestInner(req: Request): Promise<Response> {
         llm_provider: llmProvider,
         response_time_ms: Date.now() - startTime,
         error_message: null,
-        prompt_tokens: parseMeta.usage?.prompt_tokens ?? null,
-        completion_tokens: parseMeta.usage?.completion_tokens ?? null,
-        cached_tokens: parseMeta.usage?.cached_tokens ?? null,
+        // One usage row per question (the daily limit counts rows): the
+        // review's tokens are added to the question's, not logged apart.
+        prompt_tokens: sumTokens(parseMeta.usage?.prompt_tokens, esReview?.usage?.input_tokens),
+        completion_tokens: sumTokens(parseMeta.usage?.completion_tokens, esReview?.usage?.output_tokens),
+        cached_tokens: sumTokens(parseMeta.usage?.cached_tokens, esReview?.usage?.cached_tokens),
         prompt_version: PROMPT_VERSION,
         fallback_used: false,
         retry_count: parseMeta.retry_count,
@@ -3456,7 +3496,7 @@ async function handleRequestInner(req: Request): Promise<Response> {
           has_more: false,
           parsed_filters: null,
           summary: null,
-          ai_message: scrubInternalValues(llmResult.message),
+          ai_message: scrubInternalValues(convoMessage),
           // Phase 1A envelope additions (PR-1, additive only).
           kind: convoKind,
           applied: null,
