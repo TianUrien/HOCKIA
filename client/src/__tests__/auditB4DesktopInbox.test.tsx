@@ -30,7 +30,7 @@ vi.mock('@/components/inbox/PushNudgeRow', () => ({ PushNudgeRow: () => null }))
 vi.mock('@/components/home/BrandHomeSummary', () => ({ BrandHomeSummary: () => <div data-testid="brand-home-summary" /> }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: (sel?: (s: unknown) => unknown) => { const s = { profile: { id: 'v1', role: 'player' } }; return sel ? sel(s) : s } }))
 vi.mock('@/hooks/friendshipEdgeCache', () => ({ loadFriendshipEdges: vi.fn(async () => {}) }))
-vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined }))
+vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined, savedScroll: () => 0 }))
 vi.mock('@/hooks/useDocumentTitle', () => ({ useDocumentTitle: () => undefined }))
 
 import InboxPage from '@/pages/InboxPage'
