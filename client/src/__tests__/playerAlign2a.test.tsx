@@ -587,4 +587,33 @@ describe('Role detail header', () => {
     fireEvent.scroll(document)
     expect(bar).not.toHaveAttribute('inert')
   })
+  // Back from the club's profile can open the screen with the window already scrolled.
+  it('opened already scrolled past the title line: the bar is on from the first paint', () => {
+    const original = Element.prototype.getBoundingClientRect
+    const scrollY = Object.getOwnPropertyDescriptor(window, 'scrollY')
+    const box = (top: number, height: number) => ({ top, bottom: top + height, left: 0, right: 393, width: 393, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 300 })
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const id = this.getAttribute('data-testid')
+      if (id === 'role-hero-controls') return box(55, 36)
+      if (id === 'role-title') return box(30, 40)
+      return box(-300, 440) // the cover, 300 up the page
+    }
+    try {
+      render(
+        <MemoryRouter>
+          <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+            countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} />
+        </MemoryRouter>,
+      )
+      // No scroll event: the first measure alone decides.
+      expect(screen.getByTestId('role-top-bar')).not.toHaveAttribute('inert')
+      expect(screen.getByTestId('role-hero-controls')).toHaveAttribute('inert')
+      expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'true')
+    } finally {
+      Element.prototype.getBoundingClientRect = original
+      if (scrollY) Object.defineProperty(window, 'scrollY', scrollY)
+      else Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+    }
+  })
 })

@@ -1,7 +1,7 @@
 import { RoleAiEntry } from '@/components/hockiaAi/RoleAiEntry'
 import { ClubNoteOriginal } from './ClubNoteOriginal'
 import { roleViewerGate } from '@/lib/roleViewerGate'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { Check, ChevronRight, MessageCircle, Share, X } from 'lucide-react'
@@ -149,19 +149,22 @@ export function OpportunityDetailMobile({
   // line hands back on the way up. The title is measured: it takes 1 to 3
   // lines. A title that already starts above the line (very long, or a short
   // screen) keeps the glass buttons at rest and hands over on the first scroll.
+  // "At rest" is the cover's place in the page, not in the window: the screen
+  // can open already scrolled (Back from the club's profile keeps the offset),
+  // and then the bar is on from the first paint.
   const heroControlsRef = useRef<HTMLDivElement>(null)
   const heroControlCount = 1 + (draft ? 0 : 1) + (showMore ? 1 : 0)
   const heroTitleRef = useRef<HTMLHeadingElement>(null)
   const coverRestTop = useRef<number | null>(null)
   const [barOn, setBarOn] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const update = () => {
       const cover = coverRef.current
       const title = heroTitleRef.current
       const controls = heroControlsRef.current
       if (!cover || !title || !controls) return
       const coverTop = cover.getBoundingClientRect().top
-      if (coverRestTop.current === null) coverRestTop.current = coverTop
+      if (coverRestTop.current === null) coverRestTop.current = coverTop + window.scrollY
       const scrolled = coverTop < coverRestTop.current - 1
       setBarOn(scrolled && title.getBoundingClientRect().top <= controls.getBoundingClientRect().bottom)
     }
