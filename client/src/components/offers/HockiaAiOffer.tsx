@@ -1,16 +1,24 @@
+import { useEffect } from 'react'
 import { useOffersForMe } from '@/hooks/useMemberOffers'
+import { hockiaAiOfferNeed } from '@/lib/memberOffers'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { MemberOfferCard } from './MemberOfferCard'
 
 /**
  * One offer under a finished Hockia AI answer (Figma 08 · Brands P2 H3):
  * below a thin "From brands" divider, never inside the answer, and the answer
- * is never changed. Renders nothing when no offer is eligible.
+ * is never changed. Only a campaign whose need is the question's topic; nothing
+ * when there is none, or when the topic has no need. `onNone` tells the chat
+ * that no card was drawn, so its one card per chat is still free for a later
+ * answer.
  */
-export function HockiaAiOffer({ answerId, topic, role }: { answerId: string; topic: string; role: string | null }) {
+export function HockiaAiOffer({ answerId, topic, role, onNone }: { answerId: string; topic: string; role: string | null; onNone?: () => void }) {
   const t = useBrandsT()
-  const { data } = useOffersForMe(1, { visitId: `ai-${answerId}` })
+  const need = hockiaAiOfferNeed(topic)
+  const { data, isSuccess } = useOffersForMe(1, { visitId: `ai-${answerId}`, need: need ?? undefined, enabled: need !== null })
   const offer = data?.[0]
+  const none = need === null || (isSuccess && !offer)
+  useEffect(() => { if (none) onNone?.() }, [none, onNone])
   if (!offer) return null
   return (
     <div className="mt-4" data-testid="hockia-ai-offer">
