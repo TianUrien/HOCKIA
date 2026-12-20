@@ -55,11 +55,15 @@ export function RoleOutcomePrompt({ recruiterId, closed, held = false, className
   const [busy, setBusy] = useState(false)
   // The applicants of the role being asked about; awaited before offering to name one.
   const loading = useRef<Promise<OutcomeApplicant[]>>(Promise.resolve([]))
+  // The read in flight. The banner may be drawn from the kept answers, so a
+  // fast tap on the X waits for this before counting its close.
+  const reading = useRef<Promise<Map<string, RoleOutcomeState> | null>>(Promise.resolve(null))
 
   useEffect(() => {
     if (!recruiterId) return
     let cancelled = false
-    void fetchRoleOutcomeStates(recruiterId).then((found) => { if (!cancelled) setStates(found) })
+    reading.current = fetchRoleOutcomeStates(recruiterId)
+    void reading.current.then((found) => { if (!cancelled) setStates(found) })
     return () => { cancelled = true }
   }, [recruiterId, setStates])
 
@@ -81,7 +85,9 @@ export function RoleOutcomePrompt({ recruiterId, closed, held = false, className
   const save = async (outcome: RoleOutcome) => {
     if (busy) return
     setBusy(true)
-    const dismissCount = outcome === 'skipped' ? (states?.get(role.id)?.dismissCount ?? 0) + 1 : 0
+    // A failed read (null) falls back to what the banner was drawn from.
+    const latest = outcome === 'skipped' ? (await reading.current) ?? states : null
+    const dismissCount = outcome === 'skipped' ? (latest?.get(role.id)?.dismissCount ?? 0) + 1 : 0
     await saveRoleOutcome({ roleId: role.id, recruiterId, outcome, via: 'expiry', hiredApplicationId: hiredId || null, dismissCount })
     // One question per session, whether or not the write landed: never a loop of prompts.
     markAskedThisSession()
