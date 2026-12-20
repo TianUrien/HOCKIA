@@ -265,6 +265,12 @@
     "sortNewest": "Newest",
     "noMatch": "No opportunities match these filters",
     "resetFilters": "Reset filters",
+    "set": {
+      "abroad": "Abroad",
+      "home": "In {{country}}",
+      "matches": "Matches for you",
+      "remove": "Remove filter: {{name}}"
+    },
     "appliedOn": "Applied {{date}}",
     "posted": "Posted {{when}}",
     "ago": {
