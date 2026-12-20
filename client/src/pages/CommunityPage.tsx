@@ -241,21 +241,25 @@ export default function CommunityPage() {
     const f = scopeFilters(activeScopeRow, countries)
     return f.categories.length > 0 || f.countryIds.length > 0 || !!f.location
   })()
-  // "Search everyone", offered when a search finds nobody: drops what narrows
-  // the list besides the words (picked filters, the scope's role on All). The
-  // scope's role comes back when the search is cleared.
+  // A name typed on All is looked for in every role: the scope only says who
+  // to show first, and it comes back when the search is cleared.
   const widenedForSearch = useRef(false)
+  const searchEmpty = searchQuery.trim() === ''
+  useEffect(() => {
+    if (searchEmpty) {
+      if (widenedForSearch.current) setShowEveryone(false)
+      widenedForSearch.current = false
+    } else if (scopedRole && activeTab === 'all') {
+      setShowEveryone((on) => { if (!on) widenedForSearch.current = true; return true })
+    }
+  }, [searchEmpty, scopedRole, activeTab])
+  // "Search everyone", when a search finds nobody: drops what still narrows
+  // the list besides the words.
   const roleFromScope = scopeReshaping && activeTab === 'all'
   const searchEveryone = filtersState.hasActiveFilters || roleFromScope ? () => {
     filtersState.clearFiltersKeepSearch()
     if (roleFromScope) { widenedForSearch.current = true; setShowEveryone(true) }
   } : undefined
-  const searchEmpty = searchQuery.trim() === ''
-  useEffect(() => {
-    if (!searchEmpty || !widenedForSearch.current) return
-    widenedForSearch.current = false
-    setShowEveryone(false)
-  }, [searchEmpty])
   // Removable active-filter chips shown below the search bar; its length is also
   // the "Filters · N" badge count. Role is intentionally excluded (the chip row
   // already shows it). Rebuilt each render so onRemove closes over current state.
