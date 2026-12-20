@@ -85,8 +85,10 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   const [input, setInput] = useState('')
   // Brand offer under a finished answer (Figma 08 · Brands P2 H3): only an
   // answer that just finished in this chat (never one reloaded from history),
-  // only on the founder's topics, at most one per chat.
+  // only on the founder's topics, at most one per chat. An answer with no
+  // campaign on its topic draws no card and leaves that one card free.
   const [aiOffer, setAiOffer] = useState<{ answerId: string; topic: string } | null>(null)
+  const freeAiOffer = useCallback(() => setAiOffer(null), [])
   const prevReveal = useRef<string | null>(null)
   const firstMessageId = messages[0]?.id ?? null
   useEffect(() => { setAiOffer(null) }, [firstMessageId])
@@ -625,7 +627,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
                 <RevealingChat messages={messages} revealId={revealId} onRevealed={finishReveal} afterAnswer={(m) => (
                   <>
                     {answerFeedback(m)}
-                    {aiOffer && m.id === aiOffer.answerId ? <HockiaAiOffer answerId={aiOffer.answerId} topic={aiOffer.topic} role={profile?.role ?? null} /> : null}
+                    {aiOffer && m.id === aiOffer.answerId ? <HockiaAiOffer answerId={aiOffer.answerId} topic={aiOffer.topic} role={profile?.role ?? null} onNone={freeAiOffer} /> : null}
                   </>
                 )} />
               </RoleApplyActionContext.Provider>

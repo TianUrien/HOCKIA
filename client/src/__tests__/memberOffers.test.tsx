@@ -23,6 +23,9 @@ import {
 import { OFFER_CONTACT_WINDOW_MS, clearOfferContacts, takeOfferContact, writeOfferContact } from '@/lib/offerContactMarker'
 import { offerReasonLine } from '@/lib/brandOffers'
 import { MemberOfferCard } from '@/components/offers/MemberOfferCard'
+import { HockiaAiOffer } from '@/components/offers/HockiaAiOffer'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useAuthStore } from '@/lib/auth'
 
 const OFFER: MemberOffer = {
   id: 'o1', brand_id: 'b1', title: 'Kit for your first season abroad', body: '15% off your first full kit.', image_url: null,
@@ -79,6 +82,42 @@ describe('Hockia AI: the campaign fits the question (fault 36)', () => {
     expect(rpc).toHaveBeenLastCalledWith('get_brand_offers_for_me', { p_limit: 1 })
     await fetchOffersForMe(1, 'moving_abroad')
     expect(rpc).toHaveBeenLastCalledWith('get_brand_offers_for_me', { p_limit: 1, p_need: 'moving_abroad' })
+  })
+})
+
+describe('Hockia AI card: one per chat, and only when a campaign fits (fault 36)', () => {
+  const draw = (topic: string, onNone: () => void) => {
+    useAuthStore.setState({ user: { id: 'u1' } as never, profile: { role: 'player' } as never })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(<QueryClientProvider client={client}><MemoryRouter><HockiaAiOffer answerId="a1" topic={topic} role="player" onNone={onNone} /></MemoryRouter></QueryClientProvider>)
+  }
+
+  it('asks for the topic need, and frees the chat card when no campaign has it', async () => {
+    rpc.mockResolvedValue({ data: [], error: null })
+    const onNone = vi.fn()
+    draw('moving abroad', onNone)
+    await waitFor(() => expect(onNone).toHaveBeenCalled())
+    expect(rpc).toHaveBeenCalledWith('get_brand_offers_for_me', { p_limit: 1, p_need: 'moving_abroad' })
+    expect(screen.queryByTestId('hockia-ai-offer')).toBeNull()
+  })
+
+  it('draws the card and keeps the chat card taken when a campaign fits', async () => {
+    rpc.mockResolvedValue({ data: [OFFER], error: null })
+    const onNone = vi.fn()
+    draw('gear', onNone)
+    expect(await screen.findByTestId('hockia-ai-offer')).toBeTruthy()
+    expect(rpc).toHaveBeenCalledWith('get_brand_offers_for_me', { p_limit: 1, p_need: 'gear' })
+    expect(onNone).not.toHaveBeenCalled()
+  })
+
+  it('a failed read draws nothing and does not free the card', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'down' } })
+    const onNone = vi.fn()
+    draw('gear', onNone)
+    await waitFor(() => expect(rpc).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 30))
+    expect(onNone).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('hockia-ai-offer')).toBeNull()
   })
 })
 
