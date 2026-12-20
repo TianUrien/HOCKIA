@@ -65,7 +65,8 @@ vi.mock('@/hooks/useFriendRequests', () => ({
 vi.mock('@/hooks/useClubInvitations', () => ({ useMyClubInvitations: () => ({ invitations: [] }) }))
 vi.mock('@/hooks/useRespondToClubInvite', () => ({ useRespondToClubInvite: () => ({ pendingId: null, respond: async () => true }) }))
 vi.mock('@/hooks/friendshipEdgeCache', () => ({ loadFriendshipEdges: async () => {} }))
-vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined }))
+let savedPlace = 0
+vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined, savedScroll: () => savedPlace }))
 vi.mock('@/hooks/useDocumentTitle', () => ({ useDocumentTitle: () => undefined }))
 vi.mock('@/lib/notifications', () => ({
   useNotificationStore: (sel: (s: unknown) => unknown) =>
@@ -614,6 +615,47 @@ describe('Role detail header', () => {
       Element.prototype.getBoundingClientRect = original
       if (scrollY) Object.defineProperty(window, 'scrollY', scrollY)
       else Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+    }
+  })
+  // Fault 30: the first measure and Back's return to the place being read are
+  // jumps, so the bar and the glass buttons change at once; they cross-fade
+  // only once the member has touched the page.
+  it('the bar and the glass buttons do not cross-fade until the member touches the page', () => {
+    render(
+      <MemoryRouter>
+        <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+          countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} />
+      </MemoryRouter>,
+    )
+    const bar = screen.getByTestId('role-top-bar')
+    const controls = screen.getByTestId('role-hero-controls')
+    expect(bar.className).not.toContain('transition')
+    expect(controls.className).not.toContain('transition')
+    // A scroll alone (the restore) is not the member's touch.
+    fireEvent.scroll(document)
+    expect(bar.className).not.toContain('transition')
+    fireEvent.touchStart(document)
+    expect(bar.className).toContain('transition-[opacity,transform]')
+    expect(controls.className).toContain('transition-opacity')
+  })
+  // Back to a place being read: the window is there before the first paint, so
+  // the top of the screen (glass buttons, light clock) is never shown first.
+  it('Back to a saved place jumps there in the first commit, at once', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    savedPlace = 640
+    try {
+      // MemoryRouter's first entry is a POP, like Back.
+      render(
+        <MemoryRouter>
+          <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+            countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} />
+        </MemoryRouter>,
+      )
+      expect(scrollTo).toHaveBeenCalledWith({ top: 640, left: 0, behavior: 'instant' })
+      expect(screen.getByTestId('role-top-bar').className).not.toContain('transition')
+    } finally {
+      savedPlace = 0
+      scrollTo.mockRestore()
     }
   })
 })

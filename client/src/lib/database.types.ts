@@ -7918,7 +7918,7 @@ export type Database = {
         }[]
       }
       get_brand_offers_for_me: {
-        Args: { p_limit?: number }
+        Args: { p_limit?: number; p_need?: string }
         Returns: {
           area: string
           body: string

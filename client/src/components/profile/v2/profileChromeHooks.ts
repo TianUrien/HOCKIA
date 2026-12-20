@@ -44,3 +44,16 @@ export function useHeroStatusBar(compactVisible: boolean): void {
   }, [compactVisible])
   useEffect(() => () => { void setStatusBarForBackground('light-bg') }, [])
 }
+
+/**
+ * A white screen drawn over a profile's dark cover without a PushStack (brand
+ * Edit profile): the clock is dark while it is open, and the cover's own hook
+ * turns it light again when it closes (iPhone check of 1.3.30, fault 40).
+ */
+export function useWhiteScreenOverCover(): void {
+  useEffect(() => {
+    useNavChrome.getState().setLeafOverStatusBar(true)
+    void setStatusBarForBackground('light-bg')
+    return () => { useNavChrome.getState().setLeafOverStatusBar(false) }
+  }, [])
+}

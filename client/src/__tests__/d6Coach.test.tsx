@@ -62,7 +62,7 @@ vi.mock('@/hooks/useOpportunityNotifications', () => {
   const stable = { count: 0, markSeen: async () => undefined, refresh: async () => undefined }
   return { useOpportunityNotifications: () => stable }
 })
-vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined }))
+vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined, savedScroll: () => 0 }))
 vi.mock('@/hooks/useDocumentTitle', () => ({ useDocumentTitle: () => undefined }))
 vi.mock('@/hooks/useClubRoles', () => ({ useClubRoles: () => myRoles }))
 vi.mock('@/hooks/useCoachingRolesHistory', () => ({ useCoachingRolesHistory: () => history }))

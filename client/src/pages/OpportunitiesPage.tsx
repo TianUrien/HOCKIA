@@ -910,11 +910,12 @@ export default function OpportunitiesPage() {
           </div>
           )}
 
-          {/* Umpire read-only notice — opportunities are player/coach roster
-              listings today, so Apply is hidden for umpires. Kept low-key so
-              it informs without blocking the browsing experience. */}
+          {/* Umpire read-only notice: these opportunities are for players and
+              coaches, so an umpire can look but not apply. Kept low-key so it
+              informs without blocking the browsing. 16 pt under the phone's
+              filter chips (iPhone check of 1.3.30, fault 34). */}
           {isUmpire && (
-            <div className="mx-5 mb-6 flex items-start gap-3 rounded-xl bg-surface-grouped border border-line px-4 py-3 lg:mx-0">
+            <div className="mx-5 mb-6 mt-3 flex items-start gap-3 rounded-xl bg-surface-grouped border border-line px-4 py-3 lg:mx-0 lg:mt-0" data-testid="umpire-browse-note">
               <Shield className="w-5 h-5 text-ink-2 flex-shrink-0 mt-0.5" />
               <div className="text-sm text-ink-1">
                 <p className="font-medium">{t('list.umpireTitle')}</p>

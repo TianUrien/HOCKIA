@@ -8,8 +8,11 @@ type Field = 'level' | 'federation' | 'category' | null
 function offsetOf(layer: HTMLElement, field: Field): number {
   const el = field ? layer.querySelector(`[data-field="${field}"]`) : null
   if (!el) return 0
+  // The first field of a group opens at the group's heading: with the field
+  // alone the heading was cut by the bar (iPhone check of 1.3.30, fault 35).
+  const target = el.previousElementSibling ? el : el.closest('section') ?? el
   const bar = layer.querySelector<HTMLElement>('[data-form-bar]')?.offsetHeight ?? 0
-  return el.getBoundingClientRect().top - layer.getBoundingClientRect().top - bar - 16
+  return target.getBoundingClientRect().top - layer.getBoundingClientRect().top - bar - 16
 }
 
 /**

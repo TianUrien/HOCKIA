@@ -17,7 +17,7 @@
   "roleViewerGate": {
     "coachOnPlayerRole": "Esta oportunidad es para jugadores/as. Las oportunidades para entrenar están en Oportunidades.",
     "playerOnCoachRole": "Esta oportunidad es para entrenadores/as. Las oportunidades para jugar están en Oportunidades.",
-    "umpireBrowse": "Aquí puedes ver las oportunidades. Las oportunidades y evaluaciones de arbitraje van a estar aquí cuando las habilitemos.",
+    "umpireBrowse": "Puedes ver estas oportunidades, pero con un perfil de arbitraje no puedes postularte.",
     "brandBrowse": "Aquí puedes ver las oportunidades. Postularse es para jugadores/as y entrenadores/as."
   },
   "submitApplication": {
