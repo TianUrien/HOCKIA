@@ -245,8 +245,8 @@ describe('Messages flows', () => {
     mockUseMediaQuery.mockReturnValue(true)
     const { getByLabelText } = renderChatWindow()
 
-    // Phone header reads "‹ Inbox" (or where the chat was opened from).
-    const backButton = getByLabelText(/^Back to /)
+    // No known screen behind: the arrow alone, plain "Back".
+    const backButton = getByLabelText('Back')
     const header = backButton.closest('header')
     expect(header).not.toBeNull()
     // Header should be relative on mobile without immersive mode

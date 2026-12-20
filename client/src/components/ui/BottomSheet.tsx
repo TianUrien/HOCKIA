@@ -106,10 +106,16 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
   floatingRef.current = floating
   useSquircle(panelRef, floating ? 28 : { tl: 28, tr: 28 }, 0.6, present)
 
+  // Lets other floating UI (SettingsSheet, popovers, old toasts) close
+  // themselves. Once per opening: said again on every redraw of the owner, it
+  // wiped the message an action inside the sheet had just raised (comments,
+  // iPhone review 2026-12-20).
+  useEffect(() => {
+    if (open) document.dispatchEvent(new Event('hockia:overlay-opened'))
+  }, [open])
+
   useEffect(() => {
     if (!open) return
-    // Lets other floating UI (SettingsSheet, popovers) close themselves.
-    document.dispatchEvent(new Event('hockia:overlay-opened'))
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       // Another overlay (lightbox, sign-in sheet) is open on top: its own

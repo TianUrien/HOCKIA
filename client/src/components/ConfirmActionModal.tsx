@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import Button from './Button'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
@@ -72,8 +73,11 @@ export default function ConfirmActionModal({
     ? 'bg-red-100 text-red-600'
     : 'bg-gray-100 text-gray-700'
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" role="presentation">
+  // At the root of the page: inside a sheet, "fixed" is measured from the sheet
+  // and the box came out cut at the top (iPhone review 2026-12-20). Over the
+  // sheets, under the toasts.
+  return createPortal(
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" role="presentation">
       <div
         ref={dialogRef}
         className="w-full max-w-md rounded-2xl bg-white shadow-2xl focus:outline-none"
@@ -134,6 +138,7 @@ export default function ConfirmActionModal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

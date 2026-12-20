@@ -144,6 +144,8 @@ describe('Hockia AI sheet — answer states', () => {
 
     fireEvent.click(rows[1])
     expect(screen.getByText('Role page')).toBeInTheDocument()
+    // Not behind the chat: the sheet closes first (iPhone review 2026-12-20).
+    expect(useHockiaAiSheet.getState().open).toBe(false)
   })
 
   it('no match: the zero-result message, the pool line and chips', () => {

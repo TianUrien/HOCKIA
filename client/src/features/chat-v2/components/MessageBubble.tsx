@@ -343,7 +343,7 @@ export function MessageBubble({
               }}
               onKeyDown={handleEditorKeyDown}
               rows={1}
-              className="w-full resize-none rounded-2xl border border-line bg-white px-3.5 py-2 text-[15px] leading-relaxed text-ink-1 shadow-sm outline-none focus:border-brand-primary focus-visible:ring-2 focus-visible:ring-hockia-soft"
+              className="w-full resize-none rounded-2xl border border-line bg-white px-3.5 py-2 text-[15px] leading-relaxed text-ink-1 focus:border-brand-primary focus:outline-none"
               aria-label={t('chat.bubble.editLabel')}
             />
             <div className="mt-1.5 flex items-center justify-end gap-2">
@@ -351,7 +351,7 @@ export function MessageBubble({
                 type="button"
                 onClick={cancelEdit}
                 disabled={saving}
-                className="rounded-full px-3 py-1 text-[13px] font-medium text-ink-2 transition hover:bg-surface-muted hover:text-ink-2 disabled:opacity-50"
+                className="min-h-[44px] rounded-full px-4 text-[13px] font-medium text-ink-2 transition hover:bg-surface-muted hover:text-ink-2 disabled:opacity-50"
               >
                 {t('chat.bubble.editCancel')}
               </button>
@@ -360,7 +360,7 @@ export function MessageBubble({
                 onClick={saveEdit}
                 disabled={!canSubmitEdit}
                 data-testid="message-edit-save"
-                className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-3.5 py-1 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-brand-primary px-5 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saving && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
                 {t('chat.bubble.editSave')}

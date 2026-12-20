@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useLeaveForScreen } from '@/components/hockiaAi/useLeaveForScreen'
 import { Check, ArrowRight, Info } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import RoleBadge from '@/components/RoleBadge'
@@ -35,7 +35,7 @@ interface RecommendationCardProps {
  * CTA that opens the public profile in one tap.
  */
 export default function RecommendationCard({ rec }: RecommendationCardProps) {
-  const navigate = useNavigate()
+  const leaveFor = useLeaveForScreen()
   const t = useHockiaAiT()
   const fitPreset = FIT_LEVEL_PRESET[rec.fit_level]
   const triagePreset = rec.triage !== 'pending' ? TRIAGE_PRESET[rec.triage] : null
@@ -104,7 +104,7 @@ export default function RecommendationCard({ rec }: RecommendationCardProps) {
       {/* Review applicant — one tap to the public profile. */}
       <button
         type="button"
-        onClick={() => navigate(rec.navigate_to)}
+        onClick={() => leaveFor(rec.navigate_to)}
         className="mt-3 w-full flex items-center justify-center gap-1 min-h-[44px] py-2 rounded-full bg-hockia-primary text-white text-secondary font-semibold hover:opacity-90 transition-opacity"
       >
         {t('discover.reviewApplicant')}

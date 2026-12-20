@@ -317,4 +317,15 @@ describe('CommentsTab', () => {
 
     expect(supabaseState.deleteEqArgs).toEqual(['id', existingComment.id])
   })
+
+  // "Post comment" without a rating did nothing anyone could see (iPhone review 2026-12-20).
+  it('says what is missing next to it, and stops once it is given', async () => {
+    renderCommentsTab()
+    await user.type(await screen.findByLabelText(/comment/i, { selector: 'textarea' }), 'Great teammate and communicator.')
+    await user.click(screen.getByRole('button', { name: /post comment/i }))
+    expect(screen.getByTestId('comment-missing-rating')).toHaveTextContent('Choose a rating to post your comment.')
+    expect(supabaseState.lastInsertPayload).toBeNull()
+    await user.click(screen.getByRole('radio', { name: /neutral/i }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 })

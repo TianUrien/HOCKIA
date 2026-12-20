@@ -101,6 +101,7 @@ vi.mock('@/components/club/SuggestRefineScreen', () => ({ default: () => <div da
 
 import { ApplicantReviewEntry, ApplicantsEntry, HockiaSuggestsEntry } from '@/pages/ClubRecruitingRoutes'
 import ApplicantsScreen from '@/components/club/ApplicantsScreen'
+import { rememberEntry } from '@/lib/returnTo'
 import ApplicantReviewScreen from '@/components/club/ApplicantReviewScreen'
 import OfferSheet from '@/components/club/OfferSheet'
 import MarkSignedSheet from '@/components/club/MarkSignedSheet'
@@ -507,5 +508,25 @@ describe('Applicant review · coach owner', () => {
     const sheet = await screen.findByTestId('mark-signed-sheet')
     expect(sheet.textContent).toContain('join your squad')
     expect(sheet.textContent).not.toContain('signing with')
+  })
+})
+
+// It uncovered a blank screen and landed on Opportunities, Closed (iPhone review 2026-12-20).
+describe('Back from the applicants', () => {
+  const at = (idx: number, path: string) => { window.history.replaceState({ idx }, ''); rememberEntry(path) }
+  afterEach(() => { at(0, ''); window.history.replaceState(null, '') })
+
+  it('opened from Activity: back to Activity, and the arrow names no screen', () => {
+    as(CLUB); at(0, '/opportunities'); at(1, '/inbox/activity'); at(2, '/dashboard/opportunities/r1/applicants')
+    inRouter(<ApplicantsScreen roleId="r1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(navigateSpy).toHaveBeenCalledWith(-1)
+  })
+
+  it('opened from Opportunities: named, and back to that list', () => {
+    as(CLUB); at(0, '/opportunities'); at(1, '/dashboard/opportunities/r1/applicants')
+    inRouter(<ApplicantsScreen roleId="r1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Opportunities' }))
+    expect(navigateSpy).toHaveBeenCalledWith(-1)
   })
 })

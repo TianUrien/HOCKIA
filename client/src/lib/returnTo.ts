@@ -23,3 +23,10 @@ export function stepsBackTo(path: string): number | null {
   for (let i = idx - 1; i >= 0; i--) if (ENTRIES.get(i) === path) return i - idx
   return null
 }
+
+/** The screen right behind this one, or null when nothing is known to be there
+ *  (a cold open, or the app was reloaded on this screen). */
+export function entryBehind(): string | null {
+  const idx = currentIndex()
+  return idx ? ENTRIES.get(idx - 1) || null : null
+}

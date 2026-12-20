@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useLeaveForScreen } from '@/components/hockiaAi/useLeaveForScreen'
 import type { DiscoverCta } from '@/hooks/useDiscover'
 import { Chip } from '@/components/ui/Chip'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
@@ -19,7 +19,7 @@ interface CannedRedirectCardProps {
  * Falls back to plain text when neither yields a destination.
  */
 export default function CannedRedirectCard({ message, cta: explicitCta }: CannedRedirectCardProps) {
-  const navigate = useNavigate()
+  const leaveFor = useLeaveForScreen()
   const t = useHockiaAiT()
 
   let cta: { label: string; path: string } | null = null
@@ -36,7 +36,7 @@ export default function CannedRedirectCard({ message, cta: explicitCta }: Canned
       <p className="text-row text-ink-1 whitespace-pre-line">{message}</p>
       {cta && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Chip label={cta.label} onClick={() => navigate(cta.path)} />
+          <Chip label={cta.label} onClick={() => leaveFor(cta.path)} />
         </div>
       )}
     </div>

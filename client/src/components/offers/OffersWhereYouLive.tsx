@@ -24,7 +24,9 @@ export function useBrandOnlyOffers(brandProfileId: string): boolean {
  * offer counts for the brand cards. Replaces the Phase 2 "Offers where you
  * live" rail.
  */
-export function BrandOffersSection({ children }: { children: ReactNode }) {
+/** `searching`: the words typed look for brands, so the offers leave the room
+ *  to the results (and their way out stays above the keyboard). */
+export function BrandOffersSection({ children, searching = false }: { children: ReactNode; searching?: boolean }) {
   const [counts, setCounts] = useState<Map<string, number>>(new Map())
   const [onlyOffers, setOnlyOffers] = useState<Set<string>>(new Set())
   const onItems = useCallback((items: MarketItem[]) => {
@@ -42,7 +44,7 @@ export function BrandOffersSection({ children }: { children: ReactNode }) {
   return (
     <OfferCountsContext.Provider value={counts}>
       <OnlyOffersContext.Provider value={onlyOffers}>
-        <MarketplaceHub onItems={onItems} />
+        <div hidden={searching}><MarketplaceHub onItems={onItems} /></div>
         {children}
       </OnlyOffersContext.Provider>
     </OfferCountsContext.Provider>
