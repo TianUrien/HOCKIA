@@ -802,6 +802,7 @@
       "profileViews_one": "{{count}} profile view",
       "profileViews_other": "{{count}} profile views",
       "viewsHint": "This week. Names shown when visible",
+      "viewsThisWeek": "This week",
       "noViewerNames": "No names to show this week.",
       "leftReference": "{{name}} left you a reference",
       "receivedReference": "You received a reference",

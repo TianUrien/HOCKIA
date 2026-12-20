@@ -6,11 +6,11 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ viewers: { viewers: [] as unknown[], loading: false } }))
+const h = vi.hoisted(() => ({ role: 'player', viewers: { viewers: [] as unknown[], loading: false, failed: false } }))
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/components', () => ({ EditProfileModal: () => null }))
-vi.mock('@/lib/auth', () => ({ useAuthStore: (pick: (s: unknown) => unknown) => pick({ profile: { id: 'me', role: 'umpire' } }) }))
+vi.mock('@/lib/auth', () => ({ useAuthStore: (pick: (s: unknown) => unknown) => pick({ profile: { id: 'me', role: h.role } }) }))
 vi.mock('@/components/home/v1/useNextStep', () => ({
   useNextStep: () => ({ steps: [], loading: false, run: vi.fn(), dismiss: vi.fn(), markDone: vi.fn() }),
 }))
@@ -37,20 +37,38 @@ describe('fault 31: the match step opens the editor', () => {
 })
 
 describe('fault 33: profile views with no names says so', () => {
-  beforeEach(() => { h.viewers = { viewers: [], loading: false } })
+  beforeEach(() => { h.role = 'player'; h.viewers = { viewers: [], loading: false, failed: false } })
   const open = async () => {
     render(<MemoryRouter><ActivityCards /></MemoryRouter>)
     await userEvent.click(screen.getByRole('button', { expanded: false }))
   }
 
-  it('shows one line when there are no names', async () => {
+  it('player: one line when there are no names', async () => {
     await open()
     expect(screen.getByTestId('activity-views-empty')).toHaveTextContent('No names to show this week.')
+    expect(screen.getByText('This week. Names shown when visible')).toBeInTheDocument()
   })
 
   it('says nothing while the names are still loading', async () => {
-    h.viewers = { viewers: [], loading: true }
+    h.viewers = { viewers: [], loading: true, failed: false }
     await open()
+    expect(screen.queryByTestId('activity-views-empty')).toBeNull()
+  })
+
+  it('says nothing after a failed read: that is not "no names"', async () => {
+    h.viewers = { viewers: [], loading: false, failed: true }
+    await open()
+    expect(screen.queryByTestId('activity-views-empty')).toBeNull()
+  })
+
+  it('umpire: names are never read, so the card is plain content with no promise of names', () => {
+    h.role = 'umpire'
+    render(<MemoryRouter><ActivityCards /></MemoryRouter>)
+    const card = screen.getByTestId('activity-views-plain')
+    expect(card).toHaveTextContent('10 profile views')
+    expect(card).toHaveTextContent('This week')
+    expect(screen.queryByText(/Names shown/)).toBeNull()
+    expect(screen.queryByRole('button', { expanded: false })).toBeNull()
     expect(screen.queryByTestId('activity-views-empty')).toBeNull()
   })
 })
