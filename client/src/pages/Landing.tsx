@@ -229,8 +229,8 @@ export default function Landing() {
                 <Link to="/signup" onClick={() => handleCta('create_profile', 'players')} className={`${PRIMARY} mt-8`}>Create your profile</Link>
               </div>
               <div className="relative h-[520px] overflow-hidden lg:h-auto lg:min-h-[720px]">
-                <img src="/landing/player.webp" alt="" width={1200} height={1200} loading="lazy" decoding="async" className="landing-zoom absolute inset-0 h-full w-full object-cover object-[60%_0]" />
-                <Phone src="/landing/profile.webp" alt="Valentina's profile in Hockia: photo, positions, passport, club and career." className="absolute -bottom-40 left-5 !w-[240px] lg:-bottom-24 lg:left-10 lg:!w-[300px]" />
+                <img src="/landing/dribble.webp" alt="A player dribbling at speed: one boot, the stick and the ball on a wet pitch." width={1200} height={1500} loading="lazy" decoding="async" className="landing-zoom absolute inset-0 h-full w-full object-cover object-[100%_100%]" />
+                <Phone src="/landing/profile.webp" alt="Valentina's profile in Hockia: photo, positions, passport, club and career." className="absolute -bottom-32 left-4 !w-[200px] lg:-bottom-24 lg:left-10 lg:!w-[300px]" />
               </div>
             </section>
 
@@ -246,7 +246,7 @@ export default function Landing() {
             </section>
 
             <section aria-labelledby="join-title" className="relative isolate flex min-h-[640px] flex-col justify-end overflow-hidden rounded-[32px] bg-night text-night-ink lg:min-h-[720px] lg:justify-center lg:rounded-[48px]">
-              <img src="/landing/stick.webp" alt="A hockey stick about to meet the ball, water jumping off the turf." width={1100} height={1435} loading="lazy" decoding="async" className="absolute inset-x-0 top-0 -z-10 h-[56%] w-full object-cover object-[60%_100%] [mask-image:linear-gradient(#000_60%,transparent)] lg:left-auto lg:h-full lg:w-[58%] lg:object-[50%_90%] lg:[mask-image:linear-gradient(90deg,transparent,#000_36%)]" />
+              <img src="/landing/keeper.webp" alt="A goalkeeper against the sky, stick raised above the helmet." width={1400} height={1441} loading="lazy" decoding="async" className="absolute inset-x-0 top-0 -z-10 h-[56%] w-full object-cover object-[60%_70%] [mask-image:linear-gradient(#000_60%,transparent)] lg:left-auto lg:h-full lg:w-[58%] lg:object-[50%_100%] lg:[mask-image:linear-gradient(90deg,transparent,#000_36%)]" />
               <div className="flex flex-col items-start px-5 pb-10 pt-[320px] sm:px-8 lg:max-w-[60%] lg:p-12 xl:p-20">
                 <h2 id="join-title" className={H2}>Join the field hockey network.</h2>
                 <p className="mt-5 max-w-[30em] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:text-[20px] lg:leading-[30px]">Free for players, coaches, clubs, umpires and brands.</p>
