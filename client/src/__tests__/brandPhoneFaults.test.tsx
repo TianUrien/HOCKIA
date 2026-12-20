@@ -40,6 +40,12 @@ describe('fault 37: a typed country is a place', () => {
     expect(await countriesFromText('Argentina & Chile', COUNTRIES)).toEqual([1, 2])
     expect(await countriesFromText('Trinidad and Barbados', COUNTRIES)).toBeNull()
   })
+  it('reads a list with a comma before the last "and" or "y"', async () => {
+    expect(await countriesFromText('Spain, the Netherlands, and Germany', COUNTRIES)).toEqual([3, 4, 7])
+    expect(await countriesFromText('Argentina, Chile, y Trinidad y Tobago', COUNTRIES)).toEqual([1, 2, 8])
+    expect(await countriesFromText('Argentina, Chile, & Spain', COUNTRIES)).toEqual([1, 2, 3])
+    expect(await countriesFromText('Argentina, and', COUNTRIES)).toBeNull()
+  })
   it('names a country once', async () => {
     expect(await countriesFromText('Spain, España', COUNTRIES)).toEqual([3])
   })

@@ -24,7 +24,10 @@ function plain(value: string): string {
  * (iPhone check of 1.3.30, fault 37.)
  */
 export async function countriesFromText(text: string, countries: Country[]): Promise<number[] | null> {
-  const pieces = text.split(/,|;|\/|\+/).map((piece) => piece.trim()).filter(Boolean)
+  // "Spain, the Netherlands, and Belgium": the joiner after a comma is not part of a name.
+  const pieces = text.split(/,|;|\/|\+/)
+    .map((piece) => piece.trim().replace(/^(?:&\s*|(?:y|e|and|und|et)\s+)/i, '').trim())
+    .filter(Boolean)
   if (pieces.length === 0 || pieces.length > 20) return null
   const byName = new Map<string, number>()
   const idByEnglish = new Map<string, number>()
