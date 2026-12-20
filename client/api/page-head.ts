@@ -10,7 +10,7 @@
  * countries; what the directory is, with no people data) for crawlers that
  * do not run JavaScript; the app replaces it on boot. A failed lookup serves
  * the head alone, as before. /about and /faq get the founder-approved text
- * (src/lib/seo/aboutFaq.ts) as body and JSON-LD.
+ * (src/lib/seo/aboutFaq.ts) as body and JSON-LD, in English or, under /es, Spanish.
  */
 import { renderStaticHtml } from '../src/lib/seo/opportunityHead'
 import { ROUTE_META, resolveRouteMeta } from '../src/lib/seo/routeMeta'
@@ -25,6 +25,14 @@ const STATIC_PATHS = new Set(ROUTE_META.map((e) => e.match).filter((m): m is str
 
 function siteUrlFor(host: string): string {
   return host === 'inhockia.com' || host === 'www.inhockia.com' ? 'https://inhockia.com' : `https://${host}`
+}
+
+/** The page's own language, and its address in each one for search engines. */
+function markLanguages(html: string, page: string, lang: 'en' | 'es'): string {
+  const link = (hreflang: string, prefix: string) => `<link rel="alternate" hreflang="${hreflang}" href="https://inhockia.com${prefix}${page}" />`
+  return html
+    .replace(/<html([^>]*) lang="[^"]*"/, `<html$1 lang="${lang}"`)
+    .replace('</head>', `${link('en', '')}\n${link('es', '/es')}\n${link('x-default', '')}\n</head>`)
 }
 
 export default async function handler(req: Request): Promise<Response> {
@@ -43,6 +51,10 @@ export default async function handler(req: Request): Promise<Response> {
     return Response.redirect(`${origin}/`, 302)
   }
   let html = renderStaticHtml(shell, path, siteUrlFor(host))
+  // About, Questions and Developers exist in English and, under /es, in Spanish.
+  const lang = path.startsWith('/es/') ? 'es' : 'en'
+  const page = lang === 'es' ? path.slice(3) : path
+  if (STATIC_PATHS.has(`/es${page}`)) html = markLanguages(html, page, lang)
   const intro = resolveRouteMeta(path).description
   if (path === '/opportunities') {
     const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip')
@@ -54,11 +66,12 @@ export default async function handler(req: Request): Promise<Response> {
     )
     if (rows) html = injectServerBody(html, worldBody(rows.map((r) => ({ code: r.country_code, name: r.country_name, totalClubs: r.total_clubs ?? 0 })), intro))
   } else if (path === '/community') {
-    html = injectServerBody(html, communityBody(intro))  } else if (path === '/faq' || path === '/about') {
+    html = injectServerBody(html, communityBody(intro))
+  } else if (page === '/faq' || page === '/about') {
     // The approved text, with the country count read from the directory now.
     const facts = await fetchDirectoryFacts()
-    html = injectServerBody(html, path === '/faq' ? faqBody(facts) : aboutBody(facts))
-    html = injectJsonLd(html, path === '/faq' ? faqJsonLd(facts, siteUrlFor(host)) : aboutJsonLd(siteUrlFor(host)))
+    html = injectServerBody(html, page === '/faq' ? faqBody(facts, lang) : aboutBody(facts, lang))
+    html = injectJsonLd(html, page === '/faq' ? faqJsonLd(facts, siteUrlFor(host), lang) : aboutJsonLd(siteUrlFor(host), lang))
   }
   return new Response(html, {
     status: 200,

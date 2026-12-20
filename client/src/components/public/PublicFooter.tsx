@@ -4,6 +4,7 @@ import { useLandingT } from '@/i18n/ns/landing'
 import { UI_LANGUAGES } from '@/i18n/languages'
 import LanguageLink from './LanguageLink'
 import HockiaSocials from '@/components/HockiaSocials'
+import { publicPath } from '@/lib/publicHome'
 import { useContactModal } from '@/lib/contact'
 
 const ITEM = 'flex min-h-11 items-center rounded-lg text-left text-[15px] leading-5 text-ink-2 underline-offset-4 hover:text-ink-1 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring'
@@ -33,7 +34,7 @@ export default function PublicFooter() {
             <nav key={title} aria-label={title}>
               <h2 className="text-[15px] font-semibold leading-5 text-ink-1">{title}</h2>
               <ul className="mt-2">
-                {g.links.map(([to, label]) => <li key={to}><Link to={to} className={ITEM}>{t(label)}</Link></li>)}
+                {g.links.map(([to, label]) => <li key={to}><Link to={publicPath(to, language)} className={ITEM}>{t(label)}</Link></li>)}
               </ul>
             </nav>
           )

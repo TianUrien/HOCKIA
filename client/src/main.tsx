@@ -23,7 +23,7 @@ import { initPostHog } from './lib/posthog'
 import { initNativeBack } from './lib/nativeBack'
 import { applyResolvedLanguage, startupNeedsCatalogs } from './i18n'
 import { loadLanding } from './lib/landingRoute'
-import { isPublicHome, isSpanishHome } from './lib/publicHome'
+import { isPublicHome, isSpanishSite } from './lib/publicHome'
 import { LanguageBoundary } from './i18n/LanguageBoundary'
 import { rerouteSpentEmailLink } from './lib/spentEmailLink'
 
@@ -158,11 +158,11 @@ paintBootLaunchCanvas()
 // Interface language: English renders at once. Any other stored choice waits
 // for its catalogs (bundled on native, cached on the web) so the first frame
 // is already in that language; after 2 s it starts in English and switches
-// when they arrive. "/es" waits longer: its Spanish page is already on screen.
+// when they arrive. "/es/…" waits longer: its Spanish page is already on screen.
 const mount = () => createRoot(document.getElementById('root')!).render(<RootApp />)
 const startup: Promise<unknown>[] = []
 if (startupNeedsCatalogs()) {
-  startup.push(Promise.race([applyResolvedLanguage(), new Promise((resolve) => setTimeout(resolve, isSpanishHome(window.location.pathname) ? 10_000 : 2000))]))
+  startup.push(Promise.race([applyResolvedLanguage(), new Promise((resolve) => setTimeout(resolve, isSpanishSite(window.location.pathname) ? 10_000 : 2000))]))
 }
 // Web home page: the prerendered HTML stays up until its chunk is here. A
 // failed load mounts anyway, and the route's own retry takes over.

@@ -18,7 +18,7 @@ import { loadDateFnsLocale } from './format'
 import { setCountryNamesLanguage } from './countryNames'
 import { pseudoCatalog, type Catalog } from './pseudo'
 import { hasPersistedSession } from '@/lib/persistedSession'
-import { isSpanishHome } from '@/lib/publicHome'
+import { isSpanishSite } from '@/lib/publicHome'
 import {
   DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY, isUiLanguage, resolveLanguage, type UiLanguage,
 } from './languages'
@@ -149,9 +149,9 @@ function storedChoice(): string | null {
 }
 
 function resolveNow(profileChoice?: string | null): UiLanguage {
-  // "/es" is the Spanish home page whatever the device says. Not for a member:
+  // "/es/…" is the Spanish site whatever the device says. Not for a member:
   // they are on their way to Home, in their own language.
-  if (!profileChoice && typeof window !== 'undefined' && isSpanishHome(window.location.pathname) && !hasPersistedSession()) return 'es'
+  if (!profileChoice && typeof window !== 'undefined' && isSpanishSite(window.location.pathname) && !hasPersistedSession()) return 'es'
   return resolveLanguage({
     profileChoice,
     storedChoice: typeof window === 'undefined' ? null : storedChoice(),
