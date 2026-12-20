@@ -134,7 +134,7 @@ Important property: these helpers are plain functions called outside React compo
 
 ### 2.4 Landing and SEO pages (measured)
 
-**Update 2026-12-20:** the public home page is now translated (catalog `landing.json`) and prerendered in both languages, English at `/` and Spanish at `/es`, each with its own head and hreflang links. About, FAQ, Developers and the legal pages are still English only.
+**Update 2026-12-20:** the public home page is now translated (catalog `landing.json`) and prerendered in both languages, English at `/` and Spanish at `/es`, each with its own head and hreflang links. About, FAQ and Developers followed the same day at `/es/about`, `/es/faq` and `/es/developers` (catalog `site.json`; the answers live in `lib/seo/aboutFaq.ts`, because the edge function serves them too). The legal pages are still English only.
 
 - `client/scripts/prerender-landing.mjs` (198 lines) prerenders the landing page into `dist/index.html` at build time, English only. `app.html` is the app shell.
 - Route metadata in `client/src/lib/seo/` (`routeMeta.ts`, `applyRouteMeta.ts`, `opportunityHead.ts`, `worldHead.ts`).

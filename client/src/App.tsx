@@ -472,11 +472,14 @@ function App() {
                 <Route path="/reset-password" element={<ErrorBoundary fallback={<RouteErrorFallback />}><ResetPassword /></ErrorBoundary>} />
                 <Route path="/privacy-policy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<Terms />} />
-                <Route path="/developers" element={<DevelopersPage />} />
                 <Route path="/oauth/consent" element={<ErrorBoundary fallback={<RouteErrorFallback />}><OAuthConsentPage /></ErrorBoundary>} />
                 <Route path="/es" element={IS_NATIVE ? <Navigate to="/" replace /> : <ErrorBoundary fallback={<RouteErrorFallback />}><LandingRoute /></ErrorBoundary>} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/faq" element={<FaqPage />} />
+                <Route path="/developers" element={<DevelopersPage />} />
+                <Route path="/es/about" element={<AboutPage />} />
+                <Route path="/es/faq" element={<FaqPage />} />
+                <Route path="/es/developers" element={<DevelopersPage />} />
                 <Route path="/offline" element={<OfflinePage />} />
                 
                 {/* World Directory (public) */}

@@ -1,12 +1,14 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Trans } from 'react-i18next'
 import { Navigate, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
-import StoreBadges from '@/components/StoreBadges'
 import OpenRoles from '@/components/landing/OpenRoles'
 import PublicNav from '@/components/public/PublicNav'
 import PublicFooter from '@/components/public/PublicFooter'
-import { webButtonClassName } from '@/components/ui/buttonClasses'
+import Lines from '@/components/public/Lines'
+import Stores from '@/components/public/Stores'
+import JoinCard from '@/components/public/JoinCard'
+import { CARD, CONTAINER, H2, LEAD, OUTLINE, PRIMARY, PRIMARY_ON_DARK } from '@/components/public/look'
 import { useAuthStore } from '@/lib/auth'
 import { useNavTone } from '@/hooks/useNavTone'
 import { logger } from '@/lib/logger'
@@ -42,14 +44,6 @@ import { bakedRoles, fetchLandingRoles, handOverRoles, isPrerendering, type Land
 /** Inside the iOS/Android app. Constant for the lifetime of the process. */
 const isNativeApp = Capacitor.isNativePlatform()
 
-const CONTAINER = 'mx-auto w-full max-w-[1440px] px-5 lg:px-14'
-const PRIMARY = webButtonClassName({ variant: 'primary', size: 'large' })
-const PRIMARY_ON_DARK = webButtonClassName({ variant: 'primary', size: 'large', className: 'focus-visible:ring-white focus-visible:ring-offset-night' })
-const OUTLINE = webButtonClassName({ variant: 'onDarkSecondary', size: 'large' })
-const CARD = 'landing-card overflow-hidden rounded-[32px] border border-line bg-white shadow-[0_24px_64px_-24px_rgba(15,15,20,0.16)] lg:rounded-[48px]'
-const H2 = 'font-display text-[clamp(36px,11.6vw,52px)] font-bold leading-[0.98] tracking-[-0.04em] [text-wrap:balance] lg:text-[clamp(60px,6vw,88px)]'
-const LEAD = 'mt-5 max-w-[30em] [text-wrap:pretty] text-[17px] leading-[26px] text-ink-2 lg:mt-7 lg:text-[20px] lg:leading-[30px]'
-
 /** A real app screen in a plain device frame. */
 function Phone({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
   return (
@@ -57,21 +51,6 @@ function Phone({ src, alt, className = '' }: { src: string; alt: string; classNa
       <img src={src} alt={alt} width={720} height={1561} loading="lazy" decoding="async" className="h-auto w-full rounded-[36px] lg:rounded-[41px]" />
     </div>
   )
-}
-
-/** Store links have no place inside the app itself. */
-function Stores({ source }: { source: 'hero' | 'closing' }) {
-  if (isNativeApp) return null
-  return (
-    <div data-store-badges={source}>
-      <StoreBadges heightClass="h-11 lg:h-12" source={`landing_${source}`} />
-    </div>
-  )
-}
-
-/** A heading whose line breaks are part of the copy. */
-function Lines({ children }: { children: string }) {
-  return children.split('\n').map((line, i) => <Fragment key={line}>{i > 0 && <> <br /></>}{line}</Fragment>)
 }
 
 const soft = <span className="text-ink-3" />
@@ -225,7 +204,7 @@ export default function Landing() {
               </Link>
               <a href="#clubs" onClick={() => handleCta('for_clubs', 'hero')} className={OUTLINE}>{t('hero.club')}</a>
             </div>
-            <div className="mt-6 lg:mt-7"><Stores source="hero" /></div>
+            <div className="mt-6 lg:mt-7"><Stores source="landing_hero" /></div>
           </div>
         </section>
 
@@ -244,7 +223,7 @@ export default function Landing() {
         {/* The white half: a sheet that comes up over the dark one. */}
         <div data-nav-tone="light" className="rounded-t-[32px] bg-surface-subtle px-3 pb-3 pt-3 text-ink-1 lg:rounded-t-[56px] lg:px-6 lg:pb-6 lg:pt-24">
           <div className="mx-auto max-w-[1440px] space-y-3 lg:space-y-6">
-            <section id="players" aria-labelledby="players-title" className={`${CARD} grid scroll-mt-20 lg:grid-cols-2`}>
+            <section id="players" aria-labelledby="players-title" className={`landing-card ${CARD} grid scroll-mt-20 lg:grid-cols-2`}>
               <div className="flex flex-col items-start justify-center px-5 pb-10 pt-12 sm:px-8 lg:p-12 xl:p-20">
                 <h2 id="players-title" className={H2}><Trans t={t} i18nKey="players.title" components={{ soft }} /></h2>
                 <p className={LEAD}>{t('players.lead')}</p>
@@ -256,7 +235,7 @@ export default function Landing() {
               </div>
             </section>
 
-            <section id="clubs" aria-labelledby="clubs-title" className={`${CARD} grid scroll-mt-20 lg:grid-cols-2`}>
+            <section id="clubs" aria-labelledby="clubs-title" className={`landing-card ${CARD} grid scroll-mt-20 lg:grid-cols-2`}>
               <div className="flex flex-col items-start justify-center px-5 pb-10 pt-12 sm:px-8 lg:p-12 xl:p-20">
                 <h2 id="clubs-title" className={H2}><Trans t={t} i18nKey="clubs.title" components={{ soft }} /></h2>
                 <p className={LEAD}>{t('clubs.lead')}</p>
@@ -267,15 +246,7 @@ export default function Landing() {
               </div>
             </section>
 
-            <section aria-labelledby="join-title" className="relative isolate flex min-h-[640px] flex-col justify-end overflow-hidden rounded-[32px] bg-night text-night-ink lg:min-h-[720px] lg:justify-center lg:rounded-[48px]">
-              <img src="/landing/keeper.webp" alt={t('join.photo')} width={1400} height={1441} loading="lazy" decoding="async" className="absolute inset-x-0 top-0 -z-10 h-[56%] w-full object-cover object-[60%_70%] [mask-image:linear-gradient(#000_60%,transparent)] lg:left-auto lg:h-full lg:w-[58%] lg:object-[50%_100%] lg:[mask-image:linear-gradient(90deg,transparent,#000_36%)]" />
-              <div className="flex flex-col items-start px-5 pb-10 pt-[320px] sm:px-8 lg:max-w-[60%] lg:p-12 xl:p-20">
-                <h2 id="join-title" className={H2}>{t('join.title')}</h2>
-                <p className="mt-5 max-w-[30em] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:max-w-[min(26em,40vw)] lg:text-[20px] lg:leading-[30px]">{t('join.lead')}</p>
-                <Link to="/signup" onClick={() => handleCta('create_profile', 'closing_cta')} className={`${PRIMARY_ON_DARK} mt-8`}>{t('join.cta')}</Link>
-                <div className="mt-6"><Stores source="closing" /></div>
-              </div>
-            </section>
+            <JoinCard source="landing_closing" onJoin={() => handleCta('create_profile', 'closing_cta')} />
           </div>
         </div>
       </div>

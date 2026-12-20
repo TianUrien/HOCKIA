@@ -214,6 +214,18 @@
       "destination": "/api/page-head?path=/faq"
     },
     {
+      "source": "/es/about",
+      "destination": "/api/page-head?path=/es/about"
+    },
+    {
+      "source": "/es/faq",
+      "destination": "/api/page-head?path=/es/faq"
+    },
+    {
+      "source": "/es/developers",
+      "destination": "/api/page-head?path=/es/developers"
+    },
+    {
       "source": "/terms",
       "destination": "/api/page-head?path=/terms"
     },
