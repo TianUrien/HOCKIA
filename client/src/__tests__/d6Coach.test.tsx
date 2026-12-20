@@ -96,6 +96,7 @@ vi.mock('@/hooks/useScopedMatches', () => ({ useScopedMatches: () => ({ loading:
 
 import OpportunitiesPage from '@/pages/OpportunitiesPage'
 import { supabase } from '@/lib/supabase'
+import { roleFiltersFromState } from '@/lib/opportunityFilters'
 import CoachMyRoles from '@/components/opportunities/CoachMyRoles'
 import { CoachRolesEmptyState } from '@/components/opportunities/CoachRolesEmptyState'
 import { queryClient } from '@/lib/queryClient'
@@ -193,6 +194,24 @@ describe('Opportunities · a counted set', () => {
     expect(out.textContent).toBe('Remove filter: Abroad')
     fireEvent.click(out)
     await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
+  })
+
+  // Fault 27: the list forgot its filters after opening an opportunity and going Back.
+  it('Back restores the filters the list had: they ride on its history entry', async () => {
+    const kept = { type: 'all', position: '', gender: '', package: [], eligibleOnly: false, noEuPassport: false, country: '' }
+    // The member had cleared their team: all three show, and the team is not preselected again.
+    wrap(<OpportunitiesPage />, { pathname: '/opportunities', search: '', state: { listFilters: kept } })
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(3))
+    expect(tabs()).toEqual(['Open opportunities (3)', 'Applied'])
+  })
+
+  it('a fresh visit, or a state that is not the list\'s, starts from the member\'s team', async () => {
+    wrap(<OpportunitiesPage />, { pathname: '/opportunities', search: '', state: { listFilters: { gender: 7 } } })
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
+    expect(roleFiltersFromState(null)).toBeNull()
+    expect(roleFiltersFromState({ ownRoles: true })).toBeNull()
+    expect(roleFiltersFromState({ listFilters: { type: 'all', position: 'forward', gender: 'Men', package: ['paid'], eligibleOnly: true } }))
+      .toEqual({ type: 'all', position: 'forward', gender: 'Men', package: ['paid'], eligibleOnly: true, noEuPassport: false, country: '' })
   })
 
   it('desktop keeps the list it had: the set is a phone chip', async () => {

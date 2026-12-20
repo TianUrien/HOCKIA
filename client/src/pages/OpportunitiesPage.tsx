@@ -35,7 +35,7 @@ import { installSpringEasing } from '@/lib/spring'
 import { hapticSelection } from '@/lib/haptics'
 import type { CrestPalette } from '@/lib/crestPalette'
 import { OpportunityFiltersSheet } from '@/components/opportunities/OpportunityFiltersSheet'
-import { EMPTY_ROLE_FILTERS, QUICK_CHIPS, applyRoleFilters, countActiveRoleFilters, isQuickChipOn, toggleQuickChip, type RoleFilters } from '@/lib/opportunityFilters'
+import { EMPTY_ROLE_FILTERS, QUICK_CHIPS, applyRoleFilters, countActiveRoleFilters, isQuickChipOn, roleFiltersFromState, toggleQuickChip, type RoleFilters } from '@/lib/opportunityFilters'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { countryRolesDescription, countryRolesPath, countryRolesTitle, resolveRoleCountry } from '@/lib/seo/opportunitiesCountry'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
@@ -227,8 +227,12 @@ export default function OpportunitiesPage() {
   // opportunity returns to it. The member's team is not preselected on top:
   // the count already holds only what they can apply to.
   const [listSet, setListSet] = useState<ListSet | null>(() => (isPhone ? parseListSet(searchParams.get('set')) : null))
-  const teamPreselected = useRef(Boolean(isPhone && myTeam) || listSet !== null)
-  const [roleFilters, setRoleFilters] = useState<RoleFilters>(() => (isPhone && myTeam && !listSet ? { ...EMPTY_ROLE_FILTERS, gender: myTeam } : EMPTY_ROLE_FILTERS))
+  // Back from an opportunity: the filters this list had are kept on its own
+  // history entry (the address sync below writes them), next to the set chip
+  // and the sort in the address. A fresh visit carries none and starts clean.
+  const [restoredFilters] = useState(() => roleFiltersFromState(routeLocation.state))
+  const teamPreselected = useRef(Boolean(isPhone && myTeam) || listSet !== null || restoredFilters !== null)
+  const [roleFilters, setRoleFilters] = useState<RoleFilters>(() => restoredFilters ?? (isPhone && myTeam && !listSet ? { ...EMPTY_ROLE_FILTERS, gender: myTeam } : EMPTY_ROLE_FILTERS))
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [sortOpen, setSortOpen] = useState(false)
   // Phone: Applied is a tab in place (founder 2026-12-11), not a separate page.
@@ -324,8 +328,8 @@ export default function OpportunitiesPage() {
     if (recruitingCoach && coachView === 'mine') params.set('view', 'mine')
     if (isPhone && phoneTab === 'applied' && filters.applied === 'all') params.set('tab', 'applied')
     if (listSet) params.set('set', listSet)
-    setSearchParams(params, { replace: true })
-  }, [filters, sort, recruitingCoach, coachView, isPhone, phoneTab, listSet, setSearchParams])
+    setSearchParams(params, { replace: true, state: { listFilters: roleFilters } })
+  }, [filters, sort, recruitingCoach, coachView, isPhone, phoneTab, listSet, roleFilters, setSearchParams])
 
   const { count: opportunityCount, markSeen, refresh: refreshOpportunityNotifications } = useOpportunityNotifications()
 
