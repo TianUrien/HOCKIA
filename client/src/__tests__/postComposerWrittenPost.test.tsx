@@ -9,7 +9,8 @@ vi.mock('@/lib/auth', () => ({
   ),
 }))
 vi.mock('@/hooks/useUserPosts', () => ({ useUserPosts: () => ({ createPost: vi.fn(), createTransferPost: vi.fn(), createSigningPost: vi.fn(), updatePost: vi.fn() }) }))
-vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
+const media = vi.hoisted(() => ({ phone: true }))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.phone }))
 vi.mock('@/components', () => ({ Avatar: () => null, RoleBadge: () => null }))
 vi.mock('@/lib/composerDraft', () => ({ getDraft: () => 'My saved draft', saveDraft: vi.fn(), clearDraft: vi.fn() }))
 
@@ -26,5 +27,10 @@ describe('PostComposerModal with a written post', () => {
   it('an empty hand-over ("Write it myself") keeps the saved draft', () => {
     render(<PostComposerModal isOpen onClose={vi.fn()} onPostCreated={vi.fn()} initialText="" />)
     expect(screen.getByDisplayValue('My saved draft')).toBeInTheDocument()
+  })
+
+  it('editing has one Save on the phone, the one at the top', () => {
+    render(<PostComposerModal isOpen onClose={vi.fn()} onPostCreated={vi.fn()} editingPost={{ id: 'p1', content: 'Old', images: null }} />)
+    expect(screen.getAllByRole('button', { name: 'Save changes' })).toEqual([screen.getByTestId('composer-submit')])
   })
 })

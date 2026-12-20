@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UserPostFeedItem } from '@/types/homeFeed'
@@ -20,13 +20,14 @@ vi.mock('@/components/safety/useReportAction', () => ({ useReportAction: () => (
 vi.mock('@/lib/report', () => ({ canReport: () => false }))
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }))
 vi.mock('@/components/home/cards/UserPostCard', () => ({
-  UserPostCard: ({ item, onLikeUpdate }: { item: UserPostFeedItem; onLikeUpdate: (id: string, liked: boolean, n: number) => void }) => (
-    <button type="button" onClick={() => onLikeUpdate(item.post_id, true, item.like_count + 1)}>{`${item.content} ${item.like_count}`}</button>
+  UserPostCard: ({ item, onLikeUpdate, onDelete }: { item: UserPostFeedItem; onLikeUpdate: (id: string, liked: boolean, n: number) => void; onDelete: () => void }) => (
+    <><button type="button" onClick={onDelete}>delete</button><button type="button" onClick={() => onLikeUpdate(item.post_id, true, item.like_count + 1)}>{`${item.content} ${item.like_count}`}</button></>
   ),
 }))
 
 import PostPage from '@/pages/PostPage'
 import { openedPost, rememberOpenedPost } from '@/lib/openedPost'
+import { announcePostChange } from '@/lib/postChanges'
 
 const item = { post_id: 'p1', author_id: 'a1', content: 'From the card', like_count: 1, has_liked: false } as UserPostFeedItem
 const row = { id: 'p1', author_id: 'a1', content: 'Latest', images: null, like_count: 4, comment_count: 0, created_at: '2026-12-19' }
@@ -98,6 +99,32 @@ describe('a post page has its back bar in every state', () => {
     expect(screen.queryByText(/Latest/)).toBeNull(); bar()
     answer({ data: { ...row, id: 'p2', content: 'Other' }, error: null })
     expect(await screen.findByText('Other 4')).toBeInTheDocument()
+  })
+
+  it('an edit shows at once, and a slower read of the old text does not undo it', async () => {
+    rememberOpenedPost(item)
+    open()
+    act(() => announcePostChange('p2', { content: 'Another post', images: null }))
+    act(() => announcePostChange('p1', { content: 'Edited', images: null }))
+    expect(screen.getByText('Edited 1')).toBeInTheDocument()
+    answer({ data: row, error: null })
+    expect(await screen.findByText('Edited 4')).toBeInTheDocument()
+  })
+
+  it('deleting goes back to the screen that opened it, and Home only with nothing behind', () => {
+    const at = (entries: string[]) => {
+      rememberOpenedPost(item)
+      return render(<MemoryRouter initialEntries={entries}><Routes><Route path="/post/:postId" element={<PostPage />} /><Route path="/home" element={<p>home</p>} /><Route path="/players/id/a1" element={<p>profile</p>} /></Routes></MemoryRouter>)
+    }
+    window.history.replaceState({ idx: 2 }, '')
+    const inApp = at(['/home', '/players/id/a1', '/post/p1'])
+    fireEvent.click(screen.getByText('delete'))
+    expect(screen.getByText('profile')).toBeInTheDocument()
+    inApp.unmount()
+    window.history.replaceState(null, '')
+    at(['/post/p1'])
+    fireEvent.click(screen.getByText('delete'))
+    expect(screen.getByText('home')).toBeInTheDocument()
   })
 
   it('a tapped post deleted meanwhile goes away', async () => {

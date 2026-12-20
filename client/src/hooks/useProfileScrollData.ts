@@ -3,6 +3,7 @@ import { sortCareer } from '@/lib/utils'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Database } from '@/lib/database.types'
+import { changeProfilePosts, onPostChange } from '@/lib/postChanges'
 import type { UserPostFeedItem } from '@/types/homeFeed'
 
 /**
@@ -73,6 +74,7 @@ export type CareerRow = Database['public']['Tables']['career_history']['Row'] & 
 // coming back from a leaf) remounts this tree, and that must not refetch.
 const TTL = 60_000
 const cache = new Map<string, { at: number; data: typeof EMPTY; careerRows: CareerRow[] }>()
+onPostChange((postId, change) => cache.forEach((hit) => { hit.data = changeProfilePosts(hit.data, postId, change) }))
 /** The profile previews this many career entries; the Career screen reads them all. */
 const CAREER_PREVIEW = 4
 
@@ -130,6 +132,7 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
     setNonce((n) => n + 1)
   }, [profileId])
   useProfileEdited(enabled ? profileId : null, refresh)
+  useEffect(() => onPostChange((postId, change) => setData((d) => changeProfilePosts(d, postId, change))), [])
   // Whose content is on screen: a re-read of it is quiet, with no placeholders.
   const shownFor = useRef(fresh(profileId) ? profileId : null)
 

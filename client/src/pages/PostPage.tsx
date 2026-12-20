@@ -11,6 +11,7 @@ import { MoreMenu } from '@/components/safety/MoreMenu'
 import { useReportAction } from '@/components/safety/useReportAction'
 import { canReport } from '@/lib/report'
 import { forgetOpenedPost, openedPost } from '@/lib/openedPost'
+import { onPostChange, type PostChange } from '@/lib/postChanges'
 import { openedInApp } from '@/components/world/worldNav'
 import type { UserPostFeedItem, PostMediaItem, PostType, TransferMetadata, SigningMetadata } from '@/types/homeFeed'
 import type { Profile } from '@/lib/supabase'
@@ -68,6 +69,8 @@ function PostDetail({ postId }: { postId: string | undefined }) {
   const [loading, setLoading] = useState(true)
   // A like given before the latest arrived counts more than what was read.
   const liked = useRef(false)
+  // So does an edit saved before it arrived.
+  const edited = useRef<PostChange>(null)
   // Distinguish "post genuinely doesn't exist / was deleted" (no item)
   // from "we couldn't reach the database" (loadError). Lumping them
   // together meant a transient network failure looked identical to a
@@ -75,6 +78,13 @@ function PostDetail({ postId }: { postId: string | undefined }) {
   const [loadError, setLoadError] = useState(false)
 
   useEffect(() => { forgetOpenedPost() }, [])
+
+  // Saved: the page has the new text and photos at once (a deletion leaves the page, below).
+  useEffect(() => onPostChange((id, change) => {
+    if (id !== postId || !change) return
+    edited.current = change
+    setItem((prev) => (prev ? { ...prev, ...change } : prev))
+  }), [postId])
 
   useEffect(() => {
     if (!postId) {
@@ -127,7 +137,7 @@ function PostDetail({ postId }: { postId: string | undefined }) {
           hasLiked = Boolean(likeRow)
         }
 
-        const feedItem: UserPostFeedItem = {
+        const latest: UserPostFeedItem = {
           feed_item_id: postData.id,
           item_type: 'user_post',
           created_at: postData.created_at,
@@ -144,6 +154,7 @@ function PostDetail({ postId }: { postId: string | undefined }) {
           post_type: postData.post_type ?? undefined,
           metadata: postData.metadata ?? null,
         }
+        const feedItem = { ...latest, ...edited.current }
         setItem((prev) => (prev && liked.current ? { ...feedItem, has_liked: prev.has_liked, like_count: prev.like_count } : feedItem))
         document.title = tCommunity('post.documentTitle', { name: author.full_name ?? tCommunity('post.fallbackAuthor') })
       } catch (err) {
@@ -162,10 +173,9 @@ function PostDetail({ postId }: { postId: string | undefined }) {
   // The author edits / deletes from the card's own menu.
   const report = useReportAction({ targetId: item?.author_id, subject: 'post', contentId: item?.post_id })
 
-  // If the post is deleted while open, UserPostCard's onDelete fires —
-  // route the user back to feed since the page no longer has anything
-  // to render.
-  const handleDelete = () => navigate('/home', { replace: true })
+  // Deleted: back to the screen that opened it, at its place (UX lead
+  // 2026-12-20). Home only when there is nothing behind.
+  const handleDelete = () => { if (openedInApp()) navigate(-1); else navigate('/home', { replace: true }) }
 
   // Keep the like button live on the standalone post page. UserPostCard fires
   // onLikeUpdate optimistically (then reconciles with the server / rolls back on
