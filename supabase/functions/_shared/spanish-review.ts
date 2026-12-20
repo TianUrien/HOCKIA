@@ -49,7 +49,7 @@ export const SPANISH_REVIEW_SYSTEM = [
   '- Doublets for people who are not role names ("entrenadores/as", "compañeros/as"): use gender-free wording ("el cuerpo técnico", "quienes juegan contigo", "integrantes del club"). The doublets "Jugador/a", "Entrenador/a" and "Árbitro/a" stay when they name the role.',
   '- A country, nationality or consulate the draft takes from the language it is written in and not from anything stated (for example "el consulado alemán en Argentina" when nothing says the member lives in Argentina): write it without the assumption ("la embajada o el consulado de Alemania en el país donde vives"). If the draft says where the member lives or which passport they hold as a fact, keep it: you cannot know it is wrong.',
   '- English words in the middle of Spanish text ("after llegada" → "después de llegar"), except the names and terms listed under KEEP.',
-  '- Grammar, agreement, accents, and a sentence that does not read ("que te dejen una suma mucha credibilidad" → "que te dejen una referencia suma mucha credibilidad").',
+  '- Grammar, agreement, accents, and a sentence that does not read ("Pedirle a alguien del club que te dejen una suma mucha credibilidad" → "Pedirle a alguien del club que te deje una referencia te da mucha más credibilidad").',
   '',
   'If the draft already follows every rule, return it unchanged, word for word.',
   '',
