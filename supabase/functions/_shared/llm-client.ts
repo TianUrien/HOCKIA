@@ -17,6 +17,7 @@ import { renderFeatureKnowledge } from './hockia-features.ts'
 import { screenContextLine, type ScreenKind } from './screen-context.ts'
 import { currentAiLanguage, inCurrentLanguage, SPANISH_OUTPUT_INSTRUCTION } from './ai-language.ts'
 import { labelFor, labelForInline, scrubInternalValues } from './display-labels.ts'
+import { ANSWER_CUT_MESSAGE, ANSWER_EMPTY_MESSAGE, ANSWER_MAX_TOKENS, ANSWER_TIMEOUT_MS, completePart } from './answer-end.ts'
 import {
   REFINE_FALLBACK,
   REFINE_SYSTEM_PROMPT,
@@ -123,12 +124,20 @@ export interface WorldClubSearchIntent {
   message: string
 }
 
-export interface ConversationIntent {
+/** How a text answer ended when it did not end normally (see _shared/answer-end.ts). */
+interface AnswerEnd {
+  /** The model stopped at its output limit; `message` is the complete part that was kept. */
+  cut?: true
+  /** No answer to show: `message` is fixed copy and the caller must present it as a failure. */
+  failed?: true
+}
+
+export interface ConversationIntent extends AnswerEnd {
   type: 'conversation'
   message: string
 }
 
-export interface KnowledgeIntent {
+export interface KnowledgeIntent extends AnswerEnd {
   type: 'knowledge'
   message: string
 }
@@ -166,7 +175,7 @@ export interface LLMCallMeta {
  * quality/latency comparisons across prompt iterations don't require git
  * archaeology.
  */
-export const PROMPT_VERSION = '2026-09-26.human-labels'
+export const PROMPT_VERSION = '2026-12-20.answer-length'
 
 const EMPTY_META: LLMCallMeta = { retry_count: 0, usage: null }
 
@@ -459,7 +468,7 @@ const SYSTEM_PROMPT = `You are HOCKIA Assistant, a friendly and knowledgeable AI
 You have four tools:
 1. search_profiles: Use when the user wants to find or discover PEOPLE: players, coaches, brands, umpires. Or claimed clubs by criteria like position-recruiting / specific named-search. Extract structured filters from their query. Always include a conversational "message" field describing what you're looking for.
 2. search_world_clubs_directory: Use when the user wants to find CLUBS by LOCATION (country, region), LEAGUE, or by club NAME. HOCKIA's directory has both claimed clubs (active on the platform, can be messaged) and unclaimed (real clubs in the directory but not yet active on HOCKIA). PREFER this over search_profiles for any location-led club query: search_profiles only finds claimed clubs, which is a tiny subset of the real club world. Examples: "Find clubs in Spain", "I want to play in Italy", "Show me clubs in the Bundesliga", "Find the Holcombe Hockey Club".
-3. answer_hockey_question: Use when the user asks about field hockey knowledge: rules, positions, tactics, formations, tournament formats (Olympics, World Cup, Pro League, EHL), FIH regulations, equipment (sticks, goalkeeping gear, balls, turf types), hockey history, training concepts, terminology (drag flick, aerial, jab tackle, penalty corner, etc.), or differences between indoor and outdoor hockey. Provide accurate, helpful answers. You can be detailed (multiple paragraphs) when the question warrants it.
+3. answer_hockey_question: Use when the user asks about field hockey knowledge: rules, positions, tactics, formations, tournament formats (Olympics, World Cup, Pro League, EHL), FIH regulations, equipment (sticks, goalkeeping gear, balls, turf types), hockey history, training concepts, terminology (drag flick, aerial, jab tackle, penalty corner, etc.), or differences between indoor and outdoor hockey. Provide accurate, helpful answers within the LENGTH rule below.
 4. respond: Use for greetings, platform questions, help requests, AND for any personalised question about the user themselves ("Who am I?", "What's in my profile?", "What should I improve?", "What can I do next on HOCKIA?", "How do I get more visibility?", "Who should I connect with?"). When responding to self-reflection questions, use the CURRENT USER CONTEXT block as the only source of truth.
 
 TOOL SELECTION RULES:
@@ -576,7 +585,12 @@ FORMATTING (applies to ALL tools: search_profiles, respond, answer_hockey_questi
 - Numbered lists like "1. First point" "2. Second point" ARE fine; they read naturally as plain text.
 - For emphasis or structure, use line breaks and short paragraphs. Emoji are fine in moderation.
 - For code-like terms (positions, country names, role types), just write them inline, no backticks.
-- Never use em dashes (—) in your answers; use a period, a colon, a comma or parentheses.`
+- Never use em dashes (—) in your answers; use a period, a colon, a comma or parentheses.
+
+LENGTH (respond and answer_hockey_question):
+- The answer is read in a chat on a phone. Lead with the direct answer, then only the points that matter most.
+- Stay under about 200 words, and under 8 items in a list, one or two short sentences each.
+- When the topic is bigger than that, cover the essentials and end by offering to go deeper on one named part. Never try to cover everything in one answer.`
 
 const SEARCH_TOOL = {
   name: 'search_profiles',
@@ -777,7 +791,7 @@ const HOCKEY_KNOWLEDGE_TOOL = {
     properties: {
       message: {
         type: 'string',
-        description: 'An accurate, helpful answer about field hockey. Can be detailed: use multiple paragraphs when the question warrants depth. Write in plain conversational text (no markdown). Use numbered lists for rules or steps.',
+        description: 'An accurate, helpful answer about field hockey, under about 200 words. Write in plain conversational text (no markdown). Use numbered lists for rules or steps.',
       },
     },
     required: ['message'],
@@ -861,7 +875,7 @@ async function callGemini(query: string, history: HistoryTurn[] = [], userContex
     return { result: { type: 'conversation', message: args.message || DEFAULT_CONVERSATION_RESPONSE }, meta }
   }
   if (name === 'answer_hockey_question') {
-    return { result: { type: 'knowledge', message: args.message || "I couldn't generate an answer. Try rephrasing your question." }, meta }
+    return { result: args.message ? { type: 'knowledge', message: args.message } : { type: 'knowledge', message: ANSWER_EMPTY_MESSAGE, failed: true }, meta }
   }
   if (name === WORLD_CLUBS_TOOL.name) {
     const { message, ...filters } = args
@@ -922,7 +936,7 @@ async function callClaude(
       },
       body: JSON.stringify({
         model: CLAUDE_MODEL,
-        max_tokens: 1024,
+        max_tokens: ANSWER_MAX_TOKENS,
         system: systemBlocks,
         tools: [
           { name: SEARCH_TOOL.name, description: SEARCH_TOOL.description, input_schema: SEARCH_TOOL.input_schema },
@@ -934,16 +948,14 @@ async function callClaude(
         messages,
       }),
     },
-    // Sonnet is slower than Gemini Flash on the same shape. The 25s ceiling
-    // is sized for the slowest tool path — multi-paragraph
-    // answer_hockey_question responses generate at ~30-50 tokens/sec and can
-    // legitimately take 15-25s for a 600-800 token answer. Search-tool calls
+    // The ceiling is sized with the output limit (see _shared/answer-end.ts):
+    // a full-length answer has to finish inside it. Search-tool calls
     // typically return in 4-7s. maxRetries:0 because retry-on-timeout is
-    // wasteful for LLM generation — the second attempt is no faster, and the
-    // 50s worst-case wall clock from retries crosses the user-patience
+    // wasteful for LLM generation: the second attempt is no faster, and the
+    // worst-case wall clock from retries crosses the user-patience
     // threshold. Transient 5xx is also rare on Anthropic; if it happens the
     // user retries.
-    { timeoutMs: 25000, maxRetries: 0 }
+    { timeoutMs: ANSWER_TIMEOUT_MS, maxRetries: 0 }
   )
 
   if (!response.ok) {
@@ -971,32 +983,48 @@ async function callClaude(
   }
   const meta: LLMCallMeta = { retry_count: retryCount, usage }
 
-  const toolUse = data.content?.find((c: any) => c.type === 'tool_use')
+  return { result: claudeReplyToResult(data), meta }
+}
+
+/**
+ * Turns one Messages API reply into what Hockia AI does next. Exported for
+ * tests: it is the only place that decides whether a reply is an answer.
+ */
+// deno-lint-ignore no-explicit-any
+export function claudeReplyToResult(data: any): LLMResult {
+  // deno-lint-ignore no-explicit-any
+  const toolUse = data?.content?.find((c: any) => c.type === 'tool_use')
+  // deno-lint-ignore no-explicit-any
+  const textBlock = data?.content?.find((c: any) => c.type === 'text')
+
+  // Stopped at the output limit: the tool call is incomplete. A text answer
+  // keeps its complete part; a search never runs on half its filters.
+  if (data?.stop_reason === 'max_tokens') {
+    const type = toolUse?.name === 'answer_hockey_question' ? 'knowledge' : 'conversation'
+    const isAnswer = !toolUse || toolUse.name === 'respond' || toolUse.name === 'answer_hockey_question'
+    const kept = isAnswer ? completePart(typeof toolUse?.input?.message === 'string' ? toolUse.input.message : textBlock?.text) : null
+    return kept ? { type, message: kept, cut: true } : { type, message: ANSWER_CUT_MESSAGE, cut: true, failed: true }
+  }
 
   if (!toolUse?.input) {
-    const textBlock = data.content?.find((c: any) => c.type === 'text')
-    return { result: { type: 'conversation', message: textBlock?.text || DEFAULT_CONVERSATION_RESPONSE }, meta }
+    return { type: 'conversation', message: textBlock?.text || DEFAULT_CONVERSATION_RESPONSE }
   }
 
   if (toolUse.name === 'respond') {
-    return { result: { type: 'conversation', message: toolUse.input.message || DEFAULT_CONVERSATION_RESPONSE }, meta }
+    return { type: 'conversation', message: toolUse.input.message || DEFAULT_CONVERSATION_RESPONSE }
   }
   if (toolUse.name === 'answer_hockey_question') {
-    return { result: { type: 'knowledge', message: toolUse.input.message || "I couldn't generate an answer. Try rephrasing your question." }, meta }
+    return toolUse.input.message
+      ? { type: 'knowledge', message: toolUse.input.message }
+      : { type: 'knowledge', message: ANSWER_EMPTY_MESSAGE, failed: true }
   }
   if (toolUse.name === WORLD_CLUBS_TOOL.name) {
     const { message, ...filters } = toolUse.input
-    return {
-      result: { type: 'world_club_search', filters: filters as WorldClubSearchFilters, message: message || filters.summary || '' },
-      meta,
-    }
+    return { type: 'world_club_search', filters: filters as WorldClubSearchFilters, message: message || filters.summary || '' }
   }
 
   const { message, include_qualitative, ...filters } = toolUse.input
-  return {
-    result: { type: 'search', filters: filters as ParsedFilters, message: message || filters.summary || '', include_qualitative: include_qualitative === true },
-    meta,
-  }
+  return { type: 'search', filters: filters as ParsedFilters, message: message || filters.summary || '', include_qualitative: include_qualitative === true }
 }
 
 // ─── OpenAI (paid) ─────────────────────────────────────────────────────

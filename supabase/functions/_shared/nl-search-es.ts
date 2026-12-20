@@ -314,6 +314,7 @@ export const MESSAGE_ES: Record<string, string> = {
   'Who would you like to look for?': '¿A quién quieres buscar?',
   "Hey! I'm HOCKIA Assistant. I can help you discover players, coaches, clubs, and brands. Try asking something like 'Find U25 midfielders from the Netherlands'.": '¡Hola! Soy Hockia AI. Puedo ayudarte a encontrar jugadores/as, entrenadores/as, clubes y marcas. Prueba con algo como "volantes sub-25 de Países Bajos".',
   "I couldn't generate an answer. Try rephrasing your question.": 'No pude generar una respuesta. Intenta reformular tu pregunta.',
+  'That answer got too long to finish. Try again, or ask about one part of it.': 'La respuesta quedó demasiado larga para terminarla. Intenta de nuevo o pregunta por una sola parte.',
   'There are no suggestions for this role yet. Hockia checks again tonight.': 'Todavía no hay sugerencias para esta oportunidad. Hockia vuelve a revisar esta noche.',
   'This role isn’t open any more, so I can’t answer about it. Ask me about other roles instead.': 'Esta oportunidad ya no está abierta, así que no puedo responder sobre ella. Pregúntame por otras oportunidades.',
   'I can’t answer about this role right now. Try again in a moment.': 'Por ahora no puedo responder sobre esta oportunidad. Intenta de nuevo en un momento.',

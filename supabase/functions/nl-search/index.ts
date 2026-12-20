@@ -69,6 +69,7 @@ import {
   type AppliedSearch,
   buildRoleSummary,
   type ClarifyingOption,
+  getAnswerFailedActions,
   getGreetingActions,
   getNoResultsActions,
   getRecoveryActions,
@@ -3381,6 +3382,12 @@ async function handleRequestInner(req: Request): Promise<Response> {
         // a real menu, not just a single capability chip.
         convoActions = getGreetingActions(userContext?.role ?? null)
       }
+      // No answer to show (empty, or cut at the output limit with nothing
+      // complete to keep): a calm failure with Retry, never a normal answer.
+      // soft_error is a kind every shipped client already draws.
+      const answerFailed = llmResult.failed === true
+      const convoKind: ResponseKind = answerFailed ? 'soft_error' : 'text'
+      if (answerFailed) convoActions = getAnswerFailedActions()
 
       const convoMeta = {
         _meta: {
@@ -3390,8 +3397,11 @@ async function handleRequestInner(req: Request): Promise<Response> {
           llm_selected_tool: llmSelectedTool,
           backend_forced_search: false,
           // Phase 1A telemetry additions
-          kind: 'text' as ResponseKind,
+          kind: convoKind,
           suggested_actions_count: convoActions.length,
+          // The answer stopped at the output limit (kept in part, or failed).
+          ...(llmResult.cut ? { answer_cut: true } : {}),
+          ...(answerFailed ? { answer_failed: true } : {}),
         },
       }
       fireAndForget(logDiscoveryEvent(adminClient, {
@@ -3422,7 +3432,7 @@ async function handleRequestInner(req: Request): Promise<Response> {
           summary: null,
           ai_message: scrubInternalValues(llmResult.message),
           // Phase 1A envelope additions (PR-1, additive only).
-          kind: 'text' as ResponseKind,
+          kind: convoKind,
           applied: null,
           suggested_actions: convoActions,
         }),
