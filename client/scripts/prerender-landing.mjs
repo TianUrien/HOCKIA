@@ -229,6 +229,35 @@ async function snapshot(browser, port, target, shell) {
   })
 }
 
+/** Resolves like `work`, or rejects after `ms`. */
+function within(ms, work, what) {
+  let timer
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} took more than ${ms / 1000} s`)), ms) })
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}
+
+/**
+ * Every page in one browser. The browser of a build container sometimes starts
+ * and then never answers (2026-12-20: a deploy stood still for 25 minutes and
+ * held the queue), so an attempt has a time limit and one second chance.
+ */
+async function snapshots(port, shell) {
+  for (let attempt = 1; ; attempt++) {
+    let browser
+    try {
+      browser = await within(60_000, launchChromium(), 'starting the browser')
+      const ready = []
+      for (const target of PAGES) ready.push([target, await within(75_000, snapshot(browser, port, target, shell), `the ${target.lang} page`)])
+      return ready
+    } catch (err) {
+      if (attempt === 2) throw err
+      console.warn('[prerender] trying again:', String(err).slice(0, 200))
+    } finally {
+      if (browser) await within(5_000, browser.close(), 'closing the browser').catch(() => {})
+    }
+  }
+}
+
 async function main() {
   const shell = await readFile(path.join(DIST, 'index.html'), 'utf8')
   // Idempotency: a second run against an already-prerendered dist would
@@ -243,12 +272,10 @@ async function main() {
   // Vite input (which changes the output shape entirely).
   await writeFile(path.join(DIST, 'app.html'), stripRouteMeta(shell))
   const { server, port } = await serveDist()
-  const browser = await launchChromium()
   try {
     // Both are read from the untouched shell, then written: the server falls
     // back to index.html, which must still be the shell for the second one.
-    const ready = []
-    for (const target of PAGES) ready.push([target, await snapshot(browser, port, target, shell)])
+    const ready = await snapshots(port, shell)
     for (const [{ file }, processed] of ready) {
       await mkdir(path.dirname(path.join(DIST, file)), { recursive: true })
       await writeFile(path.join(DIST, file), processed)
@@ -256,12 +283,12 @@ async function main() {
       console.log(`[prerender] dist/${file} is now the prerendered landing (+${grew}KB over shell)`)
     }
   } finally {
-    await browser.close().catch(() => {})
     server.close()
   }
 }
 
-main().catch(async (err) => {
+// exit(0) also on success: a browser that never closed must not hold the build.
+main().then(() => process.exit(0), async (err) => {
   // Even on failure the rewrite target must exist: app.html = the shell.
   try {
     const shell = await readFile(path.join(DIST, 'index.html'), 'utf8')
