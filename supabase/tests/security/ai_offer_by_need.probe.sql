@@ -3,6 +3,7 @@
 -- Staging only. One DO block ending in RAISE EXCEPTION: everything rolls back,
 -- and the message carries PASS / FAIL with each check.
 -- Fixtures (staging E2E accounts): brand owner's brand and an adult player.
+-- Last run on staging 2026-12-20: PASS 15/15.
 DO $$
 DECLARE
   v_brand uuid := 'ec3e0984-0a69-4c81-8424-3fcba566703e';
@@ -44,10 +45,9 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_player, 'role', 'authenticated')::text, true);
   SELECT count(*) INTO n FROM public.get_brand_offers_for_me(p_limit => 50, p_need => 'gear') o WHERE o.id = v_a;
   out := out || format('T8 gear campaign, asked gear=%s (want 1); ', n); ok := ok AND n = 1;
-  SELECT count(*) INTO n FROM public.get_brand_offers_for_me(p_limit => 50, p_need => 'moving_abroad') o;
-  out := out || format('T9 asked moving_abroad, rows with another need=%s (want 0); ',
-    (SELECT count(*) FROM public.get_brand_offers_for_me(p_limit => 50, p_need => 'moving_abroad') o JOIN public.brand_offers x ON x.id = o.id WHERE x.need IS DISTINCT FROM 'moving_abroad'));
-  ok := ok AND (SELECT count(*) FROM public.get_brand_offers_for_me(p_limit => 50, p_need => 'moving_abroad') o JOIN public.brand_offers x ON x.id = o.id WHERE x.need IS DISTINCT FROM 'moving_abroad') = 0;
+  SELECT count(*) INTO n FROM public.get_brand_offers_for_me(p_limit => 50, p_need => 'moving_abroad') o
+    JOIN public.brand_offers x ON x.id = o.id WHERE x.need IS DISTINCT FROM 'moving_abroad';
+  out := out || format('T9 asked moving_abroad, rows with another need=%s (want 0); ', n); ok := ok AND n = 0;
   SELECT count(*) INTO n FROM public.get_brand_offers_for_me(10) o WHERE o.id = v_a;
   out := out || format('T10 gear campaign, p_limit alone=%s (want 1); ', n); ok := ok AND n = 1;
 
