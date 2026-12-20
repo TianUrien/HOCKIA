@@ -70,7 +70,7 @@ none: the bot gate kept them out.
 | `session_start` | `resumption?` | ✅ live |
 | `page_view` | `path`, `feature` | ✅ live (now incl. entry view) |
 | `landing_scroll_depth` | `pct` (25/50/75/100) | ⏳ Phase 1 |
-| `cta_click` | `cta` (`create_profile`\|`explore_hockia`), `location` | ⏳ Phase 1 (DB) |
+| `cta_click` | `cta` (`create_profile`\|`open_roles_all`\|`open_role_teaser`\|`for_clubs`), `location` (`nav`\|`hero`\|`list`\|`players`\|`clubs`\|`closing_cta`) | ⏳ Phase 1 (DB) |
 | `time_on_page` | `path`, `seconds` | ⏳ Phase 1 (heartbeats) |
 
 ### Exploration (logged-out demand)

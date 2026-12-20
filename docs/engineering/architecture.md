@@ -95,6 +95,12 @@ Verified patterns:
   `/signin` and `/signup/email` also carry the robots tag in their HTML.
 - **PWA**: `vite-plugin-pwa` with `autoUpdate`; `/app.html` is the SPA shell
   and `/index.html` the prerendered landing (`scripts/prerender-landing.mjs`).
+  Since 2026-12-20 the landing is its own chunk (`src/lib/landingRoute.ts`),
+  outside the first load of the app and the native builds; `main.tsx` waits
+  for it before mounting on `/`. The build bakes the open opportunities it read
+  into the page (`window.__LANDING_ROLES__`), and the browser refreshes them.
+  If that read fails at build time the page ships without the list and the
+  browser loads it.
   No runtime caching of `/rest/v1/` by design (user-scoped responses).
 - **Public pages for crawlers without JavaScript** (added 2026-11-18; source:
   the AI search visibility audit of the same date): the Vercel edge functions

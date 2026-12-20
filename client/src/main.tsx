@@ -22,6 +22,7 @@ import { hasAnalyticsConsent, enableGA4 } from './lib/cookieConsent'
 import { initPostHog } from './lib/posthog'
 import { initNativeBack } from './lib/nativeBack'
 import { applyResolvedLanguage, startupNeedsCatalogs } from './i18n'
+import { loadLanding } from './lib/landingRoute'
 import { LanguageBoundary } from './i18n/LanguageBoundary'
 import { rerouteSpentEmailLink } from './lib/spentEmailLink'
 
@@ -158,8 +159,15 @@ paintBootLaunchCanvas()
 // is already in that language; after 2 s it starts in English and switches
 // when they arrive.
 const mount = () => createRoot(document.getElementById('root')!).render(<RootApp />)
+const startup: Promise<unknown>[] = []
 if (startupNeedsCatalogs()) {
-  void Promise.race([applyResolvedLanguage(), new Promise((resolve) => setTimeout(resolve, 2000))]).finally(mount)
+  startup.push(Promise.race([applyResolvedLanguage(), new Promise((resolve) => setTimeout(resolve, 2000))]))
+}
+// Web home page: the prerendered HTML stays up until its chunk is here. A
+// failed load mounts anyway, and the route's own retry takes over.
+if (!IS_NATIVE && window.location.pathname === '/') startup.push(loadLanding())
+if (startup.length > 0) {
+  void Promise.allSettled(startup).then(mount)
 } else {
   mount()
 }

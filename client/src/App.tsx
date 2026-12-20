@@ -32,7 +32,7 @@ import { useEngagementTracking } from '@/hooks/useEngagementTracking'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { recordEntryTouch } from '@/lib/attribution'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
-import Landing from '@/pages/Landing'
+import { LandingRoute } from '@/lib/landingRoute'
 import NativeWelcome from '@/pages/NativeWelcome'
 import { IS_NATIVE } from '@/lib/isNative'
 import { PageLoader } from '@/components/PageLoader'
@@ -462,7 +462,7 @@ function App() {
                     already converted on intent and doesn't need the scroll.
                     Decided once at module load — the platform can't change
                     for the lifetime of the process. */}
-                <Route path="/" element={<ErrorBoundary fallback={<RouteErrorFallback />}>{IS_NATIVE ? <NativeWelcome /> : <Landing />}</ErrorBoundary>} />
+                <Route path="/" element={<ErrorBoundary fallback={<RouteErrorFallback />}>{IS_NATIVE ? <NativeWelcome /> : <LandingRoute />}</ErrorBoundary>} />
                 <Route path="/signup" element={<ErrorBoundary fallback={<RouteErrorFallback />}><SignUp /></ErrorBoundary>} />
                 <Route path="/signup/email" element={<ErrorBoundary fallback={<RouteErrorFallback />}><CreateWithEmail /></ErrorBoundary>} />
                 <Route path="/signin" element={<ErrorBoundary fallback={<RouteErrorFallback />}><AuthScreen /></ErrorBoundary>} />

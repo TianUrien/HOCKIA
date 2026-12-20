@@ -28,7 +28,7 @@
 process.env.PLAYWRIGHT_BROWSERS_PATH = '0'
 
 import { createServer } from 'node:http'
-import { readFile, writeFile, stat } from 'node:fs/promises'
+import { readFile, writeFile, stat, readdir } from 'node:fs/promises'
 import { execSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -88,7 +88,7 @@ async function launchChromium() {
   })
 }
 
-function postProcess(html, shellHtml) {
+function postProcess(html, shellHtml, { roles, preloads }) {
   // HEAD comes from the SHELL, not the runtime DOM: at snapshot time the
   // Vite runtime has injected modulepreload links for every chunk the
   // booted app touched — measured on prod: charts (109KB, admin-only) plus
@@ -104,23 +104,22 @@ function postProcess(html, shellHtml) {
     out = `${htmlOpen}${shellHead[0]}${snapBody[0]}</html>`
   }
 
-  // Reveal-on-scroll leaves below-fold sections at opacity:0 in the
-  // snapshot. Static HTML must be fully visible (crawlers, pre-JS reads);
-  // React re-mounts on boot and owns styles from there.
-  out = out.replaceAll(/opacity:\s*0;?\s*/g, 'opacity: 1; ')
-  out = out.replaceAll(/transform:\s*translateY\([^)]*\);?\s*/g, '')
-
   // Head-start gates:
-  //  - __PRERENDERED_LANDING__ tells the client this DOM already painted, so
-  //    entrance animations start visible instead of re-fading content the
-  //    visitor has been reading for seconds.
+  //  - __PRERENDERED_LANDING__ marks this file as already processed.
+  //  - __LANDING_ROLES__ is the data behind the open opportunities in this HTML: React
+  //    starts from it (lib/landingRoles), so the list does not blink on boot.
   //  - the Capacitor check hides web-only store badges before hydration in
   //    the native webview (its bridge script runs before ours).
   const gate =
     '<script>window.__PRERENDERED_LANDING__=true;' +
     'try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){' +
-    "document.documentElement.classList.add('is-native')}}catch(e){}</script>"
-  out = out.replace('<head>', '<head>' + gate)
+    "document.documentElement.classList.add('is-native')}}catch(e){}" +
+    // "<" escaped: a club's text can never close the script tag.
+    (roles ? `window.__LANDING_ROLES__=${JSON.stringify(roles).replaceAll('<', '\\u003c')};` : '') +
+    '</script>' +
+    preloads
+  // A function: "$" in the data must not be read as a replacement pattern.
+  out = out.replace('<head>', () => '<head>' + gate)
 
   if (!out.startsWith('<!DOCTYPE') && !out.startsWith('<!doctype')) {
     out = '<!doctype html>\n' + out
@@ -163,18 +162,32 @@ async function main() {
     await page.addInitScript(() => { window.__PRERENDER__ = true })
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle', timeout: 45_000 })
     await page.waitForSelector('h1', { timeout: 15_000 })
-    await page.waitForTimeout(1800)
+    // The list needs one read. Without it (a build with no database) the
+    // page is baked with its loading shapes.
+    await page.waitForFunction(() => window.__LANDING_ROLES__, null, { timeout: 15_000 })
+      .catch(() => console.warn('[prerender] no open opportunities in the snapshot'))
+    await page.waitForTimeout(300)
 
     const html = await page.evaluate(() => document.documentElement.outerHTML)
 
     // Sanity gates — a broken snapshot must never replace the shell.
-    // Web A hero (Figma 22:411, shipped 2026-08-15). Keep in sync with the
+    // Keep in sync with the
     // <h1> in src/pages/Landing.tsx — this gate exists so a broken render can
     // never silently replace the shell with an empty snapshot.
-    if (!html.includes('The network for')) throw new Error('hero headline missing from snapshot')
+    // Read as text: the headline has its own line breaks.
+    const h1 = await page.evaluate(() => document.querySelector('h1')?.textContent ?? '')
+    if (!h1.includes('Find your next hockey club')) throw new Error('hero headline missing from snapshot')
     if (!/assets\/(index|main)-/.test(html)) throw new Error('entry script missing from snapshot')
 
-    const processed = postProcess(html, shell)
+    const roles = await page.evaluate(() => window.__LANDING_ROLES__ ?? null)
+    // Only "/" needs these, so they are not in the shared shell: the hero photo
+    // (ahead of the scripts, it is the largest paint) and the landing's chunk.
+    const chunk = (await readdir(path.join(DIST, 'assets'))).find((f) => /^Landing-.*\.js$/.test(f))
+    const preloads =
+      '<link rel="preload" as="image" fetchpriority="high" href="/landing/hero-phone.webp" media="(max-width: 1023px)">' +
+      '<link rel="preload" as="image" fetchpriority="high" href="/landing/hero.webp" media="(min-width: 1024px)">' +
+      (chunk ? `<link rel="modulepreload" crossorigin href="/assets/${chunk}">` : '')
+    const processed = postProcess(html, shell, { roles, preloads })
     await writeFile(path.join(DIST, 'index.html'), processed)
     const grew = Math.round((processed.length - shell.length) / 1024)
     console.log(`[prerender] dist/index.html is now the prerendered landing (+${grew}KB over shell)`)

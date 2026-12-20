@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
+import { IS_NATIVE } from '@/lib/isNative'
 import { logger } from '@/lib/logger'
+import { hasPersistedSession } from '@/lib/persistedSession'
 import { PageLoader } from '@/components/PageLoader'
 
 interface ProtectedRouteProps {
@@ -115,7 +117,12 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   // launch is one uninterrupted splash: system splash → this → the right
   // screen. Part of the 2026-08-17 launch-flicker fix — no unauthenticated
   // (or off-brand) frame may paint while the session restores.
-  if (loading) {
+  //
+  // The website's home page with no stored session is the exception: nobody
+  // can turn out to be signed in, and the prerendered page is already on
+  // screen. A loader here wiped it for a moment on every visit.
+  const isSignedOutHome = !IS_NATIVE && location.pathname === '/' && !hasPersistedSession()
+  if (loading && !isSignedOutHome) {
     // The route's own loader is the same one, so the two read as one wait.
     return <PageLoader />
   }
