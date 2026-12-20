@@ -750,7 +750,6 @@
       "liveIn": "Lo ves porque vives en {{country}}."
     },
     "aiTopic": {
-      "movingTo": "mudarse a {{country}}",
       "movingAbroad": "mudarse al exterior",
       "gear": "equipamiento",
       "kit": "indumentaria",

@@ -10,9 +10,10 @@ import { MemberOfferCard } from './MemberOfferCard'
  * is never changed. Only a campaign whose need is the question's topic; nothing
  * when there is none, or when the topic has no need. `onNone` tells the chat
  * that no card was drawn, so its one card per chat is still free for a later
- * answer.
+ * answer. `onOpen` runs when the member opens the campaign: the chat closes,
+ * or the campaign would open behind it.
  */
-export function HockiaAiOffer({ answerId, topic, role, onNone }: { answerId: string; topic: string; role: string | null; onNone?: () => void }) {
+export function HockiaAiOffer({ answerId, topic, role, onNone, onOpen }: { answerId: string; topic: string; role: string | null; onNone?: () => void; onOpen?: () => void }) {
   const t = useBrandsT()
   const need = hockiaAiOfferNeed(topic)
   const { data, isSuccess } = useOffersForMe(1, { visitId: `ai-${answerId}`, need: need ?? undefined, enabled: need !== null })
@@ -27,7 +28,7 @@ export function HockiaAiOffer({ answerId, topic, role, onNone }: { answerId: str
         <span className="text-secondary font-semibold text-ink-2">{t('aiOffer.fromBrands')}</span>
         <span className="h-px flex-1 bg-line" />
       </div>
-      <MemberOfferCard offer={offer} surface="hockia_ai" visitId={`ai-${answerId}`} role={role} aiTopic={topic} />
+      <MemberOfferCard offer={offer} surface="hockia_ai" visitId={`ai-${answerId}`} role={role} aiTopic={topic} onOpen={onOpen} />
     </div>
   )
 }

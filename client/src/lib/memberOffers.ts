@@ -191,6 +191,16 @@ const AI_TOPICS: { topic: string; re: RegExp }[] = [
 /** Topic tokens (also sent with events) to their catalog keys. */
 const AI_TOPIC_KEYS = { 'moving abroad': 'movingAbroad', gear: 'gear', kit: 'kit', training: 'training', camps: 'camps', physio: 'physio' } as const
 
+/**
+ * Whether a campaign may sit under this Hockia AI turn: only a finished
+ * answer. Never next to a failure, neither one the app caught nor one the
+ * function reports as `soft_error` (founder rule; a card sat under "I couldn't
+ * generate an answer", iPhone review 2026-12-20).
+ */
+export function answerMayCarryOffer(turn: { role: string; status?: string; kind?: string } | undefined): boolean {
+  return turn?.role === 'assistant' && turn.status === 'complete' && turn.kind !== 'soft_error'
+}
+
 /** The need a campaign must have to sit under an answer on that topic. */
 export type OfferNeed = 'gear' | 'moving_abroad' | 'training_recovery'
 const AI_TOPIC_NEED: Record<keyof typeof AI_TOPIC_KEYS, OfferNeed> = {
@@ -212,10 +222,13 @@ export function hockiaAiOfferTopic(question: string | null | undefined): string 
   return AI_TOPICS.find((t) => t.re.test(q))?.topic ?? null
 }
 
-/** H3 reason line: "Shown because you asked about moving to England. It did not change the answer." */
-export function hockiaAiReasonLine(topic: string, countryName: string | null): string {
-  const about = topic === 'moving abroad' && countryName
-    ? tBrands('memberOffers.aiTopic.movingTo', { country: countryInSentence(countryName) })
-    : hasKey(AI_TOPIC_KEYS, topic) ? tBrands(`memberOffers.aiTopic.${AI_TOPIC_KEYS[topic]}`) : topic
+/**
+ * H3 reason line: "Shown because you asked about moving abroad. It did not
+ * change the answer." Never a country: the only one known here is where the
+ * member lives, not where they asked about moving to (it named the United
+ * Kingdom under a question about Germany, iPhone review 2026-12-20).
+ */
+export function hockiaAiReasonLine(topic: string): string {
+  const about = hasKey(AI_TOPIC_KEYS, topic) ? tBrands(`memberOffers.aiTopic.${AI_TOPIC_KEYS[topic]}`) : topic
   return tBrands('memberOffers.aiReason', { about })
 }
