@@ -17,7 +17,7 @@
   "roleViewerGate": {
     "coachOnPlayerRole": "This opportunity is for players. Coaching opportunities are in Opportunities.",
     "playerOnCoachRole": "This opportunity is for coaches. Player opportunities are in Opportunities.",
-    "umpireBrowse": "You can browse opportunities here. Umpiring opportunities and assessments will live here when we open them.",
+    "umpireBrowse": "You can look at these opportunities, but umpires can't apply to them.",
     "brandBrowse": "You can browse opportunities here. Applying is for players and coaches."
   },
   "submitApplication": {

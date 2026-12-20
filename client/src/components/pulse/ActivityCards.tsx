@@ -44,7 +44,11 @@ export function ActivityCards({ cap }: { cap?: number } = {}) {
   const { steps, loading, run, dismiss, markDone } = useNextStep()
   const showAi = useHockiaAiSheet((st) => st.show)
   const vis = useWeeklyVisibility(Boolean(profile), false)
-  const viewers = useWeekViewers(profile?.role === 'player' || profile?.role === 'coach')
+  // Names behind the views are read for players and coaches only. For any
+  // other role the card is plain content: no tap that leads nowhere, and no
+  // promise of names (UX lead 2026-12-20, fault 33).
+  const readsNames = profile?.role === 'player' || profile?.role === 'coach'
+  const viewers = useWeekViewers(readsNames)
   const refs = useTrustedReferences(profile?.id ?? '')
   // The views step links here with ?viewers=1: open the list straight away.
   const [showViewers, setShowViewers] = useState(() => new URLSearchParams(location.search).get('viewers') === '1')
@@ -121,7 +125,9 @@ export function ActivityCards({ cap }: { cap?: number } = {}) {
   // A brand's own step already says it and opens its viewers: one card, not two (UX lead 2026-12-19).
   if (views > 0 && !primary.some((s) => s.key === 'brand')) cards.push(
           <SquircleBox key="views" radius={20} className="bg-surface-subtle">
-            <button type="button" onClick={() => setShowViewers((v) => !v)} aria-expanded={showViewers} className="flex w-full items-center gap-3 px-4 py-4 text-left">
+            {(() => {
+              const face = (
+                <>
               {/* Masked viewers: a generic placeholder, never a blurred crest (ruling 11 Oct). */}
               <span className="relative h-10 w-[72px] shrink-0" aria-hidden="true">
                 {[0, 1, 2].map((i) => (
@@ -134,12 +140,18 @@ export function ActivityCards({ cap }: { cap?: number } = {}) {
                 <span className="line-clamp-2 text-[16px] font-semibold leading-[21px] text-ink-1">
                   {recruiters > 0 ? t('pulse.activity.clubsViewed', { count: recruiters }) : t('pulse.activity.profileViews', { count: views })}
                 </span>
-                <span className="line-clamp-2 text-secondary text-ink-2">{t('pulse.activity.viewsHint')}</span>
+                <span className="line-clamp-2 text-secondary text-ink-2">{t(readsNames ? 'pulse.activity.viewsHint' : 'pulse.activity.viewsThisWeek')}</span>
               </span>
-            </button>
-            {showViewers && !viewers.loading && viewers.viewers.length > 0 && (
-              <div className="pb-3"><WhoLookedAtYou rows={viewers.viewers} /></div>
-            )}
+                </>
+              )
+              return readsNames
+                ? <button type="button" onClick={() => setShowViewers((v) => !v)} aria-expanded={showViewers} className="flex w-full items-center gap-3 px-4 py-4 text-left">{face}</button>
+                : <div className="flex w-full items-center gap-3 px-4 py-4 text-left" data-testid="activity-views-plain">{face}</div>
+            })()}
+            {/* The tap answers once the read is in: the names, or one line saying there are none to show. Nothing while it loads, and nothing after a failed read, which is not "no names" (iPhone check of 1.3.30, fault 33). */}
+            {readsNames && showViewers && !viewers.loading && !viewers.failed && (viewers.viewers.length > 0
+              ? <div className="pb-3"><WhoLookedAtYou rows={viewers.viewers} /></div>
+              : <p className="px-4 pb-4 text-secondary text-ink-2" data-testid="activity-views-empty">{t('pulse.activity.noViewerNames')}</p>)}
           </SquircleBox>
   )
 
