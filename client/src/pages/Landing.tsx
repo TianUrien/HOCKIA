@@ -183,7 +183,7 @@ export default function Landing() {
           <picture>
             <source media="(max-width: 1023px)" srcSet="/landing/keeper-phone.webp" width={800} height={1000} />
             <img
-              src="/landing/keeper.webp"
+              src="/landing/keeper-desktop.webp"
               alt={t('hero.photo')}
               width={1400}
               height={1441}
