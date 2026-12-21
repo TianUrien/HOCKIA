@@ -231,7 +231,7 @@ export default function Landing() {
               </div>
               <div className="relative h-[520px] overflow-hidden lg:h-auto lg:min-h-[720px]">
                 <img src="/landing/pitch.webp" alt={t('players.photo')} width={1200} height={1500} loading="lazy" decoding="async" className="landing-zoom absolute inset-0 h-full w-full object-cover" />
-                <Phone src={`${screens}/profile.webp`} alt={t('players.screen')} className="absolute -bottom-32 left-4 !w-[200px] lg:-bottom-24 lg:left-10 lg:!w-[300px]" />
+                <Phone src={`${screens}/profile.webp`} alt={t('players.screen')} className="absolute -bottom-[72px] left-4 !w-[200px] lg:-bottom-24 lg:left-10 lg:!w-[300px]" />
               </div>
             </section>
 
