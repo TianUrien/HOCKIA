@@ -30,6 +30,15 @@ measured source.
 `MEMBER_FEATURE_EVENTS` in `trackDbEvent.ts` are the exception, because members see them
 (viewers, opportunity views, brand results): sent for signed-in members only, without session id,
 visitor id, device or source. A new event that feeds a member-facing screen must be added there.
+Presence is the other exception: a signed-in web member without consent sends the heartbeat
+every 2 minutes with a page-only session id, because `enqueue_message_digests` skips members
+seen in the last 5 minutes. Their time in the app reads much lower than real; investor and admin
+engagement numbers for the web drop accordingly.
+
+Sign-up source: people whose first page is a sign-up page are never asked before signing up, so
+their source is lost even if they accept later (10 of the 149 web sign-ups with a known source,
+90 days to 2026-12-21). Links in campaigns should point at the home page or an opportunity.
+
 The admin's "same device" ban signal does not cover web members who decline; the network one does.
 
 ## 2. Findings

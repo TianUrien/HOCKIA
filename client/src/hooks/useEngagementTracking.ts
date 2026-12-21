@@ -18,11 +18,16 @@
 import { useEffect, useRef, useCallback, useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
+import { getSessionId } from '@/lib/analyticsIdentity'
 import { measurement, onConsentChange } from '@/lib/cookieConsent'
 import { logger } from '@/lib/logger'
 
 // Configuration
 const HEARTBEAT_INTERVAL_MS = 30_000 // 30 seconds - must match server
+// Without a yes to cookies this is not a statistic, only "this member is here
+// now": the unread-message email (enqueue_message_digests) skips members seen in
+// the last 5 minutes. Rare enough not to measure time in the app.
+const PRESENCE_INTERVAL_MS = 120_000
 const IDLE_TIMEOUT_MS = 120_000 // 2 minutes of inactivity = idle
 const SESSION_STORAGE_KEY = 'hockia_engagement_session_id'
 
@@ -52,7 +57,7 @@ function getOrCreateSessionId(): string {
  */
 export function useEngagementTracking(): void {
   const { user, profile } = useAuthStore()
-  // Time in the app is a statistic: it follows the cookie answer (2026-12-21).
+  // Time in the app follows the cookie answer (2026-12-21); presence does not.
   const allowed = useSyncExternalStore(onConsentChange, () => measurement() === 'on')
   const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const lastActivityRef = useRef<number>(Date.now())
@@ -131,12 +136,13 @@ export function useEngagementTracking(): void {
   useEffect(() => {
     // Only track for authenticated users with a profile
     // Profile is required because user_engagement_heartbeats has FK to profiles
-    if (!allowed || !user?.id || !profile?.id) {
+    if (!user?.id || !profile?.id) {
       return
     }
 
     // Get or create session ID
-    sessionIdRef.current = getOrCreateSessionId()
+    // Without consent the id lives in this page only, never in the browser's storage.
+    sessionIdRef.current = allowed ? getOrCreateSessionId() : getSessionId()
     logger.info('[Engagement] Tracking started', { sessionId: sessionIdRef.current })
 
     // Send initial heartbeat
@@ -146,7 +152,7 @@ export function useEngagementTracking(): void {
     heartbeatIntervalRef.current = setInterval(() => {
       checkIdleState()
       sendHeartbeat()
-    }, HEARTBEAT_INTERVAL_MS)
+    }, allowed ? HEARTBEAT_INTERVAL_MS : PRESENCE_INTERVAL_MS)
 
     // Setup visibility change listener
     document.addEventListener('visibilitychange', handleVisibilityChange)

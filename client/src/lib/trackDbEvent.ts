@@ -25,8 +25,9 @@ import { measurement, onConsentChange } from '@/lib/cookieConsent'
  * you", an opportunity's views, a brand's campaign and product results. These
  * are features, so they work without consent, but only for signed-in members
  * and without any id, device or source from the browser.
+ * memberFeatureEvents.test.ts fails when a member-facing function reads another event.
  */
-const MEMBER_FEATURE_EVENTS = new Set([
+export const MEMBER_FEATURE_EVENTS = new Set([
   'profile_view', 'profile_preview', 'vacancy_view',
   'brand_offer_impression', 'brand_offer_open', 'brand_offer_store_tap', 'brand_offer_contact', 'brand_offer_dismiss', 'brand_offer_code_copy',
   'brand_product_impression', 'brand_product_click', 'product_view',
