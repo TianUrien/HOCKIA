@@ -115,11 +115,18 @@ export default function InstallPrompt() {
   const termsOpen = useBottomPromptActive(TERMS_GATE_OVERLAY)
   const cookieOpen = useBottomPromptActive(COOKIE_BANNER_OVERLAY)
   const onAuthRoute = matchesRoutePrefix(location.pathname, AUTH_FLOW_PREFIXES)
+<<<<<<< HEAD
   const onActionBar = onActionBarScreen(location.pathname)
   const hasInstallOption = !isStandalone && installState !== 'installed' && (store ? !storeOpened : installState === 'can-install')
   // Members only: on a visitor's iPhone the card covered the home page's
   // buttons and competed with the App Store link beside it (2026-12-21).
   const shown = !!userId && !isNative && !isDismissed && hasInstallOption && !onAuthRoute && !onActionBar && priorSession && !termsOpen && !cookieOpen
+=======
+  const hasInstallOption = installState !== 'installed' && installState !== 'idle'
+  // Members only: on a visitor's iPhone the card covered the home page's
+  // buttons and competed with the App Store link beside it (2026-12-21).
+  const shown = !!userId && !isNative && !isDismissed && hasInstallOption && !onAuthRoute && priorSession && !termsOpen && !cookieOpen
+>>>>>>> origin/staging
 
   // Coordinate with the other bottom prompts so they never stack.
   useBottomPrompt(INSTALL_OVERLAY, shown)
@@ -211,8 +218,16 @@ export default function InstallPrompt() {
   // mid-signup is not the audience for an install pitch; a member who has
   // finished onboarding is. Sitting inside <BrowserRouter>, so useLocation is
   // safe here.
+<<<<<<< HEAD
   // `shown` holds that rule and the others: visitors, the native app, the first
   // app visit, Terms, cookies and screens with their own bottom buttons.
+=======
+  if (onAuthRoute) {
+    return null
+  }
+
+  // A visitor, the first app visit, or the Terms gate / cookie banner holds the slot.
+>>>>>>> origin/staging
   if (!shown) return null
 
   if (store) {
