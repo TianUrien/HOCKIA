@@ -200,10 +200,111 @@ export interface ClubDefaults {
   countryName: string | null
   /** A coach's current club, prefilled as "On behalf of". */
   organizationName?: string | null
+  /** A coach's place, already decided (`coachRolePlace`); wins over the two fields above. */
+  place?: { city: string; country: string }
+  /** The place comes from the poster's own location, not from a club profile (the hint under Where). */
+  fromLocation?: boolean
+}
+
+/** The profile fields the posting screen's defaults are read from. */
+export interface PublisherProfile {
+  role?: string | null
+  base_location?: string | null
+  base_country_id?: number | null
+  nationality_country_id?: number | null
+  current_club?: string | null
+  current_world_club_id?: string | null
+}
+
+/**
+ * The directory club a coach is linked to, for the place of a role.
+ * `countryId: undefined` = still being read; `null` = no country known.
+ */
+export interface LinkedClubPlace {
+  countryId?: number | null
+}
+
+const EMPTY_PLACE = { city: '', country: '' }
+
+/**
+ * Where a coach's role is prefilled (design ruling, 2026-12-21). A role is
+ * where the club is, and a city is only ever shown with its country.
+ *
+ * - Posting for the directory club they are linked to: the club's country. If
+ *   that is also where the coach is based, their city with it; if not, the
+ *   country alone, and the form asks for the city (the directory has none).
+ * - Posting for another club, or linked to none: where the coach is based,
+ *   city and country together or neither.
+ * - Never the passport (`nationality_country_id`): a coach with an Argentine
+ *   passport based in Santander published "Santander, Argentina".
+ * - While the linked club is still being read, nothing: a place is not shown
+ *   and then swapped under the coach.
+ */
+export function coachRolePlace(
+  profile: PublisherProfile,
+  countryNameById: (id: number) => string | null | undefined,
+  opts: { forLinkedClub: boolean; club: LinkedClubPlace | null },
+): { city: string; country: string } {
+  const name = (id: number | null | undefined) => (id ? countryNameById(id)?.trim() || null : null)
+  const written = (profile.base_location ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+  const baseCity = written[0] ?? ''
+  const baseCountry = name(profile.base_country_id) ?? (written.length > 1 ? written[written.length - 1] : null)
+  const base = baseCity && baseCountry ? { city: baseCity, country: baseCountry } : EMPTY_PLACE
+
+  if (!opts.forLinkedClub || !profile.current_world_club_id) return base
+  const clubCountryId = opts.club?.countryId
+  if (clubCountryId === undefined) return EMPTY_PLACE
+  if (clubCountryId === null) return base
+  const clubCountry = name(clubCountryId)
+  // The country list has not loaded: wait for it instead of guessing.
+  if (!clubCountry) return EMPTY_PLACE
+  const sameCountry = profile.base_country_id ? profile.base_country_id === clubCountryId : baseCountry?.toLowerCase() === clubCountry.toLowerCase()
+  return sameCountry && base.city ? base : { city: '', country: clubCountry }
+}
+
+/**
+ * A coach's place follows the club the role is for until the coach sets it.
+ * `last` is the place this screen filled in itself; only that one (or an empty
+ * place) is ever replaced. Returns the place to write, or null to leave it.
+ */
+export function followClubPlace(
+  current: { city: string; country: string },
+  last: { city: string; country: string } | null,
+  target: { city: string; country: string },
+): { write: { city: string; country: string } | null; last: { city: string; country: string } | null } {
+  const same = (a: { city: string; country: string }, b: { city: string; country: string }) => a.city === b.city && a.country === b.country
+  if (same(current, target)) return { write: null, last: target }
+  const mine = last ? same(current, last) : !current.city && !current.country
+  return mine ? { write: target, last: target } : { write: null, last }
+}
+
+/**
+ * What a new role starts from. A club's `nationality_country_id` is the club's
+ * own country, so a club is prefilled from its profile as before. A coach goes
+ * through `coachRolePlace`.
+ */
+export function publisherDefaults(
+  profile: PublisherProfile | null | undefined,
+  countryNameById: (id: number) => string | null | undefined,
+  club: LinkedClubPlace | null = null,
+): ClubDefaults {
+  if (profile?.role !== 'coach') {
+    const countryName = profile?.nationality_country_id ? countryNameById(profile.nationality_country_id)?.trim() || null : null
+    return { baseLocation: profile?.base_location ?? null, countryName, organizationName: null }
+  }
+  return {
+    baseLocation: null,
+    countryName: null,
+    organizationName: profile.current_club ?? null,
+    // A new role starts on behalf of the coach's own club, when they have one.
+    place: coachRolePlace(profile, countryNameById, { forLinkedClub: Boolean(profile.current_club?.trim()), club }),
+    fromLocation: true,
+  }
 }
 
 /** City and country prefilled from the club profile ("Kilkenny, Ireland"). */
-export function locationFromClub({ baseLocation, countryName }: ClubDefaults): { city: string; country: string } {
+export function locationFromClub({ baseLocation, countryName, place }: ClubDefaults): { city: string; country: string } {
+  if (place) return place
   const parts = (baseLocation ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const city = parts[0] ?? ''
   const country = countryName?.trim() || (parts.length > 1 ? parts[parts.length - 1] : '')
@@ -311,6 +412,8 @@ export function stepProblem(d: PostRoleDraft, step: Step): string | null {
     return null
   }
   if (step === 2) {
+    // A country with no city: say which half is missing.
+    if (!d.city.trim() && d.country.trim()) return tClub('postRoleLib.problems.locationCity')
     if (!d.city.trim() || !d.country.trim()) return tClub('postRoleLib.problems.location')
     return null
   }

@@ -563,6 +563,7 @@
     "teamLine": "{{team}} team",
     "starts": "Starts {{date}}",
     "fromClub": "from your club profile",
+    "fromLocation": "from your location",
     "missingLevel": "level",
     "missingPosition": "position",
     "missingRole": "role",
