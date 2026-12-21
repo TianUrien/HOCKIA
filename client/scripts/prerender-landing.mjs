@@ -233,8 +233,8 @@ async function snapshot(browser, port, target, shell) {
   // photo (ahead of the scripts, it is the largest paint) and the landing's chunk.
   const chunk = (await readdir(path.join(DIST, 'assets'))).find((f) => /^Landing-.*\.js$/.test(f))
   const preloads =
-    '<link rel="preload" as="image" fetchpriority="high" href="/landing/hero-phone.webp" media="(max-width: 1023px)">' +
-    '<link rel="preload" as="image" fetchpriority="high" href="/landing/hero.webp" media="(min-width: 1024px)">' +
+    '<link rel="preload" as="image" fetchpriority="high" href="/landing/keeper-phone.webp" media="(max-width: 1023px)">' +
+    '<link rel="preload" as="image" fetchpriority="high" href="/landing/keeper.webp" media="(min-width: 1024px)">' +
     (chunk ? `<link rel="modulepreload" crossorigin href="/assets/${chunk}">` : '')
   return postProcess(html, shell, {
     roles: seen.roles, preloads, page: target,

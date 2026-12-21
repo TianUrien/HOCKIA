@@ -179,16 +179,16 @@ export default function Landing() {
       {/* Layout already provides the page's <main>. */}
       <div className="overflow-x-clip">
         <section aria-labelledby="hero-title" data-testid="hero" className="relative isolate flex min-h-[100svh] flex-col justify-end lg:max-h-[1100px] lg:min-h-[max(100svh,720px)]">
-          {/* The photo runs into the page's night on the side of the words. */}
+          {/* The photo runs into the page's night on the side of the words. The fade is eased: a straight one leaves a grey band across the sun. */}
           <picture>
-            <source media="(max-width: 1023px)" srcSet="/landing/hero-phone.webp" width={720} height={770} />
+            <source media="(max-width: 1023px)" srcSet="/landing/keeper-phone.webp" width={800} height={1000} />
             <img
-              src="/landing/hero.webp"
+              src="/landing/keeper.webp"
               alt={t('hero.photo')}
-              width={1500}
-              height={1875}
+              width={1400}
+              height={1441}
               fetchPriority="high"
-              className="absolute inset-x-0 top-0 -z-10 h-[58%] w-full object-cover object-bottom [mask-image:linear-gradient(#000_45%,transparent_96%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_80%)] lg:left-auto lg:h-full lg:w-[60%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_38%),linear-gradient(#000_74%,transparent)]"
+              className="absolute inset-x-0 top-0 -z-10 h-[58%] w-full object-cover object-[50%_55%] [mask-image:linear-gradient(#000_45%,transparent_96%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_80%)] max-lg:[@media(max-height:700px)]:object-bottom max-lg:[@media(max-height:700px)]:[mask-image:linear-gradient(#000_30%,transparent_74%)] lg:left-auto lg:h-full lg:w-[60%] lg:object-bottom lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,rgb(0_0_0/0.06)_9%,rgb(0_0_0/0.26)_19%,rgb(0_0_0/0.6)_31%,rgb(0_0_0/0.88)_43%,#000_56%),linear-gradient(#000_74%,transparent)]"
             />
           </picture>
           <div className={`${CONTAINER} pb-8 pt-[38svh] lg:pb-14 lg:pt-28`}>
