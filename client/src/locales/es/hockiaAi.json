@@ -777,7 +777,8 @@
     "kept": "Lo que elegiste tú queda como estaba."
   },
   "revise": {
-    "placeholder": "Dile a Hockia AI qué cambiar",
+    "placeholder": "Dile qué cambiar",
+    "label": "Dile a Hockia AI qué cambiar",
     "send": "Enviar",
     "working": "Cambiándolo…",
     "done": "Listo. Revísalo antes de seguir.",
