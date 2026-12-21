@@ -21,8 +21,10 @@ import {
   COACH_POSITIONS, coachTeamHint, DESCRIPTION_MAX, DURATION_OPTIONS, durationLabel, LEVELS, PACKAGE_KEYS, PAY_OPTIONS, PLAYER_POSITIONS, TITLE_MAX,
   checkStepCopy, draftAsVacancy, draftFromRow, draftToEditPatch, draftToRow, emptyDraft, hardnessFootnote, locationIsFromClub, recruitingTarget, roleChecklist, rolePostedPath,
   levelHint, offerStepCopy, skillsFor, startLabel, stepProblem, switchRoleType, teamsFor, type PostRoleDraft, type Step,
+  coachRolePlace, followClubPlace, publisherDefaults,
 } from '@/lib/postRole'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
+import { countryLabel } from '@/i18n/countryNames'
 import { Chips, HardnessPill, Muted, Section, Segments, TeamChips } from './roleFormUi'
 import { CrestTile, GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { useOwnerCrest } from '@/hooks/useOwnerCrest'
@@ -141,16 +143,26 @@ export default function PostRoleScreen({ draftId }: Props) {
     set('coverUrl', null)
     if (previous) void deleteStorageObject({ bucket: 'role-covers', publicUrl: previous, context: 'post-role:remove-cover' })
   }
-  const clubCountry = profile?.nationality_country_id ? getCountryById(profile.nationality_country_id) : null
   // A coach who recruits posts here too (on behalf of their club or academy);
   // their roles live under Opportunities · My opportunities.
   const isCoachPublisher = profile?.role === 'coach'
   const rolesHome = isCoachPublisher ? '/opportunities?view=mine' : '/opportunities'
-  const defaults = useMemo(() => ({
-    baseLocation: profile?.base_location ?? null,
-    countryName: clubCountry?.name ?? null,
-    organizationName: isCoachPublisher ? profile?.current_club ?? null : null,
-  }), [profile?.base_location, clubCountry?.name, isCoachPublisher, profile?.current_club])
+  // Where a new role starts. A club: its own profile. A coach: where the club
+  // they post for is, never their passport (coachRolePlace).
+  const countryNameOf = (id: number) => getCountryById(id)?.name
+  const linkedClub = isCoachPublisher ? { countryId: cover.clubCountryId } : null
+  const publisher = publisherDefaults(profile, countryNameOf, linkedClub)
+  const placeCity = publisher.place?.city ?? null
+  const placeCountry = publisher.place?.country ?? null
+  const defaults = useMemo(
+    () => ({
+      baseLocation: publisher.baseLocation,
+      countryName: publisher.countryName,
+      organizationName: publisher.organizationName,
+      ...(placeCity !== null && placeCountry !== null ? { place: { city: placeCity, country: placeCountry }, fromLocation: true } : {}),
+    }),
+    [publisher.baseLocation, publisher.countryName, publisher.organizationName, placeCity, placeCountry],
+  )
 
   const stepRef = useRef(1)
   const [step, setStep] = useState<Step>(checkMode ? 3 : 1)
@@ -283,6 +295,24 @@ export default function PostRoleScreen({ draftId }: Props) {
     initial.current = JSON.stringify(fresh)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed reads the router state once per new role
   }, [draftId, defaults, profile, countryNames])
+
+  // A coach's place follows the club the role is for, until the coach sets it:
+  // only a place this screen filled in itself is ever replaced.
+  const autoPlace = useRef<{ city: string; country: string } | null>(null)
+  const whereTouched = useRef(false)
+  const ownClubName = (profile?.current_club ?? '').trim()
+  const forLinkedClub = ownClubName !== '' && draft.organizationName.trim() === ownClubName
+  const coachPlace = isCoachPublisher && profile && draftId === null && !againMode ? coachRolePlace(profile, countryNameOf, { forLinkedClub, club: linkedClub }) : null
+  const coachCity = coachPlace?.city ?? null
+  const coachCountry = coachPlace?.country ?? null
+  useEffect(() => {
+    if (coachCity === null || coachCountry === null || whereTouched.current) return
+    setDraft((d) => {
+      const next = followClubPlace({ city: d.city, country: d.country }, autoPlace.current, { city: coachCity, country: coachCountry })
+      autoPlace.current = next.last
+      return next.write ? { ...d, ...next.write } : d
+    })
+  }, [coachCity, coachCountry])
 
   // Post again (CS3): the club's own closed role → a new draft with fresh dates.
   const postAgainId = start?.postAgainId ?? null
@@ -557,7 +587,18 @@ export default function PostRoleScreen({ draftId }: Props) {
   // The AI check screen (Figma CS2) is reached from the start sheet: its way out is Cancel.
   const phoneCopy = phone && step === 1 ? { ...baseCopy, title: detailOpen ? t('postRole.phone.detailTitle') : t('postRole.phone.title1'), back: detailOpen ? baseCopy.part : null } : baseCopy
   const copy = aiCheck ? { ...phoneCopy, back: null } : phoneCopy
-  const fromClub = locationIsFromClub(defaults, draft)
+  // "From your club profile." for a club; for a coach "From your location.", and only while the place is their own base with its city.
+  const fromClub = isCoachPublisher
+    ? Boolean(coachPlace?.city) && draft.city === coachPlace?.city && draft.country === coachPlace?.country
+    : locationIsFromClub(defaults, draft)
+  // A country with no city yet (a coach whose club is in another country): the
+  // country reads as the value it is, and the line under the field says what is missing.
+  const cityMissing = !draft.city.trim() && Boolean(draft.country.trim())
+  const whereHint = cityMissing ? t('postRole.form.cityMissing') : fromClub ? (isCoachPublisher ? t('postRole.form.fromLocation') : t('postRole.form.fromClub')) : undefined
+  // Shown in the viewer's language ("España"); saved, compared and searched as stored.
+  const whereLine = [draft.city, countryLabel(draft.country)].map((x) => x.trim()).filter(Boolean).join(', ')
+  const whereShown = whereLine || t('postRole.form.addCity')
+  const whereTyped = draft.city ? [draft.city, draft.country].filter(Boolean).join(', ') : ''
   const flag = countries.find((c) => c.name === draft.country)?.flag_emoji ?? null
   // Live cover preview (Figma O4): the club's colours from its crest, the team chip, the role.
   const previewPill = genderPill(draft.gender)
@@ -619,7 +660,7 @@ export default function PostRoleScreen({ draftId }: Props) {
           <CrestTile src={cover.crestUrl} name={previewClub} size={36} radius={10} />
           <span className="min-w-0">
             <span className="block truncate text-[16px] font-semibold leading-[21px] text-white">{previewTitle}</span>
-            <span className="block truncate text-caption text-white/80">{[previewClub, draft.country.trim() || null].filter(Boolean).join(', ')}</span>
+            <span className="block truncate text-caption text-white/80">{[previewClub, countryLabel(draft.country.trim()) || null].filter(Boolean).join(', ')}</span>
           </span>
         </div>
       </RoleCover>
@@ -706,18 +747,17 @@ export default function PostRoleScreen({ draftId }: Props) {
       {coverSection}
     </div>
   )
-  const whereLine = [draft.city, draft.country].filter(Boolean).join(', ')
   const phoneStep2 = (
     <div data-testid="post-role-phone-step2">
       <div className="px-5 pt-4">
-        <button type="button" onClick={() => { setWhereText(whereLine); setWhereOpen(true) }} className="flex min-h-[64px] w-full items-center gap-3 rounded-[16px] border border-line px-4 py-3 text-left" data-testid="post-role-where">
+        <button type="button" onClick={() => { setWhereText(whereTyped); setWhereOpen(true) }} className="flex min-h-[64px] w-full items-center gap-3 rounded-[16px] border border-line px-4 py-3 text-left" data-testid="post-role-where">
           <span className="min-w-0 flex-1">
             <span className="block text-caption text-ink-2">{t('postRole.form.where')}</span>
-            <span className={cn('block truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-4')}>{whereLine || t('postRole.form.addCity')}</span>
+            <span className={cn('block truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-4')}>{whereShown}</span>
           </span>
           <span className="shrink-0 text-secondary font-semibold text-brand-primary">{t('postRole.phone.change')}</span>
         </button>
-        {fromClub && <p className="mt-2 text-[13px] leading-[17px] text-ink-3">{t('postRole.form.fromClub')}</p>}
+        {whereHint && <p className="mt-2 text-[13px] leading-[17px] text-ink-3" data-testid="post-role-where-hint">{whereHint}</p>}
       </div>
       <Section label={t('postRole.form.when')} mark={markFor('startDate', 'duration')}>
         <div className="grid grid-cols-2 gap-3">
@@ -1003,11 +1043,11 @@ export default function PostRoleScreen({ draftId }: Props) {
             <Section
               label={t('postRole.form.where')}
               trailing={isPlayer ? <HardnessPill label={t('postRole.form.where')} on={draft.locationRequired} onToggle={() => set('locationRequired', !draft.locationRequired)} /> : undefined}
-              hint={fromClub ? t('postRole.form.fromClub') : undefined}
+              hint={whereHint}
             >
-              <button type="button" onClick={() => { setWhereText([draft.city, draft.country].filter(Boolean).join(', ')); setWhereOpen(true) }} className="flex h-12 w-full items-center gap-2.5 rounded-[12px] bg-surface-grouped px-3.5 text-left">
+              <button type="button" onClick={() => { setWhereText(whereTyped); setWhereOpen(true) }} className="flex h-12 w-full items-center gap-2.5 rounded-[12px] bg-surface-grouped px-3.5 text-left">
                 <MapPin className="h-[18px] w-[18px] shrink-0 text-ink-2" strokeWidth={1.8} />
-                <span className={cn('flex-1 truncate text-[17px]', draft.city ? 'text-ink-1' : 'text-ink-4')}>{[draft.city, draft.country].filter(Boolean).join(', ') || t('postRole.form.addCity')}</span>
+                <span className={cn('flex-1 truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-4')}>{whereShown}</span>
               </button>
             </Section>
             <Section label={t('postRole.form.pay')} trailing={isPlayer ? <HardnessPill label={t('postRole.form.pay')} on={draft.payRequired} onToggle={() => set('payRequired', !draft.payRequired)} /> : <Muted>{t('postRole.form.optional')}</Muted>}>
@@ -1060,7 +1100,7 @@ export default function PostRoleScreen({ draftId }: Props) {
                 ) : (
                   <p className="rounded-[16px] bg-surface-subtle px-3.5 py-3 text-secondary leading-[18px] text-ink-1" data-testid="post-again-note">{t('postRole.check.againNote')}</p>
                 )}
-                {checkSummary(draft, { fromClub }).map((sec) => (
+                {checkSummary(draft, { fromClub, fromLocation: isCoachPublisher }).map((sec) => (
                   <div key={sec.key} className="flex flex-col gap-1 rounded-[16px] bg-surface-subtle px-4 py-3" data-testid={`ai-summary-${sec.key}`}>
                     <div className="flex items-center">
                       <span className="flex-1 text-caption font-semibold uppercase tracking-[0.48px] text-ink-2">{sec.label}</span>
@@ -1168,7 +1208,9 @@ export default function PostRoleScreen({ draftId }: Props) {
             onLocationSelect={(loc: LocationSelection) => {
               const country = loc.countryId ? getCountryById(loc.countryId) : null
               touched.current = true
-              setDraft((d) => ({ ...d, city: loc.city, country: country?.name ?? d.country }))
+              // A city never keeps the country of the place it replaced: with no country resolved the place stays incomplete and publishing asks for it.
+              whereTouched.current = true
+              setDraft((d) => ({ ...d, city: loc.city, country: country?.name ?? '' }))
               setWhereOpen(false)
             }}
             onLocationClear={() => undefined}

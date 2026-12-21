@@ -71,7 +71,9 @@ describe('Post an opportunity · copy and checks', () => {
     expect(stepProblem(base({ position: null }), 1)).toBe('Choose a position.')
     expect(stepProblem(base({ gender: null }), 1)).toBe('Choose the team.')
     expect(stepProblem(base(), 1)).toBeNull()
-    expect(stepProblem(base({ city: '' }), 2)).toBe('Add where the opportunity is.')
+    // A country with no city names the missing half (fault 51); with neither, the general words.
+    expect(stepProblem(base({ city: '' }), 2)).toBe('Add the city where the opportunity is.')
+    expect(stepProblem(base({ city: '', country: '' }), 2)).toBe('Add where the opportunity is.')
     expect(stepProblem(base({ type: 'coach', position: 'head_coach', gender: null }), 1)).toBe('Choose the team.')
     expect(stepProblem(base({ type: 'coach', position: 'head_coach', gender: 'Girls' }), 1)).toBeNull()
   })

@@ -71,6 +71,7 @@
       "titleLength": "El título puede tener hasta {{max}} caracteres.",
       "skill": "Elige una especialidad o márcala como deseable.",
       "location": "Indica dónde es la oportunidad.",
+      "locationCity": "Indica la ciudad de la oportunidad.",
       "descriptionLength": "“Sobre la oportunidad” puede tener hasta {{max}} caracteres."
     },
     "check": {
@@ -627,6 +628,8 @@
       "notSet": "Sin definir",
       "where": "Dónde",
       "fromClub": "Tomado del perfil de tu club.",
+      "fromLocation": "Tomado de tu ubicación.",
+      "cityMissing": "Falta la ciudad.",
       "addCity": "Agregar una ciudad",
       "pay": "Pago",
       "package": "Beneficios",

@@ -70,6 +70,7 @@
       "titleLength": "Keep the title to {{max}} characters.",
       "skill": "Pick a specialist skill, or make it nice to have.",
       "location": "Add where the opportunity is.",
+      "locationCity": "Add the city where the opportunity is.",
       "descriptionLength": "Keep “About the opportunity” to {{max}} characters."
     },
     "check": {
@@ -616,6 +617,8 @@
       "notSet": "Not set",
       "where": "Where",
       "fromClub": "From your club profile.",
+      "fromLocation": "From your location.",
+      "cityMissing": "Add the city.",
       "addCity": "Add a city",
       "pay": "Pay",
       "package": "Package",
