@@ -144,7 +144,7 @@ const join = (xs: (string | null | undefined | false)[]) => xs.filter(Boolean).j
  * block a candidate (audit 2026-11-23: the check showed none of these, so a
  * club could not see whether Hockia AI understood who it is looking for).
  */
-export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean }): SummarySection[] {
+export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A coach: the place is theirs, not a club profile's. */ fromLocation?: boolean }): SummarySection[] {
   const player = d.type === 'player'
   const team = genderPill(d.gender)?.label
   const pos = positionLabel(d.position)
@@ -183,7 +183,7 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean }): Sum
     {
       key: 'where',
       label: tHockiaAi('postRole.sectionWhere'),
-      lines: place ? [join([place, opts.fromClub ? tHockiaAi('postRole.fromClub') : null])] : [],
+      lines: place ? [join([place, opts.fromClub ? tHockiaAi(opts.fromLocation ? 'postRole.fromLocation' : 'postRole.fromClub') : null])] : [],
       optionalMissing: [],
       neededMissing: d.city.trim() && d.country.trim() ? [] : [tHockiaAi('postRole.missingWhere')],
     },
