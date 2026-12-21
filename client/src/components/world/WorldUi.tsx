@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Shield } from 'lucide-react'
 import { Header } from '@/components'
+import { VisitorBar } from '@/components/public/VisitorBar'
 import { PageSurface } from '@/components/nav/PageSurface'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { Button } from '@/components/ui/Button'
@@ -40,6 +41,7 @@ export function WorldScreen({ title = '', flag, subtitle, compact = false, ownHe
     <div className="flex-1 bg-surface-muted pb-8">
       <PageSurface tone="muted" />
       <Header mobileHidden />
+      <VisitorBar />
       <DetailNavBar pinned="muted" parent={backLabel} title={title && (compact || scrolled) ? title : undefined} onBack={onBack} backTo={() => (openedInApp() ? -1 : null)} />
       <main className="mx-auto w-full max-w-[752px] px-4 lg:pt-24">
         <button type="button" onClick={onBack} className="mb-1 hidden min-h-[44px] items-center gap-1 text-[15px] text-brand-text lg:inline-flex">

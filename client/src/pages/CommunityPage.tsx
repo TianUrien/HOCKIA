@@ -24,6 +24,7 @@ import { useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { usePassedTop } from '@/hooks/usePassedTop'
 import { quietFocus } from '@/lib/quietFocus'
 import { CompactBar, FiltersButton } from '@/components/nav/CompactBar'
+import { VisitorBar } from '@/components/public/VisitorBar'
 import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { PullToRefresh } from '@/components/PullToRefresh'
 import {
@@ -411,6 +412,7 @@ export default function CommunityPage() {
       {/* No app header on mobile (UI redesign 2026-09-19) — the screen
           opens on its own title row, like Profile. Desktop keeps it. */}
       <Header mobileHidden />
+      <VisitorBar />
 
       {/* The strip under the clock comes from the tab bar (StatusBarStrip), from the first point of scroll. */}
       {isPhone && (

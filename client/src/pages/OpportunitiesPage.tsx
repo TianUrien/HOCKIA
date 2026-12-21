@@ -20,6 +20,7 @@ import { useCountries, isEuCountryCode, type Country } from '@/hooks/useCountrie
 import { isEuEligible } from '@/lib/euEligibility'
 import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
 import { usePassedTop } from '@/hooks/usePassedTop'
+import { VisitorBar } from '@/components/public/VisitorBar'
 import { CompactBar, FiltersButton } from '@/components/nav/CompactBar'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { IconButton } from '@/components/ui/IconButton'
@@ -726,6 +727,7 @@ export default function OpportunitiesPage() {
 
       <div className="min-h-screen bg-white lg:bg-gray-50">
         <Header mobileHidden />
+        <VisitorBar />
 
         <main className="max-w-[640px] md:max-w-5xl mx-auto px-0 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-24 lg:max-w-[1232px] lg:px-4 lg:pt-24 lg:pb-20">
           {clubDesktop ? (

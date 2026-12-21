@@ -36,7 +36,10 @@
     "unread": "Unread",
     "logIn": "Log in",
     "signIn": "Sign In",
-    "join": "Join Hockia"
+    "join": "Join Hockia",
+    "visitorBar": "Hockia website",
+    "visitorLogIn": "Log in",
+    "visitorJoin": "Join free"
   },
   "accountMenu": {
     "open": "Open account menu",
