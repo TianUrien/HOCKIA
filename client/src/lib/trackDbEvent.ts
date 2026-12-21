@@ -8,12 +8,38 @@
  * anonymous id, device, browser, source) so the funnel is measurable per
  * visitor/session. Context is authoritative — it overrides any same-named key a
  * caller passes. Never blocks UI, never throws — failures are silently ignored.
+ *
+ * Follows the cookie answer (founder 2026-12-21): nothing is sent after a
+ * decline; before an answer events wait in memory and go out if it is a yes.
+ * The exception is MEMBER_FEATURE_EVENTS, below.
  */
 
 import { supabase } from '@/lib/supabase'
-import { analyticsContext } from '@/lib/analyticsIdentity'
+import { analyticsContext, isAutomated } from '@/lib/analyticsIdentity'
 import { submitSignupAttribution } from '@/lib/attribution'
 import { phCapture } from '@/lib/posthog'
+import { measurement, onConsentChange } from '@/lib/cookieConsent'
+
+/**
+ * What another member is shown because a signed-in member did it: "who viewed
+ * you", an opportunity's views, a brand's campaign and product results. These
+ * are features, so they work without consent, but only for signed-in members
+ * and without any id, device or source from the browser.
+ * memberFeatureEvents.test.ts fails when a member-facing function reads another event.
+ */
+export const MEMBER_FEATURE_EVENTS = new Set([
+  'profile_view', 'profile_preview', 'vacancy_view',
+  'brand_offer_impression', 'brand_offer_open', 'brand_offer_store_tap', 'brand_offer_contact', 'brand_offer_dismiss', 'brand_offer_code_copy',
+  'brand_product_impression', 'brand_product_click', 'product_view',
+])
+
+const MAX_WAITING = 50
+let waiting: Array<() => void> = []
+onConsentChange(() => {
+  const held = waiting
+  waiting = []
+  if (measurement() === 'on') held.forEach((send) => send())
+})
 
 export function trackDbEvent(
   eventName: string,
@@ -21,6 +47,12 @@ export function trackDbEvent(
   entityId?: string,
   properties?: Record<string, unknown>,
 ): void {
+  const allowed = measurement()
+  if (allowed !== 'on' && MEMBER_FEATURE_EVENTS.has(eventName)) {
+    void sendAsMember(eventName, entityType, entityId, properties ?? {})
+    return
+  }
+  if (allowed === 'off') return
   let merged: Record<string, unknown> = properties ?? {}
   if (typeof window !== 'undefined') {
     try {
@@ -29,6 +61,27 @@ export function trackDbEvent(
       merged = properties ?? {}
     }
   }
+  if (allowed === 'on') send(eventName, entityType, entityId, merged)
+  else if (waiting.length < MAX_WAITING) waiting.push(() => send(eventName, entityType, entityId, merged))
+}
+
+async function sendAsMember(eventName: string, entityType: string | undefined, entityId: string | undefined, properties: Record<string, unknown>): Promise<void> {
+  try {
+    const { data } = await supabase.auth.getSession()
+    if (data.session) store(eventName, entityType, entityId, isAutomated() ? { ...properties, is_automated: true } : properties)
+  } catch {
+    /* tracking is best effort */
+  }
+}
+
+function send(eventName: string, entityType: string | undefined, entityId: string | undefined, merged: Record<string, unknown>): void {
+  store(eventName, entityType, entityId, merged)
+  // Mirror to PostHog (consent-gated inside; no-ops when unavailable) so the
+  // funnel builder and experiments see the SAME taxonomy as the database.
+  phCapture(eventName, entityType ? { ...merged, entity_type: entityType, entity_id: entityId } : merged)
+}
+
+function store(eventName: string, entityType: string | undefined, entityId: string | undefined, merged: Record<string, unknown>): void {
   // "Never throws" includes the call itself: building the request can fail
   // synchronously (no client yet), and tracking must not break the screen.
   try {
@@ -44,10 +97,6 @@ export function trackDbEvent(
   } catch {
     /* tracking is best effort */
   }
-
-  // Mirror to PostHog (consent-gated inside; no-ops when unavailable) so the
-  // funnel builder and experiments see the SAME taxonomy as the database.
-  phCapture(eventName, entityType ? { ...merged, entity_type: entityType, entity_id: entityId } : merged)
 }
 
 // ── Login-wall → registration intent bridge ─────────────────────────────────
@@ -59,6 +108,7 @@ const WALL_INTENT_KEY = 'hockia_wall_intent'
 const WALL_INTENT_TTL_MS = 60 * 60 * 1000
 
 export function markWallIntent(action: string): void {
+  if (measurement() !== 'on') return
   try {
     sessionStorage.setItem(WALL_INTENT_KEY, JSON.stringify({ action, ts: Date.now() }))
   } catch {

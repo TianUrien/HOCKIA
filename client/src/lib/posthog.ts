@@ -49,11 +49,15 @@ interface PostHogClient {
   capture: (event: string, properties?: Record<string, unknown>) => unknown
   identify: (id: string, properties?: Record<string, unknown>) => unknown
   reset: () => unknown
+  opt_in_capturing: (options?: { captureEventName?: false }) => unknown
+  opt_out_capturing: () => unknown
   getFeatureFlag: (key: string) => string | boolean | undefined
 }
 
 let client: PostHogClient | null = null
 let loading = false
+/** Declined after having accepted, in this same visit. */
+let stopped = false
 /** Who we've already identified. PostHog's identify() is meant to be called
  *  once per user; the profile fetch can run more than once around a sign-in,
  *  which emitted duplicate $identify events (observed 2026-07-27). */
@@ -106,12 +110,18 @@ function blocked(): string | null {
  * again the moment the user accepts the cookie banner.
  */
 export function initPostHog(): void {
-  if (client || loading) return
-  if (blocked()) return
+  if (loading || blocked()) return
+  if (client) {
+    // Accepted again after a change of mind: the SDK is already here.
+    if (stopped) client.opt_in_capturing({ captureEventName: false })
+    stopped = false
+    return
+  }
   loading = true
 
   void import('posthog-js')
     .then(({ default: posthog }) => {
+      if (blocked()) return // declined while it was loading
       posthog.init(POSTHOG_KEY, {
         api_host: POSTHOG_HOST,
         // We fire page_view ourselves (sanitized paths — raw URLs can carry
@@ -156,6 +166,19 @@ export function initPostHog(): void {
     .finally(() => {
       loading = false
     })
+}
+
+/** Declined after having accepted: stop at once and forget what was waiting. */
+export function stopPostHog(): void {
+  queue = []
+  pendingIdentify = null
+  identifiedUserId = null
+  try {
+    client?.opt_out_capturing()
+    stopped = client !== null
+  } catch {
+    /* noop */
+  }
 }
 
 /** Mirror of trackDbEvent — same event name + properties. */

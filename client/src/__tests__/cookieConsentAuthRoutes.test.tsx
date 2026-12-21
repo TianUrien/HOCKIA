@@ -14,8 +14,10 @@ vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false }
 vi.mock('@/lib/cookieConsent', () => ({
   getConsentStatus: () => mocks.status,
   enableGA4: vi.fn(),
+  onOpenCookieChoice: () => () => {},
+  saveConsent: (v: string) => localStorage.setItem('hockia-cookie-consent', v),
 }))
-vi.mock('@/lib/posthog', () => ({ initPostHog: vi.fn() }))
+vi.mock('@/lib/posthog', () => ({ initPostHog: vi.fn(), stopPostHog: vi.fn() }))
 
 import CookieConsent from '@/components/CookieConsent'
 

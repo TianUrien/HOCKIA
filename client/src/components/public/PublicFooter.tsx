@@ -3,6 +3,7 @@ import { currentLanguage } from '@/i18n'
 import { useLandingT } from '@/i18n/ns/landing'
 import { UI_LANGUAGES } from '@/i18n/languages'
 import LanguageLink from './LanguageLink'
+import CookieChoiceButton from '@/components/CookieChoiceButton'
 import HockiaSocials from '@/components/HockiaSocials'
 import { publicPath } from '@/lib/publicHome'
 import { useContactModal } from '@/lib/contact'
@@ -35,6 +36,7 @@ export default function PublicFooter() {
               <h2 className="text-[15px] font-semibold leading-5 text-ink-1">{title}</h2>
               <ul className="mt-2">
                 {g.links.map(([to, label]) => <li key={to}><Link to={publicPath(to, language)} className={ITEM}>{t(label)}</Link></li>)}
+                {g.title === 'footer.legal' && <li><CookieChoiceButton className={ITEM}>{t('footer.cookies')}</CookieChoiceButton></li>}
               </ul>
             </nav>
           )

@@ -360,7 +360,7 @@ gateway only; their blast radius is the configured test recipients.
   URL and anon key so store binaries never carry staging values.
 - The service worker never caches `/rest/v1/` responses (user-scoped data on
   shared devices).
-- Analytics are consent-gated, off on native and off for automated browsers;
+- Google Analytics and PostHog are consent-gated, and since 2026-12-21 so are our own statistics on the web (`measurement()`, see `analytics-tracking-plan.md` 1.1); GA and PostHog are off on native and off for automated browsers;
   autocapture is disabled to avoid collecting names and message text.
 - Open-redirect protection for auth returns (`lib/safeRedirect.ts`).
 - Report and block flows exist for user-generated content

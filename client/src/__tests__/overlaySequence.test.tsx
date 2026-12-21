@@ -26,8 +26,8 @@ vi.mock('@/lib/auth', () => {
   return { useAuthStore }
 })
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false } }))
-vi.mock('@/lib/cookieConsent', () => ({ getConsentStatus: () => mocks.consent, enableGA4: vi.fn() }))
-vi.mock('@/lib/posthog', () => ({ initPostHog: vi.fn() }))
+vi.mock('@/lib/cookieConsent', () => ({ getConsentStatus: () => mocks.consent, enableGA4: vi.fn(), onOpenCookieChoice: () => () => {}, saveConsent: vi.fn() }))
+vi.mock('@/lib/posthog', () => ({ initPostHog: vi.fn(), stopPostHog: vi.fn() }))
 vi.mock('@/lib/analytics', () => ({ trackPwaInstall: vi.fn(), trackPwaInstallDismiss: vi.fn() }))
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), debug: vi.fn(), warn: vi.fn(), info: vi.fn() } }))
 

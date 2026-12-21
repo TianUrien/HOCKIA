@@ -76,7 +76,10 @@
     "title": "Ayúdanos a mejorar el reclutamiento en el hockey",
     "body": "Las cookies nos muestran qué les sirve a jugadores/as y clubes. Nunca para publicidad. <privacyLink>Política de privacidad</privacyLink>",
     "decline": "Rechazar",
-    "accept": "Aceptar cookies"
+    "accept": "Aceptar cookies",
+    "nowAccepted": "Ahora las tienes aceptadas.",
+    "nowDeclined": "Ahora las tienes rechazadas.",
+    "close": "Cerrar sin cambiar"
   },
   "errorBoundary": {
     "title": "Algo salió mal",
@@ -98,7 +101,8 @@
     "developers": "Para desarrolladores/as",
     "developersLabel": "Documentación y API para desarrolladores/as",
     "support": "Contactar a soporte",
-    "supportLabel": "Contactar a soporte por email"
+    "supportLabel": "Contactar a soporte por email",
+    "cookies": "Cookies"
   },
   "install": {
     "dismiss": "Cerrar",

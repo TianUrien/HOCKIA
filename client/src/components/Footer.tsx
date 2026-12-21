@@ -1,4 +1,5 @@
 import HockiaSocials from './HockiaSocials'
+import CookieChoiceButton from './CookieChoiceButton'
 import { useCommonT } from '@/i18n/ns/common'
 
 export default function Footer() {
@@ -51,6 +52,10 @@ export default function Footer() {
             >
               {t('footer.terms')}
             </a>
+
+            <CookieChoiceButton className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors underline-offset-4 hover:underline">
+              {t('footer.cookies')}
+            </CookieChoiceButton>
 
             <a
               href="/developers"
