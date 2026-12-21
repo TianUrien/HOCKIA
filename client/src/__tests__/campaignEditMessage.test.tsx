@@ -54,6 +54,14 @@ const open = (id: string) => render(
   </QueryClientProvider>,
 )
 const lastToast = () => useToastStore.getState().toasts.at(-1)?.message
+// The editor works out the campaign's need just after it opens, and publishing
+// is refused until it has one. On a slow machine a click can land first, so the
+// tests wait for the need line as a person would (CI run of 2026-12-21).
+const sendButton = async () => {
+  const send = await screen.findByTestId('offer-send')
+  await waitFor(() => expect(screen.getByTestId('campaign-need').textContent).toContain('Gear'))
+  return send
+}
 
 beforeEach(() => { cleanup(); window.scrollTo = vi.fn(); h.save.mockReset().mockImplementation(({ id }: { id: string }) => Promise.resolve(id)); useToastStore.getState().clearToasts() })
 
@@ -77,7 +85,7 @@ describe('the words by the status the campaign has when it opens', () => {
 describe('phone editor and the message after it', () => {
   it('a draft that goes live: "Your campaign is live."', async () => {
     open('d1')
-    const send = await screen.findByTestId('offer-send')
+    const send = await sendButton()
     expect(send.textContent).toBe('Publish')
     fireEvent.click(screen.getByTestId('campaign-runs-7'))
     fireEvent.click(send)
@@ -86,7 +94,7 @@ describe('phone editor and the message after it', () => {
 
   it('a live campaign: "Publish changes", then "Changes published"', async () => {
     open('l1')
-    const send = await screen.findByTestId('offer-send')
+    const send = await sendButton()
     expect(send.textContent).toBe('Publish changes')
     expect(send.parentElement?.textContent).toContain('Members see the changes right away.')
     fireEvent.click(send)
@@ -96,7 +104,7 @@ describe('phone editor and the message after it', () => {
 
   it('a paused campaign: "Save changes", the resume note, then "Changes saved. Still paused."', async () => {
     open('p1')
-    const send = await screen.findByTestId('offer-send')
+    const send = await sendButton()
     expect(send.textContent).toBe('Save changes')
     expect(send.parentElement?.textContent).toContain('Members see the changes when you resume it.')
     expect(send.parentElement?.textContent).not.toContain('right away')
@@ -108,7 +116,7 @@ describe('phone editor and the message after it', () => {
   it('a save that fails says so, not that the changes were saved', async () => {
     h.save.mockReset().mockRejectedValue(new Error('offline'))
     open('p1')
-    fireEvent.click(await screen.findByTestId('offer-send'))
+    fireEvent.click(await sendButton())
     await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.type).toBe('error'))
     expect(lastToast()).not.toContain('saved')
   })
