@@ -25,6 +25,15 @@ export const CLUB_STORAGE_STATE = path.join(authDir, 'club.json')
 export const COACH_STORAGE_STATE = path.join(authDir, 'coach.json')
 export const BRAND_STORAGE_STATE = path.join(authDir, 'brand.json')
 
+// Signed out, cookie question already answered: its dialog covers the page until then.
+const VISITOR_STORAGE_STATE = {
+  cookies: [],
+  origins: [{
+    origin: new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173').origin,
+    localStorage: [{ name: 'hockia-cookie-consent', value: 'declined' }],
+  }],
+}
+
 const includeWebkit = process.env.PLAYWRIGHT_WEBKIT === '1'
 
 /**
@@ -79,7 +88,7 @@ export default defineConfig({
     // Default project - no authentication (public pages)
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], storageState: VISITOR_STORAGE_STATE },
       testIgnore: /.*\.authenticated\.spec\.ts|.*\.player\.spec\.ts|.*\.club\.spec\.ts|.*\.coach\.spec\.ts|.*\.brand\.spec\.ts|.*\.staging\.spec\.ts/,
     },
 
@@ -151,7 +160,7 @@ export default defineConfig({
       ? [
           {
             name: 'webkit',
-            use: { ...devices['iPhone 14'] },
+            use: { ...devices['iPhone 14'], storageState: VISITOR_STORAGE_STATE },
             testIgnore: /.*\.authenticated\.spec\.ts|.*\.player\.spec\.ts|.*\.club\.spec\.ts/,
           },
           {

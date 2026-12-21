@@ -4,7 +4,7 @@
  * where the install card sat over /signup and this banner over the Terms
  * gate. It still shows on the first ordinary route when no choice was made.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
@@ -42,18 +42,36 @@ describe('CookieConsent — never on auth or onboarding routes', () => {
     '/forgot-password',
   ])('hidden on %s even when no choice was made', (path) => {
     renderAt(path)
-    expect(screen.queryByRole('region', { name: /cookie consent/i })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('cookie-consent')).not.toBeInTheDocument()
   })
 
   it.each(['/', '/home', '/community'])('shown on %s when no choice was made', (path) => {
     renderAt(path)
-    expect(screen.getByRole('region', { name: /cookie consent/i })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /cookie consent/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /accept/i })).toBeInTheDocument()
   })
 
   it('stays hidden everywhere once a choice was made', () => {
     mocks.status = 'accepted'
     renderAt('/home')
-    expect(screen.queryByRole('region', { name: /cookie consent/i })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('cookie-consent')).not.toBeInTheDocument()
+  })
+
+  it('asks for a choice before anything else: Escape and a tap outside do not close it', () => {
+    renderAt('/opportunities')
+    const dialog = screen.getByRole('dialog', { name: /cookie consent/i })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(screen.getByTestId('cookie-consent'))
+    expect(dialog).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /decline/i }))
+    expect(screen.queryByTestId('cookie-consent')).not.toBeInTheDocument()
+    expect(localStorage.getItem('hockia-cookie-consent')).toBe('declined')
+  })
+
+  it.each(['/privacy-policy', '/terms'])('leaves %s readable, so people can decide', (path) => {
+    renderAt(path)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /cookie consent/i })).toBeInTheDocument()
   })
 })
