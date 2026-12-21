@@ -750,7 +750,8 @@
     "kept": "Your own choices stay as they were."
   },
   "revise": {
-    "placeholder": "Tell Hockia AI what to change",
+    "placeholder": "Say what to change",
+    "label": "Tell Hockia AI what to change",
     "send": "Send",
     "working": "Changing it…",
     "done": "Changed. Check it before you go on.",

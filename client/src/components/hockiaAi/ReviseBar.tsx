@@ -40,7 +40,7 @@ export function ReviseBar({ onRevise, testId = 'hockia-ai-revise' }: { onRevise:
           value={text}
           onChange={(e) => { setText(e.target.value.slice(0, 300)); if (state) setState(null) }}
           placeholder={t('revise.placeholder')}
-          aria-label={t('revise.placeholder')}
+          aria-label={t('revise.label')}
           enterKeyHint="send"
           disabled={busy}
           className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-ink-1 placeholder:text-ink-3 focus:outline-none disabled:opacity-60"
