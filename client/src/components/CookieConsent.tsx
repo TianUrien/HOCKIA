@@ -118,7 +118,7 @@ export default function CookieConsent() {
             <Trans
               t={t}
               i18nKey="cookies.body"
-              components={{ privacyLink: <a href="/privacy-policy" className="whitespace-nowrap font-medium text-ink-1 underline underline-offset-2" /> }}
+              components={{ privacyLink: <a href="/privacy-policy" className="inline-block font-medium text-ink-1 underline underline-offset-2" /> }}
             />
           </p>
         </div>
