@@ -183,12 +183,12 @@ export default function Landing() {
           <picture>
             <source media="(max-width: 1023px)" srcSet="/landing/keeper-phone.webp" width={800} height={1000} />
             <img
-              src="/landing/keeper.webp"
+              src="/landing/keeper-desktop.webp"
               alt={t('hero.photo')}
               width={1400}
               height={1441}
               fetchPriority="high"
-              className="absolute inset-x-0 top-0 -z-10 h-[58svh] w-full object-cover object-[50%_55%] [mask-image:linear-gradient(#000_45%,transparent_96%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_80%)] max-lg:[@media(max-height:700px)]:object-bottom max-lg:[@media(max-height:700px)]:[mask-image:linear-gradient(#000_30%,transparent_74%)] lg:left-auto lg:h-full lg:w-[60%] lg:object-bottom lg:[mask-composite:intersect] lg:[mask-image:radial-gradient(ellipse_78%_95%_at_72%_62%,#000_38%,rgb(0_0_0/0.86)_52%,rgb(0_0_0/0.55)_66%,rgb(0_0_0/0.24)_80%,rgb(0_0_0/0.07)_91%,transparent),linear-gradient(90deg,transparent,rgb(0_0_0/0.3)_7%,#000_18%),linear-gradient(#000_74%,transparent)]"
+              className="absolute inset-x-0 top-0 -z-10 h-[58svh] w-full object-cover object-[50%_55%] [mask-image:linear-gradient(#000_45%,transparent_96%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_80%)] max-lg:[@media(max-height:700px)]:object-bottom max-lg:[@media(max-height:700px)]:[mask-image:linear-gradient(#000_30%,transparent_74%)] lg:left-auto lg:h-full lg:w-[60%] lg:object-bottom lg:[mask-composite:intersect] lg:[mask-image:radial-gradient(ellipse_74%_105%_at_72%_52%,#000_58%,rgb(0_0_0/0.86)_66%,rgb(0_0_0/0.55)_75%,rgb(0_0_0/0.24)_85%,rgb(0_0_0/0.07)_93%,transparent),linear-gradient(90deg,transparent,rgb(0_0_0/0.14)_7%,rgb(0_0_0/0.5)_15%,rgb(0_0_0/0.85)_22%,#000_29%),linear-gradient(#000_74%,transparent)]"
             />
           </picture>
           <div className={`${CONTAINER} pb-8 pt-[38svh] lg:pb-14 lg:pt-28`}>
