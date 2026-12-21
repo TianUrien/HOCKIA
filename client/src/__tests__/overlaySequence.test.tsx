@@ -54,7 +54,7 @@ const renderApp = (path = '/home') =>
   )
 
 const termsModal = () => screen.queryByText(/terms of use/i)
-const cookieBanner = () => screen.queryByRole('region', { name: /cookie consent/i })
+const cookieBanner = () => screen.queryByRole('dialog', { name: /cookie consent/i })
 const installCard = () => screen.queryByText('Install Hockia')
 
 function offerInstall() {
