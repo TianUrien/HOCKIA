@@ -122,11 +122,12 @@ export default function CookieConsent() {
             />
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <button type="button" onClick={handleDecline} className={webButtonClassName({ variant: 'secondary', className: '!h-12 !px-3 !text-[15px]' })}>
+        {/* Side by side and equal; stacked at full width when the text is too large for that. */}
+        <div className="flex flex-wrap gap-2.5">
+          <button type="button" onClick={handleDecline} className={webButtonClassName({ variant: 'secondary', className: '!h-12 min-w-fit flex-1 basis-[130px] !px-2 !text-[15px]' })}>
             {t('cookies.decline')}
           </button>
-          <button type="button" onClick={handleAccept} className={webButtonClassName({ className: '!h-12 !px-3 !text-[15px]' })}>
+          <button type="button" onClick={handleAccept} className={webButtonClassName({ className: '!h-12 min-w-fit flex-1 basis-[130px] !px-2 !text-[15px]' })}>
             {t('cookies.accept')}
           </button>
         </div>
