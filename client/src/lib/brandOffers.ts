@@ -209,6 +209,23 @@ export function offerPill(o: Pick<BrandOffer, 'status' | 'pending_status'>): { l
   }
 }
 
+/**
+ * The words around publishing, by the status the campaign has when the brand
+ * opens it. An edit never changes the status (save_brand_offer keeps a paused
+ * campaign paused), so a paused one is saved, not published, and nobody sees
+ * the change until the brand resumes it.
+ */
+export function campaignSubmitCopy(status: OfferStatus | null | undefined): { button: string; notePhone: string; noteDesktop: string | null; toast: string } {
+  if (status === 'paused') {
+    return { button: tBrands('offerEditor.saveChanges'), notePhone: tBrands('offerEditor.noteChangesPaused'), noteDesktop: tBrands('offerEditor.noteChangesPausedDesktop'), toast: tBrands('offersPage.toasts.changesSavedPaused') }
+  }
+  if (status === 'live') {
+    return { button: tBrands('offerEditor.publishChanges'), notePhone: tBrands('offerEditor.noteChangesPhone'), noteDesktop: tBrands('offerEditor.noteChangesDesktop'), toast: tBrands('offersPage.toasts.changesPublished') }
+  }
+  // New, a draft, or published again after a take-down. Each editor keeps its own note for a new campaign.
+  return { button: tBrands('offerEditor.publish'), notePhone: tBrands('offerEditor.noteNew'), noteDesktop: null, toast: tBrands('offersPage.toasts.live') }
+}
+
 export function liveCount(offers: Pick<BrandOffer, 'status'>[]): number {
   return offers.filter((o) => o.status === 'live').length
 }

@@ -30,6 +30,7 @@ import {
   type OfferFields,
   type OfferObjective,
   type OfferRole,
+  campaignSubmitCopy,
 } from '@/lib/brandOffers'
 import { draftCampaign } from '@/lib/campaignDraft'
 import { formFillToast } from '@/lib/postRoleAi'
@@ -658,9 +659,9 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         ) : (
           <>
             <Button className="h-[52px] w-full rounded-full" onClick={publish} loading={publishing} disabled={publishing} data-testid="offer-send">
-              {isChange ? t('offerEditor.publishChanges') : t('offerEditor.publish')}
+              {campaignSubmitCopy(offer?.status).button}
             </Button>
-            <p className="mt-2 text-center text-caption text-ink-3">{isChange ? t('offerEditor.noteChangesPhone') : t('campaignSteps.noteNew')}</p>
+            <p className="mt-2 text-center text-caption text-ink-3">{isChange ? campaignSubmitCopy(offer?.status).notePhone : t('campaignSteps.noteNew')}</p>
           </>
         )}
       </div>

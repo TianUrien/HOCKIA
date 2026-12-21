@@ -34,6 +34,7 @@ import {
   type BrandOffer,
   type OfferFields,
   type OfferGroup,
+  campaignSubmitCopy,
 } from '@/lib/brandOffers'
 
 const GROUP_ORDER: OfferGroup[] = ['needs_you', 'live', 'waiting', 'paused_ended']
@@ -161,7 +162,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
       if (wantNeed && wantNeed !== (id ? needs.get(id) : null)) {
         try { await setOfferNeed(savedId, wantNeed); void refetchNeeds() } catch (err) { logger.error('[BrandOffers] need not saved', err) }
       }
-      addToast(submit ? t('offersPage.toasts.live') : t('offersPage.toasts.draftSaved'), 'success')
+      addToast(submit ? campaignSubmitCopy(current?.status).toast : t('offersPage.toasts.draftSaved'), 'success')
       closeEditor()
     } catch (err) {
       addToast(offerErrorMessage(err), 'error')
@@ -437,7 +438,7 @@ function ActionsSheet({ offer, countries, onClose, onEdit, onReport, onDuplicate
   const edit: Item = {
     key: 'edit',
     label: t('offersPage.actions.edit'),
-    hint: offer.status === 'live' || offer.status === 'paused' ? t('offersPage.actions.editHintLive') : offer.status === 'not_approved' ? t('offersPage.actions.editHintTakenDown') : t('offersPage.actions.editHint'),
+    hint: offer.status === 'live' ? t('offersPage.actions.editHintLive') : offer.status === 'paused' ? t('offersPage.actions.editHintPaused') : offer.status === 'not_approved' ? t('offersPage.actions.editHintTakenDown') : t('offersPage.actions.editHint'),
     run: () => onEdit(offer),
   }
   const dup: Item = { key: 'dup', label: t('offersPage.actions.duplicate'), hint: t('offersPage.actions.duplicateHint'), run: () => onDuplicate(offer) }
