@@ -107,9 +107,12 @@
   "install": {
     "dismiss": "Cerrar",
     "title": "Instalar Hockia",
-    "iosBody": "Agrega Hockia a tu pantalla de inicio para una mejor experiencia",
-    "iosStepShare": "Toca <icon/> Compartir",
-    "iosStepAdd": "Toca <icon/> Agregar a inicio",
+    "storeTitle": "App de Hockia",
+    "iosLine": "Gratis en el App Store",
+    "androidLine": "Gratis en Google Play",
+    "get": "Obtener",
+    "iosGetLabel": "Obtener la app de Hockia en el App Store",
+    "androidGetLabel": "Obtener la app de Hockia en Google Play",
     "body": "Acceso rápido desde tu pantalla de inicio",
     "button": "Instalar la app"
   },
