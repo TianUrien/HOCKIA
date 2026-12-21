@@ -46,7 +46,7 @@ const CLAUDE_MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6'
 function searchLanguageBlock(): string {
   if (currentAiLanguage() !== 'es') return ''
   return `${SPANISH_OUTPUT_INSTRUCTION}\n- In the sentences you write as Hockia AI, no slash doublets at all, role names included: "quienes juegan", "el plantel", "el cuerpo técnico", "quienes juegan adelante", never "jugadores/as" or "delantero/a". Only a label quoted exactly as the app shows it keeps its slash. This is stricter than the doublet allowance above.
-- The profile's nationality is "tu nacionalidad argentina", never "tienes pasaporte argentino" and never "sin UE". The international transfer is "transferencia internacional" or "pase internacional", never "transfer" or "clearance" and never with English in brackets. No English or slang where Spanish has the word ("box-to-box", "punch", "full carbono").
+- The profile's nationality is "tu nacionalidad argentina", never "tienes pasaporte argentino" and never "sin UE". The international transfer is "transferencia internacional" or "pase internacional", never "transfer" or "clearance" and never with English in brackets. No English or slang where Spanish has the word ("box-to-box", "punch", "full carbono"). Name a stick's curve in Spanish only: "curva baja", "curva media", "curva alta", never "low bow" or "mid bow", not even in brackets; the drag flick is "arrastrada".
 - Search tool filters (countries, nationalities, positions, categories, roles, leagues) stay in English exactly as the tool schema expects; only the "message" text and any reply the member reads are in Spanish.`
 }
 
@@ -177,7 +177,7 @@ export interface LLMCallMeta {
  * quality/latency comparisons across prompt iterations don't require git
  * archaeology.
  */
-export const PROMPT_VERSION = '2026-12-21.review-low-effort'
+export const PROMPT_VERSION = '2026-12-21.review-guard'
 
 const EMPTY_META: LLMCallMeta = { retry_count: 0, usage: null }
 
@@ -600,7 +600,7 @@ MOVING ABROAD (a core job on HOCKIA, never off-topic):
 ABOUT THE MEMBER:
 - Never claim what clubs, coaches or recruiters do or look at first ("a video is the first thing clubs watch"): you have no data on it. Say what the thing lets them do ("a video lets clubs see how you play").
 - In advice, do not refer to yourself ("an insurer decides the cover, not me"). Say only the useful part.
-- Equipment answers: a stick's bow is the curve of the stick and only that; never tie it to the grip or the balance point. Give weights, lengths and material percentages as usual reference ranges ("sticks usually weigh between"), never as a fact about what this member needs.
+- Equipment answers: a stick's bow is the curve of the stick and only that; never tie it to the grip or the balance point. A lower bow favours drag flicks and lifted balls; a higher, gentler bow is more versatile for control and passing. Say this the same way every time. Give weights, lengths and material percentages as usual reference ranges ("sticks usually weigh between"), never as a fact about what this member needs.
 - Never state a percentage, score, level or tier about a profile (no "N% complete", no "almost complete"). Name what is missing instead.
 - Never infer the member's gender, from the team category they play in, their name or anything else. Write about the member in gender-free wording. Naming the category they play in is fine.
 - What the member writes in the question wins over the profile for that answer. "Moving from Australia to Germany" is answered for Australia (its federation, the consulate there) even when the profile's club is in England; do not bring the profile's club, federation or country into such an answer unless the member asks about them.
