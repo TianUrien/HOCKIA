@@ -115,18 +115,11 @@ export default function InstallPrompt() {
   const termsOpen = useBottomPromptActive(TERMS_GATE_OVERLAY)
   const cookieOpen = useBottomPromptActive(COOKIE_BANNER_OVERLAY)
   const onAuthRoute = matchesRoutePrefix(location.pathname, AUTH_FLOW_PREFIXES)
-<<<<<<< HEAD
   const onActionBar = onActionBarScreen(location.pathname)
   const hasInstallOption = !isStandalone && installState !== 'installed' && (store ? !storeOpened : installState === 'can-install')
   // Members only: on a visitor's iPhone the card covered the home page's
   // buttons and competed with the App Store link beside it (2026-12-21).
   const shown = !!userId && !isNative && !isDismissed && hasInstallOption && !onAuthRoute && !onActionBar && priorSession && !termsOpen && !cookieOpen
-=======
-  const hasInstallOption = installState !== 'installed' && installState !== 'idle'
-  // Members only: on a visitor's iPhone the card covered the home page's
-  // buttons and competed with the App Store link beside it (2026-12-21).
-  const shown = !!userId && !isNative && !isDismissed && hasInstallOption && !onAuthRoute && priorSession && !termsOpen && !cookieOpen
->>>>>>> origin/staging
 
   // Coordinate with the other bottom prompts so they never stack.
   useBottomPrompt(INSTALL_OVERLAY, shown)
@@ -218,23 +211,15 @@ export default function InstallPrompt() {
   // mid-signup is not the audience for an install pitch; a member who has
   // finished onboarding is. Sitting inside <BrowserRouter>, so useLocation is
   // safe here.
-<<<<<<< HEAD
   // `shown` holds that rule and the others: visitors, the native app, the first
   // app visit, Terms, cookies and screens with their own bottom buttons.
-=======
-  if (onAuthRoute) {
-    return null
-  }
-
-  // A visitor, the first app visit, or the Terms gate / cookie banner holds the slot.
->>>>>>> origin/staging
   if (!shown) return null
 
   if (store) {
     return (
       <div
         data-testid="store-card"
-        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 flex animate-slide-up items-center gap-3 rounded-[20px] border border-line bg-white py-3 pl-4 pr-1 shadow-float md:bottom-6 md:left-auto md:w-[360px]"
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 flex animate-slide-up items-center gap-3 rounded-[20px] border border-line bg-white py-3 pl-4 pr-1 shadow-float md:left-auto md:w-[360px] lg:bottom-6"
       >
         <img src="/brand/app-icons/hockia-pwa-192.png?v=2" alt="" width={48} height={48} className="hidden h-12 w-12 shrink-0 rounded-[11px] min-[360px]:block" />
         <div className="min-w-0 flex-1">
@@ -272,7 +257,7 @@ export default function InstallPrompt() {
   if (typeof window !== 'undefined' && (window as unknown as { __PRERENDER__?: boolean }).__PRERENDER__) return null
 
   return (
-    <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 md:left-auto md:right-4 md:bottom-6 md:w-80 bg-white rounded-xl shadow-2xl border border-gray-200 p-4 z-50 animate-slide-up">
+    <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 md:left-auto md:right-4 md:w-80 lg:bottom-6 bg-white rounded-xl shadow-2xl border border-gray-200 p-4 z-50 animate-slide-up">
       <button
         onClick={handleDismiss}
         className="absolute top-2 right-2 p-1 hover:bg-gray-100 rounded-full transition-colors"
