@@ -219,7 +219,7 @@ export default function InstallPrompt() {
     return (
       <div
         data-testid="store-card"
-        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 flex animate-slide-up items-center gap-3 rounded-[20px] border border-line bg-white py-3 pl-4 pr-1 shadow-float md:left-auto md:w-[360px] lg:bottom-6"
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 flex animate-slide-up items-center gap-3 rounded-[20px] border border-line bg-white py-3 pl-4 pr-1 shadow-card md:left-auto md:w-[360px] lg:bottom-6"
       >
         <img src="/brand/app-icons/hockia-pwa-192.png?v=2" alt="" width={48} height={48} className="hidden h-12 w-12 shrink-0 rounded-[11px] min-[360px]:block" />
         <div className="min-w-0 flex-1">
