@@ -93,7 +93,9 @@ export default function InstallPrompt() {
   const cookieOpen = useBottomPromptActive(COOKIE_BANNER_OVERLAY)
   const onAuthRoute = matchesRoutePrefix(location.pathname, AUTH_FLOW_PREFIXES)
   const hasInstallOption = installState !== 'installed' && installState !== 'idle'
-  const shown = !isNative && !isDismissed && hasInstallOption && !onAuthRoute && priorSession && !termsOpen && !cookieOpen
+  // Members only: on a visitor's iPhone the card covered the home page's
+  // buttons and competed with the App Store link beside it (2026-12-21).
+  const shown = !!userId && !isNative && !isDismissed && hasInstallOption && !onAuthRoute && priorSession && !termsOpen && !cookieOpen
 
   // Coordinate with the other bottom prompts so they never stack.
   useBottomPrompt(INSTALL_OVERLAY, shown)
@@ -204,7 +206,7 @@ export default function InstallPrompt() {
     return null
   }
 
-  // First app visit, or the Terms gate / cookie banner holds the slot.
+  // A visitor, the first app visit, or the Terms gate / cookie banner holds the slot.
   if (!shown) return null
 
   // iOS Safari instructions
