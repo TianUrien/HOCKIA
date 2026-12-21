@@ -21,6 +21,7 @@ import {
   COACH_POSITIONS, coachTeamHint, DESCRIPTION_MAX, DURATION_OPTIONS, durationLabel, LEVELS, PACKAGE_KEYS, PAY_OPTIONS, PLAYER_POSITIONS, TITLE_MAX,
   checkStepCopy, draftAsVacancy, draftFromRow, draftToEditPatch, draftToRow, emptyDraft, hardnessFootnote, locationIsFromClub, recruitingTarget, roleChecklist, rolePostedPath,
   levelHint, offerStepCopy, skillsFor, startLabel, stepProblem, switchRoleType, teamsFor, type PostRoleDraft, type Step,
+  publisherDefaults,
 } from '@/lib/postRole'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
 import { Chips, HardnessPill, Muted, Section, Segments, TeamChips } from './roleFormUi'
@@ -141,16 +142,16 @@ export default function PostRoleScreen({ draftId }: Props) {
     set('coverUrl', null)
     if (previous) void deleteStorageObject({ bucket: 'role-covers', publicUrl: previous, context: 'post-role:remove-cover' })
   }
-  const clubCountry = profile?.nationality_country_id ? getCountryById(profile.nationality_country_id) : null
   // A coach who recruits posts here too (on behalf of their club or academy);
   // their roles live under Opportunities · My opportunities.
   const isCoachPublisher = profile?.role === 'coach'
   const rolesHome = isCoachPublisher ? '/opportunities?view=mine' : '/opportunities'
-  const defaults = useMemo(() => ({
-    baseLocation: profile?.base_location ?? null,
-    countryName: clubCountry?.name ?? null,
-    organizationName: isCoachPublisher ? profile?.current_club ?? null : null,
-  }), [profile?.base_location, clubCountry?.name, isCoachPublisher, profile?.current_club])
+  // A coach's country is where they are based, never their passport (publisherDefaults).
+  const publisher = publisherDefaults(profile, (id) => getCountryById(id)?.name)
+  const defaults = useMemo(
+    () => ({ baseLocation: publisher.baseLocation, countryName: publisher.countryName, organizationName: publisher.organizationName }),
+    [publisher.baseLocation, publisher.countryName, publisher.organizationName],
+  )
 
   const stepRef = useRef(1)
   const [step, setStep] = useState<Step>(checkMode ? 3 : 1)

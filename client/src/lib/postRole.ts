@@ -202,6 +202,39 @@ export interface ClubDefaults {
   organizationName?: string | null
 }
 
+/** The profile fields the posting screen's defaults are read from. */
+export interface PublisherProfile {
+  role?: string | null
+  base_location?: string | null
+  base_country_id?: number | null
+  nationality_country_id?: number | null
+  current_club?: string | null
+}
+
+/**
+ * Where a new role is prefilled from.
+ *
+ * A club's `nationality_country_id` is the club's own country. On a coach the
+ * same field is their passport, which says nothing about where the team plays:
+ * a coach with an Argentine passport, based in Santander, published a role as
+ * "Santander, Argentina" (production, 2026-12-21). So a coach's country comes
+ * from where they are based, the same source as the prefilled city. When that
+ * is not known, nothing is prefilled and the coach picks the place: a city
+ * with a guessed country is worse than an empty field.
+ */
+export function publisherDefaults(profile: PublisherProfile | null | undefined, countryNameById: (id: number) => string | null | undefined): ClubDefaults {
+  const name = (id: number | null | undefined) => (id ? countryNameById(id)?.trim() || null : null)
+  if (profile?.role !== 'coach') {
+    return { baseLocation: profile?.base_location ?? null, countryName: name(profile?.nationality_country_id), organizationName: null }
+  }
+  const organizationName = profile.current_club ?? null
+  const written = (profile.base_location ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+  const countryName = name(profile.base_country_id) ?? (written.length > 1 ? written[written.length - 1] : null)
+  return countryName
+    ? { baseLocation: profile.base_location ?? null, countryName, organizationName }
+    : { baseLocation: null, countryName: null, organizationName }
+}
+
 /** City and country prefilled from the club profile ("Kilkenny, Ireland"). */
 export function locationFromClub({ baseLocation, countryName }: ClubDefaults): { city: string; country: string } {
   const parts = (baseLocation ?? '').split(',').map((s) => s.trim()).filter(Boolean)
