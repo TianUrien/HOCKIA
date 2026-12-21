@@ -35,6 +35,7 @@ import {
   type OfferObjective,
   type OfferRole,
   startFromDay,
+  campaignSubmitCopy,
 } from '@/lib/brandOffers'
 import { OfferThumb, OfferPill } from './OfferParts'
 import { CampaignPreview } from './CampaignPreview'
@@ -84,6 +85,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
   const countryNames = names(f.country_ids)
 
   const isChange = offer?.status === 'live' || offer?.status === 'paused'
+  const submitCopy = campaignSubmitCopy(offer?.status)
   const objective = f.objective ?? null
   const needsOpen = objective === 'ambassador' && !openToPartners
   // Same rule as the server: only a running campaign that already has an end
@@ -117,13 +119,13 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
     <div className="space-y-2">
       {tried && missing ? <p className="text-secondary text-status-danger" role="alert">{missing}</p> : null}
       <Button block onClick={submit} loading={saving === 'submit'} disabled={busy} data-testid="offer-send">
-        {isChange ? t('offerEditor.publishChanges') : t('offerEditor.publish')}
+        {submitCopy.button}
       </Button>
       {layout === 'desktop' && !isChange ? (
         <Button block variant="tonal" onClick={() => onSave(f, false)} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
       ) : null}
       <p className="text-secondary text-ink-2">
-        {isChange ? t('offerEditor.noteChangesPhone') : t('offerEditor.noteNew')}
+        {submitCopy.notePhone}
       </p>
     </div>
   )
@@ -322,14 +324,14 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
           <div className="min-w-0 flex-1">
             {tried && missing ? <p className="text-secondary text-status-danger" role="alert">{missing}</p> : null}
             <p className="text-secondary text-ink-2">
-              {isChange ? t('offerEditor.noteChangesDesktop') : t('offerEditor.noteNew')}
+              {submitCopy.noteDesktop ?? t('offerEditor.noteNew')}
             </p>
           </div>
           {!isChange ? (
             <Button variant="secondary" className="rounded-full" onClick={() => onSave(f, false)} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
           ) : null}
           <Button className="rounded-full" onClick={submit} loading={saving === 'submit'} disabled={busy} data-testid="offer-send">
-            {isChange ? t('offerEditor.publishChanges') : t('offerEditor.publish')}
+            {submitCopy.button}
           </Button>
         </div>
       </div>
