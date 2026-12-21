@@ -162,22 +162,27 @@ describe('post-onboarding overlays — one at a time', () => {
     expect(cookieBanner()).not.toBeInTheDocument()
   })
 
-  it('a visitor never gets the install card, however often they come back', async () => {
+  it.each([
+    ['a visitor who comes back never gets the install card', null, false],
+    ['a member who comes back to the same page does', { id: 'u-1' }, true],
+  ])('%s', async (_name, user, shows) => {
     recordAppVisit()
     newSession()
-    mocks.user = null
+    localStorage.setItem('hockia-terms-u-1-1.1', 'accepted')
+    mocks.user = user
     mocks.consent = 'declined'
     renderApp('/')
     offerInstall()
 
     await waitFor(() => expect(screen.getByText('APP CONTENT')).toBeInTheDocument())
     expect(cookieBanner()).not.toBeInTheDocument()
-    expect(installCard()).not.toBeInTheDocument()
+    expect(!!installCard()).toBe(shows)
+    expect(localStorage.getItem('pwa-install-visible')).toBe(shows ? '1' : null)
   })
 
   it('the hidden-route lists still apply (no install card on /signup)', async () => {
     localStorage.setItem('hockia-first-app-session', 'an-earlier-session')
-    mocks.user = null
+    localStorage.setItem('hockia-terms-u-1-1.1', 'accepted')
     mocks.consent = 'accepted'
     renderApp('/signup')
     offerInstall()
