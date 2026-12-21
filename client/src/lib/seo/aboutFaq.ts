@@ -71,7 +71,7 @@ function faqItemsEs(facts: DirectoryFacts): FaqItem[] {
     { id: 'apply', question: '¿Cómo me postulo a una oportunidad?', answer: 'Crea un perfil gratis, abre la oportunidad y postúlate. El club ve tu perfil, tu trayectoria como jugador/a o entrenador/a y tus referencias.' },
     { id: 'sport', question: '¿Hockia es de hockey sobre césped o sobre hielo?', answer: 'Solo de hockey sobre césped.' },
     { id: 'app', question: '¿Cómo consigo la app?', answer: 'Hockia está en App Store y Google Play, y funciona en cualquier navegador en inhockia.com.' },
-    { id: 'who-runs', question: '¿Quién está detrás de Hockia?', answer: 'Hockia fue fundada por Cristian Urien y la hace un equipo chico e independiente de gente del hockey sobre césped.' },
+    { id: 'who-runs', question: '¿Quién está detrás de Hockia?', answer: 'Detrás de Hockia hay un equipo pequeño e independiente de gente del hockey sobre césped.' },
   ]
 }
 
@@ -87,7 +87,7 @@ export function faqItems(facts: DirectoryFacts, lang: Lang = 'en'): FaqItem[] {
     { id: 'apply', question: 'How do I apply for a role?', answer: 'Create a free profile, open the role and apply. The club sees your profile, playing or coaching history and references.' },
     { id: 'sport', question: 'Is Hockia for field hockey or ice hockey?', answer: 'Field hockey only.' },
     { id: 'app', question: 'How do I get the app?', answer: 'Hockia is on the App Store and Google Play, and works in any browser at inhockia.com.' },
-    { id: 'who-runs', question: 'Who runs Hockia?', answer: 'Hockia was founded by Cristian Urien and is built by a small independent team of field hockey people.' },
+    { id: 'who-runs', question: 'Who runs Hockia?', answer: 'Hockia is built by a small independent team of field hockey people.' },
   ]
 }
 
