@@ -20,6 +20,7 @@ export function VisitorBar() {
   const user = useAuthStore((s) => s.user)
   const loading = useAuthStore((s) => s.loading)
   if (IS_NATIVE || loading || user) return null
+  const here = pathname + search
   return (
     <nav aria-label={t('nav.visitorBar')} data-testid="visitor-bar" className="flex min-h-16 items-center px-4 pt-[env(safe-area-inset-top)] lg:hidden">
       <Link
@@ -31,12 +32,12 @@ export function VisitorBar() {
         <img src="/brand/wordmark/hockia-wordmark-black.svg" alt="" width={153} height={42} className="hidden h-4 w-auto min-[360px]:block" />
       </Link>
       <Link
-        to={signInPath(pathname + search)}
+        to={signInPath(here)}
         className="ml-auto mr-1 flex h-11 items-center rounded-full px-3 text-[15px] font-semibold text-ink-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
         {t('nav.visitorLogIn')}
       </Link>
-      <Link to="/signup" onClick={() => trackSignupCtaClick('visitor_bar')} className={buttonClassName({ size: 'small' })}>
+      <Link to={`/signup?next=${encodeURIComponent(here)}`} onClick={() => trackSignupCtaClick('visitor_bar')} className={buttonClassName({ size: 'small' })}>
         {t('nav.visitorJoin')}
       </Link>
     </nav>

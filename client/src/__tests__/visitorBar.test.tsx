@@ -14,11 +14,11 @@ const show = () => render(<MemoryRouter initialEntries={['/community?role=player
 describe('VisitorBar', () => {
   beforeEach(() => { h.auth = { user: null, loading: false }; h.native = false })
 
-  it('gives a visitor the home page, log in and join', () => {
+  it('gives a visitor the home page, log in and join, both back to this page', () => {
     show()
     expect(screen.getByRole('link', { name: 'Hockia, go home' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/signin?next=%2Fcommunity%3Frole%3Dplayer')
-    expect(screen.getByRole('link', { name: 'Join free' })).toHaveAttribute('href', '/signup')
+    expect(screen.getByRole('link', { name: 'Join free' })).toHaveAttribute('href', '/signup?next=%2Fcommunity%3Frole%3Dplayer')
   })
 
   it('stays away from members, from the wait for the session and from the apps', () => {
