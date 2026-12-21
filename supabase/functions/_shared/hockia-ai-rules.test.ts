@@ -73,7 +73,7 @@ Deno.test('the member\'s gender is never inferred, in either language', async ()
   const { system } = await sentFor(PLAYER)
   assertStringIncludes(system, 'Never infer the member\'s gender')
   assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, 'Never infer the member\'s gender')
-  assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, 'sin pasaporte de la UE')
+  assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, '"si necesitas visa", never "como no comunitaria"')
 })
 
 Deno.test('the waiting step has a Spanish label', () => {
@@ -96,12 +96,24 @@ Deno.test('a fact the profile does not hold is never taken from the language', a
 Deno.test('the question wins over the profile, and no visa route is stated for a passport', async () => {
   const { system } = await sentFor(PLAYER)
   assertStringIncludes(system, 'What the member writes in the question wins over the profile')
-  assertStringIncludes(system, 'says where the member comes from, not where they live')
+  assertStringIncludes(system, 'says where the member comes from, not which passport they hold and not where they live')
   assertStringIncludes(system, 'Never state as fact which visa or permit route applies to a specific passport')
   assertStringIncludes(system, 'the embassy or consulate of the destination country confirms which one applies')
   for (const term of ['ball = bocha', 'stick = palo', 'manejo de palo', 'equipment or gear = equipamiento']) {
     assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, term)
   }
   assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, 'el país donde vives')
+})
+
+Deno.test('nationality is not a passport, the transfer has one explanation, and no claims about clubs', async () => {
+  const { system } = await sentFor(PLAYER)
+  for (const must of [
+    'The profile holds a nationality, not a passport',
+    'It never decides the route',
+    'The hockey federations of both countries handle it',
+    'Never claim what clubs, coaches or recruiters do or look at first',
+    'In advice, do not refer to yourself',
+    "a stick's bow is the curve of the stick and only that",
+  ]) assertStringIncludes(system, must)
 })
 

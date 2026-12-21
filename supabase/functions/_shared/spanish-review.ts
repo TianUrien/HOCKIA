@@ -20,23 +20,27 @@
 import { SPANISH_OUTPUT_INSTRUCTION } from './ai-language.ts'
 
 /**
- * How long the review may take before the draft is shown instead. The review
- * runs at the model's default reasoning effort (see below), so it needs about
- * as long as writing the answer did.
+ * How long the review may take before the draft is shown instead. At low
+ * effort it took 1.6 to 6.7 s in the first staging run.
  */
-export const REVIEW_TIMEOUT_MS = 25_000
+export const REVIEW_TIMEOUT_MS = 12_000
 /**
  * Room for a 250-word answer (about 500 tokens) plus the model's reasoning,
  * which counts toward this limit. Same budget as the answer itself.
  */
 export const REVIEW_MAX_TOKENS = 2560
 /**
- * No `output_config` is sent: the review reasons at the model's default
- * effort. It first ran at low effort (2026-12-20) and let through a gendered
- * word ("parado") and a sentence that meant nothing ("Alemania no es parte de
- * tu pasaporte") in ten answers. The UX lead and the founder chose quality
- * over seconds, so do not lower this without asking.
+ * Low reasoning effort, for this call only; the call that answers the member
+ * keeps full reasoning (founder decision). Measured on staging, twice:
+ * - low effort (2026-12-20): 1.6 to 6.7 s added, no timeouts in ten answers.
+ * - default effort (2026-12-21): 1.5 to 25 s added, typically 13 s, total
+ *   waits up to 35 s, and two of twelve reviews timed out, so those members
+ *   waited longest and got the unreviewed text (one with voseo). The extra
+ *   reasoning did not make the text cleaner.
+ * What fixed the wording between the runs were the rules in the prompts, so
+ * a fault the review misses is fixed there, not by raising this.
  */
+export const REVIEW_OUTPUT = { effort: 'low' } as const
 /** The reviewed text must stay within this share of the draft's length. */
 const MIN_LENGTH_RATIO = 0.7
 const MAX_LENGTH_RATIO = 1.3
@@ -52,9 +56,11 @@ export const SPANISH_REVIEW_SYSTEM = [
   '',
   'FIX:',
   '- Voseo, always. Rewrite every "vos" form as "tú": "podés" → "puedes", "querés" → "quieres", "tenés" → "tienes", "probalo" → "pruébalo", "fijate" → "fíjate", "contame" → "cuéntame", "vos misma" → "por tu cuenta". Never "usted".',
-  '- Any word that states or assumes the member\'s gender. Reword so no gender is needed: "como ciudadano australiano" → "con pasaporte australiano"; "vos misma" or "tú mismo" → "por tu cuenta"; "si estás interesada" → "si te interesa"; "bienvenido" → "te doy la bienvenida". Naming the category the member plays in ("Damas", "Caballeros") is fine and stays.',
-  '- Doublets for people who are not role names ("entrenadores/as", "compañeros/as"): use gender-free wording ("el cuerpo técnico", "quienes juegan contigo", "integrantes del club"). The doublets "Jugador/a", "Entrenador/a" and "Árbitro/a" stay when they name the role.',
-  '- A sentence that says nothing or contradicts itself ("Alemania no es parte de tu pasaporte"): rewrite it to say what the surrounding text plainly means ("Sin pasaporte de la UE"), and if the meaning cannot be told, keep the sentence as it is.',
+  '- Any word that states or assumes the member\'s gender. Reword so no gender is needed: "como ciudadano australiano" → "con tu nacionalidad australiana"; "vos misma" or "tú mismo" → "por tu cuenta"; "si estás interesada" → "si te interesa"; "bienvenido" → "te doy la bienvenida". Naming the category the member plays in ("Damas", "Caballeros") is fine and stays.',
+  '- Slash doublets, role names included ("entrenadores/as", "otros jugadores/as", "delantero/a puro"): no slash in any sentence. Use gender-free wording ("el cuerpo técnico", "quienes juegan contigo", "el plantel", "quienes juegan adelante", "integrantes del club"). The only exception is a label quoted exactly as the app shows it. This is stricter than the general rules below, which allow a doublet for a role name: in an answer, none.',
+  '- The international transfer is "transferencia internacional" or "pase internacional": never "transfer", "clearance" or the English term in brackets. The abbreviation ITC may stay.',
+  '- English or slang where Spanish has the word: "box-to-box", "punch", "full carbono", "drag flick" (write "arrastrada").',
+  '- A sentence that says nothing or contradicts itself: rewrite it only if the surrounding text makes its meaning plain, without adding any fact. If it does not, remove nothing and keep the sentence as it is.',
   '- Hockia AI describing itself as a player or coach ("priorizo control sobre pegada"): say it as advice ("prioriza el control").',
   '- Hockey words: the ball is "bocha" (never "bola" or "pelota"), the stick is "palo" (never "stick"), stick skills or hand speed are "manejo de palo". Equipment is "equipamiento", never "equipo", which means the team.',
   '- A country, nationality or consulate the draft takes from the language it is written in and not from anything stated (for example "el consulado alemán en Argentina" when nothing says the member lives in Argentina): write it without the assumption ("la embajada o el consulado de Alemania en el país donde vives"). If the draft says where the member lives or which passport they hold as a fact, keep it: you cannot know it is wrong.',
@@ -177,6 +183,7 @@ export async function reviewSpanishAnswer(
       body: JSON.stringify({
         model: opts.model,
         max_tokens: REVIEW_MAX_TOKENS,
+        output_config: REVIEW_OUTPUT,
         system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: SPANISH_REVIEW_SYSTEM }],
         messages: [{ role: 'user', content: `<draft>\n${draft}\n</draft>` }],
       }),
