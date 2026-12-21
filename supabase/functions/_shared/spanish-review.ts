@@ -52,7 +52,7 @@ export const SPANISH_REVIEW_SYSTEM = [
   '- Every fact, number, date, name of a person, club, league, federation, country or city, and every step, in the same order. Do not add information, advice, warnings or examples. Do not remove any.',
   '- The structure: the same paragraphs, the same numbered or labelled blocks, the same line breaks.',
   '- The closing question or offer, with the same meaning.',
-  '- Proper names and official terms in another language (a club name, "Deutscher Hockey-Bund", "Anmeldung", "International Transfer").',
+  '- Proper names and official terms in another language (a club name, "Deutscher Hockey-Bund", "Anmeldung").',
   '',
   'FIX:',
   '- Voseo, always. Rewrite every "vos" form as "tú": "podés" → "puedes", "querés" → "quieres", "tenés" → "tienes", "probalo" → "pruébalo", "fijate" → "fíjate", "contame" → "cuéntame", "vos misma" → "por tu cuenta". Never "usted".',
@@ -69,7 +69,7 @@ export const SPANISH_REVIEW_SYSTEM = [
   '',
   'If the draft already follows every rule, return it unchanged, word for word.',
   '',
-  'Output: only the corrected answer as plain text. No preface, no notes, no quotation marks around it, no markdown.',
+  'Output: the corrected answer, and nothing else, between <answer> and </answer>. Exactly one pair of those tags. Inside them only the text the member will read: no preface, no note about what you changed or did not change, no mention of a draft or of these rules, no quotation marks around it, no markdown. Write nothing before <answer> and nothing after </answer>.',
   '',
   'The full writing rules for Spanish on HOCKIA:',
   SPANISH_OUTPUT_INSTRUCTION,
@@ -123,6 +123,26 @@ export function countSpanishIssues(text: string): { voseo: number; gendered: num
 // ── The safety check ──────────────────────────────────────────────────────
 
 const numbers = (text: string) => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).sort()
+const lineCount = (text: string) => text.split('\n').filter((l) => l.trim()).length
+/** Words a copy editor says about its own work, never an answer to a member. */
+const REVIEW_VOICE = /(?<![\p{L}])(?:draft|borrador|sin cambios|sin modificaciones|lo devuelvo|la devuelvo|versión corregida|texto corregido|respuesta corregida|sigue las reglas|cumple (?:con )?las reglas|no changes|unchanged)(?![\p{L}])/iu
+
+/**
+ * The text between the one <answer> pair of a review reply, or null when the
+ * reply is not in that shape: no tags, an unclosed tag, more than one pair, a
+ * closing tag first. Anything outside the pair is dropped, which is where a
+ * preface or a closing note lands. Code takes the answer; the model's word
+ * that it wrote "only the answer" is not relied on.
+ */
+export function extractReviewedAnswer(reply: string): string | null {
+  const opens = reply.match(/<answer>/g)?.length ?? 0
+  const closes = reply.match(/<\/answer>/g)?.length ?? 0
+  if (opens !== 1 || closes !== 1) return null
+  const start = reply.indexOf('<answer>') + '<answer>'.length
+  const end = reply.indexOf('</answer>')
+  if (end < start) return null
+  return reply.slice(start, end).trim()
+}
 
 /**
  * Why a reviewed text is not used, or null when it may replace the draft.
@@ -131,9 +151,20 @@ const numbers = (text: string) => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).sort()
  * no answer that shrank or grew beyond a rewording. Names cannot be checked
  * here and are not claimed to be.
  */
-export function reviewRejection(draft: string, reviewed: string): 'empty' | 'numbers' | 'length' | null {
+export function reviewRejection(draft: string, reviewed: string): 'empty' | 'format' | 'note' | 'numbers' | 'length' | null {
   const out = reviewed.trim()
   if (!out) return 'empty'
+  // No tag of ours may reach the screen, whatever the path.
+  if (/<\/?\s*(?:answer|draft)\b/i.test(out)) return 'format'
+  // The review's own voice. On staging (2026-12-21) one answer in twelve was
+  // shown as "El draft ya sigue las reglas. Lo devuelvo sin cambios:" and then
+  // the answer. The prompt forbids it; this is what holds when it happens.
+  // A note adds a line the draft does not have, and the review must keep the
+  // draft's lines, so more lines than the draft is never a rewording.
+  if (lineCount(out) > lineCount(draft)) return 'note'
+  // A note squeezed onto an existing line: it talks about the draft or the
+  // rules, which an answer to a member never does unless the draft did.
+  if (REVIEW_VOICE.test(out) && !REVIEW_VOICE.test(draft)) return 'note'
   const a = numbers(draft)
   const b = numbers(out)
   if (a.length !== b.length || a.some((n, i) => n !== b[i])) return 'numbers'
@@ -149,6 +180,8 @@ export type ReviewOutcome =
   | 'unchanged'        // the review returned the draft as it was
   | 'kept_draft:error' | 'kept_draft:timeout' | 'kept_draft:cut'
   | 'kept_draft:empty' | 'kept_draft:numbers' | 'kept_draft:length'
+  | 'kept_draft:format' // the reply was not one <answer> pair, or a tag was left in the text
+  | 'kept_draft:note'   // the review's own words were in the text
 
 export interface SpanishReview {
   /** What the member is shown: the reviewed text, or the draft. */
@@ -198,10 +231,14 @@ export async function reviewSpanishAnswer(
     }
     // A reply that hit the limit is a text with its end missing: never show it.
     if (data.stop_reason === 'max_tokens') return kept('kept_draft:cut', usage)
-    const reviewed = (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('').trim()
+    const reply = (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('')
+    const reviewed = extractReviewedAnswer(reply)
+    if (reviewed === null) return kept('kept_draft:format', usage)
+    // The whole draft inside the reviewed text means nothing was corrected:
+    // show the draft itself, so anything written around it is not shown.
+    if (reviewed.includes(draft.trim())) return { text: draft, outcome: 'unchanged', ms: now() - started, usage }
     const rejected = reviewRejection(draft, reviewed)
     if (rejected) return kept(`kept_draft:${rejected}`, usage)
-    if (reviewed === draft.trim()) return { text: draft, outcome: 'unchanged', ms: now() - started, usage }
     return { text: reviewed, outcome: 'applied', ms: now() - started, usage }
   } catch (err) {
     const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')

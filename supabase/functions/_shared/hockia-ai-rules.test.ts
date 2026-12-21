@@ -117,3 +117,8 @@ Deno.test('nationality is not a passport, the transfer has one explanation, and 
   ]) assertStringIncludes(system, must)
 })
 
+Deno.test('one statement of what a lower bow is for, and the curve is named in Spanish', async () => {
+  const { system } = await sentFor(PLAYER)
+  assertStringIncludes(system, 'A lower bow favours drag flicks and lifted balls; a higher, gentler bow is more versatile for control and passing.')
+})
+
