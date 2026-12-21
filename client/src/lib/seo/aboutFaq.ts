@@ -71,7 +71,7 @@ function faqItemsEs(facts: DirectoryFacts): FaqItem[] {
     { id: 'apply', question: '¿Cómo me postulo a una oportunidad?', answer: 'Crea un perfil gratis, abre la oportunidad y postúlate. El club ve tu perfil, tu trayectoria como jugador/a o entrenador/a y tus referencias.' },
     { id: 'sport', question: '¿Hockia es de hockey sobre césped o sobre hielo?', answer: 'Solo de hockey sobre césped.' },
     { id: 'app', question: '¿Cómo consigo la app?', answer: 'Hockia está en App Store y Google Play, y funciona en cualquier navegador en inhockia.com.' },
-    { id: 'who-runs', question: '¿Quién está detrás de Hockia?', answer: 'Hockia la hace un equipo chico e independiente de gente del hockey sobre césped.' },
+    { id: 'who-runs', question: '¿Quién está detrás de Hockia?', answer: 'Detrás de Hockia hay un equipo pequeño e independiente de gente del hockey sobre césped.' },
   ]
 }
 
