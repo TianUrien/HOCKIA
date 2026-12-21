@@ -107,9 +107,12 @@
   "install": {
     "dismiss": "Dismiss",
     "title": "Install Hockia",
-    "iosBody": "Add to your home screen for the best experience",
-    "iosStepShare": "Tap <icon/> Share",
-    "iosStepAdd": "Tap <icon/> Add to Home Screen",
+    "storeTitle": "Hockia app",
+    "iosLine": "Free on the App Store",
+    "androidLine": "Free on Google Play",
+    "get": "Get",
+    "iosGetLabel": "Get the Hockia app on the App Store",
+    "androidGetLabel": "Get the Hockia app on Google Play",
     "body": "Get quick access from your home screen",
     "button": "Install App"
   },
