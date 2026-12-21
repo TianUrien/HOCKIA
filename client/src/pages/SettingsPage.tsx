@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { PageSurface } from '@/components/nav/PageSurface'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
+import CookieChoiceButton from '@/components/CookieChoiceButton'
 import {
   Mail,
   Lock,
@@ -10,6 +11,7 @@ import {
   Loader2,
   ChevronRight,
   Shield,
+  Cookie,
   FileText,
   HelpCircle,
   Info,
@@ -1066,6 +1068,13 @@ export default function SettingsPage() {
             {expandedSection === 'legal' && (
               <div className="px-4 pb-4 space-y-1">
                 <LinkRow to="/privacy-policy" icon={Shield} label={t('links.privacyPolicy')} />
+                <CookieChoiceButton className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-left transition-colors hover:bg-gray-50">
+                  <span className="flex items-center gap-3">
+                    <Cookie className="h-5 w-5 text-gray-500" aria-hidden />
+                    <span className="text-gray-700">{t('legal.cookies')}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden />
+                </CookieChoiceButton>
                 <LinkRow to="/terms" icon={FileText} label={t('links.terms')} />
               </div>
             )}

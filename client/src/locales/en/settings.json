@@ -169,7 +169,8 @@
     "label": "Terms and privacy policy",
     "title": "Terms & privacy policy",
     "terms": "Terms of service",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "cookies": "Cookies"
   },
   "notifications": {
     "parent": "Settings",

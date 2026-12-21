@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+import { openCookieChoice } from '@/lib/cookieConsent'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { PageSurface } from '@/components/nav/PageSurface'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
@@ -281,6 +283,8 @@ function Hub({ go, back }: { go: (s: SettingsSection | 'account') => void; back:
           <div className="mt-3 divide-y divide-line overflow-hidden rounded-card bg-surface-grouped">
             <SettingsRow title={t('legal.terms')} onClick={() => navigate('/terms')} />
             <SettingsRow title={t('legal.privacy')} onClick={() => navigate('/privacy-policy')} />
+            {/* Web only: the apps have no cookie question. */}
+            {!Capacitor.isNativePlatform() && <SettingsRow title={t('legal.cookies')} onClick={() => { setLegal(false); openCookieChoice() }} />}
           </div>
         </div>
       </BottomSheet>

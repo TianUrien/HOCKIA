@@ -77,8 +77,8 @@
     "body": "Cookies show us what works for players and clubs. Never for ads. <privacyLink>Privacy Policy</privacyLink>",
     "decline": "Decline",
     "accept": "Accept cookies",
-    "nowAccepted": "Your answer now: accepted.",
-    "nowDeclined": "Your answer now: declined.",
+    "nowAccepted": "Your current answer: accepted.",
+    "nowDeclined": "Your current answer: declined.",
     "close": "Close without changing"
   },
   "errorBoundary": {

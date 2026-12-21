@@ -244,7 +244,7 @@ export default function PrivacyPolicy() {
                 <strong>What does not depend on that answer.</strong> Some features need a record of what signed-in members do: who viewed your profile, how many members saw an opportunity, and how a brand's campaigns and products are doing. Those records include your country and a scrambled version of your IP address, which also helps us recognise people we have blocked. We also keep what is needed for security, such as limiting sign-in attempts, and for error and speed reports, and we count how often our short links are opened.
               </p>
               <p>
-                <strong>Changing your mind.</strong> You can change your answer at any time, here or with the "Cookies" link at the bottom of our public pages. If you decline after having accepted, measurement stops at once and we delete its cookies and identifiers from your browser. Data already collected is not deleted automatically; you can ask us to delete it.
+                <strong>Changing your mind.</strong> You can change your answer at any time, here, with the "Cookies" link at the bottom of our public pages, or in Settings. If you decline after having accepted, measurement stops at once and we delete its cookies and identifiers from your browser. Data already collected is not deleted automatically; you can ask us to delete it.
               </p>
               <CookieChoiceButton className="flex min-h-11 items-center font-medium text-ink-1 underline underline-offset-2">Change my cookie answer</CookieChoiceButton>
               <p>

@@ -121,7 +121,7 @@ describe('changing the answer later', () => {
     page()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cookies' }))
-    expect(screen.getByText('Your answer now: accepted.')).toBeInTheDocument()
+    expect(screen.getByText('Your current answer: accepted.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(localStorage.getItem(KEY)).toBe('declined')
