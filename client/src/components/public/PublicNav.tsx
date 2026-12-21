@@ -20,8 +20,10 @@ const NAV_LINK = 'flex h-11 items-center rounded-lg text-[15px] font-medium lead
 
 /**
  * The public site's top bar. Over the photo at the top, with its own shade so
- * the links read on any picture. Past 8 px of scroll it becomes a floating
- * capsule, dark or white to match the section under it (`tone`).
+ * the links read on any picture: it runs past the bar so it is still dark at
+ * the foot of the words (4.5:1 over the pale stick tape of the home photo).
+ * Past 8 px of scroll it becomes a floating capsule, dark or white to match
+ * the section under it (`tone`).
  */
 export default function PublicNav({ onJoin, tone = 'dark' }: { onJoin?: () => void; tone?: NavTone }) {
   const t = useLandingT()
@@ -35,7 +37,7 @@ export default function PublicNav({ onJoin, tone = 'dark' }: { onJoin?: () => vo
       aria-label={t('nav.primary')}
       data-state={scrolled ? 'scrolled' : 'top'}
       className={`fixed inset-x-0 top-0 z-40 transition-[padding,background-color] duration-[240ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${
-        scrolled ? 'px-3 pt-[calc(env(safe-area-inset-top)+10px)]' : 'bg-gradient-to-b from-night/80 to-transparent px-0 pt-[env(safe-area-inset-top)]'
+        scrolled ? 'px-3 pt-[calc(env(safe-area-inset-top)+10px)]' : 'px-0 pt-[env(safe-area-inset-top)] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-[165%] before:bg-gradient-to-b before:from-night/85 before:via-night/70 before:via-45% before:to-transparent'
       }`}
     >
       <div
