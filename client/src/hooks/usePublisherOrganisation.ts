@@ -1,6 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
+import { useLinkedWorldClub } from '@/hooks/useLinkedWorldClub'
 import { publisherOrganisation, type OrganisationRole, type PublisherOrganisation } from '@/lib/coachRoles'
 
 /**
@@ -14,16 +13,6 @@ export function usePublisherOrganisation(role?: OrganisationRole | null): Publis
   const profile = useAuthStore((s) => s.profile)
   const isCoach = profile?.role === 'coach'
   const worldClubId = isCoach ? role?.world_club_id ?? profile?.current_world_club_id ?? null : null
-  const { data: worldClub = null } = useQuery({
-    queryKey: ['world-club-crest', worldClubId],
-    enabled: !!worldClubId,
-    staleTime: 10 * 60_000,
-    retry: false,
-    queryFn: async (): Promise<{ club_name: string | null; avatar_url: string | null } | null> => {
-      const { data, error } = await supabase.from('world_clubs').select('club_name, avatar_url').eq('id', worldClubId as string).maybeSingle()
-      if (error) return null
-      return (data as { club_name: string | null; avatar_url: string | null } | null) ?? null
-    },
-  })
+  const { data: worldClub = null } = useLinkedWorldClub(worldClubId)
   return publisherOrganisation(profile, role, worldClub)
 }

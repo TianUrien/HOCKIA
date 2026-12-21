@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabase'
 import type { CrestPalette } from '@/lib/crestPalette'
+import { useLinkedWorldClub } from '@/hooks/useLinkedWorldClub'
 import { useClubCrestPalettes, useWorldClubCrestPalettes } from '@/hooks/useClubCrestColors'
 
 export interface OwnerCrest {
@@ -11,13 +10,11 @@ export interface OwnerCrest {
   clubName: string | null
   /**
    * The country of the directory club a coach is linked to. `undefined` while
-   * it is still being read, `null` when there is no linked club or it has no
-   * country: a role's place is only decided once this is known.
+   * it is still being read or the read failed, `null` when there is no linked
+   * club or the club was read and has no country: a role's place is only decided once this is known.
    */
   clubCountryId?: number | null
 }
-
-type LinkedClub = { club_name: string | null; avatar_url: string | null; country_id?: number | null }
 
 type Owner = { id: string; role?: string | null; avatar_url?: string | null; full_name?: string | null; current_world_club_id?: string | null; current_club?: string | null } | null | undefined
 
@@ -30,23 +27,16 @@ type Owner = { id: string; role?: string | null; avatar_url?: string | null; ful
 export function useOwnerCrest(owner: Owner): OwnerCrest {
   const isCoach = owner?.role === 'coach'
   const worldClubId = isCoach ? owner?.current_world_club_id ?? null : null
-  const { data: worldClub, isPending: clubPending } = useQuery({
-    queryKey: ['world-club-crest', worldClubId],
-    enabled: !!worldClubId,
-    staleTime: 10 * 60_000,
-    retry: false,
-    queryFn: async (): Promise<LinkedClub | null> => {
-      const { data, error } = await supabase.from('world_clubs').select('club_name, avatar_url, country_id').eq('id', worldClubId as string).maybeSingle()
-      return error ? null : (data as LinkedClub | null)
-    },
-  })
+  const { data: worldClub, isSuccess: clubRead } = useLinkedWorldClub(worldClubId)
   const clubs = useMemo(() => (owner && !isCoach ? [{ id: owner.id, avatar_url: owner.avatar_url ?? null }] : []), [owner, isCoach])
   const worldClubs = useMemo(() => (worldClubId ? [{ id: worldClubId, avatar_url: worldClub?.avatar_url ?? null }] : []), [worldClubId, worldClub?.avatar_url])
   const profilePalettes = useClubCrestPalettes(clubs)
   const worldPalettes = useWorldClubCrestPalettes(worldClubs)
   if (!owner) return { crestUrl: null, palette: null, clubName: null }
   if (isCoach) {
-    const clubCountryId = !worldClubId ? null : clubPending ? undefined : worldClub?.country_id ?? null
+    // Known only once the club was read: still loading and a failed read both stay
+    // undefined, so the place is left empty instead of falling back to where the coach lives.
+    const clubCountryId = !worldClubId ? null : clubRead ? worldClub?.country_id ?? null : undefined
     return { crestUrl: worldClub?.avatar_url ?? null, palette: worldClubId ? worldPalettes.get(worldClubId) ?? null : null, clubName: worldClub?.club_name ?? owner.current_club ?? null, clubCountryId }
   }
   return { crestUrl: owner.avatar_url ?? null, palette: profilePalettes.get(owner.id) ?? null, clubName: owner.full_name ?? null }
