@@ -179,16 +179,16 @@ export default function Landing() {
       {/* Layout already provides the page's <main>. */}
       <div className="overflow-x-clip">
         <section aria-labelledby="hero-title" data-testid="hero" className="relative isolate flex min-h-[100svh] flex-col justify-end lg:max-h-[1100px] lg:min-h-[max(100svh,720px)]">
-          {/* The photo runs into the page's night on the side of the words. The fade is round: a straight one leaves a grey band across the sun. */}
+          {/* The photo runs into the page's night on the side of the words. */}
           <picture>
-            <source media="(max-width: 1023px)" srcSet="/landing/keeper-phone.webp" width={800} height={1000} />
+            <source media="(max-width: 1023px)" srcSet="/landing/dribble-phone.webp" width={720} height={770} />
             <img
-              src="/landing/keeper-desktop.webp"
+              src="/landing/dribble.webp"
               alt={t('hero.photo')}
-              width={1400}
-              height={1441}
+              width={1500}
+              height={1875}
               fetchPriority="high"
-              className="absolute inset-x-0 top-0 -z-10 h-[58svh] w-full object-cover object-[50%_55%] [mask-image:linear-gradient(#000_45%,transparent_96%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_80%)] max-lg:[@media(max-height:700px)]:object-bottom max-lg:[@media(max-height:700px)]:[mask-image:linear-gradient(#000_30%,transparent_74%)] lg:left-auto lg:h-full lg:w-[60%] lg:object-bottom lg:[mask-composite:intersect] lg:[mask-image:radial-gradient(ellipse_74%_105%_at_72%_52%,#000_58%,rgb(0_0_0/0.86)_66%,rgb(0_0_0/0.55)_75%,rgb(0_0_0/0.24)_85%,rgb(0_0_0/0.07)_93%,transparent),linear-gradient(90deg,transparent,rgb(0_0_0/0.14)_7%,rgb(0_0_0/0.5)_15%,rgb(0_0_0/0.85)_22%,#000_29%),linear-gradient(#000_74%,transparent)]"
+              className="absolute inset-x-0 top-0 -z-10 h-[52svh] w-full object-cover object-bottom [mask-image:linear-gradient(#000_45%,transparent_96%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_80%)] lg:left-auto lg:h-full lg:w-[60%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_38%),linear-gradient(#000_74%,transparent)]"
             />
           </picture>
           <div className={`${CONTAINER} pb-8 pt-[38svh] lg:pb-14 lg:pt-28`}>
