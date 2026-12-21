@@ -581,7 +581,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
                 label={t('offerEditor.placeLabel')}
                 value={place}
                 options={[
-                  { value: 'everywhere', label: t('offerEditor.everywhere') },
+                  // Its own text: three segments share a phone's width, and Spanish needs a short word here.
+                  { value: 'everywhere', label: t('campaignSteps.everywhere') },
                   ...(brandCountryId != null ? [{ value: 'my_country' as PlaceMode, label: t('campaignSteps.myCountry') }] : []),
                   { value: 'choose', label: t('campaignSteps.choosePlace') },
                 ]}
