@@ -21,6 +21,12 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN
     v_out := v_out || E'\nPASS A1 a member cannot read message_presence';
   END;
+  BEGIN
+    INSERT INTO message_presence (user_id, last_seen_at) VALUES (c_player, now()) ON CONFLICT DO NOTHING;
+    v_out := v_out || E'\nFAIL A1b a member can write message_presence directly';
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_out := v_out || E'\nPASS A1b a member cannot write message_presence directly';
+  END;
   EXECUTE 'RESET ROLE';
 
   SELECT count(*) INTO v_n FROM message_presence WHERE user_id = c_player AND last_seen_at > now() - interval '1 minute';
@@ -58,6 +64,11 @@ BEGIN
     SELECT count(*) INTO v_n FROM profile_notifications WHERE recipient_profile_id = c_player AND kind = 'message_received' AND emailed_at IS NULL;
     v_out := v_out || E'\n' || format('%s C2 gone for 6 minutes: email queued', CASE WHEN v_n = 0 THEN 'PASS' ELSE 'FAIL' END);
   END IF;
+
+  UPDATE message_presence SET last_seen_at = now() - interval '61 minutes' WHERE user_id = c_player;
+  PERFORM enqueue_message_digests();
+  SELECT count(*) INTO v_n FROM message_presence WHERE user_id = c_player;
+  v_out := v_out || E'\n' || format('%s D1 an hour later the note is gone: %s row(s)', CASE WHEN v_n = 0 THEN 'PASS' ELSE 'FAIL' END, v_n);
 
   RAISE EXCEPTION 'PROBE (rolled back)%', v_out;
 END $probe$;

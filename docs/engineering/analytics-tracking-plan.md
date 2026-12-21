@@ -32,7 +32,7 @@ measured source.
 visitor id, device or source. A new event that feeds a member-facing screen must be added there.
 Presence is the other exception: a signed-in web member without consent calls `record_presence`
 every 2 minutes, because `enqueue_message_digests` skips members seen in the last 5 minutes. It
-overwrites one timestamp per member in `message_presence`: no history, no session, no statistics.
+overwrites one timestamp per member in `message_presence`, deleted once it is an hour old: no history, no session, no statistics.
 No report may read it. These members are absent from the engagement tables, so investor and admin
 engagement numbers for the web drop accordingly.
 

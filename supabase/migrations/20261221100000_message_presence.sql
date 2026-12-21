@@ -7,12 +7,13 @@
 -- per call, seconds in the app and sessions, which every engagement report reads.
 --
 -- Now: one row per member, overwritten each time, holding only the last moment
--- they were here. No history, no session, no device. Nobody can read it through
+-- they were here, and deleted by the next email batch once it is an hour old (the
+-- batch runs every 30 minutes). No history, no session, no device. Nobody can read it through
 -- the API and no report reads it; only the email rule does.
 --
 -- record_engagement_heartbeat is unchanged, so installed apps behave as before.
 -- enqueue_message_digests is its live version (equal on staging and production,
--- 2026-12-21) plus one condition; its grants are kept.
+-- 2026-12-21) plus that delete and one condition; its grants are kept.
 --
 -- Rollback: supabase/rollbacks/20261221100000_message_presence.down.sql
 
@@ -25,7 +26,7 @@ REVOKE ALL ON TABLE public.message_presence FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.message_presence TO service_role;
 
 COMMENT ON TABLE public.message_presence IS
-  'Last moment a web member without cookie consent was here. Only for not emailing people about messages they are reading: never use it for reports or show it to anyone.';
+  'Last moment a web member without cookie consent was here, deleted after about an hour. Only for not emailing people about messages they are reading: never use it for reports or show it to anyone.';
 
 CREATE OR REPLACE FUNCTION public.record_presence()
 RETURNS void
@@ -60,6 +61,9 @@ DECLARE
   v_batch_ts TIMESTAMPTZ := timezone('utc', now());
   v_user RECORD;
 BEGIN
+  -- The rule below needs 5 minutes; nobody's last visit is kept beyond this
+  DELETE FROM message_presence WHERE last_seen_at < v_batch_ts - interval '1 hour';
+
   -- Find users with unread, un-emailed message notifications
   -- who pass all eligibility checks
   FOR v_user IN
