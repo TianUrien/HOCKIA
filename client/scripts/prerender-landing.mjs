@@ -1,5 +1,5 @@
 /**
- * Prerender the marketing landing (runs as npm postbuild).
+ * Prerender the public site (runs as npm postbuild).
  *
  * WHY: the landing was a CSR SPA page — first paint waited for the full JS
  * boot (Lighthouse prod mobile: LCP 6.1s, later 4.1s, with the LCP element
@@ -16,6 +16,11 @@
  * (dist/es/index.html), each with its own head and hreflang links to the other.
  * On / an inline check sends a visitor who reads Hockia in Spanish to /es
  * before anything is painted (the rule of src/i18n: own choice, then device).
+ *
+ * ABOUT, QUESTIONS, DEVELOPERS: painted the same way into dist/site/*.html, in
+ * both languages. Nobody opens those files directly: api/page-head.ts serves
+ * them at their public address with their head and today's numbers. One that
+ * fails is left out, and that address keeps the plain shell.
  *
  * Native note: Capacitor's entry stays index.html, so the snapshot includes
  * an inline gate that hides web-only store badges before hydration when
@@ -98,6 +103,14 @@ const PAGES = [
   { path: '/', lang: 'en', file: 'index.html' },
   { path: '/es', lang: 'es', file: 'es/index.html' },
 ]
+const SITE_PAGES = [
+  { name: 'about', title: (copy) => copy.about.title, chunk: 'AboutPage' },
+  { name: 'faq', title: (copy) => copy.faq.title, chunk: 'FaqPage' },
+  { name: 'developers', title: (copy) => copy.dev.title, chunk: 'DevelopersPage' },
+].flatMap((page) => [
+  { ...page, path: `/${page.name}`, lang: 'en', file: `site/${page.name}.html` },
+  { ...page, path: `/es/${page.name}`, lang: 'es', file: `site/es/${page.name}.html` },
+])
 const ALTERNATES =
   `<link rel="alternate" hreflang="en" href="${SITE}/">` +
   `<link rel="alternate" hreflang="es" href="${SITE}/es">` +
@@ -109,12 +122,12 @@ const ALTERNATES =
  * app, a signed-in member (on the way to Home) and an address that carries a
  * sign-in or an error, which the app must read here.
  */
-const TO_SPANISH =
+const toSpanish = (address) =>
   '<script>try{(function(){' +
   "if(document.documentElement.classList.contains('is-native')||/[?&#](code|error|error_code|access_token|token_hash)=/.test(location.search+location.hash))return;" +
   "if(localStorage.getItem('hockia-auth'))return;" +
   "var m=/^(en|es)([-_]|$)/i,c=[localStorage.getItem('hockia.uiLanguage')||''].concat(navigator.languages||[]);" +
-  "for(var j=0;j<c.length;j++){var x=m.exec(c[j]);if(x){if(x[1].toLowerCase()==='es')location.replace('/es'+location.search+location.hash);return}}" +
+  "for(var j=0;j<c.length;j++){var x=m.exec(c[j]);if(x){if(x[1].toLowerCase()==='es')location.replace('" + address + "'+location.search+location.hash);return}}" +
   '})()}catch(e){}</script>'
 
 const escapeAttr = (value) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
@@ -160,7 +173,7 @@ function postProcess(html, shellHtml, { roles, preloads, page, meta }) {
     // "<" escaped: a club's text can never close the script tag.
     (roles ? `window.__LANDING_ROLES__=${JSON.stringify(roles).replaceAll('<', '\\u003c')};` : '') +
     '</script>' +
-    (page.path === '/' ? TO_SPANISH : '') +
+    (page.path === '/' ? toSpanish('/es') : '') +
     ALTERNATES +
     preloads
   // A function: "$" in the data must not be read as a replacement pattern.
@@ -229,6 +242,53 @@ async function snapshot(browser, port, target, shell) {
   })
 }
 
+/**
+ * About, Questions and Developers for a member show a Back button in place of
+ * the site's bar, so the painted copy is not for them: hidden from the first
+ * paint and emptied before the app starts.
+ */
+const MEMBER_HIDE = "<style>.is-member #root{display:none}</style><script>try{if(localStorage.getItem('hockia-auth'))document.documentElement.classList.add('is-member')}catch(e){}</script>"
+const MEMBER_EMPTY = "<script>(function(c){if(c.contains('is-member')){document.getElementById('root').textContent='';c.remove('is-member')}})(document.documentElement.classList)</script>"
+
+async function siteSnapshot(browser, port, target, shell) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  try {
+    await page.addInitScript(() => { window.__PRERENDER__ = true })
+    await page.goto(`http://127.0.0.1:${port}${target.path}`, { waitUntil: 'networkidle', timeout: 30_000 })
+    await page.waitForSelector('h1', { timeout: 15_000 })
+    await page.waitForTimeout(300)
+    const seen = await page.evaluate(() => ({
+      h1: document.querySelector('h1')?.textContent ?? '',
+      lang: document.documentElement.lang,
+      path: location.pathname,
+      html: document.documentElement.outerHTML,
+    }))
+    const copy = JSON.parse(await readFile(new URL(`../src/locales/${target.lang}/site.json`, import.meta.url), 'utf8'))
+    const words = (value) => value.replace(/\s+/g, ' ').trim()
+    if (words(seen.h1) !== words(target.title(copy))) throw new Error('its headline is missing')
+    if (seen.lang !== target.lang || seen.path !== target.path) throw new Error(`it says lang="${seen.lang}" at ${seen.path}`)
+    const body = seen.html.match(/<body[\s\S]*<\/body>/)?.[0]
+    const head = stripRouteMeta(shell).match(/<head>[\s\S]*?<\/head>/)?.[0]
+    const open = seen.html.match(/<html[^>]*>/)?.[0]
+    if (!body || !head || !open) throw new Error('it has no head or body')
+    const chunk = (await readdir(path.join(DIST, 'assets'))).find((f) => f.startsWith(`${target.chunk}-`) && f.endsWith('.js'))
+    const first =
+      '<script>window.__PRERENDERED_PAGE__=true</script>' +
+      MEMBER_HIDE +
+      (target.lang === 'en' ? toSpanish(`/es${target.path}`) : '') +
+      (target.name === 'about'
+        ? '<link rel="preload" as="image" fetchpriority="high" href="/landing/about-phone.webp" media="(max-width: 1023px)">' +
+          '<link rel="preload" as="image" fetchpriority="high" href="/landing/about.webp" media="(min-width: 1024px)">'
+        : '') +
+      // Pages of text: without it they paint in the system's letter first, then move.
+      '<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>' +
+      (chunk ? `<link rel="modulepreload" crossorigin href="/assets/${chunk}">` : '')
+    return `<!doctype html>\n${open}${head.replace(/<meta charset="[^"]*"\s*\/?>/i, (charset) => charset + first)}${body.replace('</body>', () => `${MEMBER_EMPTY}</body>`)}</html>`
+  } finally {
+    await page.close()
+  }
+}
+
 /** Resolves like `work`, or rejects after `ms`. */
 function within(ms, work, what) {
   let timer
@@ -248,6 +308,14 @@ async function snapshots(port, shell) {
       browser = await within(60_000, launchChromium(), 'starting the browser')
       const ready = []
       for (const target of PAGES) ready.push([target, await within(75_000, snapshot(browser, port, target, shell), `the ${target.lang} page`)])
+      // After the home pages, and never at their cost: one that fails is skipped.
+      for (const target of SITE_PAGES) {
+        try {
+          ready.push([target, await within(50_000, siteSnapshot(browser, port, target, shell), 'the page')])
+        } catch (err) {
+          console.warn(`[prerender] ${target.path} keeps the plain shell:`, String(err).slice(0, 200))
+        }
+      }
       return ready
     } catch (err) {
       if (attempt === 2) throw err
@@ -280,7 +348,7 @@ async function main() {
       await mkdir(path.dirname(path.join(DIST, file)), { recursive: true })
       await writeFile(path.join(DIST, file), processed)
       const grew = Math.round((processed.length - shell.length) / 1024)
-      console.log(`[prerender] dist/${file} is now the prerendered landing (+${grew}KB over shell)`)
+      console.log(`[prerender] dist/${file} is now prerendered (+${grew}KB over shell)`)
     }
   } finally {
     server.close()

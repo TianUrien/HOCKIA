@@ -126,6 +126,18 @@ export function aboutBody(facts: DirectoryFacts, lang: Lang = 'en'): string {
   return [`<h1>${HEADINGS[lang].about}</h1>`, itemsHtml(aboutItems(facts, lang)), LINKS[lang]].join('\n')
 }
 
+/**
+ * The prerendered /faq (scripts/prerender-landing.mjs) is written without the
+ * country count. This puts today's in its sentence, and hands the same numbers
+ * to the app (hooks/useDirectoryFacts), so the words on screen never change.
+ */
+export function fillCountries(html: string, facts: DirectoryFacts, lang: Lang = 'en'): string {
+  if (facts.countries === null) return html
+  return html
+    .replace(`>${escapeHtml(countriesAnswer(UNKNOWN_FACTS, lang))}<`, () => `>${escapeHtml(countriesAnswer(facts, lang))}<`)
+    .replace('</head>', () => `<script>window.__DIRECTORY_FACTS__=${jsonForScript(facts)}</script>\n</head>`)
+}
+
 /** schema.org FAQPage: the same questions and answers as the page shows. */
 export function faqJsonLd(facts: DirectoryFacts, siteUrl: string, lang: Lang = 'en'): Record<string, unknown> {
   return {

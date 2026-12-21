@@ -26,6 +26,11 @@ export function isSpanishSite(pathname: string): boolean {
   return /^\/es(\/|$)/.test(pathname)
 }
 
+/** A page that arrives already painted (scripts/prerender-landing.mjs), in either language. */
+export function isPaintedPage(pathname: string): boolean {
+  return TRANSLATED.includes(publicPath(pathname, 'en'))
+}
+
 /** The address of a public page in a language. Pages without a Spanish one keep theirs. */
 export function publicPath(path: string, language: UiLanguage): string {
   const english = clean(path).replace(/^\/es(?=\/|$)/, '') || '/'

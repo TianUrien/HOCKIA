@@ -32,7 +32,7 @@ import { useEngagementTracking } from '@/hooks/useEngagementTracking'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { recordEntryTouch } from '@/lib/attribution'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
-import { LandingRoute } from '@/lib/landingRoute'
+import { AboutRoute, DevelopersRoute, FaqRoute, LandingRoute } from '@/lib/landingRoute'
 import NativeWelcome from '@/pages/NativeWelcome'
 import { IS_NATIVE } from '@/lib/isNative'
 import { PageLoader } from '@/components/PageLoader'
@@ -67,10 +67,7 @@ const SettingsPage = lazyWithRetry(() => import('@/pages/SettingsPage'))
 const ContactModal = lazyWithRetry(() => import('@/components/ContactModal'))
 const KeyboardShortcutsModal = lazyWithRetry(() => import('@/components/KeyboardShortcutsModal'))
 const GetReadySheet = lazyWithRetry(() => import('@/components/marketplace/GetReadySheet').then((m) => ({ default: m.GetReadySheet })))
-const DevelopersPage = lazyWithRetry(() => import('@/pages/DevelopersPage'))
 const OAuthConsentPage = lazyWithRetry(() => import('@/pages/OAuthConsentPage'))
-const AboutPage = lazyWithRetry(() => import('@/pages/AboutPage'))
-const FaqPage = lazyWithRetry(() => import('@/pages/FaqPage'))
 const CompleteProfile = lazyWithRetry(() => import('@/pages/CompleteProfile'))
 const DashboardRouter = lazyWithRetry(() => import('@/pages/DashboardRouter'))
 const HomePage = lazyWithRetry(() => import('@/pages/HomePage'))
@@ -474,12 +471,12 @@ function App() {
                 <Route path="/terms" element={<Terms />} />
                 <Route path="/oauth/consent" element={<ErrorBoundary fallback={<RouteErrorFallback />}><OAuthConsentPage /></ErrorBoundary>} />
                 <Route path="/es" element={IS_NATIVE ? <Navigate to="/" replace /> : <ErrorBoundary fallback={<RouteErrorFallback />}><LandingRoute /></ErrorBoundary>} />
-                <Route path="/about" element={<AboutPage />} />
-                <Route path="/faq" element={<FaqPage />} />
-                <Route path="/developers" element={<DevelopersPage />} />
-                <Route path="/es/about" element={<AboutPage />} />
-                <Route path="/es/faq" element={<FaqPage />} />
-                <Route path="/es/developers" element={<DevelopersPage />} />
+                <Route path="/about" element={<AboutRoute />} />
+                <Route path="/faq" element={<FaqRoute />} />
+                <Route path="/developers" element={<DevelopersRoute />} />
+                <Route path="/es/about" element={<AboutRoute />} />
+                <Route path="/es/faq" element={<FaqRoute />} />
+                <Route path="/es/developers" element={<DevelopersRoute />} />
                 <Route path="/offline" element={<OfflinePage />} />
                 
                 {/* World Directory (public) */}

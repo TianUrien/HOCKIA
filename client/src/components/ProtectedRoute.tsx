@@ -4,7 +4,7 @@ import { useAuthStore } from '@/lib/auth'
 import { IS_NATIVE } from '@/lib/isNative'
 import { logger } from '@/lib/logger'
 import { hasPersistedSession } from '@/lib/persistedSession'
-import { isPublicHome } from '@/lib/publicHome'
+import { isPaintedPage } from '@/lib/publicHome'
 import { PageLoader } from '@/components/PageLoader'
 
 interface ProtectedRouteProps {
@@ -120,11 +120,11 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   // screen. Part of the 2026-08-17 launch-flicker fix — no unauthenticated
   // (or off-brand) frame may paint while the session restores.
   //
-  // The website's home page with no stored session is the exception: nobody
+  // The website's painted pages with no stored session are the exception: nobody
   // can turn out to be signed in, and the prerendered page is already on
   // screen. A loader here wiped it for a moment on every visit.
-  const isSignedOutHome = !IS_NATIVE && isPublicHome(location.pathname) && !hasPersistedSession()
-  if (loading && !isSignedOutHome) {
+  const isSignedOutVisit = !IS_NATIVE && isPaintedPage(location.pathname) && !hasPersistedSession()
+  if (loading && !isSignedOutVisit) {
     // The route's own loader is the same one, so the two read as one wait.
     return <PageLoader />
   }

@@ -22,8 +22,8 @@ import { hasAnalyticsConsent, enableGA4 } from './lib/cookieConsent'
 import { initPostHog } from './lib/posthog'
 import { initNativeBack } from './lib/nativeBack'
 import { applyResolvedLanguage, startupNeedsCatalogs } from './i18n'
-import { loadLanding } from './lib/landingRoute'
-import { isPublicHome, isSpanishSite } from './lib/publicHome'
+import { loadPublicPage } from './lib/landingRoute'
+import { isSpanishSite } from './lib/publicHome'
 import { LanguageBoundary } from './i18n/LanguageBoundary'
 import { rerouteSpentEmailLink } from './lib/spentEmailLink'
 
@@ -164,9 +164,10 @@ const startup: Promise<unknown>[] = []
 if (startupNeedsCatalogs()) {
   startup.push(Promise.race([applyResolvedLanguage(), new Promise((resolve) => setTimeout(resolve, isSpanishSite(window.location.pathname) ? 10_000 : 2000))]))
 }
-// Web home page: the prerendered HTML stays up until its chunk is here. A
+// Public site: the prerendered HTML stays up until its chunk is here. A
 // failed load mounts anyway, and the route's own retry takes over.
-if (!IS_NATIVE && isPublicHome(window.location.pathname)) startup.push(loadLanding())
+const publicPage = IS_NATIVE ? null : loadPublicPage(window.location.pathname)
+if (publicPage) startup.push(publicPage)
 if (startup.length > 0) {
   void Promise.allSettled(startup).then(mount)
 } else {
