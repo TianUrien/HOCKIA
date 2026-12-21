@@ -1,5 +1,6 @@
 import { Shield, ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import CookieChoiceButton from '@/components/CookieChoiceButton'
 
 export default function PrivacyPolicy() {
   const navigate = useNavigate()
@@ -23,7 +24,7 @@ export default function PrivacyPolicy() {
             </div>
             <div>
               <h1 className="mb-2 text-title text-ink-1">Privacy Policy</h1>
-              <p className="text-gray-600">Effective date: November 2026</p>
+              <p className="text-gray-600">Effective date: December 2026</p>
             </div>
           </div>
         </div>
@@ -176,9 +177,9 @@ export default function PrivacyPolicy() {
               <ul className="list-disc space-y-3 pl-5 ml-4">
                 <li><strong>Supabase:</strong> Database hosting, user authentication, and file storage. Your data is stored in encrypted databases hosted in the European Union (Sweden).</li>
                 <li><strong>Vercel:</strong> Hosting of the website and web app. Vercel processes technical request data, such as IP addresses, to serve the Platform.</li>
-                <li><strong>Google Analytics (GA4):</strong> Anonymous usage analytics to understand how the Platform is used. We track page views, feature usage, and aggregate trends. Your user ID is associated with analytics data to provide personalized insights.</li>
-                <li><strong>PostHog:</strong> Product analytics on the website, hosted in the European Union. It runs only after you accept analytics cookies, never in the mobile apps, and does not record the text you type or read on the Platform. Your Hockia user ID is associated with analytics data.</li>
-                <li><strong>Sentry:</strong> Error monitoring and crash reporting. When errors occur, diagnostic data (including device type, browser, and error details) is sent to Sentry to help us identify and fix issues.</li>
+                <li><strong>Google Analytics (GA4):</strong> Usage analytics on the website. It runs only after you accept cookies, never in the mobile apps. We measure page views and feature usage. If you are signed in, a scrambled version of your Hockia user ID and your role are associated with that data, so it is not anonymous.</li>
+                <li><strong>PostHog:</strong> Product analytics on the website, hosted in the European Union. It runs only after you accept cookies, never in the mobile apps, and does not record the text you type or read on the Platform. Your Hockia user ID is associated with analytics data.</li>
+                <li><strong>Sentry:</strong> Error monitoring and crash reporting. When errors occur, diagnostic data (including device type, browser, and error details) is sent to Sentry to help us identify and fix issues. On the website, and only after you accept cookies, Sentry may also record some visits, with text and images hidden, so we can see what led to an error.</li>
                 <li><strong>Resend:</strong> Transactional and notification email delivery. Your email address and name are shared with Resend solely for the purpose of delivering emails from Hockia.</li>
                 <li><strong>Cloudflare Turnstile:</strong> Bot protection on email sign-in, sign-up, and password reset. It receives technical data from your browser to tell people from automated traffic.</li>
                 <li><strong>AI model provider (Google Gemini, Anthropic Claude, or OpenAI):</strong> Generates Hockia AI replies from the text you send and the Platform information needed to answer. Data is used only to produce the reply.</li>
@@ -229,7 +230,25 @@ export default function PrivacyPolicy() {
                 <li>Device tracking session flag (to avoid duplicate tracking).</li>
               </ul>
               <p>
-                Google Analytics and PostHog run only on the website and only after you accept analytics cookies in the cookie banner. If you decline, neither is loaded. The mobile apps do not use them.
+                <strong>What needs your permission.</strong> On the website we ask once if you accept cookies. Only if you accept, we use:
+              </p>
+              <ul className="list-disc space-y-2 pl-5 ml-4">
+                <li>Google Analytics and PostHog, which may set their own cookies.</li>
+                <li>Hockia's own usage statistics, kept in our database: pages visited, features used, time in the app, type of device and browser, country, how you found us, a random identifier stored in your browser, and a scrambled version of your IP address. If you are signed in, they are linked to your account.</li>
+                <li>Recordings of some visits by Sentry, described in section 4.</li>
+              </ul>
+              <p>
+                If you decline, none of this is used and everything in Hockia still works. Until you answer, nothing is sent and no identifier is stored for these purposes.
+              </p>
+              <p>
+                <strong>What does not depend on that answer.</strong> Some features need a record of what signed-in members do: who viewed your profile, how many members saw an opportunity, and how a brand's campaigns and products are doing. Those records include your country and a scrambled version of your IP address, which also helps us recognise people we have blocked. We also keep what is needed for security, such as limiting sign-in attempts, and for error and speed reports, and we count how often our short links are opened.
+              </p>
+              <p>
+                <strong>Changing your mind.</strong> You can change your answer at any time, here or with the "Cookies" link at the bottom of our public pages. If you decline after having accepted, measurement stops at once and we delete its cookies and identifiers from your browser. Data already collected is not deleted automatically; you can ask us to delete it.
+              </p>
+              <CookieChoiceButton className="flex min-h-11 items-center font-medium text-ink-1 underline underline-offset-2">Change my cookie answer</CookieChoiceButton>
+              <p>
+                <strong>Mobile apps.</strong> The iOS and Android apps do not show this question and do not use Google Analytics, PostHog or recordings. They do keep Hockia's own usage statistics, with an identifier that is cleared when the app closes.
               </p>
               <p>
                 We do not use advertising cookies or third-party tracking pixels.
@@ -249,6 +268,7 @@ export default function PrivacyPolicy() {
                 <li><strong>Correction:</strong> You can edit and update your profile information, career history, and other personal data directly on the Platform.</li>
                 <li><strong>Deletion:</strong> You can permanently delete your account and all associated data through the Settings page. Upon deletion, we remove your profile, messages, applications, media files, career history, notifications, connections, references, push subscriptions, and stored files.</li>
                 <li><strong>Notification preferences:</strong> You can control which notifications you receive (opportunities, applications, friend requests, references, messages, profile views) and how you receive them (email, push) through the Settings page.</li>
+                <li><strong>Withdrawing permission:</strong> You can change your cookie answer at any time, as described in section 6.</li>
                 <li><strong>Browse anonymously:</strong> You can enable anonymous browsing in Settings to hide your profile visits from other users' analytics.</li>
                 <li><strong>Sign-in providers:</strong> If you signed in with Facebook, you can remove Hockia from your Facebook settings (Settings &amp; privacy &gt; Apps and websites). This stops future sharing; to delete the data Hockia already holds, delete your account in Settings or email us.</li>
                 <li><strong>Data portability:</strong> You may request a copy of your personal data by contacting us at team@inhockia.com.</li>
@@ -346,7 +366,7 @@ export default function PrivacyPolicy() {
 
           {/* Last Updated */}
           <div className="pt-8 border-t border-gray-200">
-            <p className="text-sm text-gray-500 text-center">Last updated: November 9, 2026</p>
+            <p className="text-sm text-gray-500 text-center">Last updated: December 21, 2026</p>
           </div>
         </div>
       </div>

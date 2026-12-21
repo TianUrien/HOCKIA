@@ -18,7 +18,7 @@ import { claimStaleChunkRecovery, handleStaleChunkRejection, isSafeSilentUpdate,
 import { hasPersistedSession } from './lib/persistedSession'
 import { showUpdatePrompt } from './lib/updatePromptRoot'
 import { Capacitor } from '@capacitor/core'
-import { hasAnalyticsConsent, enableGA4 } from './lib/cookieConsent'
+import { hasAnalyticsConsent, enableGA4, onConsentChange } from './lib/cookieConsent'
 import { initPostHog } from './lib/posthog'
 import { initNativeBack } from './lib/nativeBack'
 import { applyResolvedLanguage, startupNeedsCatalogs } from './i18n'
@@ -77,6 +77,13 @@ initSentry()
 // Attach the heavyweight integrations once the page has painted and the
 // main thread is idle. Errors before this point are still captured by the
 // minimal init above; we only defer performance tracing and replay.
+// Recording a visit needs a yes to the cookie question (founder 2026-12-21).
+// Error reports themselves do not depend on it.
+const followConsentWithReplay = () => {
+  const replay = Sentry.getReplay()
+  if (!hasAnalyticsConsent()) void replay?.stop()
+  else if (!replay) Sentry.addIntegration(Sentry.replayIntegration())
+}
 const attachDeferredSentryIntegrations = () => {
   try {
     // idleTimeout 3 s (default 1 s): Home loads in waves, and requests that
@@ -85,7 +92,10 @@ const attachDeferredSentryIntegrations = () => {
     Sentry.addIntegration(Sentry.browserTracingIntegration({ idleTimeout: 3000 }))
     // Disable session replay on native — sends user interaction data to
     // sentry.io which Apple considers third-party tracking (Guideline 5.1.2)
-    if (!isNativePlatform) Sentry.addIntegration(Sentry.replayIntegration())
+    if (!isNativePlatform) {
+      followConsentWithReplay()
+      onConsentChange(followConsentWithReplay)
+    }
   } catch (e) {
     logger.debug('[SENTRY] deferred integration attach failed', e)
   }

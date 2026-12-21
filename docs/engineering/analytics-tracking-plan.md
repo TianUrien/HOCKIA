@@ -9,14 +9,28 @@ number below is a query result over the stated window, not an estimate.
 
 | Layer | What it is | Where it lands | Coverage | Gating |
 |---|---|---|---|---|
-| **Supabase events** (first party) | `trackDbEvent(name, …)` → RPC `track_event` → table `events`; the admin reads the view `analytics_events` (drops Playwright rows and test accounts) | Postgres, 52,713 rows all-time, 20,321 in the last 30 days | Web, PWA, iOS and Android, signed-in and anonymous | None. IP stored only as a salted hash; no PII in properties |
+| **Supabase events** (first party) | `trackDbEvent(name, …)` → RPC `track_event` → table `events`; the admin reads the view `analytics_events` (drops Playwright rows and test accounts) | Postgres, 52,713 rows all-time, 20,321 in the last 30 days | Web, PWA, iOS and Android, signed-in and anonymous | Web: cookie consent since 2026-12-21 (see 1.1). Apps: none. IP stored only as a salted hash; no PII in properties |
 | **GA4** (`G-NE620GQKTX`) | `trackEvent({action, …})` → `gtag`; 42 actions defined | Google Analytics | Web only, and only after cookie consent | Consent; also blocked by ad blockers |
-| **Attribution v2** | First touch captured on first visit, written at registration (`signup_attribution`), rules in `attribution_channel_rules`; short links `/l/<code>` log `short_link_clicks`; Play Install Referrer on Android | Postgres | Every registration | None |
+| **Attribution v2** | First touch captured on first visit, written at registration (`signup_attribution`), rules in `attribution_channel_rules` (web: only with cookie consent since 2026-12-21); short links `/l/<code>` log `short_link_clicks`; Play Install Referrer on Android | Postgres | Every registration | None |
 | **PostHog** | SDK installed and consent-gated, mirrored from `trackDbEvent` | Nowhere: no production key | 0 | — |
 | **Sentry** | Errors and performance | Sentry `playr-6m` | All platforms | — |
 
 Supabase is the system of record for product decisions. GA4 is a consent-limited sample of
 the anonymous web top-of-funnel and should be read as such.
+
+### 1.1 Web numbers from 2026-12-21 are consent-limited
+
+`measurement()` in `client/src/lib/cookieConsent.ts` decides: `on` (accepted, or a native app),
+`held` (not answered: events wait in memory, nothing stored) or `off` (declined). It gates
+`track_event`, time in the app, signup attribution and Sentry replay. So web visits, sessions,
+retention, time in the app and signup sources drop when this ships, without any change in real
+use: do not compare them with earlier weeks. A person who signs up without accepting has no
+measured source.
+
+`MEMBER_FEATURE_EVENTS` in `trackDbEvent.ts` are the exception, because members see them
+(viewers, opportunity views, brand results): sent for signed-in members only, without session id,
+visitor id, device or source. A new event that feeds a member-facing screen must be added there.
+The admin's "same device" ban signal does not cover web members who decline; the network one does.
 
 ## 2. Findings
 

@@ -76,7 +76,10 @@
     "title": "Help us make hockey recruiting better",
     "body": "Cookies show us what works for players and clubs. Never for ads. <privacyLink>Privacy Policy</privacyLink>",
     "decline": "Decline",
-    "accept": "Accept cookies"
+    "accept": "Accept cookies",
+    "nowAccepted": "Your answer now: accepted.",
+    "nowDeclined": "Your answer now: declined.",
+    "close": "Close without changing"
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -98,7 +101,8 @@
     "developers": "For Developers",
     "developersLabel": "Developer documentation and API",
     "support": "Contact support",
-    "supportLabel": "Contact support via email"
+    "supportLabel": "Contact support via email",
+    "cookies": "Cookies"
   },
   "install": {
     "dismiss": "Dismiss",

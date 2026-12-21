@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  * first touch IS. Each case is one of the failure modes the 2026-08-28 audit
  * found in production, or one of the founder's approved decisions (D2/D3).
  */
-const m = vi.hoisted(() => ({ native: false, platform: 'web', session: 's1', consent: 'accepted', rpc: vi.fn(() => Promise.resolve({ error: null })) }))
+const m = vi.hoisted(() => ({ native: false, platform: 'web', session: 's1', consent: 'accepted', changed: () => {}, rpc: vi.fn(() => Promise.resolve({ error: null })) }))
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => m.native, getPlatform: () => m.platform } }))
-vi.mock('@/lib/cookieConsent', () => ({ getConsentStatus: () => m.consent }))
+vi.mock('@/lib/cookieConsent', () => ({ getConsentStatus: () => m.consent, measurement: () => (m.consent === 'accepted' ? 'on' : 'held'), onConsentChange: (run: () => void) => { m.changed = run; return () => {} } }))
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: m.rpc } }))
 vi.mock('@/lib/analyticsIdentity', async (orig) => {
   const actual = await orig<typeof import('@/lib/analyticsIdentity')>()
@@ -86,7 +86,7 @@ describe('last non-direct (D3)', () => {
 describe('recordEntryTouch (browser integration)', () => {
   beforeEach(() => {
     __resetAttributionForTests()
-    localStorage.clear(); sessionStorage.clear()
+    localStorage.clear(); sessionStorage.clear(); m.consent = 'pending'; m.changed(); m.consent = 'accepted'
     m.native = false; m.platform = 'web'; m.session = 's1'; m.rpc.mockClear()
   })
 
@@ -155,11 +155,11 @@ describe('recordEntryTouch (browser integration)', () => {
     expect(s.touches.some((t) => t.source.includes('accounts'))).toBe(false)
   })
 
-  it('persists per-tab before consent and durably after (same rule as the visitor id)', () => {
+  it('stores nothing before consent and is durable after (same rule as the visitor id)', () => {
     m.consent = 'pending'
     setLocation('/', '?utm_source=linkedin', 'https://www.linkedin.com/')
     recordEntryTouch()
-    expect(sessionStorage.getItem('hockia_attr_v2')).not.toBeNull()
+    expect(sessionStorage.getItem('hockia_attr_v2')).toBeNull()
     expect(localStorage.getItem('hockia_attr_v2')).toBeNull()
     m.consent = 'accepted'
     expect(getAttributionState()?.first?.source).toBe('linkedin') // promoted on read
@@ -168,7 +168,7 @@ describe('recordEntryTouch (browser integration)', () => {
 })
 
 describe('signup payload + submit', () => {
-  beforeEach(() => { __resetAttributionForTests(); localStorage.clear(); sessionStorage.clear(); m.rpc.mockClear(); m.consent = 'accepted' })
+  beforeEach(() => { __resetAttributionForTests(); localStorage.clear(); sessionStorage.clear(); m.rpc.mockClear(); m.consent = 'pending'; m.changed(); m.consent = 'accepted' })
 
   it('carries first touch, last non-direct, session source, platform and raw values', () => {
     setLocation('/', '?utm_source=ig&utm_medium=social', 'https://l.instagram.com/')

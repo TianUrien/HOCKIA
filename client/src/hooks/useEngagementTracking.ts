@@ -15,9 +15,10 @@
  *   useEngagementTracking()
  */
 
-import { useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef, useCallback, useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
+import { measurement, onConsentChange } from '@/lib/cookieConsent'
 import { logger } from '@/lib/logger'
 
 // Configuration
@@ -51,6 +52,8 @@ function getOrCreateSessionId(): string {
  */
 export function useEngagementTracking(): void {
   const { user, profile } = useAuthStore()
+  // Time in the app is a statistic: it follows the cookie answer (2026-12-21).
+  const allowed = useSyncExternalStore(onConsentChange, () => measurement() === 'on')
   const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const lastActivityRef = useRef<number>(Date.now())
   const isIdleRef = useRef<boolean>(false)
@@ -128,7 +131,7 @@ export function useEngagementTracking(): void {
   useEffect(() => {
     // Only track for authenticated users with a profile
     // Profile is required because user_engagement_heartbeats has FK to profiles
-    if (!user?.id || !profile?.id) {
+    if (!allowed || !user?.id || !profile?.id) {
       return
     }
 
@@ -168,7 +171,7 @@ export function useEngagementTracking(): void {
         document.removeEventListener(event, handleUserActivity)
       })
     }
-  }, [user?.id, profile?.id, sendHeartbeat, handleVisibilityChange, handleUserActivity, checkIdleState])
+  }, [allowed, user?.id, profile?.id, sendHeartbeat, handleVisibilityChange, handleUserActivity, checkIdleState])
 }
 
 export default useEngagementTracking
