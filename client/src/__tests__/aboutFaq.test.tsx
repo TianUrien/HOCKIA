@@ -75,8 +75,10 @@ describe('the approved text', () => {
       'Which countries does Hockia cover?', 'How do I apply for a role?', 'Is Hockia for field hockey or ice hockey?', 'How do I get the app?', 'Who runs Hockia?',
     ])
     expect(items.find((i) => i.id === 'free')?.answer).toBe('Yes. Creating a profile, browsing and applying to roles, and publishing roles as a club are free.')
-    expect(items.find((i) => i.id === 'who-runs')?.answer).toBe('Hockia was founded by Cristian Urien and is built by a small independent team of field hockey people.')
+    expect(items.find((i) => i.id === 'who-runs')?.answer).toBe('Hockia is built by a small independent team of field hockey people.')
     for (const i of items) expect(`${i.question} ${i.answer}`).not.toMatch(/confirm|\*|to write/i)
+    // The founder is named in the Terms only.
+    for (const i of [...items, ...faqItems(LIVE, 'es')]) expect(i.answer).not.toMatch(/founded|fundada|Urien/)
   })
 
   it('/about shows six of the same answers, unchanged', () => {
@@ -99,7 +101,7 @@ describe('without JavaScript', () => {
   it('/about body has its six answers and links to /faq', () => {
     const html = aboutBody(UNKNOWN_FACTS)
     expect(html).toContain('<h1>About Hockia</h1>')
-    expect(html).toContain('founded by Cristian Urien')
+    expect(html).toContain('built by a small independent team')
     expect(html).not.toContain('Which countries')
     expect(html).toContain('<a href="/faq">Frequently asked questions</a>')
   })
