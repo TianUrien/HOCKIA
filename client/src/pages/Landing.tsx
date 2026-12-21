@@ -179,8 +179,8 @@ export default function Landing() {
       {/* Layout already provides the page's <main>. */}
       <div className="overflow-x-clip">
         <section aria-labelledby="hero-title" data-testid="hero" className="relative isolate flex min-h-[100svh] flex-col justify-end lg:max-h-[1100px] lg:min-h-[max(100svh,720px)]">
-          {/* The photo runs into the page's night on the side of the words. */}
-          <picture>
+          {/* The photo runs into the page's night on the side of the words. On phones it fills the space above the title, so the ball always stays whole and clear of it. */}
+          <picture className="relative -z-10 block min-h-[max(33svh,210px)] flex-1 lg:static lg:min-h-0 lg:flex-none">
             <source media="(max-width: 1023px)" srcSet="/landing/dribble-phone.webp" width={720} height={770} />
             <img
               src="/landing/dribble.webp"
@@ -188,11 +188,11 @@ export default function Landing() {
               width={1500}
               height={1875}
               fetchPriority="high"
-              className="absolute inset-x-0 top-0 -z-10 h-[52svh] w-full object-cover object-bottom [mask-image:linear-gradient(#000_45%,transparent_96%)] max-[359px]:[mask-image:linear-gradient(#000_36%,transparent_80%)] lg:left-auto lg:h-full lg:w-[60%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_38%),linear-gradient(#000_74%,transparent)]"
+              className="absolute inset-x-0 top-0 -z-10 h-full w-full object-cover object-bottom [mask-image:linear-gradient(#000_92%,rgb(0_0_0/0.8)_95%,transparent)] lg:left-auto lg:h-full lg:w-[60%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_38%),linear-gradient(#000_74%,transparent)]"
             />
           </picture>
-          <div className={`${CONTAINER} pb-8 pt-[38svh] lg:pb-14 lg:pt-28`}>
-            <h1 id="hero-title" className={`font-display text-[clamp(48px,15.6vw,84px)] font-bold leading-[0.94] tracking-[-0.045em] ${spanish ? 'lg:text-[clamp(72px,7vw,112px)]' : 'lg:text-[clamp(84px,8.4vw,132px)]'}`}>
+          <div className={`${CONTAINER} pb-8 pt-3 lg:pb-14 lg:pt-28`}>
+            <h1 id="hero-title" className={`font-display text-[clamp(48px,15.6vw,84px)] font-bold leading-[1.06] tracking-[-0.045em] ${spanish ? 'lg:text-[clamp(72px,7vw,112px)]' : 'lg:text-[clamp(84px,8.4vw,132px)]'}`}>
               <Lines>{t('hero.title')}</Lines>
             </h1>
             <p className="mt-4 max-w-[26em] [text-wrap:pretty] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:max-w-[min(26em,40vw)] lg:text-[21px] lg:leading-[31px]">
