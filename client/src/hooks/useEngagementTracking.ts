@@ -2,7 +2,8 @@
  * useEngagementTracking Hook
  *
  * Tracks user engagement via heartbeat pings while the tab is visible and active.
- * Sends a heartbeat every 30 seconds to measure actual time-in-app.
+ * Sends a heartbeat every 30 seconds to measure actual time-in-app. Without a yes
+ * to cookies it measures nothing: it only says "here now" every 2 minutes.
  *
  * Features:
  * - Pauses when tab is hidden (Page Visibility API)
@@ -18,15 +19,13 @@
 import { useEffect, useRef, useCallback, useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
-import { getSessionId } from '@/lib/analyticsIdentity'
 import { measurement, onConsentChange } from '@/lib/cookieConsent'
 import { logger } from '@/lib/logger'
 
 // Configuration
 const HEARTBEAT_INTERVAL_MS = 30_000 // 30 seconds - must match server
-// Without a yes to cookies this is not a statistic, only "this member is here
-// now": the unread-message email (enqueue_message_digests) skips members seen in
-// the last 5 minutes. Rare enough not to measure time in the app.
+// The unread-message email (enqueue_message_digests) skips members seen in the
+// last 5 minutes. record_presence keeps only that last moment, no statistics.
 const PRESENCE_INTERVAL_MS = 120_000
 const IDLE_TIMEOUT_MS = 120_000 // 2 minutes of inactivity = idle
 const SESSION_STORAGE_KEY = 'hockia_engagement_session_id'
@@ -68,7 +67,7 @@ export function useEngagementTracking(): void {
   // Send heartbeat to server
   const sendHeartbeat = useCallback(async () => {
     // Skip if no user, no profile (FK constraint), or no session
-    if (!user?.id || !profile?.id || !sessionIdRef.current) return
+    if (!user?.id || !profile?.id || (allowed && !sessionIdRef.current)) return
 
     // Skip if tab is hidden or user is idle
     if (!isVisibleRef.current || isIdleRef.current) {
@@ -77,9 +76,9 @@ export function useEngagementTracking(): void {
     }
 
     try {
-      const { error } = await engagementRpc('record_engagement_heartbeat', {
-        p_session_id: sessionIdRef.current,
-      })
+      const { error } = allowed
+        ? await engagementRpc('record_engagement_heartbeat', { p_session_id: sessionIdRef.current })
+        : await engagementRpc('record_presence')
 
       if (error) {
         // Log but don't throw - engagement tracking shouldn't break the app
@@ -90,7 +89,7 @@ export function useEngagementTracking(): void {
     } catch (err) {
       logger.warn('[Engagement] Heartbeat error:', err)
     }
-  }, [user?.id, profile?.id])
+  }, [allowed, user?.id, profile?.id])
 
   // Handle visibility change
   const handleVisibilityChange = useCallback(() => {
@@ -141,8 +140,7 @@ export function useEngagementTracking(): void {
     }
 
     // Get or create session ID
-    // Without consent the id lives in this page only, never in the browser's storage.
-    sessionIdRef.current = allowed ? getOrCreateSessionId() : getSessionId()
+    sessionIdRef.current = allowed ? getOrCreateSessionId() : null
     logger.info('[Engagement] Tracking started', { sessionId: sessionIdRef.current })
 
     // Send initial heartbeat

@@ -79,17 +79,17 @@ initSentry()
 // minimal init above; we only defer performance tracing and replay.
 // Recording a visit needs a yes to the cookie question (founder 2026-12-21).
 // Error reports themselves do not depend on it.
-let replayStopped = false
+let replayStopped: Promise<void> | undefined
 const followConsentWithReplay = () => {
   const replay = Sentry.getReplay()
   if (!hasAnalyticsConsent()) {
-    replayStopped = Boolean(replay)
-    void replay?.stop()
+    replayStopped = replay?.stop()
   } else if (!replay) Sentry.addIntegration(Sentry.replayIntegration())
   else if (replayStopped) {
     // Accepted again in the same visit: from here on, kept only if an error happens.
-    replayStopped = false
-    replay.startBuffering()
+    const stopped = replayStopped
+    replayStopped = undefined
+    void stopped.then(() => { if (hasAnalyticsConsent()) replay.startBuffering() }).catch(() => {})
   }
 }
 const attachDeferredSentryIntegrations = () => {

@@ -30,9 +30,10 @@ measured source.
 `MEMBER_FEATURE_EVENTS` in `trackDbEvent.ts` are the exception, because members see them
 (viewers, opportunity views, brand results): sent for signed-in members only, without session id,
 visitor id, device or source. A new event that feeds a member-facing screen must be added there.
-Presence is the other exception: a signed-in web member without consent sends the heartbeat
-every 2 minutes with a page-only session id, because `enqueue_message_digests` skips members
-seen in the last 5 minutes. Their time in the app reads much lower than real; investor and admin
+Presence is the other exception: a signed-in web member without consent calls `record_presence`
+every 2 minutes, because `enqueue_message_digests` skips members seen in the last 5 minutes. It
+overwrites one timestamp per member in `message_presence`: no history, no session, no statistics.
+No report may read it. These members are absent from the engagement tables, so investor and admin
 engagement numbers for the web drop accordingly.
 
 Sign-up source: people whose first page is a sign-up page are never asked before signing up, so

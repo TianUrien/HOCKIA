@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { logger } from './logger'
 
 const CONSENT_KEY = 'hockia-cookie-consent'
 const GA_ID = import.meta.env.VITE_GA_MEASUREMENT_ID ?? 'G-NE620GQKTX'
@@ -62,7 +63,8 @@ export function saveConsent(status: 'accepted' | 'declined'): void {
   try { localStorage.setItem(CONSENT_KEY, status) } catch { /* storage blocked: asked again next time */ }
   if (status === 'accepted') enableGA4()
   else (window as unknown as Record<string, unknown>)[`ga-disable-${GA_ID}`] = true
-  listeners.forEach((run) => run())
+  // One failing listener must not stop the others or the clean-up below.
+  listeners.forEach((run) => { try { run() } catch (err) { logger.warn('[Consent] listener failed', err) } })
   if (status === 'declined') forgetMeasurement()
 }
 
