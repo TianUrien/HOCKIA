@@ -9,9 +9,9 @@
     "doctor": "node doctor.mjs"
   },
   "devDependencies": {
-    "appium": "^3.9.0",
-    "appium-uiautomator2-driver": "^8.7.3",
-    "appium-xcuitest-driver": "^12.22.8",
-    "webdriverio": "^10.1.0"
+    "appium": "^4.0.2",
+    "appium-uiautomator2-driver": "^10.4.1",
+    "appium-xcuitest-driver": "^13.8.1",
+    "webdriverio": "^10.2.0"
   }
 }
