@@ -80,7 +80,6 @@ Deno.test('a good review replaces the draft and reports its tokens', async () =>
   assertEquals(countSpanishIssues(r.text), { voseo: 0, gendered: 0 })
   // The draft travels as data; the job and the rules are the system prompt.
   assertEquals(sent.max_tokens, REVIEW_MAX_TOKENS)
-  // Default reasoning effort: no effort setting and no thinking override is sent.
   // Low effort for the rewrite only (measured twice on staging; see the constant).
   assertEquals(sent.output_config, { effort: 'low' })
   assert(REVIEW_MAX_TOKENS >= 2560)
@@ -129,5 +128,5 @@ Deno.test('the review prompt holds the rules it is there for', () => {
   }
   assert(REVIEW_TIMEOUT_MS <= 12_000, 'the review may not hold an answer longer than this')
   for (const must of ['no slash in any sentence', 'transferencia internacional', 'box-to-box']) assertStringIncludes(SPANISH_REVIEW_SYSTEM, must)
-  for (const must of ['"bocha"', '"palo"', 'manejo de palo', 'says nothing or contradicts itself']) assertStringIncludes(SPANISH_REVIEW_SYSTEM, must)
+  for (const must of ['"bocha"', '"palo"', 'manejo de palo', 'says nothing or contradicts itself: rewrite it only if']) assertStringIncludes(SPANISH_REVIEW_SYSTEM, must)
 })

@@ -73,7 +73,7 @@ Deno.test('the member\'s gender is never inferred, in either language', async ()
   const { system } = await sentFor(PLAYER)
   assertStringIncludes(system, 'Never infer the member\'s gender')
   assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, 'Never infer the member\'s gender')
-  assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, 'sin pasaporte de la UE')
+  assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, '"si necesitas visa", never "como no comunitaria"')
 })
 
 Deno.test('the waiting step has a Spanish label', () => {
