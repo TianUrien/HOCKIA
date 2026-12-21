@@ -412,6 +412,8 @@ export function stepProblem(d: PostRoleDraft, step: Step): string | null {
     return null
   }
   if (step === 2) {
+    // A country with no city: say which half is missing.
+    if (!d.city.trim() && d.country.trim()) return tClub('postRoleLib.problems.locationCity')
     if (!d.city.trim() || !d.country.trim()) return tClub('postRoleLib.problems.location')
     return null
   }

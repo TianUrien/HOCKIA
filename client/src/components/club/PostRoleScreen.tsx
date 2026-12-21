@@ -24,6 +24,7 @@ import {
   coachRolePlace, followClubPlace, publisherDefaults,
 } from '@/lib/postRole'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
+import { countryLabel } from '@/i18n/countryNames'
 import { Chips, HardnessPill, Muted, Section, Segments, TeamChips } from './roleFormUi'
 import { CrestTile, GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { useOwnerCrest } from '@/hooks/useOwnerCrest'
@@ -590,11 +591,14 @@ export default function PostRoleScreen({ draftId }: Props) {
   const fromClub = isCoachPublisher
     ? Boolean(coachPlace?.city) && draft.city === coachPlace?.city && draft.country === coachPlace?.country
     : locationIsFromClub(defaults, draft)
-  const whereHint = fromClub ? (isCoachPublisher ? t('postRole.form.fromLocation') : t('postRole.form.fromClub')) : undefined
-  // A country with no city yet (a coach whose club is in another country): say the city is missing.
-  const whereShown = draft.city ? [draft.city, draft.country].filter(Boolean).join(', ') : draft.country ? `${t('postRole.form.addCity')}, ${draft.country}` : t('postRole.form.addCity')
+  // A country with no city yet (a coach whose club is in another country): the
+  // country reads as the value it is, and the line under the field says what is missing.
+  const cityMissing = !draft.city.trim() && Boolean(draft.country.trim())
+  const whereHint = cityMissing ? t('postRole.form.cityMissing') : fromClub ? (isCoachPublisher ? t('postRole.form.fromLocation') : t('postRole.form.fromClub')) : undefined
+  // Shown in the viewer's language ("España"); saved, compared and searched as stored.
+  const whereLine = [draft.city, countryLabel(draft.country)].map((x) => x.trim()).filter(Boolean).join(', ')
+  const whereShown = whereLine || t('postRole.form.addCity')
   const whereTyped = draft.city ? [draft.city, draft.country].filter(Boolean).join(', ') : ''
-  const whereLine = [draft.city, draft.country].filter(Boolean).join(', ')
   const flag = countries.find((c) => c.name === draft.country)?.flag_emoji ?? null
   // Live cover preview (Figma O4): the club's colours from its crest, the team chip, the role.
   const previewPill = genderPill(draft.gender)
@@ -656,7 +660,7 @@ export default function PostRoleScreen({ draftId }: Props) {
           <CrestTile src={cover.crestUrl} name={previewClub} size={36} radius={10} />
           <span className="min-w-0">
             <span className="block truncate text-[16px] font-semibold leading-[21px] text-white">{previewTitle}</span>
-            <span className="block truncate text-caption text-white/80">{[previewClub, draft.country.trim() || null].filter(Boolean).join(', ')}</span>
+            <span className="block truncate text-caption text-white/80">{[previewClub, countryLabel(draft.country.trim()) || null].filter(Boolean).join(', ')}</span>
           </span>
         </div>
       </RoleCover>
@@ -749,7 +753,7 @@ export default function PostRoleScreen({ draftId }: Props) {
         <button type="button" onClick={() => { setWhereText(whereTyped); setWhereOpen(true) }} className="flex min-h-[64px] w-full items-center gap-3 rounded-[16px] border border-line px-4 py-3 text-left" data-testid="post-role-where">
           <span className="min-w-0 flex-1">
             <span className="block text-caption text-ink-2">{t('postRole.form.where')}</span>
-            <span className={cn('block truncate text-[17px]', draft.city ? 'text-ink-1' : 'text-ink-4')}>{whereShown}</span>
+            <span className={cn('block truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-4')}>{whereShown}</span>
           </span>
           <span className="shrink-0 text-secondary font-semibold text-brand-primary">{t('postRole.phone.change')}</span>
         </button>
@@ -1043,7 +1047,7 @@ export default function PostRoleScreen({ draftId }: Props) {
             >
               <button type="button" onClick={() => { setWhereText(whereTyped); setWhereOpen(true) }} className="flex h-12 w-full items-center gap-2.5 rounded-[12px] bg-surface-grouped px-3.5 text-left">
                 <MapPin className="h-[18px] w-[18px] shrink-0 text-ink-2" strokeWidth={1.8} />
-                <span className={cn('flex-1 truncate text-[17px]', draft.city ? 'text-ink-1' : 'text-ink-4')}>{whereShown}</span>
+                <span className={cn('flex-1 truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-4')}>{whereShown}</span>
               </button>
             </Section>
             <Section label={t('postRole.form.pay')} trailing={isPlayer ? <HardnessPill label={t('postRole.form.pay')} on={draft.payRequired} onToggle={() => set('payRequired', !draft.payRequired)} /> : <Muted>{t('postRole.form.optional')}</Muted>}>

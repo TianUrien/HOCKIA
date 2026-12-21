@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { coachRolePlace, emptyDraft, followClubPlace, locationIsFromClub, publisherDefaults, stepProblem } from '@/lib/postRole'
+import { checkSummary } from '@/lib/postRoleAi'
+import { setCountryNamesLanguage } from '@/i18n/countryNames'
 import enClub from '@/locales/en/club.json'
 import esClub from '@/locales/es/club.json'
 
@@ -43,7 +45,11 @@ describe('a coach: the role is where the club is, never the passport', () => {
     expect(draft).toMatchObject({ city: '', country: 'Spain' })
     // No "from your location" hint, and the role cannot go out with a country and no city.
     expect(locationIsFromClub(d, draft)).toBe(false)
-    expect(stepProblem({ ...draft, position: 'forward', gender: 'Women' } as typeof draft, 2)).toBeTruthy()
+    // The message names the missing half; with both missing it keeps the general words.
+    expect(stepProblem(draft, 2)).toBe('Add the city where the opportunity is.')
+    expect(stepProblem({ ...draft, country: '' }, 2)).toBe('Add where the opportunity is.')
+    expect(stepProblem({ ...draft, city: 'Sydney', country: '' }, 2)).toBe('Add where the opportunity is.')
+    expect(stepProblem({ ...draft, city: 'Sydney' }, 2)).toBeNull()
   })
 
   it('rule 3, no linked club: base city and country, or neither', () => {
@@ -117,6 +123,21 @@ describe('the posting screen', () => {
   it('a picked city never keeps the country of the place it replaced (A)', () => {
     expect(screen).toContain("country: country?.name ?? ''")
     expect(screen).not.toContain('country?.name ?? d.country')
+  })
+  it('a country with no city reads as a value, with a line saying the city is missing', () => {
+    expect(enClub.postRole.form.cityMissing).toBe('Add the city.')
+    expect(esClub.postRole.form.cityMissing).toBe('Falta la ciudad.')
+    expect(esClub.postRoleLib.problems.locationCity).toBe('Indica la ciudad de la oportunidad.')
+    expect(screen).toContain("cityMissing ? t('postRole.form.cityMissing')")
+  })
+  it('the country is shown in the viewer language and saved as stored', async () => {
+    await setCountryNamesLanguage('es')
+    try {
+      const where = checkSummary({ ...emptyDraft({ baseLocation: null, countryName: null }), city: 'Santander', country: 'Spain' }, { fromClub: true, fromLocation: true }).find((x) => x.key === 'where')
+      expect(where?.lines[0]).toContain('Santander, España')
+    } finally { await setCountryNamesLanguage('en') }
+    expect(screen).toContain('countryLabel(draft.country)')
+    expect(screen).toContain("whereTyped = draft.city ? [draft.city, draft.country]")
   })
   it('the hint under Where says whose place it is (B)', () => {
     expect(enClub.postRole.form.fromLocation).toBe('From your location.')

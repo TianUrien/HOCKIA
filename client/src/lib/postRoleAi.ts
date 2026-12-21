@@ -1,6 +1,7 @@
 import { BENEFIT_TILES, genderPill } from '@/lib/opportunityCopy'
 import { positionLabel } from '@/lib/identity'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
+import { countryLabel } from '@/i18n/countryNames'
 import { DESCRIPTION_MAX, LEVELS, PAY_OPTIONS, SKILLS, TITLE_MAX, hardnessFootnote, startLabel, type PostRoleDraft, type RoleGender, type RoleLevel, type RolePay, type RolePosition } from '@/lib/postRole'
 
 /**
@@ -154,7 +155,8 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A 
   const start = startLabel(d.startDate)
   const level = player ? LEVELS.find((l) => l.value === d.level)?.label ?? null : null
   const skills = player ? d.skills.map((k) => SKILLS.find((x) => x.value === k)?.label ?? k) : []
-  const place = [d.city, d.country].map((x) => x.trim()).filter(Boolean).join(', ')
+  // The country in the viewer's language; the draft keeps it as stored.
+  const place = [d.city, countryLabel(d.country)].map((x) => x.trim()).filter(Boolean).join(', ')
   return [
     {
       key: 'role',
