@@ -19,17 +19,24 @@
  */
 import { SPANISH_OUTPUT_INSTRUCTION } from './ai-language.ts'
 
-/** The review is a rewrite, not an answer: a short wait and a small budget. */
-export const REVIEW_TIMEOUT_MS = 12_000
-/** Room for a 200-word answer (about 400 tokens) plus the model's reasoning. */
-export const REVIEW_MAX_TOKENS = 2000
 /**
- * Low reasoning effort, here only. The founder's choice of full reasoning is
- * about answering the member's question (the main call, untouched). This call
- * answers nothing: it rewrites wording, and every second it takes is added to
- * the wait of every Spanish answer.
+ * How long the review may take before the draft is shown instead. The review
+ * runs at the model's default reasoning effort (see below), so it needs about
+ * as long as writing the answer did.
  */
-export const REVIEW_OUTPUT = { effort: 'low' } as const
+export const REVIEW_TIMEOUT_MS = 25_000
+/**
+ * Room for a 250-word answer (about 500 tokens) plus the model's reasoning,
+ * which counts toward this limit. Same budget as the answer itself.
+ */
+export const REVIEW_MAX_TOKENS = 2560
+/**
+ * No `output_config` is sent: the review reasons at the model's default
+ * effort. It first ran at low effort (2026-12-20) and let through a gendered
+ * word ("parado") and a sentence that meant nothing ("Alemania no es parte de
+ * tu pasaporte") in ten answers. The UX lead and the founder chose quality
+ * over seconds, so do not lower this without asking.
+ */
 /** The reviewed text must stay within this share of the draft's length. */
 const MIN_LENGTH_RATIO = 0.7
 const MAX_LENGTH_RATIO = 1.3
@@ -47,6 +54,9 @@ export const SPANISH_REVIEW_SYSTEM = [
   '- Voseo, always. Rewrite every "vos" form as "tú": "podés" → "puedes", "querés" → "quieres", "tenés" → "tienes", "probalo" → "pruébalo", "fijate" → "fíjate", "contame" → "cuéntame", "vos misma" → "por tu cuenta". Never "usted".',
   '- Any word that states or assumes the member\'s gender. Reword so no gender is needed: "como ciudadano australiano" → "con pasaporte australiano"; "vos misma" or "tú mismo" → "por tu cuenta"; "si estás interesada" → "si te interesa"; "bienvenido" → "te doy la bienvenida". Naming the category the member plays in ("Damas", "Caballeros") is fine and stays.',
   '- Doublets for people who are not role names ("entrenadores/as", "compañeros/as"): use gender-free wording ("el cuerpo técnico", "quienes juegan contigo", "integrantes del club"). The doublets "Jugador/a", "Entrenador/a" and "Árbitro/a" stay when they name the role.',
+  '- A sentence that says nothing or contradicts itself ("Alemania no es parte de tu pasaporte"): rewrite it to say what the surrounding text plainly means ("Sin pasaporte de la UE"), and if the meaning cannot be told, keep the sentence as it is.',
+  '- Hockia AI describing itself as a player or coach ("priorizo control sobre pegada"): say it as advice ("prioriza el control").',
+  '- Hockey words: the ball is "bocha" (never "bola" or "pelota"), the stick is "palo" (never "stick"), stick skills or hand speed are "manejo de palo". Equipment is "equipamiento", never "equipo", which means the team.',
   '- A country, nationality or consulate the draft takes from the language it is written in and not from anything stated (for example "el consulado alemán en Argentina" when nothing says the member lives in Argentina): write it without the assumption ("la embajada o el consulado de Alemania en el país donde vives"). If the draft says where the member lives or which passport they hold as a fact, keep it: you cannot know it is wrong.',
   '- English words in the middle of Spanish text ("after llegada" → "después de llegar"), except the names and terms listed under KEEP.',
   '- Grammar, agreement, accents, and a sentence that does not read ("Pedirle a alguien del club que te dejen una suma mucha credibilidad" → "Pedirle a alguien del club que te deje una referencia te da mucha más credibilidad").',
@@ -88,6 +98,10 @@ const GENDERED = [
   word('no comunitari[oa]'),
   new RegExp(`${B}est[áa]s (?:list|preparad|interesad|registrad|inscript|inscrit|fichad|segur|decidid|habilitad)[oa]${E}`, 'giu'),
   new RegExp(`${B}bienvenid[oa]${E}(?!/)`, 'giu'),
+  // "puedas estar habilitado", "cuando lo apoyas parado". Not "bocha parada"
+  // (a set piece) or "el pase queda habilitado" (about a thing).
+  new RegExp(`${B}(?:estar|estés|estarás|quedes|quedar|quedarás|seas|ser) habilitad[oa]${E}`, 'giu'),
+  new RegExp(`${B}(?:apoyas|est[áa]s|estar|estando|quedas|quedarte) parad[oa]${E}`, 'giu'),
 ]
 
 const count = (text: string, re: RegExp) => (text.match(re) ?? []).length
@@ -163,7 +177,6 @@ export async function reviewSpanishAnswer(
       body: JSON.stringify({
         model: opts.model,
         max_tokens: REVIEW_MAX_TOKENS,
-        output_config: REVIEW_OUTPUT,
         system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: SPANISH_REVIEW_SYSTEM }],
         messages: [{ role: 'user', content: `<draft>\n${draft}\n</draft>` }],
       }),

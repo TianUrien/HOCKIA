@@ -92,3 +92,16 @@ Deno.test('a fact the profile does not hold is never taken from the language', a
   assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, 'says nothing about where the member lives')
   assertEquals(STEP_ES['Reviewing your answer'], 'Revisando tu respuesta')
 })
+
+Deno.test('the question wins over the profile, and no visa route is stated for a passport', async () => {
+  const { system } = await sentFor(PLAYER)
+  assertStringIncludes(system, 'What the member writes in the question wins over the profile')
+  assertStringIncludes(system, 'says where the member comes from, not where they live')
+  assertStringIncludes(system, 'Never state as fact which visa or permit route applies to a specific passport')
+  assertStringIncludes(system, 'the embassy or consulate of the destination country confirms which one applies')
+  for (const term of ['ball = bocha', 'stick = palo', 'manejo de palo', 'equipment or gear = equipamiento']) {
+    assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, term)
+  }
+  assertStringIncludes(SPANISH_OUTPUT_INSTRUCTION, 'el país donde vives')
+})
+
