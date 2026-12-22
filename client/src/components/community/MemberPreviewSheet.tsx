@@ -159,7 +159,7 @@ export function MemberPreviewSheet({ member, onClose }: MemberPreviewSheetProps)
       <BottomSheet open onClose={onClose} ariaLabel={t('previewSheet.label', { name })}>
         <div className="px-5 pb-3 pt-1">
           <div className="flex justify-end">
-            <button type="button" onClick={onClose} aria-label={t('previewSheet.close')} className="-mr-2 flex h-8 w-8 items-center justify-center rounded-full text-ink-4">
+            <button type="button" onClick={onClose} aria-label={t('previewSheet.close')} className="relative before:absolute before:content-[''] before:-inset-1.5 -mr-2 flex h-8 w-8 items-center justify-center rounded-full text-ink-2">
               <X className="h-5 w-5" strokeWidth={2} />
             </button>
           </div>

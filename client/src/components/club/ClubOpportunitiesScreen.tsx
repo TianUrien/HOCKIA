@@ -429,6 +429,9 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
   )
 }
 
+/** What the phone "+" last showed for each club in this visit to the app. */
+const lastPlusTonal = new Map<string, boolean>()
+
 export default function ClubOpportunitiesScreen() {
   const profile = useAuthStore((s) => s.profile)
   // Back from a role's applicants lands where the club left the list, already drawn.
@@ -437,6 +440,14 @@ export default function ClubOpportunitiesScreen() {
   const popped = useNavigationType() === 'POP'
   const data = useClubRoles(profile?.id, popped || saved)
   useScrollRestore(!data.loading)
+  // While applicants wait, the screen's Primary is "Review N applicants", so
+  // the "+" steps down to Tonal, as the desktop Post button does (fault 58).
+  // While the opportunities load it keeps what it last showed, or Tonal when
+  // nothing is known, so it never goes from solid to soft in front of the club.
+  const waitingNow = data.open.some((r) => r.pipeline.toReview > 0)
+  const clubId = profile?.id ?? null
+  useEffect(() => { if (!data.loading && clubId) lastPlusTonal.set(clubId, waitingNow) }, [data.loading, clubId, waitingNow])
+  const plusTonal = data.loading ? (clubId ? lastPlusTonal.get(clubId) : undefined) ?? true : waitingNow
   // "+" asks how to start: Hockia AI, post again or from scratch (one start sheet everywhere).
   const navigate = useNavigate()
   const postRole = () => startCreate('opportunity', navigate)
@@ -447,7 +458,7 @@ export default function ClubOpportunitiesScreen() {
         title={t('clubRoles.opportunities')}
         leading={<DrawerAvatarButton />}
         trailing={(
-          <button type="button" onClick={postRole} aria-label={t('clubRoles.postOpportunity')} className="mr-2 flex h-11 w-11 items-center justify-center rounded-full bg-brand-primary text-white active:opacity-90">
+          <button type="button" onClick={postRole} aria-label={t('clubRoles.postOpportunity')} className={cn('mr-2 flex h-11 w-11 items-center justify-center rounded-full active:opacity-90', plusTonal ? 'bg-brand-soft text-brand-primary' : 'bg-brand-primary text-white')} data-testid="club-post-plus" data-emphasis={plusTonal ? 'tonal' : 'primary'}>
             <Plus className="h-6 w-6" strokeWidth={2.2} />
           </button>
         )}

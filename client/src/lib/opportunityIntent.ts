@@ -5,7 +5,9 @@
  * lens. DB stores the `value` keys.
  */
 
+import { isEnglish } from '@/i18n/format'
 import { tOpportunities } from '@/i18n/ns/opportunities.core'
+import { humanizeToken } from '@/lib/identity'
 import { withLazyText } from '@/lib/opportunityLazyText'
 
 export interface IntentOption {
@@ -20,6 +22,18 @@ export const LEVEL_SOUGHT_OPTIONS: readonly IntentOption[] = [
   withLazyText({ value: 'competitive' }, { label: () => tOpportunities('level.competitive') }),
   withLazyText({ value: 'development' }, { label: () => tOpportunities('level.development') }),
 ] as const
+
+/**
+ * A stored level as a member reads it (fault 58: "High performance" showed in
+ * English inside the Spanish app). English keeps the plain form it always had.
+ */
+export function levelText(value: string | null | undefined): string | null {
+  if (!value) return null
+  if (isEnglish()) return humanizeToken(value)
+  // Read as English does ("Elite"); the longer "Elite / International" is for the club picking a level.
+  if (value === 'elite') return tOpportunities('level.eliteShort')
+  return LEVEL_SOUGHT_OPTIONS.find((o) => o.value === value)?.label ?? humanizeToken(value)
+}
 
 export const COMPENSATION_OPTIONS: readonly IntentOption[] = [
   withLazyText({ value: 'paid' }, { label: () => tOpportunities('compensation.paid') }),

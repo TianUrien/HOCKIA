@@ -1,3 +1,4 @@
+import { skillText } from '@/lib/skillText'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Camera, Check, ChevronLeft, Eye, MapPin, MessageCircle, Pencil, Plus, Settings, Share, Shield, Sparkles, Star, Target, UserPlus } from 'lucide-react'
@@ -365,7 +366,7 @@ export default function HeroIdentityCard({
               <MetaPill icon="club">{profile.current_club}</MetaPill>
             ))}
             {specialistSkills.map((skill) => (
-              <MetaPill key={skill} icon="position">{humanizeToken(skill)}</MetaPill>
+              <MetaPill key={skill} icon="position">{skillText(skill)}</MetaPill>
             ))}
             {brandRepresentation && authProfileRole !== 'brand' && (
               <MetaPill tone="brand" icon="specialist">{brandRepresentation}</MetaPill>
@@ -391,7 +392,7 @@ export default function HeroIdentityCard({
             {specialistSkills.map((skill) => (
               <span key={skill} className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-surface-grouped pl-2 pr-3 text-secondary font-semibold text-ink-1">
                 <Target className="h-[15px] w-[15px]" strokeWidth={1.4} />
-                {humanizeToken(skill)}
+                {skillText(skill)}
               </span>
             ))}
             {brandRepresentation && authProfileRole !== 'brand' && (

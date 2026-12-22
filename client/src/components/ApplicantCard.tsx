@@ -201,7 +201,7 @@ export default function ApplicantCard({ application, onStatusChange, isUpdating,
               {referenceInfo.topEndorsement && (
                 <p className="text-xs italic text-ink-3 line-clamp-1 pl-5">
                   &ldquo;{referenceInfo.topEndorsement.text}&rdquo;
-                  <span className="not-italic text-ink-4">
+                  <span className="not-italic text-ink-2">
                     {' '}&mdash; {referenceInfo.topEndorsement.endorserName}
                   </span>
                 </p>
@@ -281,7 +281,7 @@ export default function ApplicantCard({ application, onStatusChange, isUpdating,
                       <button
                         type="button"
                         onClick={() => handleSelectReason()}
-                        className="flex w-full items-center px-3 py-2 text-left text-sm text-ink-4 transition-colors hover:bg-surface-subtle"
+                        className="flex w-full items-center px-3 py-2 text-left text-sm text-ink-2 transition-colors hover:bg-surface-subtle"
                       >
                         {t('applicantCard.skipReason')}
                       </button>
@@ -311,7 +311,7 @@ export default function ApplicantCard({ application, onStatusChange, isUpdating,
                           <button
                             type="button"
                             onClick={() => handleSelect('pending')}
-                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink-4 transition-colors hover:bg-surface-subtle"
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink-2 transition-colors hover:bg-surface-subtle"
                           >
                             <Minus className="h-4 w-4 flex-shrink-0" />
                             {t('applicantCard.clear')}

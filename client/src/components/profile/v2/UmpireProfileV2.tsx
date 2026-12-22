@@ -1,3 +1,5 @@
+import { relationshipText } from '@/lib/referenceRelationships'
+import { matchFormatText } from '@/lib/umpireMatchFormat'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -92,7 +94,7 @@ function monthYear(date: string | null): string | null {
 function AppointmentRow({ a, flag }: { a: UmpireAppointment; flag: string | null }) {
   const where = [flag, a.location_city?.trim() || countryLabel(a.location_country?.trim()) || null].filter(Boolean).join(' ')
   const sub = [a.organizer?.trim() || null, where || null].filter(Boolean).join(', ')
-  const tags = [a.match_level ? humanizeToken(a.match_level) : null, a.match_format ? humanizeToken(a.match_format) : null].filter(Boolean).join(', ')
+  const tags = [a.match_level ? humanizeToken(a.match_level) : null, matchFormatText(a.match_format)].filter(Boolean).join(', ')
   return (
     <div className="flex items-start gap-3 py-2.5" data-testid="appointment-row">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-soft text-[#b45309]"><Trophy className="h-5 w-5" strokeWidth={1.8} /></span>
@@ -344,7 +346,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
         <div className="flex flex-col gap-3 px-4">
           {acceptedReferences.slice(0, 1).map((r) => {
             const p = r.profile
-            const who = [p?.fullName?.trim() || t('umpireProfileV2.references.memberFallback'), humanizeToken(r.relationshipType)].filter(Boolean).join(', ')
+            const who = [p?.fullName?.trim() || t('umpireProfileV2.references.memberFallback'), relationshipText(r.relationshipType)].filter(Boolean).join(', ')
             return (
               <button key={r.id} type="button" onClick={() => props.onOpenSection('references')} className="w-full text-left" data-testid="profile-reference">
                 <SquircleBox className="flex flex-col gap-3 bg-gold-soft px-[18px] py-4 shadow-[inset_0_0_0_0.5px_rgba(15,15,20,0.06)]">

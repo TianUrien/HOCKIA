@@ -667,7 +667,7 @@ export default function PostRoleScreen({ draftId }: Props) {
       {draft.coverUrl ? (
         <>
           <p className="mt-2 text-secondary text-ink-2">{t('postRole.cover.hasPhoto')}</p>
-          <button type="button" onClick={removeCover} className="mt-1 h-9 text-secondary font-semibold text-status-danger" data-testid="post-role-cover-remove">{t('postRole.cover.remove')}</button>
+          <button type="button" onClick={removeCover} className="relative before:absolute before:content-[''] before:inset-x-0 before:-inset-y-1 mt-1 h-9 text-secondary font-semibold text-status-danger" data-testid="post-role-cover-remove">{t('postRole.cover.remove')}</button>
         </>
       ) : (
         <p className="mt-2 text-secondary text-ink-2">{isCoachPublisher ? t('postRole.cover.noPhotoCoach') : t('postRole.cover.noPhotoClub')}</p>
@@ -753,7 +753,7 @@ export default function PostRoleScreen({ draftId }: Props) {
         <button type="button" onClick={() => { setWhereText(whereTyped); setWhereOpen(true) }} className="flex min-h-[64px] w-full items-center gap-3 rounded-[16px] border border-line px-4 py-3 text-left" data-testid="post-role-where">
           <span className="min-w-0 flex-1">
             <span className="block text-caption text-ink-2">{t('postRole.form.where')}</span>
-            <span className={cn('block truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-4')}>{whereShown}</span>
+            <span className={cn('block truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-3')}>{whereShown}</span>
           </span>
           <span className="shrink-0 text-secondary font-semibold text-brand-primary">{t('postRole.phone.change')}</span>
         </button>
@@ -769,7 +769,7 @@ export default function PostRoleScreen({ draftId }: Props) {
           </label>
           <label className="relative block min-h-[60px] rounded-[16px] border border-line px-4 py-2.5">
             <span className="block text-caption text-ink-2">{t('postRole.form.length')}</span>
-            <span className={cn('block truncate text-[17px]', draft.duration ? 'text-ink-1' : 'text-ink-4')}>{draft.duration ? durationLabel(draft.duration) : t('postRole.form.choose')}</span>
+            <span className={cn('block truncate text-[17px]', draft.duration ? 'text-ink-1' : 'text-ink-3')}>{draft.duration ? durationLabel(draft.duration) : t('postRole.form.choose')}</span>
             <select aria-label={t('postRole.form.length')} value={draft.duration ?? ''} onChange={(e) => set('duration', e.target.value || null)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
               <option value="">{t('postRole.form.notSet')}</option>
               {(draft.duration && !DURATION_OPTIONS.includes(draft.duration) ? [draft.duration, ...DURATION_OPTIONS] : DURATION_OPTIONS).map((o) => <option key={o} value={o}>{durationLabel(o)}</option>)}
@@ -1022,7 +1022,7 @@ export default function PostRoleScreen({ draftId }: Props) {
                   <span className="mb-1.5 block text-secondary text-ink-2">{t('postRole.form.start')}</span>
                   <span className="relative flex h-12 items-center gap-2 rounded-[12px] bg-surface-grouped px-3.5">
                     <Calendar className="h-[18px] w-[18px] shrink-0 text-ink-2" strokeWidth={1.8} />
-                    <span className={cn('flex-1 truncate text-[17px]', draft.startDate ? 'text-ink-1' : 'text-ink-4')}>{startLabel(draft.startDate) ?? t('postRole.form.immediately')}</span>
+                    <span className={cn('flex-1 truncate text-[17px]', draft.startDate ? 'text-ink-1' : 'text-ink-3')}>{startLabel(draft.startDate) ?? t('postRole.form.immediately')}</span>
                     <ChevronDown className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={2} />
                     <input type="date" aria-label={t('postRole.form.startDate')} value={draft.startDate ?? ''} onChange={(e) => set('startDate', e.target.value || null)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                   </span>
@@ -1030,7 +1030,7 @@ export default function PostRoleScreen({ draftId }: Props) {
                 <label className="block">
                   <span className="mb-1.5 block text-secondary text-ink-2">{t('postRole.form.length')}</span>
                   <span className="relative flex h-12 items-center gap-2 rounded-[12px] bg-surface-grouped px-3.5">
-                    <span className={cn('flex-1 truncate text-[17px]', draft.duration ? 'text-ink-1' : 'text-ink-4')}>{draft.duration ? durationLabel(draft.duration) : t('postRole.form.choose')}</span>
+                    <span className={cn('flex-1 truncate text-[17px]', draft.duration ? 'text-ink-1' : 'text-ink-3')}>{draft.duration ? durationLabel(draft.duration) : t('postRole.form.choose')}</span>
                     <ChevronDown className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={2} />
                     <select aria-label={t('postRole.form.length')} value={draft.duration ?? ''} onChange={(e) => set('duration', e.target.value || null)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
                       <option value="">{t('postRole.form.notSet')}</option>
@@ -1047,7 +1047,7 @@ export default function PostRoleScreen({ draftId }: Props) {
             >
               <button type="button" onClick={() => { setWhereText(whereTyped); setWhereOpen(true) }} className="flex h-12 w-full items-center gap-2.5 rounded-[12px] bg-surface-grouped px-3.5 text-left">
                 <MapPin className="h-[18px] w-[18px] shrink-0 text-ink-2" strokeWidth={1.8} />
-                <span className={cn('flex-1 truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-4')}>{whereShown}</span>
+                <span className={cn('flex-1 truncate text-[17px]', whereLine ? 'text-ink-1' : 'text-ink-3')}>{whereShown}</span>
               </button>
             </Section>
             <Section label={t('postRole.form.pay')} trailing={isPlayer ? <HardnessPill label={t('postRole.form.pay')} on={draft.payRequired} onToggle={() => set('payRequired', !draft.payRequired)} /> : <Muted>{t('postRole.form.optional')}</Muted>}>

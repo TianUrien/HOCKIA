@@ -33,7 +33,7 @@ describe('Opportunities · error and empty states', () => {
 
   it('the words, in English and Spanish, sentence case', () => {
     expect(en.list).toMatchObject({
-      errorTitle: "Couldn't load opportunities", errorBody: 'Check your connection and try again.', tryAgain: 'Try again',
+      errorTitle: "Couldn’t load opportunities", errorBody: 'Check your connection and try again.', tryAgain: 'Try again',
       emptyNoneTitle: 'No opportunities open right now', emptyBody: 'New ones will show here.', postOpportunityButton: 'Post an opportunity', clearFiltersButton: 'Clear filters',
     })
     expect(es.list).toMatchObject({

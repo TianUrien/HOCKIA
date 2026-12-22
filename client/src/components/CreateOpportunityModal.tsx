@@ -828,7 +828,7 @@ export default function CreateVacancyModal({ isOpen, onClose, onSuccess, editing
                   {errors.title
                     ? <p id={titleErrorId} className="text-sm text-status-danger">{errors.title}</p>
                     : <span />}
-                  <span className="flex-shrink-0 text-xs text-ink-4">
+                  <span className="flex-shrink-0 text-xs text-ink-2">
                     {(formData.title || '').length}/{TITLE_MAX}
                   </span>
                 </div>
@@ -962,7 +962,7 @@ export default function CreateVacancyModal({ isOpen, onClose, onSuccess, editing
                   Kept simple: clarify intent, not fill an HR form. */}
               {formData.opportunity_type === 'player' && (
                 <div className="space-y-4 rounded-lg border border-line p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-4">{t('createOpportunity.intent.heading')}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-2">{t('createOpportunity.intent.heading')}</p>
                   <div>
                     <label className="block text-sm font-medium text-ink-2 mb-1.5">{t('createOpportunity.intent.problem')}</label>
                     <select
@@ -1019,7 +1019,7 @@ export default function CreateVacancyModal({ isOpen, onClose, onSuccess, editing
                       />
                     </div>
                   </div>
-                  <p className="text-[11px] text-ink-4">{t('createOpportunity.intent.footnote')}</p>
+                  <p className="text-[11px] text-ink-2">{t('createOpportunity.intent.footnote')}</p>
                 </div>
               )}
 
@@ -1041,7 +1041,7 @@ export default function CreateVacancyModal({ isOpen, onClose, onSuccess, editing
                       : t('createOpportunity.basic.descriptionPlaceholderCoach')
                   }
                 />
-                <div className="mt-1 text-right text-xs text-ink-4">
+                <div className="mt-1 text-right text-xs text-ink-2">
                   {(formData.description || '').length}/{DESCRIPTION_MAX}
                 </div>
               </div>
@@ -1408,7 +1408,7 @@ export default function CreateVacancyModal({ isOpen, onClose, onSuccess, editing
                   {postingQuality.missing.map((c) => (
                     <li key={c.key} className="text-xs text-ink-2">
                       <span className="font-medium text-ink-1">{c.label}</span>
-                      <span className="text-ink-4">: {c.hint}</span>
+                      <span className="text-ink-2">: {c.hint}</span>
                     </li>
                   ))}
                 </ul>

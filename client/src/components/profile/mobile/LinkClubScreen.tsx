@@ -300,7 +300,7 @@ export default function LinkClubScreen({ profile, onCancel, onLinked, mode = 'de
                   <div key={side}>
                     <button type="button" onClick={() => setPicker(side)} disabled={leagues.length === 0} className="flex min-h-[45px] w-full items-center gap-3 py-3 pl-4 pr-3 text-left disabled:opacity-60">
                       <span className="min-w-0 flex-1 text-[16px] leading-[21px] text-ink-1">{side === 'men' ? t('linkClub.leagues.menTeams') : t('linkClub.leagues.womenTeams')}</span>
-                      <span className={cn('max-w-[55%] shrink-0 truncate text-[16px] leading-[21px]', (side === 'men' ? menId : womenId) === null ? 'text-ink-4' : 'text-ink-2')}>{leagueLabel(side === 'men' ? menId : womenId, t('linkClub.leagues.notSet'))}</span>
+                      <span className={cn('max-w-[55%] shrink-0 truncate text-[16px] leading-[21px]', (side === 'men' ? menId : womenId) === null ? 'text-ink-3' : 'text-ink-2')}>{leagueLabel(side === 'men' ? menId : womenId, t('linkClub.leagues.notSet'))}</span>
                       <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink-4" strokeWidth={2} />
                     </button>
                     {i === 0 && <div className="ml-4 h-[0.5px] bg-line" />}

@@ -1,9 +1,9 @@
+import { relationshipText } from '@/lib/referenceRelationships'
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Chip } from '@/components/ui/Chip'
 import { buttonClassName } from '@/components/ui/buttonClasses'
-import { humanizeToken } from '@/lib/identity'
 import { useMediaT } from '@/i18n/ns/media'
 
 /**
@@ -56,7 +56,7 @@ export default function WriteReferenceSheet({ open, onClose, forName, relationsh
         {/* Relationship = Chips, wrapping. The requester chose it (request / respond
             backend), so the one chip shows selected and does not toggle. */}
         <div className="mt-2 flex flex-wrap gap-2">
-          <Chip label={humanizeToken(relationshipType) ?? relationshipType} selected aria-disabled="true" tabIndex={-1} className="pointer-events-none" data-testid="write-reference-relationship" />
+          <Chip label={relationshipText(relationshipType) ?? relationshipType} selected aria-disabled="true" tabIndex={-1} className="pointer-events-none" data-testid="write-reference-relationship" />
         </div>
         {requestNote?.trim() && <p className="mt-2 text-secondary text-ink-2">“{requestNote.trim()}”</p>}
 

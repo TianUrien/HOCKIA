@@ -314,7 +314,7 @@ export default function Header({ mobileHidden = false, hideOnScroll = false }: {
                 </button>
                 <button
                   onClick={() => handleNavigate('/signup')}
-                  className="px-4 py-2 rounded-lg bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white text-sm font-medium hover:opacity-90 transition-opacity"
+                  className="relative before:absolute before:content-[''] before:inset-x-0 before:-inset-y-1 px-4 py-2 rounded-lg bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white text-sm font-medium hover:opacity-90 transition-opacity"
                 >
                   {t('nav.join')}
                 </button>

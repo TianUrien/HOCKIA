@@ -1,3 +1,4 @@
+import { skillText } from '@/lib/skillText'
 import { hapticSuccess } from '@/lib/haptics'
 import { DateInput } from '@/components/ui/DateInput'
 import { useHideTabBar } from '@/lib/navChrome'
@@ -390,7 +391,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
           {p.role === 'player'
             ? <Row label={t('mobileEdit.rows.league')} value={leagueLine} locked={league?.source === 'club'} onClick={() => setEditing('club')} />
             : null}
-          <Row label={t('mobileEdit.rows.skills')} value={(p.specialist_skills ?? []).map((sk) => humanizeToken(sk)).join(', ') || null} onClick={() => setEditing('skills')} />
+          <Row label={t('mobileEdit.rows.skills')} value={(p.specialist_skills ?? []).map((sk) => skillText(sk)).join(', ') || null} onClick={() => setEditing('skills')} />
           <Row label={t('mobileEdit.rows.about')} value={p.bio?.trim() || null} onClick={() => setEditing('about')} />
         </Group>
 

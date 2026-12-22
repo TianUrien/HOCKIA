@@ -187,8 +187,8 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
             </div>
             <p className="mt-2.5 text-[16px] leading-[22px] text-ink-1">{askForVideo ? t('apply.afterVideo') : t('apply.afterSimilar')}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {askForVideo && <button type="button" onClick={onAddVideo} className="h-9 rounded-full border border-line px-3.5 text-secondary font-semibold text-ink-1" data-testid="apply-chip-video">{t('apply.addVideo')}</button>}
-              <button type="button" onClick={() => onFindSimilar(t('apply.findSimilarQuery', { role: roleLine, lng: 'en' }), t('apply.findSimilarQuery', { role: roleLine }))} className="h-9 rounded-full border border-line px-3.5 text-secondary font-semibold text-ink-1" data-testid="apply-chip-similar">{t('apply.findSimilar')}</button>
+              {askForVideo && <button type="button" onClick={onAddVideo} className="relative before:absolute before:content-[''] before:inset-x-0 before:-inset-y-1 h-9 rounded-full border border-line px-3.5 text-secondary font-semibold text-ink-1" data-testid="apply-chip-video">{t('apply.addVideo')}</button>}
+              <button type="button" onClick={() => onFindSimilar(t('apply.findSimilarQuery', { role: roleLine, lng: 'en' }), t('apply.findSimilarQuery', { role: roleLine }))} className="relative before:absolute before:content-[''] before:inset-x-0 before:-inset-y-1 h-9 rounded-full border border-line px-3.5 text-secondary font-semibold text-ink-1" data-testid="apply-chip-similar">{t('apply.findSimilar')}</button>
             </div>
           </Turn>
         )}
