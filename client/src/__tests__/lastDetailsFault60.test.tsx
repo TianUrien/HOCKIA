@@ -4,7 +4,10 @@
  * player's team. Plus the small details of the same batch.
  */
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// No database here: the modules under test only need the client to exist.
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 import { MultiCategorySelector, PlayingCategorySelector } from '@/components/CategorySelector'
 import { PLAYER_OWN_CATEGORIES, playerCategoryChoices } from '@/lib/hockeyCategories'
 import { ownTeam } from '@/lib/opportunityList'
