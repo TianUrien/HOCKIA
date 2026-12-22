@@ -8,6 +8,7 @@ import {
   isOpenToAny,
 } from '@/lib/hockeyCategories'
 import { chipTone } from '@/components/ui/chipClasses'
+import { Chip } from '@/components/ui/Chip'
 import { useOnboardingT } from '@/i18n/ns/onboarding.core'
 
 const RADIO_GRID_CLASS =
@@ -29,6 +30,8 @@ interface PlayingCategorySelectorProps {
   idPrefix?: string
   /** Disable interaction (e.g. while saving). */
   disabled?: boolean
+  /** `chips`: the shared pill with a check, as in set-up (phone Edit profile). Default: the boxed grid. */
+  appearance?: 'boxes' | 'chips'
 }
 
 /** Single-select playing category for a player: Women's, Men's and Mixed,
@@ -40,7 +43,27 @@ export function PlayingCategorySelector({
   onChange,
   idPrefix = 'playing-category',
   disabled = false,
+  appearance = 'boxes',
 }: PlayingCategorySelectorProps) {
+  if (appearance === 'chips') {
+    return (
+      <div role="radiogroup" aria-labelledby={`${idPrefix}-label`} className="flex flex-wrap gap-2">
+        {playerCategoryChoices(value).map((cat) => (
+          <Chip
+            key={cat}
+            id={`${idPrefix}-${cat}`}
+            label={CATEGORY_LABELS[cat]}
+            selected={value === cat}
+            role="radio"
+            aria-checked={value === cat}
+            aria-pressed={undefined}
+            disabled={disabled}
+            onClick={() => onChange(cat)}
+          />
+        ))}
+      </div>
+    )
+  }
   return (
     <div role="radiogroup" aria-labelledby={`${idPrefix}-label`} className={RADIO_GRID_CLASS}>
       {playerCategoryChoices(value).map((cat) => {

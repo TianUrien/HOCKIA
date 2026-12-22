@@ -27,7 +27,7 @@
     "test:e2e:staging": "E2E_STAGING_MODE=1 playwright test --project=setup --project=staging",
     "cap:sync": "npx cap sync ios && npx cap sync android",
     "cap:open": "npx cap open ios",
-    "cap:build": "npm run build && node scripts/assert-prod-bundle.mjs && cp dist/app.html dist/index.html && npx cap sync ios && npx cap sync android",
+    "cap:build": "npm run build && node scripts/assert-prod-bundle.mjs && node scripts/assert-brand-fonts.mjs && cp dist/app.html dist/index.html && npx cap sync ios && npx cap sync android",
     "sentry:dsyms": "sentry-cli debug-files upload",
     "gen:types": "npx supabase gen types typescript --project-id \"$SUPABASE_PROJECT_ID\" > src/lib/database.types.ts",
     "knip": "knip --include files,dependencies,unlisted,binaries,unresolved",

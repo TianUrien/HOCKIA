@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { clearCachedThreads } from '@/lib/chatThreadCache'
 import { clearOfferContacts } from '@/lib/offerContactMarker'
 import { clearFeedbackDraft } from '@/lib/feedbackDraft'
 import * as Sentry from '@sentry/react'
@@ -370,6 +371,8 @@ const clearLocalSession = async (reason: string, options?: ClearSessionOptions) 
   // A campaign visit belongs to the member who made it, not to the next account on this device.
   clearOfferContacts()
   clearFeedbackDraft()
+  // Private messages never outlive the session on a shared phone.
+  clearCachedThreads()
 
   // Service-worker Cache Storage keys on URL alone — the Authorization header
   // is not part of the key — so any cached /rest/v1/ response would otherwise

@@ -40,7 +40,7 @@ import { nationalityLine } from '@/lib/nationalityLine'
 import { categoryToDisplay, playingCategoryToLegacyGender, type PlayingCategory } from '@/lib/hockeyCategories'
 import { pruneSpecialistSkillsForPosition } from '@/lib/specialistSkills'
 import { DURATION_LABEL, RELOCATION_LABEL } from '@/lib/candidateIntent'
-import { cleanSocialLinks, validateSocialLinks, type SocialLinks } from '@/lib/socialLinks'
+import { cleanSocialLinks, socialPlatformName, validateSocialLinks, type SocialLinks } from '@/lib/socialLinks'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { dayFirst } from '@/lib/dayFirst'
@@ -417,7 +417,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
 
         <Group label={t('mobileEdit.screen.contactLinks')}>
           <Row label={t('mobileEdit.rows.contact')} value={p.contact_email?.trim() || null} onClick={() => setEditing('contact')} />
-          <Row label={t('mobileEdit.rows.links')} value={links.length ? links.map((k) => humanizeToken(k)).join(', ') : null} onClick={() => setEditing('links')} />
+          <Row label={t('mobileEdit.rows.links')} value={links.length ? links.map(socialPlatformName).join(', ') : null} onClick={() => setEditing('links')} />
         </Group>
       </div>
 
@@ -441,7 +441,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
                 </>
               )}
 
-              {editing === 'category' && <PlayingCategorySelector value={d<PlayingCategory | null>('playing_category') ?? null} onChange={(next) => set({ playing_category: next })} idPrefix="edit-category" />}
+              {editing === 'category' && <PlayingCategorySelector value={d<PlayingCategory | null>('playing_category') ?? null} onChange={(next) => set({ playing_category: next })} idPrefix="edit-category" appearance="chips" />}
 
               {editing === 'dob' && (
                 <>

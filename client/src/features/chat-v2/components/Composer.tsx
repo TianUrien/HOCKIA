@@ -7,6 +7,8 @@ interface ComposerProps {
   value: string
   sending: boolean
   disabled: boolean
+  /** The chat is not ready yet: the field is drawn in place but takes no text. */
+  locked?: boolean
   onChange: (value: string) => void
   onSubmit: () => Promise<void>
   onFocus: () => void
@@ -16,7 +18,7 @@ interface ComposerProps {
 
 const WARNING_THRESHOLD = 0.9 // Show warning color at 90% of limit
 
-export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus, maxLength = 1000, textareaId }: ComposerProps) {
+export function Composer({ value, sending, disabled, locked = false, onChange, onSubmit, onFocus, maxLength = 1000, textareaId }: ComposerProps) {
   const t = useInboxT()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -77,6 +79,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
             ref={textareaRef}
             id={textareaId}
             value={value}
+            disabled={locked}
             rows={1}
             maxLength={maxLength}
             placeholder={t('chat.composer.placeholder')}
@@ -101,7 +104,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
         </div>
         <button
           type="submit"
-          disabled={disabled}
+          disabled={disabled || locked}
           // Keep the keyboard up after sending (Messages/WhatsApp): the tap on
           // Send must not move focus out of the field. On iOS the focus change
           // rides on the synthesized mousedown, so cancelling it is enough.

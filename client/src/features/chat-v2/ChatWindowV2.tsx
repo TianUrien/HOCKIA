@@ -4,7 +4,7 @@ import { useChat } from '@/hooks/useChat'
 import { isNativeIOSKeyboard, watchNativeKeyboard } from '@/hooks/useKeyboardInset'
 import { useSafeArea } from '@/hooks/useSafeArea'
 import { useChatScrollController } from '@/hooks/useChatScrollController'
-import { ThreadBodySkeleton } from '@/components/ScreenSkeletons'
+import { ThreadBubblesSkeleton } from '@/components/ScreenSkeletons'
 import { buildPublicProfilePath, ANCHOR_HIGHLIGHT_MS, findOfferAnchor, offerRingTarget } from './utils'
 import { ChatHeader } from './components/ChatHeader'
 import { MessageList } from './components/MessageList'
@@ -87,7 +87,8 @@ export default function ChatWindowV2({
     deleteMessage,
     hideMessageForMe,
     queueReadReceipt,
-    markConversationAsRead
+    markConversationAsRead,
+    instantMessageIds
   } = useChat({
     conversation,
     currentUserId,
@@ -194,6 +195,13 @@ export default function ChatWindowV2({
   // every shrink too; acting on those scrolled the reader back down after
   // every wheel tick in a short thread (the "can't scroll up" bug, 2026-10-14).
   const threadMounted = !loading && messages.length > 0
+  // The grey bubbles only after 300 ms of loading (iPhone review 2026-12-22).
+  const [slowLoad, setSlowLoad] = useState(false)
+  useEffect(() => {
+    if (!loading) { setSlowLoad(false); return }
+    const timer = window.setTimeout(() => setSlowLoad(true), 300)
+    return () => window.clearTimeout(timer)
+  }, [loading])
   useEffect(() => {
     if (!threadMounted) return
     const content = scrollContainerRef.current?.firstElementChild
@@ -427,7 +435,10 @@ export default function ChatWindowV2({
         onDeleteConversation={onDeleteConversation}
         onBlock={onBlockMember}
       />
-      {loading ? <ThreadBodySkeleton /> : <>
+      {/* Loading: the header above and the field below are already the real
+          ones. The grey bubbles come only when it takes long enough to notice;
+          a quick load goes from a plain ground straight to the messages. */}
+      {loading ? (slowLoad ? <ThreadBubblesSkeleton /> : <div className="min-h-0 flex-1 bg-surface-subtle" data-testid="thread-loading-ground" />) : <>
       {topSlot}
       <RemovedAccountNotice
         participantId={conversation.otherParticipant?.id}
@@ -456,6 +467,7 @@ export default function ChatWindowV2({
               isLoadingMore={isLoadingMore}
               unreadMetadata={unreadMetadata}
               hideReceipts={hideReceipts}
+              instantIds={instantMessageIds}
               otherParticipantName={conversation.otherParticipant?.full_name ?? null}
             />
           )}
@@ -469,9 +481,11 @@ export default function ChatWindowV2({
           />
         </div>
       </div>
+      </>}
       <Composer
         value={newMessage}
         sending={sending}
+        locked={loading}
         disabled={!newMessage.trim() || sending || newMessage.length > 1000}
         onChange={setNewMessage}
         onSubmit={handleSendMessage}
@@ -479,7 +493,6 @@ export default function ChatWindowV2({
         maxLength={1000}
         textareaId={textareaId}
       />
-      </>}
     </div>
   )
 }

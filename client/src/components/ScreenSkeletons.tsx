@@ -158,16 +158,23 @@ const THREAD_BUBBLES: Array<{ own: boolean; w: number; h: number }> = [
 ]
 
 /** The thread under its header: fixed-width bubbles (no random widths, so no jitter) and the message field. */
+/** The grey bubbles alone, for a chat whose header and field are already drawn. */
+export function ThreadBubblesSkeleton() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-hidden bg-surface-subtle px-4 py-3" data-testid="thread-body-skeleton" aria-hidden="true">
+      {THREAD_BUBBLES.map((b, i) => (
+        <div key={i} className={`flex ${b.own ? 'justify-end' : 'justify-start'}`}>
+          <Skeleton width={b.w} height={b.h} className="max-w-[75%] rounded-2xl" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function ThreadBodySkeleton() {
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-hidden bg-surface-subtle px-4 py-3" data-testid="thread-body-skeleton" aria-hidden="true">
-        {THREAD_BUBBLES.map((b, i) => (
-          <div key={i} className={`flex ${b.own ? 'justify-end' : 'justify-start'}`}>
-            <Skeleton width={b.w} height={b.h} className="max-w-[75%] rounded-2xl" />
-          </div>
-        ))}
-      </div>
+      <ThreadBubblesSkeleton />
       {/* The field and the send button exactly where the composer puts them. */}
       <div className={COMPOSER_FRAME} data-testid="thread-field-skeleton" aria-hidden="true">
         <div className="flex items-end gap-2">
