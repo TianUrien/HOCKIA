@@ -163,6 +163,13 @@ Verified in the 2026-09/10 migrations; older migrations predate some of these.
 - `verify_jwt` is pinned per function in `supabase/config.toml`
   (`[functions.<name>]`). Deploy with `--no-verify-jwt` when the function
   verifies auth in-handler. See operations.md for the drift trap.
+- An embed of `profiles` under `opportunities` names its foreign key
+  (`club:profiles!opportunities_club_id_fkey (...)`). The two tables are linked
+  by more than one path, so PostgREST refuses the bare form (PGRST201); that
+  failed every application expiry email from 2026-10-05 to 2026-12-22.
+  `_shared/embed-hints.test.ts` scans the function sources for it. A query
+  that feeds an email checks its `error`; a fetch that only fills optional
+  text logs the error and uses the fallback wording.
 - Tests sit next to the module (`*.test.ts`) and run with `deno test`.
 
 ## 8. Repository hygiene (public repository)

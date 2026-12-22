@@ -254,10 +254,13 @@ Deno.serve(async (req: Request) => {
       const titleById = new Map<string, string>()
       const orgById = new Map<string, string>()
       if (oppIds.length) {
-        const { data: opps } = await db
+        // Same foreign-key hint as notify-application-expiry: without it the
+        // embed is ambiguous and the titles came back empty.
+        const { data: opps, error: oppsError } = await db
           .from('opportunities')
-          .select('id, title, club:profiles (full_name)')
+          .select('id, title, club:profiles!opportunities_club_id_fkey (full_name)')
           .in('id', oppIds)
+        if (oppsError) logger.warn('Offer titles fetch failed; using the fallback wording', { error: oppsError.message })
         for (const o of (opps ?? []) as any[]) {
           if (o.title) titleById.set(o.id, o.title)
           if (o.club?.full_name) orgById.set(o.id, o.club.full_name)
