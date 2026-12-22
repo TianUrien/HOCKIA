@@ -1,12 +1,18 @@
 package com.inhockia.app;
 
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.CapConfig;
@@ -16,10 +22,15 @@ import org.json.JSONException;
 public class MainActivity extends BridgeActivity {
     /** Tablets get the phone layout: the WebView is held to this width (dp) and centred. */
     private static final int TABLET_CONTENT_WIDTH_DP = 640;
+    /** Android's own light scrim for a transparent navigation bar (90 % white). */
+    private static final int NAV_BUTTONS_BACKDROP = 0xE6FFFFFF;
 
     LaunchIcon launchIcon;
     /** Tablets only: what shows on both sides of the page. */
     private ViewGroup aroundPage;
+    /** Three-button navigation only: what sits between the page and the phone's own buttons. */
+    private View navButtonsBackdrop;
+    private boolean launchCanvasOn = true;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -30,6 +41,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LaunchIconPlugin.class);
         super.onCreate(savedInstanceState);
         letterboxTablets();
+        backNavButtons();
         paintAroundPage(true);
     }
 
@@ -56,6 +68,66 @@ public class MainActivity extends BridgeActivity {
         getTheme().applyStyle(launchCanvas ? R.style.AroundPageLaunch : R.style.AroundPage, true);
         if (aroundPage != null) aroundPage.setBackgroundColor(color);
         getWindow().getDecorView().setBackgroundColor(color);
+        launchCanvasOn = launchCanvas;
+        sizeNavButtonsBackdrop();
+    }
+
+    /**
+     * The page is drawn edge to edge, so with three-button navigation its rows
+     * scrolled behind the phone's Recents, Home and Back and neither could be
+     * read (founder's Samsung, 22 Dec 2026). The system's own scrim for this
+     * (navigation bar contrast) is not drawn over the web view on the Android
+     * versions tried, so the app draws the same light band itself and turns the
+     * system's off, to never have two. Gesture navigation has no buttons to
+     * back, and gets nothing.
+     */
+    private void backNavButtons() {
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+        ViewGroup content = findViewById(android.R.id.content);
+        if (content == null) return;
+        navButtonsBackdrop = new View(this);
+        navButtonsBackdrop.setBackgroundColor(NAV_BUTTONS_BACKDROP);
+        navButtonsBackdrop.setVisibility(View.GONE);
+        navButtonsBackdrop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        content.addView(
+            navButtonsBackdrop,
+            new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM)
+        );
+        // Both: older Androids stop handing insets to a view whose sibling used them.
+        ViewCompat.setOnApplyWindowInsetsListener(navButtonsBackdrop, (v, insets) -> {
+            v.post(this::sizeNavButtonsBackdrop);
+            return insets;
+        });
+        content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(this::sizeNavButtonsBackdrop));
+    }
+
+    private void sizeNavButtonsBackdrop() {
+        View band = navButtonsBackdrop;
+        if (band == null) return;
+        int height = launchCanvasOn ? 0 : navButtonsHeight();
+        ViewGroup.LayoutParams lp = band.getLayoutParams();
+        int visibility = height > 0 ? View.VISIBLE : View.GONE;
+        if (lp.height == height && band.getVisibility() == visibility) return;
+        lp.height = height;
+        band.setLayoutParams(lp);
+        band.setVisibility(visibility);
+    }
+
+    /** The navigation bar's height when it holds buttons and the page reaches under it; else 0. */
+    private int navButtonsHeight() {
+        View decor = getWindow().getDecorView();
+        ViewGroup content = findViewById(android.R.id.content);
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(decor);
+        if (insets == null || content == null) return 0;
+        // Buttons can be tapped; the gesture pill cannot.
+        if (insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom <= 0) return 0;
+        Insets bar = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
+        if (bar.bottom <= 0) return 0;
+        // Where the system keeps the page above the bar, the bar has its own colour.
+        int[] at = new int[2];
+        content.getLocationInWindow(at);
+        boolean pageUnderBar = content.getPaddingBottom() == 0 && at[1] + content.getHeight() >= decor.getHeight();
+        return pageUnderBar ? bar.bottom : 0;
     }
 
     /**
