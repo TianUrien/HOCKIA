@@ -105,7 +105,7 @@ import {
   closedRoleDate, closedRoleMeta, closedRoleOwnStatus, coachingRolesPostedLine, isCandidateCoach,
   isRecruitingCoach, recruitingForLine, startOfYearIso,
 } from '@/lib/coachRoles'
-import { pipelineOf } from '@/lib/clubRecruiting'
+import { oldestWaitingRoleId, pipelineOf } from '@/lib/clubRecruiting'
 import { useCreateStart } from '@/components/create/createStartStore'
 
 const NOW = new Date('2026-10-04T12:00:00Z')
@@ -440,7 +440,8 @@ describe('Opportunities · My opportunities (coach who recruits)', () => {
     myRoles = { ...myRoles, open: [ownRole(['pending'])] }
     wrap(<OpportunitiesPage />)
     await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(1))
-    fireEvent.click(screen.getByRole('tab', { name: 'Mine, my opportunities (1)' }))
+    // A reply is owed: the segment says so (fault 56).
+    fireEvent.click(screen.getByRole('tab', { name: 'Mine, my opportunities (1), applicants waiting for a reply' }))
     await waitFor(() => expect(screen.getByTestId('coach-my-roles')).toBeInTheDocument())
     expect(screen.queryByTestId('role-card')).toBeNull()
     expect(screen.getByTestId('coach-recruiting-for').textContent).toBe('Recruiting for Barnes HC')
@@ -450,6 +451,75 @@ describe('Opportunities · My opportunities (coach who recruits)', () => {
     // The one start sheet opens over the page (Create with Hockia AI, slice 1).
     expect(useCreateStart.getState().kind).toBe('opportunity')
     useCreateStart.getState().close()
+  })
+
+  // ── Fault 56: a recruiting coach lands on Open and sees that replies are owed ──
+  it('Mine carries an amber dot while a reply is owed, none otherwise, and it goes away once the last one is answered', async () => {
+    authState = { user: { id: 'coach-1' }, profile: coachProfile({ coach_recruits_for_team: true }) }
+    tables = { opportunities: [role('r-coach', 'coach', 'Head Coach, Men 1st XI')] }
+    myRoles = { ...myRoles, open: [ownRole(['pending', 'shortlisted'])] }
+    const view = wrap(<OpportunitiesPage />)
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(1))
+    const dot = screen.getByTestId('segment-dot-mine')
+    expect(dot.dataset.tone).toBe('warning')
+    expect(dot.className).toContain('bg-status-warning')
+    expect(dot.className).not.toContain('bg-brand-primary')
+    expect(dot).toHaveAttribute('aria-hidden', 'true')
+    // The coach still lands on Open.
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain('Open')
+    expect(screen.getByRole('tab', { name: 'Mine, my opportunities (1), applicants waiting for a reply' })).toBeInTheDocument()
+
+    // The last one is answered: the same screen, no dot, the plain name again.
+    myRoles = { ...myRoles, open: [ownRole(['rejected', 'shortlisted'])] }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    view.rerender(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/opportunities']}><OpportunitiesPage /></MemoryRouter></QueryClientProvider>)
+    await waitFor(() => expect(screen.queryByTestId('segment-dot-mine')).toBeNull())
+    expect(screen.getByRole('tab', { name: 'Mine, my opportunities (1)' })).toBeInTheDocument()
+  })
+
+  it('a draft or a closed opportunity with nobody to review shows no dot', async () => {
+    authState = { user: { id: 'coach-1' }, profile: coachProfile({ coach_recruits_for_team: true }) }
+    tables = { opportunities: [role('r-coach', 'coach', 'Head Coach, Men 1st XI')] }
+    myRoles = { ...myRoles, open: [ownRole(['shortlisted'])] }
+    wrap(<OpportunitiesPage />)
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(1))
+    expect(screen.queryByTestId('segment-dot-mine')).toBeNull()
+  })
+
+  // ── Fault 56: the waiting notice always goes somewhere ──
+  describe('the waiting notice', () => {
+    const waiting = (id: string, dates: string[], over: Record<string, unknown> = {}) => ({
+      ...role(id, 'player', `Opportunity ${id}`), club_id: 'coach-1',
+      pipeline: pipelineOf(dates.map(() => 'pending') as never), pendingAppliedAt: dates, ...over,
+    })
+    const tap = (open: unknown[]) => {
+      myRoles = { ...myRoles, open: open as never }
+      wrap(<CoachMyRoles {...props} data={myRoles as never} />)
+      fireEvent.click(screen.getByTestId('club-waiting-notice'))
+    }
+    const from = { state: { from: '/opportunities?view=mine' } }
+
+    it('one opportunity waiting: opens its applicants', () => {
+      tap([waiting('a', ['2026-09-25T10:00:00Z'])])
+      expect(navigateSpy).toHaveBeenCalledWith('/dashboard/opportunities/a/applicants', from)
+    })
+
+    it('several waiting: opens the one with the oldest application, not the first in the list', () => {
+      tap([waiting('newer', ['2026-10-02T10:00:00Z', '2026-10-03T10:00:00Z']), waiting('oldest', ['2026-10-05T10:00:00Z', '2026-09-20T10:00:00Z']), waiting('mid', ['2026-09-28T10:00:00Z'])])
+      expect(navigateSpy).toHaveBeenCalledTimes(1)
+      expect(navigateSpy).toHaveBeenCalledWith('/dashboard/opportunities/oldest/applicants', from)
+    })
+
+    it('a card with nobody waiting on top (a highlighted one) is never the target', () => {
+      tap([waiting('top', []), waiting('b', ['2026-10-02T10:00:00Z']), waiting('c', ['2026-09-30T10:00:00Z'])])
+      expect(navigateSpy).toHaveBeenCalledWith('/dashboard/opportunities/c/applicants', from)
+    })
+
+    it('the rule itself: dates decide, bad or missing dates are ignored, nobody waiting gives nothing', () => {
+      expect(oldestWaitingRoleId([{ id: 'x', pendingAppliedAt: ['2026-10-02T10:00:00Z'] }, { id: 'y', pendingAppliedAt: [null, 'not a date', '2026-10-01T10:00:00Z'] }])).toBe('y')
+      expect(oldestWaitingRoleId([{ id: 'x', pendingAppliedAt: [] }])).toBeNull()
+      expect(oldestWaitingRoleId([])).toBeNull()
+    })
   })
 
   it('a coach with opportunities and recruiting off reaches them from See all on the profile', async () => {

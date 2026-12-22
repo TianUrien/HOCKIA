@@ -132,6 +132,22 @@ export function waitingNotice(pendingAppliedAt: (string | null)[], expiryDays = 
   return { title, detail }
 }
 
+/**
+ * The opportunity holding the oldest application still waiting for a reply,
+ * read from the dates themselves, not from the order of the list (a
+ * highlighted card can sit on top). Null when nobody is waiting.
+ */
+export function oldestWaitingRoleId(roles: { id: string; pendingAppliedAt: (string | null)[] }[]): string | null {
+  let best: { id: string; at: number } | null = null
+  for (const role of roles) {
+    for (const date of role.pendingAppliedAt) {
+      const at = date ? new Date(date).getTime() : NaN
+      if (!Number.isNaN(at) && (!best || at < best.at)) best = { id: role.id, at }
+    }
+  }
+  return best?.id ?? null
+}
+
 export type FitState = 'green' | 'yellow' | 'grey'
 /** Fit chip: green "Strong fit", yellow "Possible fit", grey = no chip. */
 export function fitChipLabel(state: FitState | null | undefined): string | null {
