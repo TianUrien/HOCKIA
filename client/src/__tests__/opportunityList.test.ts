@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 import type { Vacancy, Profile } from '@/lib/supabase'
 import { EMPTY_ROLE_FILTERS, countActiveRoleFilters, applyRoleFilters, type RoleFilters } from '@/lib/opportunityFilters'
-import { RAILS_THRESHOLD, buildQuickFilters, loosenedSets, ownTeam, similarRoles, splitSections, toggleQuickFilter } from '@/lib/opportunityList'
+import { buildQuickFilters, loosenedSets, ownTeam, similarRoles, splitSections, toggleQuickFilter } from '@/lib/opportunityList'
 import { cardFooterStatus, postedAgo } from '@/lib/opportunityRails'
 
 const now = new Date('2026-12-11T12:00:00Z')
@@ -77,6 +77,15 @@ describe('quick filters', () => {
     expect(chips.find((c) => c.key === 'package-housing')).toBeUndefined()
   })
 
+  it('every country with results gets a chip: most results first, then A to Z, none hidden', () => {
+    const names = ['Spain', 'Italy', 'Germany', 'Belgium', 'Netherlands', 'Australia', 'Argentina', 'Ireland', 'France']
+    const many = [...names.map((c) => vac({ location_country: c })), vac({ location_country: 'Ireland' }), vac({ location_country: 'Ireland' }), vac({ location_country: 'Belgium' })]
+    const chips = buildQuickFilters(many, f(), opts).filter((c) => c.kind === 'country')
+    expect(chips.map((c) => [c.value, c.count])).toEqual([
+      ['Ireland', 3], ['Belgium', 2], ['Argentina', 1], ['Australia', 1], ['France', 1], ['Germany', 1], ['Italy', 1], ['Netherlands', 1], ['Spain', 1],
+    ])
+  })
+
   it('"No EU passport needed" shows only while some opportunity asks for one', () => {
     const noneAsk = base.filter((v) => !v.eu_passport_required)
     expect(buildQuickFilters(noneAsk, f({ gender: 'Women' }), opts).find((c) => c.kind === 'no-eu')).toBeUndefined()
@@ -126,9 +135,6 @@ describe('sections', () => {
     expect(splitSections(list, { profile: { ...player, role: 'umpire' } as Profile, countries: [] }, new Set()).forYou).toEqual([])
   })
 
-  it('the rails come back only with many open', () => {
-    expect(RAILS_THRESHOLD).toBe(60)
-  })
 })
 
 describe('card footer', () => {
@@ -138,6 +144,20 @@ describe('card footer', () => {
     expect(cardFooterStatus(vac(), null, now)).toEqual({ label: 'New', tone: 'brand' })
     expect(cardFooterStatus(vac({ application_deadline: inDays(3) }), null, now)).toEqual({ label: 'Closes in 3 days', tone: 'amber' })
     expect(cardFooterStatus(vac({ created_at: ago(21) }), null, now)).toEqual({ label: 'Posted 3 weeks ago', tone: 'quiet' })
+  })
+
+  it('New for 7 days wins over a far deadline; closing in 14 days or fewer wins over New', () => {
+    expect(cardFooterStatus(vac({ application_deadline: inDays(40) }), null, now)).toEqual({ label: 'New', tone: 'brand' })
+    expect(cardFooterStatus(vac({ application_deadline: inDays(15) }), null, now)).toEqual({ label: 'New', tone: 'brand' })
+    expect(cardFooterStatus(vac({ application_deadline: inDays(14) }), null, now)).toEqual({ label: 'Closes in 14 days', tone: 'ink' })
+    expect(cardFooterStatus(vac({ application_deadline: inDays(5) }), null, now)).toEqual({ label: 'Closes in 5 days', tone: 'amber' })
+    expect(cardFooterStatus(vac({ created_at: ago(7), application_deadline: inDays(40) }), null, now).label).toBe('New')
+  })
+
+  it('after 7 days a far deadline shows again, and a reopened opportunity is not new: published_at is not read', () => {
+    expect(cardFooterStatus(vac({ created_at: ago(8), application_deadline: inDays(40) }), null, now).label).toMatch(/^Closes \d/)
+    const reopened = vac({ created_at: ago(40), published_at: ago(0) } as Partial<Vacancy>)
+    expect(cardFooterStatus(reopened, null, now)).toEqual({ label: 'Posted 5 weeks ago', tone: 'quiet' })
   })
 
   it('posted: days, then weeks, then months', () => {

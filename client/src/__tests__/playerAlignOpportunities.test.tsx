@@ -54,7 +54,8 @@ describe('Card / Role', () => {
     expect(screen.queryByText("Head coach · Men's")).toBeNull()
   })
   it('shows "Club, flag city", the league on its own line, a category-coloured team tag and the closing status', () => {
-    card(false, { application_deadline: '2027-02-13' })
+    // Listed more than 7 days ago: within 7 days the footer says "New" (fault 53, 2026-12-22).
+    card(false, { application_deadline: '2027-02-13', created_at: new Date(Date.now() - 10 * 86_400_000).toISOString() })
     expect(screen.getByTestId('role-card-subline')).toHaveTextContent(/^Hockey Team Bologna, 🇮🇹 Bologna$/)
     expect(screen.getByTestId('role-card-league')).toHaveTextContent(/^Serie A1$/)
     expect(screen.getByTestId('category-tag').className).toMatch(/bg-category-(women|men|mixed)-soft/)

@@ -18,32 +18,8 @@ export interface RailCardData {
 }
 
 /**
- * Rail (Figma O1 147:306): a 22 pt title + 13 pt subtitle, "See all" when
- * the rail maps onto a filter, and a horizontal snap scroller of 272×200
- * cover cards. A rail with fewer than two cards never renders (ruling 3).
- */
-export function RoleRail({ title, subtitle, onSeeAll, children, testId }: { title: string; subtitle: string; onSeeAll?: () => void; children: ReactNode; testId?: string }) {
-  const t = useOpportunitiesT()
-  return (
-    <section className="pt-7" data-testid={testId ?? 'role-rail'}>
-      <div className="flex items-end gap-3 px-5">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-title text-ink-1">{title}</h2>
-          <p className="text-secondary text-ink-2">{subtitle}</p>
-        </div>
-        {onSeeAll && (
-          <button type="button" onClick={onSeeAll} className="-my-3 flex min-h-[44px] shrink-0 items-center pl-3 text-[14px] font-semibold leading-[19px] text-brand-primary">{t('list.seeAll')}</button>
-        )}
-      </div>
-      <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {children}
-      </div>
-    </section>
-  )
-}
-
-/**
- * Desktop rail (Figma D1 192:827): the same title block, "See all" and a
+ * Desktop rail (Figma D1 192:827): a title and subtitle, "See all" when the
+ * rail maps onto a filter, and a
  * ‹ › pager over a 4-up grid (3-up at 1024–1199). The cards are RailCard
  * with `fluid`, so they fill their column.
  */

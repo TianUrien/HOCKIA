@@ -68,7 +68,7 @@
       "mensTeams": "This opportunity is for men's teams, so this opportunity can’t take your application. You can still message the club.",
       "otherCategory": "This opportunity is for another team category, so this opportunity can’t take your application. You can still message the club.",
       "passportFooter": "Nothing was sent. Passports are edited from Edit profile. If you get an EU passport later, this opportunity reopens for you.",
-      "categoryFooter": "Nothing was sent. Your team category is edited from Edit profile."
+      "categoryFooter": "Nothing was sent. Your category (Women’s or Men’s) is edited from Edit profile."
     },
     "availableNow": "Now",
     "duration": {
@@ -283,22 +283,27 @@
       "months_other": "{{count}} months ago"
     },
     "forYou": "For you",
-    "forYouSubtitle": "Match your position, team and passport",
+    "forYouSubtitleBy": {
+      "Women": "Women’s teams, your position and passport",
+      "Men": "Men’s teams, your position and passport",
+      "coach": "Coaching opportunities your passport allows",
+      "any": "Your position and passport"
+    },
     "more": "More opportunities",
     "moreSubtitleTeam": {
-      "Women": "Everything else in women’s teams",
-      "Men": "Everything else in men’s teams",
-      "Mixed": "Everything else in mixed teams"
+      "Women": "Everything else in Women’s",
+      "Men": "Everything else in Men’s",
+      "Mixed": "Everything else in Mixed"
     },
     "sortBy": "Sort by",
     "sortAria": "Sort by: {{current}}",
     "showing": {
-      "Women_one": "Showing women’s teams, {{count}} open.",
-      "Women_other": "Showing women’s teams, {{count}} open.",
-      "Men_one": "Showing men’s teams, {{count}} open.",
-      "Men_other": "Showing men’s teams, {{count}} open.",
-      "Mixed_one": "Showing mixed teams, {{count}} open.",
-      "Mixed_other": "Showing mixed teams, {{count}} open."
+      "Women_one": "Showing Women’s, {{count}} open.",
+      "Women_other": "Showing Women’s, {{count}} open.",
+      "Men_one": "Showing Men’s, {{count}} open.",
+      "Men_other": "Showing Men’s, {{count}} open.",
+      "Mixed_one": "Showing Mixed, {{count}} open.",
+      "Mixed_other": "Showing Mixed, {{count}} open."
     },
     "seeAllCount": "See all {{count}}",
     "noMatchTitle": "Nothing open matches these filters right now",
@@ -307,9 +312,9 @@
       "no-country": "Any country",
       "no-position": "Any position",
       "team-only": {
-        "Women": "All women’s teams",
-        "Men": "All men’s teams",
-        "Mixed": "All mixed teams",
+        "Women": "All Women’s opportunities",
+        "Men": "All Men’s opportunities",
+        "Mixed": "All Mixed opportunities",
         "any": "All opportunities"
       },
       "positionAnyCountry": "{{position}}, any country",

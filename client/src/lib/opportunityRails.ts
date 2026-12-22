@@ -2,7 +2,7 @@ import type { Vacancy } from '@/lib/supabase'
 import type { Profile } from '@/lib/supabase'
 import type { Country } from '@/hooks/useCountries'
 import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
-import { closesLabel, deadlineDaysLeft, isPaid } from '@/lib/opportunityCopy'
+import { DEADLINE_COUNTDOWN_DAYS, closesLabel, deadlineDaysLeft, isPaid } from '@/lib/opportunityCopy'
 import { tOpportunities } from '@/i18n/ns/opportunities'
 import { dayFirst } from '@/lib/dayFirst'
 
@@ -67,14 +67,20 @@ export type CardFooterTone = 'brand' | 'ink' | 'amber' | 'quiet'
 
 /**
  * The card footer is never empty (founder 2026-12-11): "Applied 21 Nov" once
- * the member applied, else New / "Closes in N days" (amber at 5 days or
- * less), else "Posted 3 weeks ago".
+ * the member applied, else "Closes in N days" at 14 days or fewer (amber at 5
+ * or fewer), else New for 7 days, else a later deadline ("Closes 30 Nov"),
+ * else "Posted 3 weeks ago". New wins over a far deadline (fault 53,
+ * 2026-12-22): that date is on the detail page. created_at, not
+ * published_at, which is stamped again when an opportunity is reopened.
  */
 export function cardFooterStatus(v: Pick<Vacancy, 'created_at' | 'application_deadline'>, appliedAt: string | null | undefined, now = new Date()): { label: string; tone: CardFooterTone } {
   if (appliedAt !== undefined && appliedAt !== null) {
     const day = appliedAt ? dayFirst(appliedAt, { now }) : null
     return { label: day ? tOpportunities('list.appliedOn', { date: day }) : tOpportunities('list.appliedTag'), tone: 'quiet' }
   }
+  const days = deadlineDaysLeft(v.application_deadline, now)
+  const closingSoon = days !== null && days >= 0 && days <= DEADLINE_COUNTDOWN_DAYS
+  if (!closingSoon && isNewRole(v, now)) return { label: tOpportunities('list.newTag'), tone: 'brand' }
   const status = roleStatus(v, now)
   if (status) return status
   return { label: tOpportunities('list.posted', { when: postedAgo(v.created_at, now) }), tone: 'quiet' }
