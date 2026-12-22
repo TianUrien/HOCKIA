@@ -446,7 +446,7 @@
       "pickerFailed": "No se pudo acceder a la cámara ni a las fotos. Revisa los permisos de la app.",
       "change": "Cambiar escudo",
       "add": "Agregar tu escudo",
-      "hint": "Un escudo cuadrado se ve mejor en tamaños chicos."
+      "hint": "Un escudo cuadrado se ve mejor en tamaños pequeños."
     },
     "errors": {
       "saveFailed": "No se pudo guardar el club. Intenta de nuevo.",
@@ -819,7 +819,7 @@
     "unsorted": "Sin clasificar",
     "backAria": "Volver a las opciones de estado",
     "reasonHeading": "Motivo de “{{status}}”, opcional",
-    "skipReason": "Omitir — solo cambiar el estado",
+    "skipReason": "Omitir, solo cambiar el estado",
     "clear": "Quitar",
     "viewProfile": "Ver perfil"
   },

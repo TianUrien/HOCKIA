@@ -850,7 +850,7 @@
     "loadFailed": "No se pudieron cargar los comentarios.",
     "empty": "Todavía no hay comentarios. Deja el primero.",
     "emptyDisabled": "Sin comentarios.",
-    "viewProfileAria": "{{name}} — ver perfil",
+    "viewProfileAria": "{{name}}, ver perfil",
     "unnamedAuthor": "Integrante",
     "reply": "Responder",
     "more": "Más",
@@ -911,7 +911,7 @@
       "photoAria": "Foto {{number}} de {{total}}"
     },
     "reference": {
-      "viewProfileAria": "{{name}} — ver perfil",
+      "viewProfileAria": "{{name}}, ver perfil",
       "unnamedMember": "Integrante",
       "nameFallback": "esta persona",
       "label": "Referencia",

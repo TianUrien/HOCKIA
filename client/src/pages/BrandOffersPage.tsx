@@ -510,7 +510,7 @@ function OfferConfirmSheet({ confirm, onClose, onConfirm }: { confirm: Confirm; 
   const shownTitle = offerShownFields(confirm.offer).title
   const copy = {
     pause: { h: t('offersPage.confirm.pauseTitle'), p: shownTitle ? t('offersPage.confirm.pauseBody', { title: shownTitle }) : t('offersPage.confirm.pauseBodyNoTitle'), yes: t('offersPage.confirm.pauseYes'), no: t('offersPage.confirm.pauseNo'), danger: false },
-    end: { h: t('offersPage.confirm.endTitle'), p: shownTitle ? t('offersPage.confirm.endBody', { title: shownTitle }) : t('offersPage.confirm.endBodyNoTitle'), yes: t('offersPage.confirm.endYes'), no: t('offersPage.confirm.endNo'), danger: true },
+    end: { h: t('offersPage.confirm.endTitle'), p: shownTitle ? t('offersPage.confirm.endBody', { title: shownTitle }) : t('offersPage.confirm.endBodyNoTitle'), yes: t('offersPage.confirm.endYes'), no: t(confirm.offer.status === 'paused' ? 'offersPage.confirm.endNoPaused' : 'offersPage.confirm.endNo'), danger: true },
     delete: { h: t('offersPage.confirm.deleteTitle'), p: shownTitle ? t('offersPage.confirm.deleteBody', { title: shownTitle }) : t('offersPage.confirm.deleteBodyNoTitle'), yes: t('offersPage.confirm.deleteYes'), no: t('offersPage.confirm.deleteNo'), danger: true },
   }[confirm.action]
   const run = async () => {
@@ -530,7 +530,7 @@ function OfferConfirmSheet({ confirm, onClose, onConfirm }: { confirm: Confirm; 
         <h2 className="text-title text-ink-1">{copy.h}</h2>
         <p className="mt-2 text-body text-ink-2">{copy.p}</p>
         <Button block variant={copy.danger ? 'danger' : 'primary'} className="mt-5 rounded-full" loading={busy} onClick={() => void run()} data-testid="offer-confirm-yes">{copy.yes}</Button>
-        <Button block variant="tonal" className="mt-3 rounded-full" disabled={busy} onClick={onClose}>{copy.no}</Button>
+        <Button block variant="tonal" className="mt-3 rounded-full" disabled={busy} onClick={onClose} data-testid="offer-confirm-no">{copy.no}</Button>
       </div>
     </BottomSheet>
   )

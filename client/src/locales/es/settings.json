@@ -232,7 +232,7 @@
     "version": "Versión",
     "platform": "Plataforma",
     "environment": "Entorno",
-    "webLatest": "Web — siempre la última",
+    "webLatest": "Web: siempre la última",
     "envProduction": "Producción",
     "envStaging": "Staging",
     "envDevelopment": "Desarrollo"
@@ -268,7 +268,7 @@
       "not_found": "No encontré lo que buscaba",
       "not_enough_activity": "Hay poca actividad cerca de mí",
       "too_many_notifications": "Demasiadas notificaciones o correos",
-      "bad_experience": "Tuve una mala experiencia con otro miembro",
+      "bad_experience": "Tuve una mala experiencia con otra persona de Hockia",
       "privacy": "Me preocupa mi privacidad",
       "mistake_or_duplicate": "Creé la cuenta por error o tengo otra",
       "other": "Otro"
@@ -413,7 +413,7 @@
     "canRead": "Podrá leer, en tu nombre:",
     "readOwn": "tu propio perfil y tus postulaciones",
     "readOpportunities": "las oportunidades abiertas en Hockia",
-    "readProfiles": "los perfiles públicos de otros miembros",
+    "readProfiles": "los perfiles públicos de otras personas de la comunidad",
     "readRecruiting": "para clubes y entrenadores que reclutan: tus oportunidades y sus postulantes",
     "cannot": "No puede postularse, enviar mensajes, publicar ni cambiar nada.",
     "signedInAs": "Sesión iniciada como {{name}}",
