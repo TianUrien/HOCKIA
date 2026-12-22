@@ -1,6 +1,4 @@
 import { supabase } from '@/lib/supabase'
-import { intlLocale, isEnglish } from '@/i18n/format'
-import { countryLabel } from '@/i18n/countryNames'
 import { tLanding } from '@/i18n/ns/landing'
 import { positionLabel } from '@/lib/identity'
 
@@ -11,25 +9,30 @@ import { positionLabel } from '@/lib/identity'
  * `logo_url` is always a club crest (a coach's photo is never returned).
  */
 
-/** The facts of one opportunity. `roleText` words them in the page's language. */
-export interface LandingRole {
-  id: string
-  clubName: string
+/** One opening of a club. */
+export interface OpenRole { id: string; position: string | null; title: string | null; gender: string | null }
+
+/** A club with openings in one city. `name` null = the API gave no club for it. */
+export interface OpenClub {
+  name: string | null
   crestUrl: string | null
-  position: string | null
-  title: string | null
-  gender: string | null
   city: string | null
-  country: string | null
-  startDate: string | null
+  /** What every opening of the club offers ("housing"), most useful first. */
+  offers: string[]
+  roles: OpenRole[]
 }
 
+export interface OpenCountry { name: string; total: number; clubs: OpenClub[] }
+
 export interface LandingRoles {
-  roles: LandingRole[]
   /** Every open opportunity, not only the ones listed. */
   total: number
-  /** Countries they are in; null when not every row was read. */
-  countries: number | null
+  /** Clubs with a name; the ones without are listed but not counted. */
+  clubs: number
+  /** Most openings first. */
+  countries: OpenCountry[]
+  /** False when the API holds more than it returned: then no country is claimed as the full count. */
+  complete: boolean
 }
 
 /** The slice of the public API's opportunity object that a row uses. */
@@ -38,14 +41,16 @@ export type PublicOpportunity = {
   title?: string | null
   position?: string | null
   gender?: string | null
-  start_date?: string | null
+  benefits?: string[] | null
   location?: { city?: string | null; country?: string | null } | null
   club?: { name?: string | null; logo_url?: string | null } | null
 }
 
 /** The API's maximum: the country count needs every row. */
 const FETCH_LIMIT = 100
-const LISTED = 6
+
+/** What makes someone move, in the order it matters. The rest of the package is on the opportunity. */
+const OFFERS = ['housing', 'flights', 'job', 'meals', 'car', 'visa']
 
 /** The API substitutes this when the publisher has no name. Not a club. */
 const UNKNOWN_CLUB = 'Unknown Club'
@@ -62,71 +67,48 @@ export function teamTag(gender: string | null | undefined): string | null {
   }
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** "2027-02-15" → "Feb 2027". Read as text, so no time zone moves the month. */
-export function startMonth(date: string | null | undefined, now = new Date()): string | null {
-  const m = /^(\d{4})-(\d{2})/.exec(date ?? '')
-  if (!m || !MONTHS[+m[2] - 1]) return null
-  const past = +m[1] < now.getFullYear() || (+m[1] === now.getFullYear() && +m[2] < now.getMonth() + 1)
-  if (past) return null
-  const month = isEnglish() ? MONTHS[+m[2] - 1] : new Intl.DateTimeFormat(intlLocale(), { month: 'short' }).format(new Date(+m[1], +m[2] - 1, 1))
-  return `${month} ${m[1]}`
-}
-
-/** What a row says, in the active language. */
-export function roleText(role: LandingRole): { position: string; detail: string; starts: string | null } {
-  return {
-    position: positionLabel(role.position) ?? role.title ?? tLanding('open.untitled'),
-    detail: [teamTag(role.gender), role.city, countryLabel(role.country)].filter(Boolean).join(', '),
-    starts: startMonth(role.startDate),
-  }
-}
-
 const text = (value: string | null | undefined) => value?.trim() || null
 
-function toRole(row: PublicOpportunity): LandingRole | null {
-  const clubName = text(row.club?.name)
-  if (!row.id || !clubName || clubName === UNKNOWN_CLUB) return null
-  return {
-    id: row.id,
-    clubName,
-    crestUrl: text(row.club?.logo_url),
-    position: text(row.position),
-    title: text(row.title),
-    gender: text(row.gender),
-    city: text(row.location?.city),
-    country: text(row.location?.country),
-    startDate: text(row.start_date),
+/** Clubs write "Melbourne VIC" and "Melbourne": one city. */
+const cityName = (value: string | null | undefined) => text(value)?.replace(/,?\s+(NSW|VIC|QLD|WA|SA|TAS|ACT|NT)$/, '') ?? null
+
+/** Every opening under its club, every club under its country, in the API's order (newest first). */
+export function groupRoles(rows: PublicOpportunity[]): OpenCountry[] {
+  const countries = new Map<string, { total: number; clubs: Map<string, OpenClub> }>()
+  for (const row of rows) {
+    const country = text(row.location?.country)
+    if (!row.id || !country) continue
+    const named = text(row.club?.name)
+    const name = named === UNKNOWN_CLUB ? null : named
+    const city = cityName(row.location?.city)
+    const group = countries.get(country) ?? { total: 0, clubs: new Map<string, OpenClub>() }
+    countries.set(country, group)
+    group.total++
+    const key = `${name?.toLowerCase()}|${city?.toLowerCase()}`
+    const offers = OFFERS.filter((o) => row.benefits?.includes(o))
+    const club = group.clubs.get(key)
+    const role = { id: row.id, position: text(row.position), title: text(row.title), gender: text(row.gender) }
+    if (club) {
+      club.roles.push(role)
+      club.offers = club.offers.filter((o) => offers.includes(o))
+    } else group.clubs.set(key, { name, crestUrl: name ? text(row.club?.logo_url) : null, city, offers, roles: [role] })
   }
+  return [...countries]
+    .map(([name, { total, clubs }]) => ({ name, total, clubs: [...clubs.values()].sort((a, b) => Number(!!b.crestUrl) - Number(!!a.crestUrl)) }))
+    .sort((a, b) => b.total - a.total)
 }
 
-/**
- * Six rows that show the reach of the network: one club per country first, then
- * more clubs, always newest first and never the same club twice. Of a club's
- * several openings, the position listed least so far. Crested clubs go first.
- */
-export function pickRoles(rows: PublicOpportunity[]): LandingRole[] {
-  const clubs = new Map<string, { country: string; crest: boolean; roles: LandingRole[] }>()
-  for (const row of rows) {
-    const role = toRole(row)
-    if (!role) continue
-    const key = role.clubName.toLowerCase()
-    const club = clubs.get(key) ?? { country: role.country ?? '', crest: !!role.crestUrl, roles: [] }
-    club.roles.push(role)
-    clubs.set(key, club)
+/** "Women's: Midfielder, Defender": one line per team, each position once (its newest opening). */
+export function teamLines(roles: OpenRole[]): { team: string | null; roles: { id: string; label: string }[] }[] {
+  const teams = new Map<string | null, Map<string, string>>()
+  for (const role of roles) {
+    const team = teamTag(role.gender)
+    const label = positionLabel(role.position) ?? role.title ?? tLanding('open.untitled')
+    const line = teams.get(team) ?? new Map<string, string>()
+    if (!line.has(label)) line.set(label, role.id)
+    teams.set(team, line)
   }
-  const all = [...clubs.values()].sort((a, b) => Number(b.crest) - Number(a.crest))
-  const seen = new Set<string>()
-  const firsts = all.filter((c) => c.country && !seen.has(c.country) && seen.add(c.country))
-  const chosen = [...firsts, ...all.filter((c) => !firsts.includes(c))].slice(0, LISTED)
-  const used = new Map<string | null, number>()
-  return chosen.map(({ roles }) => {
-    const count = (r: LandingRole) => used.get(r.position) ?? 0
-    const pick = roles.reduce((best, r) => (count(r) < count(best) ? r : best))
-    used.set(pick.position, count(pick) + 1)
-    return pick
-  })
+  return [...teams].map(([team, line]) => ({ team, roles: [...line].map(([label, id]) => ({ id, label })) }))
 }
 
 export async function fetchLandingRoles(): Promise<LandingRoles> {
@@ -137,27 +119,44 @@ export async function fetchLandingRoles(): Promise<LandingRoles> {
   if (error) throw error
   const rows = data?.data ?? []
   const total = data?.meta?.total ?? rows.length
-  const countries = new Set(rows.map((r) => r.location?.country?.trim()).filter(Boolean)).size
-  return { total, roles: pickRoles(rows), countries: rows.length >= total && countries > 0 ? countries : null }
+  const countries = groupRoles(rows)
+  const clubs = new Set(countries.flatMap((c) => c.clubs.map((club) => club.name?.toLowerCase())).filter(Boolean)).size
+  return { total, clubs, countries, complete: rows.length >= total }
+}
+
+/**
+ * How many players are open to play, counted by the search every visitor can
+ * use (`discover_profiles`): it leaves out hidden profiles, test accounts and
+ * anyone under 18. Asked for zero rows, so only the number travels.
+ */
+export async function fetchPlayersOpen(): Promise<number> {
+  const { data, error } = await supabase.rpc('discover_profiles', { p_roles: ['player'], p_availability: 'open_to_play', p_limit: 0 })
+  if (error) throw error
+  return Number((data as { total?: number } | null)?.total ?? 0)
 }
 
 /* ── Build-time copy ─────────────────────────────────────────────────────── */
 
-type RolesWindow = Window & { __LANDING_ROLES__?: LandingRoles; __PRERENDER__?: boolean }
+/** Named for what it first held; the prerender script reads it by this name. */
+type Baked = Partial<LandingRoles> & { players?: number }
+type RolesWindow = Window & { __LANDING_ROLES__?: Baked; __PRERENDER__?: boolean }
+
+const baked = (): Baked | undefined => (typeof window === 'undefined' ? undefined : (window as RolesWindow).__LANDING_ROLES__)
 
 /** True inside the build-time browser (scripts/prerender-landing.mjs). */
 export const isPrerendering = (): boolean => typeof window !== 'undefined' && (window as RolesWindow).__PRERENDER__ === true
 
 /**
- * The list baked into the static page. React starts from it, so what the
- * visitor is already looking at never blinks; the live read then replaces it.
+ * What the build painted into the static page. React starts from it, so what
+ * the visitor is already looking at never blinks; the live read then replaces it.
  */
 export function bakedRoles(): LandingRoles | null {
-  const baked = typeof window === 'undefined' ? undefined : (window as RolesWindow).__LANDING_ROLES__
-  return baked && Array.isArray(baked.roles) ? baked : null
+  const b = baked()
+  return b && Array.isArray(b.countries) ? (b as LandingRoles) : null
 }
+export const bakedPlayers = (): number | null => baked()?.players ?? null
 
-/** Hands the list to the prerender script, which bakes it into the page. */
-export function handOverRoles(roles: LandingRoles): void {
-  if (isPrerendering()) (window as RolesWindow).__LANDING_ROLES__ = roles
+/** Hands what was read to the prerender script, which bakes it into the page. */
+export function handOver(part: Baked): void {
+  if (isPrerendering()) (window as RolesWindow).__LANDING_ROLES__ = { ...baked(), ...part }
 }

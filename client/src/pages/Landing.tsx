@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Trans } from 'react-i18next'
 import { Navigate, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
-import OpenRoles from '@/components/landing/OpenRoles'
+import FiveRoles from '@/components/landing/FiveRoles'
+import ForClubs from '@/components/landing/ForClubs'
+import InTouch from '@/components/landing/InTouch'
+import OpenNow, { Crest } from '@/components/landing/OpenNow'
 import PublicNav from '@/components/public/PublicNav'
 import PublicFooter from '@/components/public/PublicFooter'
 import Lines from '@/components/public/Lines'
 import Stores from '@/components/public/Stores'
 import JoinCard from '@/components/public/JoinCard'
-import { CARD, CONTAINER, H2, LEAD, OUTLINE, PRIMARY, PRIMARY_ON_DARK } from '@/components/public/look'
+import { CONTAINER, OUTLINE, PRIMARY_ON_DARK } from '@/components/public/look'
 import { useAuthStore } from '@/lib/auth'
 import { useNavTone } from '@/hooks/useNavTone'
 import { logger } from '@/lib/logger'
@@ -21,17 +23,19 @@ import { currentLanguage } from '@/i18n'
 import { useLandingT } from '@/i18n/ns/landing'
 import { hasPersistedSession } from '@/lib/persistedSession'
 import { HOME_PATHS, isSpanishHome } from '@/lib/publicHome'
-import { bakedRoles, fetchLandingRoles, handOverRoles, isPrerendering, type LandingRoles } from '@/lib/landingRoles'
+import { bakedRoles, fetchLandingRoles, handOver, isPrerendering, type LandingRoles } from '@/lib/landingRoles'
 
 /**
  * Landing: the public home page ("Night", founder choice 2026-12-20, after
  * turning down the coloured club tiles of the same day).
  *
- * Opens near-black: one strong photo, very large type and the opportunities
- * open right now. Then it turns white (founder, same day): one large card for
- * players and one for clubs, each with its real app screen, stacking as you
- * scroll. Both stores at the top and at the end. Adult, high-level hockey
- * only, women and men. Photos and their licence: docs/design-handoff/decisions.md.
+ * Rebuilt 2026-12-22 (founder: more premium, better information and motion,
+ * every role, and how clubs and players reach each other), on what his own
+ * posts showed: the ones people share name a country, its clubs with their
+ * crests, and the positions they need. In order: one strong photo and who is
+ * looking now; the clubs by country; how a player and a club reach each other,
+ * in three screens; the clubs' own door; the five roles; both stores.
+ * Dark, white, dark, white. Photos and their licence: docs/design-handoff/decisions.md.
  *
  * English at "/", Spanish at "/es" (lib/publicHome), each prerendered at build
  * (scripts/prerender-landing.mjs). The script checks the <h1> of both against
@@ -44,17 +48,6 @@ import { bakedRoles, fetchLandingRoles, handOverRoles, isPrerendering, type Land
 /** Inside the iOS/Android app. Constant for the lifetime of the process. */
 const isNativeApp = Capacitor.isNativePlatform()
 
-/** A real app screen in a plain device frame. */
-function Phone({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
-  return (
-    <div className={`landing-drift w-full rounded-[44px] bg-black p-2 shadow-[0_0_0_1.5px_rgba(255,255,255,0.22),0_40px_80px_-20px_rgba(0,0,0,0.7)] lg:rounded-[50px] lg:p-[9px] ${className}`}>
-      <img src={src} alt={alt} width={720} height={1561} loading="lazy" decoding="async" className="h-auto w-full rounded-[36px] lg:rounded-[41px]" />
-    </div>
-  )
-}
-
-const soft = <span className="text-ink-3" />
-
 /** The baked list first, then the live one. A failed read keeps what is there. */
 function useLandingRoles(): { open: LandingRoles | null; failed: boolean } {
   const [open, setOpen] = useState<LandingRoles | null>(bakedRoles)
@@ -63,7 +56,7 @@ function useLandingRoles(): { open: LandingRoles | null; failed: boolean } {
     let cancelled = false
     fetchLandingRoles().then(
       (live) => {
-        handOverRoles(live)
+        handOver(live)
         if (!cancelled) setOpen(live)
       },
       (err) => {
@@ -127,7 +120,7 @@ export default function Landing() {
   // Navigation itself belongs to the links; this only records the funnel
   // event, so cmd/middle-click still opens a new tab and is still counted.
   const handleCta = useCallback(
-    (cta: 'create_profile' | 'open_roles_all' | 'open_role_teaser' | 'for_clubs', place: string) => {
+    (cta: 'create_profile' | 'open_roles_all' | 'open_role_teaser' | 'for_clubs' | 'see_players', place: string) => {
       trackDbEvent('cta_click', undefined, undefined, { cta, location: place })
       if (cta === 'create_profile') trackSignupCtaClick(`landing_${place}`)
     },
@@ -170,7 +163,7 @@ export default function Landing() {
   const screens = spanish ? '/landing/es' : '/landing'
   const total = open?.total ?? 0
   const showList = !failed || !!open
-  const countries = open?.countries ?? null
+  const crests = [...new Set(open?.countries.flatMap((c) => c.clubs.map((club) => club.crestUrl)).filter((url) => url !== null))].slice(0, 7)
 
   return (
     <div className="min-h-screen bg-night text-night-ink">
@@ -188,7 +181,7 @@ export default function Landing() {
               width={1500}
               height={1875}
               fetchPriority="high"
-              className="absolute inset-x-0 top-0 -z-10 h-full w-full object-cover object-bottom [mask-image:linear-gradient(#000_92%,rgb(0_0_0/0.8)_95%,transparent)] lg:left-auto lg:h-full lg:w-[60%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_38%),linear-gradient(#000_74%,transparent)]"
+              className="landing-hero absolute inset-x-0 top-0 -z-10 h-full w-full object-cover object-bottom [mask-image:linear-gradient(#000_92%,rgb(0_0_0/0.8)_95%,transparent)] lg:left-auto lg:h-full lg:w-[60%] lg:[mask-composite:intersect] lg:[mask-image:linear-gradient(90deg,transparent,#000_38%),linear-gradient(#000_74%,transparent)]"
             />
           </picture>
           <div className={`${CONTAINER} pb-8 pt-3 lg:pb-14 lg:pt-28`}>
@@ -198,7 +191,15 @@ export default function Landing() {
             <p className="mt-4 max-w-[26em] [text-wrap:pretty] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:max-w-[min(26em,40vw)] lg:text-[21px] lg:leading-[31px]">
               {t('hero.lead')}
             </p>
-            <div className="mt-6 flex flex-wrap gap-2.5 max-sm:[&>a]:px-[18px] max-sm:[&>a]:text-[15px] lg:mt-8 lg:gap-3">
+            {crests.length > 3 && (
+              <div className="mt-5 flex items-center gap-3 max-[374px]:hidden [@media(max-height:679px)]:hidden lg:mt-8 lg:gap-4 lg:[@media(max-height:799px)]:hidden">
+                <span className="flex gap-1.5 lg:gap-2">
+                  {crests.map((url, i) => <Crest key={url} url={url} className={`landing-crest h-9 w-9 lg:h-[52px] lg:w-[52px] ${i > 4 ? 'max-sm:hidden' : ''}`} />)}
+                </span>
+                <span className="max-w-[9em] text-[15px] font-semibold leading-5 lg:max-w-none lg:text-[18px] lg:leading-6">{t('hero.clubs', { count: open?.clubs ?? 0 })}</span>
+              </div>
+            )}
+            <div className="mt-6 flex flex-wrap gap-2.5 max-sm:[&>a]:px-4 max-sm:[&>a]:text-[15px] lg:mt-8 lg:gap-3">
               <Link to="/opportunities" onClick={() => handleCta('open_roles_all', 'hero')} className={PRIMARY_ON_DARK}>
                 {total > 1 ? t('hero.seeTotal', { total }) : t('hero.see')}
               </Link>
@@ -208,44 +209,19 @@ export default function Landing() {
           </div>
         </section>
 
-        {showList && open?.roles.length !== 0 && (
-          <section aria-labelledby="open-title" className="pb-14 pt-20 lg:pb-24 lg:pt-32">
-            <div className={CONTAINER}>
-              <h2 id="open-title" className={`${H2} mb-10 lg:mb-16`}>
-                <Lines>{total < 2 ? t('open.title') : countries && countries > 1 ? t('open.titleCountries', { total, countries }) : t('open.titleTotal', { total })}</Lines>
-              </h2>
-              <OpenRoles roles={open?.roles ?? null} onOpen={() => handleCta('open_role_teaser', 'list')} />
-              <Link to="/opportunities" onClick={() => handleCta('open_roles_all', 'list')} className={`${OUTLINE} mt-10`}>{t('open.all')}</Link>
-            </div>
-          </section>
+        {/* The white parts are sheets that come up over the dark ones. */}
+        {showList && open?.countries.length !== 0 && (
+          <div data-nav-tone="light" className="relative rounded-[32px] bg-surface-subtle text-ink-1 lg:rounded-[56px]">
+            <OpenNow open={open} onOpen={() => handleCta('open_role_teaser', 'list')} onAll={() => handleCta('open_roles_all', 'list')} />
+          </div>
         )}
 
-        {/* The white half: a sheet that comes up over the dark one. */}
-        <div data-nav-tone="light" className="rounded-t-[32px] bg-surface-subtle px-3 pb-3 pt-3 text-ink-1 lg:rounded-t-[56px] lg:px-6 lg:pb-6 lg:pt-24">
+        <InTouch screens={screens} />
+
+        <div data-nav-tone="light" className="rounded-t-[32px] bg-surface-subtle px-3 pb-3 pt-3 text-ink-1 lg:rounded-t-[56px] lg:px-6 lg:pb-6 lg:pt-6">
           <div className="mx-auto max-w-[1440px] space-y-3 lg:space-y-6">
-            <section id="players" aria-labelledby="players-title" className={`landing-card ${CARD} grid scroll-mt-20 lg:grid-cols-2`}>
-              <div className="flex flex-col items-start justify-center px-5 pb-10 pt-12 sm:px-8 lg:p-12 xl:p-20">
-                <h2 id="players-title" className={H2}><Trans t={t} i18nKey="players.title" components={{ soft }} /></h2>
-                <p className={LEAD}>{t('players.lead')}</p>
-                <Link to="/signup" onClick={() => handleCta('create_profile', 'players')} className={`${PRIMARY} mt-8`}>{t('players.cta')}</Link>
-              </div>
-              <div className="relative h-[520px] overflow-hidden lg:h-auto lg:min-h-[720px]">
-                <img src="/landing/pitch.webp" alt={t('players.photo')} width={1200} height={1500} loading="lazy" decoding="async" className="landing-zoom absolute inset-0 h-full w-full object-cover" />
-                <Phone src={`${screens}/profile.webp`} alt={t('players.screen')} className="absolute -bottom-[72px] left-4 !w-[200px] lg:-bottom-24 lg:left-10 lg:!w-[300px]" />
-              </div>
-            </section>
-
-            <section id="clubs" aria-labelledby="clubs-title" className={`landing-card ${CARD} grid scroll-mt-20 lg:grid-cols-2`}>
-              <div className="flex flex-col items-start justify-center px-5 pb-10 pt-12 sm:px-8 lg:p-12 xl:p-20">
-                <h2 id="clubs-title" className={H2}><Trans t={t} i18nKey="clubs.title" components={{ soft }} /></h2>
-                <p className={LEAD}>{t('clubs.lead')}</p>
-                <Link to="/signup" onClick={() => handleCta('create_profile', 'clubs')} className={`${PRIMARY} mt-8`}>{t('clubs.cta')}</Link>
-              </div>
-              <div className="relative h-[520px] overflow-hidden bg-surface-muted lg:h-auto lg:min-h-[720px]">
-                <Phone src={`${screens}/opportunity.webp`} className="absolute inset-x-0 top-12 mx-auto !w-[min(280px,82%)] lg:top-20 lg:!w-[360px]" alt={t('clubs.screen')} />
-              </div>
-            </section>
-
+            <ForClubs screens={screens} onJoin={() => handleCta('create_profile', 'clubs')} onSee={() => handleCta('see_players', 'clubs')} />
+            <FiveRoles screens={screens} onJoin={(role) => handleCta('create_profile', role)} />
             <JoinCard source="landing_closing" onJoin={() => handleCta('create_profile', 'closing_cta')} />
           </div>
         </div>

@@ -15,15 +15,22 @@
     "see": "See opportunities",
     "seeTotal": "See {{total}} opportunities",
     "club": "I run a club",
-    "photo": "A player dribbling at speed: one boot, the stick and the ball on a wet pitch."
+    "photo": "A player dribbling at speed: one boot, the stick and the ball on a wet pitch.",
+    "clubs": "{{count}} clubs are looking right now"
   },
   "open": {
     "title": "Open now.",
     "titleTotal": "{{total}} open now.",
     "titleCountries": "{{total}} open now,\nin {{countries}} countries.",
+    "lead": "Every club here is looking for someone today. Choose a country.",
+    "countries": "Countries",
     "all": "See all opportunities",
-    "at": "at ",
-    "starts": "Starts ",
+    "allIn": "See all {{total}} in {{country}}",
+    "offers": "Offers {{list}}",
+    "team": "A team in {{city}}",
+    "teamUnnamed": "Club to be announced",
+    "previous": "Previous clubs",
+    "next": "More clubs",
     "untitled": "Open opportunity"
   },
   "team": {
@@ -33,18 +40,90 @@
     "Boys": "Boys'",
     "Mixed": "Mixed"
   },
-  "players": {
-    "title": "One profile. <soft>A club reads it in a minute.</soft>",
-    "lead": "Position, passports, availability, career and references from people you have played with. This one is Valentina's.",
-    "cta": "Create your profile",
-    "photo": "An empty blue hockey pitch at dusk, its floodlights against the clouds.",
-    "screen": "Valentina's profile in Hockia: photo, positions, passport, club and career."
+  "offers": {
+    "housing": "housing",
+    "flights": "flights",
+    "job": "a job",
+    "meals": "meals",
+    "car": "a car",
+    "visa": "visa support"
+  },
+  "touch": {
+    "title": "Players write to clubs.\nClubs write to players.",
+    "lead": "And to coaches. Everything happens in Hockia, person to person.",
+    "sample": "Valentina's profile is real. Hockia HC, the application and the messages are a sample.",
+    "apply": {
+      "title": "Apply with your profile.",
+      "text": "Positions, passport, career and references go with it. There is no CV to write.",
+      "screen": "An opportunity on a player's phone: the club, the dates, what it offers and an Apply button."
+    },
+    "read": {
+      "title": "The club reads it.",
+      "text": "Everything about the player on one screen, and the answer right there.",
+      "screen": "A club reads Valentina's application in Hockia."
+    },
+    "talk": {
+      "title": "Then you talk.",
+      "text": "Dates, housing, the team. Either side can write first.",
+      "screen": "A club and Valentina write to each other in Hockia."
+    }
   },
   "clubs": {
-    "title": "Say who you need. <soft>Players come to you.</soft>",
-    "lead": "Post the position, the dates and what you offer. Players and coaches apply with their full profile, and you answer them in Hockia. Free for clubs.",
+    "title": "{{total}} players are\nopen to play.",
+    "titleNone": "Players are\nopen to play.",
+    "lead": "Say who you need and they come to you, or write to them first. Free for clubs.",
     "cta": "Create your club's profile",
-    "screen": "An open opportunity in Hockia: a men's forward for AZ Hockey Team in Avezzano, Italy, with dates and an Apply button."
+    "see": "See the players",
+    "screen": "A club's opportunities in Hockia, with one application waiting to be read."
+  },
+  "roles": {
+    "title": "One network. <soft>Your side of the game.</soft>",
+    "player": {
+      "name": "Players",
+      "title": "Show clubs who you are.",
+      "a": "Your positions, passports, video and career in one profile.",
+      "b": "References from people you have played with.",
+      "c": "Apply to clubs in other countries and talk to them directly.",
+      "cta": "Create your profile",
+      "screen": "Valentina's profile in Hockia: photo, positions, passport, club and career."
+    },
+    "coach": {
+      "name": "Coaches",
+      "title": "Find a team, or build yours.",
+      "a": "Apply to coaching opportunities with your career and references.",
+      "b": "Coaching a team already? Post who you need and find players for it.",
+      "c": "Clubs that need a coach can write to you first.",
+      "cta": "Create your coach profile",
+      "screen": "A coaching opportunity in Hockia, with an Apply button."
+    },
+    "club": {
+      "name": "Clubs",
+      "title": "Find who your team is missing.",
+      "a": "Post the position, the dates and what you offer, in minutes.",
+      "b": "Read every application on one screen and answer it there.",
+      "c": "Search players and coaches by position, passport and availability.",
+      "cta": "Create your club's profile",
+      "screen": "A club reads an application in Hockia: the player's facts and the buttons to answer."
+    },
+    "umpire": {
+      "name": "Umpires",
+      "title": "Your matches, on record.",
+      "a": "Add each match you officiate: competition, level and date.",
+      "b": "References from people who have worked with you.",
+      "c": "Meet umpires from other countries.",
+      "cta": "Create your umpire profile",
+      "screen": "The matches an umpire has officiated, listed in Hockia."
+    },
+    "brand": {
+      "name": "Brands",
+      "title": "Reach people who play.",
+      "a": "Show your products to players, coaches and clubs.",
+      "b": "Ask them a question and read the answers.",
+      "c": "Invite players to be your ambassadors.",
+      "cta": "Create your brand's page",
+      "screen": "A brand's campaign in Hockia, with its results."
+    },
+    "sample": "The screens show sample data. Valentina's profile is real."
   },
   "join": {
     "title": "Join the field hockey network.",
