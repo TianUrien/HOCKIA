@@ -1,6 +1,8 @@
 import { Capacitor } from '@capacitor/core'
 import { openCookieChoice } from '@/lib/cookieConsent'
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { cn } from '@/lib/utils'
+import { useHideTabBar } from '@/lib/navChrome'
 import { PageSurface } from '@/components/nav/PageSurface'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -125,13 +127,29 @@ const PROVIDER: Record<string, string> = { google: 'Google', apple: 'Apple' }
 
 /** `id` names the screen in its test id; it stays the same in every language. */
 function Screen({ id, parent, title, onBack, backTo, children }: { id: string; /** The screen Back names, for the iPhone swipe. */ backTo: BackTarget | (() => BackTarget); /** Omitted on the hub: Back returns to wherever the member was. */ parent?: string; title: string; onBack: () => void; children: React.ReactNode }) {
+  // No tab bar in Settings, so no room is left for one: the last row ends
+  // above the home indicator. Gone in the same frame the screen first paints.
+  useHideTabBar(true)
+  // The screen keeps its name: once the large title is under the top bar,
+  // the same title shows in the bar, with a hairline. No movement.
+  const largeTitle = useRef<HTMLHeadingElement>(null)
+  const [compact, setCompact] = useState(false)
+  useEffect(() => {
+    const el = largeTitle.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    // 52 px of bar plus the safe area cover the top of the screen.
+    const bar = el.previousElementSibling?.getBoundingClientRect().height ?? 52
+    const seen = new IntersectionObserver(([entry]) => setCompact(!entry.isIntersecting), { rootMargin: `-${Math.round(bar)}px 0px 0px 0px` })
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [])
   return (
-    <div className="min-h-screen bg-surface-grouped pb-28 lg:hidden" data-testid={`settings-${id}`}>
+    <div className="min-h-screen bg-surface-grouped pb-[calc(env(safe-area-inset-bottom)+1.5rem)] lg:hidden" data-testid={`settings-${id}`}>
       <PageSurface tone="muted" />
-      <div className="sticky top-0 z-20 bg-surface-grouped pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={parent} onBack={onBack} backTo={backTo} />
+      <div className={cn('sticky top-0 z-20 border-b bg-surface-grouped pt-[env(safe-area-inset-top)]', compact ? 'border-line' : 'border-transparent')} data-compact={compact}>
+        <DetailNavBar parent={parent} title={compact ? title : undefined} showParent onBack={onBack} backTo={backTo} />
       </div>
-      <h1 className="px-5 pb-1 text-large-title text-ink-1">{title}</h1>
+      <h1 ref={largeTitle} className="px-5 pb-1 text-large-title text-ink-1" aria-hidden={compact || undefined}>{title}</h1>
       <div className="px-4">{children}</div>
     </div>
   )
