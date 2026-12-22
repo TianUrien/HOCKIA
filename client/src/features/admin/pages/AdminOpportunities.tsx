@@ -5,7 +5,8 @@
  */
 
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { formatAdminDate } from '../utils/formatDate'
+import { formatAdminDate, formatAdminTime } from '../utils/formatDate'
+import { adminPositionLine, adminTeamLine, timeToFirstApp } from '../utils/opportunityRow'
 import { Link } from 'react-router-dom'
 import {
   Briefcase,
@@ -33,7 +34,7 @@ type OpportunitiesView = 'operations' | 'market'
 type StatusFilter = 'all' | 'draft' | 'open' | 'closed'
 type DaysFilter = 7 | 30 | 90 | null
 type RoleFilter = 'all' | 'player' | 'coach'
-type GenderFilter = 'all' | 'Women' | 'Men'
+type GenderFilter = 'all' | 'Women' | 'Men' | 'Mixed'
 type HasAppsFilter = 'all' | 'yes' | 'no'
 
 export function AdminOpportunities() {
@@ -148,7 +149,7 @@ export function AdminOpportunities() {
   const columns: Column<VacancyListItem>[] = [
     {
       key: 'title',
-      label: 'Vacancy',
+      label: 'Opportunity',
       render: (_, row) => (
         <div className="flex items-center gap-3">
           {row.club_avatar_url ? (
@@ -168,6 +169,20 @@ export function AdminOpportunities() {
           </div>
         </div>
       ),
+    },
+    {
+      // Clubs reuse titles ("Men's 1st Team", one per position): the position tells them apart (fault 59).
+      key: 'position',
+      label: 'Position',
+      render: (_, row) => {
+        const team = adminTeamLine(row)
+        return (
+          <div data-testid="admin-opportunity-position">
+            <p className="whitespace-nowrap text-sm font-medium text-gray-900">{adminPositionLine(row)}</p>
+            {team && <p className="whitespace-nowrap text-xs text-gray-500">{team}</p>}
+          </div>
+        )
+      },
     },
     {
       key: 'status',
@@ -215,22 +230,20 @@ export function AdminOpportunities() {
     },
     {
       key: 'time_to_first_app_minutes',
-      label: 'Time to 1st App',
-      render: (value) => {
-        if (!value) return <span className="text-gray-400">—</span>
-        const mins = Number(value)
-        if (mins < 60) return <span className="text-sm">{mins}m</span>
-        if (mins < 1440) return <span className="text-sm">{Math.round(mins / 60)}h</span>
-        return <span className="text-sm">{Math.round(mins / 1440)}d</span>
+      label: '1st app',
+      render: (_, row) => {
+        const text = timeToFirstApp(row.time_to_first_app_minutes)
+        return <span className={text === '—' ? 'text-gray-400' : 'text-sm'} title="Time from publishing to the first application">{text}</span>
       },
     },
     {
       key: 'created_at',
       label: 'Created',
       render: (value) => (
-        <span className="text-sm text-gray-600">
-          {formatAdminDate(String(value))}
-        </span>
+        <div data-testid="admin-opportunity-created">
+          <p className="whitespace-nowrap text-sm text-gray-600">{formatAdminDate(String(value))}</p>
+          <p className="text-xs text-gray-500">{formatAdminTime(String(value))}</p>
+        </div>
       ),
     },
     {
@@ -433,6 +446,7 @@ export function AdminOpportunities() {
             <option value="all">All</option>
             <option value="Women">Women</option>
             <option value="Men">Men</option>
+            <option value="Mixed">Mixed</option>
           </select>
         </div>
 
