@@ -27,7 +27,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { RoleCard } from '@/components/opportunities/RoleCard'
 import { FeaturedRoleCard } from '@/components/opportunities/FeaturedRoleCard'
-import { RailCard, RoleRail, RoleRailDesktop } from '@/components/opportunities/RoleRail'
+import { RailCard, RoleRailDesktop } from '@/components/opportunities/RoleRail'
 import { roleIdentity, type RoleIdentity } from '@/lib/opportunityIdentity'
 import { buildRails, pickFeatured, type RailKey } from '@/lib/opportunityRails'
 import { useClubCrestPalettes, useWorldClubCrestPalettes } from '@/hooks/useClubCrestColors'
@@ -62,7 +62,7 @@ import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import Skeleton from '@/components/Skeleton'
 import { MyApplicationsList } from '@/components/opportunities/MyApplicationsList'
-import { RAILS_THRESHOLD, buildQuickFilters, loosenedSets, ownTeam, splitSections, toggleQuickFilter, type QuickFilter } from '@/lib/opportunityList'
+import { buildQuickFilters, loosenedSets, ownTeam, splitSections, toggleQuickFilter, type QuickFilter } from '@/lib/opportunityList'
 import { PACKAGE_FILTER_LABELS } from '@/lib/opportunityCopy'
 import { startCreate } from '@/components/create/createStartStore'
 
@@ -638,22 +638,21 @@ export default function OpportunitiesPage() {
   const worldPalettes = useWorldClubCrestPalettes(phoneWorldClubs)
   const relevance = useMemo(() => ({ profile, countries }), [profile, countries])
   const structured = !showMyRoles && !coachEmpty && filters.applied !== 'mine'
-  // Phone (founder 2026-12-11): one list with no repeats, "For you" then "More
-  // opportunities". The featured card and the rails come back only with many
-  // open (RAILS_THRESHOLD); desktop keeps them as shipped.
-  const phoneSections = isPhone && phoneBase.length < RAILS_THRESHOLD
-  const withRails = structured && !phoneSections
+  // Phone (founder 2026-12-11, kept at any count 2026-12-22): one list with no
+  // repeats, "For you" then "More opportunities". The featured card and the
+  // rails are desktop only.
+  const withRails = structured && !isPhone
   // A featured card over a list of one or two roles only repeats them: it needs three.
   const featured = useMemo(() => (withRails && mobileList.length >= 3 ? pickFeatured(mobileList, relevance) : null), [withRails, mobileList, relevance])
   const rails = useMemo(() => (withRails ? buildRails(mobileList, relevance, featured?.id ?? null) : []), [withRails, mobileList, relevance, featured])
   const appliedSet = useMemo(() => new Set(userApplications), [userApplications])
-  const sections = useMemo(() => (phoneSections && structured ? splitSections(mobileList, relevance, appliedSet) : { forYou: [], more: mobileList }), [phoneSections, structured, mobileList, relevance, appliedSet])
+  const sections = useMemo(() => (isPhone && structured ? splitSections(mobileList, relevance, appliedSet) : { forYou: [], more: mobileList }), [isPhone, structured, mobileList, relevance, appliedSet])
   const quickFilters = useMemo(() => buildQuickFilters(phoneBase, roleFilters, { ownTeam: myTeam, viewerIsEuEligible }), [phoneBase, roleFilters, myTeam, viewerIsEuEligible])
   const loosened = useMemo(() => (mobileList.length === 0 && phoneBase.length > 0 ? loosenedSets(phoneBase, roleFilters, viewerIsEuEligible) : []), [mobileList.length, phoneBase, roleFilters, viewerIsEuEligible])
   const teamShown = roleFilters.gender === 'Women' || roleFilters.gender === 'Men' || roleFilters.gender === 'Mixed' ? roleFilters.gender : null
   const quickFilterLabel = (c: QuickFilter): string => {
     const base = c.kind === 'team' ? t(`filters.chips.${c.value === 'Women' ? 'women' : c.value === 'Men' ? 'men' : 'mixed'}`)
-      : c.kind === 'country' ? countryLabel(c.value) || c.value
+      : c.kind === 'country' ? `${countryFlagMap[c.value.trim().toLowerCase()] ? `${countryFlagMap[c.value.trim().toLowerCase()]} ` : ''}${countryLabel(c.value) || c.value}`
       : c.kind === 'package' ? PACKAGE_FILTER_LABELS[c.value]
       : t('filters.chips.noEuPassport')
     return c.count !== null ? t('list.chipCount', { label: base, count: c.count }) : base
@@ -1089,25 +1088,9 @@ export default function OpportunitiesPage() {
                richly-completed opportunity reads taller than a sparse
                one and the feed never looks like a repetitive list. */
                         <>
-              {/* Phone (Figma O1): featured role → themed rails → all open roles. Tap → detail; Apply → sheet. */}
+              {/* Phone: quick filters above, then "For you" and "More opportunities". Tap → detail; Apply → sheet. */}
               {isPhone && (
               <div>
-              {featured && (() => {
-                const d = describeRole(featured)
-                return (
-                  <div className="px-5 pt-3">
-                    <FeaturedRoleCard vacancy={featured} clubName={d.identity.displayName} clubLogo={d.identity.displayLogo} countryFlag={d.flag} league={d.league} palette={d.palette} onOpen={() => navigate(`/opportunities/${featured.id}`, navState('opportunities'))} />
-                  </div>
-                )
-              })()}
-              {rails.map((rail) => (
-                <RoleRail key={rail.key} title={rail.title} subtitle={rail.subtitle} onSeeAll={() => seeAll(rail.key)} testId={`rail-${rail.key}`}>
-                  {rail.roles.map((v) => {
-                    const d = describeRole(v)
-                    return <RailCard key={v.id} data={{ vacancy: v, clubName: d.identity.displayName, clubLogo: d.identity.displayLogo, palette: d.palette }} countryName={countryLabel(v.location_country?.trim()) || null} onOpen={() => navigate(`/opportunities/${v.id}`, navState('opportunities'))} />
-                  })}
-                </RoleRail>
-              ))}
               {(() => {
                 const renderCard = (vacancy: Vacancy) => {
                   const { identity, flag, league } = describeRole(vacancy)
@@ -1160,19 +1143,6 @@ export default function OpportunitiesPage() {
                     </div>
                   )
                 }
-                if (!phoneSections) {
-                  return (
-                    <>
-                      {structured && (
-                        <div ref={allRolesRef} className="flex items-end px-5 pb-3 pt-7 [scroll-margin-top:12px]">
-                          <h2 className="flex-1 text-title text-ink-1">{t('list.allOpen')}</h2>
-                          {sortControl}
-                        </div>
-                      )}
-                      <div className="flex flex-col gap-3 px-5">{mobileList.map(renderCard)}</div>
-                    </>
-                  )
-                }
                 const hasForYou = sections.forYou.length > 0
                 return (
                   <div data-testid="opportunities-sections">
@@ -1180,7 +1150,7 @@ export default function OpportunitiesPage() {
                       <section data-testid="section-for-you">
                         <div className="px-5 pb-3 pt-5">
                           <h2 className="text-title text-ink-1">{t('list.forYou')}</h2>
-                          <p className="text-secondary text-ink-2">{t('list.forYouSubtitle')}</p>
+                          <p className="text-secondary text-ink-2">{t(`list.forYouSubtitleBy.${myTeam ?? (profile?.role === 'coach' ? 'coach' : 'any')}`)}</p>
                         </div>
                         <div className="flex flex-col gap-3 px-5">{sections.forYou.map(renderCard)}</div>
                       </section>

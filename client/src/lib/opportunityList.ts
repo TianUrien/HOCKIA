@@ -7,10 +7,10 @@ import { isRelevantForViewer, type RelevanceContext } from '@/lib/opportunityRai
  * repeats, "For you" then "More opportunities", and quick filters built from
  * what is open right now. Pure functions over the open list.
  *
- * With many opportunities open the page goes back to the featured card and
- * the rails (RAILS_THRESHOLD, a proposal to tune with data).
+ * Phones keep this list whatever the count (founder 2026-12-22): members see
+ * the opportunities straight away. The featured card and the rails are
+ * desktop only.
  */
-export const RAILS_THRESHOLD = 60
 
 export type TeamValue = 'Women' | 'Men' | 'Mixed'
 
@@ -31,11 +31,9 @@ export type QuickFilter =
   | { kind: 'package'; key: string; value: 'paid' | 'housing' | 'flights'; selected: boolean; count: null }
   | { kind: 'no-eu'; key: string; selected: boolean; count: null }
 
-const MAX_COUNTRY_CHIPS = 6
-
 /**
- * The quick filter row after the Filters chip: team, countries that have
- * results (with their count), then Paid, Housing, Flights and "No EU passport
+ * The quick filter row after the Filters chip: team, every country that has
+ * results (with its count; none is hidden, the row scrolls sideways), then Paid, Housing, Flights and "No EU passport
  * needed". A chip that would show nothing is left out; a selected chip always
  * stays so it can be turned off. Counts sit on unselected chips only and
  * reflect the other active filters.
@@ -56,7 +54,7 @@ export function buildQuickFilters(base: Vacancy[], f: RoleFilters, opts: { ownTe
 
   // Countries, most results first, under the other active filters.
   const others = applyRoleFilters(base, { ...f, country: '' }, opts.viewerIsEuEligible)
-  const countries = countryCounts(others).slice(0, MAX_COUNTRY_CHIPS)
+  const countries = countryCounts(others)
   if (f.country && !countries.some(([name]) => sameCountry(name, f.country))) countries.unshift([f.country, 0])
   for (const [name, n] of countries) {
     const selected = sameCountry(name, f.country)
