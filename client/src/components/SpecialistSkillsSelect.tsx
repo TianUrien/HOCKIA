@@ -6,6 +6,8 @@
  */
 
 import { SPECIALIST_SKILLS } from '@/lib/specialistSkills'
+import { Chip } from '@/components/ui/Chip'
+import { skillText } from '@/lib/skillText'
 
 interface SpecialistSkillsSelectProps {
   value: string[]
@@ -15,14 +17,24 @@ interface SpecialistSkillsSelectProps {
   /** Player/opportunity position — gates GK-only tags (e.g. Sweeper
    *  Keeper) to goalkeepers. Omit to show all tags. */
   position?: string | null
+  /** 'chips': the shared Chip with the short names the profile shows (phone Edit profile, fault 65). */
+  appearance?: 'default' | 'chips'
 }
 
-export default function SpecialistSkillsSelect({ value, onChange, label, hint, position }: SpecialistSkillsSelectProps) {
+export default function SpecialistSkillsSelect({ value, onChange, label, hint, position, appearance = 'default' }: SpecialistSkillsSelectProps) {
   const toggle = (v: string) =>
     onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])
 
   const isGk = (position ?? '').toLowerCase() === 'goalkeeper'
   const skills = SPECIALIST_SKILLS.filter((s) => !s.gkOnly || isGk)
+
+  if (appearance === 'chips') {
+    return (
+      <div className="flex flex-wrap gap-2">
+        {skills.map((s) => <Chip key={s.value} label={skillText(s.value) ?? s.label} selected={value.includes(s.value)} onClick={() => toggle(s.value)} />)}
+      </div>
+    )
+  }
 
   return (
     <div>

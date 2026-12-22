@@ -59,8 +59,6 @@ function Trailing({ trailing, name }: { trailing: FriendTrailing; name: string }
           <UserPlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {trailing.label ?? t('friendRow.add')}
         </button>
       )
-    case 'wrote':
-      return <span className="max-w-[45%] shrink-0 text-right text-secondary font-semibold text-gold" data-testid="friend-trailing-wrote">{t('friendRow.wroteYou')}</span>
     default:
       return null
   }
@@ -78,6 +76,8 @@ export function FriendListItem({ name, avatarUrl, role, meta, flags, showReferen
             <span className="min-w-0 truncate">{meta}</span>
             {flags && <span className="ml-1 shrink-0 whitespace-pre">{FLAGS_SEPARATOR}{flags}</span>}
           </span>
+          {/* Under the role line, so role and flags show whole (fault 65). */}
+          {trailing.kind === 'wrote' && <span className="block text-secondary font-semibold text-gold" data-testid="friend-trailing-wrote">{t('friendRow.wroteYou')}</span>}
           {showReference && (
             <span className="mt-1 inline-flex h-[22px] items-center gap-1 rounded-full bg-gold-soft px-2 text-caption font-semibold text-gold" data-testid="friend-reference-pill">
               <Award className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" /> {t('friendRow.wroteReference')}

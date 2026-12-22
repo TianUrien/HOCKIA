@@ -39,7 +39,7 @@ describe('OpportunityFiltersSheet', () => {
     const onClose = vi.fn()
     render(
       <OpportunityFiltersSheet open onClose={onClose} value={{ ...EMPTY_ROLE_FILTERS, type: 'player' }} onApply={onApply}
-        countFor={(d: RoleFilters) => (d.position ? 2 : 6)} passportHint="Argentine · 4 of 14 open opportunities" {...over} />,
+        countFor={(d: RoleFilters) => (d.position ? 2 : 6)} passportHint={() => 'Argentine · 4 of 14 open opportunities'} {...over} />,
     )
     return { onApply, onClose }
   }
