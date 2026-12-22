@@ -16,7 +16,7 @@ export default function InTouch({ screens }: { screens: string }) {
   const t = useLandingT()
   const { ref, seen } = useSeen<HTMLOListElement>()
   return (
-    <section aria-labelledby="touch-title" className="pb-20 pt-24 lg:pb-32 lg:pt-40">
+    <section aria-labelledby="touch-title" className="rounded-[32px] bg-night pb-16 pt-20 text-night-ink lg:rounded-[56px] lg:pb-24 lg:pt-28">
       <div className={CONTAINER}>
         <h2 id="touch-title" className={H2}><Lines>{t('touch.title')}</Lines></h2>
         <p className="mt-5 max-w-[30em] [text-wrap:pretty] text-[17px] leading-[26px] text-night-ink/85 lg:mt-7 lg:text-[21px] lg:leading-[31px]">{t('touch.lead')}</p>

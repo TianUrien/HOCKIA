@@ -111,9 +111,11 @@ Verified patterns:
   outside the first load of the app and the native builds; `main.tsx` waits
   for it before mounting on `/`. The build bakes the open opportunities it read
   into the page (`window.__LANDING_ROLES__`), and the browser refreshes them.
-  Since 2026-12-22 it also bakes how many adult players are open to play:
-  `discover_profiles` with `p_limit: 0`, which returns a total and no rows, behind the search's own fences (hidden, test accounts, under 18). The
-  browser reads it again only when that section is near.
+  Since 2026-12-22 it also bakes the clubs and brands with their crests (public
+  reads of organisations, `fetchCommunity` in `lib/landingRoles.ts`; test and
+  hidden accounts are out) and how many adult players are open to play:
+  `discover_profiles` with `p_limit: 0`, which returns a total and no rows,
+  behind the search's own fences.
   If that read fails at build time the page ships without the list and the
   browser loads it.
   No runtime caching of `/rest/v1/` by design (user-scoped responses).

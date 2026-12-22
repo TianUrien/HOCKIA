@@ -7,10 +7,11 @@ const BAR_LINE = 44
 
 /**
  * What the top bar floats over: sections marked `data-nav-tone="light"` are
- * white, everything else on the public home page is dark.
+ * white, everything else on the public pages is dark. `start` is what the page
+ * opens with, so the bar has the right colour before the first reading.
  */
-export function useNavTone(): NavTone {
-  const [tone, setTone] = useState<NavTone>('dark')
+export function useNavTone(start: NavTone = 'dark'): NavTone {
+  const [tone, setTone] = useState<NavTone>(start)
   useEffect(() => {
     const read = () => {
       const light = [...document.querySelectorAll('[data-nav-tone="light"]')].some((el) => {

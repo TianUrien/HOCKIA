@@ -23,21 +23,22 @@ const NAV_LINK = 'flex h-11 items-center rounded-lg text-[15px] font-medium lead
  * the links read on any picture: it runs past the bar so it is still dark at
  * the foot of the words (4.5:1 over the pale stick tape of the home photo).
  * Past 8 px of scroll it becomes a floating capsule, dark or white to match
- * the section under it (`tone`).
+ * the section under it (`tone`). `plain`: the page opens white, with no photo
+ * under the bar (the home page).
  */
-export default function PublicNav({ onJoin, tone = 'dark' }: { onJoin?: () => void; tone?: NavTone }) {
+export default function PublicNav({ onJoin, tone = 'dark', plain = false }: { onJoin?: () => void; tone?: NavTone; plain?: boolean }) {
   const t = useLandingT()
   const language = currentLanguage()
   const home = HOME_PATHS[language]
   const scrolled = useScrolled()
-  const light = scrolled && tone === 'light'
+  const light = (scrolled || plain) && tone === 'light'
   return (
     // index.html sets viewport-fit=cover, so the bar clears the notch itself.
     <nav
       aria-label={t('nav.primary')}
       data-state={scrolled ? 'scrolled' : 'top'}
       className={`fixed inset-x-0 top-0 z-40 transition-[padding,background-color] duration-[240ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${
-        scrolled ? 'px-3 pt-[calc(env(safe-area-inset-top)+10px)]' : 'px-0 pt-[env(safe-area-inset-top)] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-[210%] lg:before:h-[160%] before:bg-[linear-gradient(rgb(11_13_11/0.85),rgb(11_13_11/0.78)_22%,rgb(11_13_11/0.62)_40%,rgb(11_13_11/0.38)_57%,rgb(11_13_11/0.18)_73%,rgb(11_13_11/0.05)_88%,transparent)]'
+        scrolled ? 'px-3 pt-[calc(env(safe-area-inset-top)+10px)]' : `px-0 pt-[env(safe-area-inset-top)] ${plain ? '' : 'before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-[210%] lg:before:h-[160%] before:bg-[linear-gradient(rgb(11_13_11/0.85),rgb(11_13_11/0.78)_22%,rgb(11_13_11/0.62)_40%,rgb(11_13_11/0.38)_57%,rgb(11_13_11/0.18)_73%,rgb(11_13_11/0.05)_88%,transparent)]'}`
       }`}
     >
       <div

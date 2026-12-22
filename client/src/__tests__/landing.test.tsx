@@ -7,16 +7,16 @@ import esEnums from '@/locales/es/enums.json'
 import esLanding from '@/locales/es/landing.json'
 
 /**
- * The public home page (rebuilt 2026-12-22): two doors (players, clubs), both
- * stores, the clubs looking right now by country, how a club and a player reach
- * each other, who is open to play, the five roles, and a page that holds
- * together whatever the reads return.
+ * The public home page (third version, 2026-12-22): a banner, one door per
+ * role, the clubs' crests, the clubs looking right now by country, one banner
+ * per role, how a player and a club reach each other, both stores, and a page
+ * that holds together whatever the reads return.
  */
 
-const h = vi.hoisted(() => ({ native: { value: false }, invoke: vi.fn(), rpc: vi.fn(), track: vi.fn(), signup: vi.fn() }))
+const h = vi.hoisted(() => ({ native: { value: false }, invoke: vi.fn(), rpc: vi.fn(), from: vi.fn(), track: vi.fn(), signup: vi.fn() }))
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => h.native.value } }))
-vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: h.invoke }, rpc: h.rpc } }))
+vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: h.invoke }, rpc: h.rpc, from: h.from } }))
 vi.mock('@/lib/auth', () => ({
   useAuthStore: () => ({ user: null, profile: null, profileStatus: 'missing', loading: false }),
 }))
@@ -34,7 +34,19 @@ const row = (n: number, over: Partial<PublicOpportunity> = {}): PublicOpportunit
 })
 const rows = (n: number) => Array.from({ length: n }, (_, i) => row(i + 1))
 
-const armPlayers = (total = 40) => h.rpc.mockResolvedValue({ data: { total, results: [] }, error: null })
+/** Everything the page asks for besides the opportunities: how many can play, the clubs and the brands. */
+const club = (n: number, over: object = {}) => ({ id: `c${n}`, full_name: `Club ${n}`, avatar_url: `https://cdn/avatars/${n}/crest_fit_${n}.png`, ...over })
+const query = (answer: unknown) => {
+  const q: Record<string, unknown> = { then: (ok: (a: unknown) => unknown) => Promise.resolve(answer).then(ok) }
+  for (const step of ['select', 'eq', 'not', 'order', 'limit']) q[step] = vi.fn(() => q)
+  return q
+}
+const armCommunity = (clubs: object[] = [1, 2, 3, 4, 5].map((n) => club(n)), brands: object[] = [], total = 40) => {
+  const read = query({ data: clubs, error: null })
+  h.from.mockReturnValue(read)
+  h.rpc.mockImplementation((name: string) => Promise.resolve({ data: name === 'get_brands' ? { brands } : { total, results: [] }, error: null }))
+  return read
+}
 
 const arm = (data: PublicOpportunity[], total = data.length) => h.invoke.mockResolvedValue({ data: { data, meta: { total } }, error: null })
 
@@ -58,7 +70,7 @@ class InView {
 beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', InView)
   arm([])
-  armPlayers()
+  armCommunity()
 })
 afterEach(() => {
   h.native.value = false
@@ -67,20 +79,23 @@ afterEach(() => {
 })
 
 describe('landing copy and ways in', () => {
-  it('names both audiences and gives each a door', async () => {
+  it('opens with the opportunities and gives each role a door', async () => {
     arm(rows(10), 40)
     await renderLanding()
     // scripts/prerender-landing.mjs checks the built page for the first line.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Find your next hockey club.')
     const hero = within(screen.getByTestId('hero'))
     expect(hero.getByRole('link', { name: 'See 40 opportunities' })).toHaveAttribute('href', '/opportunities')
-    expect(hero.getByRole('link', { name: 'I run a club' })).toHaveAttribute('href', '#clubs')
-    expect(document.getElementById('clubs')).not.toBeNull()
+    expect(hero.getByRole('link', { name: 'Create your profile' })).toHaveAttribute('href', '/signup')
+    const doors = within(screen.getByRole('navigation', { name: 'What do you do in hockey?' })).getAllByRole('link')
+    expect(doors.map((d) => d.textContent)).toEqual(['I play', 'I run a club', 'I coach', 'I umpire', 'I have a brand'])
+    // Each door leads to that role's banner.
+    for (const d of doors) expect(document.querySelector(d.getAttribute('href')!)).not.toBeNull()
   })
 
   it('every sign-up link goes to /signup and is counted with its place', async () => {
     await renderLanding()
-    for (const [name, place] of [['Join free', 'nav'], ["Create your club's profile", 'clubs'], ['Create your profile', 'player'], ['Create a profile', 'closing_cta']]) {
+    for (const [name, place] of [['Join free', 'nav'], ['Create your profile', 'hero'], ["Create your club's profile", 'club'], ['Create your coach profile', 'coach'], ['Create a profile', 'closing_cta']]) {
       const [link] = screen.getAllByRole('link', { name })
       expect(link).toHaveAttribute('href', '/signup')
       fireEvent.click(link)
@@ -133,16 +148,6 @@ describe('the clubs looking right now', () => {
     expect(screen.getByRole('heading', { name: '240 open now.' })).toBeInTheDocument()
   })
 
-  it('names the clubs on the first screen once there are enough crests', async () => {
-    arm(rows(3))
-    const few = await renderLanding()
-    expect(within(screen.getByTestId('hero')).queryByText(/clubs are looking/)).not.toBeInTheDocument()
-    few.unmount()
-    arm(rows(5))
-    await renderLanding()
-    expect(within(screen.getByTestId('hero')).getByText('5 clubs are looking right now')).toBeInTheDocument()
-  })
-
   it('says what a club offers only when all its openings offer it', async () => {
     arm([row(1, { benefits: ['flights', 'housing', 'equipment'] }), row(2, { club: row(1).club, benefits: ['housing'], position: 'defender' })])
     await renderLanding()
@@ -171,13 +176,16 @@ describe('the clubs looking right now', () => {
     ;(window as unknown as { __LANDING_ROLES__?: unknown }).__LANDING_ROLES__ = {
       countries: groupRoles(rows(4)), total: 33, clubs: 4, complete: false,
       players: 7,
+      community: { clubs: [1, 2, 3, 4].map((n) => ({ id: `c${n}`, name: `Club ${n}`, crestUrl: 'https://cdn/x.png' })), clubTotal: 9, brands: [] },
     }
     h.invoke.mockResolvedValue({ data: null, error: new Error('boom') })
     h.rpc.mockResolvedValue({ data: null, error: new Error('boom') })
+    h.from.mockReturnValue(query({ data: null, error: new Error('boom') }))
     await renderLanding()
     expect(screen.getAllByTestId('open-role')).toHaveLength(4)
     expect(screen.getByRole('link', { name: 'See 33 opportunities' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '7 players are open to play.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '9 clubs on Hockia' })).toBeInTheDocument()
   })
 })
 
@@ -212,13 +220,43 @@ describe('groupRoles', () => {
   })
 })
 
-describe('the clubs\' door', () => {
-  it('counts the players open to play through the public search, and reads no person', async () => {
+describe('the community', () => {
+  const crests = () => within(screen.getByTestId('club-strip')).getAllByRole('link').map((l) => [l.getAttribute('aria-label'), l.getAttribute('href')])
+
+  it('shows the crests of the clubs, each one leading to its page, and reads organisations only', async () => {
+    const read = armCommunity()
+    await renderLanding()
+    expect(screen.getByRole('heading', { name: '5 clubs on Hockia' })).toBeInTheDocument()
+    expect(crests()).toEqual([1, 2, 3, 4, 5].map((n) => [`Club ${n}`, `/clubs/id/c${n}`]))
+    expect(read.select).toHaveBeenCalledWith('id, full_name, avatar_url')
+    expect((read.eq as ReturnType<typeof vi.fn>).mock.calls).toEqual([['role', 'club'], ['onboarding_completed', true], ['is_test_account', false]])
+    expect(read.not).toHaveBeenCalledWith('full_name', 'ilike', 'hockia%')
+  })
+
+  it('counts a club without a crest and does not draw it; a photo of people is not a crest', async () => {
+    armCommunity([...[1, 2, 3, 4].map((n) => club(n)), club(6, { avatar_url: null }), club(7, { avatar_url: 'https://cdn/avatars/7/avatar_1787552406048.jpg' })])
+    arm([row(1, { club: { name: 'Photo HC', logo_url: 'https://cdn/avatars/7/avatar_1787552406048.jpg' } })])
+    await renderLanding()
+    expect(screen.getByRole('heading', { name: '6 clubs on Hockia' })).toBeInTheDocument()
+    expect(crests()).toHaveLength(4)
+    expect(screen.getByTestId('open-clubs')).toHaveTextContent('Photo HC')
+    expect(document.querySelector('img[src*="1787552406048"]')).toBeNull()
+  })
+
+  it('leaves the strip out until there are enough crests, or when the read fails', async () => {
+    armCommunity([club(1), club(2)])
+    const few = await renderLanding()
+    expect(screen.queryByTestId('club-strip')).not.toBeInTheDocument()
+    few.unmount()
+    h.from.mockReturnValue(query({ data: null, error: new Error('boom') }))
+    await renderLanding()
+    expect(screen.queryByTestId('club-strip')).not.toBeInTheDocument()
+  })
+
+  it('counts the players open to play and reads no person', async () => {
     await renderLanding()
     expect(screen.getByRole('heading', { name: '40 players are open to play.' })).toBeInTheDocument()
-    expect(h.rpc).toHaveBeenCalledTimes(1)
     expect(h.rpc).toHaveBeenCalledWith('discover_profiles', { p_roles: ['player'], p_availability: 'open_to_play', p_limit: 0 })
-    expect(screen.getByRole('link', { name: 'See the players' })).toHaveAttribute('href', '/community/players')
   })
 
   it('stands without the number when the read fails', async () => {
@@ -226,23 +264,27 @@ describe('the clubs\' door', () => {
     await renderLanding()
     expect(screen.getByRole('heading', { name: 'Players are open to play.' })).toBeInTheDocument()
   })
+
+  it('shows brand logos once there are a few, never Hockia\'s own', async () => {
+    const brand = (n: number, name = `Brand ${n}`) => ({ id: `b${n}`, name, logo_url: `https://cdn/logo-${n}.png` })
+    armCommunity(undefined, [brand(1), brand(2), brand(3), brand(4), brand(5, 'HOCKIA')])
+    await renderLanding()
+    expect(document.getElementById('brands')!.querySelectorAll('img[src*="logo-"]')).toHaveLength(4)
+  })
 })
 
-describe('how they reach each other, and the five roles', () => {
+describe('the five roles, and how they reach each other', () => {
   it('shows the three steps in order and says what is a sample', async () => {
     await renderLanding()
     expect(within(screen.getByTestId('touch-steps')).getAllByRole('heading').map((s) => s.textContent)).toEqual(['Apply with your profile.', 'The club reads it.', 'Then you talk.'])
     expect(screen.getByText(/Hockia HC, the application and the messages are a sample/)).toBeInTheDocument()
   })
 
-  it('opens one role at a time and keeps every text in the page', async () => {
-    const { container } = await renderLanding()
-    const names = ['Players', 'Coaches', 'Clubs', 'Umpires', 'Brands']
-    const open = () => names.filter((name) => screen.getByRole('button', { name }).getAttribute('aria-expanded') === 'true')
-    expect(open()).toEqual(['Players'])
-    fireEvent.click(screen.getByRole('button', { name: 'Umpires' }))
-    expect(open()).toEqual(['Umpires'])
-    for (const text of ['Show clubs who you are.', 'Find a team, or build yours.', 'Find who your team is missing.', 'Your matches, on record.', 'Reach people who play.']) expect(container).toHaveTextContent(text)
+  it('has one banner per role, in order', async () => {
+    await renderLanding()
+    expect(within(screen.getByTestId('role-banners')).getAllByRole('heading').map((r) => r.textContent)).toEqual([
+      'Show clubs who you are.', '40 players are open to play.', 'Find a team, or build yours.', 'Your matches, on record.', 'Reach people who play.',
+    ])
   })
 })
 
@@ -277,8 +319,8 @@ describe('in Spanish', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Irlanda 1' }))
     expect(screen.getByTestId('open-role')).toHaveAccessibleName('Arquero/a, Caballeros, Club 2')
     expect(screen.getByRole('heading', { name: '40 personas listas para jugar.' })).toBeInTheDocument()
-    const screens = [...container.querySelectorAll('img')].map((i) => i.getAttribute('src') ?? '').filter((src) => /\/landing\/.*(club|player|coach|umpire|brand|profile)/.test(src))
-    expect(screens.length).toBeGreaterThan(8)
+    const screens = [...container.querySelectorAll('img')].map((i) => i.getAttribute('src') ?? '').filter((src) => !src.includes('/role-') && /\/landing\/.*(club|player|coach|umpire|brand|profile)/.test(src))
+    expect(screens.length).toBeGreaterThan(7)
     expect(screens.every((src) => src.startsWith('/landing/es/'))).toBe(true)
     expect(container.textContent).not.toMatch(/[—–·•]/)
     expect(screen.getByRole('link', { name: 'Inicio de Hockia' })).toHaveAttribute('href', '/es')

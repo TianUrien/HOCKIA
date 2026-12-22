@@ -24,6 +24,10 @@ export interface OpenClub {
 
 export interface OpenCountry { name: string; total: number; clubs: OpenClub[] }
 
+/** A club or a brand on Hockia: its name and its crest or logo. */
+export interface Club { id: string; name: string; crestUrl: string }
+export interface Community { clubs: Club[]; clubTotal: number; brands: Club[] }
+
 export interface LandingRoles {
   /** Every open opportunity, not only the ones listed. */
   total: number
@@ -91,7 +95,7 @@ export function groupRoles(rows: PublicOpportunity[]): OpenCountry[] {
     if (club) {
       club.roles.push(role)
       club.offers = club.offers.filter((o) => offers.includes(o))
-    } else group.clubs.set(key, { name, crestUrl: name ? text(row.club?.logo_url) : null, city, offers, roles: [role] })
+    } else group.clubs.set(key, { name, crestUrl: name ? crest(text(row.club?.logo_url)) : null, city, offers, roles: [role] })
   }
   return [...countries]
     .map(([name, { total, clubs }]) => ({ name, total, clubs: [...clubs.values()].sort((a, b) => Number(!!b.crestUrl) - Number(!!a.crestUrl)) }))
@@ -125,6 +129,35 @@ export async function fetchLandingRoles(): Promise<LandingRoles> {
 }
 
 /**
+ * Files a club or a brand uploaded where its crest goes, and that show people
+ * or a building instead (one of them, girls). Never on the public home page.
+ * By file, so the day they upload a crest it shows by itself.
+ */
+const NOT_A_CREST = ['avatar_1787552406048.jpg', 'avatar_1779192089074.jpg', 'brand-logo-1776781824758.webp']
+const crest = (url: string | null | undefined) => (url && !NOT_A_CREST.some((file) => url.includes(file)) ? url : null)
+
+/**
+ * The clubs and brands of Hockia with their crests, latest active first. A
+ * public read behind the table's own rules (hidden profiles are out), of
+ * organisations only: no person is read. Hockia's own accounts are left out.
+ */
+export async function fetchCommunity(): Promise<Community> {
+  const [clubs, brands] = await Promise.all([
+    supabase.from('profiles').select('id, full_name, avatar_url').eq('role', 'club').eq('onboarding_completed', true).eq('is_test_account', false)
+      .not('full_name', 'ilike', 'hockia%').order('last_active_at', { ascending: false, nullsFirst: false }).limit(200),
+    supabase.rpc('get_brands', { p_limit: 30 }),
+  ])
+  if (clubs.error) throw clubs.error
+  const list = (clubs.data ?? []).flatMap((c) => { const url = crest(c.avatar_url); const name = c.full_name?.trim(); return url && name ? [{ id: c.id, name, crestUrl: url }] : [] })
+  const rows = (brands.data as { brands?: { id: string; name: string | null; logo_url: string | null }[] } | null)?.brands ?? []
+  return {
+    clubs: list,
+    clubTotal: clubs.data?.length ?? 0,
+    brands: rows.flatMap((b) => { const url = crest(b.logo_url); const name = b.name?.trim(); return url && name && !/^hockia/i.test(name) ? [{ id: b.id, name, crestUrl: url }] : [] }),
+  }
+}
+
+/**
  * How many players are open to play, counted by the search every visitor can
  * use (`discover_profiles`): it leaves out hidden profiles, test accounts and
  * anyone under 18. Asked for zero rows, so only the number travels.
@@ -138,7 +171,7 @@ export async function fetchPlayersOpen(): Promise<number> {
 /* ── Build-time copy ─────────────────────────────────────────────────────── */
 
 /** Named for what it first held; the prerender script reads it by this name. */
-type Baked = Partial<LandingRoles> & { players?: number }
+type Baked = Partial<LandingRoles> & { players?: number; community?: Community }
 type RolesWindow = Window & { __LANDING_ROLES__?: Baked; __PRERENDER__?: boolean }
 
 const baked = (): Baked | undefined => (typeof window === 'undefined' ? undefined : (window as RolesWindow).__LANDING_ROLES__)
@@ -154,6 +187,7 @@ export function bakedRoles(): LandingRoles | null {
   const b = baked()
   return b && Array.isArray(b.countries) ? (b as LandingRoles) : null
 }
+export const bakedCommunity = (): Community | null => baked()?.community ?? null
 export const bakedPlayers = (): number | null => baked()?.players ?? null
 
 /** Hands what was read to the prerender script, which bakes it into the page. */

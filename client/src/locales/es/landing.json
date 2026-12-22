@@ -10,27 +10,39 @@
     "join": "Únete gratis"
   },
   "hero": {
-    "title": "Encuentra tu\npróximo club\nde hockey.",
+    "title": "Encuentra tu próximo\nclub de hockey.",
     "lead": "Los clubes publican oportunidades. Jugadores/as y entrenadores/as se postulan con su perfil completo. Gratis.",
     "see": "Ver oportunidades",
     "seeTotal": "Ver {{total}} oportunidades",
-    "club": "Tengo un club",
     "photo": "Una persona lleva la bocha a toda velocidad: un botín, el palo y la bocha sobre la cancha mojada.",
-    "clubs": "{{count}} clubes están buscando ahora"
+    "join": "Crea tu perfil"
+  },
+  "tiles": {
+    "label": "¿Qué haces en el hockey?",
+    "player": "Juego",
+    "club": "Tengo un club",
+    "coach": "Entreno",
+    "umpire": "Arbitro",
+    "brand": "Tengo una marca"
+  },
+  "clubs": {
+    "title": "{{count}} clubes en Hockia",
+    "all": "Ver todos"
+  },
+  "row": {
+    "previous": "Anteriores",
+    "next": "Más"
   },
   "open": {
     "title": "Abiertas ahora.",
     "titleTotal": "{{total}} abiertas ahora.",
     "titleCountries": "{{total}} abiertas ahora,\nen {{countries}} países.",
-    "lead": "Cada club que ves está buscando a alguien hoy. Elige un país.",
     "countries": "Países",
     "all": "Ver todas las oportunidades",
     "allIn": "Ver las {{total}} de {{country}}",
     "offers": "Ofrece {{list}}",
     "team": "Un equipo de {{city}}",
     "teamUnnamed": "Club a confirmar",
-    "previous": "Clubes anteriores",
-    "next": "Más clubes",
     "untitled": "Oportunidad abierta"
   },
   "team": {
@@ -68,62 +80,45 @@
       "screen": "Un club y Valentina se escriben en Hockia."
     }
   },
-  "clubs": {
-    "title": "{{total}} personas\nlistas para jugar.",
-    "titleNone": "Personas listas\npara jugar.",
-    "lead": "Di a quién buscas y llegan a ti, o escribe primero. Gratis para clubes.",
-    "cta": "Crea el perfil de tu club",
-    "see": "Ver quiénes son",
-    "screen": "Las oportunidades de un club en Hockia, con una postulación por leer."
-  },
   "roles": {
-    "title": "Una sola red. <soft>Tu lugar en el hockey.</soft>",
+    "title": "Hagas lo que hagas en el hockey.",
+    "sample": "Las pantallas muestran datos de ejemplo. El perfil de Valentina es real.",
     "player": {
       "name": "Jugadores/as",
       "title": "Muéstrales a los clubes quién eres.",
-      "a": "Posiciones, pasaportes, videos y trayectoria en un solo perfil.",
-      "b": "Referencias de personas con las que jugaste.",
-      "c": "Postúlate a clubes de otros países y habla directo con ellos.",
+      "text": "Posiciones, pasaportes, videos, trayectoria y referencias en un solo perfil. Postúlate en cualquier país.",
       "cta": "Crea tu perfil",
       "screen": "El perfil de Valentina en Hockia: foto, posiciones, pasaporte, club y trayectoria."
+    },
+    "club": {
+      "name": "Clubes",
+      "title": "Personas listas para jugar.",
+      "titleTotal": "{{total}} personas listas para jugar.",
+      "text": "Publica a quién buscas, lee cada postulación en una pantalla o escribe primero. Gratis.",
+      "cta": "Crea el perfil de tu club",
+      "screen": "Las oportunidades de un club en Hockia, con una postulación por leer."
     },
     "coach": {
       "name": "Entrenadores/as",
       "title": "Encuentra equipo, o arma el tuyo.",
-      "a": "Postúlate como entrenador/a con tu trayectoria y tus referencias.",
-      "b": "¿Ya tienes equipo? Publica a quién buscas y encuentra jugadores/as.",
-      "c": "Los clubes que buscan entrenador/a pueden escribirte primero.",
+      "text": "Postúlate a oportunidades para entrenar. Si ya tienes equipo, encuentra jugadores/as.",
       "cta": "Crea tu perfil",
       "screen": "Una oportunidad para entrenar en Hockia, con un botón para postularse."
-    },
-    "club": {
-      "name": "Clubes",
-      "title": "Encuentra a quien le falta a tu equipo.",
-      "a": "Publica la posición, las fechas y lo que ofreces, en minutos.",
-      "b": "Lee cada postulación en una pantalla y responde ahí mismo.",
-      "c": "Busca jugadores/as y entrenadores/as por posición, pasaporte y disponibilidad.",
-      "cta": "Crea el perfil de tu club",
-      "screen": "Un club lee una postulación en Hockia: los datos de la jugadora y los botones para responder."
     },
     "umpire": {
       "name": "Árbitros/as",
       "title": "Tus partidos, registrados.",
-      "a": "Suma cada partido que diriges: competencia, nivel y fecha.",
-      "b": "Referencias de personas que trabajaron contigo.",
-      "c": "Conoce a árbitros/as de otros países.",
+      "text": "Cada partido que diriges, con su competencia, nivel y fecha. Y referencias.",
       "cta": "Crea tu perfil",
       "screen": "Los partidos que dirigió una persona, en Hockia."
     },
     "brand": {
       "name": "Marcas",
       "title": "Llega a quienes juegan.",
-      "a": "Muestra tus productos a jugadores/as, entrenadores/as y clubes.",
-      "b": "Hazles una pregunta y lee las respuestas.",
-      "c": "Invita a jugadores/as a ser embajadores/as.",
+      "text": "Muestra tus productos, haz una pregunta y lee las respuestas, y encuentra embajadores/as.",
       "cta": "Crea tu página",
       "screen": "Una campaña de una marca en Hockia, con sus resultados."
-    },
-    "sample": "Las pantallas muestran datos de ejemplo. El perfil de Valentina es real."
+    }
   },
   "join": {
     "title": "Únete a la red del hockey sobre césped.",
