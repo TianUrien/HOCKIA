@@ -25,6 +25,8 @@ import { CompactBar, FiltersButton } from '@/components/nav/CompactBar'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { IconButton } from '@/components/ui/IconButton'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { Button as UiButton } from '@/components/ui/Button'
+import { WorldMessage } from '@/components/world/WorldUi'
 import { RoleCard } from '@/components/opportunities/RoleCard'
 import { FeaturedRoleCard } from '@/components/opportunities/FeaturedRoleCard'
 import { RailCard, RoleRailDesktop } from '@/components/opportunities/RoleRail'
@@ -190,6 +192,8 @@ export default function OpportunitiesPage() {
   const showMyRoles = recruitingCoach && coachView === 'mine'
   const myRoles = useClubRoles(recruitingCoach || clubDesktop ? profile?.id : null)
   const myOpenRoleCount = myRoles.open.filter((r) => r.status === 'open').length
+  // A recruiting coach lands on Open: an amber dot on Mine says a reply is owed (fault 56).
+  const mineDot = myRoles.open.some((r) => r.status === 'open' && r.pipeline.toReview > 0) ? { dot: true, dotTone: 'warning' as const, dotLabel: t('list.tabs.mineWaiting') } : {}
   // "Edit role" on a coach's applicants screen lands here with the role to
   // edit: open the coach's own role form once their roles have loaded.
   const routeState = routeLocation.state as { editRoleId?: string; postAgainRoleId?: string } | null
@@ -802,7 +806,7 @@ export default function OpportunitiesPage() {
                   options={[
                     { value: 'roles', label: t('list.tabs.open'), shortLabel: t('list.tabs.openShort'), count: isLoading ? undefined : mobileList.length },
                     { value: 'applied', label: t('list.tabs.applied'), count: activeApplicationCount },
-                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), spokenLabel: t('list.tabs.mineSpoken'), count: myOpenRoleCount }] : []),
+                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), spokenLabel: t('list.tabs.mineSpoken'), count: myOpenRoleCount, ...mineDot }] : []),
                   ]}
                 />
               </div>
@@ -893,7 +897,7 @@ export default function OpportunitiesPage() {
                   options={[
                     { value: 'open', label: profile.role === 'coach' ? t('list.tabs.opportunities') : t('list.tabs.open'), shortLabel: profile.role === 'coach' ? undefined : t('list.tabs.openShort'), count: mobileList.length },
                     { value: 'applied', label: t('list.tabs.applied'), count: activeApplicationCount },
-                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), spokenLabel: t('list.tabs.mineSpoken'), count: myOpenRoleCount }] : []),
+                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), spokenLabel: t('list.tabs.mineSpoken'), count: myOpenRoleCount, ...mineDot }] : []),
                   ]}
                 />
               </div>
@@ -1024,63 +1028,27 @@ export default function OpportunitiesPage() {
               ))}
             </div>
           ) : fetchError ? (
-            <div className="bg-white rounded-xl p-12 text-center border border-red-100">
-              <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                </svg>
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('list.errorTitle')}</h3>
-              <p className="text-gray-600 mb-6">{fetchError}</p>
-              <Button
-                onClick={() => fetchVacancies({ skipCache: true })}
-                className="mx-auto bg-gradient-to-r from-hockia-primary to-hockia-secondary"
-              >
-                {t('list.tryAgain')}
-              </Button>
+            <div data-testid="opportunities-load-error">
+              <WorldMessage title={t('list.errorTitle')} body={t('list.errorBody')}>
+                <UiButton variant="ink" onClick={() => fetchVacancies({ skipCache: true })}>{t('list.tryAgain')}</UiButton>
+              </WorldMessage>
             </div>
           ) : totalFilteredCount === 0 ? (
-            <div className="bg-white rounded-xl p-12 text-center">
-              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">🔍</span>
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                {filters.applied === 'mine' ? t('list.emptyAppliedTitle') : t('list.emptyTitle')}
-              </h3>
-              <p className="text-gray-600 mb-6">
-                {filters.applied === 'mine'
-                  ? t('list.emptyAppliedBody')
-                  : hasActiveFilters
-                    ? t('list.emptyFilteredBody')
-                    : t('list.emptyBody')}
-              </p>
-              {hasActiveFilters && (
-                <Button onClick={clearFilters} className="mx-auto">
-                  {t('list.clearFiltersButton')}
-                </Button>
-              )}
-              {/* Posting an opportunity is recruiter-only.
-                  - Clubs: always.
-                  - Coaches: only when coach_recruits_for_team is true.
-                  Without the coach gate, candidate-only coaches saw the
-                  CTA and got bounced by CoachDashboard's tab=opportunities
-                  redirect — confusing dead-end. */}
-              {canPostOpportunity && (
-                <div className="mt-4 pt-4 border-t border-gray-100">
-                  <p className="text-sm text-gray-500 mb-3">
-                    {profile?.role === 'coach'
-                      ? t('list.postHintCoach')
-                      : t('list.postHintClub')}
-                  </p>
-                  <Button
-                    onClick={postNew}
-                    className="mx-auto inline-flex items-center gap-1.5 bg-gradient-to-r from-hockia-primary to-hockia-secondary"
-                  >
-                    <Plus className="w-4 h-4" />
-                    {t('list.postOpportunityButton')}
-                  </Button>
-                </div>
-              )}
+            /* Applied, filtered, or nothing open at all. One Primary at most:
+               the post action, for whoever can post (clubs here; a recruiting
+               coach posts from Mine). */
+            <div data-testid="opportunities-empty">
+              <WorldMessage
+                title={filters.applied === 'mine' ? t('list.emptyAppliedTitle') : hasActiveFilters ? t('list.emptyTitle') : t('list.emptyNoneTitle')}
+                body={filters.applied === 'mine' ? t('list.emptyAppliedBody') : hasActiveFilters ? t('list.emptyFilteredBody') : t('list.emptyBody')}
+              >
+                {(hasActiveFilters || canPostOpportunity) && (
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    {hasActiveFilters && <UiButton variant="ink" onClick={clearFilters}>{t('list.clearFiltersButton')}</UiButton>}
+                    {canPostOpportunity && <UiButton icon={<Plus className="h-4 w-4" />} onClick={postNew}>{t('list.postOpportunityButton')}</UiButton>}
+                  </div>
+                )}
+              </WorldMessage>
             </div>
           ) : (
             /* Flat newest-first feed — App Store-style masonry bento.
