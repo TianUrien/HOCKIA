@@ -323,7 +323,8 @@
     "elite": "Élite / Internacional",
     "highPerformance": "Alto rendimiento",
     "competitive": "Competitivo",
-    "development": "Desarrollo"
+    "development": "Desarrollo",
+    "eliteShort": "Élite"
   },
   "compensation": {
     "paid": "Pago",

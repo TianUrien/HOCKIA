@@ -30,6 +30,8 @@ export const LEVEL_SOUGHT_OPTIONS: readonly IntentOption[] = [
 export function levelText(value: string | null | undefined): string | null {
   if (!value) return null
   if (isEnglish()) return humanizeToken(value)
+  // Read as English does ("Elite"); the longer "Elite / International" is for the club picking a level.
+  if (value === 'elite') return tOpportunities('level.eliteShort')
   return LEVEL_SOUGHT_OPTIONS.find((o) => o.value === value)?.label ?? humanizeToken(value)
 }
 

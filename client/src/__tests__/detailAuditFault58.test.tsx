@@ -167,6 +167,7 @@ describe('C. no English label inside the Spanish app', () => {
     expect(leaks).toEqual([])
     expect(skillText('drag_flicker')).toBe('Arrastrada')
     expect(levelText('high_performance')).toBe('Alto rendimiento')
+    expect(levelText('elite')).toBe('Élite')
     expect(relationshipText('Teammate')).toBe('Compañero/a de equipo')
   })
 
