@@ -115,7 +115,14 @@
       "passport": "Passport",
       "contact": "Contact"
     },
-    "footer": "Your profile, career and highlights are sent automatically. Withdraw any time from Applied."
+    "footer": "Your profile, career and highlights are sent automatically. Withdraw any time from Applied.",
+    "passportGate": {
+      "title": "Which passport do you have?",
+      "body": "This opportunity asks for an EU passport. Add yours to see if you can apply.",
+      "search": "Search countries",
+      "saveFailed": "That didn’t save. Check your connection and try again.",
+      "addAnother": "Add another passport"
+    }
   },
   "mustHave": {
     "compensation": {

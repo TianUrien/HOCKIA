@@ -271,7 +271,14 @@
       "passport": "Pasaporte",
       "contact": "Contacto"
     },
-    "footer": "Tu perfil, tu trayectoria y tus highlights se envían automáticamente. Puedes retirar tu postulación cuando quieras desde \"Postulaciones\"."
+    "footer": "Tu perfil, tu trayectoria y tus highlights se envían automáticamente. Puedes retirar tu postulación cuando quieras desde \"Postulaciones\".",
+    "passportGate": {
+      "title": "¿Qué pasaporte tienes?",
+      "body": "Esta oportunidad pide pasaporte de la UE. Agrega el tuyo para ver si puedes postularte.",
+      "search": "Buscar países",
+      "saveFailed": "No se guardó. Revisa tu conexión e intenta de nuevo.",
+      "addAnother": "Agregar otro pasaporte"
+    }
   },
   "eligibility": {
     "euPassport": "Esta oportunidad pide pasaporte de la UE.",

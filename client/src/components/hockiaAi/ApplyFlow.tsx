@@ -6,6 +6,8 @@ import { useAuthStore } from '@/lib/auth'
 import { useCountries, isEuCountryCode } from '@/hooks/useCountries'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
+import { usePassportGate } from '@/components/opportunities/usePassportGate'
+import { useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { applyRoleMismatch } from '@/lib/applyRoleMatch'
 import { submitApplication } from '@/lib/submitApplication'
 import { recordAiAction } from '@/lib/aiChats'
@@ -91,8 +93,12 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
     ? (org ? t('apply.alreadyOn', { org, date: appliedOn }) : t('apply.alreadyOnNoOrg', { date: appliedOn }))
     : (org ? t('apply.already', { org }) : t('apply.alreadyNoOrg'))
 
+  const tOpp = useOpportunitiesT()
+  const passportGate = usePassportGate(vacancy)
   const send = async () => {
     if (!vacancy || !user || phase === 'sending' || !eligibility?.eligible) return
+    // An EU passport is asked and none is on file: ask before anything is sent (fault 57).
+    if (passportGate.missing) { passportGate.ask(); return }
     setPhase('sending'); setError(null)
     const res = await submitApplication(vacancy, user.id, note, { viewerRole: profile?.role ?? null, source: 'hockia_ai', via: 'hockia_ai' })
     if (!res.ok) { setError(res.message); setPhase('draft'); return }
@@ -105,6 +111,7 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4" data-testid="apply-flow">
+      {passportGate.sheet}
       <div className="flex flex-col gap-4 pb-6 pt-1">
         <div className="flex justify-end"><p className="max-w-[300px] rounded-[20px] rounded-br-[6px] bg-hockia-primary px-3.5 py-2.5 text-[16px] leading-[22px] text-white">{org ? t('apply.userBubble', { org }) : t('apply.userBubbleNoOrg')}</p></div>
 
@@ -127,6 +134,9 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
             {eligibility && !eligibility.eligible ? (
               <div className="mt-2.5 rounded-[16px] bg-surface-muted px-3.5 py-3 text-[14px] leading-[19px] text-ink-2" data-testid="apply-not-eligible">
                 {t('apply.notEligible', { reason: (eligibility.reason ?? t('apply.defaultReason')).replace(/\.$/, '') })}
+                {'code' in eligibility && eligibility.code === 'eu_passport' && passportGate.canAddAnother && (
+                  <button type="button" onClick={passportGate.ask} className="mt-1 flex min-h-[44px] items-center font-semibold text-brand-primary" data-testid="apply-add-passport">{tOpp('apply.passportGate.addAnother')}</button>
+                )}
               </div>
             ) : (
               <div className="mt-2.5 overflow-hidden rounded-[20px] border border-line bg-white shadow-[0_6px_18px_rgba(74,31,148,0.08)]" data-testid="apply-draft-card">
