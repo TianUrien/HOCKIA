@@ -234,7 +234,7 @@
       "shortTerm": "Corto plazo",
       "flexible": "Flexible"
     },
-    "contactLater": "Visible cuando el club responda",
+    "contactLater": "Cuando el club responda",
     "errors": {
       "signedOut": "Tienes que iniciar sesión para postularte.",
       "ownOpportunity": "No puedes postularte a tu propia oportunidad.",
