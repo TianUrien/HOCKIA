@@ -1097,7 +1097,7 @@ export function useChat({
       }
       void flushPendingReadReceipts()
     }
-  }, [conversation.id, conversation.isPending, fetchMessages, flushPendingReadReceipts, markConversationAsRead, syncMessagesState])
+  }, [conversation.id, conversation.isPending, currentUserId, fetchMessages, flushPendingReadReceipts, markConversationAsRead, syncMessagesState])
 
   // Remember the newest page of the chat on screen for its next opening.
   // Only what the server confirmed: a message still sending or failed is not kept.
