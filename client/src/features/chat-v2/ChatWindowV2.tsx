@@ -87,7 +87,8 @@ export default function ChatWindowV2({
     deleteMessage,
     hideMessageForMe,
     queueReadReceipt,
-    markConversationAsRead
+    markConversationAsRead,
+    instantMessageIds
   } = useChat({
     conversation,
     currentUserId,
@@ -466,6 +467,7 @@ export default function ChatWindowV2({
               isLoadingMore={isLoadingMore}
               unreadMetadata={unreadMetadata}
               hideReceipts={hideReceipts}
+              instantIds={instantMessageIds}
               otherParticipantName={conversation.otherParticipant?.full_name ?? null}
             />
           )}

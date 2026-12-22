@@ -83,6 +83,8 @@ export function useChat({
   const [sending, setSending] = useState(false)
   const [loading, setLoading] = useState(() => !cachedAtMount)
   const [hasMoreMessages, setHasMoreMessages] = useState(() => cachedAtMount?.hasMore ?? true)
+  // The messages that were simply there when the chat opened: they do not fade in.
+  const [instantMessageIds, setInstantMessageIds] = useState<ReadonlySet<string>>(() => new Set(cachedAtMount?.messages.map(message => message.id)))
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   
   const messagesRef = useRef<ChatMessage[]>(cachedAtMount?.messages ?? [])
@@ -1071,9 +1073,11 @@ export function useChat({
       setHasMoreMessages(cached.hasMore)
       oldestLoadedCursorRef.current = { sentAt: cached.messages[0].sent_at, messageId: cached.messages[0].id }
       restoredForRef.current = conversation.id
+      setInstantMessageIds(new Set(cached.messages.map(message => message.id)))
       setLoading(false)
     } else {
       restoredForRef.current = null
+      setInstantMessageIds(prev => (prev.size ? new Set() : prev))
     }
 
     let cancelled = false
@@ -1134,6 +1138,7 @@ export function useChat({
     hideMessageForMe,
     loadOlderMessages,
     queueReadReceipt,
-    markConversationAsRead
+    markConversationAsRead,
+    instantMessageIds
   }
 }

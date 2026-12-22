@@ -1,4 +1,5 @@
 import { askBlockReason } from '@/lib/blockReasonPrompt'
+import { clearCachedThreads } from '@/lib/chatThreadCache'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Ban, ShieldCheck } from 'lucide-react'
@@ -87,6 +88,7 @@ export default function ProfileActionMenu({ targetId, targetName, leadingItems =
       // Record the block + bust the target's cached row so its public profile can
       // never be served warm from cache to us on a revisit (it re-checks + hides).
       rememberBlockedPair(user.id, targetId, true)
+      clearCachedThreads()
       invalidatePublicProfileCache({ id: targetId })
       // Re-sync the feed's blocked-id set so this user's posts drop out
       // immediately instead of lingering until a reload.

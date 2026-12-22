@@ -32,6 +32,13 @@ export function writeCachedThread<T>(userId: string | null | undefined, conversa
   }
 }
 
+/** A chat the member deleted for themselves: its messages leave the memory too. */
+export function dropCachedThread(conversationId: string | null | undefined): void {
+  if (!conversationId) return
+  for (const key of [...threads.keys()]) if (key.endsWith(`:${conversationId}`)) threads.delete(key)
+}
+
+/** Sign-out (any way a session ends), account deletion and a block: nothing is kept. */
 export function clearCachedThreads(): void {
   threads.clear()
 }
