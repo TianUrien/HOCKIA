@@ -32,7 +32,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
     switch (characterCountState) {
       case 'error': return 'text-status-danger font-semibold'
       case 'warning': return 'text-amber-500'
-      default: return 'text-ink-4'
+      default: return 'text-ink-2'
     }
   }, [characterCountState])
 

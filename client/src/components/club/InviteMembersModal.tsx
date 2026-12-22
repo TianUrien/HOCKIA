@@ -172,7 +172,7 @@ export default function InviteMembersModal({ isOpen, onClose, onInvited }: Invit
             <div className="flex items-stretch gap-2">
               <div className="flex-1 min-w-0 flex items-center rounded-xl border border-line bg-surface-subtle px-3 py-2.5">
                 {linkLoading && !inviteUrl ? (
-                  <span className="inline-flex items-center gap-2 text-sm text-ink-4">
+                  <span className="inline-flex items-center gap-2 text-sm text-ink-2">
                     <Loader2 className="w-4 h-4 animate-spin" /> {t('inviteMembersModal.generating')}
                   </span>
                 ) : (
@@ -215,13 +215,13 @@ export default function InviteMembersModal({ isOpen, onClose, onInvited }: Invit
 
             <div className="min-h-[160px] max-h-[320px] overflow-y-auto -mx-1 px-1">
               {searching ? (
-                <div className="flex items-center justify-center py-10 text-sm text-ink-4">
+                <div className="flex items-center justify-center py-10 text-sm text-ink-2">
                   <Loader2 className="w-4 h-4 animate-spin mr-2" /> {t('inviteMembersModal.searching')}
                 </div>
               ) : query.trim().length < 2 ? (
-                <p className="text-center text-sm text-ink-4 py-10">{t('inviteMembersModal.typeName')}</p>
+                <p className="text-center text-sm text-ink-2 py-10">{t('inviteMembersModal.typeName')}</p>
               ) : results.length === 0 ? (
-                <p className="text-center text-sm text-ink-4 py-10">{t('inviteMembersModal.noResults', { query: query.trim() })}</p>
+                <p className="text-center text-sm text-ink-2 py-10">{t('inviteMembersModal.noResults', { query: query.trim() })}</p>
               ) : (
                 <ul className="divide-y divide-line">
                   {results.map((m) => {

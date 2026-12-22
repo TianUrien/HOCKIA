@@ -54,7 +54,7 @@ export default function Toast({ message, type, onClose, duration = 4000 }: Toast
       <p className="flex-1 text-[15px] leading-5 lg:text-sm lg:font-medium">{message}</p>
       <button
         onClick={onClose}
-        className="flex h-8 w-8 flex-shrink-0 items-center justify-center opacity-70 transition-opacity hover:opacity-100 lg:h-auto lg:w-auto"
+        className="relative before:absolute before:content-[''] before:-inset-1.5 flex h-8 w-8 flex-shrink-0 items-center justify-center opacity-70 transition-opacity hover:opacity-100 lg:h-auto lg:w-auto"
         aria-label={t('toast.close')}
       >
         <X className="w-4 h-4" />

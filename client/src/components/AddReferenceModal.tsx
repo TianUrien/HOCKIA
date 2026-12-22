@@ -5,7 +5,8 @@ import Avatar from './Avatar'
 import RoleBadge from './RoleBadge'
 import { Trans } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { tMedia, useMediaT } from '@/i18n/ns/media'
+import { useMediaT } from '@/i18n/ns/media'
+import { relationshipLabels } from '@/lib/referenceRelationships'
 import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
 export type ReferenceFriendOption = {
@@ -94,61 +95,6 @@ const RELATIONSHIP_MAP: Record<string, Record<string, string[]>> = {
   },
 }
 
-/**
- * The words shown for each stored relationship value (the values above stay
- * English: they are saved on the reference). Built on each call so the text
- * follows the interface language.
- */
-function relationshipLabels(): Record<string, string> {
-  return {
-    'Teammate': tMedia('references.relationship.teammate'),
-    'Team Captain': tMedia('references.relationship.teamCaptain'),
-    'Former Teammate': tMedia('references.relationship.formerTeammate'),
-    'Former Captain': tMedia('references.relationship.formerCaptain'),
-    'Head Coach': tMedia('references.relationship.headCoach'),
-    'Assistant Coach': tMedia('references.relationship.assistantCoach'),
-    'Former Coach': tMedia('references.relationship.formerCoach'),
-    'Academy Coach': tMedia('references.relationship.academyCoach'),
-    'Club': tMedia('references.relationship.club'),
-    'Former Club': tMedia('references.relationship.formerClub'),
-    'Match Umpire': tMedia('references.relationship.matchUmpire'),
-    'Tournament Official': tMedia('references.relationship.tournamentOfficial'),
-    'Athlete I Coached': tMedia('references.relationship.athleteICoached'),
-    'Former Athlete': tMedia('references.relationship.formerAthlete'),
-    'Mentee': tMedia('references.relationship.mentee'),
-    'Player': tMedia('references.relationship.player'),
-    'Assistant Coach I Worked With': tMedia('references.relationship.assistantCoachIWorkedWith'),
-    'Colleague': tMedia('references.relationship.colleague'),
-    'Fellow Coach': tMedia('references.relationship.fellowCoach'),
-    'Former Colleague': tMedia('references.relationship.formerColleague'),
-    'Club Director': tMedia('references.relationship.clubDirector'),
-    'Club Member': tMedia('references.relationship.clubMember'),
-    'Former Member': tMedia('references.relationship.formerMember'),
-    'Club Captain': tMedia('references.relationship.clubCaptain'),
-    'Club Coach': tMedia('references.relationship.clubCoach'),
-    'Club Umpire': tMedia('references.relationship.clubUmpire'),
-    'Tournament Umpire': tMedia('references.relationship.tournamentUmpire'),
-    'Umpiring Partner': tMedia('references.relationship.umpiringPartner'),
-    'Fellow Umpire': tMedia('references.relationship.fellowUmpire'),
-    'Senior Umpire': tMedia('references.relationship.seniorUmpire'),
-    'Umpire Mentor': tMedia('references.relationship.umpireMentor'),
-    'Umpire Assessor': tMedia('references.relationship.umpireAssessor'),
-    'Panel Colleague': tMedia('references.relationship.panelColleague'),
-    'Coach at Matches I Officiated': tMedia('references.relationship.coachAtMatchesIOfficiated'),
-    'Tournament Coach': tMedia('references.relationship.tournamentCoach'),
-    'Development Panel Coach': tMedia('references.relationship.developmentPanelCoach'),
-    'Opposing Coach': tMedia('references.relationship.opposingCoach'),
-    'Home Club': tMedia('references.relationship.homeClub'),
-    'Club I Regularly Officiated For': tMedia('references.relationship.clubIRegularlyOfficiatedFor'),
-    'Tournament Host Club': tMedia('references.relationship.tournamentHostClub'),
-    'Team Captain I Officiated': tMedia('references.relationship.teamCaptainIOfficiated'),
-    'Senior National Player': tMedia('references.relationship.seniorNationalPlayer'),
-    'Sponsor': tMedia('references.relationship.sponsor'),
-    'Equipment Partner': tMedia('references.relationship.equipmentPartner'),
-    'Clinic / Academy Host': tMedia('references.relationship.clinicAcademyHost'),
-    'Mentor': tMedia('references.relationship.mentor'),
-  }
-}
 
 /** Flat fallback if role pair is unknown */
 const FALLBACK_OPTIONS = ['Teammate', 'Colleague', 'Mentor']

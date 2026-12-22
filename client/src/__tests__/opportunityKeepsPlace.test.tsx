@@ -11,6 +11,11 @@ const ROLE_ID = '11111111-1111-4111-8111-111111111111'
 
 const mocks = vi.hoisted(() => ({ single: vi.fn(), from: vi.fn() }))
 
+// The page reads the opportunity's flag from the countries list (fault 58).
+vi.mock('@/hooks/useCountries', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/useCountries')>()),
+  useCountries: () => ({ countries: [], loading: false, getCountryById: () => undefined }),
+}))
 vi.mock('@/lib/supabase', () => {
   const chain = { select: () => chain, eq: () => chain, single: mocks.single, maybeSingle: () => Promise.resolve({ data: null, error: null }) }
   mocks.from.mockImplementation(() => chain)

@@ -1,3 +1,5 @@
+import { relationshipText } from '@/lib/referenceRelationships'
+import { skillText } from '@/lib/skillText'
 import { safeVideoHref, videoLinkSite } from '@/lib/videoUrlValidator'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -138,7 +140,7 @@ export function ReferenceCard({ reference, onOpen }: { reference: PublicReferenc
   const t = useProfileT()
   const p = reference.profile
   const name = p?.fullName?.trim() || t('profileLongScroll.memberFallback')
-  const detail = p?.role === 'player' ? p.position : p?.role === 'coach' ? [humanizeToken(reference.relationshipType), p.currentClub].filter(Boolean).join(', ') : humanizeToken(reference.relationshipType)
+  const detail = p?.role === 'player' ? p.position : p?.role === 'coach' ? [relationshipText(reference.relationshipType), p.currentClub].filter(Boolean).join(', ') : relationshipText(reference.relationshipType)
   const avatar = p?.avatarUrl ? getImageUrl(p.avatarUrl, 'avatar-md') ?? p.avatarUrl : null
   return (
     <button type="button" onClick={onOpen} className="w-full rounded-card border border-gold-line bg-white p-3.5 text-left" data-testid="reference-card">
@@ -341,7 +343,7 @@ export default function ProfileLongScroll({ profile, readOnly, onEdit, onOpenVid
               {skills.map((skill) => (
                 <span key={skill} className="inline-flex items-center gap-[7px] text-row text-ink-1">
                   <span className="flex h-[22px] w-[22px] items-center justify-center rounded-[6px] bg-hockia-soft text-hockia-primary"><Target className="h-3.5 w-3.5" strokeWidth={1.8} /></span>
-                  {humanizeToken(skill)}
+                  {skillText(skill)}
                 </span>
               ))}
             </div>

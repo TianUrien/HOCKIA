@@ -1,3 +1,4 @@
+import { relationshipText } from '@/lib/referenceRelationships'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronRight } from 'lucide-react'
@@ -12,7 +13,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useFriendsList } from '@/hooks/useFriendsList'
 import { useTrustedReferences, type PublicReferenceCard } from '@/hooks/useTrustedReferences'
 import { getImageUrl } from '@/lib/imageUrl'
-import { humanizeToken, identityLine } from '@/lib/identity'
+import { identityLine } from '@/lib/identity'
 import { profilePath } from '@/lib/profileNavigation'
 import { cn } from '@/lib/utils'
 import { intlLocale, isEnglish } from '@/i18n/format'
@@ -57,7 +58,7 @@ function monthYear(iso: string | null | undefined): string | null {
 
 type Author = PublicReferenceCard['profile']
 function authorLine(author: Author, relationship: string): string {
-  const rel = humanizeToken(relationship)
+  const rel = relationshipText(relationship)
   const detail = author?.role === 'coach' || author?.role === 'player' ? [rel, author.currentClub].filter(Boolean).join(', ') : rel
   return identityLine(author?.role, detail)
 }
@@ -138,7 +139,7 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
           <p className="mt-2 whitespace-pre-line text-[20px] leading-[28px] text-ink-1" data-testid="reference-detail-quote">{open.endorsementText?.trim() || (firstName ? t('references.screen.vouchesNamed', { author: name, name: firstName }) : t('references.screen.vouches', { author: name }))}</p>
 
           <div className="mt-7 divide-y divide-line" data-testid="reference-facts">
-            <DetailRowItem align="start" label={t('references.screen.relationship')} value={humanizeToken(open.relationshipType)} />
+            <DetailRowItem align="start" label={t('references.screen.relationship')} value={relationshipText(open.relationshipType)} />
             <DetailRowItem align="start" label={t('references.screen.written')} value={writtenDate ? t('references.screen.writtenOnDate', { date: writtenDate }) : t('references.screen.writtenOn')} />
             <DetailRowItem align="start" tone="gold" label={t('references.screen.status')} value={<span className="flex items-start gap-1"><Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" /> {approvedBy}</span>} />
           </div>
@@ -183,7 +184,7 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
                     <EntityAvatar src={authorAvatar(r.requesterProfile)} name={who} role={r.requesterProfile?.role} size={40} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-row font-semibold text-ink-1">{who}</span>
-                      <span className="block truncate text-secondary text-ink-2">{humanizeToken(r.relationshipType)}</span>
+                      <span className="block truncate text-secondary text-ink-2">{relationshipText(r.relationshipType)}</span>
                     </span>
                     <button type="button" onClick={() => void mine.respondToRequest({ referenceId: r.id, accept: false })} className={buttonClassName({ variant: 'tertiary', size: 'small', radius: 'rounded-full', className: 'px-2' })}>{t('references.screen.incomingDecline')}</button>
                     <button type="button" onClick={() => setWritingId(r.id)} className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' })}>{t('references.screen.incomingWrite')}</button>

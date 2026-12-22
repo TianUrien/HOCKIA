@@ -183,7 +183,7 @@ export function CommentsSheet({ request, onClose, onCount, onEnabled }: {
                   rows={1}
                   placeholder={t('commentsSheet.placeholder')}
                   aria-label={t('commentsSheet.inputAria')}
-                  className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent py-3 text-[15px] leading-5 text-ink-1 placeholder:text-ink-4 focus:outline-none"
+                  className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent py-3 text-[15px] leading-5 text-ink-1 placeholder:text-ink-3 focus:outline-none"
                 />
                 {text.trim() && (
                   <button type="button" onClick={() => void send()} disabled={sending} aria-label={t('commentsSheet.send')} className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-hockia-primary text-white disabled:opacity-50">

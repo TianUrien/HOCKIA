@@ -25,6 +25,8 @@ import { isNetworkFailureError } from '@/lib/sentryHelpers'
 import { RoleDetailSkeleton } from '@/components/ScreenSkeletons'
 import { useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { countryLabel } from '@/i18n/countryNames'
+import { useCountries } from '@/hooks/useCountries'
+import { flagForCountryName } from '@/lib/opportunityPlace'
 
 /** The app's failed-load words (sign-in, Community): the connection, not the member. */
 
@@ -76,6 +78,7 @@ export default function OpportunityDetailPage() {
   
   const [opportunity, setOpportunity] = useState<Opportunity | null>(null)
   const [club, setClub] = useState<{ id: string; full_name: string | null; avatar_url: string | null; role: string | null; current_club: string | null; coach_current_role?: string | null; womens_league_division: string | null; mens_league_division: string | null } | null>(null)
+  const { countries } = useCountries()
   const [worldClub, setWorldClub] = useState<{ id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagueName: string | null } | null>(null)
   const [hasApplied, setHasApplied] = useState(false)
   const [applicationStatus, setApplicationStatus] = useState<string | null>(null)
@@ -434,6 +437,8 @@ export default function OpportunityDetailPage() {
       ? club.womens_league_division ?? club.mens_league_division
       : club.mens_league_division ?? club.womens_league_division) ?? null
   })()
+  // The flag of the opportunity's own country, not of the linked directory club (fault 58).
+  const placeFlag = flagForCountryName(countries, opportunity.location_country)
   const identity = roleIdentity({ publisherRole: club.role, publisherName: club.full_name, publisherAvatar: club.avatar_url, organizationName: opportunity.organization_name, publisherCurrentClub: club.current_club, publisherCoachRole: club.coach_current_role, worldClub: worldClub ? { name: worldClub.clubName, avatarUrl: worldClub.avatarUrl } : null })
 
   // Determine if user can apply (or should see the apply button)
@@ -471,7 +476,7 @@ export default function OpportunityDetailPage() {
             identity={identity}
             palette={coverPalette}
             onClose={handleClose}
-            countryFlag={worldClub?.flagEmoji ?? null}
+            countryFlag={placeFlag}
             league={leagueForPhone}
             hasApplied={hasApplied}
             applicationStatus={applicationStatus}
@@ -498,7 +503,7 @@ export default function OpportunityDetailPage() {
             identity={identity}
             palette={coverPalette}
             onClose={handleClose}
-            countryFlag={worldClub?.flagEmoji ?? null}
+            countryFlag={placeFlag}
             league={leagueForPhone}
             hasApplied={hasApplied}
             applicationStatus={applicationStatus}
