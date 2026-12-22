@@ -1063,5 +1063,12 @@
     "postAnother": "Publicar otra oportunidad en menos de un minuto",
     "postFirst": "Publicar una oportunidad en menos de un minuto",
     "postAction": "Publicar una oportunidad"
+  },
+  "nationalityAsk": {
+    "title": "¿Cuál es tu nacionalidad?",
+    "body": "Agrega el pasaporte que tienes para ver a qué oportunidades en otros países puedes postularte.",
+    "add": "Agregar nacionalidad",
+    "notNow": "Ahora no",
+    "saved": "Nacionalidad agregada: {{country}}. Puedes cambiarla en Editar perfil."
   }
 }

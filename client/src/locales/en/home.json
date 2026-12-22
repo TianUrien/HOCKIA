@@ -997,5 +997,12 @@
     "postAnother": "Post another opportunity in under a minute",
     "postFirst": "Post an opportunity in under a minute",
     "postAction": "Post an opportunity"
+  },
+  "nationalityAsk": {
+    "title": "What’s your nationality?",
+    "body": "Add the passport you have, so you see which opportunities abroad you can apply to.",
+    "add": "Add nationality",
+    "notNow": "Not now",
+    "saved": "Nationality added: {{country}}. You can change it in Edit profile."
   }
 }
