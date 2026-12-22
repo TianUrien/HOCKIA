@@ -20,7 +20,7 @@ vi.mock('@/lib/analytics', () => ({ trackPushSubscribe: vi.fn() }))
 vi.mock('@/lib/auth', () => ({
   useAuthStore: (sel: (s: unknown) => unknown) => sel({ profile: { id: 'club-1', full_name: 'Kilkenny HC', avatar_url: null, role: 'club' } }),
 }))
-const push = { isSupported: true, isSubscribed: false, permission: 'default' as NotificationPermission, loading: false, subscribe: vi.fn(async () => {}) }
+const push = { isSupported: true, isSubscribed: false, isChecked: true, permission: 'default' as NotificationPermission, loading: false, subscribe: vi.fn(async () => {}) }
 vi.mock('@/hooks/usePushSubscription', () => ({ usePushSubscription: () => push }))
 // The recruiting store: records each activation and the path at that moment,
 // so a test can prove the role's scope is set BEFORE navigating away.

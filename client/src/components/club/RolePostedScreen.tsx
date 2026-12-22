@@ -102,7 +102,7 @@ export default function RolePostedScreen({ roleId }: Props) {
     return () => { cancelled = true }
   }, [])
 
-  const showPush = role !== null && push.isSupported && !push.isSubscribed && !turnedOn && push.permission !== 'denied' && push.permission !== 'granted' && dismissals < PUSH_DISMISS_MAX
+  const showPush = role !== null && push.isSupported && push.isChecked && !push.isSubscribed && !turnedOn && push.permission !== 'denied' && push.permission !== 'granted' && dismissals < PUSH_DISMISS_MAX
   // Holds the push slot so the global PushPrompt doesn't stack on this card.
   useBottomPrompt(INLINE_PUSH_ASK, showPush)
   // Leaving with the card still up counts as one dismissal.
