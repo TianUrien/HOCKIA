@@ -6,9 +6,10 @@ import { useRespondToClubInvite } from '@/hooks/useRespondToClubInvite'
 /** Requests data shared by the full Requests screen and Activity's Requests block. */
 export function useInboxRequests() {
   const requests = useFriendRequests()
-  const { invitations: clubInvitations } = useMyClubInvitations()
+  const { invitations: clubInvitations, loading: invitationsLoading } = useMyClubInvitations()
   const clubInvite = useRespondToClubInvite()
-  return { requests, clubInvitations, clubInvite }
+  // Both reads have answered: the block has its final height.
+  return { requests, clubInvitations, clubInvite, loading: requests.loading || invitationsLoading }
 }
 
 /** Ids of requests still waiting on the viewer: Activity hides their duplicate notification rows. */

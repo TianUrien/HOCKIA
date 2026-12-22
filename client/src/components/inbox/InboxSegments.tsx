@@ -66,7 +66,7 @@ export function ActivityRequestsBlock({ data, onSeeAll }: { data: ReturnType<typ
   const inviteIds = data.clubInvitations.map((i) => i.clubMemberId)
   useMarkInboxRequestsSeen(!data.requests.loading, ids, inviteIds)
   const total = ids.length + inviteIds.length
-  if (data.requests.loading || total === 0) return null
+  if (data.loading || total === 0) return null
   return (
     <section className="pb-2" data-testid="activity-requests">
       <div className="flex items-center justify-between px-5 pb-1 pt-2">
