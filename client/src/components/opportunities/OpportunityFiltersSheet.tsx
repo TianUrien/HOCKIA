@@ -21,6 +21,8 @@ interface OpportunityFiltersSheetProps {
   /** The open list the filters run on: gives Country its options and counts. Without it Country is hidden. */
   base?: Vacancy[]
   viewerIsEuEligible?: boolean
+  /** The viewing player's own team: with it selected, Mixed opportunities count too. */
+  ownTeam?: string | null
   /** The member's role already fixes the type (a player sees player opportunities): hide Type. */
   hideType?: boolean
 }
@@ -46,7 +48,7 @@ const CATEGORIES = [
  * (nine benefits), and the passport toggle (List item / Switch). Every
  * option is the shared Chip (selected = soft purple); live count on the button.
  */
-export function OpportunityFiltersSheet({ open, onClose, value, onApply, countFor, passportHint, base, viewerIsEuEligible = false, hideType = false }: OpportunityFiltersSheetProps) {
+export function OpportunityFiltersSheet({ open, onClose, value, onApply, countFor, passportHint, base, viewerIsEuEligible = false, ownTeam = null, hideType = false }: OpportunityFiltersSheetProps) {
   const t = useOpportunitiesT()
   const [draft, setDraft] = useState<RoleFilters>(value)
   useEffect(() => { if (open) setDraft(value) }, [open, value])
@@ -58,7 +60,7 @@ export function OpportunityFiltersSheet({ open, onClose, value, onApply, countFo
   // Countries with results under the other filters of the draft, most first.
   const countryOptions = (() => {
     if (!base) return []
-    const list = countryCounts(applyRoleFilters(base, { ...draft, country: '' }, viewerIsEuEligible))
+    const list = countryCounts(applyRoleFilters(base, { ...draft, country: '' }, viewerIsEuEligible, ownTeam))
     if (draft.country && !list.some(([n]) => n.toLowerCase() === draft.country!.toLowerCase())) list.unshift([draft.country, 0])
     return list
   })()

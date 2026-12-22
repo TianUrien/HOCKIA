@@ -618,7 +618,7 @@ export default function OpportunitiesPage() {
   // A counted set narrows the base itself, so the tab count, the quick chips
   // and the cards all speak about the same opportunities.
   const phoneBase = useMemo(() => (listSet && setIds ? roleBase.filter((v) => setIds.has(v.id)) : roleBase), [listSet, setIds, roleBase])
-  const mobileList = useMemo(() => applyRoleFilters(phoneBase, roleFilters, viewerIsEuEligible), [phoneBase, roleFilters, viewerIsEuEligible])
+  const mobileList = useMemo(() => applyRoleFilters(phoneBase, roleFilters, viewerIsEuEligible, myTeam), [phoneBase, roleFilters, viewerIsEuEligible, myTeam])
   // Hockia AI's context chip says what this screen says: "Opportunities · N open".
   const setAiOpenCount = useHockiaAiSheet((st) => st.setOpenOpportunities)
   useEffect(() => { setAiOpenCount(isLoading || fetchError ? null : mobileList.length) }, [setAiOpenCount, isLoading, fetchError, mobileList.length])
@@ -652,8 +652,11 @@ export default function OpportunitiesPage() {
   const appliedSet = useMemo(() => new Set(userApplications), [userApplications])
   const sections = useMemo(() => (isPhone && structured ? splitSections(mobileList, relevance, appliedSet) : { forYou: [], more: mobileList }), [isPhone, structured, mobileList, relevance, appliedSet])
   const quickFilters = useMemo(() => buildQuickFilters(phoneBase, roleFilters, { ownTeam: myTeam, viewerIsEuEligible }), [phoneBase, roleFilters, myTeam, viewerIsEuEligible])
-  const loosened = useMemo(() => (mobileList.length === 0 && phoneBase.length > 0 ? loosenedSets(phoneBase, roleFilters, viewerIsEuEligible) : []), [mobileList.length, phoneBase, roleFilters, viewerIsEuEligible])
+  const loosened = useMemo(() => (mobileList.length === 0 && phoneBase.length > 0 ? loosenedSets(phoneBase, roleFilters, viewerIsEuEligible, myTeam) : []), [mobileList.length, phoneBase, roleFilters, viewerIsEuEligible, myTeam])
   const teamShown = roleFilters.gender === 'Women' || roleFilters.gender === 'Men' || roleFilters.gender === 'Mixed' ? roleFilters.gender : null
+  // A player's own team also lists Mixed (fault 55): the texts that name the team say so.
+  const teamKey = (g: 'Women' | 'Men' | 'Mixed'): 'Women' | 'Men' | 'Mixed' | 'WomenMixed' | 'MenMixed' => (g !== 'Mixed' && g === myTeam ? (`${g}Mixed` as const) : g)
+  const twoPositions = profile?.role === 'player' && !!profile.position && !!profile.secondary_position
   const quickFilterLabel = (c: QuickFilter): string => {
     const base = c.kind === 'team' ? t(`filters.chips.${c.value === 'Women' ? 'women' : c.value === 'Men' ? 'men' : 'mixed'}`)
       : c.kind === 'country' ? `${countryFlagMap[c.value.trim().toLowerCase()] ? `${countryFlagMap[c.value.trim().toLowerCase()]} ` : ''}${countryLabel(c.value) || c.value}`
@@ -664,7 +667,7 @@ export default function OpportunitiesPage() {
   const positionWord = (f: RoleFilters) => (f.position ? t(`filters.position.${f.position}` as 'filters.position.any') : '')
   const countryWord = (f: RoleFilters) => (f.country ? countryLabel(f.country) || f.country : '')
   const loosenedLabel = (key: 'no-country' | 'no-position' | 'team-only', f: RoleFilters): string => {
-    if (key === 'team-only') return t(`list.loosened.team-only.${f.gender === 'Women' || f.gender === 'Men' || f.gender === 'Mixed' ? f.gender : 'any'}`)
+    if (key === 'team-only') return t(`list.loosened.team-only.${f.gender === 'Women' || f.gender === 'Men' || f.gender === 'Mixed' ? teamKey(f.gender) : 'any'}`)
     if (key === 'no-country') return f.position ? t('list.loosened.positionAnyCountry', { position: positionWord(f) }) : t('list.loosened.no-country')
     return f.country ? t('list.loosened.anyPositionIn', { country: countryWord(f) }) : t('list.loosened.no-position')
   }
@@ -1118,7 +1121,7 @@ export default function OpportunitiesPage() {
                       <section data-testid="section-for-you">
                         <div className="px-5 pb-3 pt-5">
                           <h2 className="text-title text-ink-1">{t('list.forYou')}</h2>
-                          <p className="text-secondary text-ink-2">{t(`list.forYouSubtitleBy.${myTeam ?? (profile?.role === 'coach' ? 'coach' : 'any')}`)}</p>
+                          <p className="text-secondary text-ink-2">{profile?.role === 'coach' ? t('list.forYouSubtitleBy.coach') : t(`list.forYouSubtitleBy.${myTeam ?? 'any'}${twoPositions ? '2' : ''}`)}</p>
                         </div>
                         <div className="flex flex-col gap-3 px-5">{sections.forYou.map(renderCard)}</div>
                       </section>
@@ -1129,7 +1132,7 @@ export default function OpportunitiesPage() {
                           <div className="min-w-0 flex-1">
                             {/* Without a "For you" above there is nothing to be "more" than: no heading, only the sort. */}
                             {hasForYou && <h2 className="text-title text-ink-1">{t('list.more')}</h2>}
-                            {hasForYou && teamShown && <p className="text-secondary text-ink-2">{t(`list.moreSubtitleTeam.${teamShown}`)}</p>}
+                            {hasForYou && teamShown && <p className="text-secondary text-ink-2">{t(`list.moreSubtitleTeam.${teamKey(teamShown)}`)}</p>}
                           </div>
                           {sortControl}
                         </div>
@@ -1138,7 +1141,7 @@ export default function OpportunitiesPage() {
                     )}
                     {teamShown && phoneBase.length > mobileList.length && (
                       <div className="px-5 pt-5 text-center" data-testid="opportunities-showing">
-                        <p className="text-secondary text-ink-2">{t(`list.showing.${teamShown}`, { count: mobileList.length })}</p>
+                        <p className="text-secondary text-ink-2">{t(`list.showing.${teamKey(teamShown)}`, { count: mobileList.length })}</p>
                         <button type="button" onClick={() => setRoleFilters(EMPTY_ROLE_FILTERS)} className="mx-auto flex min-h-[44px] items-center px-3 text-row font-semibold text-hockia-primary" data-testid="opportunities-see-all">{t('list.seeAllCount', { count: phoneBase.length })}</button>
                       </div>
                     )}
@@ -1228,10 +1231,11 @@ export default function OpportunitiesPage() {
         onClose={() => setFiltersOpen(false)}
         value={roleFilters}
         onApply={setRoleFilters}
-        countFor={(draft) => applyRoleFilters(phoneBase, draft, viewerIsEuEligible).length}
+        countFor={(draft) => applyRoleFilters(phoneBase, draft, viewerIsEuEligible, myTeam).length}
         passportHint={passportHint}
         base={phoneBase}
         viewerIsEuEligible={viewerIsEuEligible}
+        ownTeam={myTeam}
         hideType={profile?.role === 'player' || candidateCoach}
       />
 

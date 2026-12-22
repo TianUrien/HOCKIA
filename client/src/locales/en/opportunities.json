@@ -285,16 +285,21 @@
     },
     "forYou": "For you",
     "forYouSubtitleBy": {
-      "Women": "Women’s teams, your position and passport",
-      "Men": "Men’s teams, your position and passport",
+      "Women": "Women’s and Mixed teams, your position and passport",
+      "Women2": "Women’s and Mixed teams, your positions and passport",
+      "Men": "Men’s and Mixed teams, your position and passport",
+      "Men2": "Men’s and Mixed teams, your positions and passport",
       "coach": "Coaching opportunities your passport allows",
-      "any": "Your position and passport"
+      "any": "Your position and passport",
+      "any2": "Your positions and passport"
     },
     "more": "More opportunities",
     "moreSubtitleTeam": {
       "Women": "Everything else in Women’s",
       "Men": "Everything else in Men’s",
-      "Mixed": "Everything else in Mixed"
+      "Mixed": "Everything else in Mixed",
+      "WomenMixed": "Everything else in Women’s and Mixed",
+      "MenMixed": "Everything else in Men’s and Mixed"
     },
     "sortBy": "Sort by",
     "sortAria": "Sort by: {{current}}",
@@ -304,7 +309,11 @@
       "Men_one": "Showing Men’s, {{count}} open.",
       "Men_other": "Showing Men’s, {{count}} open.",
       "Mixed_one": "Showing Mixed, {{count}} open.",
-      "Mixed_other": "Showing Mixed, {{count}} open."
+      "Mixed_other": "Showing Mixed, {{count}} open.",
+      "WomenMixed_one": "Showing Women’s and Mixed, {{count}} open.",
+      "WomenMixed_other": "Showing Women’s and Mixed, {{count}} open.",
+      "MenMixed_one": "Showing Men’s and Mixed, {{count}} open.",
+      "MenMixed_other": "Showing Men’s and Mixed, {{count}} open."
     },
     "seeAllCount": "See all {{count}}",
     "noMatchTitle": "Nothing open matches these filters right now",
@@ -316,7 +325,9 @@
         "Women": "All Women’s opportunities",
         "Men": "All Men’s opportunities",
         "Mixed": "All Mixed opportunities",
-        "any": "All opportunities"
+        "any": "All opportunities",
+        "WomenMixed": "All Women’s and Mixed opportunities",
+        "MenMixed": "All Men’s and Mixed opportunities"
       },
       "positionAnyCountry": "{{position}}, any country",
       "anyPositionIn": "Any position in {{country}}"
