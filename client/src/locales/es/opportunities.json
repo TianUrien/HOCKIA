@@ -224,7 +224,7 @@
       "mensTeams": "Esta oportunidad es para equipos de caballeros, así que no puede recibir tu postulación. Igual puedes escribirle al club.",
       "otherCategory": "Esta oportunidad es para otra categoría de equipo, así que no puede recibir tu postulación. Igual puedes escribirle al club.",
       "passportFooter": "No se envió nada. Puedes cambiar tus pasaportes desde \"Editar perfil\". Si más adelante tienes un pasaporte de la UE, esta oportunidad vuelve a quedar disponible para ti.",
-      "categoryFooter": "No se envió nada. Puedes cambiar tu categoría de equipo desde \"Editar perfil\"."
+      "categoryFooter": "No se envió nada. Puedes cambiar tu categoría (Damas o Caballeros) desde \"Editar perfil\"."
     },
     "availableNow": "Ahora",
     "duration": {
@@ -473,25 +473,30 @@
       "months_many": "hace {{count}} meses"
     },
     "forYou": "Para ti",
-    "forYouSubtitle": "Coinciden con tu posición, equipo y pasaporte",
+    "forYouSubtitleBy": {
+      "Women": "Damas, tu posición y tu pasaporte",
+      "Men": "Caballeros, tu posición y tu pasaporte",
+      "coach": "Oportunidades para entrenadores/as que tu pasaporte permite",
+      "any": "Tu posición y tu pasaporte"
+    },
     "more": "Más oportunidades",
     "moreSubtitleTeam": {
-      "Women": "Todo lo demás en equipos femeninos",
-      "Men": "Todo lo demás en equipos masculinos",
-      "Mixed": "Todo lo demás en equipos mixtos"
+      "Women": "Todo lo demás en Damas",
+      "Men": "Todo lo demás en Caballeros",
+      "Mixed": "Todo lo demás en Mixto"
     },
     "sortBy": "Ordenar por",
     "sortAria": "Ordenar por: {{current}}",
     "showing": {
-      "Women_one": "Equipos femeninos, {{count}} abierta.",
-      "Women_other": "Equipos femeninos, {{count}} abiertas.",
-      "Men_one": "Equipos masculinos, {{count}} abierta.",
-      "Men_other": "Equipos masculinos, {{count}} abiertas.",
-      "Mixed_one": "Equipos mixtos, {{count}} abierta.",
-      "Mixed_other": "Equipos mixtos, {{count}} abiertas.",
-      "Women_many": "Equipos femeninos, {{count}} abiertas.",
-      "Men_many": "Equipos masculinos, {{count}} abiertas.",
-      "Mixed_many": "Equipos mixtos, {{count}} abiertas."
+      "Women_one": "Damas, {{count}} abierta.",
+      "Women_other": "Damas, {{count}} abiertas.",
+      "Men_one": "Caballeros, {{count}} abierta.",
+      "Men_other": "Caballeros, {{count}} abiertas.",
+      "Mixed_one": "Mixto, {{count}} abierta.",
+      "Mixed_other": "Mixto, {{count}} abiertas.",
+      "Women_many": "Damas, {{count}} abiertas.",
+      "Men_many": "Caballeros, {{count}} abiertas.",
+      "Mixed_many": "Mixto, {{count}} abiertas."
     },
     "seeAllCount": "Ver las {{count}}",
     "noMatchTitle": "Ahora no hay nada abierto con estos filtros",
@@ -500,9 +505,9 @@
       "no-country": "Cualquier país",
       "no-position": "Cualquier posición",
       "team-only": {
-        "Women": "Todos los equipos femeninos",
-        "Men": "Todos los equipos masculinos",
-        "Mixed": "Todos los equipos mixtos",
+        "Women": "Todas las de Damas",
+        "Men": "Todas las de Caballeros",
+        "Mixed": "Todas las de Mixto",
         "any": "Todas las oportunidades"
       },
       "positionAnyCountry": "{{position}}, cualquier país",
