@@ -23,11 +23,16 @@ export function countActiveRoleFilters(f: RoleFilters): number {
   return (f.type !== 'all' ? 1 : 0) + (f.position ? 1 : 0) + (f.gender ? 1 : 0) + f.package.length + (f.eligibleOnly ? 1 : 0) + (f.noEuPassport ? 1 : 0) + (f.country ? 1 : 0)
 }
 
-export function applyRoleFilters(list: Vacancy[], f: RoleFilters, viewerIsEuEligible: boolean): Vacancy[] {
+/**
+ * `ownTeam` is the viewing player's own team (lib/opportunityList ownTeam).
+ * While the team filter is that team, Mixed opportunities pass too: the
+ * player can apply to them (fault 55). Any other team choice stays exact.
+ */
+export function applyRoleFilters(list: Vacancy[], f: RoleFilters, viewerIsEuEligible: boolean, ownTeam: string | null = null): Vacancy[] {
   return list.filter((v) => {
     if (f.type !== 'all' && v.opportunity_type !== f.type) return false
     if (f.position && v.position !== f.position) return false
-    if (f.gender && v.gender !== f.gender) return false
+    if (f.gender && v.gender !== f.gender && !(f.gender === ownTeam && v.gender === 'Mixed')) return false
     if (f.package.length > 0) {
       const benefits = (v.benefits ?? []).map((b) => b.toLowerCase())
       for (const key of f.package) {

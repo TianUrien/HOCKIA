@@ -171,20 +171,20 @@ describe('Opportunities · a counted set', () => {
     expect(screen.getByTestId('opportunity-quick-chips').firstElementChild).toBe(chip)
 
     fireEvent.click(chip)
-    // Back to the usual list: the member's own team, preselected.
+    // Back to the usual list: the member's own team, preselected, and Mixed with it (fault 55).
     await waitFor(() => expect(screen.queryByTestId('list-set-chip')).toBeNull())
-    expect(screen.getAllByTestId('role-card')).toHaveLength(2)
+    expect(screen.getAllByTestId('role-card')).toHaveLength(3)
     expect(screen.getByText('Second striker')).toBeInTheDocument()
-    expect(screen.queryByText('Mixed side forward')).toBeNull()
+    expect(screen.getByText('Mixed side forward')).toBeInTheDocument()
   })
 
   it('an older server function (no ids): the usual list, no chip and no error', async () => {
     goalActions({ roles_abroad: 2, roles_home: 0, position: 'forward' })
     wrap(<OpportunitiesPage />, '/opportunities?set=abroad')
-    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(3))
     expect(screen.queryByTestId('list-set-chip')).toBeNull()
     expect(screen.getByText('Second striker')).toBeInTheDocument()
-    expect(tabs()).toEqual(['Open opportunities (2)', 'Applied'])
+    expect(tabs()).toEqual(['Open opportunities (3)', 'Applied'])
   })
 
   it('everything counted has closed since: the empty state offers to remove the chip', async () => {
@@ -193,7 +193,7 @@ describe('Opportunities · a counted set', () => {
     const out = await screen.findByTestId('no-match-way-out')
     expect(out.textContent).toBe('Remove filter: Abroad')
     fireEvent.click(out)
-    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(3))
   })
 
   // Fault 27: the list forgot its filters after opening an opportunity and going Back.
@@ -207,7 +207,7 @@ describe('Opportunities · a counted set', () => {
 
   it('a fresh visit, or a state that is not the list\'s, starts from the member\'s team', async () => {
     wrap(<OpportunitiesPage />, { pathname: '/opportunities', search: '', state: { listFilters: { gender: 7 } } })
-    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(3))
     expect(roleFiltersFromState(null)).toBeNull()
     expect(roleFiltersFromState({ ownRoles: true })).toBeNull()
     expect(roleFiltersFromState({ listFilters: { type: 'all', position: 'forward', gender: 'Men', package: ['paid'], eligibleOnly: true } }))

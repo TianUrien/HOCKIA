@@ -86,14 +86,21 @@ export function cardFooterStatus(v: Pick<Vacancy, 'created_at' | 'application_de
   return { label: tOpportunities('list.posted', { when: postedAgo(v.created_at, now) }), tone: 'quiet' }
 }
 
-export function isRelevantForViewer(v: Vacancy, ctx: RelevanceContext): boolean {
+/**
+ * `bothPositions`: a player also matches on their second position. The phone
+ * sections ask for it (fault 55); the desktop featured card and "For you"
+ * rail keep the main position, the one their "See all" filters by.
+ */
+export function isRelevantForViewer(v: Vacancy, ctx: RelevanceContext, bothPositions = false): boolean {
   const { profile } = ctx
   if (!profile || (profile.role !== 'player' && profile.role !== 'coach')) return false
   if (profile.role === 'player' && v.opportunity_type !== 'player') return false
   if (profile.role === 'coach' && v.opportunity_type !== 'coach') return false
   if (!checkOpportunityEligibility(v, profile, ctx.countries).eligible) return false
   if (profile.role === 'player' && v.position && profile.position) {
-    return v.position.trim().toLowerCase() === profile.position.trim().toLowerCase()
+    const wanted = v.position.trim().toLowerCase()
+    const is = (mine: string | null | undefined) => !!mine && mine.trim().toLowerCase() === wanted
+    return is(profile.position) || (bothPositions && is(profile.secondary_position))
   }
   return true
 }
