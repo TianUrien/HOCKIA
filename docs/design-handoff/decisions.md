@@ -115,6 +115,7 @@
 | 2026-10-02 | Typography: Figma SF Pro text styles are the spec; the Tailwind fontSize scale is the implementation (Inter on web, system font native, per the 2026-09-25 ruling) | Founder ruling, confirmed by the code agent |
 | 2026-10-02 | Small button, Muted icon button and Chip are 36 pt visually with 44 pt hit areas in code (padding / hit-slop): a documented convention, not a code change | Existing code convention |
 | earlier | Colour semantics: amber only when the viewer must act soon; closed outcomes grey; trust = gold; players see "Not this time" (was "Not selected" until 2026-10-25), never "Declined"; players never see counts, scores, levels or reply times | Founder (enforced in `lib/statusTone.ts`, `lib/applicationStatus.ts`, `lib/opportunityCopy.ts`) |
+| 2026-12-22 | **Admin, Opportunities list (fault 59).** Clubs reuse titles, so the list has a Position column right after the first one: the position as the app names it, the team under it in small grey (a coach opportunity adds "coach" unless the position says it; missing: "Not set"). Created shows the time under the date. The first column is "Opportunity". Time to the first application: no application is a dash, under a minute is "<1m". The gender filter offers Mixed. The detail page says "Midfielder, Women's" under the title. |
 
 ## Open
 

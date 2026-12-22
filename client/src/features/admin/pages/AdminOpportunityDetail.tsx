@@ -4,6 +4,7 @@
  * Detailed view of a single vacancy with applicants list.
  */
 
+import { adminPositionAndTeam } from '../utils/opportunityRow'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { formatAdminDate } from '../utils/formatDate'
 import { useParams, useSearchParams, Link } from 'react-router-dom'
@@ -253,6 +254,7 @@ export function AdminOpportunityDetail() {
             Back to Opportunities
           </Link>
           <h1 className="text-2xl font-bold text-gray-900">{vacancy.title}</h1>
+          {adminPositionAndTeam(vacancy) && <p className="mt-0.5 text-sm text-gray-600" data-testid="admin-opportunity-position-line">{adminPositionAndTeam(vacancy)}</p>}
           <div className="flex items-center gap-2 mt-1">
             <span className={`px-2 py-1 text-xs font-medium rounded-full capitalize ${
               vacancy.status === 'open' ? 'bg-green-100 text-green-700' :
@@ -297,7 +299,7 @@ export function AdminOpportunityDetail() {
             {vacancy.position && (
               <div className="flex items-center gap-3">
                 <Users className="w-4 h-4 text-gray-400" />
-                <span className="text-sm text-gray-600 capitalize">{vacancy.position}</span>
+                <span className="text-sm text-gray-600">{adminPositionAndTeam(vacancy)}</span>
               </div>
             )}
             <div className="flex items-center gap-3">
