@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useToastStore } from '@/lib/toast'
@@ -65,7 +65,8 @@ export function StillOpenPrompt({ recruiterId, open, onChanged, held = false, on
 
   const next = useMemo(() => nextStillOpenQuestion(questions, open), [questions, open])
   const showing = Boolean(next && recruiterId && !held)
-  useEffect(() => { onShowing?.(showing) }, [showing, onShowing])
+  // Before the frame is painted, so the next prompt never shows under this one (fault 66).
+  useLayoutEffect(() => { onShowing?.(showing) }, [showing, onShowing])
   if (!next || !recruiterId || held) return null
   const { question, role } = next
   const title = roleTitle({ position: role.position ?? null, title: role.title, opportunity_type: role.opportunity_type ?? null })

@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react'
+import { forgetOnSessionEnd } from '@/lib/sessionMemory'
 
 const KEPT = new Map<string, unknown>()
+forgetOnSessionEnd(() => KEPT.clear())
 
 /**
  * useState that opens with the last value this app session held under `key`,

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ActivityListSkeleton } from '@/components/ScreenSkeletons'
 import { useNotificationStore } from '@/lib/notifications'
@@ -14,6 +14,7 @@ import { friendRequestToastType } from '@/lib/friendshipErrors'
 import { useRespondToClubInvite } from '@/hooks/useRespondToClubInvite'
 import { useAuthStore } from '@/lib/auth'
 import { ActivityCards } from '@/components/pulse/ActivityCards'
+import { keptActivityCards } from '@/lib/activityCardsMemory'
 import { MESSAGE_NOTIFICATION_KINDS } from '@/lib/inboxSegmentDots'
 
 import { useInboxT } from '@/i18n/ns/inbox'
@@ -57,6 +58,9 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
   const clubInvite = useRespondToClubInvite()
   const role = useAuthStore((st) => st.profile?.role)
   const ownAvatar = useAuthStore((st) => st.profile?.avatar_url)
+  const memberId = useAuthStore((st) => st.profile?.id)
+  const [cardsSettled, setCardsSettled] = useState(() => keptActivityCards(memberId) !== undefined)
+  const settleCards = useCallback(() => setCardsSettled(true), [])
 
   const rows = useMemo(
     () =>
@@ -85,22 +89,15 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
     if (result !== true) { const msg = typeof result === 'string' ? result : t('activity.requestFailed'); addToast(msg, friendRequestToastType(msg)) }
   }
 
-  if (loading && rows.length === 0) {
-    return (
-      <>
-        <ActivityCards cap={cardCap} />
-        {requestsBlock}
-        <ActivityListSkeleton />
-      </>
-    )
-  }
+  // The list waits for the cards above it on the first visit, so it is never pushed down (fault 66).
+  const waiting = (loading && rows.length === 0) || !cardsSettled
 
   return (
     <section aria-label={t('activity.label')}>
       {/* What needs you first, then what happened (founder 2026-11-24). */}
-      <ActivityCards cap={cardCap} />
+      <ActivityCards cap={cardCap} onSettled={settleCards} />
       {requestsBlock}
-      {rows.length === 0 ? (
+      {waiting ? <ActivityListSkeleton /> : rows.length === 0 ? (
         <p className="px-5 py-8 text-center text-row text-ink-2">{t(role === 'brand' ? 'activity.emptyBrand' : 'activity.empty')}</p>
       ) : (
         <ul>

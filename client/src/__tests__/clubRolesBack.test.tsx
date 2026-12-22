@@ -22,17 +22,30 @@ vi.mock('@/lib/supabase', () => {
 describe('the club list on Back', () => {
   beforeEach(() => { vi.resetModules(); reads.hold = false; reads.error = null })
 
-  it('opens with the list already read, for the same club and on Back only', async () => {
+  it('opens with the list already read, on any visit, for the same club only (fault 66)', async () => {
     const { useClubRoles } = await import('@/hooks/useClubRoles')
     const first = renderHook(() => useClubRoles('club1'))
     await waitFor(() => expect(first.result.current.loading).toBe(false))
     first.unmount()
     reads.hold = true
-    const back = renderHook(() => useClubRoles('club1', true)).result.current
-    expect(back.loading).toBe(false)
-    expect(back.open.map((r) => r.id)).toEqual(['r1'])
+    // A tap on the tab is a plain mount: no placeholders, tabs and counts included.
+    const again = renderHook(() => useClubRoles('club1')).result.current
+    expect(again.loading).toBe(false)
+    expect(again.open.map((r) => r.id)).toEqual(['r1'])
+    const other = renderHook(() => useClubRoles('club2')).result.current
+    expect(other.loading).toBe(true)
+    expect(other.open).toEqual([])
+  })
+
+  it('forgets the list when the session ends', async () => {
+    const { useClubRoles } = await import('@/hooks/useClubRoles')
+    const { forgetSessionMemory } = await import('@/lib/sessionMemory')
+    const first = renderHook(() => useClubRoles('club1'))
+    await waitFor(() => expect(first.result.current.loading).toBe(false))
+    first.unmount()
+    reads.hold = true
+    forgetSessionMemory()
     expect(renderHook(() => useClubRoles('club1')).result.current.loading).toBe(true)
-    expect(renderHook(() => useClubRoles('club2', true)).result.current.open).toEqual([])
   })
 
   it('does not keep a failed read', async () => {
@@ -40,7 +53,7 @@ describe('the club list on Back', () => {
     reads.error = { message: 'down' }
     const first = renderHook(() => useClubRoles('club1'))
     await waitFor(() => expect(first.result.current.loading).toBe(false))
-    expect(renderHook(() => useClubRoles('club1', true)).result.current.loading).toBe(true)
+    expect(renderHook(() => useClubRoles('club1')).result.current.loading).toBe(true)
   })
 
   // A closed opportunity showed as open for half a second on Back (iPhone 2026-12-19).
@@ -50,7 +63,7 @@ describe('the club list on Back', () => {
     await waitFor(() => expect(first.result.current.loading).toBe(false))
     first.unmount()
     reads.hold = true
-    return { ...mod, back: () => renderHook(() => mod.useClubRoles('club1', true)).result.current }
+    return { ...mod, back: () => renderHook(() => mod.useClubRoles('club1')).result.current }
   }
 
   it('a closed opportunity is already closed, and an answered one already counted', async () => {

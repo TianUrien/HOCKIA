@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Shield, TrendingUp } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
 import { useWeeklyVisibility } from '@/hooks/useWeeklyVisibility'
-import { useTrustedReferences } from '@/hooks/useTrustedReferences'
+import { useTrustedReferences, type PublicReferenceCard } from '@/hooks/useTrustedReferences'
 import { useWeekViewers } from '@/hooks/useYourWeek'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { getImageUrl } from '@/lib/imageUrl'
@@ -22,6 +22,7 @@ import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import RolePlaceholder from '@/components/RolePlaceholder'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
 import { useCommunityT } from '@/i18n/ns/community'
+import { keepActivityCards, keptActivityCards } from '@/lib/activityCardsMemory'
 
 const REFERENCES_PATH = '/dashboard/profile?tab=references'
 const TIP_KEYS = new Set(['photo', 'career', 'complete', 'crest', 'umpire'])
@@ -35,13 +36,18 @@ const TIP_KEYS = new Set(['photo', 'career', 'complete', 'crest', 'umpire'])
  * step card on Home; /pulse now redirects here. Renders nothing when there is
  * nothing to act on, so the list of activity below keeps its own empty state.
  */
-/** `cap`: nav v2 Activity shows at most this many cards, then "Show N more". */
-export function ActivityCards({ cap }: { cap?: number } = {}) {
+type Shown = { steps: NextStep[]; views: number; recruiters: number; reference: PublicReferenceCard | null }
+
+/**
+ * `cap`: nav v2 Activity shows at most this many cards, then "Show N more".
+ * `onSettled`: told before paint once the block has its final height for this visit.
+ */
+export function ActivityCards({ cap, onSettled }: { cap?: number; onSettled?: () => void } = {}) {
   const location = useLocation()
   const navigate = useNavigate()
   const t = useCommunityT()
   const profile = useAuthStore((s) => s.profile)
-  const { steps, loading, run, dismiss, markDone } = useNextStep()
+  const { steps: liveSteps, loading, run, dismiss, markDone } = useNextStep()
   const showAi = useHockiaAiSheet((st) => st.show)
   const vis = useWeeklyVisibility(Boolean(profile), false)
   // Names behind the views are read for players and coaches only. For any
@@ -62,14 +68,22 @@ export function ActivityCards({ cap }: { cap?: number } = {}) {
   const [busy, setBusy] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
 
+  // Every source has answered: only then is the block drawn from them, all cards together.
+  const ready = !loading && !vis.loading && !refs.loading
+  const byRole = vis.visibility?.viewers_by_role ?? {}
+  const live: Shown = { steps: liveSteps, views: vis.visibility?.views_7d ?? 0, recruiters: (byRole.club ?? 0) + (byRole.coach ?? 0), reference: referenceArrivedThisWeek(refs.acceptedReferences) }
+  const memberId = profile?.id
+  const kept = keptActivityCards<Shown>(memberId)
+  const settled = ready || Boolean(kept)
+  useLayoutEffect(() => {
+    if (ready && memberId) keepActivityCards(memberId, live)
+    if (settled) onSettled?.()
+  })
+  const { steps, views, recruiters, reference } = ready ? live : kept ?? live
   const checkIn = steps.find((s) => s.action === 'confirm_availability')
   const primary = steps.filter((s) => s !== checkIn && !TIP_KEYS.has(s.key) && s.key !== 'views' && s.key !== 'week')
   const tips = steps.filter((s) => TIP_KEYS.has(s.key))
-  const views = vis.visibility?.views_7d ?? 0
-  const byRole = vis.visibility?.viewers_by_role ?? {}
-  const recruiters = (byRole.club ?? 0) + (byRole.coach ?? 0)
-  const reference = referenceArrivedThisWeek(refs.acceptedReferences)
-  const nothing = !loading && primary.length === 0 && !checkIn && views === 0 && !reference && tips.length === 0
+  const nothing = primary.length === 0 && !checkIn && views === 0 && !reference && tips.length === 0
 
   const go = (s: NextStep) => {
     void hapticLight()
@@ -85,7 +99,8 @@ export function ActivityCards({ cap }: { cap?: number } = {}) {
   }
   const notNow = (s: NextStep) => dismiss(s)
 
-  if (nothing || (loading && steps.length === 0 && views === 0 && !reference)) return null
+  // First visit: nothing until every source has answered, so no card arrives late.
+  if (!settled || nothing) return null
 
   const cards: ReactNode[] = []
   cards.push(...primary.map((s, i) => (
