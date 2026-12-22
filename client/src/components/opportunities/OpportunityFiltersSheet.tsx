@@ -23,6 +23,8 @@ interface OpportunityFiltersSheetProps {
   viewerIsEuEligible?: boolean
   /** The viewing player's own team: with it selected, Mixed opportunities count too. */
   ownTeam?: string | null
+  /** Flag of each country by its lower-case name, as the chip row outside shows them. */
+  flags?: Record<string, string>
   /** The member's role already fixes the type (a player sees player opportunities): hide Type. */
   hideType?: boolean
 }
@@ -48,7 +50,7 @@ const CATEGORIES = [
  * (nine benefits), and the passport toggle (List item / Switch). Every
  * option is the shared Chip (selected = soft purple); live count on the button.
  */
-export function OpportunityFiltersSheet({ open, onClose, value, onApply, countFor, passportHint, base, viewerIsEuEligible = false, ownTeam = null, hideType = false }: OpportunityFiltersSheetProps) {
+export function OpportunityFiltersSheet({ open, onClose, value, onApply, countFor, passportHint, base, viewerIsEuEligible = false, ownTeam = null, flags, hideType = false }: OpportunityFiltersSheetProps) {
   const t = useOpportunitiesT()
   const [draft, setDraft] = useState<RoleFilters>(value)
   useEffect(() => { if (open) setDraft(value) }, [open, value])
@@ -84,7 +86,8 @@ export function OpportunityFiltersSheet({ open, onClose, value, onApply, countFo
               <Chip label={t('filters.countryAny')} selected={!draft.country} onClick={() => setDraft((d) => ({ ...d, country: '' }))} />
               {countryOptions.map(([name, n]) => {
                 const selected = (draft.country ?? '').toLowerCase() === name.toLowerCase()
-                const label = countryLabel(name) || name
+                const flag = flags?.[name.trim().toLowerCase()]
+                const label = `${flag ? `${flag} ` : ''}${countryLabel(name) || name}`
                 return <Chip key={name} label={selected ? label : t('list.chipCount', { label, count: n })} selected={selected} onClick={() => setDraft((d) => ({ ...d, country: selected ? '' : name }))} />
               })}
             </div>

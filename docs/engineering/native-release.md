@@ -118,6 +118,14 @@ continue past a failure.
    (`cap:build` now refuses to package while this list is non-empty; see
    `client/scripts/assert-prod-bundle.mjs`). Move stray mockups and artwork
    out of the tree; do not `git add` them.
+   The title font is the opposite case: the three Satoshi files are
+   gitignored and must be there. `npm run build` fetches them (`prebuild`,
+   `client/scripts/fetch-fonts.mjs`: `HOCKIA_ASSETS_TOKEN`, or off CI the
+   GitHub CLI sign-in), and `cap:build` refuses to package without them
+   (`client/scripts/assert-brand-fonts.mjs`, 22 Dec 2026: every store build up
+   to 1.3.30 had shipped its titles in the fallback font). A script that calls
+   `vite build` directly skips `prebuild`: run both scripts yourself, and check
+   the native folder too, `node scripts/assert-brand-fonts.mjs ios/App/App/public`.
 3. Bump the versions (section 1) in both Xcode configurations and in
    `build.gradle`; commit.
 4. `npm run cap:build` with the three `SENTRY_*` variables in the environment.

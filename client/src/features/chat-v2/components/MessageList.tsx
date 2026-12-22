@@ -24,6 +24,8 @@ interface MessageListProps {
     unreadCount: number
   }
   hideReceipts?: boolean
+  /** Messages shown from this session's memory: already seen, so no entrance. */
+  instantIds?: ReadonlySet<string>
   /** The other side's name — server-posted step lines are reworded for the viewer. */
   otherParticipantName?: string | null
 }
@@ -41,6 +43,7 @@ export function MessageList({
   isLoadingMore,
   unreadMetadata,
   hideReceipts = false,
+  instantIds,
   otherParticipantName = null
 }: MessageListProps) {
   const t = useInboxT()
@@ -128,7 +131,7 @@ export function MessageList({
         </div>
       )}
       {messages.map((message, index) => (
-        <div key={message.id} ref={setMessageRef(message.id)} className="chat-bubble-enter chat-message-wrapper">
+        <div key={message.id} ref={setMessageRef(message.id)} className={instantIds?.has(message.id) ? 'chat-message-wrapper' : 'chat-bubble-enter chat-message-wrapper'}>
           <MessageBubble
             message={message}
             isMine={message.sender_id === currentUserId}

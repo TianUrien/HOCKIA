@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { dropCachedThread } from '@/lib/chatThreadCache'
 import { queryClient as appQueryClient } from '@/lib/queryClient'
 import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryKeys'
@@ -34,6 +35,7 @@ export async function markConversationRead(conversationId: string): Promise<void
 
 export async function deleteConversationForMe(conversationId: string): Promise<void> {
   const { error } = await supabase.rpc('delete_conversation_for_me', { p_conversation_id: conversationId })
+  if (!error) dropCachedThread(conversationId)
   if (error) throw error
 }
 

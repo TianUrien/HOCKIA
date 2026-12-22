@@ -109,3 +109,7 @@ export const cleanSocialLinks = (links: SocialLinks): SocialLinks => {
   }
   return cleaned
 }
+
+/** A platform's own name: "LinkedIn", "TikTok". A stored key we do not know keeps its text. */
+export const socialPlatformName = (key: string): string =>
+  SOCIAL_PLATFORMS.find((p) => p.key === key)?.label ?? key

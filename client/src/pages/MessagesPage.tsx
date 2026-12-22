@@ -30,6 +30,7 @@ import { inboxSegmentFromPath, inboxSegmentPath, useRefreshInboxEdges, type Inbo
 import { ApplicantChatEmpty, ChatApplicationCard } from '@/components/club/ChatApplicationCard'
 import { applicantChatEmpty } from '@/lib/clubInbox'
 import { ThreadSkeleton } from '@/components/ScreenSkeletons'
+import { readChatSeed, seedConversation } from '@/lib/chatSeed'
 import { invalidateConversationCaches, useConversationActions } from '@/lib/conversationActions'
 import { ConversationActionsSheet, type ConversationActionTarget } from '@/components/inbox/ConversationActionsSheet'
 import { BlockMemberSheet, type BlockTarget } from '@/components/safety/BlockMemberSheet'
@@ -600,7 +601,14 @@ export default function MessagesPage() {
       })
     : combinedConversations
 
-  const selectedConversation = combinedConversations.find((conv) => conv.id === selectedConversationId)
+  // Opened from a list row: until this page's own list has loaded, the row's
+  // data stands in, so the chat's header is there at once (never a grey one).
+  const chatSeed = useMemo(() => readChatSeed(location.state, selectedConversationId), [location.state, selectedConversationId])
+  const selectedConversation = useMemo(
+    () => combinedConversations.find((conv) => conv.id === selectedConversationId)
+      ?? (loading && chatSeed && user?.id ? seedConversation(chatSeed, user.id) : undefined),
+    [combinedConversations, selectedConversationId, loading, chatSeed, user?.id],
+  )
   // Club v2 Chat (Figma D1.20 / D1.21): the application card on top, a useful
   // empty line for a new chat with an applicant, no read receipts. Phones only.
   const clubV2Chat = isPhone && viewerProfile?.role === 'club'
@@ -1125,9 +1133,9 @@ export default function MessagesPage() {
   }
 
   const threadBackLabel = backLabelFor(location.state as { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null, behind)
-  if (loading && shouldHideGlobalHeader) return <ThreadSkeleton onBack={handleBackToList} backLabel={threadBackLabel} fullScreen />
+  if (loading && shouldHideGlobalHeader && !selectedConversation) return <ThreadSkeleton onBack={handleBackToList} backLabel={threadBackLabel} fullScreen />
 
-  if (loading) {
+  if (loading && !(shouldHideGlobalHeader && selectedConversation)) {
     return (
       <div className={rootContainerClasses}>
         {!shouldHideGlobalHeader && <Header />}

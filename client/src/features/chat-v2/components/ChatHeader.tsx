@@ -35,7 +35,8 @@ interface ChatHeaderProps {
   onBlock?: () => void
 }
 
-type Detail = { line: string; active: boolean }
+/** `line` is the full role line; `short` is what stays when "active today" shares the row. */
+type Detail = { line: string; short: string; active: boolean }
 const detailCache = new Map<string, Detail>()
 
 /** "Club · Serie A1 · active today" — the role line as everywhere else in the
@@ -63,7 +64,11 @@ function useParticipantDetail(participant: ConversationParticipant | undefined):
           role === 'club' ? clubLeadLeague(data.mens_league_division, data.womens_league_division) :
           role === 'umpire' ? umpireLevelLabel(data.umpire_level) : null
         const active = Boolean(data.show_last_active && data.last_active_at && Date.now() - new Date(data.last_active_at).getTime() < 86_400_000)
-        const next = { line: identityLine(role, extra), active }
+        // Beside "active today" the full line was cut mid-word ("Player, Midfi...",
+        // iPhone review 2026-12-22). A person keeps what tells them apart (position,
+        // specialisation, level); a club keeps "Club" and its league gives way whole.
+        const short = role !== 'club' && extra ? extra : identityLine(role)
+        const next = { line: identityLine(role, extra), short, active }
         detailCache.set(id, next)
         setDetail(next)
       })
@@ -107,7 +112,7 @@ export function ChatHeader({ participant, onBack, backLabel, profilePath, isMobi
   if (isMobile) {
     // Figma Chat (100:636): "‹ Inbox" in purple, 32px avatar (clubs squared),
     // 15/semibold name, 12px role line, hairline below.
-    const identityText = detail?.line ?? identityLine(participant?.role)
+    const identityText = detail ? (detail.active ? detail.short : detail.line) : identityLine(participant?.role)
     const roleLine = (
       <>
         {identityText ? <span className="min-w-0 truncate">{identityText} </span> : null}

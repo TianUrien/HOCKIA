@@ -65,10 +65,18 @@ const HUMANIZE_GROUPS = ['position', 'coachSpecialization', 'role', 'category']
  * role-specific second half (position, league, specialisation); omitted
  * when unknown rather than padded with a placeholder.
  */
+/** True when a text beside the role says the same word again ("Club" next to a club). */
+export function repeatsRole(role: RoleLike, text: string | null | undefined): boolean {
+  const said = humanizeToken(text)
+  return !!said && said.trim().toLowerCase() === roleLabel(role).trim().toLowerCase()
+}
+
 export function identityLine(role: RoleLike, detail?: string | null): string {
   const label = roleLabel(role)
   const extra = humanizeToken(detail)
-  return extra ? `${label}, ${extra}` : label
+  // "Club, Club" on a reference whose relationship is the club itself
+  // (iPhone review 2026-12-22): say it once.
+  return extra && !repeatsRole(role, extra) ? `${label}, ${extra}` : label
 }
 
 /** Stored position / coaching-role enums → the words people read. Player

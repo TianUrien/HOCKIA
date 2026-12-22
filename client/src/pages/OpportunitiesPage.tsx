@@ -1234,6 +1234,7 @@ export default function OpportunitiesPage() {
         base={phoneBase}
         viewerIsEuEligible={viewerIsEuEligible}
         ownTeam={myTeam}
+        flags={countryFlagMap}
         hideType={profile?.role === 'player' || candidateCoach}
       />
 
