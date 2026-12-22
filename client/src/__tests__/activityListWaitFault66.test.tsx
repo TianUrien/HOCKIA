@@ -13,7 +13,8 @@ const edges = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown>>, ho
 
 vi.mock('@/components/pulse/ActivityCards', async () => {
   const { useLayoutEffect } = await import('react')
-  return { ActivityCards: ({ onSettled }: { onSettled?: () => void }) => { useLayoutEffect(() => { if (cards.settled) onSettled?.() }); return cards.settled ? <div data-testid="activity-cards" /> : null } }
+  // Stands for the real block: reports when its sources have answered, draws only when the host lets it.
+  return { ActivityCards: ({ onSettled, phase }: { onSettled?: () => void; phase?: string }) => { useLayoutEffect(() => { if (cards.settled) onSettled?.() }); return phase === 'waiting' ? null : <div data-testid="activity-cards" data-phase={phase} /> } }
 })
 vi.mock('@/lib/toast', () => ({ useToastStore: (sel?: (s: { addToast: () => void }) => unknown) => (sel ? sel({ addToast: vi.fn() }) : { addToast: vi.fn() }) }))
 const row = { id: 'n1', kind: 'profile_viewed', createdAt: new Date().toISOString(), readAt: null, clearedAt: null, sourceEntityId: null, actor: { fullName: 'Sam', avatarUrl: null, role: 'club' }, metadata: {} }
@@ -46,7 +47,7 @@ import { useFriendRequests } from '@/hooks/useFriendRequests'
 import { forgetSessionMemory } from '@/lib/sessionMemory'
 
 const view = (requestsLoading = false) => <MemoryRouter><InboxActivity requestsLoading={requestsLoading} requestsBlock={<div data-testid="requests-block" />} /></MemoryRouter>
-const cardsVisible = () => { const el = screen.queryByTestId('activity-cards'); return Boolean(el && !el.closest('.hidden')) }
+const cardsPhase = () => screen.queryByTestId('activity-cards')?.getAttribute('data-phase') ?? null
 const listShown = () => screen.queryByTestId('activity-skeleton') === null
 
 describe('the Activity list and what sits above it', () => {
@@ -56,18 +57,24 @@ describe('the Activity list and what sits above it', () => {
   it('waits for the cards, and shows with them in the same frame', () => {
     const screenView = render(view())
     expect(listShown()).toBe(false)
+    expect(cardsPhase()).toBeNull()
     cards.settled = true
     screenView.rerender(view())
     expect(listShown()).toBe(true)
-    expect(screen.getByTestId('activity-cards')).toBeInTheDocument()
+    expect(cardsPhase()).toBe('final')
+    expect(screen.getByTestId('requests-block')).toBeInTheDocument()
   })
 
-  it('a source that never answers: the list shows after 800 ms, not before', () => {
+  it('a source that never answers: at 800 ms, not before, the list shows with what has answered', () => {
     render(view())
     act(() => { vi.advanceTimersByTime(ABOVE_LIST_WAIT_MS - 1) })
     expect(listShown()).toBe(false)
+    expect(cardsPhase()).toBeNull()
     act(() => { vi.advanceTimersByTime(1) })
     expect(listShown()).toBe(true)
+    // The cards block may draw the sources that answered; the requests had, so their block is there too.
+    expect(cardsPhase()).toBe('partial')
+    expect(screen.getByTestId('requests-block')).toBeInTheDocument()
     expect(ABOVE_LIST_WAIT_MS).toBe(800)
   })
 
@@ -75,32 +82,35 @@ describe('the Activity list and what sits above it', () => {
     cards.settled = true
     const screenView = render(view(true))
     expect(listShown()).toBe(false)
+    expect(screen.queryByTestId('requests-block')).toBeNull()
     screenView.rerender(view(false))
     expect(listShown()).toBe(true)
+    expect(cardsPhase()).toBe('final')
     expect(screen.getByTestId('requests-block')).toBeInTheDocument()
   })
 
-  it('requests that never answer do not hide the list past 800 ms; what is late comes in together, once', () => {
+  it('requests that answer late: the list and the cards at 800 ms, then one update with the block', () => {
     cards.settled = true
     const screenView = render(view(true))
-    // The cards have answered, but they wait for the Requests block: one move, not two.
-    expect(cardsVisible()).toBe(false)
-    expect(screen.queryByTestId('requests-block')).toBeNull()
     act(() => { vi.advanceTimersByTime(ABOVE_LIST_WAIT_MS) })
     expect(listShown()).toBe(true)
-    expect(cardsVisible()).toBe(false)
+    // The cards hold their picture: they do not move again until the requests have answered.
+    expect(cardsPhase()).toBe('partial')
+    expect(screen.queryByTestId('requests-block')).toBeNull()
     screenView.rerender(view(false))
-    expect(cardsVisible()).toBe(true)
+    expect(cardsPhase()).toBe('final')
     expect(screen.getByTestId('requests-block')).toBeInTheDocument()
   })
 
-  it('the Requests block never shows alone above a placeholder, to be pushed down by the cards', () => {
+  it('cards that answer late: the Requests block is there at 800 ms, the cards update once', () => {
     const screenView = render(view(false))
     expect(screen.queryByTestId('requests-block')).toBeNull()
+    act(() => { vi.advanceTimersByTime(ABOVE_LIST_WAIT_MS) })
+    expect(screen.getByTestId('requests-block')).toBeInTheDocument()
+    expect(cardsPhase()).toBe('partial')
     cards.settled = true
     screenView.rerender(view(false))
-    expect(screen.getByTestId('requests-block')).toBeInTheDocument()
-    expect(cardsVisible()).toBe(true)
+    expect(cardsPhase()).toBe('final')
   })
 
   it('once shown, the list does not go back to its placeholder', () => {

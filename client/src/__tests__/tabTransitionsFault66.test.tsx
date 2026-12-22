@@ -32,7 +32,7 @@ import { ActivityCards } from '@/components/pulse/ActivityCards'
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { forgetSessionMemory } from '@/lib/sessionMemory'
 
-const cards = (onSettled?: () => void) => <MemoryRouter><ActivityCards onSettled={onSettled} /></MemoryRouter>
+const cards = (onSettled?: () => void, phase?: 'waiting' | 'partial' | 'final') => <MemoryRouter><ActivityCards onSettled={onSettled} phase={phase} /></MemoryRouter>
 const texts = () => screen.queryAllByText(/^(Step |\d+ profile view)/).map((n) => n.textContent)
 
 describe('Activity cards', () => {
@@ -67,6 +67,33 @@ describe('Activity cards', () => {
     expect(texts()).toEqual(['Step applicants', '3 profile views'])
     Object.assign(src, { visLoading: false, refsLoading: false, views: 3 }); view.rerender(cards(settled))
     expect(texts()).toEqual(['Step available', 'Step applicants', '3 profile views'])
+  })
+
+  it('one slow source does not hold the quick cards: what has answered at 800 ms, then one update', () => {
+    // The club's roles have answered ("applicants waiting"); its scoped matches have not.
+    Object.assign(src, { steps: [step('applicants')], stepsLoading: true, visLoading: false, views: 3, refsLoading: false })
+    const settled = vi.fn()
+    const view = render(cards(settled, 'waiting'))
+    expect(texts()).toEqual([])
+    view.rerender(cards(settled, 'partial'))
+    expect(texts()).toEqual(['Step applicants', '3 profile views'])
+    // Another card arrives while one source is still out: the picture is held.
+    Object.assign(src, { steps: [step('available'), step('applicants')] }); view.rerender(cards(settled, 'partial'))
+    expect(texts()).toEqual(['Step applicants', '3 profile views'])
+    expect(settled).not.toHaveBeenCalled()
+    // The last source answers: the host is told, and only then does the block change, once.
+    Object.assign(src, { steps: [step('available'), step('applicants'), step('matches')], stepsLoading: false }); view.rerender(cards(settled, 'partial'))
+    expect(settled).toHaveBeenCalled()
+    expect(texts()).toEqual(['Step applicants', '3 profile views'])
+    view.rerender(cards(settled, 'final'))
+    expect(texts()).toEqual(['Step available', 'Step applicants', 'Step matches', '3 profile views'])
+  })
+
+  it('nothing had answered at 800 ms: no block, then the cards together', () => {
+    const view = render(cards(undefined, 'partial'))
+    expect(screen.queryByTestId('activity-cards')).toBeNull()
+    Object.assign(src, { steps: [step('applicants')], stepsLoading: false, visLoading: false, refsLoading: false }); view.rerender(cards(undefined, 'final'))
+    expect(texts()).toEqual(['Step applicants'])
   })
 
   it('nothing to show leaves no block, and a sign-out forgets the cards', () => {

@@ -40,9 +40,15 @@ type Shown = { steps: NextStep[]; views: number; recruiters: number; reference: 
 
 /**
  * `cap`: nav v2 Activity shows at most this many cards, then "Show N more".
- * `onSettled`: told before paint once the block has its final height for this visit.
+ * `onSettled`: told before paint once every source has answered, or the last visit's cards are kept.
+ * `phase`: what the host lets the block draw on this visit (fault 66).
+ *   waiting: nothing yet.
+ *   partial: the host has waited long enough; the cards of the sources that have answered
+ *     by then are drawn, and that picture is held, whatever answers after.
+ *   final (default): the last visit's cards until every source has answered, then theirs.
+ * So a first visit has at most two moments, and one slow source cannot hold the quick cards.
  */
-export function ActivityCards({ cap, onSettled }: { cap?: number; onSettled?: () => void } = {}) {
+export function ActivityCards({ cap, onSettled, phase = 'final' }: { cap?: number; onSettled?: () => void; phase?: 'waiting' | 'partial' | 'final' } = {}) {
   const location = useLocation()
   const navigate = useNavigate()
   const t = useCommunityT()
@@ -75,11 +81,15 @@ export function ActivityCards({ cap, onSettled }: { cap?: number; onSettled?: ()
   const memberId = profile?.id
   const kept = keptActivityCards<Shown>(memberId)
   const settled = ready || Boolean(kept)
+  // The picture taken when the host stopped waiting: set while rendering, so it is in that same frame.
+  const [held, setHeld] = useState<Shown | null>(null)
+  if (phase === 'partial' && !held) setHeld(ready ? live : kept ?? live)
   useLayoutEffect(() => {
     if (ready && memberId) keepActivityCards(memberId, live)
     if (settled) onSettled?.()
   })
-  const { steps, views, recruiters, reference } = ready ? live : kept ?? live
+  const picture = phase === 'waiting' ? null : phase === 'partial' ? held : ready ? live : kept ?? held
+  const { steps, views, recruiters, reference } = picture ?? live
   const checkIn = steps.find((s) => s.action === 'confirm_availability')
   const primary = steps.filter((s) => s !== checkIn && !TIP_KEYS.has(s.key) && s.key !== 'views' && s.key !== 'week')
   const tips = steps.filter((s) => TIP_KEYS.has(s.key))
@@ -100,7 +110,7 @@ export function ActivityCards({ cap, onSettled }: { cap?: number; onSettled?: ()
   const notNow = (s: NextStep) => dismiss(s)
 
   // First visit: nothing until every source has answered, so no card arrives late.
-  if (!settled || nothing) return null
+  if (!picture || nothing) return null
 
   const cards: ReactNode[] = []
   cards.push(...primary.map((s, i) => (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ActivityListSkeleton } from '@/components/ScreenSkeletons'
 import { useNotificationStore } from '@/lib/notifications'
@@ -66,16 +66,25 @@ export function InboxActivity({ requestsBlock, requestsLoading = false, hideIds,
   const memberId = useAuthStore((st) => st.profile?.id)
   const [cardsSettled, setCardsSettled] = useState(() => keptActivityCards(memberId) !== undefined)
   const settleCards = useCallback(() => setCardsSettled(true), [])
-  // What sits above the list, the cards and the Requests block, is drawn once both have their
-  // final height, in one frame, so neither pushes the other or the list down. Then it stays.
-  const aboveSettled = cardsSettled && !requestsLoading
-  const [aboveShown, setAboveShown] = useState(aboveSettled)
-  useLayoutEffect(() => { if (aboveSettled) setAboveShown(true) }, [aboveSettled])
-  // The list shows with it, or after ABOVE_LIST_WAIT_MS of this visit, whichever comes first:
-  // a source that is slow or never answers must not hide it. What is late comes in above it, once.
-  const [waitedEnough, setWaitedEnough] = useState(false)
+  // What sits above the list is the cards and the Requests block. On a first visit there are at
+  // most two moments, so nothing is pushed down piece by piece:
+  //  waiting: the list's placeholder, until everything above has answered or ABOVE_LIST_WAIT_MS
+  //    of the visit have passed, whichever comes first.
+  //  partial: the wait ran out. The list shows, with what had answered by then drawn in the same
+  //    frame and held: "applicants waiting" must not wait for one slow source.
+  //  final: everything has answered. One update, then the screen is live as usual.
+  // A later visit starts at final, from what the member last saw.
+  const allAnswered = cardsSettled && !requestsLoading
+  const [phase, setPhase] = useState<'waiting' | 'partial' | 'final'>(allAnswered ? 'final' : 'waiting')
+  useLayoutEffect(() => { if (allAnswered) setPhase('final') }, [allAnswered])
+  const requestsLoadingNow = useRef(requestsLoading)
+  useEffect(() => { requestsLoadingNow.current = requestsLoading })
+  const [requestsInTime, setRequestsInTime] = useState(false)
   useEffect(() => {
-    const timer = window.setTimeout(() => setWaitedEnough(true), ABOVE_LIST_WAIT_MS)
+    const timer = window.setTimeout(() => {
+      setRequestsInTime(!requestsLoadingNow.current)
+      setPhase((now) => (now === 'waiting' ? 'partial' : now))
+    }, ABOVE_LIST_WAIT_MS)
     return () => window.clearTimeout(timer)
   }, [])
 
@@ -107,13 +116,13 @@ export function InboxActivity({ requestsBlock, requestsLoading = false, hideIds,
   }
 
   // The list waits for what sits above it on the first visit, so it is not pushed down (fault 66).
-  const waiting = (loading && rows.length === 0) || !(aboveShown || waitedEnough)
+  const waiting = (loading && rows.length === 0) || phase === 'waiting'
 
   return (
     <section aria-label={t('activity.label')}>
       {/* What needs you first, then what happened (founder 2026-11-24). */}
-      <div className={aboveShown ? 'contents' : 'hidden'}><ActivityCards cap={cardCap} onSettled={settleCards} /></div>
-      {aboveShown ? requestsBlock : null}
+      <ActivityCards cap={cardCap} onSettled={settleCards} phase={phase} />
+      {phase === 'final' || (phase === 'partial' && requestsInTime) ? requestsBlock : null}
       {waiting ? <ActivityListSkeleton /> : rows.length === 0 ? (
         <p className="px-5 py-8 text-center text-row text-ink-2">{t(role === 'brand' ? 'activity.emptyBrand' : 'activity.empty')}</p>
       ) : (
