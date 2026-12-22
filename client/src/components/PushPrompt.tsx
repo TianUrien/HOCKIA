@@ -62,7 +62,7 @@ export default function PushPrompt() {
   const installOpen = useBottomPromptActive(INSTALL_OVERLAY)
 
   const done = pushAskDone(userId)
-  const visible = shouldShowPushAsk({
+  const visible = push.isChecked && shouldShowPushAsk({
     moment,
     done,
     supported: push.isSupported,
@@ -79,7 +79,7 @@ export default function PushPrompt() {
   // Native apps: ask shortly after a signed-in member opens the app, without
   // waiting for a moment of intent (most members never reached one).
   const canAskOnEntry = IS_NATIVE && Boolean(userId) && onboarded && !done && !moment && !open
-    && push.isSupported && !push.isSubscribed && push.permission === 'default'
+    && push.isSupported && push.isChecked && !push.isSubscribed && push.permission === 'default'
   useEffect(() => {
     if (!canAskOnEntry) return
     const timer = setTimeout(() => requestPushAsk('entry'), PUSH_ASK_ENTRY_DELAY_MS)

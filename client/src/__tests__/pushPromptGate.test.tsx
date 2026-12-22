@@ -17,7 +17,7 @@ const auth = vi.hoisted(() => ({ state: { user: null, profile: null } as { user:
 vi.mock('@/lib/auth', () => ({
   useAuthStore: (sel: (s: typeof auth.state) => unknown) => sel(auth.state),
 }))
-const push = vi.hoisted(() => ({ isSupported: true, isSubscribed: false, permission: 'default', loading: false, subscribe: vi.fn() }))
+const push = vi.hoisted(() => ({ isSupported: true, isSubscribed: false, isChecked: true, permission: 'default', loading: false, subscribe: vi.fn() }))
 vi.mock('@/hooks/usePushSubscription', () => ({
   usePushSubscription: () => push,
 }))
