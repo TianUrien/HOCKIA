@@ -220,22 +220,23 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   }, [club?.id, club?.mens_league_id, club?.womens_league_id, club?.current_world_club_id, roleId, applicationId, t])
 
   const p = review?.person
-  // Phone: once the name has gone under the glass buttons, a plain bar takes
+  // Phone: once the name has gone under where the bar sits, a plain bar takes
   // over (back, the name, "…"). Before, nothing stayed at the top, so there was
   // no way back and no name while reading an applicant (iPhone review 2026-12-22).
   const phoneNameRef = useRef<HTMLHeadingElement>(null)
-  const phoneControlsRef = useRef<HTMLDivElement>(null)
+  const phoneBarRef = useRef<HTMLDivElement>(null)
   const [topBarOn, setTopBarOn] = useState(false)
   const phoneReady = Boolean(p && review)
   useEffect(() => {
     if (!phoneReady) return
     const update = () => {
       const name = phoneNameRef.current
-      const controls = phoneControlsRef.current
-      if (!name || !controls) return
+      const bar = phoneBarRef.current
+      if (!name || !bar) return
       // Not laid out (the desktop pane, where this branch is hidden): no bar.
-      const glass = controls.getBoundingClientRect()
-      setTopBarOn(glass.height > 0 && name.getBoundingClientRect().bottom <= glass.bottom)
+      // The glass buttons scroll away with the photo; the bar's own place is the fixed line.
+      const line = bar.getBoundingClientRect()
+      setTopBarOn(line.height > 0 && name.getBoundingClientRect().bottom <= line.bottom)
     }
     update()
     // Captured: the screen scrolls in its own box, and that event does not bubble.
@@ -755,6 +756,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
             {/* Figma O9 169:642: the applicant's photo as a hero under the status bar; glass back + "…". */}
             <CoverStatusBar cover={coverRef} covered={topBarOn} />
             <div
+              ref={phoneBarRef}
               className={cn('fixed inset-x-0 top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-[20px] lg:hidden', topBarOn ? 'opacity-100' : 'pointer-events-none opacity-0')}
               aria-hidden={!topBarOn}
               inert={!topBarOn}
@@ -778,7 +780,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
               className="w-full"
               style={{ height: HERO_HEIGHT }}
             >
-              <div ref={phoneControlsRef} className={cn('absolute inset-x-4 flex items-center justify-between', topBarOn && 'pointer-events-none opacity-0')} style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }} aria-hidden={topBarOn} inert={topBarOn}>
+              <div className="absolute inset-x-4 flex items-center justify-between" style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }}>
                 <button type="button" onClick={backToApplicants} aria-label={phoneBackLabel} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }} data-testid="review-back">
                   <BackGlyph className="h-5 w-5" strokeWidth={2.2} />
                 </button>

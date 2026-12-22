@@ -143,20 +143,17 @@ describe('Decline with a kind note (?decline=1)', () => {
     expect(screen.getByTestId('review-top-bar-name').textContent).toBe('Ana Pérez')
 
     const rect = (bottom: number) => ({ top: bottom - 30, bottom, left: 0, right: 0, width: 0, height: 30, x: 0, y: 0, toJSON: () => ({}) })
-    const controls = screen.getAllByRole('button', { name: 'Back to applicants' }).map((b) => b.parentElement!).find((el) => !bar.contains(el))!
-    controls.getBoundingClientRect = () => rect(96) as DOMRect
+    bar.getBoundingClientRect = () => rect(96) as DOMRect
     name.getBoundingClientRect = () => rect(40) as DOMRect
     act(() => { document.dispatchEvent(new Event('scroll')) })
     expect(bar.getAttribute('aria-hidden')).toBe('false')
     expect(bar.hasAttribute('inert')).toBe(false)
-    expect(controls.hasAttribute('inert')).toBe(true)
     expect(screen.getByTestId('review-top-bar-back')).toBeInTheDocument()
 
-    // Back at the top the photo's own buttons take over again.
+    // Back at the top the bar leaves again.
     name.getBoundingClientRect = () => rect(300) as DOMRect
     act(() => { document.dispatchEvent(new Event('scroll')) })
     expect(bar.getAttribute('aria-hidden')).toBe('true')
-    expect(controls.hasAttribute('inert')).toBe(false)
   })
 
   it('without the param the sheet stays closed', async () => {
