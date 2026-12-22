@@ -16,12 +16,13 @@ import { positionLabel } from '@/lib/identity'
 import { hapticSuccess } from '@/lib/haptics'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { cn } from '@/lib/utils'
+import { buttonClassName } from '@/components/ui/buttonClasses'
 import { MascotAvatar } from './mascot'
 import type { ApplyTarget } from './hockiaAiSheetStore'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { getDateFnsLocale } from '@/i18n/format'
 import { dayFirst, parseDayFirst } from '@/lib/dayFirst'
-import { countryLabel } from '@/i18n/countryNames'
+import { countryLabel, nationalityLabel } from '@/i18n/countryNames'
 
 /**
  * "Prepare my application" (handoff A4 175:222 → A5 175:313). Hockia AI
@@ -95,6 +96,9 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
 
   const tOpp = useOpportunitiesT()
   const passportGate = usePassportGate(vacancy)
+  // Blocked by the passport with one on file: the second one may be the EU one, so the text says how to go on.
+  const canAddPassport = Boolean(eligibility && !eligibility.eligible && 'code' in eligibility && eligibility.code === 'eu_passport' && passportGate.canAddAnother)
+  const ownNationality = nationalityLabel(profile?.nationality?.trim())
   const send = async () => {
     if (!vacancy || !user || phase === 'sending' || !eligibility?.eligible) return
     // An EU passport is asked and none is on file: ask before anything is sent (fault 57).
@@ -133,9 +137,11 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
             <p className="text-[16px] leading-[22px] text-ink-1">{eligibility?.eligible ? t('apply.draftReady') : t('apply.checkedFirst')}</p>
             {eligibility && !eligibility.eligible ? (
               <div className="mt-2.5 rounded-[16px] bg-surface-muted px-3.5 py-3 text-[14px] leading-[19px] text-ink-2" data-testid="apply-not-eligible">
-                {t('apply.notEligible', { reason: (eligibility.reason ?? t('apply.defaultReason')).replace(/\.$/, '') })}
-                {'code' in eligibility && eligibility.code === 'eu_passport' && passportGate.canAddAnother && (
-                  <button type="button" onClick={passportGate.ask} className="mt-1 flex min-h-[44px] items-center font-semibold text-brand-primary" data-testid="apply-add-passport">{tOpp('apply.passportGate.addAnother')}</button>
+                {canAddPassport && ownNationality
+                  ? tOpp('apply.blocked.passportAddAnother', { club: org ?? t('apply.theClub'), nationality: ownNationality })
+                  : t('apply.notEligible', { reason: (eligibility.reason ?? t('apply.defaultReason')).replace(/\.$/, '') })}
+                {canAddPassport && (
+                  <button type="button" onClick={passportGate.ask} className={cn(buttonClassName({ variant: 'secondary', size: 'small', radius: 'rounded-full' }), 'mt-2.5 flex')} data-testid="apply-add-passport">{tOpp('apply.passportGate.addAnother')}</button>
                 )}
               </div>
             ) : (

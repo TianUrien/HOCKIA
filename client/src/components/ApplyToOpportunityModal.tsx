@@ -104,7 +104,8 @@ export default function ApplyToVacancyModal({
   const passportGate = usePassportGate(vacancy)
   const blockedByPassport = blocked && eligibility.code === 'eu_passport'
   const blockedReason = blockedByPassport
-    ? (nationalityWord ? t('apply.blocked.passport', { club: displayClub, nationality: nationalityWord }) : t('apply.blocked.passportNotEu', { club: displayClub }))
+    // One passport on file and it is not EU: a second one may be, so the text says how to go on (fault 57 review).
+    ? (nationalityWord ? t(passportGate.canAddAnother ? 'apply.blocked.passportAddAnother' : 'apply.blocked.passport', { club: displayClub, nationality: nationalityWord }) : t('apply.blocked.passportNotEu', { club: displayClub }))
     : eligibility.code === 'womens_team' ? t('apply.blocked.womensTeams')
       : eligibility.code === 'mens_team' ? t('apply.blocked.mensTeams')
         : t('apply.blocked.otherCategory')
@@ -139,7 +140,7 @@ export default function ApplyToVacancyModal({
 
   // Blocked by the passport with one on file: the second one may be the EU one (Argentine and Italian).
   const addPassport = blockedByPassport && passportGate.canAddAnother ? (
-    <button type="button" onClick={passportGate.ask} className={buttonClassName({ variant: 'tertiary', size: 'large', radius: 'rounded-full' })} data-testid="apply-add-passport">
+    <button type="button" onClick={passportGate.ask} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full', block: !isDesktop })} data-testid="apply-add-passport">
       {t('apply.passportGate.addAnother')}
     </button>
   ) : null
@@ -302,10 +303,10 @@ export default function ApplyToVacancyModal({
           {error && <p className="text-secondary text-status-danger" role="alert">{error}</p>}
 
           <div className="flex items-center justify-end gap-3 pt-1">
-            {addPassport}
             <button type="button" onClick={handleClose} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full' })}>{t('apply.cancel')}</button>
+            {addPassport}
             {blocked ? (
-              <button type="button" onClick={messageClub} className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full' })}>
+              <button type="button" onClick={messageClub} className={buttonClassName({ variant: addPassport ? 'tertiary' : 'primary', size: 'large', radius: 'rounded-full' })} data-testid="apply-message-club">
                 {messageLabel(identity)}
               </button>
             ) : sendButton(false)}
@@ -388,12 +389,12 @@ export default function ApplyToVacancyModal({
         {error && <p className="pt-3 text-secondary text-status-danger" role="alert">{error}</p>}
 
         <div className="flex flex-col items-center gap-2.5 pt-5">
+          {addPassport}
           {blocked && (
-            <button type="button" onClick={messageClub} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full', block: true })}>
+            <button type="button" onClick={messageClub} className={buttonClassName({ variant: addPassport ? 'tertiary' : 'secondary', size: 'large', radius: 'rounded-full', block: true })} data-testid="apply-message-club">
               {messageLabel(identity)}
             </button>
           )}
-          {addPassport}
           {sendButton(true)}
           <p className="text-center text-caption text-ink-3">
             {blocked ? blockedFooter : t('apply.footer')}

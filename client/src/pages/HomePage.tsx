@@ -7,10 +7,9 @@ import { SearchOverlay } from '@/components/search/SearchOverlay'
 import { PullToRefresh } from '@/components/PullToRefresh'
 import { HomeV1Feed } from '@/components/home/v1/HomeV1Feed'
 import { PostEntry } from '@/components/home/v1/PostEntry'
-import { useAuthStore } from '@/lib/auth'
 import { CountryConfirmCard } from '@/components/home/CountryConfirmCard'
 import { NationalityCard } from '@/components/home/NationalityCard'
-import { nationalityAskDue } from '@/lib/passportOnFile'
+import { useAskNationalityOnce } from '@/components/home/useAskNationalityOnce'
 import { BrandHomeSummary } from '@/components/home/BrandHomeSummary'
 import { SigningPromptSheet } from '@/components/home/v1/SigningPromptSheet'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
@@ -43,8 +42,9 @@ export default function HomePage() {
   useAiScreen('home')
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
-  // Decided once per visit: after the nationality is saved, the country card waits for a later visit.
-  const [askNationality] = useState(() => nationalityAskDue(useAuthStore.getState().profile))
+  // Decided once per visit, when the profile is first there (it can arrive after Home is drawn):
+  // after the nationality is saved, the country card waits for a later visit.
+  const askNationality = useAskNationalityOnce()
   const prependItemRef = useRef<((item: HomeFeedItem) => void) | null>(null)
   const [composing, setComposing] = useState(false)
   // "Write a post with me" (Hockia AI): the post it wrote opens here, filled; empty for "Write it myself".
@@ -99,7 +99,7 @@ export default function HomePage() {
                 <PostEntry onCompose={openComposer} onPhotos={composeWithPhotos} />
                 {/* No country on the profile: ask first, everything below picks by place (2026-11-07). */}
                 {/* One question at a time: a player's nationality first, the country on a later visit (fault 57). */}
-                {askNationality ? <NationalityCard /> : <CountryConfirmCard />}
+                {askNationality === null ? null : askNationality ? <NationalityCard /> : <CountryConfirmCard />}
                 {/* Brands: their own results first, the feed below (2026-11-07). Desktop
                     only since nav v2: on phones it opens Activity (decision 7). */}
                 <div className="hidden pt-3 lg:block"><BrandHomeSummary /></div>

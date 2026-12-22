@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type P = { id: string; role?: string | null; nationality_country_id?: number | null; nationality2_country_id?: number | null; [key: string]: unknown }
@@ -49,6 +49,8 @@ vi.mock('@/hooks/useCountries', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/useCountries')>()),
   useCountries: () => ({ countries: COUNTRIES, loading: false, getCountryById: (id: number) => COUNTRIES.find((c) => c.id === id) }),
 }))
+const toasts = vi.hoisted(() => [] as [string, string][])
+vi.mock('@/lib/toast', () => ({ useToastStore: (sel: (s: { addToast: (m: string, t: string) => void }) => unknown) => sel({ addToast: (m, t) => { toasts.push([m, t]) } }) }))
 vi.mock('@/hooks/useBodyScrollLock', () => ({ useBodyScrollLock: () => undefined }))
 
 import type { Vacancy, Profile } from '@/lib/supabase'
@@ -57,13 +59,14 @@ import { hasNoNationality, nationalityAskDue, nextPassportSlot, snoozeNationalit
 import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
 import { useAuthStore } from '@/lib/auth'
 import { NationalityCard } from '@/components/home/NationalityCard'
+import { useAskNationalityOnce } from '@/components/home/useAskNationalityOnce'
 import { usePassportGate } from '@/components/opportunities/usePassportGate'
 
 const player = (over: Partial<P> = {}): P => ({ id: 'p1', role: 'player', gender: 'Women', nationality_country_id: null, nationality2_country_id: null, nationality: '', ...over })
 const src = (file: string) => readFileSync(resolve(__dirname, '..', file), 'utf8')
 
 beforeEach(() => {
-  h.profile = player(); h.updates = []; h.failSave = false
+  h.profile = player(); h.updates = []; h.failSave = false; toasts.length = 0
   localStorage.clear()
 })
 
@@ -134,13 +137,42 @@ describe('Home › nationality card', () => {
 
   it('one card at a time on Home: nationality first, the country card on a later visit', () => {
     const home = src('pages/HomePage.tsx')
-    expect(home).toContain('{askNationality ? <NationalityCard /> : <CountryConfirmCard />}')
-    // Decided once per visit, so saving the nationality does not bring the country card up at once.
-    expect(home).toContain('const [askNationality] = useState(() => nationalityAskDue(useAuthStore.getState().profile))')
+    expect(home).toContain('const askNationality = useAskNationalityOnce()')
+    expect(home).toContain('{askNationality === null ? null : askNationality ? <NationalityCard /> : <CountryConfirmCard />}')
+  })
+
+  it('a profile that arrives after Home is drawn still gets the card, and the choice holds for the visit', () => {
+    h.profile = null
+    const { result } = renderHook(() => useAskNationalityOnce())
+    expect(result.current).toBeNull()
+    act(() => { h.profile = player(); h.listeners.forEach((l) => l()) })
+    expect(result.current).toBe(true)
+    // Saved: the country card waits for a later visit.
+    act(() => { h.profile = player({ nationality_country_id: 2 }); h.listeners.forEach((l) => l()) })
+    expect(result.current).toBe(true)
+  })
+
+  it('a player who already has a nationality: the country card, decided once too', () => {
+    h.profile = player({ nationality_country_id: 1 })
+    expect(renderHook(() => useAskNationalityOnce()).result.current).toBe(false)
+  })
+
+  it('saving from Home says what was saved, so a wrong tap in a long list is noticed', async () => {
+    render(<NationalityCard />)
+    fireEvent.click(screen.getByTestId('nationality-ask-add'))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Italy' })) })
+    await waitFor(() => expect(toasts).toEqual([['Nationality added: Italy. You can change it in Edit profile.', 'success']]))
+  })
+
+  it('the passport pickers show each country with its flag; the "based in" country card does not', () => {
+    render(<NationalityCard />)
+    fireEvent.click(screen.getByTestId('nationality-ask-add'))
+    expect(screen.getAllByTestId('country-picker-flag')).toHaveLength(COUNTRIES.length)
+    expect(src('components/opportunities/usePassportGate.tsx')).toContain('withFlags')
+    expect(src('components/home/CountryConfirmCard.tsx')).not.toContain('withFlags')
   })
 })
 
-// The apply surface in small: Send asks first when the gate says so; the real eligibility rule decides the rest.
 function ApplySurface({ vacancy, onSend }: { vacancy: Vacancy; onSend: () => void }) {
   const profile = useAuthStore((s) => s.profile) as unknown as Profile
   const gate = usePassportGate(vacancy)
@@ -219,6 +251,25 @@ describe('applying where an EU passport is required, with no nationality on file
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSend).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('country-picker')).toBeNull()
+  })
+
+  it('blocked with one passport on file: the text says how to go on, and adding the passport comes first', () => {
+    const en = JSON.parse(src('locales/en/opportunities.json')).apply.blocked
+    const es = JSON.parse(src('locales/es/opportunities.json')).apply.blocked
+    expect(en.passportAddAnother).toBe('{{club}} asks for an EU passport and yours is {{nationality}}. If you also have an EU passport, add it to apply.')
+    expect(es.passportAddAnother).toBe('{{club}} pide pasaporte de la UE y en tu perfil figura {{nationality}}. Si también tienes un pasaporte de la UE, agrégalo para postularte.')
+    // Two passports, neither EU: the text that was there.
+    expect(en.passport).toContain('can’t take your application')
+    const sheet = src('components/ApplyToOpportunityModal.tsx')
+    expect(sheet).toContain("t(passportGate.canAddAnother ? 'apply.blocked.passportAddAnother' : 'apply.blocked.passport'")
+    expect(sheet).toMatch(/variant: 'secondary', size: 'large', radius: 'rounded-full', block: !isDesktop \}\)\} data-testid="apply-add-passport"/)
+    // Phone and desktop: "Add another passport" first, "Message the club" under it as Tertiary.
+    const messages = [...sheet.matchAll(/variant: addPassport \? 'tertiary' : '(primary|secondary)'[^>]*data-testid="apply-message-club"/g)]
+    expect(messages).toHaveLength(2)
+    for (const m of messages) expect(sheet.lastIndexOf('{addPassport}', m.index)).toBeGreaterThan(sheet.lastIndexOf('apply-not-eligible', m.index))
+    const ai = src('components/hockiaAi/ApplyFlow.tsx')
+    expect(ai).toContain("tOpp('apply.blocked.passportAddAnother', { club: org ?? t('apply.theClub'), nationality: ownNationality })")
+    expect(ai).toMatch(/buttonClassName\(\{ variant: 'secondary', size: 'small'[^>]*data-testid="apply-add-passport"/)
   })
 
   it('every way to apply asks before it sends: the apply sheet (phone, desktop, invitation) and the Hockia AI draft', () => {

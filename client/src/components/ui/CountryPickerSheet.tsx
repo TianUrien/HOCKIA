@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { useCountries, type Country } from '@/hooks/useCountries'
 import { searchCountries } from '@/lib/countrySearch'
 import { BottomSheet } from '@/components/ui/BottomSheet'
+import Flag from '@/components/Flag'
 import { fieldInput } from '@/components/ui/fieldClasses'
 import { countryLabel } from '@/i18n/countryNames'
 
@@ -20,6 +21,8 @@ interface CountryPickerSheetProps {
   problem?: string | null
   /** A country that cannot be picked again (the passport already on file). */
   excludeId?: number | null
+  /** Each country with its flag: for a passport. A place someone is based in stays without. */
+  withFlags?: boolean
   onPick: (country: Country) => void
 }
 
@@ -28,7 +31,7 @@ interface CountryPickerSheetProps {
  * with the nationality card and the passport question on Apply (fault 57).
  * It never preselects or suggests a country.
  */
-export function CountryPickerSheet({ open, onClose, title, body, searchLabel, busy = false, problem, excludeId, onPick }: CountryPickerSheetProps) {
+export function CountryPickerSheet({ open, onClose, title, body, searchLabel, busy = false, problem, excludeId, withFlags = false, onPick }: CountryPickerSheetProps) {
   const { countries } = useCountries()
   const [q, setQ] = useState('')
   const results = useMemo(() => searchCountries(countries, q).filter((c) => c.id !== excludeId).slice(0, 80), [countries, q, excludeId])
@@ -47,7 +50,8 @@ export function CountryPickerSheet({ open, onClose, title, body, searchLabel, bu
       <ul className="max-h-[calc(var(--sheet-vh,1dvh)*50)] overflow-y-auto px-2 pb-3">
         {results.map((c) => (
           <li key={c.id}>
-            <button type="button" disabled={busy} onClick={() => onPick(c)} className="flex h-12 w-full items-center rounded-[12px] px-3 text-left text-body text-ink-1 active:bg-surface-muted">
+            <button type="button" disabled={busy} onClick={() => onPick(c)} className="flex h-12 w-full items-center gap-3 rounded-[12px] px-3 text-left text-body text-ink-1 active:bg-surface-muted">
+              {withFlags ? <span className="flex shrink-0" aria-hidden="true" data-testid="country-picker-flag"><Flag code={c.code} fallbackEmoji={c.flag_emoji} /></span> : null}
               {countryLabel(c.common_name || c.name)}
             </button>
           </li>

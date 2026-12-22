@@ -5,6 +5,8 @@ import { nationalityAskDue, saveNationality, snoozeNationalityAsk } from '@/lib/
 import { Button } from '@/components/ui/Button'
 import { CountryPickerSheet } from '@/components/ui/CountryPickerSheet'
 import { useHomeT } from '@/i18n/ns/home'
+import { countryLabel } from '@/i18n/countryNames'
+import { useToastStore } from '@/lib/toast'
 
 /**
  * Home card for players with no nationality (fault 57): clubs check the
@@ -17,6 +19,7 @@ export function NationalityCard() {
   const t = useHomeT()
   const profile = useAuthStore((s) => s.profile)
   const refreshProfile = useAuthStore((s) => s.refreshProfile)
+  const addToast = useToastStore((s) => s.addToast)
   const [hidden, setHidden] = useState(false)
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -46,6 +49,7 @@ export function NationalityCard() {
         onClose={() => { setPicking(false); setFailed(false) }}
         title={t('nationalityAsk.title')}
         searchLabel={t('countryConfirm.search')}
+        withFlags
         busy={busy}
         problem={failed ? t('countryConfirm.saveFailed') : null}
         onPick={(country) => {
@@ -53,7 +57,13 @@ export function NationalityCard() {
           setBusy(true)
           setFailed(false)
           void saveNationality(profile.id, country, 'first').then(async (saved) => {
-            if (saved) { setPicking(false); await refreshProfile(); setHidden(true) } else setFailed(true)
+            if (saved) {
+              setPicking(false)
+              // One tap in a long list saves at once and the card goes: say what was saved.
+              addToast(t('nationalityAsk.saved', { country: countryLabel(country.common_name || country.name) }), 'success')
+              await refreshProfile()
+              setHidden(true)
+            } else setFailed(true)
             setBusy(false)
           })
         }}

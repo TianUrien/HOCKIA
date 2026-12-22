@@ -68,7 +68,8 @@
       "mensTeams": "This opportunity is for men's teams, so this opportunity can’t take your application. You can still message the club.",
       "otherCategory": "This opportunity is for another team category, so this opportunity can’t take your application. You can still message the club.",
       "passportFooter": "Nothing was sent. Passports are edited from Edit profile. If you get an EU passport later, this opportunity reopens for you.",
-      "categoryFooter": "Nothing was sent. Your category (Women’s or Men’s) is edited from Edit profile."
+      "categoryFooter": "Nothing was sent. Your category (Women’s or Men’s) is edited from Edit profile.",
+      "passportAddAnother": "{{club}} asks for an EU passport and yours is {{nationality}}. If you also have an EU passport, add it to apply."
     },
     "availableNow": "Now",
     "duration": {

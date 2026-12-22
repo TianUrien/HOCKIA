@@ -38,6 +38,7 @@ export function usePassportGate(vacancy: { eu_passport_required?: boolean | null
       title={t('apply.passportGate.title')}
       body={t('apply.passportGate.body')}
       searchLabel={t('apply.passportGate.search')}
+      withFlags
       busy={busy}
       problem={failed ? t('apply.passportGate.saveFailed') : null}
       excludeId={slot === 'second' ? profile?.nationality_country_id : null}
