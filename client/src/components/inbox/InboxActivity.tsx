@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ActivityListSkeleton } from '@/components/ScreenSkeletons'
 import { useNotificationStore } from '@/lib/notifications'
@@ -14,6 +14,7 @@ import { friendRequestToastType } from '@/lib/friendshipErrors'
 import { useRespondToClubInvite } from '@/hooks/useRespondToClubInvite'
 import { useAuthStore } from '@/lib/auth'
 import { ActivityCards } from '@/components/pulse/ActivityCards'
+import { keptActivityCards } from '@/lib/activityCardsMemory'
 import { MESSAGE_NOTIFICATION_KINDS } from '@/lib/inboxSegmentDots'
 
 import { useInboxT } from '@/i18n/ns/inbox'
@@ -28,6 +29,9 @@ const GROUP_KEYS = {
 const isRequestKind = (kind: string) => kind === 'friend_request_received' || kind === 'club_invitation_received'
 const OWN_OPPORTUNITY_KINDS: ReadonlySet<string> = new Set(['opportunity_still_open_prompt', 'opportunity_still_open_last_call', 'opportunity_closed_unconfirmed'])
 
+/** The longest the list waits, on a first visit, for what sits above it (design, fault 66). */
+export const ABOVE_LIST_WAIT_MS = 800
+
 /**
  * Inbox › Activity (Figma 100:531): profile views, club replies, expired
  * applications, references — one list, newest first. Rows are List item /
@@ -36,9 +40,11 @@ const OWN_OPPORTUNITY_KINDS: ReadonlySet<string> = new Set(['opportunity_still_o
  * row leads somewhere, and a purple dot while unread. Same store the notifications drawer reads (profile_notifications),
  * so nothing is fetched twice.
  */
-export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
+export function InboxActivity({ requestsBlock, requestsLoading = false, hideIds, cardCap }: {
   /** Phone Activity (nav v2 decision 8): the Requests block between the cards and the notifications. */
   requestsBlock?: ReactNode
+  /** That block has not read its requests yet, so its height is not final. */
+  requestsLoading?: boolean
   /** Requests shown in that block: their notification rows would repeat them. */
   hideIds?: Set<string>
   /** At most this many "what needs you" cards, then "Show N more". */
@@ -57,6 +63,30 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
   const clubInvite = useRespondToClubInvite()
   const role = useAuthStore((st) => st.profile?.role)
   const ownAvatar = useAuthStore((st) => st.profile?.avatar_url)
+  const memberId = useAuthStore((st) => st.profile?.id)
+  const [cardsSettled, setCardsSettled] = useState(() => keptActivityCards(memberId) !== undefined)
+  const settleCards = useCallback(() => setCardsSettled(true), [])
+  // What sits above the list is the cards and the Requests block. On a first visit there are at
+  // most two moments, so nothing is pushed down piece by piece:
+  //  waiting: the list's placeholder, until everything above has answered or ABOVE_LIST_WAIT_MS
+  //    of the visit have passed, whichever comes first.
+  //  partial: the wait ran out. The list shows, with what had answered by then drawn in the same
+  //    frame and held: "applicants waiting" must not wait for one slow source.
+  //  final: everything has answered. One update, then the screen is live as usual.
+  // A later visit starts at final, from what the member last saw.
+  const allAnswered = cardsSettled && !requestsLoading
+  const [phase, setPhase] = useState<'waiting' | 'partial' | 'final'>(allAnswered ? 'final' : 'waiting')
+  useLayoutEffect(() => { if (allAnswered) setPhase('final') }, [allAnswered])
+  const requestsLoadingNow = useRef(requestsLoading)
+  useEffect(() => { requestsLoadingNow.current = requestsLoading })
+  const [requestsInTime, setRequestsInTime] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setRequestsInTime(!requestsLoadingNow.current)
+      setPhase((now) => (now === 'waiting' ? 'partial' : now))
+    }, ABOVE_LIST_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const rows = useMemo(
     () =>
@@ -85,22 +115,15 @@ export function InboxActivity({ requestsBlock, hideIds, cardCap }: {
     if (result !== true) { const msg = typeof result === 'string' ? result : t('activity.requestFailed'); addToast(msg, friendRequestToastType(msg)) }
   }
 
-  if (loading && rows.length === 0) {
-    return (
-      <>
-        <ActivityCards cap={cardCap} />
-        {requestsBlock}
-        <ActivityListSkeleton />
-      </>
-    )
-  }
+  // The list waits for what sits above it on the first visit, so it is not pushed down (fault 66).
+  const waiting = (loading && rows.length === 0) || phase === 'waiting'
 
   return (
     <section aria-label={t('activity.label')}>
       {/* What needs you first, then what happened (founder 2026-11-24). */}
-      <ActivityCards cap={cardCap} />
-      {requestsBlock}
-      {rows.length === 0 ? (
+      <ActivityCards cap={cardCap} onSettled={settleCards} phase={phase} />
+      {phase === 'final' || (phase === 'partial' && requestsInTime) ? requestsBlock : null}
+      {waiting ? <ActivityListSkeleton /> : rows.length === 0 ? (
         <p className="px-5 py-8 text-center text-row text-ink-2">{t(role === 'brand' ? 'activity.emptyBrand' : 'activity.empty')}</p>
       ) : (
         <ul>

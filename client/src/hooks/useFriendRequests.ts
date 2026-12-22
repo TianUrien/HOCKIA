@@ -1,3 +1,4 @@
+import { forgetOnSessionEnd } from '@/lib/sessionMemory'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
@@ -42,13 +43,20 @@ const ACTION_STATUS: Record<FriendRequestAction, FriendStatus> = {
  * (profile_friend_edges view + profile_friendships updates); the Inbox just
  * gives them a first-class screen.
  */
+/**
+ * The requests each member last saw in this session: the Requests block opens
+ * with them at once on a later visit, and the read refreshes behind (fault 66).
+ */
+const lastRead = new Map<string, { incoming: FriendRequest[]; outgoing: FriendRequest[] }>()
+forgetOnSessionEnd(() => lastRead.clear())
+
 export function useFriendRequests() {
   const profileId = useAuthStore((s) => s.profile?.id ?? null)
   const refreshAuthProfile = useAuthStore((s) => s.refreshProfile)
   const addToast = useToastStore((s) => s.addToast)
-  const [incoming, setIncoming] = useState<FriendRequest[]>([])
-  const [outgoing, setOutgoing] = useState<FriendRequest[]>([])
-  const [loading, setLoading] = useState(true)
+  const [incoming, setIncoming] = useState<FriendRequest[]>(() => (profileId ? lastRead.get(profileId)?.incoming : undefined) ?? [])
+  const [outgoing, setOutgoing] = useState<FriendRequest[]>(() => (profileId ? lastRead.get(profileId)?.outgoing : undefined) ?? [])
+  const [loading, setLoading] = useState(() => !(profileId && lastRead.has(profileId)))
   const [pendingId, setPendingId] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
@@ -88,8 +96,13 @@ export function useFriendRequests() {
             }
           : null
 
-      setIncoming(rows.filter((e) => e.requester_id !== profileId).map(toRequest).filter((r): r is FriendRequest => r !== null))
-      setOutgoing(rows.filter((e) => e.requester_id === profileId).map(toRequest).filter((r): r is FriendRequest => r !== null))
+      const read = {
+        incoming: rows.filter((e) => e.requester_id !== profileId).map(toRequest).filter((r): r is FriendRequest => r !== null),
+        outgoing: rows.filter((e) => e.requester_id === profileId).map(toRequest).filter((r): r is FriendRequest => r !== null),
+      }
+      lastRead.set(profileId, read)
+      setIncoming(read.incoming)
+      setOutgoing(read.outgoing)
     } catch (err) {
       logger.error('[useFriendRequests] load failed', err)
     } finally {

@@ -1,5 +1,7 @@
 package com.inhockia.app;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -40,9 +42,39 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(InstallReferrerPlugin.class);
         registerPlugin(LaunchIconPlugin.class);
         super.onCreate(savedInstanceState);
+        nameNotificationChannel();
         letterboxTablets();
         backNavButtons();
         paintAroundPage(true);
+    }
+
+    /** Where Android filed Hockia's pushes while the app had no channel of its own. */
+    private static final String UNNAMED_CHANNEL = "fcm_fallback_notification_channel";
+
+    /**
+     * The server sends every push to this channel. Without it Android filed
+     * them under "Miscellaneous" (founder's Samsung, 22 Dec 2026). Made at
+     * start-up, before a push can arrive: a phone only has a push address once
+     * the app has run. Creating it again only refreshes its name, which follows
+     * the phone's language; what the member chose for it is theirs and stays.
+     *
+     * The old "Miscellaneous" is removed, once. A member who had turned it off
+     * said no to these notifications, so the new category starts off for them.
+     */
+    private void nameNotificationChannel() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        NotificationChannel unnamed = manager.getNotificationChannel(UNNAMED_CHANNEL);
+        boolean turnedOff = unnamed != null && unnamed.getImportance() == NotificationManager.IMPORTANCE_NONE;
+        NotificationChannel channel = new NotificationChannel(
+            getString(R.string.notification_channel_id),
+            getString(R.string.notification_channel_name),
+            turnedOff ? NotificationManager.IMPORTANCE_NONE : NotificationManager.IMPORTANCE_HIGH
+        );
+        channel.setShowBadge(true);
+        manager.createNotificationChannel(channel);
+        if (unnamed != null) manager.deleteNotificationChannel(UNNAMED_CHANNEL);
     }
 
     /**

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { clearCachedThreads } from '@/lib/chatThreadCache'
+import { forgetSessionMemory } from '@/lib/sessionMemory'
 import { clearOfferContacts } from '@/lib/offerContactMarker'
 import { clearFeedbackDraft } from '@/lib/feedbackDraft'
 import * as Sentry from '@sentry/react'
@@ -373,6 +374,7 @@ const clearLocalSession = async (reason: string, options?: ClearSessionOptions) 
   clearFeedbackDraft()
   // Private messages never outlive the session on a shared phone.
   clearCachedThreads()
+  forgetSessionMemory()
 
   // Service-worker Cache Storage keys on URL alone — the Authorization header
   // is not part of the key — so any cached /rest/v1/ response would otherwise

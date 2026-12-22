@@ -4,4 +4,8 @@
     <string name="title_activity_main">Hockia</string>
     <string name="package_name">com.inhockia.app</string>
     <string name="custom_url_scheme">com.inhockia.app</string>
+    <!-- The id the server sends pushes to (supabase/functions/send-push/fcm-message.ts). -->
+    <string name="notification_channel_id" translatable="false">hockia_notifications</string>
+    <string name="notification_channel_name">Messages and updates</string>
+    <color name="notification_accent">#7C3AED</color>
 </resources>

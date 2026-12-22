@@ -5,6 +5,7 @@ import type { Vacancy } from '@/lib/supabase'
 import { DEFAULT_EXPIRY_DAYS, pipelineOf, type Pipeline } from '@/lib/clubRecruiting'
 import { dropScreenStills } from '@/lib/edgeBack'
 import { heldDecision } from '@/lib/pendingDecisions'
+import { forgetOnSessionEnd } from '@/lib/sessionMemory'
 
 /**
  * Data for the club's Opportunities tab (Figma 04 Club 324:264, DEV NOTE
@@ -32,13 +33,16 @@ interface AppRow { id: string; opportunity_id: string; status: string; applied_a
 interface Kept { clubId: string; roles: Vacancy[]; apps: AppRow[]; expiryDays: number }
 
 /**
- * The last list read, for Back only: it opens at its full height while a fresh
- * read runs. Whatever changes an opportunity or an application from inside it
+ * The last list read in this session. The screen opens with it at once, tabs
+ * and counts included, while a fresh read runs behind: on Back, after a save
+ * and on a tap on the tab alike (fault 66: grey placeholders for 0.4 s on every
+ * visit, though the list had just been on screen). Whatever changes an opportunity or an application from inside it
  * writes the change here too, so the first frame is already right: a closed
  * opportunity showed as open for half a second (iPhone 2026-12-19). The swipe's
  * copies of the screens behind show the old one too, so they become placeholders.
  */
 let kept: Kept | null = null
+forgetOnSessionEnd(() => { kept = null })
 
 /** An opportunity was saved, closed or reopened. One the list has not read yet joins it. */
 export function patchKeptRole(id: string, patch: Partial<Vacancy>): void {
@@ -103,8 +107,8 @@ function build({ roles, apps, expiryDays }: Kept): Loaded {
   }
 }
 
-export function useClubRoles(clubId: string | null | undefined, back = false): ClubRolesData {
-  const [state, setState] = useState<Loaded>(() => (back && kept && kept.clubId === clubId ? build(kept) : { loading: true, open: [], closed: [], expiryDays: DEFAULT_EXPIRY_DAYS }))
+export function useClubRoles(clubId: string | null | undefined): ClubRolesData {
+  const [state, setState] = useState<Loaded>(() => (kept && kept.clubId === clubId ? build(kept) : { loading: true, open: [], closed: [], expiryDays: DEFAULT_EXPIRY_DAYS }))
   const [nonce, setNonce] = useState(0)
   const refresh = useCallback(() => setNonce((n) => n + 1), [])
 

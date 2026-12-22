@@ -100,6 +100,7 @@ function PhoneActivity() {
         <InboxActivity
           cardCap={2}
           hideIds={pendingIds}
+          requestsLoading={requests.loading}
           requestsBlock={<ActivityRequestsBlock data={requests} onSeeAll={() => navigate(inboxSegmentPath('requests'))} />}
         />
       </main>

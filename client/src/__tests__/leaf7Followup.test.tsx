@@ -16,7 +16,7 @@ const addToast = vi.hoisted(() => vi.fn())
 const storeState = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 
 // The action cards have their own data hooks; these tests are about the activity rows.
-vi.mock('@/components/pulse/ActivityCards', () => ({ ActivityCards: () => <div data-testid="activity-cards" /> }))
+vi.mock('@/components/pulse/ActivityCards', async () => { const { useLayoutEffect } = await import('react'); return { ActivityCards: ({ onSettled }: { onSettled?: () => void }) => { useLayoutEffect(() => { onSettled?.() }); return <div data-testid="activity-cards" /> } } })
 vi.mock('@/lib/toast', () => ({
   useToastStore: (sel?: (s: { addToast: typeof addToast }) => unknown) => (sel ? sel({ addToast }) : { addToast }),
 }))
