@@ -54,6 +54,9 @@ describe('Admin › Opportunities: time to the first application', () => {
     expect(timeToFirstApp(undefined)).toBe('—')
     expect(timeToFirstApp(0)).toBe('<1m')
     expect(timeToFirstApp(0.4)).toBe('<1m')
+    // A first application before the (re)publishing time: the time is not known.
+    expect(timeToFirstApp(-5)).toBe('—')
+    expect(timeToFirstApp(-0.2)).toBe('—')
   })
   it('minutes, hours and days as before', () => {
     expect(timeToFirstApp(1)).toBe('1m')

@@ -35,10 +35,13 @@ export function adminPositionAndTeam(row: RowLike): string | null {
 /**
  * Minutes from publishing to the first application. No application yet: a
  * dash. Under a minute is "<1m", never a dash: 0 is a real value (fault 59).
+ * A negative value is a dash too.
  */
 export function timeToFirstApp(minutes: number | null | undefined): string {
   if (minutes === null || minutes === undefined || Number.isNaN(Number(minutes))) return '—'
   const mins = Number(minutes)
+  // published_at is stamped again when an opportunity reopens, so the first application can be before it: not known.
+  if (mins < 0) return '—'
   if (mins < 1) return '<1m'
   if (mins < 60) return `${Math.round(mins)}m`
   if (mins < 1440) return `${Math.round(mins / 60)}h`
