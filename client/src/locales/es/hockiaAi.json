@@ -153,9 +153,7 @@
     "newLabel": "Hockia AI, hay algo nuevo para ti"
   },
   "roleEntry": {
-    "title": "Preguntarle a Hockia AI por esta oportunidad",
-    "prepare": "Preparar mi postulación",
-    "lifeIn": "La vida en {{city}}"
+    "title": "Preguntarle a Hockia AI por esta oportunidad"
   },
   "choice": {
     "otherPlaceholder": "Escribe otra respuesta…",

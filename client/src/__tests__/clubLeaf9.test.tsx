@@ -159,7 +159,7 @@ describe('New context', () => {
     fireEvent.click(screen.getByTestId('new-context-save'))
     expect(screen.getByRole('alert').textContent).toBe('Pick a position.')
     fireEvent.click(screen.getByRole('radio', { name: 'Midfielder' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Women' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Women’s' }))
     fireEvent.click(screen.getByTestId('new-context-save'))
     await waitFor(() => expect(store.update).toHaveBeenCalled())
     expect(store.create).toHaveBeenCalledWith({ type: 'custom', target_category: 'Women', region: null, label: null })

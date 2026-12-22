@@ -2,6 +2,7 @@ import {
   ANY_CATEGORY,
   CATEGORY_LABELS,
   PLAYING_CATEGORIES,
+  playerCategoryChoices,
   type PlayingCategory,
   type CoachUmpireCategory,
   isOpenToAny,
@@ -30,8 +31,9 @@ interface PlayingCategorySelectorProps {
   disabled?: boolean
 }
 
-/** Single-select playing category for a player. Renders the 5 categories
- * (no "Any" — players are on one team). Visual language matches the
+/** Single-select playing category for a player: Women's, Men's and Mixed,
+ * plus an older Girls or Boys value while the player still has it (fault 60).
+ * No "Any": players are on one team. Visual language matches the
  * existing Specialization toggle in onboarding. */
 export function PlayingCategorySelector({
   value,
@@ -41,7 +43,7 @@ export function PlayingCategorySelector({
 }: PlayingCategorySelectorProps) {
   return (
     <div role="radiogroup" aria-labelledby={`${idPrefix}-label`} className={RADIO_GRID_CLASS}>
-      {PLAYING_CATEGORIES.map((cat) => {
+      {playerCategoryChoices(value).map((cat) => {
         const active = value === cat
         return (
           <button
