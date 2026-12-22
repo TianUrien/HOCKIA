@@ -39,7 +39,7 @@ export type QuickFilter =
  * reflect the other active filters.
  */
 export function buildQuickFilters(base: Vacancy[], f: RoleFilters, opts: { ownTeam: 'Women' | 'Men' | null; viewerIsEuEligible: boolean }): QuickFilter[] {
-  const count = (next: RoleFilters) => applyRoleFilters(base, next, opts.viewerIsEuEligible).length
+  const count = (next: RoleFilters) => applyRoleFilters(base, next, opts.viewerIsEuEligible, opts.ownTeam).length
   const out: QuickFilter[] = []
 
   // Team: a player sees their own team; anyone else sees the teams that have results.
@@ -53,7 +53,7 @@ export function buildQuickFilters(base: Vacancy[], f: RoleFilters, opts: { ownTe
   }
 
   // Countries, most results first, under the other active filters.
-  const others = applyRoleFilters(base, { ...f, country: '' }, opts.viewerIsEuEligible)
+  const others = applyRoleFilters(base, { ...f, country: '' }, opts.viewerIsEuEligible, opts.ownTeam)
   const countries = countryCounts(others)
   if (f.country && !countries.some(([name]) => sameCountry(name, f.country))) countries.unshift([f.country, 0])
   for (const [name, n] of countries) {
@@ -68,7 +68,7 @@ export function buildQuickFilters(base: Vacancy[], f: RoleFilters, opts: { ownTe
   }
   const noEu = f.noEuPassport === true
   // Worth a chip only while some open opportunity does ask for an EU passport.
-  const asksEu = applyRoleFilters(base, { ...f, noEuPassport: false }, opts.viewerIsEuEligible).some((v) => v.eu_passport_required)
+  const asksEu = applyRoleFilters(base, { ...f, noEuPassport: false }, opts.viewerIsEuEligible, opts.ownTeam).some((v) => v.eu_passport_required)
   if (noEu || (asksEu && count({ ...f, noEuPassport: true }) > 0)) out.push({ kind: 'no-eu', key: 'no-eu', selected: noEu, count: null })
   return out
 }
@@ -88,17 +88,19 @@ export interface ListSections { forYou: Vacancy[]; more: Vacancy[] }
  * "For you" = what matches the member's position, team and passports and they
  * have not applied to yet, and did not post themselves (founder 2026-12-11); everything else, applied ones
  * included, is "More opportunities". No "For you" without a position on the
- * profile, for guests, or for roles that cannot apply.
+ * profile, for guests, or for roles that cannot apply. A player matches on
+ * either of their two positions, and in "More" the ones already applied to
+ * come after all the others, each group in the list's own order (fault 55).
  */
 export function splitSections(list: Vacancy[], ctx: RelevanceContext, appliedIds: ReadonlySet<string>): ListSections {
   const p = ctx.profile
   const canHaveForYou = !!p && ((p.role === 'player' && !!p.position?.trim()) || p.role === 'coach')
-  if (!canHaveForYou) return { forYou: [], more: list }
   const forYou: Vacancy[] = []
   const more: Vacancy[] = []
+  const applied: Vacancy[] = []
   // A member's own posting lives under Mine, never under "For you" (design review 2026-12-11).
-  for (const v of list) (v.club_id !== p.id && !appliedIds.has(v.id) && isRelevantForViewer(v, ctx) ? forYou : more).push(v)
-  return { forYou, more }
+  for (const v of list) (appliedIds.has(v.id) ? applied : canHaveForYou && v.club_id !== p?.id && isRelevantForViewer(v, ctx, true) ? forYou : more).push(v)
+  return { forYou, more: more.concat(applied) }
 }
 
 export interface LoosenedSet { key: 'no-country' | 'no-position' | 'team-only'; filters: RoleFilters; count: number }
@@ -107,8 +109,8 @@ export interface LoosenedSet { key: 'no-country' | 'no-position' | 'team-only'; 
  * Nothing matches: up to three wider filter sets that do have results (drop
  * the country, drop the position, keep only the team).
  */
-export function loosenedSets(base: Vacancy[], f: RoleFilters, viewerIsEuEligible: boolean): LoosenedSet[] {
-  const count = (next: RoleFilters) => applyRoleFilters(base, next, viewerIsEuEligible).length
+export function loosenedSets(base: Vacancy[], f: RoleFilters, viewerIsEuEligible: boolean, ownTeam: string | null = null): LoosenedSet[] {
+  const count = (next: RoleFilters) => applyRoleFilters(base, next, viewerIsEuEligible, ownTeam).length
   const candidates: { key: LoosenedSet['key']; filters: RoleFilters }[] = []
   if (f.country) candidates.push({ key: 'no-country', filters: { ...f, country: '' } })
   if (f.position) candidates.push({ key: 'no-position', filters: { ...f, position: '' } })

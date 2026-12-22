@@ -1,7 +1,8 @@
 import type { Vacancy } from '@/lib/supabase'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { CrestTile } from '@/components/opportunities/RoleCover'
-import { CATEGORY_DOT_CLASSES, categoryFamily, genderPill, isPaid, roleBenefits, roleHeadline, whenLine } from '@/lib/opportunityCopy'
+import { CATEGORY_DOT_CLASSES, categoryFamily, genderPill, isDefaultRoleTitle, isPaid, roleBenefits, roleHeadline, whenLine } from '@/lib/opportunityCopy'
+import { positionLabel } from '@/lib/identity'
 import { cardFooterStatus } from '@/lib/opportunityRails'
 import { usePressSpring } from '@/hooks/usePressSpring'
 import { useRolePrefetch } from '@/hooks/useRolePrefetch'
@@ -50,6 +51,9 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
   const family = categoryFamily(vacancy.gender)
   const youth = vacancy.gender === 'Girls' || vacancy.gender === 'Boys'
   const headline = roleHeadline(vacancy)
+  // A player opportunity names its position as the first chip, unless the title already is the position (fault 55).
+  const position = vacancy.opportunity_type === 'player' && vacancy.position && vacancy.title?.trim() && !isDefaultRoleTitle(vacancy.title, vacancy.position) ? positionLabel(vacancy.position) : null
+  const spoken = position ? `${headline.title}, ${position}` : headline.title
   const city = vacancy.location_city?.trim() || countryLabel(vacancy.location_country?.trim()) || ''
   const place = countryFlag && city ? `${countryFlag} ${city}` : city
   const packageChips = [...(isPaid(vacancy) ? [t('list.paidChip')] : []), ...roleBenefits(vacancy).map((b) => b.label), ...(vacancy.custom_benefits ?? [])]
@@ -65,7 +69,7 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
         {...press.handlers}
         {...prefetch.handlers}
         className="flex w-full flex-1 flex-col items-stretch text-left [transform-origin:center] [will-change:transform]"
-        aria-label={applied ? t('list.cardAriaApplied', { title: headline.title, club: clubName }) : t('list.cardAria', { title: headline.title, club: clubName })}
+        aria-label={applied ? t('list.cardAriaApplied', { title: spoken, club: clubName }) : t('list.cardAria', { title: spoken, club: clubName })}
         data-testid="role-card-open"
       >
         <div className="flex items-start gap-3">
@@ -90,8 +94,9 @@ export function RoleCard({ vacancy, clubName, clubLogo, publisherRole, countryFl
         )}
 
         {/* Two rows of chips at most: what does not fit is on the detail page. */}
-        {(pill || packageChips.length > 0) && (
+        {(position || pill || packageChips.length > 0) && (
         <div className="mt-3 flex max-h-[60px] flex-wrap items-center gap-1.5 overflow-hidden" data-testid="role-card-package">
+          {position && <span className="inline-flex h-[27px] max-w-full items-center truncate rounded-full bg-brand-soft px-2.5 text-secondary font-semibold text-brand-text" data-testid="role-card-position">{position}</span>}
           {pill && family && (
             <span
               className={`inline-flex h-[27px] items-center gap-1.5 rounded-full px-2.5 text-secondary font-semibold ${youth ? `border-[1.25px] ${pill.className.split(' ').filter((c) => c.startsWith('text-')).join(' ')} border-current` : pill.className}`}

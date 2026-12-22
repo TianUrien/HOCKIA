@@ -474,16 +474,21 @@
     },
     "forYou": "Para ti",
     "forYouSubtitleBy": {
-      "Women": "Damas, tu posición y tu pasaporte",
-      "Men": "Caballeros, tu posición y tu pasaporte",
+      "Women": "Damas y Mixto, tu posición y tu pasaporte",
+      "Women2": "Damas y Mixto, tus posiciones y tu pasaporte",
+      "Men": "Caballeros y Mixto, tu posición y tu pasaporte",
+      "Men2": "Caballeros y Mixto, tus posiciones y tu pasaporte",
       "coach": "Oportunidades para entrenar que tu pasaporte permite",
-      "any": "Tu posición y tu pasaporte"
+      "any": "Tu posición y tu pasaporte",
+      "any2": "Tus posiciones y tu pasaporte"
     },
     "more": "Más oportunidades",
     "moreSubtitleTeam": {
       "Women": "Todo lo demás en Damas",
       "Men": "Todo lo demás en Caballeros",
-      "Mixed": "Todo lo demás en Mixto"
+      "Mixed": "Todo lo demás en Mixto",
+      "WomenMixed": "Todo lo demás en Damas y Mixto",
+      "MenMixed": "Todo lo demás en Caballeros y Mixto"
     },
     "sortBy": "Ordenar por",
     "sortAria": "Ordenar por: {{current}}",
@@ -496,7 +501,13 @@
       "Mixed_other": "Mixto, {{count}} abiertas.",
       "Women_many": "Damas, {{count}} abiertas.",
       "Men_many": "Caballeros, {{count}} abiertas.",
-      "Mixed_many": "Mixto, {{count}} abiertas."
+      "Mixed_many": "Mixto, {{count}} abiertas.",
+      "WomenMixed_one": "Damas y Mixto, {{count}} abierta.",
+      "WomenMixed_other": "Damas y Mixto, {{count}} abiertas.",
+      "WomenMixed_many": "Damas y Mixto, {{count}} abiertas.",
+      "MenMixed_one": "Caballeros y Mixto, {{count}} abierta.",
+      "MenMixed_other": "Caballeros y Mixto, {{count}} abiertas.",
+      "MenMixed_many": "Caballeros y Mixto, {{count}} abiertas."
     },
     "seeAllCount": "Ver las {{count}}",
     "noMatchTitle": "Ahora no hay nada abierto con estos filtros",
@@ -508,7 +519,9 @@
         "Women": "Todas las de Damas",
         "Men": "Todas las de Caballeros",
         "Mixed": "Todas las de Mixto",
-        "any": "Todas las oportunidades"
+        "any": "Todas las oportunidades",
+        "WomenMixed": "Todas las de Damas y Mixto",
+        "MenMixed": "Todas las de Caballeros y Mixto"
       },
       "positionAnyCountry": "{{position}}, cualquier país",
       "anyPositionIn": "Cualquier posición en {{country}}"

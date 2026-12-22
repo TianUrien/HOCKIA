@@ -112,10 +112,10 @@ describe('sections', () => {
   const other = vac({ position: 'goalkeeper' })
   const ctx = { profile: player, countries: [] }
 
-  it('For you = matches and not applied; everything else, applied ones included, is More; nothing repeats', () => {
+  it('For you = matches and not applied; everything else is More, the applied ones after the others; nothing repeats', () => {
     const { forYou, more } = splitSections([mine, mineApplied, other], ctx, new Set([mineApplied.id]))
     expect(forYou.map((v) => v.id)).toEqual([mine.id])
-    expect(more.map((v) => v.id)).toEqual([mineApplied.id, other.id])
+    expect(more.map((v) => v.id)).toEqual([other.id, mineApplied.id])
     expect(new Set([...forYou, ...more].map((v) => v.id)).size).toBe(3)
   })
 
