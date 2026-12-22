@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { InSheetContext } from '@/components/ui/sheetContext'
 import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
@@ -420,7 +421,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
           {/* No grabber on desktop dialogs (design audit B5). */}
           <span className="h-[5px] w-9 rounded-full bg-ink-4 lg:hidden" />
         </div>
-        <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto">{open ? children : lastChildren.current}</div>
+        <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto"><InSheetContext.Provider value>{open ? children : lastChildren.current}</InSheetContext.Provider></div>
       </div>
     </div>,
     document.body,

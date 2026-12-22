@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback, useId, type ReactNode } from 'react'
+import { useState, useEffect, useRef, useCallback, useContext, useId, type ReactNode } from 'react'
+import { InSheetContext } from '@/components/ui/sheetContext'
 import { MapPin, Loader2, Check, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useGooglePlaces, type PlacePrediction } from '@/hooks/useGooglePlaces'
@@ -29,9 +30,10 @@ interface LocationAutocompleteProps {
    *  Field header label) used by the account-first set-up and the phone
    *  editors. Behaviour is identical in both appearances. */
   appearance?: 'default' | 'field'
-  /** 'overlay' (default) floats the suggestions over the content below.
+  /** 'overlay' (the default outside a sheet) floats the suggestions over the content below.
    *  'inline' puts them in the flow (pushing content down) so a scrolling or
-   *  overflow-clipped parent — a bottom sheet — can never cut them off. */
+   *  overflow-clipped parent can never cut them off. Inside a BottomSheet
+   *  this is the default. */
   suggestionsPlacement?: 'overlay' | 'inline'
 }
 
@@ -48,8 +50,11 @@ export default function LocationAutocomplete({
   disabled,
   icon,
   appearance = 'default',
-  suggestionsPlacement = 'overlay',
+  suggestionsPlacement: placementProp,
 }: LocationAutocompleteProps) {
+  // Inside a sheet the list is always part of the flow: the sheet would clip a floating one.
+  const inSheet = useContext(InSheetContext)
+  const suggestionsPlacement = placementProp ?? (inSheet ? 'inline' : 'overlay')
   const t = useProfileEditT()
   const placeholder = placeholderProp ?? t('location.placeholder')
   const isField = appearance === 'field'

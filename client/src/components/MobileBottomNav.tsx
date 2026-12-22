@@ -14,6 +14,7 @@ import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useCommonT } from '@/i18n/ns/common'
 import { showBarsOnArrival, useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { isNativeIOSKeyboard } from '@/hooks/useKeyboardInset'
+import { isEditing, keyboardIsOpen } from '@/lib/keyboardOpen'
 
 const HIDE_ON_SCROLL_TABS = new Set(['home', 'community', 'opportunities'])
 
@@ -83,22 +84,34 @@ export default function MobileBottomNav() {
     else if (useNavChrome.getState().pageLoading === 0) setArrived(true)
   }, [barAllowed, pageLoading])
 
-  // Keyboard detection (iOS): a large visual-viewport shrink means the
-  // keyboard is up and the bar would float above it.
+  // Keyboard detection: while a keyboard is up the bar would float above it
+  // and cover what is being searched or written (lib/keyboardOpen).
   useEffect(() => {
     // iOS app: the web view keeps its full height (issue 841), so the
     // keyboard slides over the bar and off it again, in step, as over a
     // native tab bar. Unmounting it instead made it pop (UX review 2026-12-14).
     if (isNativeIOSKeyboard()) return
-    const handleResize = () => {
-      if (typeof window !== 'undefined' && window.visualViewport) {
-        const heightDiff = window.innerHeight - window.visualViewport.height
-        setIsKeyboardOpen(heightDiff > 150)
-      }
+    if (typeof window === 'undefined') return
+    // The tallest the window has been at this width: what it measures with no keyboard.
+    let full = window.innerHeight
+    let width = window.innerWidth
+    const measure = () => {
+      if (window.innerWidth !== width) { width = window.innerWidth; full = window.innerHeight }
+      full = Math.max(full, window.innerHeight)
+      setIsKeyboardOpen(keyboardIsOpen({ windowHeight: window.innerHeight, visualHeight: window.visualViewport?.height ?? null, fullHeight: full, editing: isEditing(document.activeElement) }))
     }
-    if (typeof window !== 'undefined' && window.visualViewport) {
-      window.visualViewport.addEventListener('resize', handleResize)
-      return () => window.visualViewport?.removeEventListener('resize', handleResize)
+    // The Android app also says so itself, a little before the window has resized.
+    const shown = () => setIsKeyboardOpen(true)
+    const viewport = window.visualViewport
+    viewport?.addEventListener('resize', measure)
+    window.addEventListener('resize', measure)
+    window.addEventListener('keyboardWillShow', shown)
+    window.addEventListener('keyboardDidHide', measure)
+    return () => {
+      viewport?.removeEventListener('resize', measure)
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('keyboardWillShow', shown)
+      window.removeEventListener('keyboardDidHide', measure)
     }
   }, [])
 
@@ -123,6 +136,9 @@ export default function MobileBottomNav() {
       location.pathname === '/dashboard/opportunities/new' || /^\/dashboard\/opportunities\/[^/]+\/(edit|posted)$/.test(location.pathname) ||
       // Applicant review carries its own decision bar (Figma 04 Club 326:319).
       /^\/dashboard\/opportunities\/[^/]+\/applicants\/[^/]+$/.test(location.pathname) ||
+      // Settings and every screen under it: a place to do one thing and come back
+      // (founder 2026-12-22; the bar covered rows there).
+      /^\/settings(\/|$)/.test(location.pathname) ||
       // Brand offer editor: Cancel / Save draft with its own Send bar (Figma 08 Brands B2).
       /^\/offers\/[^/]+$/.test(location.pathname) ||
       // Campaigns and results (Create with Hockia AI slice 4, export 4): a pushed screen with its own New campaign bar.
