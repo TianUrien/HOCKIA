@@ -54,6 +54,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { BrandOffersSection } from '@/components/offers/OffersWhereYouLive'
 import { Trans } from 'react-i18next'
 import { useCommunityT } from '@/i18n/ns/community'
+import { useSearchTextInUrl } from '@/hooks/useSearchTextInUrl'
 import { formatNumber } from '@/i18n/format'
 
 const VALID_TABS: CommunityTab[] = ['all', 'players', 'coaches', 'clubs', 'umpires', 'brands', 'questions']
@@ -75,7 +76,7 @@ export default function CommunityPage() {
   const { tab } = useParams<{ tab?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const [refreshKey, setRefreshKey] = useState(0)
   // Viewer role drives the lane order on the All tab (Slice B+):
   // a player wants to see "Featured clubs" first because that's
@@ -272,37 +273,8 @@ export default function CommunityPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopedRole])
 
-  // Input → URL: write searchQuery to the URL ?q= param.
-  //
-  // No "skip first render" guard here — we read the live URL inside
-  // the effect (window.location.search, not the captured searchParams
-  // ref) and compare to the current searchQuery. If they're already
-  // aligned (which they are on mount thanks to the hook initialising
-  // from the URL), this is a no-op. That's StrictMode-safe: the
-  // double-invoke just runs two no-ops on first mount.
-  //
-  // Reading from window.location.search rather than the captured
-  // `searchParams` ref makes the comparison robust against stale
-  // closures across StrictMode reruns.
-  useEffect(() => {
-    const trimmed = searchQuery.trim()
-    const liveParams = new URLSearchParams(window.location.search)
-    const current = liveParams.get('q') ?? ''
-    if (trimmed === current) return
-    if (trimmed) liveParams.set('q', trimmed)
-    else liveParams.delete('q')
-    setSearchParams(liveParams, { replace: true })
-  }, [searchQuery, setSearchParams])
-
-  // URL → input: handle URL changes (browser back/forward, external
-  // navigation). Deps are JUST [searchParams] — including searchQuery
-  // would create a ping-pong loop in reverse.
-  useEffect(() => {
-    const urlQ = searchParams.get('q') ?? ''
-    if (urlQ !== searchQuery) {
-      setSearchQuery(urlQ)
-    }
-  }, [searchParams]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The search box and ?q= stay in step both ways (hooks/useSearchTextInUrl).
+  useSearchTextInUrl(searchQuery, setSearchQuery)
 
   // Sync filters.role with the URL-driven member type. Both the visible role
   // chips AND the drawer's "Member type" section navigate the same

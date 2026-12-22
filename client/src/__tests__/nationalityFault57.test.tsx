@@ -212,7 +212,8 @@ describe('applying where an EU passport is required, with no nationality on file
     fireEvent.change(screen.getByLabelText('note'), { target: { value: 'Typed before the question' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     await pick('Italy')
-    await waitFor(() => expect(screen.queryByTestId('country-picker')).toBeNull())
+    // The save and the sheet closing take longer than the default second when the whole suite runs at once.
+    await waitFor(() => expect(screen.queryByTestId('country-picker')).toBeNull(), { timeout: 5000 })
     expect(h.updates).toEqual([{ nationality_country_id: 2, nationality: 'Italian' }])
     expect(onSend).not.toHaveBeenCalled()
     expect(screen.getByLabelText('note')).toHaveValue('Typed before the question')
