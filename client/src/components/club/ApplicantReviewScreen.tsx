@@ -220,6 +220,32 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   }, [club?.id, club?.mens_league_id, club?.womens_league_id, club?.current_world_club_id, roleId, applicationId, t])
 
   const p = review?.person
+  // Phone: once the name has gone under the glass buttons, a plain bar takes
+  // over (back, the name, "…"). Before, nothing stayed at the top, so there was
+  // no way back and no name while reading an applicant (iPhone review 2026-12-22).
+  const phoneNameRef = useRef<HTMLHeadingElement>(null)
+  const phoneControlsRef = useRef<HTMLDivElement>(null)
+  const [topBarOn, setTopBarOn] = useState(false)
+  const phoneReady = Boolean(p && review)
+  useEffect(() => {
+    if (!phoneReady) return
+    const update = () => {
+      const name = phoneNameRef.current
+      const controls = phoneControlsRef.current
+      if (!name || !controls) return
+      // Not laid out (the desktop pane, where this branch is hidden): no bar.
+      const glass = controls.getBoundingClientRect()
+      setTopBarOn(glass.height > 0 && name.getBoundingClientRect().bottom <= glass.bottom)
+    }
+    update()
+    // Captured: the screen scrolls in its own box, and that event does not bubble.
+    document.addEventListener('scroll', update, { passive: true, capture: true })
+    window.addEventListener('resize', update)
+    return () => {
+      document.removeEventListener('scroll', update, { capture: true })
+      window.removeEventListener('resize', update)
+    }
+  }, [phoneReady, applicationId])
   const firstName = p?.full_name?.trim().split(/\s+/)[0] || t('applicantReview.playerFallback')
   const onRoad = review ? isOnRoad(review.status) : false
   const road = useApplicationRoad({ applicationId, roleId, clubId: club?.id ?? null, playerId, enabled: onRoad })
@@ -702,6 +728,23 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
 
   if (pane) return renderPane()
 
+  const phoneBackLabel = behind && !/\/applicants(\?|$)/.test(behind) ? tCommon('detailNav.back') : t('applicantReview.backToApplicants')
+  // Founder ruling: the applicant "…" = Message · View full profile · Report.
+  // Drawn twice on the phone: glass over the photo, ink in the bar once scrolled.
+  const phoneMenu = (triggerClassName: string, iconClassName: string) => (
+    <ProfileActionMenu
+      targetId={p!.id}
+      targetName={p!.full_name ?? t('applicantReview.playerFallback')}
+      showBlock={false}
+      triggerClassName={triggerClassName}
+      iconClassName={iconClassName}
+      leadingItems={[
+        { key: 'message', label: t('applicantReview.menuMessage'), icon: <MessageCircle className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => void message() },
+        { key: 'profile', label: t('applicantReview.viewFullProfile'), icon: <UserRound className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => navigate(`/players/id/${p!.id}`, { state: { from: location.pathname } }) },
+      ]}
+    />
+  )
+
   return (
     <div className="flex h-app-screen flex-col bg-white lg:hidden" data-testid="applicant-review-screen">
       {/* Room for the decision bar when enlarged text wraps it to three rows. */}
@@ -710,7 +753,21 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
         {p && review && (
           <>
             {/* Figma O9 169:642: the applicant's photo as a hero under the status bar; glass back + "…". */}
-            <CoverStatusBar cover={coverRef} />
+            <CoverStatusBar cover={coverRef} covered={topBarOn} />
+            <div
+              className={cn('fixed inset-x-0 top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-[20px] lg:hidden', topBarOn ? 'opacity-100' : 'pointer-events-none opacity-0')}
+              aria-hidden={!topBarOn}
+              inert={!topBarOn}
+              data-testid="review-top-bar"
+            >
+              <div className="flex h-[52px] items-center px-2">
+                <button type="button" onClick={backToApplicants} aria-label={phoneBackLabel} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-1" data-testid="review-top-bar-back">
+                  <BackGlyph className="h-6 w-6" strokeWidth={1.75} />
+                </button>
+                <p className="min-w-0 flex-1 truncate px-1 text-center font-display text-[17px] font-bold leading-[21px] tracking-[-0.02em] text-ink-1" data-testid="review-top-bar-name">{p.full_name}</p>
+                {phoneMenu('flex h-11 w-11 shrink-0 items-center justify-center text-ink-1', 'h-[22px] w-[22px]')}
+              </div>
+            </div>
             <div ref={coverRef}>
             <RoleCover
               coverUrl={p.avatar_url}
@@ -721,8 +778,8 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
               className="w-full"
               style={{ height: HERO_HEIGHT }}
             >
-              <div className="absolute inset-x-4 flex items-center justify-between" style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }}>
-                <button type="button" onClick={backToApplicants} aria-label={behind && !/\/applicants(\?|$)/.test(behind) ? tCommon('detailNav.back') : t('applicantReview.backToApplicants')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }} data-testid="review-back">
+              <div ref={phoneControlsRef} className={cn('absolute inset-x-4 flex items-center justify-between', topBarOn && 'pointer-events-none opacity-0')} style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }} aria-hidden={topBarOn} inert={topBarOn}>
+                <button type="button" onClick={backToApplicants} aria-label={phoneBackLabel} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }} data-testid="review-back">
                   <BackGlyph className="h-5 w-5" strokeWidth={2.2} />
                 </button>
                 {showCounter && (
@@ -731,18 +788,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   </span>
                 )}
                 <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
-                  {/* Founder ruling: the applicant "…" = Message · View full profile · Report. */}
-                  <ProfileActionMenu
-                    targetId={p.id}
-                    targetName={p.full_name ?? t('applicantReview.playerFallback')}
-                    showBlock={false}
-                    triggerClassName="flex h-9 w-9 items-center justify-center rounded-full text-white"
-                    iconClassName="h-[18px] w-[18px]"
-                    leadingItems={[
-                      { key: 'message', label: t('applicantReview.menuMessage'), icon: <MessageCircle className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => void message() },
-                      { key: 'profile', label: t('applicantReview.viewFullProfile'), icon: <UserRound className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => navigate(`/players/id/${p.id}`, { state: { from: location.pathname } }) },
-                    ]}
-                  />
+                  {phoneMenu('flex h-9 w-9 items-center justify-center rounded-full text-white', 'h-[18px] w-[18px]')}
                 </span>
               </div>
               <div className="absolute inset-x-4 bottom-4 flex flex-col gap-1.5">
@@ -753,7 +799,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   </GlassChip>
                   {appliedLine && <GlassChip className={review.status === 'pending' && isClubReplyUrgent(review.appliedAt, days) ? '!text-status-warning' : ''}>{appliedLine}</GlassChip>}
                 </div>
-                <h1 className="text-title-xl text-white" data-testid="review-name">{p.full_name}</h1>
+                <h1 ref={phoneNameRef} className="text-title-xl text-white" data-testid="review-name">{p.full_name}</h1>
                 <p className="line-clamp-2 text-secondary text-white/85">{heroLine}</p>
                 {/* Its own line, and it wraps: a second nationality is never cut. */}
                 <NationalityPills nationalities={nats} className="pt-0.5" />

@@ -12,7 +12,7 @@
  *
  * Supabase is mocked; the clock is pinned.
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -133,17 +133,43 @@ describe('Decline with a kind note (?decline=1)', () => {
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/dashboard/opportunities/r1/applicants/a1'))
   })
 
+  it('once the name has scrolled under the buttons, a top bar keeps Back, the name and the menu (fault 61)', async () => {
+    openReview('pending', '')
+    const name = await screen.findByTestId('review-name')
+    const bar = screen.getByTestId('review-top-bar')
+    // At the top: the bar is out of the way, for touch and for a screen reader.
+    expect(bar.getAttribute('aria-hidden')).toBe('true')
+    expect(bar.hasAttribute('inert')).toBe(true)
+    expect(screen.getByTestId('review-top-bar-name').textContent).toBe('Ana Pérez')
+
+    const rect = (bottom: number) => ({ top: bottom - 30, bottom, left: 0, right: 0, width: 0, height: 30, x: 0, y: 0, toJSON: () => ({}) })
+    const controls = screen.getAllByRole('button', { name: 'Back to applicants' }).map((b) => b.parentElement!).find((el) => !bar.contains(el))!
+    controls.getBoundingClientRect = () => rect(96) as DOMRect
+    name.getBoundingClientRect = () => rect(40) as DOMRect
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    expect(bar.getAttribute('aria-hidden')).toBe('false')
+    expect(bar.hasAttribute('inert')).toBe(false)
+    expect(controls.hasAttribute('inert')).toBe(true)
+    expect(screen.getByTestId('review-top-bar-back')).toBeInTheDocument()
+
+    // Back at the top the photo's own buttons take over again.
+    name.getBoundingClientRect = () => rect(300) as DOMRect
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    expect(bar.getAttribute('aria-hidden')).toBe('true')
+    expect(controls.hasAttribute('inert')).toBe(false)
+  })
+
   it('without the param the sheet stays closed', async () => {
     openReview('pending', '')
     expect(await screen.findByTestId('applicant-review-screen')).toBeTruthy()
-    await screen.findByText('Ana Pérez')
+    expect((await screen.findByTestId('review-name')).textContent).toBe('Ana Pérez')
     expect(screen.queryByTestId('decline-sheet')).toBeNull()
     expect(fx.invoke).not.toHaveBeenCalled()
   })
 
   it('an application already declined opens the review only', async () => {
     openReview('rejected', '?decline=1')
-    await screen.findByText('Ana Pérez')
+    expect((await screen.findByTestId('review-name')).textContent).toBe('Ana Pérez')
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/dashboard/opportunities/r1/applicants/a1'))
     expect(screen.queryByTestId('decline-sheet')).toBeNull()
   })

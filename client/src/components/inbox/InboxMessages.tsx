@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { chatSeedState } from '@/lib/chatSeed'
 import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -184,7 +185,7 @@ export function InboxMessages({ onCompose }: InboxMessagesProps) {
                   preview={preview}
                   unread={unread}
                   waiting={Boolean(m?.waiting)}
-                  onSelect={() => navigate(`/messages/${row.conversation_id}`)}
+                  onSelect={() => navigate(`/messages/${row.conversation_id}`, { state: chatSeedState(row) })}
                   conversationId={row.conversation_id}
                   onToggleUnread={() => void setUnread(row.conversation_id, !unread)}
                   onDelete={() => setActionTarget({ target: { id: row.conversation_id, name, unread }, deleteOnly: true })}
