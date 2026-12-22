@@ -56,7 +56,11 @@
       "category": "Categoría",
       "position": "Posición",
       "secondPosition": "Segunda posición (opcional)",
-      "continue": "Continuar"
+      "continue": "Continuar",
+      "nationality": "Nacionalidad",
+      "nationalityHint": "El pasaporte que tienes. Los clubes lo miran por visas y permisos cuando la oportunidad es en otro país.",
+      "secondNationality": "Segunda nacionalidad",
+      "addSecondNationality": "Agregar una segunda"
     },
     "errors": {
       "fullName": "Falta tu nombre completo.",
@@ -66,7 +70,9 @@
       "secondPosition": "La segunda posición tiene que ser distinta de la primera.",
       "dobSave": "No se pudo guardar tu fecha de nacimiento. Intenta de nuevo.",
       "dobInvalid": "Esa fecha de nacimiento no parece correcta. Revísala.",
-      "saveFailed": "No se pudo guardar. Intenta de nuevo."
+      "saveFailed": "No se pudo guardar. Intenta de nuevo.",
+      "nationality": "Elige tu nacionalidad",
+      "nationalityTwice": "Elige dos nacionalidades distintas"
     },
     "where": {
       "back": "Tus datos",
@@ -77,10 +83,7 @@
       "clubPlaceholder": "Buscar tu club",
       "location": "Ubicación",
       "locationPlaceholder": "Ciudad de residencia",
-      "passport": "Pasaporte",
-      "secondPassport": "Segundo pasaporte",
       "countryPlaceholder": "Elegir un país",
-      "addSecond": "Agregar otro",
       "openToPlay": "Disponible para jugar",
       "openToPlayHelper": "Los clubes pueden verte y escribirte por oportunidades.",
       "under18": "Hockia es para jugadores/as de 18 años o más, así que todavía no podemos crear tu cuenta. Súmate a la lista de espera de juveniles y te avisamos cuando se abra. <waitlistLink>Lista de espera de juveniles</waitlistLink>",

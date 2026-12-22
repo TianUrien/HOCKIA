@@ -14,6 +14,7 @@ import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { extractErrorMessage } from '@/lib/utils'
 import { useCountries, isEuCountryCode } from '@/hooks/useCountries'
 import { BottomSheet } from '@/components/ui/BottomSheet'
+import { usePassportGate } from '@/components/opportunities/usePassportGate'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { ApplicationSent } from '@/components/opportunities/ApplicationSent'
@@ -100,9 +101,11 @@ export default function ApplyToVacancyModal({
   // Same rules, same order, same missing-data leniency as the DB trigger.
   const eligibility = useMemo(() => checkOpportunityEligibility(vacancy, profile, countries), [vacancy, profile, countries])
   const blocked = !eligibility.eligible
+  const passportGate = usePassportGate(vacancy)
   const blockedByPassport = blocked && eligibility.code === 'eu_passport'
   const blockedReason = blockedByPassport
-    ? (nationalityWord ? t('apply.blocked.passport', { club: displayClub, nationality: nationalityWord }) : t('apply.blocked.passportNotEu', { club: displayClub }))
+    // One passport on file and it is not EU: a second one may be, so the text says how to go on (fault 57 review).
+    ? (nationalityWord ? t(passportGate.canAddAnother ? 'apply.blocked.passportAddAnother' : 'apply.blocked.passport', { club: displayClub, nationality: nationalityWord }) : t('apply.blocked.passportNotEu', { club: displayClub }))
     : eligibility.code === 'womens_team' ? t('apply.blocked.womensTeams')
       : eligibility.code === 'mens_team' ? t('apply.blocked.mensTeams')
         : t('apply.blocked.otherCategory')
@@ -135,8 +138,17 @@ export default function ApplyToVacancyModal({
     onClose()
   }, [isSubmitting, onClose])
 
+  // Blocked by the passport with one on file: the second one may be the EU one (Argentine and Italian).
+  const addPassport = blockedByPassport && passportGate.canAddAnother ? (
+    <button type="button" onClick={passportGate.ask} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full', block: !isDesktop })} data-testid="apply-add-passport">
+      {t('apply.passportGate.addAnother')}
+    </button>
+  ) : null
+
   const handleSubmit = async () => {
     if (isSubmitting || blocked) return
+    // An EU passport is asked and none is on file: ask before anything is sent (fault 57).
+    if (passportGate.missing) { passportGate.ask(); return }
     if (!user) { setError(t('apply.errors.signedOut')); return }
     if (vacancy.club_id === user.id) { setError(t('apply.errors.ownOpportunity')); return }
 
@@ -241,6 +253,7 @@ export default function ApplyToVacancyModal({
     const hasVideo = Boolean(profile?.highlight_video_url)
     const seer = identity.postedBy?.firstName ?? null
     return (
+      <>
       <BottomSheet open={isOpen} onClose={handleClose} ariaLabel={t('apply.dialogAria', { club: displayClub })} className="lg:max-w-[560px]">
         <div className="flex flex-col gap-4 px-7 pb-5" data-testid="apply-dialog-desktop">
           <div className="flex items-center gap-3">
@@ -291,18 +304,22 @@ export default function ApplyToVacancyModal({
 
           <div className="flex items-center justify-end gap-3 pt-1">
             <button type="button" onClick={handleClose} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full' })}>{t('apply.cancel')}</button>
+            {addPassport}
             {blocked ? (
-              <button type="button" onClick={messageClub} className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full' })}>
+              <button type="button" onClick={messageClub} className={buttonClassName({ variant: addPassport ? 'tertiary' : 'primary', size: 'large', radius: 'rounded-full' })} data-testid="apply-message-club">
                 {messageLabel(identity)}
               </button>
             ) : sendButton(false)}
           </div>
         </div>
       </BottomSheet>
+      {passportGate.sheet}
+      </>
     )
   }
 
   return (
+    <>
     <BottomSheet open={isOpen} onClose={handleClose} ariaLabel={t('apply.dialogAria', { club: displayClub })}>
       <div className="flex flex-col px-5 pb-2 pt-1">
         {/* Rebrand page 20 · Apply: "Apply" + close, the role, what the club will see. */}
@@ -372,8 +389,9 @@ export default function ApplyToVacancyModal({
         {error && <p className="pt-3 text-secondary text-status-danger" role="alert">{error}</p>}
 
         <div className="flex flex-col items-center gap-2.5 pt-5">
+          {addPassport}
           {blocked && (
-            <button type="button" onClick={messageClub} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full', block: true })}>
+            <button type="button" onClick={messageClub} className={buttonClassName({ variant: addPassport ? 'tertiary' : 'secondary', size: 'large', radius: 'rounded-full', block: true })} data-testid="apply-message-club">
               {messageLabel(identity)}
             </button>
           )}
@@ -384,5 +402,7 @@ export default function ApplyToVacancyModal({
         </div>
       </div>
     </BottomSheet>
+    {passportGate.sheet}
+    </>
   )
 }
