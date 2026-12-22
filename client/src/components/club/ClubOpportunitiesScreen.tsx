@@ -15,7 +15,7 @@ import { useRecruitingViewKind } from '@/hooks/useRecruitingContext'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { dropKeptRole, useClubRoles, type ClubRole, type ClubRolesData } from '@/hooks/useClubRoles'
 import { formatDurationText, genderPill, ownRoleNames, rolePostedAt } from '@/lib/opportunityCopy'
-import { closedBreakdown, waitingNotice } from '@/lib/clubRecruiting'
+import { closedBreakdown, oldestWaitingRoleId, waitingNotice } from '@/lib/clubRecruiting'
 import { shortDayOf } from '@/lib/signing'
 import { isFirstRunOpportunities } from '@/lib/clubEdit'
 import { cn } from '@/lib/utils'
@@ -285,9 +285,13 @@ export function RecruiterRoles({ data, onPostRole, onEditRole, onPostAgainRole, 
   const replies = useYourReplies(owner?.id)
   const rolesWithPending = data.open.filter((r) => r.pipeline.toReview > 0)
   const applicantsPath = (id: string) => `/dashboard/opportunities/${id}/applicants`
+  // The notice talks about the oldest application waiting ("The oldest closes
+  // in N days"): the tap opens that opportunity's applicants, however many
+  // opportunities have someone waiting (fault 56; with two or more it used
+  // to select the segment already on screen, so nothing happened).
   const openNotice = () => {
-    if (rolesWithPending.length === 1) navigate(applicantsPath(rolesWithPending[0].id), { state: { from } })
-    else setSegment('open')
+    const id = oldestWaitingRoleId(data.open)
+    if (id) navigate(applicantsPath(id), { state: { from } })
   }
 
   const firstRun = isFirstRunOpportunities(data.loading, data.open, data.closed)
