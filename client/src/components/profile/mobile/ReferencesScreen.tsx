@@ -180,14 +180,19 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
               {incoming.map((r) => {
                 const who = r.requesterProfile?.fullName?.trim() || t('references.screen.fallbackName')
                 return (
-                  <li key={r.id} className="flex items-center gap-3 py-2.5">
-                    <EntityAvatar src={authorAvatar(r.requesterProfile)} name={who} role={r.requesterProfile?.role} size={40} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-row font-semibold text-ink-1">{who}</span>
-                      <span className="block truncate text-secondary text-ink-2">{relationshipText(r.relationshipType)}</span>
-                    </span>
-                    <button type="button" onClick={() => void mine.respondToRequest({ referenceId: r.id, accept: false })} className={buttonClassName({ variant: 'tertiary', size: 'small', radius: 'rounded-full', className: 'px-2' })}>{t('references.screen.incomingDecline')}</button>
-                    <button type="button" onClick={() => setWritingId(r.id)} className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' })}>{t('references.screen.incomingWrite')}</button>
+                  <li key={r.id} className="py-2.5" data-testid="reference-request">
+                    {/* The name and the relationship have the row's width; the answers sit under them (fault 65). */}
+                    <div className="flex items-center gap-3">
+                      <EntityAvatar src={authorAvatar(r.requesterProfile)} name={who} role={r.requesterProfile?.role} size={40} />
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 block text-row font-semibold text-ink-1">{who}</span>
+                        <span className="block truncate text-secondary text-ink-2">{relationshipText(r.relationshipType)}</span>
+                      </span>
+                    </div>
+                    <div className="mt-1 flex justify-end gap-2">
+                      <button type="button" onClick={() => void mine.respondToRequest({ referenceId: r.id, accept: false })} className={buttonClassName({ variant: 'tertiary', size: 'small', radius: 'rounded-full', className: 'min-h-11 px-3' })}>{t('references.screen.incomingDecline')}</button>
+                      <button type="button" onClick={() => setWritingId(r.id)} className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full', className: 'min-h-11' })}>{t('references.screen.incomingWrite')}</button>
+                    </div>
                   </li>
                 )
               })}
