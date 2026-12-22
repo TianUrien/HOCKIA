@@ -90,12 +90,18 @@ export interface AboutYouDraft {
   playingCategory: string
   position: string
   secondaryPosition: string
+  /** Nationality (the passport the player holds): required since fault 57. */
+  passport1: number | null
+  passport2: number | null
+  showSecondPassport: boolean
 }
 
 /** Step 1 gate. The age itself is decided by declare_date_of_birth. */
 export function aboutYouProblem(d: AboutYouDraft, t: OnboardingT = tOnboarding): string | null {
   if (!d.fullName.trim()) return t('player.errors.fullName')
   if (!d.dateOfBirth) return t('player.errors.dateOfBirth')
+  if (!d.passport1) return t('player.errors.nationality')
+  if (d.showSecondPassport && d.passport2 && d.passport2 === d.passport1) return t('player.errors.nationalityTwice')
   if (!d.playingCategory) return t('player.errors.category')
   if (!d.position) return t('player.errors.position')
   if (d.secondaryPosition && d.secondaryPosition === d.position) return t('player.errors.secondPosition')

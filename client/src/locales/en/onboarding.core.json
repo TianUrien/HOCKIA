@@ -48,7 +48,11 @@
       "category": "Category",
       "position": "Position",
       "secondPosition": "Second position (optional)",
-      "continue": "Continue"
+      "continue": "Continue",
+      "nationality": "Nationality",
+      "nationalityHint": "The passport you have. Clubs check it for visas and permits when the opportunity is in another country.",
+      "secondNationality": "Second nationality",
+      "addSecondNationality": "Add a second one"
     },
     "errors": {
       "fullName": "Please add your full name.",
@@ -58,7 +62,9 @@
       "secondPosition": "Your second position must be different from your first.",
       "dobSave": "Could not save your date of birth. Please try again.",
       "dobInvalid": "That date of birth doesn’t look right. Please check it.",
-      "saveFailed": "Could not save. Please try again."
+      "saveFailed": "Could not save. Please try again.",
+      "nationality": "Choose your nationality",
+      "nationalityTwice": "Choose two different nationalities"
     },
     "where": {
       "back": "About you",
@@ -69,10 +75,7 @@
       "clubPlaceholder": "Search your club",
       "location": "Base location",
       "locationPlaceholder": "City you’re based in",
-      "passport": "Passport",
-      "secondPassport": "Second passport",
       "countryPlaceholder": "Choose a country",
-      "addSecond": "Add second",
       "openToPlay": "Open to play",
       "openToPlayHelper": "Clubs can see you and message you about opportunities.",
       "under18": "Hockia is for players 18 and over, so we can’t create your account yet. Join the juniors waitlist and we’ll tell you when it opens. <waitlistLink>Juniors waitlist</waitlistLink>",
