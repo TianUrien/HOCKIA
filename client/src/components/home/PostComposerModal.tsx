@@ -1152,7 +1152,7 @@ export function PostComposerModal({
                         value={signingRole}
                         onChange={(e) => setSigningRole(e.target.value.slice(0, 60))}
                         placeholder={[positionLabel(selectedPerson.position), t('composer.signing.rolePlaceholder')].filter(Boolean).join(', ')}
-                        className="w-full bg-transparent text-body text-ink-1 placeholder:text-ink-4 focus:outline-none"
+                        className="w-full bg-transparent text-body text-ink-1 placeholder:text-ink-3 focus:outline-none"
                       />
                     </label>
                     <label className="block rounded-2xl bg-surface-muted px-3.5 py-2.5">
@@ -1161,7 +1161,7 @@ export function PostComposerModal({
                         value={signingSeason}
                         onChange={(e) => setSigningSeason(e.target.value.slice(0, 20))}
                         placeholder={seasonLabel(null)}
-                        className="w-full bg-transparent text-body text-ink-1 placeholder:text-ink-4 focus:outline-none"
+                        className="w-full bg-transparent text-body text-ink-1 placeholder:text-ink-3 focus:outline-none"
                       />
                     </label>
                     <p className="pt-1.5 text-micro font-semibold uppercase text-ink-3">{t('composer.signing.preview')}</p>

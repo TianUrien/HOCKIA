@@ -1,3 +1,6 @@
+import { skillText } from '@/lib/skillText'
+import { levelText } from '@/lib/opportunityIntent'
+import { opportunityPlace } from '@/lib/opportunityPlace'
 import { RoleAiEntry } from '@/components/hockiaAi/RoleAiEntry'
 import { ClubNoteOriginal } from './ClubNoteOriginal'
 import { roleViewerGate } from '@/lib/roleViewerGate'
@@ -122,7 +125,7 @@ export function OpportunityDetailMobile({
   const city = vacancy.location_city?.trim() || ''
   const country = countryLabel(vacancy.location_country?.trim()) || ''
   const identity = identityProp ?? roleIdentity({ publisherRole, publisherName: clubName, publisherAvatar: clubLogo })
-  const placeLine = [countryFlag && (city || country) ? `${countryFlag} ${city || country}` : city || country, league].filter(Boolean).join(', ')
+  const placeLine = opportunityPlace(countryFlag, city, country)
   const benefits = roleBenefits(vacancy)
   const customBenefits = vacancy.custom_benefits ?? []
   const specialists = vacancy.specialist_skills_wanted ?? []
@@ -327,7 +330,8 @@ export function OpportunityDetailMobile({
             <span className="min-w-0 flex-1">
               <span className="block text-micro font-semibold uppercase tracking-[0.02em] text-ink-3">{identity.hiringClub ? t('detail.hiringClub') : t('detail.coach')}</span>
               <span className="line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ink-1">{identity.displayName}</span>
-              {placeLine && <span className="line-clamp-2 break-words text-secondary text-ink-2">{placeLine}</span>}
+              {placeLine && <span className="block break-words text-secondary text-ink-2" data-testid="role-place">{placeLine}</span>}
+              {league && <span className="line-clamp-2 break-words text-secondary text-ink-2" data-testid="role-place-league">{league}</span>}
             </span>
             {(identity.kind !== 'coach-for-club') && <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" strokeWidth={1.8} />}
           </button>
@@ -446,13 +450,13 @@ export function OpportunityDetailMobile({
           {vacancy.opportunity_type === 'player' && vacancy.position && askRow(t('detail.asks.position'), vacancy.position_required ? t('detail.asks.positionRequired', { position: humanizeToken(vacancy.position) }) : humanizeToken(vacancy.position))}
           {vacancy.opportunity_type === 'player' && pill && askRow(t('detail.asks.category'), pill.label)}
           {askRow(t('detail.asks.passport'), vacancy.eu_passport_required ? (lacksEuPassport ? t('detail.asks.euPassportMissing') : t('detail.asks.euPassportRequired')) : t('detail.asks.passportAny'))}
-          {vacancy.level_sought && askRow(t('detail.asks.level'), humanizeToken(vacancy.level_sought))}
+          {vacancy.level_sought && askRow(t('detail.asks.level'), levelText(vacancy.level_sought))}
           {specialists.length > 0 && askRow(t('detail.asks.specialist'), (
             <span className="flex flex-wrap justify-end gap-1.5">
               {specialists.map((s) => (
                 <span key={s} className="flex items-center gap-1 text-[14px] leading-[19px] text-ink-1">
                   <span className={`flex h-5 w-5 items-center justify-center rounded-[6px] ${SPECIALIST_TILE.tileClass}`}>{(() => { const SkillIcon = specialistIcon(s); return <SkillIcon className="h-3 w-3" strokeWidth={1.8} /> })()}</span>
-                  {humanizeToken(s)}
+                  {skillText(s)}
                 </span>
               ))}
             </span>
@@ -471,7 +475,7 @@ export function OpportunityDetailMobile({
           <h2 className="text-[20px] font-semibold leading-6 tracking-[-0.02em] text-ink-1">{wordsHeading(identity)}</h2>
           {words && <p className={`mt-2 whitespace-pre-wrap text-[16px] leading-[22px] text-ink-1 ${wordsLong && !wordsOpen ? 'line-clamp-5' : ''}`} data-testid="role-words">{words}</p>}
           {wordsLong && (
-            <button type="button" onClick={() => setWordsOpen((o) => !o)} className="mt-1.5 text-secondary font-semibold text-brand-primary" aria-expanded={wordsOpen}>{wordsOpen ? t('detail.wordsLess') : t('detail.wordsMore')}</button>
+            <button type="button" onClick={() => setWordsOpen((o) => !o)} className="relative before:absolute before:content-[''] before:-inset-x-2 before:-inset-y-[13px] mt-1.5 text-secondary font-semibold text-brand-primary" aria-expanded={wordsOpen}>{wordsOpen ? t('detail.wordsLess') : t('detail.wordsMore')}</button>
           )}
           {(vacancy.requirements ?? []).length > 0 && <p className="mt-2 whitespace-pre-wrap text-row text-ink-2">{(vacancy.requirements ?? []).join(', ')}</p>}
         </section>
