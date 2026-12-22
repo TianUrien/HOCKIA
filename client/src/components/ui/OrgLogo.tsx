@@ -27,10 +27,15 @@ interface OrgLogoProps {
  * clipped by the radius; an older upload sits inside it with rounded corners
  * of its own. People are circles (`Avatar`).
  */
+/** Images this session has already drawn: they come back with no placeholder and no fade (fault 66). */
+const DRAWN = new Set<string>()
+
 export function OrgLogo({ src, alt = '', role = 'club', className, style, imageSize, eager = false, onError }: OrgLogoProps) {
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  useEffect(() => { setState('loading') }, [src])
   const shown = imageSize ? getImageUrl(src, imageSize) ?? src : src
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>(() => (DRAWN.has(shown) ? 'ready' : 'loading'))
+  // Decided when the image is first asked for: the first time it fades in as before.
+  const [fade, setFade] = useState(() => !DRAWN.has(shown))
+  useEffect(() => { const drawn = DRAWN.has(shown); setFade(!drawn); setState(drawn ? 'ready' : 'loading') }, [shown])
   // The caller may place the tile (absolute …); otherwise it anchors its own
   // layers. Never both: CSS order would let `relative` win.
   const positioned = /(^|\s)(absolute|fixed|sticky)(\s|$)/.test(className ?? '')
@@ -47,10 +52,10 @@ export function OrgLogo({ src, alt = '', role = 'club', className, style, imageS
             loading={eager ? 'eager' : 'lazy'}
             decoding="async"
             // A cached image can finish before React attaches onLoad.
-            ref={(el) => { if (el?.complete && el.naturalWidth > 0) setState((s) => (s === 'loading' ? 'ready' : s)) }}
-            onLoad={() => setState('ready')}
+            ref={(el) => { if (el?.complete && el.naturalWidth > 0) { DRAWN.add(shown); setState((s) => (s === 'loading' ? 'ready' : s)) } }}
+            onLoad={() => { DRAWN.add(shown); setState('ready') }}
             onError={() => { setState('failed'); onError?.() }}
-            className={cn(orgImageClass(src), 'transition-opacity duration-150', state === 'ready' ? 'opacity-100' : 'opacity-0')}
+            className={cn(orgImageClass(src), fade && 'transition-opacity duration-150', state === 'ready' ? 'opacity-100' : 'opacity-0')}
           />
           {/* Hairline over the image, so a logo the colour of the page still has an edge. */}
           <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/10" />

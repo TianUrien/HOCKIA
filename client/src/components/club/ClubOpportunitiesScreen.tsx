@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight, Info, MoreHorizontal, Plus } from 'lucide-react'
 import { categoryFamily, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
 import { midSentence } from '@/lib/midSentence'
@@ -434,11 +434,9 @@ const lastPlusTonal = new Map<string, boolean>()
 
 export default function ClubOpportunitiesScreen() {
   const profile = useAuthStore((s) => s.profile)
-  // Back from a role's applicants lands where the club left the list, already drawn.
-  // So does the way out of the Post form, with the change it just saved.
-  const saved = Boolean((useLocation().state as { highlight?: string } | null)?.highlight)
-  const popped = useNavigationType() === 'POP'
-  const data = useClubRoles(profile?.id, popped || saved)
+  // The list opens as the club last saw it in this session, already drawn, and refreshes behind:
+  // on Back, on the way out of the Post form and on a tap on the tab (fault 66).
+  const data = useClubRoles(profile?.id)
   useScrollRestore(!data.loading)
   // While applicants wait, the screen's Primary is "Review N applicants", so
   // the "+" steps down to Tonal, as the desktop Post button does (fault 58).
