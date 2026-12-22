@@ -17,6 +17,10 @@ export interface SegmentOption<T extends string> {
   count?: number
   /** Small violet "new" dot after the label, no number (Inbox segments; rebrand: no red counters). */
   dot?: boolean
+  /** With `dot`: 'warning' is amber, only where the viewer must act (a reply owed). Default violet. */
+  dotTone?: 'brand' | 'warning'
+  /** With `dot`: what the dot means, said after the label in place of "new". */
+  dotLabel?: string
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -83,7 +87,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
-            aria-label={option.dot ? t('segmented.newLabel', { label }) : option.shortLabel ? withCount(option.spokenLabel ?? option.label) : undefined}
+            aria-label={option.dot ? (option.dotLabel ? `${withCount(option.spokenLabel ?? option.label)}, ${option.dotLabel}` : t('segmented.newLabel', { label })) : option.shortLabel ? withCount(option.spokenLabel ?? option.label) : undefined}
             onClick={() => onChange(option.value)}
             className={cn(
               // 44 pt tap area (design rule) with the approved look: the pill stays 40
@@ -106,7 +110,7 @@ export function SegmentedControl<T extends string>({
               <span className="truncate">{label}</span>
             )}
             {option.dot && (
-              <span aria-hidden="true" data-testid={`segment-dot-${option.value}`} className="ml-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-primary" />
+              <span aria-hidden="true" data-testid={`segment-dot-${option.value}`} data-tone={option.dotTone ?? 'brand'} className={cn('ml-1.5 h-2 w-2 shrink-0 rounded-full', option.dotTone === 'warning' ? 'bg-status-warning' : 'bg-brand-primary')} />
             )}
           </button>
         )
