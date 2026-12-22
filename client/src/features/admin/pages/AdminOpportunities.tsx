@@ -156,10 +156,10 @@ export function AdminOpportunities() {
             <img
               src={row.club_avatar_url}
               alt=""
-              className="w-8 h-8 rounded-full object-cover"
+              className="w-8 h-8 shrink-0 rounded-full object-cover"
             />
           ) : (
-            <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
+            <div className="w-8 h-8 shrink-0 rounded-full bg-gray-100 flex items-center justify-center">
               <Building2 className="w-4 h-4 text-gray-400" />
             </div>
           )}

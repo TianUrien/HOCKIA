@@ -86,6 +86,10 @@ describe('Admin › Opportunities: the table', () => {
     expect(page).toContain('timeToFirstApp(row.time_to_first_app_minutes)')
     expect(page).not.toContain('if (!value) return')
   })
+  it('a title on two lines does not squash the club picture', () => {
+    expect(page).toContain('className="w-8 h-8 shrink-0 rounded-full object-cover"')
+    expect(page).toContain('<div className="w-8 h-8 shrink-0 rounded-full bg-gray-100 flex items-center justify-center">')
+  })
   it('the created cell has the date and the time; the gender filter offers Mixed', () => {
     expect(page).toContain('{formatAdminTime(String(value))}')
     expect(page).toContain('<option value="Mixed">Mixed</option>')
