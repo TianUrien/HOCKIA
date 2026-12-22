@@ -697,8 +697,7 @@ export default function OpportunitiesPage() {
   // The member's own team alone is the starting point, not a filter they set: plain "Filters".
   const shownFilterCount = activeRoleFilterCount === 1 && !!myTeam && roleFilters.gender === myTeam ? 0 : activeRoleFilterCount
   const nationalityWord = nationalityLabel(countries.find((c) => c.id === profile?.nationality_country_id)?.nationality_name ?? profile?.nationality ?? null)
-  const eligibleCount = useMemo(() => vacancies.filter((v) => !v.eu_passport_required || viewerIsEuEligible).length, [vacancies, viewerIsEuEligible])
-  const passportHint = profile?.role === 'player' && nationalityWord ? t('filters.passportHint', { nationality: nationalityWord, eligible: eligibleCount, total: vacancies.length }) : null
+  const passportHint = profile?.role === 'player' && nationalityWord ? (eligible: number, total: number) => t('filters.passportHint', { nationality: nationalityWord, eligible, total }) : null
 
   // Phone: on scroll up the filters come back in a compact bar (UX lead 2026-12-19).
   const showFiltersChip = !showMyRoles && !coachEmpty && !showAppliedTab

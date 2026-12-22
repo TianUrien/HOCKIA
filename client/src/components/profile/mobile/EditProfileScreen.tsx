@@ -494,7 +494,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
                 />
               )}
 
-              {editing === 'skills' && <SpecialistSkillsSelect value={d<string[]>('specialist_skills') ?? []} onChange={(value) => set({ specialist_skills: value })} position={profile.position} />}
+              {editing === 'skills' && <SpecialistSkillsSelect value={d<string[]>('specialist_skills') ?? []} onChange={(value) => set({ specialist_skills: value })} position={profile.position} appearance="chips" />}
 
               {editing === 'about' && (
                 <>

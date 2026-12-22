@@ -17,7 +17,7 @@ interface OpportunityFiltersSheetProps {
   /** Live count for the draft filters — the button says "Show N roles". */
   countFor: (draft: RoleFilters) => number
   /** "Argentine — 4 of 14 open roles" under the passport toggle; null hides the toggle. */
-  passportHint: string | null
+  passportHint: ((eligible: number, total: number) => string) | null
   /** The open list the filters run on: gives Country its options and counts. Without it Country is hidden. */
   base?: Vacancy[]
   viewerIsEuEligible?: boolean
@@ -137,7 +137,7 @@ export function OpportunityFiltersSheet({ open, onClose, value, onApply, countFo
         {passportHint && (
           <SwitchCardRow
             title={t('filters.passportsOnly')}
-            description={passportHint}
+            description={passportHint(countFor({ ...draft, eligibleOnly: true }), countFor({ ...draft, eligibleOnly: false }))}
             checked={draft.eligibleOnly}
             onChange={() => setDraft((d) => ({ ...d, eligibleOnly: !d.eligibleOnly }))}
             testId="opportunity-filter-passports"
