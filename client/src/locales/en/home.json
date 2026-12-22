@@ -29,7 +29,7 @@
     "leagueWomen": "Women: {{division}}",
     "leagueMen": "Men: {{division}}",
     "aboutHeading": "About the club",
-    "aboutEmpty": "Describe your club — its identity, ambitions, and what playing here is like.",
+    "aboutEmpty": "Describe your club: its identity, ambitions and what playing here is like.",
     "historyHeading": "Club history"
   },
   "completionArc": {
@@ -801,7 +801,7 @@
     "loadFailed": "Couldn’t load comments.",
     "empty": "No comments yet. Say something nice.",
     "emptyDisabled": "No comments.",
-    "viewProfileAria": "{{name}} — view profile",
+    "viewProfileAria": "{{name}}, view profile",
     "unnamedAuthor": "Member",
     "reply": "Reply",
     "more": "More",
@@ -859,7 +859,7 @@
       "photoAria": "Photo {{number}} of {{total}}"
     },
     "reference": {
-      "viewProfileAria": "{{name}} — view profile",
+      "viewProfileAria": "{{name}}, view profile",
       "unnamedMember": "Member",
       "nameFallback": "them",
       "label": "Reference",

@@ -803,7 +803,7 @@
     "applicants_one": "{{count}} postulación",
     "applicants_other": "{{count}} postulaciones",
     "applicants_many": "{{count}} postulaciones",
-    "draftHint": "Borrador — publícala cuando esté lista para salir.",
+    "draftHint": "Borrador. Publícala cuando esté lista para salir.",
     "signInToApply": "Iniciar sesión para postularse",
     "applied": "✓ Postulación enviada",
     "applyNow": "Postularse",

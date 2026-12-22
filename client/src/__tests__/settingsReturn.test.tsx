@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 vi.mock('@/lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn(async () => ({ data: [], error: null })) } }))
 const state = { user: { id: 'u1', email: 'x@hockia.test', app_metadata: {} }, profile: { id: 'u1', role: 'coach', full_name: 'Sam Lee', languages: [] }, signOut: vi.fn(), refreshProfile: vi.fn() }
 vi.mock('@/lib/auth', () => ({ useAuthStore: (sel?: (s: unknown) => unknown) => (sel ? sel(state) : state) }))
-vi.mock('@/hooks/usePushSubscription', () => ({ usePushSubscription: () => ({ isSupported: true, isSubscribed: true, permission: 'granted', loading: false, subscribe: vi.fn(), unsubscribe: vi.fn() }) }))
+vi.mock('@/hooks/usePushSubscription', () => ({ usePushSubscription: () => ({ isSupported: true, isSubscribed: true, isChecked: true, permission: 'granted', loading: false, subscribe: vi.fn(), unsubscribe: vi.fn() }) }))
 vi.mock('@/hooks/useBlockedUsers', () => ({ useBlockedUsers: () => ({ blockedIds: new Set() }) }))
 vi.mock('@/components/BlockedAccountsList', () => ({ default: () => null }))
 vi.mock('@/components/DeleteAccountModal', () => ({ default: () => null }))

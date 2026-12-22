@@ -633,7 +633,7 @@
     },
     "blockReason": {
       "title": "¿Por qué bloqueaste a {{name}}?",
-      "titleNoName": "¿Por qué bloqueaste a este miembro?",
+      "titleNoName": "¿Por qué bloqueaste a esta persona?",
       "message": "Opcional. Solo el equipo de Hockia ve tu respuesta.",
       "reasons": {
         "spam": "Spam o estafa",

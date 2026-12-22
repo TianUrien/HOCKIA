@@ -644,11 +644,11 @@
   "contact": {
     "title": "Contact us",
     "close": "Close",
-    "body": "Questions before joining Hockia? We're happy to help — reach the team at:",
+    "body": "Questions before joining Hockia? We're happy to help. Reach the team at:",
     "copyLabel": "Copy email address",
     "copy": "Copy",
     "copied": "Copied",
-    "copyFailed": "Couldn't copy automatically — tap the address above to select it.",
+    "copyFailed": "Couldn't copy automatically. Tap the address above to select it.",
     "openEmailApp": "Open email app"
   },
   "newConversationLimit": {

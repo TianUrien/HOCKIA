@@ -430,6 +430,7 @@
       "endBodyNoTitle": "\"this campaign\" stops for good and moves to Ended. Your results are kept. To run it again, duplicate it.",
       "endYes": "End campaign",
       "endNo": "Keep it live",
+      "endNoPaused": "Keep it paused",
       "deleteTitle": "Delete this draft?",
       "deleteBody": "\"{{title}}\" is removed. Nobody has seen it.",
       "deleteBodyNoTitle": "\"this campaign\" is removed. Nobody has seen it.",

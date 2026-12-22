@@ -142,6 +142,25 @@ describe('the Edit line in the actions of a campaign', () => {
     expect(await hintFor('live')).toContain('Members see your changes right away.')
   })
 
+  // Fault 54: the way out of the End sheet names the state the campaign stays in.
+  const keepLabel = async (status: string) => {
+    list()
+    const rows = await screen.findAllByTestId('campaigns-hub-row')
+    const row = rows.find((r) => r.textContent?.toLowerCase().includes(status))
+    fireEvent.click(row!.querySelector('[data-testid="campaigns-hub-row-menu"]')!)
+    fireEvent.click(await screen.findByTestId('offer-action-end'))
+    return (await screen.findByTestId('offer-confirm-no')).textContent
+  }
+
+  it('ending a live campaign offers "Keep it live"', async () => {
+    expect(await keepLabel('live')).toBe('Keep it live')
+  })
+
+  it('ending a paused campaign offers "Keep it paused" ("Mantenerla en pausa")', async () => {
+    expect(await keepLabel('paused')).toBe('Keep it paused')
+    expect(es.offersPage.confirm.endNoPaused).toBe('Mantenerla en pausa')
+  })
+
   it('paused: they see them when the brand resumes it', async () => {
     const text = await hintFor('paused')
     expect(text).toContain('Members see your changes when you resume it.')

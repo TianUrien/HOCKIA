@@ -696,7 +696,7 @@
     "limitedPlayer": "Por ahora hay pocos videos y pocas referencias en el perfil."
   },
   "clubFitChip": {
-    "tooltip": "{{label}} — {{reasons}}",
+    "tooltip": "{{label}}: {{reasons}}",
     "ariaClub": "Encaje con el club: {{label}}. Toca para ver el porqué.",
     "ariaCoach": "Encaje como entrenador/a: {{label}}. Toca para ver el porqué.",
     "forTeam": " para tu equipo de {{target}}",
@@ -709,7 +709,7 @@
     "privacyCoach": "Basado en datos de este perfil. Nunca se le muestra a esa persona."
   },
   "evidenceSignal": {
-    "tooltip": "{{tier}} — {{reasons}}",
+    "tooltip": "{{tier}}: {{reasons}}",
     "ariaExpandable": "Evidencia: {{tier}}. Toca para ver la lista completa.",
     "aria": "Evidencia: {{tier}}. {{reasons}}",
     "heading": "{{tier}} <muted>evidencia cargada</muted>",
@@ -719,11 +719,11 @@
     "missing": "Sin cargar"
   },
   "interestSignal": {
-    "tooltip": "{{label}} — {{reasons}}",
+    "tooltip": "{{label}}: {{reasons}}",
     "aria": "Interés: {{label}}. {{reasons}}"
   },
   "provenSignal": {
-    "tooltip": "{{tier}} — {{reasons}}",
+    "tooltip": "{{tier}}: {{reasons}}",
     "aria": "Evidencia: {{tier}}. {{reasons}}"
   },
   "candidateCard": {
@@ -958,7 +958,7 @@
     "back": "Volver",
     "title": "Guardados",
     "privacy": "Solo tú ves a quién guardaste. Nunca se les avisa.",
-    "errorRetry": "{{error}} — <button>reintentar</button>",
+    "errorRetry": "{{error}} <button>Reintentar</button>",
     "emptyTitleCandidates": "Todavía no hay perfiles guardados",
     "emptyTitleProfiles": "Todavía no hay perfiles guardados",
     "emptyBodyCandidates": "Toca el ícono de marcador en cualquier tarjeta de jugador/a en Comunidad para guardar el perfil aquí.",

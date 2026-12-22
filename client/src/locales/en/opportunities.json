@@ -604,7 +604,7 @@
     "startTbd": "Start TBD",
     "applicants_one": "{{count}} applicant",
     "applicants_other": "{{count}} applicants",
-    "draftHint": "Draft — publish when you're ready to go live.",
+    "draftHint": "Draft. Publish it when you're ready to go live.",
     "signInToApply": "Sign in to apply",
     "applied": "✓ Applied",
     "applyNow": "Apply now",
