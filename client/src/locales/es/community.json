@@ -431,8 +431,8 @@
     "whyThisFit": "Por qué encaja",
     "deck": {
       "memberFallback": "Integrante",
-      "cardLabel": "{{name}} — vista previa, {{position}} de {{total}}",
-      "singleLabel": "{{name}} — vista previa",
+      "cardLabel": "{{name}}, vista previa, {{position}} de {{total}}",
+      "singleLabel": "{{name}}, vista previa",
       "desktopLabel": "Vista previa de {{name}}",
       "desktopPagedLabel": "Vista previa de {{name}}, {{position}} de {{total}}",
       "endLabel": "Fin de la lista",

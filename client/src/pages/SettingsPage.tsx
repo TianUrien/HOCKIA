@@ -35,6 +35,7 @@ import BlockedAccountsList from '@/components/BlockedAccountsList'
 import StagingQaResetCard from '@/components/StagingQaResetCard'
 import AboutAppCard from '@/components/AboutAppCard'
 import { usePushSubscription } from '@/hooks/usePushSubscription'
+import { usePushStatePending } from '@/hooks/usePushStatePending'
 import { useToastStore } from '@/lib/toast'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { trackPushSubscribe, trackPushUnsubscribe } from '@/lib/analytics'
@@ -105,6 +106,7 @@ export default function SettingsPage() {
 
   // Push notification subscription
   const push = usePushSubscription()
+  const pushPending = usePushStatePending(push)
   const { addToast } = useToastStore()
 
   // Sign out loading state
@@ -885,10 +887,10 @@ export default function SettingsPage() {
                   </div>
                   <button
                     onClick={handlePushToggle}
-                    disabled={!push.isSupported || push.permission === 'denied' || push.loading}
+                    disabled={!push.isSupported || push.permission === 'denied' || push.loading || pushPending}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 ${
                       switchTrackClass(push.isSubscribed)
-                    } ${!push.isSupported || push.permission === 'denied' || push.loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    } ${!push.isSupported || push.permission === 'denied' || push.loading || pushPending ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
                     {push.loading ? (
                       <Loader2 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 text-white animate-spin" />

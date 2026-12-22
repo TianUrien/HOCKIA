@@ -453,6 +453,7 @@
       "endBodyNoTitle": "\"Esta campaña\" se detiene para siempre y pasa a Finalizadas. Tus resultados se conservan. Para volver a usarla, duplícala.",
       "endYes": "Finalizar campaña",
       "endNo": "Mantenerla publicada",
+      "endNoPaused": "Mantenerla en pausa",
       "deleteTitle": "¿Eliminar este borrador?",
       "deleteBody": "\"{{title}}\" se elimina. Nadie lo vio.",
       "deleteBodyNoTitle": "\"Esta campaña\" se elimina. Nadie la vio.",

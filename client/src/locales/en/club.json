@@ -798,7 +798,7 @@
     "unsorted": "Unsorted",
     "backAria": "Back to status options",
     "reasonHeading": "Reason for “{{status}}”, optional",
-    "skipReason": "Skip — just set status",
+    "skipReason": "Skip, just set the status",
     "clear": "Clear",
     "viewProfile": "View Profile"
   },

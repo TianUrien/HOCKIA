@@ -419,8 +419,8 @@
     "whyThisFit": "Why this fit",
     "deck": {
       "memberFallback": "Member",
-      "cardLabel": "{{name}} — preview, {{position}} of {{total}}",
-      "singleLabel": "{{name}} — preview",
+      "cardLabel": "{{name}}, preview, {{position}} of {{total}}",
+      "singleLabel": "{{name}}, preview",
       "desktopLabel": "{{name}} preview",
       "desktopPagedLabel": "{{name}} preview, {{position}} of {{total}}",
       "endLabel": "End of the list",
@@ -666,8 +666,8 @@
     "given": {
       "coachTitle": "Players you recommend",
       "title": "References you gave",
-      "coachSubtitle": "Endorsements you wrote that appear on the players' profiles — your coaching social proof. Not counted toward your {{max}} above.",
-      "subtitle": "Endorsements you wrote that appear on other members' profiles — not counted toward your {{max}} above.",
+      "coachSubtitle": "Endorsements you wrote that appear on players' profiles. They don't count toward your {{max}} above.",
+      "subtitle": "Endorsements you wrote that appear on other members' profiles. They don't count toward your {{max}} above.",
       "empty": "You haven't endorsed anyone yet.",
       "endorsed": "Endorsed",
       "noEndorsement": "No endorsement",

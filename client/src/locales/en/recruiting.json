@@ -677,7 +677,7 @@
     "limitedPlayer": "Limited video & references on file so far."
   },
   "clubFitChip": {
-    "tooltip": "{{label}} — {{reasons}}",
+    "tooltip": "{{label}}: {{reasons}}",
     "ariaClub": "Club fit: {{label}}. Tap for reasoning.",
     "ariaCoach": "Coach fit: {{label}}. Tap for reasoning.",
     "forTeam": " for your {{target}}'s team",
@@ -690,7 +690,7 @@
     "privacyCoach": "Based on facts in this coach's profile. Never published back to the coach."
   },
   "evidenceSignal": {
-    "tooltip": "{{tier}} — {{reasons}}",
+    "tooltip": "{{tier}}: {{reasons}}",
     "ariaExpandable": "Evidence: {{tier}}. Tap to see the full checklist.",
     "aria": "Evidence: {{tier}}. {{reasons}}",
     "heading": "{{tier}} <muted>evidence on file</muted>",
@@ -700,11 +700,11 @@
     "missing": "Not added yet"
   },
   "interestSignal": {
-    "tooltip": "{{label}} — {{reasons}}",
+    "tooltip": "{{label}}: {{reasons}}",
     "aria": "Interest: {{label}}. {{reasons}}"
   },
   "provenSignal": {
-    "tooltip": "{{tier}} — {{reasons}}",
+    "tooltip": "{{tier}}: {{reasons}}",
     "aria": "Evidence: {{tier}}. {{reasons}}"
   },
   "candidateCard": {
@@ -930,7 +930,7 @@
     "back": "Back",
     "title": "Saved",
     "privacy": "Only you see who you saved. They’re never told.",
-    "errorRetry": "{{error}} — <button>try again</button>",
+    "errorRetry": "{{error}} <button>Try again</button>",
     "emptyTitleCandidates": "No saved candidates yet",
     "emptyTitleProfiles": "No saved profiles yet",
     "emptyBodyCandidates": "Tap the bookmark icon on any player card in Community to save them here.",

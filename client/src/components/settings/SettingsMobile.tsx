@@ -20,6 +20,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
 import { logger } from '@/lib/logger'
 import { usePushSubscription } from '@/hooks/usePushSubscription'
+import { usePushStatePending } from '@/hooks/usePushStatePending'
 import { useProfileWriter, type ProfileBoolColumn as BoolColumn } from '@/hooks/useProfileWriter'
 import { useFullMatchPrivacyNotice } from '@/hooks/useFullMatchPrivacyNotice'
 import { useBlockedUsers } from '@/hooks/useBlockedUsers'
@@ -320,6 +321,7 @@ function Notifications({ back }: { back: () => void }) {
 
   // Push is on when the account allows it (notify_push, the master) AND this
   // device is subscribed.
+  const pushPending = usePushStatePending(push)
   const pushOn = read('notify_push', true) && push.isSubscribed
   const togglePush = async () => {
     try {
@@ -349,7 +351,7 @@ function Notifications({ back }: { back: () => void }) {
         <SettingsRow
           title={t('notifications.pushTitle')}
           subtitle={!push.isSupported ? t('notifications.pushUnsupported') : push.permission === 'denied' ? t('notifications.pushBlocked') : t('notifications.pushOnDevice')}
-          trailing={<SettingsSwitch label={t('notifications.pushTitle')} checked={pushOn} disabled={!push.isSupported || push.loading || busy === 'notify_push'} onChange={() => void togglePush()} />}
+          trailing={<SettingsSwitch label={t('notifications.pushTitle')} checked={pushOn} disabled={!push.isSupported || pushPending || push.loading || busy === 'notify_push'} onChange={() => void togglePush()} />}
         />
       </SettingsGroup>
 

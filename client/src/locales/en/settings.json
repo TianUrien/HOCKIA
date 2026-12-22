@@ -232,7 +232,7 @@
     "version": "Version",
     "platform": "Platform",
     "environment": "Environment",
-    "webLatest": "Web — always latest",
+    "webLatest": "Web: always the latest",
     "envProduction": "Production",
     "envStaging": "Staging",
     "envDevelopment": "Development"
