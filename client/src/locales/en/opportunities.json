@@ -68,7 +68,8 @@
       "mensTeams": "This opportunity is for men's teams, so this opportunity can’t take your application. You can still message the club.",
       "otherCategory": "This opportunity is for another team category, so this opportunity can’t take your application. You can still message the club.",
       "passportFooter": "Nothing was sent. Passports are edited from Edit profile. If you get an EU passport later, this opportunity reopens for you.",
-      "categoryFooter": "Nothing was sent. Your category (Women’s or Men’s) is edited from Edit profile."
+      "categoryFooter": "Nothing was sent. Your category (Women’s or Men’s) is edited from Edit profile.",
+      "passportAddAnother": "{{club}} asks for an EU passport and yours is {{nationality}}. If you also have an EU passport, add it to apply."
     },
     "availableNow": "Now",
     "duration": {
@@ -115,7 +116,14 @@
       "passport": "Passport",
       "contact": "Contact"
     },
-    "footer": "Your profile, career and highlights are sent automatically. Withdraw any time from Applied."
+    "footer": "Your profile, career and highlights are sent automatically. Withdraw any time from Applied.",
+    "passportGate": {
+      "title": "Which passport do you have?",
+      "body": "This opportunity asks for an EU passport. Add yours to see if you can apply.",
+      "search": "Search countries",
+      "saveFailed": "That didn’t save. Check your connection and try again.",
+      "addAnother": "Add another passport"
+    }
   },
   "mustHave": {
     "compensation": {
@@ -250,7 +258,7 @@
     "newAvailableBody_other": "Fresh opportunities were published since you opened this page.",
     "updating": "Updating...",
     "viewLatest": "View latest",
-    "errorTitle": "Couldn't load opportunities",
+    "errorTitle": "Couldn’t load opportunities",
     "errorBody": "Check your connection and try again.",
     "tryAgain": "Try again",
     "emptyAppliedTitle": "You haven't applied yet",

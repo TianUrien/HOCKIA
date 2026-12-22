@@ -1,3 +1,6 @@
+import { skillText } from '@/lib/skillText'
+import { SPECIALIST_TILE, specialistIcon } from '@/lib/opportunityCopy'
+import { relationshipText } from '@/lib/referenceRelationships'
 import { useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from 'react'
 import { personActionGate, useAmbassadorInvite } from '@/lib/ambassadorInvite'
 import { BetaPill } from '@/components/hockiaAi/BetaPill'
@@ -114,6 +117,17 @@ const ANCHORS_PUBLIC = ['overview', 'roles', 'videos', 'references', 'career', '
 
 function fact(facts: KeyFact[], id: string): KeyFact | undefined {
   return facts.find((f) => f.id === id)
+}
+
+/** A skill with the icon the opportunity page uses for it (fault 58: an emoji stood in for the icon). */
+function SkillChip({ skill }: { skill: string }) {
+  const SkillIcon = specialistIcon(skill)
+  return (
+    <Chip>
+      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] ${SPECIALIST_TILE.tileClass}`} aria-hidden="true"><SkillIcon className="h-3 w-3" /></span>
+      <span data-testid="profile-skill">{skillText(skill)}</span>
+    </Chip>
+  )
 }
 
 export default function PlayerProfileV2(props: PlayerProfileV2Props) {
@@ -557,7 +571,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         )}
         {!isCoach && (skills.length > 0 || (confirmed.data?.length ?? 0) > 0 || showSelfDeclared) && (
           <div className="flex flex-wrap gap-2">
-            {skills.map((s) => <Chip key={s}>🎯 {humanizeToken(s)}</Chip>)}
+            {skills.map((s) => <SkillChip key={s} skill={s} />)}
             {(confirmed.data ?? []).map((b) => (
               <button key={b.id} type="button" onClick={() => navigate(`/brands/${b.slug}`)} className="inline-flex" data-testid="sponsor-confirmed">
                 <Chip outline>
@@ -636,7 +650,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         <div className="flex flex-col gap-3 px-4">
           {acceptedReferences.slice(0, 1).map((r) => {
             const p = r.profile
-            const who = [p?.fullName?.trim() || t('playerProfileV2.references.memberFallback'), humanizeToken(r.relationshipType)].filter(Boolean).join(', ')
+            const who = [p?.fullName?.trim() || t('playerProfileV2.references.memberFallback'), relationshipText(r.relationshipType)].filter(Boolean).join(', ')
             return (
               <button key={r.id} type="button" onClick={() => props.onOpenReference(r.id)} className="w-full text-left" data-testid="profile-reference">
                 <SquircleBox className="flex flex-col gap-3 bg-gold-soft px-[18px] py-4 shadow-[inset_0_0_0_0.5px_rgba(15,15,20,0.06)]">

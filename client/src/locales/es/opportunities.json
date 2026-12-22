@@ -224,7 +224,8 @@
       "mensTeams": "Esta oportunidad es para equipos de caballeros, así que no puede recibir tu postulación. Igual puedes escribirle al club.",
       "otherCategory": "Esta oportunidad es para otra categoría de equipo, así que no puede recibir tu postulación. Igual puedes escribirle al club.",
       "passportFooter": "No se envió nada. Puedes cambiar tus pasaportes desde \"Editar perfil\". Si más adelante tienes un pasaporte de la UE, esta oportunidad vuelve a quedar disponible para ti.",
-      "categoryFooter": "No se envió nada. Puedes cambiar tu categoría (Damas o Caballeros) desde \"Editar perfil\"."
+      "categoryFooter": "No se envió nada. Puedes cambiar tu categoría (Damas o Caballeros) desde \"Editar perfil\".",
+      "passportAddAnother": "{{club}} pide pasaporte de la UE y en tu perfil figura {{nationality}}. Si también tienes un pasaporte de la UE, agrégalo para postularte."
     },
     "availableNow": "Ahora",
     "duration": {
@@ -271,7 +272,14 @@
       "passport": "Pasaporte",
       "contact": "Contacto"
     },
-    "footer": "Tu perfil, tu trayectoria y tus highlights se envían automáticamente. Puedes retirar tu postulación cuando quieras desde \"Postulaciones\"."
+    "footer": "Tu perfil, tu trayectoria y tus highlights se envían automáticamente. Puedes retirar tu postulación cuando quieras desde \"Postulaciones\".",
+    "passportGate": {
+      "title": "¿Qué pasaporte tienes?",
+      "body": "Esta oportunidad pide pasaporte de la UE. Agrega el tuyo para ver si puedes postularte.",
+      "search": "Buscar países",
+      "saveFailed": "No se guardó. Revisa tu conexión e intenta de nuevo.",
+      "addAnother": "Agregar otro pasaporte"
+    }
   },
   "eligibility": {
     "euPassport": "Esta oportunidad pide pasaporte de la UE.",
@@ -323,7 +331,8 @@
     "elite": "Élite / Internacional",
     "highPerformance": "Alto rendimiento",
     "competitive": "Competitivo",
-    "development": "Desarrollo"
+    "development": "Desarrollo",
+    "eliteShort": "Élite"
   },
   "compensation": {
     "paid": "Pago",

@@ -5,6 +5,7 @@
  * match scores, no level, no reply-time estimates. Apply = solid purple;
  * Applied = tinted with a check and never re-submittable.
  */
+import { skillText } from '@/lib/skillText'
 import type { LucideIcon } from 'lucide-react'
 import {
   BenefitBonusesIcon, BenefitCarIcon, BenefitEducationIcon, BenefitEquipmentIcon, BenefitFlightsIcon, BenefitHousingIcon,
@@ -358,7 +359,7 @@ export function rolePackageItems(
   else if (comp) items.push({ key: 'comp', type: 'note', label: compensationText(v), ...NOTE_TILE })
   for (const b of roleBenefits(v)) items.push({ key: b.key, type: 'benefit', label: b.label, icon: b.icon, tileClass: b.tileClass })
   for (const s of (v.specialist_skills_wanted ?? []).slice(0, 2)) {
-    items.push({ key: `skill-${s}`, type: 'skill', label: humanizeToken(s) ?? s, icon: specialistIcon(s), tileClass: SPECIALIST_TILE.tileClass })
+    items.push({ key: `skill-${s}`, type: 'skill', label: skillText(s) ?? s, icon: specialistIcon(s), tileClass: SPECIALIST_TILE.tileClass })
   }
   const requirement: PackageItem | null = v.eu_passport_required
     ? { key: 'eu-passport', type: 'requirement', label: tOpportunities('benefits.euPassport'), icon: REQUIREMENT_TILE.icon, tileClass: REQUIREMENT_TILE.tileClass }

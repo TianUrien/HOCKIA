@@ -476,9 +476,9 @@ export function MessageBubble({
               isMine ? 'justify-end' : ''
             )}>
               {message.edited_at && (
-                <span className={isMine ? 'text-white/60' : 'text-ink-4'}>{t('chat.bubble.edited')}</span>
+                <span className={isMine ? 'text-white/90' : 'text-ink-2'}>{t('chat.bubble.edited')}</span>
               )}
-              <span className={isMine ? 'text-white/70' : 'text-ink-4'}>{timestampLabel}</span>
+              <span className={isMine ? 'text-white/90' : 'text-ink-2'}>{timestampLabel}</span>
               {isMine && (
                 status === 'failed' ? (
                   <span className="inline-flex items-center gap-1">

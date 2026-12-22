@@ -97,8 +97,9 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
   const draftKey = user ? setupDraftKey(user.id) : null
 
   const [step, setStep] = useState<Step>(() => {
-    // Resume at step 2 when step 1 is already saved (reload mid set-up).
-    if (profile?.full_name && profile.date_of_birth && profile.position && profile.playing_category) return 2
+    // Resume at step 2 when step 1 is already saved (reload mid set-up). A player
+    // who did step 1 before nationality was asked there comes back to it, filled in.
+    if (profile?.full_name && profile.date_of_birth && profile.position && profile.playing_category && profile.nationality_country_id) return 2
     return 1
   })
   const [draft, setDraft] = useState<Draft>(() => {
@@ -261,6 +262,10 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
       const { error: updateError } = await supabase.from('profiles').update({
         role: 'player',
         full_name: draft.fullName.trim(),
+        nationality_country_id: draft.passport1,
+        nationality2_country_id: draft.showSecondPassport ? draft.passport2 : null,
+        // Players store the demonym here (CompleteProfile's rule).
+        nationality: (draft.passport1 ? getCountryById(draft.passport1)?.nationality_name : null) ?? '',
         playing_category: category,
         // Legacy dual-write kept from the previous wizard (Discovery still reads gender).
         gender: playingCategoryToLegacyGender(category),
@@ -295,7 +300,6 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
       await ensureRow()
       let patch: TablesUpdate<'profiles'> = { onboarding_completed: true }
       if (mode === 'save') {
-        const first = draft.passport1 ? getCountryById(draft.passport1) : undefined
         patch = {
           ...patch,
           current_club: draft.currentClub.trim() || null,
@@ -303,10 +307,6 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
           base_location: draft.location.trim() || null,
           base_city: draft.baseCity || null,
           base_country_id: draft.baseCountryId,
-          nationality_country_id: draft.passport1,
-          nationality2_country_id: draft.showSecondPassport ? draft.passport2 : null,
-          // Players store the demonym here (CompleteProfile's rule).
-          nationality: first?.nationality_name ?? '',
         }
         // The player's own league only when the club has none on Hockia —
         // shown as self-reported, never counted for level (ruling 2026-09-26).
@@ -413,6 +413,36 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
               </div>
             )}
 
+            {/* Nationality: asked here, required (fault 57). Step 2 can be skipped, and clubs check it. */}
+            <div className="space-y-3" data-testid="setup-nationality">
+              <div>
+                <CountrySelect
+                  appearance="field"
+                  label={t('player.about.nationality')}
+                  showNationality
+                  required
+                  value={draft.passport1}
+                  onChange={(id) => set({ passport1: id })}
+                  placeholder={t('player.where.countryPlaceholder')}
+                />
+                <p className="mt-1.5 text-caption text-ink-3">{t('player.about.nationalityHint')}</p>
+              </div>
+              {draft.showSecondPassport ? (
+                <CountrySelect
+                  appearance="field"
+                  label={t('player.about.secondNationality')}
+                  showNationality
+                  value={draft.passport2}
+                  onChange={(id) => set({ passport2: id })}
+                  placeholder={t('player.where.countryPlaceholder')}
+                />
+              ) : (
+                <Button variant="link" size="small" icon={<Plus className="h-4 w-4" />} onClick={() => set({ showSecondPassport: true })} className="-ml-3.5">
+                  {t('player.about.addSecondNationality')}
+                </Button>
+              )}
+            </div>
+
             {/* Category and positions as selectable chips (rebrand page 26). */}
             <ChoiceChips
               id="setup-category"
@@ -514,31 +544,6 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
             onLocationClear={() => set({ location: '', baseCity: '', baseCountryId: null, locationSelected: false })}
             isSelected={draft.locationSelected}
           />
-
-          <div className="space-y-3">
-            <CountrySelect
-              appearance="field"
-              label={t('player.where.passport')}
-              showNationality
-              value={draft.passport1}
-              onChange={(id) => set({ passport1: id })}
-              placeholder={t('player.where.countryPlaceholder')}
-            />
-            {draft.showSecondPassport ? (
-              <CountrySelect
-                appearance="field"
-                label={t('player.where.secondPassport')}
-                showNationality
-                value={draft.passport2}
-                onChange={(id) => set({ passport2: id })}
-                placeholder={t('player.where.countryPlaceholder')}
-              />
-            ) : (
-              <Button variant="link" size="small" icon={<Plus className="h-4 w-4" />} onClick={() => set({ showSecondPassport: true })} className="-ml-3.5">
-                {t('player.where.addSecond')}
-              </Button>
-            )}
-          </div>
 
           {/* List item / Switch (Figma 472:186): the grouped row Settings and
               Confirm signing use — muted card, SettingsRow + SettingsSwitch. */}

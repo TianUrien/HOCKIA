@@ -1,17 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { MapPin, Search } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
-import { cn } from '@/lib/utils'
 import { useCountries } from '@/hooks/useCountries'
-import { searchCountries } from '@/lib/countrySearch'
 import { guessCountry } from '@/lib/countryGuess'
 import { countryForCode, fetchConnectionCountryCode } from '@/lib/connectionCountry'
 import { Button } from '@/components/ui/Button'
-import { BottomSheet } from '@/components/ui/BottomSheet'
-import { fieldInput } from '@/components/ui/fieldClasses'
+import { CountryPickerSheet } from '@/components/ui/CountryPickerSheet'
 import { useHomeT } from '@/i18n/ns/home'
 import { countryLabel, placeText } from '@/i18n/countryNames'
 
@@ -42,7 +39,6 @@ export function CountryConfirmCard() {
   const { countries } = useCountries()
   const [hidden, setHidden] = useState(false)
   const [picking, setPicking] = useState(false)
-  const [q, setQ] = useState('')
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -59,7 +55,6 @@ export function CountryConfirmCard() {
   })
   const connectionGuess = useMemo(() => (textGuess ? null : countryForCode(connection.data ?? null, countries)), [textGuess, connection.data, countries])
   const guess = textGuess ?? connectionGuess
-  const results = useMemo(() => searchCountries(countries, q).slice(0, 80), [countries, q])
 
   if (!eligible || hidden || !profile || snoozed(profile.id)) return null
 
@@ -109,24 +104,14 @@ export function CountryConfirmCard() {
         <Button size="small" variant="tertiary" onClick={later} data-testid="country-confirm-later">{t('countryConfirm.notNow')}</Button>
       </div>
 
-      <BottomSheet open={picking} onClose={() => { setPicking(false); setQ('') }} ariaLabel={t('countryConfirm.sheetTitle')}>
-        <div className="px-5 pb-3 pt-1">
-          <h2 className="text-title text-ink-1">{t('countryConfirm.sheetTitle')}</h2>
-          <div className="relative mt-3">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('countryConfirm.search')} aria-label={t('countryConfirm.search')} className={cn(fieldInput, 'pl-10')} />
-          </div>
-        </div>
-        <ul className="max-h-[calc(var(--sheet-vh,1dvh)*50)] overflow-y-auto px-2 pb-3">
-          {results.map((c) => (
-            <li key={c.id}>
-              <button type="button" disabled={saving} onClick={() => void save(c.id)} className="flex h-12 w-full items-center rounded-[12px] px-3 text-left text-body text-ink-1 active:bg-surface-muted">
-                {countryLabel(c.common_name || c.name)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </BottomSheet>
+      <CountryPickerSheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        title={t('countryConfirm.sheetTitle')}
+        searchLabel={t('countryConfirm.search')}
+        busy={saving}
+        onPick={(c) => void save(c.id)}
+      />
     </section>
   )
 }
