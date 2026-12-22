@@ -51,7 +51,7 @@ export function CountryPickerSheet({ open, onClose, title, body, searchLabel, bu
         {results.map((c) => (
           <li key={c.id}>
             <button type="button" disabled={busy} onClick={() => onPick(c)} className="flex h-12 w-full items-center gap-3 rounded-[12px] px-3 text-left text-body text-ink-1 active:bg-surface-muted">
-              {withFlags ? <span className="flex shrink-0" aria-hidden="true" data-testid="country-picker-flag"><Flag code={c.code} fallbackEmoji={c.flag_emoji} /></span> : null}
+              {withFlags ? <span className="flex w-6 shrink-0 justify-center" aria-hidden="true" data-testid="country-picker-flag"><Flag code={c.code} fallbackEmoji={c.flag_emoji} /></span> : null}
               {countryLabel(c.common_name || c.name)}
             </button>
           </li>

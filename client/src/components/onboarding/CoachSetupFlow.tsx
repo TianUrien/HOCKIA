@@ -21,6 +21,7 @@ import { validateImage } from '@/lib/imageOptimization'
 import { uploadProfilePhoto } from '@/lib/profilePhoto'
 import { isNativePlatform, pickImageNative } from '@/lib/nativeImagePicker'
 import { getImageUrl } from '@/lib/imageUrl'
+import { dayFirst } from '@/lib/dayFirst'
 import { logger } from '@/lib/logger'
 import { toSentryError } from '@/lib/sentryHelpers'
 import { trackDbEvent } from '@/lib/trackDbEvent'
@@ -418,8 +419,8 @@ export default function CoachSetupFlow({ onFinished }: CoachSetupFlowProps) {
             {dobLocked ? (
               <div>
                 <span className={fieldLabel}>{t('coach.about.dateOfBirth')}</span>
-                <p className={`${fieldReadOnly} justify-between`}>
-                  {draft.dateOfBirth}
+                <p className={`${fieldReadOnly} justify-between`} data-testid="setup-dob-locked">
+                  {dayFirst(draft.dateOfBirth, { year: 'always' }) ?? draft.dateOfBirth}
                   <Lock className="h-4 w-4 text-ink-4" aria-hidden="true" />
                 </p>
                 <p className="mt-1.5 text-caption text-ink-3">{t('coach.about.dobLocked')}</p>

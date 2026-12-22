@@ -147,9 +147,7 @@
     "newLabel": "Hockia AI, something new for you"
   },
   "roleEntry": {
-    "title": "Ask Hockia AI about this opportunity",
-    "prepare": "Prepare my application",
-    "lifeIn": "Life in {{city}}"
+    "title": "Ask Hockia AI about this opportunity"
   },
   "choice": {
     "otherPlaceholder": "Write your own answer…",

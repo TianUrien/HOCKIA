@@ -22,11 +22,12 @@ import { validateImage } from '@/lib/imageOptimization'
 import { uploadProfilePhoto } from '@/lib/profilePhoto'
 import { isNativePlatform, pickImageNative } from '@/lib/nativeImagePicker'
 import { getImageUrl } from '@/lib/imageUrl'
+import { dayFirst } from '@/lib/dayFirst'
 import { logger } from '@/lib/logger'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { setOpenToPlay } from '@/lib/openToPlay'
 import { leagueSideFor } from '@/lib/profileD2'
-import { CATEGORY_LABELS, PLAYING_CATEGORIES, playingCategoryToLegacyGender, type PlayingCategory } from '@/lib/hockeyCategories'
+import { CATEGORY_LABELS, playerCategoryChoices, playingCategoryToLegacyGender, type PlayingCategory } from '@/lib/hockeyCategories'
 import { positionLabel } from '@/lib/identity'
 import { SetupSignOut } from './SetupSignOut'
 import { withoutSensitiveDraftFields } from '@/lib/draftPrivacy'
@@ -400,8 +401,8 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
             {dobLocked ? (
               <div>
                 <span className={fieldLabel}>{t('player.about.dateOfBirth')}</span>
-                <p className={`${fieldReadOnly} justify-between`}>
-                  {draft.dateOfBirth}
+                <p className={`${fieldReadOnly} justify-between`} data-testid="setup-dob-locked">
+                  {dayFirst(draft.dateOfBirth, { year: 'always' }) ?? draft.dateOfBirth}
                   <Lock className="h-4 w-4 text-ink-4" aria-hidden="true" />
                 </p>
                 <p className="mt-1.5 text-caption text-ink-3">{t('player.about.dobLocked')}</p>
@@ -447,7 +448,7 @@ export default function PlayerSetupFlow({ onFinished }: PlayerSetupFlowProps) {
             <ChoiceChips
               id="setup-category"
               label={t('player.about.category')}
-              options={PLAYING_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
+              options={playerCategoryChoices(draft.playingCategory).map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))}
               value={draft.playingCategory}
               onChange={(v) => set({ playingCategory: v as PlayingCategory })}
             />

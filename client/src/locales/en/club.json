@@ -31,8 +31,8 @@
   "postRoleLib": {
     "otherCoach": "Other",
     "teams": {
-      "men": "Men",
-      "women": "Women",
+      "men": "Men’s",
+      "women": "Women’s",
       "mixed": "Mixed",
       "boys": "Boys",
       "girls": "Girls"

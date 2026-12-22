@@ -15,11 +15,16 @@ import { isRelevantForViewer, type RelevanceContext } from '@/lib/opportunityRai
 export type TeamValue = 'Women' | 'Men' | 'Mixed'
 
 /** The adult team a player belongs to, from their profile; null when unknown. */
-export function ownTeam(profile: Pick<Profile, 'role' | 'gender'> | null | undefined): 'Women' | 'Men' | null {
+export function ownTeam(profile: (Pick<Profile, 'role' | 'gender'> & Partial<Pick<Profile, 'playing_category'>>) | null | undefined): 'Women' | 'Men' | null {
   if (!profile || profile.role !== 'player') return null
   const g = (profile.gender ?? '').trim().toLowerCase()
   if (['women', 'woman', 'female', 'f'].includes(g)) return 'Women'
   if (['men', 'man', 'male', 'm'].includes(g)) return 'Men'
+  // No gender on file (an older Girls or Boys category leaves it empty): read
+  // the category, as opportunityMatch does. Mixed stays without a team.
+  const category = profile.playing_category
+  if (category === 'adult_women' || category === 'girls') return 'Women'
+  if (category === 'adult_men' || category === 'boys') return 'Men'
   return null
 }
 
