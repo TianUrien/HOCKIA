@@ -17,7 +17,9 @@ export function PushNudgeRow() {
   const t = useCommonT()
   const push = usePushSubscription()
   const [busy, setBusy] = useState(false)
-  if (!IS_NATIVE || !push.isSupported || push.isSubscribed) return null
+  // Nothing until this device's state is known: the Inbox is rebuilt on every
+  // return from a chat, and a row that shows and then hides makes the list jump.
+  if (!IS_NATIVE || !push.isSupported || !push.isChecked || push.isSubscribed) return null
   const blocked = push.permission === 'denied'
 
   const enable = async () => {
