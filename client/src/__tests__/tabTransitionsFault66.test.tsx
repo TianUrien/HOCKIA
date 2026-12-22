@@ -8,10 +8,11 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const acts = vi.hoisted(() => ({ run: vi.fn(), dismiss: vi.fn(), markDone: vi.fn() }))
 const src = vi.hoisted(() => ({
   steps: [] as Array<Record<string, unknown>>, stepsLoading: true,
   views: 0, visLoading: true, refsLoading: true,
@@ -20,7 +21,7 @@ const step = (key: string) => ({ key, title: `Step ${key}`, subtitle: null, visu
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: (pick: (s: unknown) => unknown) => pick({ profile: { id: 'club1', role: 'club' } }) }))
-vi.mock('@/components/home/v1/useNextStep', () => ({ useNextStep: () => ({ steps: src.steps, loading: src.stepsLoading, run: vi.fn(), dismiss: vi.fn(), markDone: vi.fn() }) }))
+vi.mock('@/components/home/v1/useNextStep', () => ({ useNextStep: () => ({ steps: src.steps, loading: src.stepsLoading, run: acts.run, dismiss: acts.dismiss, markDone: acts.markDone }) }))
 vi.mock('@/hooks/useWeeklyVisibility', () => ({ useWeeklyVisibility: () => ({ loading: src.visLoading, visibility: src.visLoading ? null : { views_7d: src.views, viewers_by_role: {} } }) }))
 vi.mock('@/hooks/useYourWeek', () => ({ useWeekViewers: () => ({ viewers: [], loading: false }) }))
 vi.mock('@/hooks/useTrustedReferences', () => ({ useTrustedReferences: () => ({ acceptedReferences: [], loading: src.refsLoading }) }))
@@ -36,7 +37,7 @@ const cards = (onSettled?: () => void, phase?: 'waiting' | 'partial' | 'final') 
 const texts = () => screen.queryAllByText(/^(Step |\d+ profile view)/).map((n) => n.textContent)
 
 describe('Activity cards', () => {
-  beforeEach(() => { forgetSessionMemory(); Object.assign(src, { steps: [], stepsLoading: true, views: 0, visLoading: true, refsLoading: true }) })
+  beforeEach(() => { forgetSessionMemory(); Object.values(acts).forEach((fn) => fn.mockReset()); Object.assign(src, { steps: [], stepsLoading: true, views: 0, visLoading: true, refsLoading: true }) })
 
   it('first visit: nothing until every source has answered, then all the cards together', () => {
     const settled = vi.fn()
@@ -94,6 +95,47 @@ describe('Activity cards', () => {
     expect(screen.queryByTestId('activity-cards')).toBeNull()
     Object.assign(src, { steps: [step('applicants')], stepsLoading: false, visLoading: false, refsLoading: false }); view.rerender(cards(undefined, 'final'))
     expect(texts()).toEqual(['Step applicants'])
+  })
+
+  // Design review: a held or kept picture did not hear of the member's answer, so the card stayed.
+  const checkIn = { ...step('checkin'), action: 'confirm_availability', title: 'Check in this week' }
+  const answer = async (name: RegExp) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })) }) }
+
+  it('"Not now" removes the card at once while the picture is held, and the other cards stay', async () => {
+    Object.assign(src, { steps: [step('applicants'), checkIn], stepsLoading: true, visLoading: false, refsLoading: false })
+    render(cards(undefined, 'partial'))
+    expect(screen.getByText('Check in this week')).toBeInTheDocument()
+    await answer(/^not now$/i)
+    expect(acts.dismiss).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Check in this week')).toBeNull()
+    expect(screen.getByText('Step applicants')).toBeInTheDocument()
+  })
+
+  it('a confirm that succeeds removes it too; one that fails leaves the card', async () => {
+    Object.assign(src, { steps: [step('applicants'), checkIn], stepsLoading: true, visLoading: false, refsLoading: false })
+    render(cards(undefined, 'partial'))
+    acts.run.mockResolvedValueOnce(false)
+    await answer(/^yes, available$/i)
+    expect(screen.getByText('Check in this week')).toBeInTheDocument()
+    acts.run.mockResolvedValueOnce(true)
+    await answer(/^yes, available$/i)
+    expect(screen.queryByText('Check in this week')).toBeNull()
+    expect(screen.getByText('Step applicants')).toBeInTheDocument()
+  })
+
+  it('on a later visit with the sources still reading, "Not now" removes it, and it is not back on the next', async () => {
+    Object.assign(src, { steps: [step('applicants'), checkIn], stepsLoading: false, visLoading: false, refsLoading: false })
+    render(cards()).unmount()
+    Object.assign(src, { steps: [], stepsLoading: true, visLoading: true, refsLoading: true })
+    const later = render(cards())
+    expect(screen.getByText('Check in this week')).toBeInTheDocument()
+    await answer(/^not now$/i)
+    expect(screen.queryByText('Check in this week')).toBeNull()
+    expect(screen.getByText('Step applicants')).toBeInTheDocument()
+    later.unmount()
+    render(cards())
+    expect(screen.queryByText('Check in this week')).toBeNull()
+    expect(screen.getByText('Step applicants')).toBeInTheDocument()
   })
 
   it('nothing to show leaves no block, and a sign-out forgets the cards', () => {

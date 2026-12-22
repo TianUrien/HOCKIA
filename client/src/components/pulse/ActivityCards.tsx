@@ -89,7 +89,17 @@ export function ActivityCards({ cap, onSettled, phase = 'final' }: { cap?: numbe
     if (settled) onSettled?.()
   })
   const picture = phase === 'waiting' ? null : phase === 'partial' ? held : ready ? live : kept ?? held
-  const { steps, views, recruiters, reference } = picture ?? live
+  // What the member answered on this visit leaves at once, from whatever picture is drawn: a held
+  // or kept one does not hear of it until every source has answered, and the member would tap again.
+  const [acted, setActed] = useState<ReadonlySet<string>>(() => new Set())
+  const leave = (key: string) => {
+    setActed((before) => new Set(before).add(key))
+    // The kept picture too, or the card would be back on the next visit until the sources answer.
+    const last = keptActivityCards<Shown>(memberId)
+    if (memberId && last) keepActivityCards(memberId, { ...last, steps: last.steps.filter((step) => step.key !== key) })
+  }
+  const { views, recruiters, reference } = picture ?? live
+  const steps = (picture ?? live).steps.filter((step) => !acted.has(step.key))
   const checkIn = steps.find((s) => s.action === 'confirm_availability')
   const primary = steps.filter((s) => s !== checkIn && !TIP_KEYS.has(s.key) && s.key !== 'views' && s.key !== 'week')
   const tips = steps.filter((s) => TIP_KEYS.has(s.key))
@@ -104,10 +114,10 @@ export function ActivityCards({ cap, onSettled, phase = 'final' }: { cap?: numbe
   }
   const confirm = async (s: NextStep) => {
     setBusy(s.key)
-    if (await run(s)) markDone(s.key)
+    if (await run(s)) { markDone(s.key); leave(s.key) }
     setBusy(null)
   }
-  const notNow = (s: NextStep) => dismiss(s)
+  const notNow = (s: NextStep) => { leave(s.key); return dismiss(s) }
 
   // First visit: nothing until every source has answered, so no card arrives late.
   if (!picture || nothing) return null
