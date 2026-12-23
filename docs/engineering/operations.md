@@ -299,6 +299,23 @@ Push texts live in `send-push`, which must be deployed with the migration.
   **Production order, each step with its own yes:** 1) the Privacy Policy
   sentences live on the web, 2) the notice to members, 3) the secret, the
   migration, then `delete-account` and `admin-actions`. Not before 1 and 2.
+- **Taking a whole opportunity down** (2026-12-23; founder decisions of that
+  day). Admin, on the opportunity's page: a reason is required, telling the
+  publisher is a tick box, applicants are never told. The role becomes closed
+  and is marked (`taken_down_at`): only its publisher, its applicants and
+  admins can read it, and its publisher cannot reopen it. Closing has its
+  usual effects (feed item removed, sent invites expired, no new
+  applications); applications are untouched. Undo is possible for 30 days and
+  gives the role back as closed (or as a draft if it was one); it is never
+  reopened by the undo, because reopening announces it to members again, so
+  the publisher reopens it. Sent invites that expired are not brought back.
+  The publisher's notice is a `system_announcement` with its own words
+  (installed apps would show `content_removed` as "your comment was removed").
+  The older `opportunity` takedown type still removes only the cover photo.
+  A takedown that hides nothing no longer resolves the reports on it.
+  Trap found while building it: recreating an RLS policy with DROP and CREATE
+  loses its `TO authenticated`; signed-out reads then evaluate a function they
+  may not execute and every public read of the table fails. Use ALTER POLICY.
 - **Releasing an address from a bounce** (2026-12-23): insert one row in
   `email_suppression_releases` (lowercased address, the member's profile,
   `released_at`, reason), service role only, with the founder's OK.

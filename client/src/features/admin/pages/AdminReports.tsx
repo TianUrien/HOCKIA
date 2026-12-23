@@ -190,13 +190,18 @@ export function AdminReports() {
     if (!report.content_type || !report.content_id) return
     setActionLoading(report.id)
     try {
-      const { error: rpcError } = await supabase.rpc('admin_takedown_content', {
+      const { data, error: rpcError } = await supabase.rpc('admin_takedown_content', {
         p_content_type: report.content_type,
         p_content_id: report.content_id,
         p_report_id: report.id,
         p_notify_author: notifyAuthor,
       })
       if (rpcError) throw rpcError
+      // Reports are settled only by a takedown that really hid something.
+      if (!(data as { taken_down?: boolean } | null)?.taken_down) {
+        setConfirming(null)
+        throw new Error('Nothing was removed: the content is already hidden or gone. The report is still open.')
+      }
       setConfirming(null)
       await fetchReports()
     } catch (err) {
