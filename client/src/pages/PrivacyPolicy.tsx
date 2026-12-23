@@ -152,8 +152,8 @@ export default function PrivacyPolicy() {
 
               <h3 className="text-lg font-semibold text-gray-800 mt-4">3.4 Hockia AI</h3>
               <ul className="list-disc space-y-2 pl-5 ml-4">
-                <li>When you use Hockia AI, the text you send and the profile and opportunity information it needs to answer are processed by our AI model provider to generate the reply.</li>
-                <li>Hockia AI only uses information already on the Platform. It does not use data received from sign-in providers.</li>
+                <li>When you use Hockia AI, what you send and the profile and opportunity information it needs to answer are processed by our AI model provider to generate the reply.</li>
+                <li>Hockia AI uses what you send it, including text, links, photos and a CV if you attach one, together with information already on the Platform. Current versions of the Hockia app and website ask for your permission before anything is sent. Hockia does not keep your CV file: it is used to prepare a draft of your profile, and only what you confirm is saved. Hockia AI does not use data received from sign-in providers.</li>
               </ul>
 
               <h3 className="text-lg font-semibold text-gray-800 mt-4">3.5 Safety and Compliance</h3>
@@ -182,7 +182,7 @@ export default function PrivacyPolicy() {
                 <li><strong>Sentry:</strong> Error monitoring and crash reporting. When errors occur, diagnostic data (including device type, browser, and error details) is sent to Sentry to help us identify and fix issues. On the website, and only after you accept cookies, Sentry may also record some visits, with text and images hidden, so we can see what led to an error.</li>
                 <li><strong>Resend:</strong> Transactional and notification email delivery. Your email address and name are shared with Resend solely for the purpose of delivering emails from Hockia.</li>
                 <li><strong>Cloudflare Turnstile:</strong> Bot protection on email sign-in, sign-up, and password reset. It receives technical data from your browser to tell people from automated traffic.</li>
-                <li><strong>AI model provider (Google Gemini, Anthropic Claude, or OpenAI):</strong> Generates Hockia AI replies from the text you send and the Platform information needed to answer. Data is used only to produce the reply.</li>
+                <li><strong>AI model provider (Anthropic, Claude):</strong> Generates Hockia AI replies from what you send and the Platform information needed to answer. Under its commercial terms, the provider does not use this data to train its models. By default it deletes the data within 30 days, and it may keep some of it longer for safety or legal reasons.</li>
                 <li><strong>Sign-in providers (Google, Apple, Meta):</strong> Authenticate you when you choose to sign in with them, as described in section 2.1.1.</li>
                 <li><strong>Web Push Services:</strong> Push notification delivery through browser APIs. Your push subscription token is stored to deliver notifications.</li>
               </ul>
@@ -366,7 +366,7 @@ export default function PrivacyPolicy() {
 
           {/* Last Updated */}
           <div className="pt-8 border-t border-gray-200">
-            <p className="text-sm text-gray-500 text-center">Last updated: December 21, 2026</p>
+            <p className="text-sm text-gray-500 text-center">Last updated: December 23, 2026</p>
           </div>
         </div>
       </div>
