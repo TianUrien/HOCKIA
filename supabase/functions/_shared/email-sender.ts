@@ -155,19 +155,42 @@ async function isSuppressed(supabase: SupabaseClient, to: string, logger: Logger
   return (data?.length ?? 0) > 0
 }
 
+// PostgREST filters travel in the URL. Every address in one `.in()` made a
+// request of tens of KB that failed, and the check then allowed everyone: that
+// is how bounced addresses kept getting the opening email (measured
+// 2026-12-23: 2,176 sends after a first bounce). So the lookup goes in chunks.
+const SUPPRESSION_LOOKUP_CHUNK = 50
+// PostgREST returns at most 1,000 rows; an address can have many bounced sends.
+const SUPPRESSION_LOOKUP_PAGE = 1000
+
 async function getSuppressedSet(supabase: SupabaseClient, emails: string[], logger: Logger): Promise<Set<string>> {
-  if (emails.length === 0) return new Set()
+  const suppressed = new Set<string>()
   const variants = Array.from(new Set(emails.flatMap(recipientVariants)))
-  const { data, error } = await supabase
-    .from('email_sends')
-    .select('recipient_email')
-    .in('status', SUPPRESSED_STATUSES)
-    .in('recipient_email', variants)
-  if (error) {
-    logger.warn('Batch suppression check failed; allowing all', { error: error.message })
-    return new Set()
+  for (let i = 0; i < variants.length; i += SUPPRESSION_LOOKUP_CHUNK) {
+    const chunk = variants.slice(i, i + SUPPRESSION_LOOKUP_CHUNK)
+    for (let from = 0; ; from += SUPPRESSION_LOOKUP_PAGE) {
+      const { data, error } = await supabase
+        .from('email_sends')
+        .select('recipient_email')
+        .in('status', SUPPRESSED_STATUSES)
+        .in('recipient_email', chunk)
+        .order('id', { ascending: true })
+        .range(from, from + SUPPRESSION_LOOKUP_PAGE - 1)
+      if (error) {
+        // Still fails open, for this chunk only, and no longer in silence.
+        logger.warn('Batch suppression check failed; allowing this chunk', { error: error.message, chunkSize: chunk.length })
+        captureException(new Error('Batch suppression check failed; bounced addresses may be mailed'), {
+          functionName: 'email-sender/getSuppressedSet',
+          extra: { chunkSize: chunk.length },
+        })
+        break
+      }
+      const rows = (data ?? []) as Array<{ recipient_email: string }>
+      for (const row of rows) suppressed.add(row.recipient_email.toLowerCase())
+      if (rows.length < SUPPRESSION_LOOKUP_PAGE) break
+    }
   }
-  return new Set((data ?? []).map((r: { recipient_email: string }) => r.recipient_email.toLowerCase()))
+  return suppressed
 }
 
 // ============================================================================
