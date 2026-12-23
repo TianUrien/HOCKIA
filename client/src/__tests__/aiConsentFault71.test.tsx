@@ -7,6 +7,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import i18n from '@/i18n'
 import es from '@/locales/es/hockiaAi.json'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 vi.unmock('@/lib/aiConsent')
 
@@ -180,3 +182,20 @@ describe('where Hockia AI used to run by itself', () => {
     expect(onAllowed).not.toHaveBeenCalled()
   })
 })
+
+describe('a member who never allows it can still apply', () => {
+  // The normal Apply button writes the application itself; only "apply with
+  // Hockia AI" (ApplyFlow) drafts a note. These files must never reach the
+  // permission rule or an AI function, or "Not now" would lock applying.
+  const NORMAL_APPLY = [
+    'src/components/ApplyToOpportunityModal.tsx',
+    'src/components/OpportunitiesTab.tsx',
+    'src/components/opportunities/OpportunityDetailMobile.tsx',
+    'src/pages/OpportunityDetailPage.tsx',
+  ]
+  it.each(NORMAL_APPLY)('%s does not go through Hockia AI', (file) => {
+    const source = readFileSync(resolve(process.cwd(), file), 'utf8')
+    expect(source).not.toMatch(/aiConsent|aiInvoke|ensureAiConsent|apply-draft|functions\.invoke\(/)
+  })
+})
+

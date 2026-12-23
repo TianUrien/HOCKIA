@@ -9,7 +9,7 @@
  * player, chips send or navigate.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, within, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { DiscoverChatMessage, OpportunityResultItem } from '@/hooks/useDiscover'
 
@@ -319,13 +319,14 @@ describe('Hockia AI sheet — three choices per role (rebrand page 17)', () => {
   }
   const labels = () => screen.getAllByTestId('hockia-ai-option').map((el) => el.textContent)
 
-  it('a player gets find, check and fill; "Find" asks Hockia AI', () => {
+  it('a player gets find, check and fill; "Find" asks Hockia AI', async () => {
     const sendMessage = vi.fn()
     useDiscoverChat.setState({ sendMessage })
     openMedium()
     expect(labels()).toEqual(['FINDFind opportunities that fit me', 'OPENCheck my profile against an opportunity', 'DO IT FOR MEFill my profile from my files'])
     fireEvent.click(screen.getByText('Find opportunities that fit me'))
-    expect(sendMessage).toHaveBeenCalledWith('Find opportunities that fit me', undefined, undefined)
+    // The permission check comes first (fault 71).
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('Find opportunities that fit me', undefined, undefined))
   })
 
   it('the next-steps plan never takes the role choices: all three still show under it (iOS audit 2026-11-06)', () => {
