@@ -87,6 +87,10 @@ BEGIN
 END;
 $$;
 
+-- Fired by the trigger only; nobody calls it. (A trigger function runs
+-- whatever the caller's EXECUTE rights: publishers' updates still pass through it.)
+REVOKE ALL ON FUNCTION public.guard_opportunity_takedown() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS trg_guard_opportunity_takedown ON public.opportunities;
 CREATE TRIGGER trg_guard_opportunity_takedown
   BEFORE INSERT OR UPDATE ON public.opportunities

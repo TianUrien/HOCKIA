@@ -145,6 +145,9 @@ BEGIN
 END;
 $$;
 
+-- Fired by the trigger only; nobody calls it.
+REVOKE ALL ON FUNCTION public.stamp_report_unlink() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS trg_stamp_report_unlink ON public.user_reports;
 CREATE TRIGGER trg_stamp_report_unlink
   BEFORE UPDATE OF reporter_id, target_id ON public.user_reports
