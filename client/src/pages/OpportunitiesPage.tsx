@@ -95,6 +95,8 @@ const isGenderFilterValue = (v: string | null): v is GenderFilterValue =>
   v !== null && (GENDER_FILTER_VALUES as readonly string[]).includes(v)
 
 const SORT_VALUES = ['newest', 'oldest', 'deadline'] as const
+/** Longest a first visit holds the list for the member's applications; the same limit as Activity (fault 68). */
+const APPLIED_WAIT_MS = 800
 type SortValue = typeof SORT_VALUES[number]
 const isSortValue = (v: string | null): v is SortValue =>
   v !== null && (SORT_VALUES as readonly string[]).includes(v)
@@ -163,6 +165,18 @@ export default function OpportunitiesPage() {
   const [clubs, setClubs] = useState<Record<string, ClubSummary>>(() => cached.feed?.clubsMap ?? {})
   const [worldClubsMap, setWorldClubsMap] = useState<Record<string, WorldClubSummary>>(() => cached.feed?.wcMap ?? {})
   const [userApplications, setUserApplications] = useState<string[]>(() => cached.apps?.map((a) => a.opportunity_id) ?? [])
+  // First visit (fault 68): the list waits for the member's applications, up
+  // to APPLIED_WAIT_MS, so it is drawn once. `orderApplied` is what the phone
+  // list is ordered by: an answer that comes after the list is on screen marks
+  // its cards and moves none, until the next visit or a refresh.
+  const [orderApplied, setOrderApplied] = useState<string[]>(() => cached.apps?.map((a) => a.opportunity_id) ?? [])
+  const [appsAnswered, setAppsAnswered] = useState(() => !!cached.apps)
+  const [appsWaitOver, setAppsWaitOver] = useState(false)
+  const listShown = useRef(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppsWaitOver(true), APPLIED_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
   // The viewer's own status per applied role — the preview shows the real
   // status (No reply, Shortlisted…) instead of a generic "submitted".
   const [applicationStatuses, setApplicationStatuses] = useState<Record<string, string>>(() => Object.fromEntries((cached.apps ?? []).filter((a) => a.status).map((a) => [a.opportunity_id, a.status as string])))
@@ -281,7 +295,9 @@ export default function OpportunitiesPage() {
     if (setParam === listSetRef.current) return
     if (setParam) { setListSet(setParam); setRoleFilters(EMPTY_ROLE_FILTERS) } else clearListSet()
   }, [setParam, clearListSet])
-  const isLoading = feedLoading || (listSet !== null && setIds === undefined)
+  const awaitsApplications = !!user && (profile?.role === 'player' || profile?.role === 'coach') && !appsAnswered && !appsWaitOver
+  const isLoading = feedLoading || (listSet !== null && setIds === undefined) || awaitsApplications
+  useEffect(() => { if (!isLoading) listShown.current = true }, [isLoading])
   // Hockia AI (beta): the header mascot opens the sheet; a one-time tip says so.
   const showAi = useHockiaAiSheet((st) => st.show)
   const [aiTip, setAiTip] = useState(() => { try { return !localStorage.getItem('hockia-ai-tip-seen') } catch { return false } })
@@ -300,6 +316,10 @@ export default function OpportunitiesPage() {
   }
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [isSyncingNewVacancies, setIsSyncingNewVacancies] = useState(false)
+  // The "new opportunity" box is for one that arrives while a list is on
+  // screen. What was published before this visit is in the list this visit
+  // reads, so the box waits until that count has been cleared (fault 68).
+  const [seenMarked, setSeenMarked] = useState(false)
 
   // Restore scroll on POP-back from /opportunities/:id so the X-close
   // (now navigate(-1)) lands the user exactly where they were. Gated on
@@ -489,13 +509,17 @@ export default function OpportunitiesPage() {
             return (data as unknown as { opportunity_id: string; status: string | null; applied_at: string | null; opportunities: { status: string | null } | null }[]) ?? []
           },
         })
-        setUserApplications(appliedRows.map((app) => app.opportunity_id))
+        const appliedIds = appliedRows.map((app) => app.opportunity_id)
+        setUserApplications(appliedIds)
+        if (!listShown.current || shouldSkipCache) setOrderApplied(appliedIds)
         // The Applied tab opens My applications on Active: count what it shows there, not the archive too.
         setActiveApplicationCount(appliedRows.filter((a) => isActiveApplication(a.status, a.opportunities?.status === 'open')).length)
         setApplicationStatuses(Object.fromEntries(appliedRows.filter((a) => a.status).map((a) => [a.opportunity_id, a.status as string])))
         setAppliedAt(Object.fromEntries(appliedRows.filter((a) => a.applied_at).map((a) => [a.opportunity_id, a.applied_at as string])))
       } catch (error) {
         logger.error('Error fetching user applications:', error)
+      } finally {
+        setAppsAnswered(true)
       }
     }, { userId: user.id })
   }, [user, profile])
@@ -503,7 +527,7 @@ export default function OpportunitiesPage() {
   useEffect(() => {
     fetchVacancies()
     fetchUserApplications()
-    void markSeen()
+    void Promise.resolve(markSeen()).catch(() => undefined).finally(() => setSeenMarked(true))
   }, [fetchVacancies, fetchUserApplications, markSeen])
 
   // SEO meta tags
@@ -649,8 +673,10 @@ export default function OpportunitiesPage() {
   // A featured card over a list of one or two roles only repeats them: it needs three.
   const featured = useMemo(() => (withRails && mobileList.length >= 3 ? pickFeatured(mobileList, relevance) : null), [withRails, mobileList, relevance])
   const rails = useMemo(() => (withRails ? buildRails(mobileList, relevance, featured?.id ?? null) : []), [withRails, mobileList, relevance, featured])
+  // The mark on a card follows the live answer; the order follows `orderApplied`.
   const appliedSet = useMemo(() => new Set(userApplications), [userApplications])
-  const sections = useMemo(() => (isPhone && structured ? splitSections(mobileList, relevance, appliedSet) : { forYou: [], more: mobileList }), [isPhone, structured, mobileList, relevance, appliedSet])
+  const orderSet = useMemo(() => new Set(orderApplied), [orderApplied])
+  const sections = useMemo(() => (isPhone && structured ? splitSections(mobileList, relevance, orderSet) : { forYou: [], more: mobileList }), [isPhone, structured, mobileList, relevance, orderSet])
   const quickFilters = useMemo(() => buildQuickFilters(phoneBase, roleFilters, { ownTeam: myTeam, viewerIsEuEligible }), [phoneBase, roleFilters, myTeam, viewerIsEuEligible])
   const loosened = useMemo(() => (mobileList.length === 0 && phoneBase.length > 0 ? loosenedSets(phoneBase, roleFilters, viewerIsEuEligible, myTeam) : []), [mobileList.length, phoneBase, roleFilters, viewerIsEuEligible, myTeam])
   const teamShown = roleFilters.gender === 'Women' || roleFilters.gender === 'Men' || roleFilters.gender === 'Mixed' ? roleFilters.gender : null
@@ -999,7 +1025,7 @@ export default function OpportunitiesPage() {
           ) : (
           <>
           {/* New opportunities banner */}
-          {opportunityCount > 0 && (
+          {opportunityCount > 0 && seenMarked && !isLoading && (
             <div className="mx-5 mb-6 flex flex-col gap-3 rounded-xl border border-hockia-primary/10 bg-hockia-primary/5 p-4 text-gray-900 sm:flex-row sm:items-center sm:justify-between lg:mx-0">
               <div>
                 <p className="font-semibold text-sm">
