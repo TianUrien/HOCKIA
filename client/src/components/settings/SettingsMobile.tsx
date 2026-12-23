@@ -1,5 +1,5 @@
 import { useAiConsent } from '@/hooks/useAiConsent'
-import { AI_PROVIDERS, setAiConsent } from '@/lib/aiConsent'
+import { AI_PROVIDERS, ensureAiConsent, setAiConsent } from '@/lib/aiConsent'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { Capacitor } from '@capacitor/core'
 import { openCookieChoice } from '@/lib/cookieConsent'
@@ -443,9 +443,10 @@ function Privacy({ back, go }: { back: () => void; go: (s: SettingsSection) => v
         )}
       </SettingsGroup>
 
-      {/* Fault 71: the answer to "Before Hockia AI answers", kept on this device. Tap to change. */}
+      {/* Fault 71: the answer to "Before Hockia AI answers", kept on this device.
+          Off is immediate; on opens the same sheet, and only Allow turns it on. */}
       <SettingsGroup label={tAi('consent.settingsRow')} footer={tAi('consent.settingsFooter', { providers: AI_PROVIDERS })}>
-        <SettingsRow title={tAi('consent.settingsRow')} value={aiAllowed ? tAi('consent.allowed') : tAi('consent.notAllowed')} onClick={() => setAiConsent(!aiAllowed)} chevron={false} />
+        <SettingsRow title={tAi('consent.settingsRow')} trailing={<SettingsSwitch label={tAi('consent.settingsRow')} checked={aiAllowed} onChange={() => { if (aiAllowed) setAiConsent(false); else void ensureAiConsent() }} />} />
       </SettingsGroup>
 
       <SettingsGroup label={t('mobilePrivacy.safety')} footer={t('mobilePrivacy.safetyFooter')}>

@@ -199,3 +199,22 @@ describe('a member who never allows it can still apply', () => {
   })
 })
 
+describe('the Settings switch', () => {
+  // On must go through the sheet: only "Allow and continue" may store the
+  // answer. Neither screen may flip it on by itself.
+  it.each(['src/components/settings/SettingsMobile.tsx', 'src/pages/SettingsPage.tsx'])('%s turns on only through the sheet', (file) => {
+    const source = readFileSync(resolve(process.cwd(), file), 'utf8')
+    expect(source).toMatch(/if \(aiAllowed\) setAiConsent\(false\); else void ensureAiConsent\(\)/)
+    expect(source).not.toMatch(/setAiConsent\((true|!aiAllowed)\)/)
+  })
+
+  it('on from Settings: the sheet, and "Not now" leaves it off', async () => {
+    const p = ensureAiConsent()
+    await sheet()
+    expect(hasAiConsent()).toBe(false)
+    await act(async () => { fireEvent.click(screen.getByTestId('ai-consent-not-now')) })
+    expect(await p).toBe(false)
+    expect(hasAiConsent()).toBe(false)
+  })
+})
+

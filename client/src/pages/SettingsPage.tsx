@@ -1,5 +1,5 @@
 import { useAiConsent } from '@/hooks/useAiConsent'
-import { AI_PROVIDERS, setAiConsent } from '@/lib/aiConsent'
+import { AI_PROVIDERS, ensureAiConsent, setAiConsent } from '@/lib/aiConsent'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { useState, useEffect } from 'react'
 import { PageSurface } from '@/components/nav/PageSurface'
@@ -1016,7 +1016,8 @@ export default function SettingsPage() {
                   </button>
                 </div>
 
-                {/* Fault 71: the answer to "Before Hockia AI answers", kept on this device. */}
+                {/* Fault 71: the answer to "Before Hockia AI answers", kept on this device.
+                    Off is immediate; on opens the same sheet, and only Allow turns it on. */}
                 <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                   <div className="flex-1 pr-4">
                     <p className="text-gray-900 font-medium text-sm">{tAi('consent.settingsRow')}</p>
@@ -1024,11 +1025,14 @@ export default function SettingsPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setAiConsent(!aiAllowed)}
+                    role="switch"
+                    aria-checked={aiAllowed}
+                    onClick={() => { if (aiAllowed) setAiConsent(false); else void ensureAiConsent() }}
+                    aria-label={`${tAi('consent.settingsRow')}: ${aiAllowed ? tAi('consent.allowed') : tAi('consent.notAllowed')}`}
                     data-testid="settings-ai-consent"
-                    className="min-h-[44px] rounded-full border border-gray-200 bg-white px-4 text-sm font-medium text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 ${switchTrackClass(aiAllowed)}`}
                   >
-                    {aiAllowed ? tAi('consent.allowed') : tAi('consent.notAllowed')}
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${aiAllowed ? 'translate-x-6' : 'translate-x-1'}`} />
                   </button>
                 </div>
 

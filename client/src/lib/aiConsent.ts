@@ -13,9 +13,11 @@
  *    network call. A handler that forgot the first layer then fails like an
  *    unavailable service instead of sending.
  *
- * Calls that run without a tap (the recruiter's opinion card, the note on a
- * player's application, the decline draft) are not gated here; they are
- * listed in docs/design-handoff/decisions.md.
+ * Calls that used to run without a tap (the recruiter's opinion card, the
+ * note on a player's application, the decline draft, a campaign's "where
+ * members find it") never run without permission either: each waits for
+ * `hasAiConsent()` and, except the campaign step, shows a small button that
+ * asks. Listed in docs/design-handoff/decisions.md.
  */
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
