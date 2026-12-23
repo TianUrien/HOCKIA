@@ -1,3 +1,4 @@
+import { aiInvoke, ensureAiConsent } from '@/lib/aiConsent'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBackGuard } from '@/hooks/useBackGuard'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -207,7 +208,7 @@ export default function PostRoleScreen({ draftId }: Props) {
   const showAi = useHockiaAiSheet((st) => st.show)
   const fillFromWords = async (text: string): Promise<AiFillResult> => {
     try {
-      const { data, error } = await supabase.functions.invoke('role-description-draft', { body: { mode: 'from_text', text: text.slice(0, AI_TEXT_MAX), locale: currentLanguage() } })
+      const { data, error } = await aiInvoke('role-description-draft', { body: { mode: 'from_text', text: text.slice(0, AI_TEXT_MAX), locale: currentLanguage() } })
       if (error) throw error
       const res = data as { draft?: AiRoleDraft | null; reason?: string } | null
       trackDbEvent('hockia_ai_form_fill', 'opportunity', undefined, { result: res?.draft ? 'draft' : res?.reason ?? 'failed' })
@@ -244,7 +245,7 @@ export default function PostRoleScreen({ draftId }: Props) {
     const base = draftRef.current
     if (!base) return 'failed'
     try {
-      const { data, error } = await supabase.functions.invoke('role-description-draft', { body: { mode: 'revise', draft: draftToAi(base), instruction, locale: currentLanguage() } })
+      const { data, error } = await aiInvoke('role-description-draft', { body: { mode: 'revise', draft: draftToAi(base), instruction, locale: currentLanguage() } })
       if (error) throw error
       const res = data as { draft?: AiRoleDraft | null; reason?: string } | null
       trackDbEvent('hockia_ai_revise', 'opportunity', undefined, { result: res?.draft ? 'draft' : res?.reason ?? 'failed' })
@@ -549,9 +550,10 @@ export default function PostRoleScreen({ draftId }: Props) {
 
   const draftWithAI = async () => {
     if (drafting) return
+    if (!(await ensureAiConsent())) return
     setDrafting(true)
     try {
-      const { data, error } = await supabase.functions.invoke('role-description-draft', {
+      const { data, error } = await aiInvoke('role-description-draft', {
         body: {
           answers: {
             type: draft.type,

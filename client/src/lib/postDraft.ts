@@ -1,5 +1,5 @@
+import { aiInvoke } from '@/lib/aiConsent'
 import { create } from 'zustand'
-import { supabase } from '@/lib/supabase'
 import { currentLanguage } from '@/i18n'
 
 // "Write a post with me" (Create with Hockia AI, founder decision 3, 2026-12-11):
@@ -15,7 +15,7 @@ export type PostDraftFailure = 'unavailable' | 'limit'
 export type PostDraftResult = { post: string } | { post: null; reason: PostDraftFailure }
 
 export async function draftPost(note: string): Promise<PostDraftResult> {
-  const { data, error } = await supabase.functions.invoke('post-draft', { body: { note, locale: currentLanguage() } })
+  const { data, error } = await aiInvoke('post-draft', { body: { note, locale: currentLanguage() } })
   if (error) return { post: null, reason: 'unavailable' }
   const r = data as { post?: unknown; reason?: unknown } | null
   if (typeof r?.post === 'string' && r.post.trim()) return { post: r.post }

@@ -1,3 +1,4 @@
+import { ensureAiConsent } from '@/lib/aiConsent'
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -243,14 +244,16 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   useEffect(() => {
     if (!open) return
     // A sheet opened over the builder (attach menu) handles its own Escape.
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !moreOpen && !feedbackOpen && !document.querySelector('[data-testid="builder-attach-menu"]')) close() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !moreOpen && !feedbackOpen && !document.querySelector('[data-testid="builder-attach-menu"], [data-testid="ai-consent-sheet"]')) close() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, close, moreOpen, feedbackOpen])
 
-  const send = useCallback((text: string, shown?: string) => {
+  const send = useCallback(async (text: string, shown?: string) => {
     const t = text.trim()
     if (!t || isPending) return
+    // Asked before anything changes: on "Not now" the words stay in the composer.
+    if (!(await ensureAiConsent())) return
     // Opened on a role (handoff B4): questions are about that role.
     // A prepared prompt goes to Hockia AI in English; the bubble shows it as the member read it.
     const shownText = shown && shown.trim() !== t ? shown.trim() : undefined
@@ -334,6 +337,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   const runFill = async (text: string) => {
     const words = text.trim()
     if (words.length < 3 || fillState === 'drafting' || !screen?.fill) return
+    if (!(await ensureAiConsent())) return
     setFillState('drafting')
     const result = await screen.fill(words).catch(() => 'failed' as const)
     if (result === 'filled') { setFillState('idle'); setInput(''); close(); return }

@@ -1,3 +1,4 @@
+import { ensureAiConsent } from '@/lib/aiConsent'
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { MascotAvatar } from '@/components/hockiaAi/mascot'
@@ -23,6 +24,7 @@ export function ApplicantsAiSummary({ roleId, pending, expiryDays, className }: 
   if (pending.length < 2) return null
   const run = async () => {
     if (busy) return
+    if (!(await ensureAiConsent())) return
     setBusy(true); setNote(null)
     const res = await summariseApplicants(roleId, pending, expiryDays)
     trackDbEvent('hockia_ai_applicants_summary', 'vacancy', roleId, { applicants: pending.length, ok: res.ok })

@@ -106,3 +106,27 @@ Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
   configurable: true,
   value: 320
 })
+
+// Fault 71: Hockia AI asks for permission before it sends anything. Tests of
+// the AI flows run as a member who already allowed it; aiConsentFault71.test.tsx
+// (which unmocks this) covers the asking itself. A complete stand-in, never
+// the real module: loading it would load the real Supabase client, which CI
+// (no env file) cannot build.
+vi.mock('@/lib/aiConsent', () => {
+  class AiConsentDeclined extends Error {
+    constructor() { super('ai_consent_declined'); this.name = 'AiConsentDeclined' }
+  }
+  return {
+    AI_PROVIDERS: 'Anthropic',
+    AiConsentDeclined,
+    hasAiConsent: () => true,
+    setAiConsent: () => {},
+    onAiConsentChange: () => () => {},
+    ensureAiConsent: () => Promise.resolve(true),
+    aiInvoke: async (name: string, options?: unknown) => {
+      const { supabase } = await import('@/lib/supabase')
+      return supabase.functions.invoke(name, options as never)
+    },
+  }
+})
+

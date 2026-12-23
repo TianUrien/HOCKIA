@@ -1,3 +1,5 @@
+import { AiConsentButton } from '@/components/hockiaAi/AiConsentButton'
+import { useAiConsent } from '@/hooks/useAiConsent'
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
@@ -41,6 +43,8 @@ export function DeclineSheet({ open, applicationId, firstName, hasName = true, o
   const [aiDraft, setAiDraft] = useState<string | null>(null)
   const [drafting, setDrafting] = useState(false)
   const reqRef = useRef(0)
+  // Without permission nothing is drafted: the field is empty and ready, with a button to ask (fault 71).
+  const aiAllowed = useAiConsent()
 
   useEffect(() => {
     if (!open) { setReason(null); setNote(''); setEdited(false); setAiDraft(null) }
@@ -48,7 +52,7 @@ export function DeclineSheet({ open, applicationId, firstName, hasName = true, o
   }, [open, initialReason])
 
   useEffect(() => {
-    if (!open || !reason || edited) return
+    if (!open || !reason || edited || !aiAllowed) return
     const req = ++reqRef.current
     setDrafting(true)
     void (async () => {
@@ -65,7 +69,7 @@ export function DeclineSheet({ open, applicationId, firstName, hasName = true, o
         if (req === reqRef.current) setDrafting(false)
       }
     })()
-  }, [open, reason, edited, applicationId])
+  }, [open, reason, edited, applicationId, aiAllowed])
 
   const showsAiDraft = drafting || (aiDraft !== null && note === aiDraft)
   const canSend = Boolean(reason) && note.trim().length > 0 && note.length <= MAX && !drafting
@@ -100,6 +104,7 @@ export function DeclineSheet({ open, applicationId, firstName, hasName = true, o
             ) : (
               <span className="text-caption font-semibold text-ink-2" data-testid="decline-note-own">{t('declineSheet.ownNote')}</span>
             )}
+            {!aiAllowed && !edited && <AiConsentButton kind="write" onAllowed={() => {}} testId="decline-ai-consent" />}
             <textarea
               value={note}
               onChange={(e) => { setNote(e.target.value); setEdited(true) }}

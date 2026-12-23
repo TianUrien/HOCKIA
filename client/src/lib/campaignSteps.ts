@@ -5,6 +5,7 @@
  * day window, links needed only for product and offer); what changes is that
  * every missing item of a step shows at once, on Continue or Publish.
  */
+import { aiInvoke, hasAiConsent } from '@/lib/aiConsent'
 import { supabase } from '@/lib/supabase'
 import { tBrands } from '@/i18n/ns/brands'
 import {
@@ -148,6 +149,8 @@ export function cardSummary(f: OfferFields): string {
  * Hockia could not tell or is not available: the brand then picks it.
  */
 export async function inferCampaignNeed(title: string, body: string): Promise<{ need: Need | null; reason?: string }> {
+  // Runs by itself as the brand writes: never asks, and sends nothing without permission (fault 71).
+  if (!hasAiConsent()) return { need: null, reason: 'unavailable' }
   const { data, error } = await supabase.functions.invoke('campaign-draft', { body: { mode: 'need', title, body } })
   if (error) return { need: null, reason: 'unavailable' }
   const res = data as { need?: Need | null; reason?: string } | null
@@ -163,7 +166,7 @@ export async function inferCampaignNeed(title: string, body: string): Promise<{ 
 export async function reviseCampaign(f: OfferFields, need: Need | null, brandCountryId: number | null, instruction: string): Promise<{ draft: CampaignDraft; sentPlace: CampaignDraft['place'] } | { draft: null; reason: 'limit' | 'unavailable' }> {
   const sentPlace: CampaignDraft['place'] = placeMode(f, brandCountryId) === 'my_country' ? 'my_country' : 'everywhere'
   const draft: CampaignDraft = { objective: f.objective ?? 'offer', title: f.title ?? '', body: f.body ?? '', need, roles: f.roles, place: sentPlace, perk: f.perk || null, promo_code: f.promo_code || null }
-  const { data, error } = await supabase.functions.invoke('campaign-draft', { body: { mode: 'revise', draft, instruction } })
+  const { data, error } = await aiInvoke('campaign-draft', { body: { mode: 'revise', draft, instruction } })
   if (error) return { draft: null, reason: 'unavailable' }
   const res = data as { draft?: CampaignDraft | null; reason?: string } | null
   return res?.draft ? { draft: res.draft, sentPlace } : { draft: null, reason: res?.reason === 'limit' ? 'limit' : 'unavailable' }

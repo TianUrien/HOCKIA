@@ -785,5 +785,20 @@
     "myCountry": "My country",
     "chooseCountries": "Choose countries",
     "unusable": "I could not use that. Pick an option or try other words."
+  },
+  "consent": {
+    "title": "Before Hockia AI answers",
+    "body": "Hockia AI uses technology from {{providers}}. To answer you, we send it what you write or attach, like your CV or photos, and the profile and opportunity details needed.",
+    "check": "You check everything before it goes on your profile.",
+    "privacy": "Privacy policy",
+    "allow": "Allow and continue",
+    "notNow": "Not now",
+    "settingsRow": "Hockia AI",
+    "allowed": "Allowed",
+    "notAllowed": "Not allowed",
+    "settingsFooter": "Hockia AI sends what you write or attach to {{providers}} to answer you. When it is not allowed, Hockia AI asks before it sends anything.",
+    "show": "Show with Hockia AI",
+    "write": "Write it with Hockia AI",
+    "explain": "Explain with Hockia AI"
   }
 }

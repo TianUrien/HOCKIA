@@ -1,3 +1,5 @@
+import { AiConsentButton } from '@/components/hockiaAi/AiConsentButton'
+import { useAiConsent } from '@/hooks/useAiConsent'
 import { useEffect, useState } from 'react'
 import { Send, Eye, CheckCircle, CircleDot, Clock, Sparkles } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -104,6 +106,8 @@ export default function ApplicationTimeline({ opportunityId }: ApplicationTimeli
   const [history, setHistory] = useState<HistoryRow[]>([])
   const [firstViewedAt, setFirstViewedAt] = useState<string | null>(null)
   const [aiMessage, setAiMessage] = useState<string | null>(null)
+  const aiAllowed = useAiConsent()
+  const [canExplain, setCanExplain] = useState(false)
   const [noteOriginal, setNoteOriginal] = useState<string | null>(null)
   const [messageKind, setMessageKind] = useState<MessageKind>('ai')
   const [deadline, setDeadline] = useState<string | null>(null)
@@ -196,6 +200,14 @@ export default function ApplicationTimeline({ opportunityId }: ApplicationTimeli
       // deterministic client fallback if the edge function is unreachable.
       const latestReason = [...hist].reverse().find((h) => playerApplicationStatusBadge(h.new_status))?.reason ?? null
       const fallback = applicationStatusFallbackMessage(status, latestReason)
+      // Without permission nothing is sent: the status reads as it does when Hockia AI is away (fault 71).
+      if (!aiAllowed) {
+        setMessageKind('plain')
+        setAiMessage(fallback)
+        setCanExplain(true)
+        return
+      }
+      setCanExplain(false)
       try {
         const { data, error } = await supabase.functions.invoke('application-feedback', {
           body: { application_id: appId, locale: currentLanguage() },
@@ -225,7 +237,7 @@ export default function ApplicationTimeline({ opportunityId }: ApplicationTimeli
     return () => {
       cancelled = true
     }
-  }, [opportunityId, user])
+  }, [opportunityId, user, aiAllowed])
 
   // No application resolved (e.g. not actually applied) → render nothing.
   if (!loading && !resolved) return null
@@ -311,6 +323,7 @@ export default function ApplicationTimeline({ opportunityId }: ApplicationTimeli
                     <span>{node.message}</span>
                   </p>
                 ) : null}
+                {node.message && canExplain && !aiAllowed && <div className="mt-1.5 flex"><AiConsentButton kind="explain" onAllowed={() => {}} testId="timeline-ai-consent" /></div>}
               </div>
             </li>
           )

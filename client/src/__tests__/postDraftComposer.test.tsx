@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const invoke = vi.fn()
 vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: (...a: unknown[]) => invoke(...a) } } }))
@@ -49,7 +49,8 @@ describe('PostDraftComposer', () => {
     expect(send).toBeDisabled()
     fireEvent.change(screen.getByTestId('hockia-ai-post-input'), { target: { value: 'we won today' } })
     await act(async () => { fireEvent.click(send) })
-    expect(onWritten).toHaveBeenCalledWith('First win of the season.')
+    // The permission check comes first (fault 71), so the answer is a moment later.
+    await waitFor(() => expect(onWritten).toHaveBeenCalledWith('First win of the season.'))
   })
 
   it('says why when it cannot write, and keeps the words to try again', async () => {
@@ -58,7 +59,7 @@ describe('PostDraftComposer', () => {
     render(<PostDraftComposer onWritten={onWritten} onWriteMyself={vi.fn()} />)
     fireEvent.change(screen.getByTestId('hockia-ai-post-input'), { target: { value: 'we won today' } })
     await act(async () => { fireEvent.click(screen.getByTestId('hockia-ai-post-send')) })
-    expect(screen.getByTestId('hockia-ai-post-failed')).toHaveTextContent('Try again tomorrow')
+    expect(await screen.findByTestId('hockia-ai-post-failed')).toHaveTextContent('Try again tomorrow')
     expect(screen.getByTestId('hockia-ai-post-input')).toHaveValue('we won today')
     expect(onWritten).not.toHaveBeenCalled()
   })

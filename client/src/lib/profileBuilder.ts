@@ -1,3 +1,4 @@
+import { aiInvoke } from '@/lib/aiConsent'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { currentLanguage } from '@/i18n'
@@ -111,7 +112,7 @@ export async function readForProfile(text: string, att: BuilderAttachments): Pro
     const links = [...new Set([...att.links, ...linksInText(text)])].slice(0, LINKS_MAX)
     const cv = att.cv ? { base64: await fileToBase64(att.cv), name: att.cv.name } : null
     const photos = await Promise.all(att.photos.slice(0, PHOTOS_MAX).map(async (f, index) => ({ index, ...(await photoThumb(f)) })))
-    const { data, error } = await supabase.functions.invoke('profile-builder', { body: { text: text.trim().slice(0, TEXT_MAX), links, cv, photos, locale: currentLanguage() } })
+    const { data, error } = await aiInvoke('profile-builder', { body: { text: text.trim().slice(0, TEXT_MAX), links, cv, photos, locale: currentLanguage() } })
     if (error) {
       const status = (error as { context?: { status?: number } }).context?.status
       return { ok: false, reason: status === 413 ? 'cv_too_large' : status === 400 ? 'nothing' : 'error' }

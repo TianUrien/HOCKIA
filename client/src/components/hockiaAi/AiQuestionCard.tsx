@@ -1,3 +1,4 @@
+import { ensureAiConsent } from '@/lib/aiConsent'
 import { useEffect, useState } from 'react'
 import { ArrowUp, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -37,6 +38,7 @@ export function AiQuestionCard({ question, index, total, onChip, onTyped, onSkip
   const send = async () => {
     const answer = text.trim()
     if (answer.length < 1 || busy) return
+    if (!(await ensureAiConsent())) return
     setBusy(true)
     setFailed(null)
     const res = await onTyped(answer).catch((): AnswerResult => 'failed')

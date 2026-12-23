@@ -19,6 +19,7 @@
  * shown subtly so recruiters see they have a soft cap.
  */
 
+import { AiConsentButton } from '@/components/hockiaAi/AiConsentButton'
 import { useEffect, useState } from 'react'
 import {
   Sparkles,
@@ -60,7 +61,7 @@ function isFeatureEnabled(): boolean {
 export default function AIOpinionPanel({ candidate, className = '' }: AIOpinionPanelProps) {
   const t = useHockiaAiT()
   const featureEnabled = isFeatureEnabled()
-  const { status, regenerate, submitFeedback } = useAIOpinion(candidate, { enabled: featureEnabled })
+  const { status, regenerate, load, submitFeedback } = useAIOpinion(candidate, { enabled: featureEnabled })
   const [citationsOpen, setCitationsOpen] = useState(false)
   // Phase 2 Slice A: feedback state. `rating` is the rating this
   // session has submitted (filled icon for visual confirmation).
@@ -178,6 +179,10 @@ export default function AIOpinionPanel({ candidate, className = '' }: AIOpinionP
           </p>
         </div>
       </header>
+
+      {status.kind === 'needs_consent' && (
+        <div className="mt-2 flex"><AiConsentButton kind="show" onAllowed={() => void load()} testId="ai-opinion-consent" /></div>
+      )}
 
       {status.kind === 'loading' && (
         <div className="space-y-2 mt-2" aria-busy="true" aria-live="polite">

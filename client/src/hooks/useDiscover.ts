@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { useAuthStore } from '@/lib/auth'
 import { currentLanguage } from '@/i18n'
-import { allDone, applyStep, streamNlSearch, type AiStep } from '@/lib/aiStream'
+import { aiAllowed, allDone, applyStep, streamNlSearch, type AiStep } from '@/lib/aiStream'
 import { useHockiaAiSheet, type AiScreen, type AiScreenKind } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { chatKind, chatSummary, chatTitle, forStorage, loadChat, saveChat } from '@/lib/aiChats'
 
@@ -15,6 +15,7 @@ import { chatKind, chatSummary, chatTitle, forStorage, loadChat, saveChat } from
  *  of surfacing "I had trouble connecting". A genuinely dead session (refresh
  *  throws) falls through to the normal error path. */
 export async function invokeNlSearch(input: Record<string, unknown>) {
+  if (!(await aiAllowed())) return { data: null, error: new Error('ai_consent_declined') }
   // The member's interface language: Hockia AI answers in it.
   const body = { ...input, locale: currentLanguage() }
   let res = await supabase.functions.invoke('nl-search', { body })
@@ -430,6 +431,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
   sendMessage: async (query: string, extra?: Record<string, unknown>, meta?: { roleLabel?: string; shown?: string }) => {
     const trimmed = query.trim()
     if (!trimmed || get().isPending) return
+    if (!(await aiAllowed())) return
     if (meta?.roleLabel && !get().messages.length) set({ chatRoleLabel: meta.roleLabel })
 
     const userMsg: DiscoverChatMessage = {

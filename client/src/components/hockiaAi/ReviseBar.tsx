@@ -1,3 +1,4 @@
+import { ensureAiConsent } from '@/lib/aiConsent'
 import { useRef, useState } from 'react'
 import { ArrowUp, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -20,6 +21,7 @@ export function ReviseBar({ onRevise, testId = 'hockia-ai-revise' }: { onRevise:
   const submit = async () => {
     const instruction = text.trim()
     if (instruction.length < 2 || busy) return
+    if (!(await ensureAiConsent())) return
     setBusy(true)
     setState(null)
     const res = await onRevise(instruction).catch((): ReviseResult => 'failed')
