@@ -182,9 +182,12 @@ export default function PrivacyPolicy() {
                 <li><strong>Sentry:</strong> Error monitoring and crash reporting. When errors occur, diagnostic data (including device type, browser, and error details) is sent to Sentry to help us identify and fix issues. On the website, and only after you accept cookies, Sentry may also record some visits, with text and images hidden, so we can see what led to an error.</li>
                 <li><strong>Resend:</strong> Transactional and notification email delivery. Your email address and name are shared with Resend solely for the purpose of delivering emails from Hockia.</li>
                 <li><strong>Cloudflare Turnstile:</strong> Bot protection on email sign-in, sign-up, and password reset. It receives technical data from your browser to tell people from automated traffic.</li>
+                <li><strong>Cloudflare Stream:</strong> Stores and plays the videos members upload. When you watch a video, Cloudflare receives technical request data, such as your IP address.</li>
+                <li><strong>Google Maps Platform (Places):</strong> Suggests places when you search for a location. What you type in that field is sent to Google, with technical request data such as your IP address.</li>
                 <li><strong>AI model provider (Anthropic, Claude):</strong> Generates Hockia AI replies from what you send and the Platform information needed to answer. Under its commercial terms, the provider does not use this data to train its models. By default it deletes the data within 30 days, and it may keep some of it longer for safety or legal reasons.</li>
                 <li><strong>Sign-in providers (Google, Apple, Meta):</strong> Authenticate you when you choose to sign in with them, as described in section 2.1.1.</li>
                 <li><strong>Web Push Services:</strong> Push notification delivery through browser APIs. Your push subscription token is stored to deliver notifications.</li>
+                <li><strong>Apple Push Notification service and Firebase Cloud Messaging (Google):</strong> Deliver notifications to the iOS and Android apps, if you allow them. They receive an identifier for your device and the title and text of the notification.</li>
               </ul>
               <p className="font-medium mt-4">
                 We do not sell, rent, or trade your personal data to any third party. We do not share your data with advertisers.
