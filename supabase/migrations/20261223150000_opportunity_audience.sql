@@ -16,6 +16,7 @@ CREATE OR REPLACE FUNCTION public.opportunity_audience_tier(
   p_opp_gender text,
   p_eu_required boolean,
   p_gender text,
+  p_playing_category text,
   p_position text,
   p_secondary_position text,
   p_nat1 integer,
@@ -29,7 +30,16 @@ AS $$
     SELECT
       lower(trim(coalesce(p_opp_position, ''))) AS opos,
       lower(trim(coalesce(p_opp_gender, '')))   AS ogen,
-      lower(trim(coalesce(p_gender, '')))       AS g,
+      -- Gender wins when it is known, so this agrees with
+      -- check_application_eligibility. Without it, the team the member plays
+      -- in says it: adult_women and girls, adult_men and boys. Mixed or
+      -- nothing stays unknown, and unknown never excludes.
+      CASE
+        WHEN lower(trim(coalesce(p_gender, ''))) <> '' THEN lower(trim(p_gender))
+        WHEN lower(trim(coalesce(p_playing_category, ''))) IN ('adult_women', 'girls') THEN 'women'
+        WHEN lower(trim(coalesce(p_playing_category, ''))) IN ('adult_men', 'boys') THEN 'men'
+        ELSE ''
+      END AS g,
       lower(trim(coalesce(p_position, '')))     AS p1,
       lower(trim(coalesce(p_secondary_position, ''))) AS p2
   )
@@ -60,7 +70,7 @@ AS $$
   FROM v;
 $$;
 
-COMMENT ON FUNCTION public.opportunity_audience_tier(text, text, text, boolean, text, text, text, integer, integer) IS
+COMMENT ON FUNCTION public.opportunity_audience_tier(text, text, text, boolean, text, text, text, text, integer, integer) IS
   'Who a new opening reaches: match (Activity, push, email), same_team (Activity only) or NULL. One rule for the trigger and notify-vacancy.';
 
 -- The audience of one opening, for the email function. Hidden profiles
@@ -84,7 +94,7 @@ AS $$
   CROSS JOIN LATERAL (
     SELECT public.opportunity_audience_tier(
       o.opportunity_type::text, o.position::text, o.gender::text, o.eu_passport_required,
-      p.gender, p.position, p.secondary_position, p.nationality_country_id, p.nationality2_country_id
+      p.gender, p.playing_category, p.position, p.secondary_position, p.nationality_country_id, p.nationality2_country_id
     ) AS tier
   ) t
   WHERE o.id = p_opportunity_id
@@ -93,8 +103,8 @@ $$;
 
 REVOKE ALL ON FUNCTION public.opportunity_audience(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.opportunity_audience(uuid) TO service_role;
-REVOKE ALL ON FUNCTION public.opportunity_audience_tier(text, text, text, boolean, text, text, text, integer, integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.opportunity_audience_tier(text, text, text, boolean, text, text, text, integer, integer) TO service_role;
+REVOKE ALL ON FUNCTION public.opportunity_audience_tier(text, text, text, boolean, text, text, text, text, integer, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.opportunity_audience_tier(text, text, text, boolean, text, text, text, text, integer, integer) TO service_role;
 
 -- The trigger: same announcement as before (first publication only), to the
 -- audience above. A 'same_team' row carries metadata.quiet = true, which
@@ -169,7 +179,7 @@ BEGIN
   CROSS JOIN LATERAL (
     SELECT public.opportunity_audience_tier(
       NEW.opportunity_type::text, NEW.position::text, NEW.gender::text, NEW.eu_passport_required,
-      p.gender, p.position, p.secondary_position, p.nationality_country_id, p.nationality2_country_id
+      p.gender, p.playing_category, p.position, p.secondary_position, p.nationality_country_id, p.nationality2_country_id
     ) AS tier
   ) t
   WHERE p.role = NEW.opportunity_type::text
@@ -200,29 +210,35 @@ DECLARE
 BEGIN
   FOR r IN
     SELECT * FROM (VALUES
-      -- name, type, opp position, opp team, eu, gender, pos1, pos2, nat1, nat2, expected
-      ('women goalkeeper to a women goalkeeper',        'player','goalkeeper','Women',false,'Women','goalkeeper',NULL,NULL::int,NULL::int,'match'),
-      ('women goalkeeper not to a men goalkeeper',      'player','goalkeeper','Women',false,'Men','goalkeeper',NULL,NULL,NULL,NULL),
-      ('women goalkeeper not to a women defender',      'player','goalkeeper','Women',false,'Women','defender','midfielder',NULL,NULL,NULL),
-      ('goalkeeper as second position gets it',         'player','goalkeeper','Men',false,'Men','defender','goalkeeper',NULL,NULL,'match'),
-      ('men defender to a men defender',                'player','defender','Men',false,'Men','defender',NULL,NULL,NULL,'match'),
-      ('men defender, second position defender',        'player','defender','Men',false,'Men','midfielder','defender',NULL,NULL,'match'),
-      ('men defender to a men forward: Activity only',  'player','defender','Men',false,'Men','forward',NULL,NULL,NULL,'same_team'),
-      ('outfield never to someone only a goalkeeper',   'player','defender','Men',false,'Men','goalkeeper',NULL,NULL,NULL,NULL),
-      ('goalkeeper with outfield second: Activity only','player','midfielder','Men',false,'Men','goalkeeper','defender',NULL,NULL,'same_team'),
-      ('Mixed reaches women',                           'player','forward','Mixed',false,'Women','forward',NULL,NULL,NULL,'match'),
-      ('Mixed reaches men',                             'player','forward','Mixed',false,'Men','forward',NULL,NULL,NULL,'match'),
-      ('Girls to women, not men',                       'player','forward','Girls',false,'Men','forward',NULL,NULL,NULL,NULL),
-      ('Girls to women',                                'player','forward','Girls',false,'Women','forward',NULL,NULL,NULL,'match'),
-      ('Boys to men, not women',                        'player','forward','Boys',false,'Women','forward',NULL,NULL,NULL,NULL),
-      ('missing team on the opening excludes nobody',   'player','forward',NULL,false,'Women','forward',NULL,NULL,NULL,'match'),
-      ('missing gender on the player never excludes',   'player','forward','Women',false,NULL,'forward',NULL,NULL,NULL,'match'),
-      ('missing position on the opening: as today',     'player',NULL,'Men',false,'Men','goalkeeper',NULL,NULL,NULL,'match'),
-      ('missing position on the player: as today',      'player','goalkeeper','Men',false,'Men',NULL,NULL,NULL,NULL,'match'),
-      ('coach opening: every coach',                    'coach',NULL,'Women',true,'Men',NULL,NULL,NULL,NULL,'match')
-    ) AS c(name, otype, opos, ogen, eu, g, p1, p2, n1, n2, expected)
+      -- name, type, opp position, opp team, eu, gender, playing category, pos1, pos2, nat1, nat2, expected
+      ('women goalkeeper to a women goalkeeper',        'player','goalkeeper','Women',false,'Women',NULL::text,'goalkeeper',NULL,NULL::int,NULL::int,'match'),
+      ('women goalkeeper not to a men goalkeeper',      'player','goalkeeper','Women',false,'Men',NULL,'goalkeeper',NULL,NULL,NULL,NULL),
+      ('women goalkeeper not to a women defender',      'player','goalkeeper','Women',false,'Women',NULL,'defender','midfielder',NULL,NULL,NULL),
+      ('goalkeeper as second position gets it',         'player','goalkeeper','Men',false,'Men',NULL,'defender','goalkeeper',NULL,NULL,'match'),
+      ('men defender to a men defender',                'player','defender','Men',false,'Men',NULL,'defender',NULL,NULL,NULL,'match'),
+      ('men defender, second position defender',        'player','defender','Men',false,'Men',NULL,'midfielder','defender',NULL,NULL,'match'),
+      ('men defender to a men forward: Activity only',  'player','defender','Men',false,'Men',NULL,'forward',NULL,NULL,NULL,'same_team'),
+      ('outfield never to someone only a goalkeeper',   'player','defender','Men',false,'Men',NULL,'goalkeeper',NULL,NULL,NULL,NULL),
+      ('goalkeeper with outfield second: Activity only','player','midfielder','Men',false,'Men',NULL,'goalkeeper','defender',NULL,NULL,'same_team'),
+      ('Mixed reaches women',                           'player','forward','Mixed',false,'Women',NULL,'forward',NULL,NULL,NULL,'match'),
+      ('Mixed reaches men',                             'player','forward','Mixed',false,'Men',NULL,'forward',NULL,NULL,NULL,'match'),
+      ('Girls to women, not men',                       'player','forward','Girls',false,'Men',NULL,'forward',NULL,NULL,NULL,NULL),
+      ('Girls to women',                                'player','forward','Girls',false,'Women',NULL,'forward',NULL,NULL,NULL,'match'),
+      ('Boys to men, not women',                        'player','forward','Boys',false,'Women',NULL,'forward',NULL,NULL,NULL,NULL),
+      ('missing team on the opening excludes nobody',   'player','forward',NULL,false,'Women',NULL,'forward',NULL,NULL,NULL,'match'),
+      ('missing gender on the player never excludes',   'player','forward','Women',false,NULL,NULL,'forward',NULL,NULL,NULL,'match'),
+      ('missing position on the opening: as today',     'player',NULL,'Men',false,'Men',NULL,'goalkeeper',NULL,NULL,NULL,'match'),
+      ('missing position on the player: as today',      'player','goalkeeper','Men',false,'Men',NULL,NULL,NULL,NULL,NULL,'match'),
+      ('no gender, boys team, women opening: out',      'player','forward','Women',false,NULL,'boys','forward',NULL,NULL,NULL,NULL),
+      ('no gender, girls team, women opening: match',   'player','forward','Women',false,NULL,'girls','forward',NULL,NULL,NULL,'match'),
+      ('no gender, girls team, men opening: out',       'player','forward','Men',false,NULL,'girls','forward',NULL,NULL,NULL,NULL),
+      ('no gender, adult_men team, men opening: match', 'player','forward','Men',false,NULL,'adult_men','forward',NULL,NULL,NULL,'match'),
+      ('no gender, mixed team: never excluded',         'player','forward','Women',false,NULL,'mixed','forward',NULL,NULL,NULL,'match'),
+      ('gender wins over the team category',            'player','forward','Women',false,'Women','adult_men','forward',NULL,NULL,NULL,'match'),
+      ('coach opening: every coach',                    'coach',NULL,'Women',true,'Men',NULL,NULL,NULL,NULL,NULL,'match')
+    ) AS c(name, otype, opos, ogen, eu, g, cat, p1, p2, n1, n2, expected)
   LOOP
-    t := public.opportunity_audience_tier(r.otype, r.opos, r.ogen, r.eu, r.g, r.p1, r.p2, r.n1, r.n2);
+    t := public.opportunity_audience_tier(r.otype, r.opos, r.ogen, r.eu, r.g, r.cat, r.p1, r.p2, r.n1, r.n2);
     IF t IS DISTINCT FROM r.expected THEN
       RAISE EXCEPTION 'opportunity_audience_tier: "%" gave %, expected %', r.name, coalesce(t, 'NULL'), coalesce(r.expected, 'NULL');
     END IF;
@@ -230,16 +246,16 @@ BEGIN
 
   -- EU passport, with real country ids.
   IF eu IS NOT NULL AND non_eu IS NOT NULL THEN
-    IF public.opportunity_audience_tier('player','forward','Men',true,'Men','forward',NULL,non_eu,NULL) IS NOT NULL THEN
+    IF public.opportunity_audience_tier('player','forward','Men',true,'Men',NULL,'forward',NULL,non_eu,NULL) IS NOT NULL THEN
       RAISE EXCEPTION 'EU required: a known non-EU nationality must be out';
     END IF;
-    IF public.opportunity_audience_tier('player','forward','Men',true,'Men','forward',NULL,non_eu,eu) IS DISTINCT FROM 'match' THEN
+    IF public.opportunity_audience_tier('player','forward','Men',true,'Men',NULL,'forward',NULL,non_eu,eu) IS DISTINCT FROM 'match' THEN
       RAISE EXCEPTION 'EU required: a second EU nationality must be in';
     END IF;
-    IF public.opportunity_audience_tier('player','forward','Men',true,'Men','forward',NULL,NULL,NULL) IS DISTINCT FROM 'match' THEN
+    IF public.opportunity_audience_tier('player','forward','Men',true,'Men',NULL,'forward',NULL,NULL,NULL) IS DISTINCT FROM 'match' THEN
       RAISE EXCEPTION 'EU required: a missing nationality never excludes';
     END IF;
-    IF public.opportunity_audience_tier('player','forward','Men',false,'Men','forward',NULL,non_eu,NULL) IS DISTINCT FROM 'match' THEN
+    IF public.opportunity_audience_tier('player','forward','Men',false,'Men',NULL,'forward',NULL,non_eu,NULL) IS DISTINCT FROM 'match' THEN
       RAISE EXCEPTION 'EU not required: nationality must not matter';
     END IF;
   END IF;

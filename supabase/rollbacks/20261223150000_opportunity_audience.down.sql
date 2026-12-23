@@ -86,4 +86,4 @@ END;
 $function$;
 
 DROP FUNCTION IF EXISTS public.opportunity_audience(uuid);
-DROP FUNCTION IF EXISTS public.opportunity_audience_tier(text, text, text, boolean, text, text, text, integer, integer);
+DROP FUNCTION IF EXISTS public.opportunity_audience_tier(text, text, text, boolean, text, text, text, text, integer, integer);
