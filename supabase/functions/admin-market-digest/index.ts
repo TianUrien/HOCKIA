@@ -22,6 +22,7 @@ import { corsHeaders } from '../_shared/cors.ts'
 import { assertServiceRole } from '../_shared/webhook-auth.ts'
 import { captureException, captureMessage } from '../_shared/sentry.ts'
 import { escapeHtml } from '../_shared/html-escape.ts'
+import { emailQuotaAlertLines, type EmailQuotaAlertPayload } from '../_shared/email-quota-alert.ts'
 import { sendTrackedEmail, createLogger } from '../_shared/email-sender.ts'
 import { evaluateMarketRules, type MarketRecommendation } from '../_shared/market-rules.ts'
 
@@ -158,52 +159,15 @@ function isAiSpendAlert(payload: any): payload is AiSpendAlertPayload {
  * queues a row with payload.kind = 'email_quota_alert', once per cycle at the
  * warning level and once at the hold level. Same queue, same recipient.
  */
-interface EmailQuotaAlertPayload {
-  kind: 'email_quota_alert'
-  level: 'warn' | 'hold'
-  used: number
-  limit: number
-  pct: number
-  our_sends: number
-  sign_in_emails: number
-  cycle_end: string
-}
-
 // deno-lint-ignore no-explicit-any
 function isEmailQuotaAlert(payload: any): payload is EmailQuotaAlertPayload {
   return !!payload && payload.kind === 'email_quota_alert'
 }
 
-function emailQuotaAlertLines(p: EmailQuotaAlertPayload): { subject: string; lines: string[] } {
-  const reset = new Date(p.cycle_end).toUTCString()
-  const used = `${p.used.toLocaleString('en-US')} of ${p.limit.toLocaleString('en-US')} emails (${p.pct}%)`
-  if (p.level === 'hold') {
-    return {
-      subject: `Hockia emails: bulk email is on hold (${p.pct}% of the month used)`,
-      lines: [
-        `Hockia has used ${used} of this month's sending allowance.`,
-        'From now until the allowance resets, these are not sent: opening emails, weekly digests, reminders and campaigns. They are dropped, not queued.',
-        'Still sent: sign-in and password emails, messages, applications, references and account notices. Notifications in the app and on phones are not affected.',
-        `The allowance resets on ${reset}.`,
-        `Of the total, ${p.sign_in_emails.toLocaleString('en-US')} are sign-in emails and ${p.our_sends.toLocaleString('en-US')} are Hockia's own.`,
-      ],
-    }
-  }
-  return {
-    subject: `Hockia emails: ${p.pct}% of the month's allowance used`,
-    lines: [
-      `Hockia has used ${used} of this month's sending allowance.`,
-      'Nothing is held yet. At the hold level, bulk email (openings, digests, reminders, campaigns) stops so that sign-in and password emails keep working.',
-      `The allowance resets on ${reset}.`,
-      `Of the total, ${p.sign_in_emails.toLocaleString('en-US')} are sign-in emails and ${p.our_sends.toLocaleString('en-US')} are Hockia's own.`,
-    ],
-  }
-}
-
 function buildEmailQuotaAlertHtml(lines: string[]): string {
   return `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1C1830;">
     ${lines.map((l) => `<p style="font-size: 15px; line-height: 1.5; margin: 0 0 14px;">${escapeHtml(l)}</p>`).join('\n    ')}
-    <p style="font-size: 13px; color: #6B7280; margin: 18px 0 0;">One alert per level per month. Levels and limit: app_settings keys starting with email_quota_.</p>
+    <p style="font-size: 13px; color: #6B7280; margin: 18px 0 0;">Recibes un solo aviso por nivel cada mes.</p>
   </div>`
 }
 
@@ -295,7 +259,7 @@ Deno.serve(async (req: Request) => {
       email = {
         subject,
         html: buildEmailQuotaAlertHtml(lines),
-        text: lines.join('\n\n'),
+        text: [...lines, 'Recibes un solo aviso por nivel cada mes.'].join('\n\n'),
         templateKey: 'admin_email_quota_alert',
         digest: 'email_quota_alert',
       }
@@ -335,14 +299,15 @@ Deno.serve(async (req: Request) => {
       metadata: { digest: email.digest, queue_id: record.id },
     })
 
-    if (!result.success) {
+    // A digest held by the quota guard is dropped on purpose: no error report.
+    if (!result.success && !result.held) {
       captureMessage(`admin-market-digest send failed: ${result.error ?? 'unknown'}`, 'error', { functionName: 'admin-market-digest' })
     }
     await supabase
       .from('admin_digest_queue')
       .update(result.success
         ? { sent_at: new Date().toISOString() }
-        : { error: result.error ?? 'send failed' })
+        : { error: result.held ? 'held: monthly email allowance nearly used' : (result.error ?? 'send failed') })
       .eq('id', record.id)
 
     return new Response(JSON.stringify({ sent: result.success }), {

@@ -298,6 +298,15 @@ Push texts live in `send-push`, which must be deployed with the migration.
   update `email_quota_monthly_limit`. To lift a hold early, raise
   `email_quota_hold_pct`; the senders pick it up within a minute. Not known on
   that date: whether the provider refuses or bills sends above the allowance.
+  A held email returns `held: true` from the sender: callers answer 200,
+  report nothing to Sentry and record no send, so it is never counted as
+  delivered (club reminders release their claim and look again next hour).
+  **The count reads `email_sends` rows and `email_events.resend_email_id` of
+  the current cycle. Any clean-up of those tables (account deletion, the
+  90-day and 12-month periods) must not remove or blank rows of the open
+  cycle, or the guard reads too low:** keep the row or an anonymous count
+  until the cycle closes. New templates: block email, opportunity review
+  emails and birth date emails are essential; sign-up reminders are bulk.
 - **Releasing an address from a bounce** (2026-12-23): insert one row in
   `email_suppression_releases` (lowercased address, the member's profile,
   `released_at`, reason), service role only, with the founder's OK.
