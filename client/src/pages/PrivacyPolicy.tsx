@@ -71,6 +71,7 @@ export default function PrivacyPolicy() {
                 <li>Date of birth (players and coaches)</li>
                 <li>Gender</li>
                 <li>Nationality (primary and secondary)</li>
+                <li>Visas or work permits you choose to add, with their country, type and dates (players)</li>
                 <li>Location (city, country)</li>
                 <li>Profile photo / avatar</li>
                 <li>Bio and personal description</li>
@@ -93,6 +94,7 @@ export default function PrivacyPolicy() {
                 <li>Applications to opportunities (including cover letters)</li>
                 <li>Community questions and answers</li>
                 <li>Brand posts and product listings</li>
+                <li>Conversations with Hockia AI, kept for up to 90 days after their last message unless you delete them earlier</li>
               </ul>
 
               <h3 className="text-lg font-semibold text-gray-800 mt-4">2.4 Usage and Device Data</h3>
@@ -106,11 +108,11 @@ export default function PrivacyPolicy() {
                 <li>Push notification subscription status</li>
                 <li>Profile view analytics (who viewed your profile)</li>
                 <li>Error and crash reports</li>
-                <li>Approximate country of your connection, read from your IP address when you open the Home screen without a country on your profile. It is used only to suggest your country, and nothing is saved unless you confirm it.</li>
+                <li>Approximate country of your connection, read from your IP address. It is part of the usage statistics described in section 6. When your profile has no country, it is also used to suggest one on the Home screen, and your profile changes only if you confirm it.</li>
               </ul>
 
               <p className="font-medium mt-4">
-                We do not collect precise geolocation data from your device. Location information is only what you voluntarily provide in your profile (city, country).
+                We do not collect precise geolocation data from your device. Location information is what you provide in your profile (city, country) and the approximate country of your connection, as described in section 6.
               </p>
             </div>
           </section>
