@@ -20,7 +20,8 @@ export interface BrandResults {
   by_surface: { surface: string; n: number }[]
   seen_total: number
   contacts: ResultsContact[]
-  waiting: { count: number; oldest_at: string | null }
+  /** conversation_id and name: the oldest one waiting (fault 69); absent from an older server. */
+  waiting: { count: number; oldest_at: string | null; conversation_id?: string | null; name?: string | null }
   market: { country_id: number; n: number | null; covered: boolean }[]
   market_total: number | null
   products: { id: string; name: string; seen: number; store_taps: number }[]

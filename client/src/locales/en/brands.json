@@ -199,6 +199,9 @@
       "title_one": "{{n}} person is waiting",
       "title_other": "{{n}} people are waiting",
       "oldest": "The oldest wrote {{ago}}",
+      "titleNamed": "{{name}} is waiting for your reply",
+      "titleNamedMore": "{{name}} and {{more}} more are waiting for your reply",
+      "wrote": "Wrote {{ago}}",
       "reply": "Reply"
     },
     "contacted": {
@@ -1213,6 +1216,8 @@
     "waiting_one": "{{n}} person is waiting for your reply",
     "waiting_other": "{{n}} people are waiting for your reply",
     "reply": "Reply",
+    "waitingNamed": "{{name}} is waiting for your reply",
+    "waitingNamedMore": "{{name}} and {{more}} more are waiting for your reply",
     "section": "Your campaigns, {{live}} of {{limit}} live",
     "draftLine": "Only you can see this",
     "newCampaign": "New campaign",

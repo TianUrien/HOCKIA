@@ -68,7 +68,8 @@ describe('Campaigns and results on the phone (Create with Hockia AI, slice 4)', 
 
     expect((await screen.findByTestId('campaigns-hub-waiting')).textContent).toContain('3 people are waiting for your reply')
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }))
-    expect(navigateMock).toHaveBeenCalledWith('/messages')
+    // Fault 69: the way back travels with the tap.
+    expect(navigateMock).toHaveBeenCalledWith('/messages', { state: { returnTo: '/' } })
     fireEvent.click(screen.getByTestId('campaigns-hub-see-all'))
     expect(navigateMock).toHaveBeenCalledWith('/dashboard/results')
   })

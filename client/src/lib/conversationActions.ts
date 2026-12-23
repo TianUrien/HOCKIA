@@ -3,6 +3,7 @@ import { dropCachedThread } from '@/lib/chatThreadCache'
 import { queryClient as appQueryClient } from '@/lib/queryClient'
 import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryKeys'
+import { refreshBrandWaiting } from '@/lib/brandWaiting'
 import { useToastStore } from '@/lib/toast'
 import { logger } from '@/lib/logger'
 import { useInboxT } from '@/i18n/ns/inbox'
@@ -79,7 +80,10 @@ export function useConversationActions(userId: string | null) {
     )))
     try {
       if (unread) await setConversationMarkedUnread(conversationId, true)
-      else await markConversationRead(conversationId)
+      else {
+        await markConversationRead(conversationId)
+        refreshBrandWaiting(conversationId)
+      }
       return true
     } catch (error) {
       rollback()
@@ -95,6 +99,7 @@ export function useConversationActions(userId: string | null) {
     const rollback = patchInbox((rows) => rows.filter((r) => r.conversation_id !== conversationId))
     try {
       await deleteConversationForMe(conversationId)
+      refreshBrandWaiting(conversationId)
       addToast(t('actions.toasts.deleted'), 'success')
       return true
     } catch (error) {
