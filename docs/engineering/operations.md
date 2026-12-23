@@ -282,8 +282,13 @@ Push texts live in `send-push`, which must be deployed with the migration.
   as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
   as `unauthorized sender` and 21 full mailboxes.
 - **Releasing an address from a bounce** (2026-12-23): insert one row in
-  `email_suppression_releases` (lowercased address, reason), service role
-  only, with the founder's OK. Bounces of sends made up to `released_at` stop
+  `email_suppression_releases` (lowercased address, the member's profile,
+  `released_at`, reason), service role only, with the founder's OK.
+  `released_at` has no default: set it to the moment the cause was fixed (for
+  the Apple relay addresses, 2026-12-23 16:02 UTC), never to the time of the
+  insert, or a bounce that proves the fix failed would be forgiven too. Only a
+  member's address can be released, and the row is deleted with the account.
+  Bounces of sends made up to `released_at` stop
   counting; `email_sends` is not changed, so the admin's bounce numbers stay
   exact. A send after the release that bounces suppresses the address again by
   itself, and there is no second release: one row per address, no update, no

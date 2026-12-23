@@ -57,6 +57,12 @@ Deno.test('rule: a bounce up to the release is forgiven, a later one is not', ()
   eq(countsAsSuppressed(bounce('a@x.com', AFTER), RELEASE), true, 'after')
 })
 
+Deno.test('rule: a send after the fix that bounces before the release is written stays suppressed', () => {
+  // The release is dated at the fix (16:02), though its row is written later.
+  const sentAfterTheFix = '2026-12-23T18:30:00+00:00'
+  eq(countsAsSuppressed(bounce('a@x.com', sentAfterTheFix), RELEASE), true, 'after the fix')
+})
+
 Deno.test('rule: without a release, or without dates, a bounce counts', () => {
   eq(countsAsSuppressed(bounce('a@x.com', BEFORE), undefined), true, 'no release')
   eq(countsAsSuppressed({ recipient_email: 'a@x.com', status: 'bounced' }, RELEASE), true, 'no send date')

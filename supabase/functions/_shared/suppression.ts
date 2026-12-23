@@ -9,6 +9,7 @@
  *
  * A bounce can be forgiven once: a row in email_suppression_releases says
  * "bounces of sends made up to this moment no longer count for this address".
+ * That moment is when the cause was fixed, not when the row was written.
  * A send made after the release that bounces suppresses the address again, by
  * itself. A complaint or an unsubscribe is never forgiven.
  *
