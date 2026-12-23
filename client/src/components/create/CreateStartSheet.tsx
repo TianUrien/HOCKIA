@@ -1,3 +1,4 @@
+import { aiInvoke, ensureAiConsent } from '@/lib/aiConsent'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -106,10 +107,11 @@ export function CreateStartSheet({ kind, onClose }: { kind: CreateKind; onClose:
 
   const fill = async () => {
     if (sentence.length < 3 || locked) return
+    if (!(await ensureAiConsent())) return
     setAi('drafting')
     if (kind === 'opportunity') {
       try {
-        const { data, error } = await supabase.functions.invoke('role-description-draft', { body: { mode: 'from_text', text: sentence, locale: currentLanguage() } })
+        const { data, error } = await aiInvoke('role-description-draft', { body: { mode: 'from_text', text: sentence, locale: currentLanguage() } })
         if (error) throw error
         const res = data as { draft?: AiRoleDraft | null; reason?: string } | null
         if (res?.draft) { setAi('idle'); goOpportunity({ ai: { draft: res.draft, text: sentence } }, 'ai'); return }

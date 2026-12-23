@@ -1,3 +1,4 @@
+import { aiInvoke } from '@/lib/aiConsent'
 import { supabase, type Vacancy } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { currentLanguage } from '@/i18n'
@@ -28,7 +29,7 @@ export async function loadApplyDraft(opportunityId: string): Promise<ApplyDraft>
   try {
     const [{ data: vacancy }, { data, error }] = await Promise.all([
       supabase.from('opportunities').select('*').eq('id', opportunityId).maybeSingle(),
-      supabase.functions.invoke('apply-draft', { body: { opportunity_id: opportunityId, locale: currentLanguage() } }),
+      aiInvoke('apply-draft', { body: { opportunity_id: opportunityId, locale: currentLanguage() } }),
     ])
     if (error) {
       const status = (error as { context?: { status?: number } }).context?.status

@@ -1,3 +1,4 @@
+import { ensureAiConsent } from '@/lib/aiConsent'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -126,6 +127,8 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
 
   const send = async () => {
     if (!canSend || !profile?.id) return
+    // The CV, photos and words stay where they are on "Not now".
+    if (!(await ensureAiConsent())) return
     const payload = { text: text.trim(), att }
     setSent(payload); setDraft(null); setError(null); setOutcome(null); setPhase('reading')
     trackDbEvent('profile_builder_read', 'profile', profile.id, { has_text: Boolean(payload.text), cv: Boolean(payload.att.cv), photos: payload.att.photos.length, links: payload.att.links.length + linksInText(payload.text).length })

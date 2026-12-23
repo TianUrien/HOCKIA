@@ -1,3 +1,6 @@
+import { useAiConsent } from '@/hooks/useAiConsent'
+import { AI_PROVIDERS, ensureAiConsent, setAiConsent } from '@/lib/aiConsent'
+import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { useState, useEffect } from 'react'
 import { PageSurface } from '@/components/nav/PageSurface'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
@@ -58,6 +61,8 @@ const SETTINGS_NAV = [
 
 export default function SettingsPage() {
   const t = useSettingsT()
+  const tAi = useHockiaAiT()
+  const aiAllowed = useAiConsent()
   const languageLabel = useCommonT()('language.label')
   useDocumentTitle(t('page.documentTitle'))
   const navigate = useNavigate()
@@ -1008,6 +1013,26 @@ export default function SettingsPage() {
                         }`}
                       />
                     )}
+                  </button>
+                </div>
+
+                {/* Fault 71: the answer to "Before Hockia AI answers", kept on this device.
+                    Off is immediate; on opens the same sheet, and only Allow turns it on. */}
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                  <div className="flex-1 pr-4">
+                    <p className="text-gray-900 font-medium text-sm">{tAi('consent.settingsRow')}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">{tAi('consent.settingsFooter', { providers: AI_PROVIDERS })}</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={aiAllowed}
+                    onClick={() => { if (aiAllowed) setAiConsent(false); else void ensureAiConsent() }}
+                    aria-label={`${tAi('consent.settingsRow')}: ${aiAllowed ? tAi('consent.allowed') : tAi('consent.notAllowed')}`}
+                    data-testid="settings-ai-consent"
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 ${switchTrackClass(aiAllowed)}`}
+                  >
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${aiAllowed ? 'translate-x-6' : 'translate-x-1'}`} />
                   </button>
                 </div>
 
