@@ -1,3 +1,4 @@
+import { configure } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { vi } from 'vitest'
 // Tests run in English: the catalogs are initialized synchronously here.
@@ -106,6 +107,12 @@ Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
   configurable: true,
   value: 320
 })
+
+// findBy and waitFor give up after 1 s by default. A busy CI runner sometimes
+// needs longer for two awaits in a row (main, 2026-12-23: a campaign test
+// failed once with every assertion true a moment later). A passing test is
+// not slowed down; only a failing one waits longer before it says so.
+configure({ asyncUtilTimeout: 4000 })
 
 // Fault 71: Hockia AI asks for permission before it sends anything. Tests of
 // the AI flows run as a member who already allowed it; aiConsentFault71.test.tsx
