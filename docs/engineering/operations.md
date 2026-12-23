@@ -253,6 +253,32 @@ Push texts live in `send-push`, which must be deployed with the migration.
 - **Migration history drift**: `migration repair` before `db push`.
 - **Deleted storage objects** can keep serving from CDN cache for a long
   time; swap the DB reference before deleting the old object.
+- **Bounced addresses kept being mailed** (2026-12-23, source: production
+  `email_sends`, `email_events` and function logs, read only). The batch
+  suppression lookup put every address in one URL; with a full audience the
+  request failed and the code allowed everyone, so 2,176 opportunity emails
+  went out after a first bounce. `getSuppressedSet` (`_shared/email-sender.ts`)
+  now reads in chunks and pages, and a failed chunk reaches Sentry. It is used
+  by `notify-vacancy` and `admin-send-campaign`: deploy both.
+- **Apple private relay needs the sender registered** (2026-12-23, same
+  source). Mail to `@privaterelay.appleid.com` bounced with `550 5.1.1
+  unauthorized sender`, on days with one send as on days with hundreds, so
+  volume is not the cause. The sending domain and address (`inhockia.com`,
+  `team@inhockia.com`, and the return-path domain `send.inhockia.com`) must be
+  listed in the Apple Developer account under Certificates, Identifiers &
+  Profiles, Services, Sign in with Apple for Email Communication. Resend calls
+  this bounce transient, but it repeats until Apple accepts the sender. The SPF, DKIM and
+  DMARC records were present in DNS that day; whether the domain is listed at
+  Apple was not visible from here. One
+  relay email was delivered on 2026-12-23 at 17:47 UTC, after all 294 bounces
+  of that day (12:41 the latest); check the Apple page before
+  concluding it is fixed.
+- **A bounce suppresses an address for good, transient ones included**: any
+  `email_sends` row with status `bounced` stops every later Hockia email to
+  that address, whatever the bounce type. On 2026-12-23 that was 83 Apple
+  relay addresses refused as `unauthorized sender` and 21 full mailboxes. Once
+  Apple delivers, those 83 need releasing (a one-off data change on
+  production, with the founder's OK) or they stay without email.
 - **Cloudflare delivery host**: signed Stream URLs must use the customer
   subdomain, never `videodelivery.net` (ISP blocking; ADR-0005).
 - **Stream signing secrets**: a trailing newline in the JWK secret makes
