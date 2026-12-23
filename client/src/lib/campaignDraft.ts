@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { aiInvoke } from '@/lib/aiConsent'
 import { EMPTY_OFFER, campaignEnd, type OfferFields, type OfferObjective, type OfferRole } from '@/lib/brandOffers'
 import type { Need } from '@/lib/marketplace'
 
@@ -68,7 +68,7 @@ export function draftAs(original: CampaignDraft, objective: OfferObjective): Cam
 
 export async function draftCampaign(sentence: string): Promise<DraftResult> {
   // No locale: the draft is written in the language of the sentence, so a perk stays in the brand's own words.
-  const { data, error } = await supabase.functions.invoke('campaign-draft', { body: { text: sentence } })
+  const { data, error } = await aiInvoke('campaign-draft', { body: { text: sentence } })
   if (error) throw error
   const res = data as { draft?: CampaignDraft | null; reason?: string } | null
   if (res?.draft) return { draft: res.draft }
