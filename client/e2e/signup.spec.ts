@@ -46,7 +46,7 @@ test.describe('Signup Flow', () => {
   })
 
   // Rebrand (2026-10): the landing no longer embeds a sign-in card. It leads
-  // with "Create a profile" and "Explore without an account"; signing in is
+  // with the open opportunities and "I run a club"; signing in is
   // its own screen at /signin.
   test('landing shows the hero and no sign-in form', async ({ page }) => {
     await expect(page.getByTestId('hero').getByRole('heading', { level: 1 })).toBeVisible()
@@ -54,16 +54,16 @@ test.describe('Signup Flow', () => {
     await expect(page.locator('input[type="password"]')).toHaveCount(0)
   })
 
-  test('landing "Create a profile" opens the first-run screen', async ({ page }) => {
-    await page.getByTestId('hero').getByRole('link', { name: /create a profile/i }).click()
+  test('landing "Join free" opens the first-run screen', async ({ page }) => {
+    await page.getByTestId('nav-bar').getByRole('link', { name: /^join free$/i }).click()
     await expect(page).toHaveURL(/\/signup$/)
     await expect(page.getByRole('heading', { name: /join hockia/i })).toBeVisible()
   })
 
-  test('landing "Create a profile" is reachable on a phone viewport', async ({ page }) => {
+  test('landing "Join free" is reachable on a phone viewport', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.goto('/')
-    await page.getByTestId('hero').getByRole('link', { name: /create a profile/i }).click()
+    await page.getByTestId('nav-bar').getByRole('link', { name: /^join free$/i }).click()
     await expect(page).toHaveURL(/\/signup$/)
     await expect(page.getByRole('heading', { name: /join hockia/i })).toBeVisible()
   })
@@ -243,12 +243,11 @@ test.describe('Public Pages Access', () => {
   test('landing page loads without errors', async ({ page }) => {
     await page.goto('/')
 
-    // The hero is the landing's main content. (getByRole('main') is ambiguous
-    // here: the page nests two <main> landmarks, reported as a product bug.)
+    // The hero is the landing's main content.
     await expect(page.getByTestId('hero')).toBeVisible()
 
-    // HOCKIA wordmark in the top navigation
-    await expect(page.getByTestId('nav-bar').getByRole('img', { name: 'HOCKIA' })).toBeVisible()
+    // The logo in the top navigation links home
+    await expect(page.getByTestId('nav-bar').getByRole('link', { name: 'Hockia home' })).toBeVisible()
   })
 
   test('privacy policy page loads', async ({ page }) => {
@@ -293,7 +292,7 @@ test.describe('Navigation', () => {
 
     // Hero heading and HOCKIA logo should be visible on desktop
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByTestId('nav-bar').getByRole('img', { name: 'HOCKIA' })).toBeVisible()
+    await expect(page.getByTestId('nav-bar').getByRole('link', { name: 'Hockia home' })).toBeVisible()
   })
 
   test('mobile view hides desktop navigation', async ({ page }) => {

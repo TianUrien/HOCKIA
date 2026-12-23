@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Info, Search, X } from 'lucide-react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
+import { Check, ChevronDown, ChevronRight, Info, Search } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import CountrySelect from '@/components/CountrySelect'
@@ -184,16 +185,17 @@ export default function LinkClubScreen({ profile, onCancel, onLinked, mode = 'de
 
   return (
     <div className="flex min-h-screen flex-col bg-white lg:hidden" data-testid="link-club-screen">
-      <div className="flex h-11 items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
+      {/* box-content: the inset adds to the 52 pt bar (DetailNavBar's height and title style) instead of eating it. */}
+      <div className="relative box-content flex h-[52px] items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
         {onboarding ? (
-          <button type="button" onClick={onCancel} disabled={saving || finishing} aria-label={t('linkClub.header.backAria')} className="-ml-2 flex w-[120px] items-center text-left text-body text-hockia-primary disabled:opacity-60">
+          <button type="button" onClick={onCancel} disabled={saving || finishing} aria-label={t('linkClub.header.backAria')} className="-ml-2 flex h-11 items-center text-left text-body text-hockia-primary disabled:opacity-60">
             <BackGlyph className="h-6 w-6" strokeWidth={2} />{!ANDROID_CHROME && ` ${t('linkClub.header.back')}`}
           </button>
         ) : (
-          <button type="button" onClick={onCancel} className="w-[120px] text-left text-body text-hockia-primary">{t('linkClub.header.cancel')}</button>
+          <button type="button" onClick={onCancel} className="h-11 text-left text-body text-hockia-primary">{t('linkClub.header.cancel')}</button>
         )}
-        <h1 className="text-body font-semibold text-ink-1">{t('linkClub.header.title')}</h1>
-        {onboarding ? <div className="-mr-2 flex w-[120px] justify-end"><SetupSignOut /></div> : <span className="w-[120px]" />}
+        <h1 className="pointer-events-none absolute inset-x-[88px] truncate text-center font-display text-[17px] font-bold leading-[21px] tracking-[-0.02em] text-ink-1">{t('linkClub.header.title')}</h1>
+        {onboarding && <div className="-mr-2 flex justify-end"><SetupSignOut /></div>}
       </div>
 
       <div className={cn('flex-1 overflow-y-auto', onboarding ? 'pb-40' : 'pb-28')}>
@@ -212,11 +214,7 @@ export default function LinkClubScreen({ profile, onCancel, onLinked, mode = 'de
               aria-label={t('linkClub.search.label')}
               className="min-w-0 flex-1 bg-transparent text-body text-ink-1 outline-none placeholder:text-ink-3"
             />
-            {query && (
-              <button type="button" onClick={() => { setQuery(''); setPick(null) }} aria-label={t('linkClub.search.clear')} className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-4 text-white">
-                <X className="h-[11px] w-[11px]" strokeWidth={3} />
-              </button>
-            )}
+            <SearchClearButton inline value={query} onClear={() => { setQuery(''); setPick(null) }} />
           </label>
         </div>
 
@@ -302,7 +300,7 @@ export default function LinkClubScreen({ profile, onCancel, onLinked, mode = 'de
                   <div key={side}>
                     <button type="button" onClick={() => setPicker(side)} disabled={leagues.length === 0} className="flex min-h-[45px] w-full items-center gap-3 py-3 pl-4 pr-3 text-left disabled:opacity-60">
                       <span className="min-w-0 flex-1 text-[16px] leading-[21px] text-ink-1">{side === 'men' ? t('linkClub.leagues.menTeams') : t('linkClub.leagues.womenTeams')}</span>
-                      <span className={cn('max-w-[55%] shrink-0 truncate text-[16px] leading-[21px]', (side === 'men' ? menId : womenId) === null ? 'text-ink-4' : 'text-ink-2')}>{leagueLabel(side === 'men' ? menId : womenId, t('linkClub.leagues.notSet'))}</span>
+                      <span className={cn('max-w-[55%] shrink-0 truncate text-[16px] leading-[21px]', (side === 'men' ? menId : womenId) === null ? 'text-ink-3' : 'text-ink-2')}>{leagueLabel(side === 'men' ? menId : womenId, t('linkClub.leagues.notSet'))}</span>
                       <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink-4" strokeWidth={2} />
                     </button>
                     {i === 0 && <div className="ml-4 h-[0.5px] bg-line" />}
@@ -325,7 +323,7 @@ export default function LinkClubScreen({ profile, onCancel, onLinked, mode = 'de
         {error && error !== 'already_linked' && <p className="px-5 pt-3 text-secondary text-red-600" role="alert">{error}</p>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2.5">
+      <div className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] border-t border-line bg-white px-4 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),0.75rem)] pt-2.5">
         <button
           type="button"
           onClick={() => void submit()}

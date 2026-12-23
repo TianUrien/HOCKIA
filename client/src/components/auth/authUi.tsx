@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { StatusBarStrip } from '@/components/nav/StatusBarStrip'
 import { Link } from 'react-router-dom'
 import { Trans } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -108,6 +109,7 @@ export function AuthPage({ children, switchLine, footerNote, onBack, backLabel, 
   const t = useAuthT()
   return (
     <div className="flex min-h-app-screen bg-white pt-[env(safe-area-inset-top)] md:bg-surface-subtle lg:bg-white lg:pt-0">
+      <StatusBarStrip solid />
       <AuthPhotoPanel />
       <div className="flex w-full flex-col lg:w-1/2">
         {/* Phone top bar (56): back only */}

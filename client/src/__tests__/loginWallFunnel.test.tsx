@@ -20,6 +20,7 @@ import { markWallIntent, consumeWallIntent } from '@/lib/trackDbEvent'
 
 beforeEach(() => {
   sessionStorage.clear()
+  localStorage.setItem('hockia-cookie-consent', 'accepted')
   vi.useRealTimers()
 })
 afterEach(() => {

@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Button } from '@/components/ui/Button'
+import { WorldMessage } from '@/components/world/WorldUi'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Users, Star, HelpCircle, XCircle, Inbox, Search, X, Clock, CheckCircle2, Undo2, Handshake } from 'lucide-react'
+import { ArrowLeft, Users, Star, HelpCircle, XCircle, Inbox, Search, Clock, CheckCircle2, Undo2, Handshake } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
@@ -380,18 +383,10 @@ export default function ApplicantsList() {
   if (error || !opportunity) {
     return (
       <div className="min-h-screen bg-surface-subtle flex items-center justify-center">
-        <div className="text-center max-w-md mx-auto px-4">
-          <div className="text-6xl mb-4">⚠️</div>
-          <h2 className="text-2xl font-bold text-ink-1 mb-2">{t('applicantsList.errorTitle')}</h2>
-          <p className="text-ink-2 mb-6">{error || t('applicantsList.errors.notFound')}</p>
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard/profile')}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white rounded-lg hover:opacity-90 transition-opacity"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            {t('applicantsList.backToDashboard')}
-          </button>
+        <div className="mx-auto max-w-md" data-testid="applicants-load-error">
+          <WorldMessage title={t('applicantsList.errorTitle')} body={error || t('applicantsList.errors.notFound')}>
+            <Button variant="ink" icon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate('/dashboard/profile')}>{t('applicantsList.backToDashboard')}</Button>
+          </WorldMessage>
         </div>
       </div>
     )
@@ -419,7 +414,7 @@ export default function ApplicantsList() {
               <Users className="h-4 w-4" />
               {t('applicantsList.count', { count: applications.length })}
               {filteredApplications.length !== applications.length && (
-                <span className="text-ink-4">
+                <span className="text-ink-2">
                   {t('applicantsList.shown', { count: filteredApplications.length })}
                 </span>
               )}
@@ -436,18 +431,9 @@ export default function ApplicantsList() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('applicantsList.searchPlaceholder')}
-                  className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-8 text-sm text-ink-1 placeholder:text-ink-4 focus:border-hockia-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-hockia-primary"
+                  className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-11 placeholder-shown:pr-3 text-sm text-ink-1 placeholder:text-ink-3 focus:border-hockia-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-hockia-primary"
                 />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    aria-label={t('applicantsList.clearSearch')}
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-4 hover:text-ink-2"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
+                <SearchClearButton value={searchQuery} onClear={() => setSearchQuery('')} />
               </div>
               {availablePositions.length > 1 && (
                 <select
@@ -477,12 +463,8 @@ export default function ApplicantsList() {
           </div>
         )}
         {applications.length === 0 ? (
-          <div className="rounded-2xl border border-line bg-white p-10 text-center">
-            <div className="mb-4 text-5xl">📭</div>
-            <h3 className="mb-2 text-lg font-semibold text-ink-1 sm:text-xl">{t('applicantsList.empty.title')}</h3>
-            <p className="text-sm text-ink-2 sm:text-base">
-              {t('applicantsList.empty.body')}
-            </p>
+          <div className="rounded-2xl border border-line bg-white pb-6" data-testid="applicants-empty">
+            <WorldMessage title={t('applicantsList.empty.title')} body={t('applicantsList.empty.body')} />
           </div>
         ) : filteredApplications.length === 0 ? (
           <div className="rounded-2xl border border-line bg-white p-10 text-center">

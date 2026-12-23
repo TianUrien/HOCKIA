@@ -35,7 +35,7 @@ export function PostComposer({ onPostCreated }: PostComposerProps) {
         <button
           type="button"
           onClick={() => setIsModalOpen(true)}
-          className="min-h-[44px] flex-1 text-left text-row text-ink-4 transition-colors hover:text-ink-3"
+          className="min-h-[44px] flex-1 text-left text-row text-ink-3 transition-colors hover:text-ink-2"
         >
           {t('composerStrip.prompt')}
         </button>

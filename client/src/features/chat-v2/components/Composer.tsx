@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useMemo } from 'react'
 import { Send } from 'lucide-react'
 import { useInboxT } from '@/i18n/ns/inbox'
+import { COMPOSER_FRAME } from '@/lib/chatFrame'
 
 interface ComposerProps {
   value: string
   sending: boolean
   disabled: boolean
+  /** The chat is not ready yet: the field is drawn in place but takes no text. */
+  locked?: boolean
   onChange: (value: string) => void
   onSubmit: () => Promise<void>
   onFocus: () => void
@@ -15,7 +18,7 @@ interface ComposerProps {
 
 const WARNING_THRESHOLD = 0.9 // Show warning color at 90% of limit
 
-export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus, maxLength = 1000, textareaId }: ComposerProps) {
+export function Composer({ value, sending, disabled, locked = false, onChange, onSubmit, onFocus, maxLength = 1000, textareaId }: ComposerProps) {
   const t = useInboxT()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -31,7 +34,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
     switch (characterCountState) {
       case 'error': return 'text-status-danger font-semibold'
       case 'warning': return 'text-amber-500'
-      default: return 'text-ink-4'
+      default: return 'text-ink-2'
     }
   }, [characterCountState])
 
@@ -61,7 +64,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
 
   return (
     <form
-      className="relative flex-shrink-0 border-t border-line bg-white px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:px-5"
+      className={COMPOSER_FRAME}
       onSubmit={event => {
         event.preventDefault()
         void onSubmit()
@@ -76,6 +79,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
             ref={textareaRef}
             id={textareaId}
             value={value}
+            disabled={locked}
             rows={1}
             maxLength={maxLength}
             placeholder={t('chat.composer.placeholder')}
@@ -88,7 +92,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
             onFocus={onFocus}
             onKeyDown={handleKeyDown}
             onChange={event => onChange(event.target.value)}
-            className={`chat-textarea w-full resize-none rounded-[20px] bg-surface-grouped py-2.5 text-[15px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 appearance-none focus-visible:rounded-[20px] focus-visible:outline-none focus:bg-[#ebebf0] ${showCounter ? 'pl-4 pr-14' : 'px-4'}`}
+            className={`chat-textarea block min-h-[44px] w-full resize-none rounded-[20px] bg-surface-grouped py-2.5 text-[15px] leading-5 text-ink-1 outline-none transition-colors placeholder:text-ink-3 appearance-none focus-visible:rounded-[20px] focus-visible:outline-none focus:bg-[#ebebf0] ${showCounter ? 'pl-4 pr-14' : 'px-4'}`}
           />
           {/* Counter only appears near the limit — a clean, native-feeling
               input the rest of the time instead of an always-on form field. */}
@@ -100,7 +104,7 @@ export function Composer({ value, sending, disabled, onChange, onSubmit, onFocus
         </div>
         <button
           type="submit"
-          disabled={disabled}
+          disabled={disabled || locked}
           // Keep the keyboard up after sending (Messages/WhatsApp): the tap on
           // Send must not move focus out of the field. On iOS the focus change
           // rides on the synthesized mousedown, so cancelling it is enough.

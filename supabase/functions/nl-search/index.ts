@@ -29,9 +29,13 @@
  */
 
 import { goalSummary } from '../_shared/member-goal.ts'
+import { parseScreenKind } from '../_shared/screen-context.ts'
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { currentAiLanguage, inCurrentLanguage, resolveAiLanguage, runWithAiLanguage, setCurrentAiLanguage, type AiLanguageHolder } from '../_shared/ai-language.ts'
+import { spanishPlaceName } from '../_shared/country-names-es.ts'
+import { slowStep } from '../_shared/slow-step.ts'
+import { countSpanishIssues, reviewSpanishAnswer, type SpanishReview } from '../_shared/spanish-review.ts'
 import { buildRoleSummaryEs, canonicalQuery, countryNameEs, entityPluralEs, entitySingularEs, localizeNlBody, positionPluralEs, positionSingularEs, stepLabelEs } from '../_shared/nl-search-es.ts'
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import type { Database } from '../_shared/database.types.ts'
@@ -68,6 +72,7 @@ import {
   type AppliedSearch,
   buildRoleSummary,
   type ClarifyingOption,
+  getAnswerFailedActions,
   getGreetingActions,
   getNoResultsActions,
   getRecoveryActions,
@@ -832,7 +837,8 @@ function buildRecommendationCaveats(
   }
   const pct = a.profile_completeness_pct ?? 100
   if (pct < 40) {
-    return [`Profile is ${pct}% complete, still thin overall`]
+    // No percentage in front of a member (founder: no completeness numbers).
+    return ['Profile is still thin overall']
   }
   return []
 }
@@ -892,7 +898,7 @@ function buildRecruitmentOrientationEs(opp: OwnerOpportunity): string {
 
 /** "I couldn't find any clubs…" for the world-club directory, in the reader's language. */
 function noClubsMessage(locationLabel: string | null | undefined): string {
-  if (currentAiLanguage() === 'es') return `No encontré clubes que coincidan en el directorio de Hockia${locationLabel ? ` para ${locationLabel}` : ''}.`
+  if (currentAiLanguage() === 'es') return `No encontré clubes que coincidan en el directorio de Hockia${locationLabel ? ` para ${spanishPlaceName(locationLabel)}` : ''}.`
   return `I couldn't find any clubs matching that in HOCKIA's directory${locationLabel ? ` for ${locationLabel}` : ''}.`
 }
 
@@ -2235,6 +2241,13 @@ async function handleApplicantsSummary(params: {
 // event carrying the usual JSON body and status. Everyone else (old native
 // builds, /discover, curl) gets plain JSON exactly as before. The step sink
 // lives in AsyncLocalStorage so concurrent requests in one isolate never mix.
+/** Add token counts; null only when neither side reported any. */
+function sumTokens(a: number | null | undefined, b: number | null | undefined): number | null {
+  return a == null && b == null ? null : (a ?? 0) + (b ?? 0)
+}
+
+/** How long the model call runs before the second, neutral step appears. */
+const PREPARING_STEP_MS = 4000
 type StepState = 'now' | 'done'
 type StepEvent = { id: string; label: string; state: StepState }
 const stepChannel = new AsyncLocalStorage<(e: StepEvent) => void>()
@@ -3114,6 +3127,8 @@ async function handleRequestInner(req: Request): Promise<Response> {
           const goal = goalRow as { options?: string[] | null; other_text?: string | null } | null
           userContext.goal = goalSummary(goal?.options, goal?.other_text, currentAiLanguage())
         }
+        // The screen the sheet was opened on (slice 5). Allowlisted; old clients send none.
+        userContext.screen = parseScreenKind(body?.screen)
       }
     } catch (ctxError) {
       // Non-fatal: AI works generically without user context
@@ -3322,9 +3337,23 @@ async function handleRequestInner(req: Request): Promise<Response> {
     // Pass the intent hint so the LLM knows what entity type the user is
     // asking for. The hint is informational; the backend ENFORCES below
     // for HIGH-confidence intents regardless of the LLM's output.
-    const { result: parseResult, meta: parseMeta } = await parseSearchQuery(query, history, userContext, intent)
+    // The model call is the long wait (10 to 20 s on a full answer). After a
+    // few seconds a second step shows, so the screen is not frozen on one
+    // line. It is neutral on purpose: until the model answers nobody knows
+    // whether this ends in a written answer or a search.
+    const stopSlowStep = slowStep(PREPARING_STEP_MS, () => {
+      step('understand', 'Understanding your question', 'done')
+      step('prepare', 'Preparing your answer')
+    })
+    let parsed0: Awaited<ReturnType<typeof parseSearchQuery>>
+    let preparing: boolean
+    try {
+      parsed0 = await parseSearchQuery(query, history, userContext, intent)
+    } finally {
+      preparing = stopSlowStep()
+    }
+    const { result: parseResult, meta: parseMeta } = parsed0
     step('understand', 'Understanding your question', 'done')
-    step('search', 'Searching profiles')
 
     // ── Phase 0 forced-search override ──────────────────────────────────
     // When the keyword router is HIGH confidence on a profile-entity type
@@ -3365,6 +3394,13 @@ async function handleRequestInner(req: Request): Promise<Response> {
       forcedReason = `router=${intent.entity_type}/high + imperative present, but LLM chose ${parseResult.type}`
     }
 
+    // "Searching profiles" is shown only when a search really runs: a
+    // written answer never claims one (it used to flash at the end).
+    if (llmResult.type !== 'conversation' && llmResult.type !== 'knowledge') {
+      if (preparing) step('prepare', 'Preparing your answer', 'done')
+      step('search', 'Searching profiles')
+    }
+
     // ── Conversation or knowledge response (no search needed) ────────
     if (llmResult.type === 'conversation' || llmResult.type === 'knowledge') {
       // Phase 1A: emit role-aware action chips for self-advice and greetings.
@@ -3378,6 +3414,34 @@ async function handleRequestInner(req: Request): Promise<Response> {
         // a real menu, not just a single capability chip.
         convoActions = getGreetingActions(userContext?.role ?? null)
       }
+      // No answer to show (empty, or cut at the output limit with nothing
+      // complete to keep): a calm failure with Retry, never a normal answer.
+      // soft_error is a kind every shipped client already draws.
+      const answerFailed = llmResult.failed === true
+      const convoKind: ResponseKind = answerFailed ? 'soft_error' : 'text'
+      if (answerFailed) convoActions = getAnswerFailedActions()
+
+      // Spanish written answers get one more pass before the member sees
+      // them: a short review of the wording only (tú, no gender, no English
+      // mid-sentence). It cannot fail the answer: on any doubt the draft is
+      // shown. English answers and failed answers skip it.
+      let convoMessage = llmResult.message
+      let esReview: SpanishReview | null = null
+      let esDraftIssues: { voseo: number; gendered: number } | null = null
+      const reviewKey = Deno.env.get('ANTHROPIC_API_KEY')
+      if (currentAiLanguage() === 'es' && !answerFailed && llmProvider === 'claude' && reviewKey && convoMessage.trim()) {
+        esDraftIssues = countSpanishIssues(convoMessage)
+        if (preparing) step('prepare', 'Preparing your answer', 'done')
+        step('review', 'Reviewing your answer')
+        esReview = await reviewSpanishAnswer(convoMessage, { apiKey: reviewKey, model: Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6' })
+        convoMessage = esReview.text
+        if (esReview.outcome.startsWith('kept_draft')) {
+          // Outcome and time only: never the member's text. The same outcome
+          // is on the question's log row (es_review).
+          console.warn(`[nl-search] Spanish review not applied: ${esReview.outcome} (${esReview.ms} ms)`)
+        }
+      }
+      const esShownIssues = esReview ? countSpanishIssues(convoMessage) : null
 
       const convoMeta = {
         _meta: {
@@ -3387,8 +3451,21 @@ async function handleRequestInner(req: Request): Promise<Response> {
           llm_selected_tool: llmSelectedTool,
           backend_forced_search: false,
           // Phase 1A telemetry additions
-          kind: 'text' as ResponseKind,
+          kind: convoKind,
           suggested_actions_count: convoActions.length,
+          // The answer stopped at the output limit (kept in part, or failed).
+          ...(llmResult.cut ? { answer_cut: true } : {}),
+          ...(answerFailed ? { answer_failed: true } : {}),
+          // Spanish review: what it did, how long it took, and the list-based
+          // counts before and after (for measuring, never shown to anyone).
+          ...(esReview && esDraftIssues && esShownIssues ? {
+            es_review: esReview.outcome,
+            es_review_ms: esReview.ms,
+            es_voseo_draft: esDraftIssues.voseo,
+            es_gendered_draft: esDraftIssues.gendered,
+            es_voseo: esShownIssues.voseo,
+            es_gendered: esShownIssues.gendered,
+          } : {}),
         },
       }
       fireAndForget(logDiscoveryEvent(adminClient, {
@@ -3402,9 +3479,11 @@ async function handleRequestInner(req: Request): Promise<Response> {
         llm_provider: llmProvider,
         response_time_ms: Date.now() - startTime,
         error_message: null,
-        prompt_tokens: parseMeta.usage?.prompt_tokens ?? null,
-        completion_tokens: parseMeta.usage?.completion_tokens ?? null,
-        cached_tokens: parseMeta.usage?.cached_tokens ?? null,
+        // One usage row per question (the daily limit counts rows): the
+        // review's tokens are added to the question's, not logged apart.
+        prompt_tokens: sumTokens(parseMeta.usage?.prompt_tokens, esReview?.usage?.input_tokens),
+        completion_tokens: sumTokens(parseMeta.usage?.completion_tokens, esReview?.usage?.output_tokens),
+        cached_tokens: sumTokens(parseMeta.usage?.cached_tokens, esReview?.usage?.cached_tokens),
         prompt_version: PROMPT_VERSION,
         fallback_used: false,
         retry_count: parseMeta.retry_count,
@@ -3417,9 +3496,9 @@ async function handleRequestInner(req: Request): Promise<Response> {
           has_more: false,
           parsed_filters: null,
           summary: null,
-          ai_message: scrubInternalValues(llmResult.message),
+          ai_message: scrubInternalValues(convoMessage),
           // Phase 1A envelope additions (PR-1, additive only).
-          kind: 'text' as ResponseKind,
+          kind: convoKind,
           applied: null,
           suggested_actions: convoActions,
         }),
@@ -3667,7 +3746,7 @@ async function handleRequestInner(req: Request): Promise<Response> {
         const es = currentAiLanguage() === 'es'
         const noun = es ? (total === 1 ? 'club' : 'clubes') : total === 1 ? 'club' : 'clubs'
         const where = es
-          ? (locationLabel ? ` en ${locationLabel}` : wcFilters.text_query ? ` que coinciden con "${wcFilters.text_query}"` : '')
+          ? (locationLabel ? ` en ${spanishPlaceName(locationLabel)}` : wcFilters.text_query ? ` que coinciden con "${wcFilters.text_query}"` : '')
           : locationLabel ? ` in ${locationLabel}` : wcFilters.text_query ? ` matching "${wcFilters.text_query}"` : ''
         const isAre = (n: number) => (n === 1 ? 'is' : 'are')
         // The UI shows the top 3 first (claimed clubs lead) with a "Show
@@ -3743,7 +3822,9 @@ async function handleRequestInner(req: Request): Promise<Response> {
         category_label: null,
         gender_label: null,
         location_label: locationLabel,
-        role_summary: locationLabel ? `clubs in ${locationLabel}` : 'clubs',
+        role_summary: currentAiLanguage() === 'es'
+          ? (locationLabel ? `clubes en ${spanishPlaceName(locationLabel)}` : 'clubes')
+          : locationLabel ? `clubs in ${locationLabel}` : 'clubs',
       }
       const wcResponseKind: ResponseKind = mapped.length === 0 ? 'no_results' : 'results'
       let wcSuggestedActions: SuggestedAction[] = wcResponseKind === 'no_results'
@@ -4775,7 +4856,7 @@ async function handleRequestInner(req: Request): Promise<Response> {
           })
         : esSearch
           ? (geoLabel
-            ? `Encontré ${shown} ${shown === 1 ? entitySingularEs(entityNoun) : entityPluralEs(entityNoun)} con base en ${geoLabel}. Si quieres ampliar la zona, escribe "ampliar la ubicación".`
+            ? `Encontré ${shown} ${shown === 1 ? entitySingularEs(entityNoun) : entityPluralEs(entityNoun)} con base en ${spanishPlaceName(geoLabel)}. Si quieres ampliar la zona, escribe "ampliar la ubicación".`
             : `Encontré ${shown} ${shown === 1 ? entitySingularEs(entityNoun) : entityPluralEs(entityNoun)} para tu búsqueda.`)
           : geoLabel
             ? `I found ${shown} ${noun} based in ${geoLabel}. Say "broaden the location" to widen this.`

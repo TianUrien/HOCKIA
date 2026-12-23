@@ -108,6 +108,13 @@ describe('the question after a role closed on its own', () => {
     expect(h.upserts).toHaveLength(0)
   })
 
+  it('held while another prompt shows: no banner, not counted as asked (Addendum 6)', async () => {
+    render(<RoleOutcomePrompt recruiterId="club-1" closed={closed} held />)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByTestId('role-outcome-banner')).toBeNull()
+    expect(h.events.filter((e) => e.name === 'role_outcome_asked')).toEqual([])
+  })
+
   it('saves the answer and does not chain into the next role', async () => {
     render(<RoleOutcomePrompt recruiterId="club-1" closed={closed} />)
     fireEvent.click(await screen.findByTestId('role-outcome-answer'))
@@ -150,6 +157,18 @@ describe('the question after a role closed on its own', () => {
     fireEvent.click(screen.getByTestId('role-outcome-dismiss'))
     await waitFor(() => expect(h.upserts).toHaveLength(1))
     expect(h.upserts[0]).toMatchObject({ opportunity_id: 'new', outcome: 'skipped', dismiss_count: 2 })
+  })
+
+  it('a close tapped before the fresh answers arrive still counts from them', async () => {
+    // First visit keeps "no answers"; the second draws the banner from that at once.
+    const first = render(<RoleOutcomePrompt recruiterId="club-1" closed={closed} />)
+    await screen.findByTestId('role-outcome-banner')
+    first.unmount()
+    h.rows = [row('new', 'skipped', 1, 20)]
+    render(<RoleOutcomePrompt recruiterId="club-1" closed={closed} />)
+    fireEvent.click(screen.getByTestId('role-outcome-dismiss'))
+    await waitFor(() => expect(h.upserts).toHaveLength(1))
+    expect(h.upserts[0]).toMatchObject({ opportunity_id: 'new', dismiss_count: 2 })
   })
 
   it('closing the sheet without answering keeps the banner and records nothing', async () => {

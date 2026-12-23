@@ -2,10 +2,13 @@ import {
   ANY_CATEGORY,
   CATEGORY_LABELS,
   PLAYING_CATEGORIES,
+  playerCategoryChoices,
   type PlayingCategory,
   type CoachUmpireCategory,
   isOpenToAny,
 } from '@/lib/hockeyCategories'
+import { chipTone } from '@/components/ui/chipClasses'
+import { Chip } from '@/components/ui/Chip'
 import { useOnboardingT } from '@/i18n/ns/onboarding.core'
 
 const RADIO_GRID_CLASS =
@@ -27,20 +30,43 @@ interface PlayingCategorySelectorProps {
   idPrefix?: string
   /** Disable interaction (e.g. while saving). */
   disabled?: boolean
+  /** `chips`: the shared pill with a check, as in set-up (phone Edit profile). Default: the boxed grid. */
+  appearance?: 'boxes' | 'chips'
 }
 
-/** Single-select playing category for a player. Renders the 5 categories
- * (no "Any" — players are on one team). Visual language matches the
+/** Single-select playing category for a player: Women's, Men's and Mixed,
+ * plus an older Girls or Boys value while the player still has it (fault 60).
+ * No "Any": players are on one team. Visual language matches the
  * existing Specialization toggle in onboarding. */
 export function PlayingCategorySelector({
   value,
   onChange,
   idPrefix = 'playing-category',
   disabled = false,
+  appearance = 'boxes',
 }: PlayingCategorySelectorProps) {
+  if (appearance === 'chips') {
+    return (
+      <div role="radiogroup" aria-labelledby={`${idPrefix}-label`} className="flex flex-wrap gap-2">
+        {playerCategoryChoices(value).map((cat) => (
+          <Chip
+            key={cat}
+            id={`${idPrefix}-${cat}`}
+            label={CATEGORY_LABELS[cat]}
+            selected={value === cat}
+            role="radio"
+            aria-checked={value === cat}
+            aria-pressed={undefined}
+            disabled={disabled}
+            onClick={() => onChange(cat)}
+          />
+        ))}
+      </div>
+    )
+  }
   return (
     <div role="radiogroup" aria-labelledby={`${idPrefix}-label`} className={RADIO_GRID_CLASS}>
-      {PLAYING_CATEGORIES.map((cat) => {
+      {playerCategoryChoices(value).map((cat) => {
         const active = value === cat
         return (
           <button
@@ -72,6 +98,8 @@ interface MultiCategorySelectorProps {
   idPrefix?: string
   /** Disable interaction (e.g. while saving). */
   disabled?: boolean
+  /** 'chips' = the phone forms: pills that wrap, "Any category" among them. Same rules. */
+  appearance?: 'default' | 'chips'
 }
 
 /** Multi-select category selector for coaches and umpires. Renders the 5
@@ -84,6 +112,7 @@ export function MultiCategorySelector({
   onChange,
   idPrefix = 'categories',
   disabled = false,
+  appearance = 'default',
 }: MultiCategorySelectorProps) {
   const t = useOnboardingT()
   const safeValue: CoachUmpireCategory[] = value ?? []
@@ -109,6 +138,30 @@ export function MultiCategorySelector({
     } else {
       onChange([ANY_CATEGORY])
     }
+  }
+
+  if (appearance === 'chips') {
+    return (
+      <div role="group" aria-labelledby={`${idPrefix}-label`} className="flex flex-wrap gap-2">
+        {[...PLAYING_CATEGORIES, ANY_CATEGORY].map((cat) => {
+          const active = cat === ANY_CATEGORY ? isAny : !isAny && safeValue.includes(cat)
+          return (
+            <button
+              key={cat}
+              type="button"
+              role="checkbox"
+              aria-checked={active}
+              id={`${idPrefix}-${cat}`}
+              disabled={disabled}
+              onClick={() => (cat === ANY_CATEGORY ? toggleAny() : toggleSpecific(cat))}
+              className={`flex h-11 items-center rounded-full px-4 text-[14px] font-medium ${chipTone(active)}`}
+            >
+              {CATEGORY_LABELS[cat]}
+            </button>
+          )
+        })}
+      </div>
+    )
   }
 
   return (

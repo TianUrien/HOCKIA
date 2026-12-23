@@ -49,11 +49,16 @@ export const NOINDEX: RegExp[] = [
 
 export const ROUTE_META: RouteMetaEntry[] = [
   { match: '/', title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION },
+  { match: '/es', title: 'Hockia – La red del hockey sobre césped', description: 'Encuentra tu próximo club de hockey sobre césped. Clubes de todo el mundo publican oportunidades para jugadores/as y entrenadores/as. Crea tu perfil gratis.' },
+  { match: '/es/about', title: 'Qué es Hockia – La red del hockey sobre césped', description: 'Hockia es la red del hockey sobre césped: jugadores/as, entrenadores/as, clubes, árbitros/as y marcas tienen su perfil, se encuentran y trabajan juntos.' },
+  { match: '/es/faq', title: 'Preguntas frecuentes | Hockia', description: 'Cómo buscan los clubes, cómo postularse, en qué países está y cuánto cuesta Hockia, la red del hockey sobre césped.' },
+  { match: '/es/developers', title: 'Hockia para desarrolladores – API de oportunidades', description: 'Una API de solo lectura con las oportunidades abiertas de hockey sobre césped, para sitios de empleo, apps y asistentes de IA.' },
   { match: '/opportunities', title: 'Field Hockey Jobs & Opportunities – Players & Coaches Worldwide | Hockia', description: 'Open field hockey jobs for players and coaches: clubs across Europe, the Americas, Africa, Asia and Oceania recruiting on Hockia. Apply directly, free.' },
   { match: '/community', title: 'Field Hockey Community – Players, Coaches & Clubs | Hockia', description: 'Meet field hockey players, coaches, clubs and umpires from around the world on Hockia.' },
   { match: /^\/community\/[^/]+$/, title: 'Field Hockey Community | Hockia', description: 'Meet field hockey players, coaches, clubs and umpires from around the world on Hockia.' },
   { match: /^\/world\/clubs\/[^/]+$/, dynamic: true },
   { match: /^\/world\/[^/]+$/, dynamic: true },
+  { match: /^\/world\/[^/]+\/leagues\/[^/]+$/, dynamic: true },
   { match: /^\/opportunities\/[0-9a-f-]{36}$/i, dynamic: true },
   { match: /^\/opportunities\/in\/[^/]+$/, dynamic: true },
   { match: '/world', title: 'Field Hockey Clubs by Country – World Directory | Hockia', description: 'Browse field hockey clubs and leagues by country, region and division in the Hockia world directory.' },

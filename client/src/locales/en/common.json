@@ -1,4 +1,8 @@
 {
+  "dateField": {
+    "chooseDate": "Choose date",
+    "chooseMonth": "Choose month"
+  },
   "notFound": {
     "documentTitle": "Page not found",
     "title": "We can’t find that page",
@@ -32,7 +36,10 @@
     "unread": "Unread",
     "logIn": "Log in",
     "signIn": "Sign In",
-    "join": "Join Hockia"
+    "join": "Join Hockia",
+    "visitorBar": "Hockia website",
+    "visitorLogIn": "Log in",
+    "visitorJoin": "Join free"
   },
   "accountMenu": {
     "open": "Open account menu",
@@ -66,9 +73,13 @@
   },
   "cookies": {
     "label": "Cookie consent",
-    "body": "We use cookies and analytics to improve your experience. <privacyLink>Privacy Policy</privacyLink>",
+    "title": "Help us make hockey recruiting better",
+    "body": "Cookies show us what works for players and clubs. Never for ads. <privacyLink>Privacy Policy</privacyLink>",
     "decline": "Decline",
-    "accept": "Accept"
+    "accept": "Accept cookies",
+    "nowAccepted": "Your current answer: accepted.",
+    "nowDeclined": "Your current answer: declined.",
+    "close": "Close without changing"
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -90,14 +101,18 @@
     "developers": "For Developers",
     "developersLabel": "Developer documentation and API",
     "support": "Contact support",
-    "supportLabel": "Contact support via email"
+    "supportLabel": "Contact support via email",
+    "cookies": "Cookies"
   },
   "install": {
     "dismiss": "Dismiss",
     "title": "Install Hockia",
-    "iosBody": "Add to your home screen for the best experience",
-    "iosStepShare": "Tap <icon/> Share",
-    "iosStepAdd": "Tap <icon/> Add to Home Screen",
+    "storeTitle": "Hockia app",
+    "iosLine": "Free on the App Store",
+    "androidLine": "Free on Google Play",
+    "get": "Get",
+    "iosGetLabel": "Get the Hockia app on the App Store",
+    "androidGetLabel": "Get the Hockia app on Google Play",
     "body": "Get quick access from your home screen",
     "button": "Install App"
   },
@@ -111,7 +126,9 @@
     "mainLabel": "Main",
     "guestLabel": "Explore Hockia",
     "createProfile": "Create a profile",
-    "join": "Join"
+    "join": "Join",
+    "activity": "Activity",
+    "messages": "Messages"
   },
   "modal": {
     "close": "Close modal"
@@ -143,7 +160,11 @@
     "title": "Stay in the loop",
     "body": "Get notified about messages, applications and opportunities, even when the app is closed.",
     "enable": "Turn on notifications",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "rowTitle": "Turn on notifications",
+    "rowBody": "Know right away when someone messages you or replies to an application.",
+    "rowBlocked": "Notifications are off for Hockia in your phone settings. Turn them on there to hear about messages and replies.",
+    "rowEnable": "Turn on"
   },
   "toast": {
     "close": "Close notification"
@@ -260,6 +281,7 @@
     "googlePlay": "Get Hockia on Google Play"
   },
   "detailNav": {
+    "back": "Back",
     "backTo": "Back to {{parent}}"
   },
   "segmented": {
@@ -324,13 +346,13 @@
     "link": "Hockia on {{network}} (opens in a new tab)"
   },
   "savedLists": {
-    "contextsLoadFailed": "Could not load recruiting contexts",
-    "contextSwitchFailed": "Could not switch context",
-    "contextClearFailed": "Could not clear recruiting context",
-    "contextSaveFailed": "Could not save context",
+    "contextsLoadFailed": "Could not load your searches",
+    "contextSwitchFailed": "Could not switch search",
+    "contextClearFailed": "Could not clear the search",
+    "contextSaveFailed": "Could not save the search",
     "contextScopeFailed": "Could not scope to this opportunity",
-    "contextUpdateFailed": "Could not update context",
-    "contextDeleteFailed": "Could not delete context",
+    "contextUpdateFailed": "Could not update the search",
+    "contextDeleteFailed": "Could not delete the search",
     "signInToSave": "Sign in to save profiles",
     "removeSavedFailed": "Could not remove from saved",
     "createSavedListFailed": "Could not create your saved list",
@@ -381,5 +403,48 @@
     "question": "Have a question?",
     "ask": "Ask Hockia",
     "draft": "I need help on this screen: {{screen}}"
+  },
+  "navDrawer": {
+    "label": "Menu",
+    "open": "Open menu",
+    "viewProfile": "View profile",
+    "viewClubProfile": "View club profile",
+    "viewBrandProfile": "View brand profile",
+    "inPlace": "in {{place}}",
+    "groups": {
+      "recruiting": "Recruiting",
+      "yourHockey": "Your hockey",
+      "yourBrand": "Your brand",
+      "explore": "Explore"
+    },
+    "rows": {
+      "findPlayers": "Find players",
+      "postOpportunity": "Post an opportunity",
+      "squad": "Squad and invites",
+      "clubLeague": "Club and league",
+      "viewers": "Who viewed your club",
+      "applied": "Applied",
+      "availability": "Availability",
+      "passports": "Passports and permits",
+      "references": "References",
+      "friends": "Friends",
+      "partnerships": "Brand partnerships",
+      "openToCoach": "Open to coach",
+      "myOpportunities": "My opportunities",
+      "campaigns": "Campaigns and results",
+      "ambassadors": "Ambassadors",
+      "followers": "Followers",
+      "products": "Products",
+      "openToPartners": "Open to partners",
+      "matches": "Matches officiated",
+      "levelFederation": "Level and federation",
+      "marketplace": "Marketplace",
+      "world": "World",
+      "settings": "Settings",
+      "help": "Help and feedback"
+    }
+  },
+  "searchField": {
+    "clear": "Clear search"
   }
 }

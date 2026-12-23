@@ -145,7 +145,7 @@ describe('ApplicantCard — tier pill dropdown', () => {
     expect(screen.getByText(/reason for/i)).toBeInTheDocument()
 
     // Skipping the reason commits the status with no reason.
-    await user.click(screen.getByRole('button', { name: /skip — just set status/i }))
+    await user.click(screen.getByRole('button', { name: /skip, just set the status/i }))
     expect(onChange).toHaveBeenCalledWith('app-1', 'maybe', undefined)
   })
 

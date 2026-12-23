@@ -77,8 +77,9 @@ test.describe('campaign preview and report QA', () => {
     await expect(page.getByTestId('offer-objective')).toBeVisible()
   })
 
-  test('phone: the page preview shows whole button labels, in the interface language', async ({ page }) => {
-    await page.setViewportSize(PHONE)
+  // The preview is the desktop editor's column since the phone editor became three steps (slice 3).
+  test('desktop: the page preview shows whole button labels, in the interface language', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto('/dashboard/offers/new')
     await expect(page.getByTestId('offer-editor')).toBeVisible({ timeout: 20_000 })
     const preview = page.getByTestId('campaign-preview')

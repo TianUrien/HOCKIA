@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ActivityListSkeleton } from '@/components/ScreenSkeletons'
 import { useNotificationStore } from '@/lib/notifications'
@@ -12,7 +12,11 @@ import { activityGroup, formatActivityAge } from '@/lib/inboxTime'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { friendRequestToastType } from '@/lib/friendshipErrors'
 import { useRespondToClubInvite } from '@/hooks/useRespondToClubInvite'
+import { useAuthStore } from '@/lib/auth'
 import { ActivityCards } from '@/components/pulse/ActivityCards'
+import { keptActivityCards } from '@/lib/activityCardsMemory'
+import { MESSAGE_NOTIFICATION_KINDS } from '@/lib/inboxSegmentDots'
+
 import { useInboxT } from '@/i18n/ns/inbox'
 
 const GROUP_KEYS = {
@@ -20,6 +24,13 @@ const GROUP_KEYS = {
   'This week': 'activity.groups.thisWeek',
   Earlier: 'activity.groups.earlier',
 } as const
+
+
+const isRequestKind = (kind: string) => kind === 'friend_request_received' || kind === 'club_invitation_received'
+const OWN_OPPORTUNITY_KINDS: ReadonlySet<string> = new Set(['opportunity_still_open_prompt', 'opportunity_still_open_last_call', 'opportunity_closed_unconfirmed'])
+
+/** The longest the list waits, on a first visit, for what sits above it (design, fault 66). */
+export const ABOVE_LIST_WAIT_MS = 800
 
 /**
  * Inbox › Activity (Figma 100:531): profile views, club replies, expired
@@ -29,7 +40,16 @@ const GROUP_KEYS = {
  * row leads somewhere, and a purple dot while unread. Same store the notifications drawer reads (profile_notifications),
  * so nothing is fetched twice.
  */
-export function InboxActivity() {
+export function InboxActivity({ requestsBlock, requestsLoading = false, hideIds, cardCap }: {
+  /** Phone Activity (nav v2 decision 8): the Requests block between the cards and the notifications. */
+  requestsBlock?: ReactNode
+  /** That block has not read its requests yet, so its height is not final. */
+  requestsLoading?: boolean
+  /** Requests shown in that block: their notification rows would repeat them. */
+  hideIds?: Set<string>
+  /** At most this many "what needs you" cards, then "Show N more". */
+  cardCap?: number
+} = {}) {
   const t = useInboxT()
   const navigate = useNavigate()
   const addToast = useToastStore((s) => s.addToast)
@@ -41,14 +61,44 @@ export function InboxActivity() {
   const respondToFriendRequest = useNotificationStore((s) => s.respondToFriendRequest)
   const pendingFriendshipId = useNotificationStore((s) => s.pendingFriendshipId)
   const clubInvite = useRespondToClubInvite()
+  const role = useAuthStore((st) => st.profile?.role)
+  const ownAvatar = useAuthStore((st) => st.profile?.avatar_url)
+  const memberId = useAuthStore((st) => st.profile?.id)
+  const [cardsSettled, setCardsSettled] = useState(() => keptActivityCards(memberId) !== undefined)
+  const settleCards = useCallback(() => setCardsSettled(true), [])
+  // What sits above the list is the cards and the Requests block. On a first visit there are at
+  // most two moments, so nothing is pushed down piece by piece:
+  //  waiting: the list's placeholder, until everything above has answered or ABOVE_LIST_WAIT_MS
+  //    of the visit have passed, whichever comes first.
+  //  partial: the wait ran out. The list shows, with what had answered by then drawn in the same
+  //    frame and held: "applicants waiting" must not wait for one slow source.
+  //  final: everything has answered. One update, then the screen is live as usual.
+  // A later visit starts at final, from what the member last saw.
+  const allAnswered = cardsSettled && !requestsLoading
+  const [phase, setPhase] = useState<'waiting' | 'partial' | 'final'>(allAnswered ? 'final' : 'waiting')
+  useLayoutEffect(() => { if (allAnswered) setPhase('final') }, [allAnswered])
+  const requestsLoadingNow = useRef(requestsLoading)
+  useEffect(() => { requestsLoadingNow.current = requestsLoading })
+  const [requestsInTime, setRequestsInTime] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setRequestsInTime(!requestsLoadingNow.current)
+      setPhase((now) => (now === 'waiting' ? 'partial' : now))
+    }, ABOVE_LIST_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const rows = useMemo(
     () =>
       notifications
         .filter((n) => !n.clearedAt)
+        // Messages have their own tab and dot (nav v2).
+        .filter((n) => !MESSAGE_NOTIFICATION_KINDS.has(n.kind))
+        // Phone: a request still waiting shows once, in the Requests block.
+        .filter((n) => !(hideIds && n.sourceEntityId && isRequestKind(n.kind) && hideIds.has(n.sourceEntityId)))
         .slice()
         .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
-    [notifications],
+    [notifications, hideIds],
   )
 
   const open = (notification: NotificationRecord) => {
@@ -65,28 +115,16 @@ export function InboxActivity() {
     if (result !== true) { const msg = typeof result === 'string' ? result : t('activity.requestFailed'); addToast(msg, friendRequestToastType(msg)) }
   }
 
-  if (loading && rows.length === 0) {
-    return (
-      <>
-        <ActivityCards />
-        <ActivityListSkeleton />
-      </>
-    )
-  }
+  // The list waits for what sits above it on the first visit, so it is not pushed down (fault 66).
+  const waiting = (loading && rows.length === 0) || phase === 'waiting'
 
   return (
     <section aria-label={t('activity.label')}>
       {/* What needs you first, then what happened (founder 2026-11-24). */}
-      <ActivityCards />
-      {unreadCount > 0 && (
-        <div className="flex justify-end px-5 pb-1">
-          <button type="button" onClick={() => void markAllRead()} className="flex h-9 items-center text-secondary font-semibold text-hockia-primary">
-            {t('activity.markAllRead')}
-          </button>
-        </div>
-      )}
-      {rows.length === 0 ? (
-        <p className="px-5 py-8 text-center text-row text-ink-2">{t('activity.empty')}</p>
+      <ActivityCards cap={cardCap} onSettled={settleCards} phase={phase} />
+      {phase === 'final' || (phase === 'partial' && requestsInTime) ? requestsBlock : null}
+      {waiting ? <ActivityListSkeleton /> : rows.length === 0 ? (
+        <p className="px-5 py-8 text-center text-row text-ink-2">{t(role === 'brand' ? 'activity.emptyBrand' : 'activity.empty')}</p>
       ) : (
         <ul>
           {rows.map((notification, index) => {
@@ -100,10 +138,13 @@ export function InboxActivity() {
             const name = actor?.fullName || actor?.username || t('activity.memberFallback')
             const description = config.getDescription?.(notification)
             const route = resolveNotificationRoute(notification)
-            const isFriendRequest = notification.kind === 'friend_request_received'
+            // With the pending set known (phone), a request row is history: it
+            // never shows Accept or Decline once it is no longer pending.
+            const actionable = !hideIds
+            const isFriendRequest = actionable && notification.kind === 'friend_request_received'
             // Squad invitations answer inline too (same buttons as a friend
             // request); the row itself still opens the club profile.
-            const isClubInvite = notification.kind === 'club_invitation_received' && Boolean(notification.sourceEntityId)
+            const isClubInvite = actionable && notification.kind === 'club_invitation_received' && Boolean(notification.sourceEntityId)
             const busy = isClubInvite
               ? clubInvite.pendingId === notification.sourceEntityId
               : pendingFriendshipId === notification.sourceEntityId
@@ -113,13 +154,26 @@ export function InboxActivity() {
             }
             return (
               <li key={notification.id}>
-                {header && <h3 className="px-5 pb-1 pt-4 text-micro font-semibold uppercase tracking-[0.06em] text-ink-3" data-testid="activity-group">{t(GROUP_KEYS[group])}</h3>}
+                {header && (
+                  // "Mark all as read" sits on the first day header's line (UX 2026-12-12), 44 pt tall.
+                  <div className="flex items-center justify-between px-5 pt-2">
+                    <h3 className="py-3 text-micro font-semibold uppercase tracking-[0.06em] text-ink-3" data-testid="activity-group">{t(GROUP_KEYS[group])}</h3>
+                    {index === 0 && unreadCount > 0 && (
+                      <button type="button" onClick={() => void markAllRead()} className="-mr-2 flex h-11 items-center px-2 text-secondary font-semibold text-hockia-primary" data-testid="activity-mark-all-read">
+                        {t('activity.markAllRead')}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <ActivityRow
                   className={lastInGroup ? 'is-last' : undefined}
                   leading={
-                    actor
-                      ? <EntityAvatar src={actor.avatarUrl} name={name} role={actor.role} size={40} />
-                      : <ActivityIconCircle icon={config.icon} />
+                    // "Is this still open?" is about the club's own opportunity: its crest, not a person.
+                    role === 'club' && ownAvatar && OWN_OPPORTUNITY_KINDS.has(notification.kind)
+                      ? <EntityAvatar src={ownAvatar} name={null} role="club" size={40} />
+                      : actor
+                        ? <EntityAvatar src={actor.avatarUrl} name={name} role={actor.role} size={40} />
+                        : <ActivityIconCircle icon={config.icon} />
                   }
                   text={config.getTitle(notification)}
                   detail={description}

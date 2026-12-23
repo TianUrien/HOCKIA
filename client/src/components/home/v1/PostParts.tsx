@@ -57,7 +57,7 @@ export function PostHeader({ authorId, name, avatarUrl, role, subtitle, age, pro
   )
 }
 
-const ICON_BTN = 'inline-flex min-h-[44px] items-center gap-[5px] text-secondary font-semibold tabular-nums text-ink-1'
+const ICON_BTN = 'relative before:absolute before:inset-y-0 before:-inset-x-1.5 inline-flex min-h-[44px] items-center gap-[5px] text-secondary font-semibold tabular-nums text-ink-1'
 
 export function LikeButton({ liked, count, onToggle }: { liked: boolean; count: number; onToggle: () => void }) {
   const t = useHomeT()

@@ -23,7 +23,7 @@ export default function NotFoundPage() {
           actions={
             <>
               <Button block onClick={() => navigate(user ? '/home' : '/')}>{t('notFound.goHome')}</Button>
-              <Button block variant="secondary" onClick={() => navigate('/search')}>{t('notFound.search')}</Button>
+              <Button block variant="secondary" onClick={() => navigate('/community')}>{t('notFound.search')}</Button>
             </>
           }
         >

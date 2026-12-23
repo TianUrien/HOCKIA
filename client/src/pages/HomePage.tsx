@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Header } from '@/components'
@@ -8,6 +8,8 @@ import { PullToRefresh } from '@/components/PullToRefresh'
 import { HomeV1Feed } from '@/components/home/v1/HomeV1Feed'
 import { PostEntry } from '@/components/home/v1/PostEntry'
 import { CountryConfirmCard } from '@/components/home/CountryConfirmCard'
+import { NationalityCard } from '@/components/home/NationalityCard'
+import { useAskNationalityOnce } from '@/components/home/useAskNationalityOnce'
 import { BrandHomeSummary } from '@/components/home/BrandHomeSummary'
 import { SigningPromptSheet } from '@/components/home/v1/SigningPromptSheet'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
@@ -15,6 +17,8 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import type { HomeFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { usePostDraftHandoff } from '@/lib/postDraft'
+import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 
 // The composer is only needed after a tap on "+" (spec: lazy-loaded).
 const PostComposerModal = lazyWithRetry(() => import('@/components/home/PostComposerModal').then((m) => ({ default: m.PostComposerModal })))
@@ -34,10 +38,27 @@ export default function HomePage() {
   const t = useHomeT()
   useScrollRestore()
   useDocumentTitle(t('page.documentTitle'))
+  // Hockia AI opened on Home: "You are on: Home" (slice 5, export 19).
+  useAiScreen('home')
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
+  // Decided once per visit, when the profile is first there (it can arrive after Home is drawn):
+  // after the nationality is saved, the country card waits for a later visit.
+  const askNationality = useAskNationalityOnce()
   const prependItemRef = useRef<((item: HomeFeedItem) => void) | null>(null)
   const [composing, setComposing] = useState(false)
+  // "Write a post with me" (Hockia AI): the post it wrote opens here, filled; empty for "Write it myself".
+  const [writtenPost, setWrittenPost] = useState<string | null>(null)
+  // Photos picked from the post entry's photo icon, handed to the composer on open.
+  const [seedPhotos, setSeedPhotos] = useState<File[] | undefined>(undefined)
+  const handed = usePostDraftHandoff((s) => s.text)
+  useEffect(() => {
+    if (handed === null) return
+    const text = usePostDraftHandoff.getState().take()
+    if (text === null) return
+    setWrittenPost(text)
+    setComposing(true)
+  }, [handed])
 
   const handleRefresh = useCallback(async () => {
     await Promise.all([
@@ -50,7 +71,8 @@ export default function HomePage() {
   // point at /home?tab=pulse: that lives in Inbox › Activity now.
   if (params.get('tab') === 'pulse') return <Navigate to="/inbox/activity" replace />
 
-  const openComposer = () => setComposing(true)
+  const openComposer = () => { setWrittenPost(null); setSeedPhotos(undefined); setComposing(true) }
+  const composeWithPhotos = (files: File[]) => { setWrittenPost(null); setSeedPhotos(files); setComposing(true) }
 
   return (
     <div className="min-h-screen bg-white">
@@ -74,11 +96,13 @@ export default function HomePage() {
             header={
               <>
                 {/* Posting is the first thing Home offers (founder 2026-11-24). */}
-                <PostEntry onCompose={openComposer} />
+                <PostEntry onCompose={openComposer} onPhotos={composeWithPhotos} />
                 {/* No country on the profile: ask first, everything below picks by place (2026-11-07). */}
-                <CountryConfirmCard />
-                {/* Brands: their own results first, the feed below (2026-11-07). */}
-                <BrandHomeSummary />
+                {/* One question at a time: a player's nationality first, the country on a later visit (fault 57). */}
+                {askNationality === null ? null : askNationality ? <NationalityCard /> : <CountryConfirmCard />}
+                {/* Brands: their own results first, the feed below (2026-11-07). Desktop
+                    only since nav v2: on phones it opens Activity (decision 7). */}
+                <div className="hidden pt-3 lg:block"><BrandHomeSummary /></div>
               </>
             }
           />
@@ -92,8 +116,10 @@ export default function HomePage() {
         <Suspense fallback={null}>
           <PostComposerModal
             isOpen
-            onClose={() => setComposing(false)}
+            onClose={() => { setComposing(false); setWrittenPost(null); setSeedPhotos(undefined) }}
             onPostCreated={(item) => prependItemRef.current?.(item)}
+            initialText={writtenPost}
+            initialImageFiles={seedPhotos}
           />
         </Suspense>
       )}

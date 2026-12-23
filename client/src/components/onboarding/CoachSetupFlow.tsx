@@ -1,4 +1,5 @@
 import { useImageCrop } from '@/components/media/ImageCropProvider'
+import { useBackGuard } from '@/hooks/useBackGuard'
 import type { TablesUpdate } from '@/lib/database.types'
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Check, Lock } from 'lucide-react'
@@ -20,6 +21,7 @@ import { validateImage } from '@/lib/imageOptimization'
 import { uploadProfilePhoto } from '@/lib/profilePhoto'
 import { isNativePlatform, pickImageNative } from '@/lib/nativeImagePicker'
 import { getImageUrl } from '@/lib/imageUrl'
+import { dayFirst } from '@/lib/dayFirst'
 import { logger } from '@/lib/logger'
 import { toSentryError } from '@/lib/sentryHelpers'
 import { trackDbEvent } from '@/lib/trackDbEvent'
@@ -160,6 +162,9 @@ export default function CoachSetupFlow({ onFinished }: CoachSetupFlowProps) {
       try { window.scrollTo(0, 0) } catch { /* jsdom */ }
     }
   }, [step, user?.id])
+
+  const backToStep1 = () => { setError(null); setCoachingErrors({}); setStep(1) }
+  useBackGuard(step === 2, backToStep1)
 
   if (!user) return null
 
@@ -414,8 +419,8 @@ export default function CoachSetupFlow({ onFinished }: CoachSetupFlowProps) {
             {dobLocked ? (
               <div>
                 <span className={fieldLabel}>{t('coach.about.dateOfBirth')}</span>
-                <p className={`${fieldReadOnly} justify-between`}>
-                  {draft.dateOfBirth}
+                <p className={`${fieldReadOnly} justify-between`} data-testid="setup-dob-locked">
+                  {dayFirst(draft.dateOfBirth, { year: 'always' }) ?? draft.dateOfBirth}
                   <Lock className="h-4 w-4 text-ink-4" aria-hidden="true" />
                 </p>
                 <p className="mt-1.5 text-caption text-ink-3">{t('coach.about.dobLocked')}</p>
@@ -480,7 +485,7 @@ export default function CoachSetupFlow({ onFinished }: CoachSetupFlowProps) {
   return (
     <AuthShell
       step={{ current: 2, total: 2 }}
-      back={{ parent: t('coach.coaching.back'), onBack: () => { setError(null); setCoachingErrors({}); setStep(1) } }}
+      back={{ parent: t('coach.coaching.back'), onBack: backToStep1 }}
       trailing={(
         <button type="button" onClick={() => void finish('skip')} disabled={saving} className="h-11 min-w-[44px] px-2 text-body text-hockia-primary disabled:opacity-40">
           {t('coach.coaching.skip')}

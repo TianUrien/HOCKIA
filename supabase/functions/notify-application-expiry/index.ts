@@ -148,9 +148,13 @@ Deno.serve(async (req: Request) => {
     }
 
     // ── The applications that expired (titles for the email) ──
+    // The publisher is named through its foreign key: opportunities reaches
+    // profiles by more than one path (the applications table links them too),
+    // and without the hint PostgREST refuses the embed (PGRST201). That
+    // refusal failed every run from 2026-10-05 until this fix.
     const { data: apps, error: appsError } = await supabase
       .from('opportunity_applications')
-      .select('id, opportunity_id, opportunity:opportunities (id, title, club:profiles (full_name))')
+      .select('id, opportunity_id, opportunity:opportunities (id, title, club:profiles!opportunities_club_id_fkey (full_name))')
       .in('id', queueRecord.application_ids ?? [])
 
     if (appsError || !apps || apps.length === 0) {

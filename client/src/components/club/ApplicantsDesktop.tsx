@@ -4,7 +4,7 @@ import { Check, ChevronLeft, Info } from 'lucide-react'
 import Header from '@/components/Header'
 import { CrestTile } from '@/components/opportunities/RoleCover'
 import { useOwnerCrest } from '@/hooks/useOwnerCrest'
-import { CATEGORY_DOT_CLASSES, categoryFamily, genderPill, roleTitle } from '@/lib/opportunityCopy'
+import { CATEGORY_DOT_CLASSES, categoryFamily, genderPill, ownRoleNames, roleTitle } from '@/lib/opportunityCopy'
 import { Chip } from '@/components/ui/Chip'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { FitBadge } from '@/components/ui/FitBadge'
@@ -14,14 +14,19 @@ import { ApplicantsAiSummary } from './ApplicantsAiSummary'
 import { useBulkDecisions } from '@/hooks/useBulkDecisions'
 import { firstWord, namesLine } from '@/lib/declineNotes'
 import { RoleActions } from './RoleActions'
+import { RoleOutcomePill } from './RoleOutcomePill'
 import ApplicantReviewScreen, { type ReviewActions } from './ApplicantReviewScreen'
 import { useAuthStore } from '@/lib/auth'
+import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
+import { nationalityCountries } from '@/lib/nationality'
 import { useCountries } from '@/hooks/useCountries'
+import { useMemberAges } from '@/hooks/useMemberAges'
+import { ageLabel } from '@/lib/findPlayers'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useRoleApplicants, type Applicant } from '@/hooks/useRoleApplicants'
 import { getImageUrl } from '@/lib/imageUrl'
-import { shortDayOf, applicantChipFor, closedApplicantTag, clubRoadTag } from '@/lib/signing'
-import { clubReplyLineClass, daysLeftLabel, daysLeftToReply, isClubReplyUrgent, personRoleLine, pipelineOf, appliedSinceLine, toReviewClosedNote } from '@/lib/clubRecruiting'
+import { shortDayOf, applicantChipCounts, applicantChipFor, closedApplicantTag, clubRoadTag, firstApplicantChip } from '@/lib/signing'
+import { clubReplyLineClass, daysLeftLabel, daysLeftToReply, isClubReplyUrgent, personRoleLine, playerPositionsLine, pipelineOf, appliedSinceLine, toReviewClosedNote } from '@/lib/clubRecruiting'
 import { recruiterRolesHome } from '@/lib/coachRoles'
 import { cn } from '@/lib/utils'
 import { ApplicantRowsSkeleton } from '@/components/ScreenSkeletons'
@@ -60,8 +65,11 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
   const data = useRoleApplicants(roleId, clubId)
   const cover = useOwnerCrest(owner)
   const { countries } = useCountries()
+  const ages = useMemberAges(useMemo(() => data.applicants.map((a) => a.person.id), [data.applicants]))
   const wide = useMediaQuery('(min-width: 1200px)')
-  const p = pipelineOf(data.applicants.map((a) => a.status))
+  const statuses = data.applicants.map((a) => a.status)
+  const p = pipelineOf(statuses)
+  const counts = applicantChipCounts(statuses)
   const [chip, setChip] = useState<ChipId>('pending')
   const actions = useRef<ReviewActions | null>(null)
   const [selecting, setSelecting] = useState(false)
@@ -77,13 +85,13 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
   }, [data.applicants, chip])
 
   const wanted = params.get('a')
-  // A deep link to an application lands on its own status chip.
+  // A deep link to an application lands on its own status chip; otherwise To review, or the first group with people.
   const landed = useRef(false)
   useEffect(() => {
-    if (landed.current || !wanted || data.loading) return
-    const hit = data.applicants.find((a) => a.applicationId === wanted)
+    if (landed.current || data.loading || data.applicants.length === 0) return
+    const hit = wanted ? data.applicants.find((a) => a.applicationId === wanted) : undefined
     landed.current = true
-    if (hit) setChip(applicantChipFor(hit.status) as ChipId)
+    setChip(hit ? applicantChipFor(hit.status) as ChipId : firstApplicantChip(data.applicants.map((a) => a.status)))
   }, [wanted, data.loading, data.applicants])
 
   const selected = list.find((a) => a.applicationId === wanted) ?? list[0] ?? null
@@ -138,29 +146,29 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
   }, [list, selected, select, selecting])
 
   const role = data.role
+  const names = role ? ownRoleNames(role) : null
+  const closed = role?.status === 'closed'
   const pill = role ? genderPill(role.gender) : null
   const family = role ? categoryFamily(role.gender) : null
   const chips: { id: ChipId; label: string }[] = [
-    { id: 'pending', label: p.toReview ? t('applicantsDesktop.chips.toReviewCount', { count: p.toReview }) : t('applicantsDesktop.chips.toReview') },
+    { id: 'pending', label: t('applicantsDesktop.chips.toReview') },
     { id: 'shortlisted', label: t('applicantsDesktop.chips.shortlisted') },
     { id: 'maybe', label: t('applicantsDesktop.chips.maybe') },
     { id: 'rejected', label: t('applicantsDesktop.chips.notAFit') },
-    { id: 'no_response', label: p.closed ? t('applicantsDesktop.chips.closedCount', { count: p.closed }) : t('applicantsDesktop.chips.closed') },
+    { id: 'no_response', label: t('applicantsDesktop.chips.closed') },
   ]
   const caption = chip === 'pending'
-    ? t('applicantsDesktop.caption.pending', { days: data.expiryDays })
+    ? t('applicantsDesktop.caption.pending')
     : chip === 'no_response' ? t('applicantsDesktop.caption.closed', { days: data.expiryDays }) : t('applicantsDesktop.caption.recent')
   const emptyCopy: Record<ChipId, string> = {
-    pending: t('applicantsDesktop.empty.pending'),
+    pending: closed ? t('applicantsDesktop.empty.roleClosed') : t('applicantsDesktop.empty.pending'),
     shortlisted: t('applicantsDesktop.empty.shortlisted'),
     maybe: t('applicantsDesktop.empty.maybe'),
     rejected: t('applicantsDesktop.empty.rejected'),
     no_response: t('applicantsDesktop.empty.closed'),
   }
-  const flagFor = (id: number | null) => {
-    const c = id ? countries.find((x) => x.id === id) : null
-    return c?.flag_emoji ?? null
-  }
+  // Everyone here is a player when the opportunity is for one: positions alone.
+  const roleLine = role?.opportunity_type === 'player' ? playerPositionsLine : personRoleLine
 
   return (
     <div className="min-h-screen bg-surface-subtle">
@@ -177,14 +185,16 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
               <div className="flex items-start gap-3" data-testid="applicants-role-header">
                 <CrestTile src={cover.crestUrl} name={cover.clubName ?? t('applicantsDesktop.clubFallback')} size={48} radius={14} className="mt-0.5" />
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-[22px] font-bold leading-[27px] tracking-[-0.01em] text-ink-1">{roleTitle(role)}</h1>
+                  <h1 className="break-words text-[22px] font-bold leading-[27px] tracking-[-0.01em] text-ink-1">{names?.title}</h1>
+            {names?.detail && <p className="text-secondary text-ink-2" data-testid="applicants-role-position">{names.detail}</p>}
                   <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {closed && <RoleOutcomePill role={role} />}
                     {pill && family && (
                       <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-secondary font-semibold', pill.className)}>
                         <span aria-hidden="true" className={`h-[7px] w-[7px] rounded-full ${CATEGORY_DOT_CLASSES[family]}`} />{pill.label}
                       </span>
                     )}
-                    <span className="text-secondary text-ink-2">{appliedSinceLine(data.applicants, monthDay) ?? role.title}</span>
+                    <span className="text-secondary text-ink-2">{appliedSinceLine(data.applicants, monthDay, closed)}</span>
                   </div>
                 </div>
                 {clubId && role.club_id === clubId && role.status !== 'draft' && (
@@ -201,10 +211,10 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
 
             <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('applicantsDesktop.statusTabsLabel')}>
               {chips.map((c) => (
-                <Chip key={c.id} label={c.label} selected={chip === c.id} role="tab" aria-selected={chip === c.id} aria-pressed={undefined} onClick={() => changeChip(c.id)} />
+                <Chip key={c.id} label={counts[c.id] ? `${c.label} ${counts[c.id]}` : c.label} selected={chip === c.id} role="tab" aria-selected={chip === c.id} aria-pressed={undefined} onClick={() => changeChip(c.id)} />
               ))}
             </div>
-            <div className="-mt-1 flex items-center gap-3">
+            {(selecting || data.loading || list.length > 0) && <div className="-mt-1 flex items-center gap-3">
               <p className="min-w-0 flex-1 text-secondary text-ink-2">{selecting ? t('applicantsDesktop.selectHint') : caption}</p>
               {selecting ? (
                 <>
@@ -214,7 +224,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
               ) : selectable && list.length > 0 && (
                 <button type="button" onClick={() => setSelecting(true)} className="shrink-0 text-secondary font-semibold text-brand-primary hover:underline" data-testid="applicants-select">{t('applicantsDesktop.select')}</button>
               )}
-            </div>
+            </div>}
 
             {chip === 'pending' && !selecting && role && clubId && role.club_id === clubId && (
               <ApplicantsAiSummary roleId={roleId} pending={list} expiryDays={data.expiryDays} />
@@ -233,7 +243,6 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
                 const isNew = !a.viewed && a.status === 'pending'
                 const days = a.status === 'pending' ? daysLeftToReply(a.appliedAt, data.expiryDays) : null
                 const right = a.status === 'pending' ? daysLeftLabel(days) : monthDay(a.updatedAt)
-                const flags = [flagFor(a.person.nationalityCountryId)].filter(Boolean).join(' ')
                 const avatar = a.person.avatarUrl ? getImageUrl(a.person.avatarUrl, 'avatar-md') ?? a.person.avatarUrl : null
                 const tag = clubRoadTag(a.status) ?? closedApplicantTag(a.status)
                 const isSel = selected?.applicationId === a.applicationId
@@ -265,8 +274,9 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
                           : isNew && <span className="shrink-0 rounded-full bg-brand-soft px-2 py-[2px] text-caption font-semibold text-brand-primary">{t('applicantsDesktop.newTag')}</span>}
                         {tag && <span className="shrink-0 rounded-full bg-surface-muted px-2 py-[2px] text-caption font-semibold text-ink-2" data-testid="applicant-status-tag">{tag}</span>}
                       </span>
-                      <span className="block truncate text-secondary text-ink-2">{[personRoleLine(a.person), flags].filter(Boolean).join(', ')}</span>
+                      <span className="line-clamp-2 text-secondary text-ink-2">{roleLine(a.person)}</span>
                       {a.fit?.state && a.fit.state !== 'grey' ? <span className="mt-1 flex"><FitBadge state={a.fit.state} /></span> : null}
+                      <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} tail={ageLabel(ages.get(a.person.id))} className="mt-1" />
                     </span>
                     {right && <span className={cn('shrink-0 text-secondary font-semibold', clubReplyLineClass(a.status === 'pending' && isClubReplyUrgent(a.appliedAt, days)))}>{right}</span>}
                   </button>
@@ -274,7 +284,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
               })}
             </div>
 
-            {chip === 'pending' && !data.loading && (
+            {chip === 'pending' && !data.loading && (!closed || list.length > 0) && (
               <div className="flex items-start gap-2.5 rounded-[12px] bg-white p-3.5">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" strokeWidth={2} />
                 <p className="text-secondary leading-[18px] text-ink-2">
@@ -299,7 +309,7 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
                   {chip === 'pending' && (
                     <button type="button" disabled={picked.length === 0} onClick={() => { bulk.maybe(picked); endSelect() }} className="flex h-12 items-center rounded-full bg-surface-subtle px-6 text-[16px] font-semibold text-ink-1 hover:bg-surface-muted disabled:opacity-40" data-testid="bulk-maybe">{t('applicantsDesktop.bulkMaybe')}</button>
                   )}
-                  <button type="button" disabled={picked.length === 0} onClick={() => setBulkDeclining(true)} className="flex h-12 items-center rounded-full bg-hockia-primary px-6 text-[16px] font-semibold text-white hover:opacity-90 disabled:opacity-40" data-testid="bulk-decline">
+                  <button type="button" disabled={picked.length === 0} onClick={() => setBulkDeclining(true)} className="flex h-12 items-center rounded-full bg-surface-subtle px-6 text-[16px] font-semibold text-status-danger hover:bg-surface-muted disabled:opacity-40" data-testid="bulk-decline">
                     {picked.length ? t('applicantsDesktop.bulkDeclineCount', { count: picked.length }) : t('applicantsDesktop.bulkDecline')}
                   </button>
                 </div>

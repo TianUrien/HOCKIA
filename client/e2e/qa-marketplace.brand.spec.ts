@@ -6,8 +6,9 @@ import { test, expect } from './fixtures'
  */
 const OUT = '../../handoff-marketplace/built'
 
-test('brand: offer editor has the need picker', async ({ page }) => {
-  await page.setViewportSize({ width: 393, height: 852 })
+test('brand: desktop offer editor has the need picker', async ({ page }) => {
+  // Phones choose the need in the three-step editor's sheet (slice 3); the desktop editor keeps the picker.
+  await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/dashboard/offers/new')
   await expect(page.getByTestId('offer-editor')).toBeVisible({ timeout: 30_000 })
   await page.getByTestId('offer-objective-product').click()

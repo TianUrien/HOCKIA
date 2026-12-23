@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUp, Check, FileText, Image as ImageIcon, Link2, Loader2, Play, Plus, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Check, FileText, Image as ImageIcon, Link2, Loader2, X } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
@@ -12,9 +13,9 @@ import {
   type BuilderAttachments, type CareerDraft, type MissingItem, type ProfileDraft,
 } from '@/lib/profileBuilder'
 import { profileSavedSummary, recordAiAction } from '@/lib/aiChats'
+import { isEuCountryCode } from '@/hooks/useCountries'
 import { MascotAvatar } from './mascot'
 import { useHockiaAiSheet } from './hockiaAiSheetStore'
-import { Trans } from 'react-i18next'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { intlLocale, isEnglish } from '@/i18n/format'
 
@@ -30,8 +31,42 @@ type Phase = 'intro' | 'reading' | 'review' | 'saving' | 'saved' | 'error'
 
 const SOCIAL_LABEL: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', twitter: 'X', linkedin: 'LinkedIn' }
 /** saveProfileDraft's part tokens → catalog keys. */
+/**
+ * A local preview of a photo the member picked: always a blob: URL made by
+ * the browser, never text from the file (its name or contents), so nothing
+ * from the file can reach the src attribute as markup.
+ */
+function previewUrl(file: File): string {
+  const u = URL.createObjectURL(file)
+  return /^blob:/.test(u) ? u : ''
+}
+/** "Italy", "Italy and Spain", "Italy, Spain and Peru" in the member's language. */
+function listOf(names: string[]): string {
+  try { return new Intl.ListFormat(isEnglish() ? 'en-GB' : intlLocale(), { style: 'long', type: 'conjunction' }).format(names) } catch { return names.join(', ') }
+}
 const FAILED_PART_KEYS = { career: 'builder.failedCareer', profile: 'builder.failedProfile', 'date of birth': 'builder.failedDob', photos: 'builder.failedPhotos' } as const
 const EMPTY: BuilderAttachments = { cv: null, photos: [], links: [] }
+
+type ReadingKey = 'builder.readingCvPhotos' | 'builder.readingCvOnly' | 'builder.readingPhotos' | 'builder.readingOther'
+/** The reading caption names what is being read (export 34). */
+function readingCaptionKey(a: BuilderAttachments): ReadingKey {
+  if (a.cv && a.photos.length) return 'builder.readingCvPhotos'
+  if (a.cv) return 'builder.readingCvOnly'
+  if (a.photos.length) return 'builder.readingPhotos'
+  return 'builder.readingOther'
+}
+type SourceKey = 'builder.fromCvPhotos' | 'builder.fromCv' | 'builder.fromPhotos' | 'builder.fromWords' | 'builder.fromSent'
+/** "Read by Hockia AI from your CV and photos" (export 12), from what was actually sent. */
+function sourceChipKey(sent: { text: string; att: BuilderAttachments } | null): SourceKey {
+  const a = sent?.att
+  if (!a) return 'builder.fromSent'
+  const only = !a.links.length && !sent.text
+  if (a.cv && a.photos.length && only) return 'builder.fromCvPhotos'
+  if (a.cv && !a.photos.length && only) return 'builder.fromCv'
+  if (!a.cv && a.photos.length && only) return 'builder.fromPhotos'
+  if (!a.cv && !a.photos.length && !a.links.length) return 'builder.fromWords'
+  return 'builder.fromSent'
+}
 
 function AssistantTurn({ children, glow = false }: { children: React.ReactNode; glow?: boolean }) {
   return (
@@ -49,12 +84,12 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
   const t = useHockiaAiT()
   const profile = useAuthStore((s) => s.profile)
   const addToast = useToastStore((s) => s.addToast)
+  const startStep = useHockiaAiSheet((st) => st.startStep)
   const [phase, setPhase] = useState<Phase>('intro')
   const [text, setText] = useState('')
   const [att, setAtt] = useState<BuilderAttachments>(EMPTY)
   const [sent, setSent] = useState<{ text: string; att: BuilderAttachments } | null>(null)
   const [draft, setDraft] = useState<ProfileDraft | null>(null)
-  const [steps, setSteps] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   // The daily limit can't be retried today, so it gets no Try again.
   const [retryable, setRetryable] = useState(true)
@@ -66,7 +101,6 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
   const [linkDraft, setLinkDraft] = useState('')
   const cvInput = useRef<HTMLInputElement>(null)
   const photoInput = useRef<HTMLInputElement>(null)
-  const bottom = useRef<HTMLDivElement>(null)
 
   // Funnel (2026-11-15): opened > attached > read > proposed > saved, with where it was opened from.
   const entry = useHockiaAiSheet((st) => st.entry)
@@ -79,34 +113,37 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
   }, [profileId, entry])
   const trackAttach = (kind: 'cv' | 'photos' | 'link', count = 1) => { if (profileId) trackDbEvent('profile_builder_attach', 'profile', profileId, { kind, count }) }
 
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }) }, [phase, draft])
-  const urls = useMemo(() => (sent?.att.photos ?? []).map((f) => URL.createObjectURL(f)), [sent])
-  const trayUrls = useMemo(() => att.photos.map((f) => URL.createObjectURL(f)), [att.photos])
+  const urls = useMemo(() => (sent?.att.photos ?? []).map(previewUrl), [sent])
+  const trayUrls = useMemo(() => att.photos.map(previewUrl), [att.photos])
   useEffect(() => () => { urls.forEach(URL.revokeObjectURL) }, [urls])
   useEffect(() => () => { trayUrls.forEach(URL.revokeObjectURL) }, [trayUrls])
 
   const hasAttachments = Boolean(att.cv || att.photos.length || att.links.length)
-  const busy = phase === 'reading' || phase === 'saving'
-  const canSend = !busy && (text.trim().length > 0 || hasAttachments)
+  const reading = phase === 'reading'
+  const busy = reading || phase === 'saving'
+  const blocked = phase === 'error' && !retryable
+  const canSend = !busy && !blocked && (text.trim().length > 0 || hasAttachments)
 
   const send = async () => {
     if (!canSend || !profile?.id) return
     const payload = { text: text.trim(), att }
-    setSent(payload); setText(''); setAtt(EMPTY); setDraft(null); setError(null); setOutcome(null); setPhase('reading')
+    setSent(payload); setDraft(null); setError(null); setOutcome(null); setPhase('reading')
     trackDbEvent('profile_builder_read', 'profile', profile.id, { has_text: Boolean(payload.text), cv: Boolean(payload.att.cv), photos: payload.att.photos.length, links: payload.att.links.length + linksInText(payload.text).length })
     const res = await readForProfile(payload.text, payload.att)
     if (!res.ok) {
       trackDbEvent('profile_builder_read_failed', 'profile', profile.id, { reason: res.reason, cv: Boolean(payload.att.cv) })
+      // What was given stays in place, so Try again is one tap.
       setError(builderErrorCopy(res.reason)); setRetryable(res.reason !== 'limit'); setPhase('error'); return
     }
     const okPhotos = res.draft.photos.filter((x) => x.ok).length
     trackDbEvent('profile_builder_proposed', 'profile', profile.id, { items: draftItemCount(res.draft, okPhotos), career: res.draft.career.length, career_matched: res.draft.career.filter((c) => c.matched).length, cv: Boolean(payload.att.cv) })
-    setDraft(res.draft); setSteps(res.steps)
+    setDraft(res.draft)
     setKeptPhotos(res.draft.photos.filter((x) => x.ok).map((x) => x.index))
     setPhase('review')
   }
 
-  const retry = () => { if (!sent) return; setText(sent.text); setAtt(sent.att); setPhase('intro'); setError(null) }
+  // Cancel on the check screen drops what was found and goes back to the files, still attached.
+  const cancelReview = () => { setDraft(null); setEditing(null); setPhase('intro') }
 
   const pickCv = (f?: File) => { if (!f) return; const p = cvProblem(f); if (p) { addToast(p, 'error'); return } setAtt((a) => ({ ...a, cv: f })); trackAttach('cv') }
   const pickPhotos = (files: FileList | null) => {
@@ -122,10 +159,12 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
     trackAttach('link')
   }
 
-  // Review-card edits.
+  // Check-screen edits.
   const removeCareer = (key: string) => setDraft((d) => d && { ...d, career: d.career.filter((c) => c.key !== key) })
   const editCareer = (key: string, patch: Partial<CareerDraft>) => setDraft((d) => d && { ...d, career: d.career.map((c) => (c.key === key ? { ...c, ...patch, ...(patch.club_name ? { world_club_id: null, matched: false } : {}) } : c)) })
   const count = draft ? draftItemCount(draft, keptPhotos.length) : 0
+  // The left-out passport note is something to show, even with nothing to save.
+  const showsSomething = count > 0 || Boolean(draft?.passports_left_out?.length)
 
   const saveAll = async () => {
     if (!draft || !profile?.id || !count) return
@@ -134,7 +173,7 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
     const res = await saveProfileDraft(profile.id, draft, photos)
     trackDbEvent('profile_builder_saved', 'profile', profile.id, { saved: res.saved, failed: res.failed.length, career: draft.career.length })
     setOutcome(res)
-    // Chats (handoff C2): "Finish my profile · Added career + video".
+    // Chats (handoff C2): "Finish my profile, Added career + video".
     if (res.saved > 0) {
       void recordAiAction({
         kind: 'profile',
@@ -147,215 +186,203 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
     // Open profile screens reload what they show (PlayerProfileV2 listens).
     window.dispatchEvent(new Event('hockia:profile-updated'))
     setMissing(await stillMissing(profile.id, profile.role))
+    setText(''); setAtt(EMPTY)
     setPhase('saved')
   }
 
-  const firstName = profile?.full_name?.trim().split(/\s+/)[0]
   const coach = profile?.role === 'coach'
-  const introKey = firstName ? (coach ? 'builder.introNamedCoach' : 'builder.introNamedPlayer') : (coach ? 'builder.introCoach' : 'builder.introPlayer')
   const failedParts = (outcome?.failed ?? []).map((part) => (part in FAILED_PART_KEYS ? t(FAILED_PART_KEYS[part as keyof typeof FAILED_PART_KEYS]) : part)).join(', ')
+  const bioEmpty = !profile?.bio?.trim()
+  const readingKey = readingCaptionKey(sent?.att ?? att)
+  const sourceKey = sourceChipKey(sent)
+  const leftOut = draft ? draft.photos.filter((x) => !x.ok).length : 0
+  const passportsLeftOut = draft?.passports_left_out ?? []
+  const showPosition = !coach && Boolean(draft?.position || draft?.secondary_position)
 
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4" data-testid="profile-builder">
-        <div className="flex flex-col gap-4 pb-4 pt-1">
-          <AssistantTurn>
-            <p className="text-[16px] leading-[22px] text-ink-1"><Trans t={t} i18nKey={introKey} values={{ name: firstName }} components={{ b: <span className="font-semibold" /> }} /></p>
-            <p className="mt-1.5 text-caption text-ink-3">{t('builder.introNote')}</p>
-          </AssistantTurn>
-
-          {sent && (
-            <div className="flex flex-col items-end gap-1.5" data-testid="builder-sent">
-              {(sent.att.cv || urls.length > 0 || sent.att.links.length > 0) && (
-                <div className="flex max-w-full flex-wrap justify-end gap-1.5">
-                  {urls.map((u, i) => <img key={u} src={u} alt={t('builder.sentPhotoAlt', { number: i + 1 })} className="h-16 w-16 rounded-[14px] object-cover" />)}
-                  {sent.att.cv && <span className="flex items-center gap-1.5 rounded-[14px] bg-brand-soft px-2.5 py-2 text-secondary text-ink-1"><FileText className="h-4 w-4 text-brand-primary" />{sent.att.cv.name}</span>}
-                  {sent.att.links.map((l) => <span key={l} className="flex max-w-[240px] items-center gap-1.5 truncate rounded-[14px] bg-brand-soft px-2.5 py-2 text-secondary text-ink-1"><Link2 className="h-4 w-4 shrink-0 text-brand-primary" /><span className="truncate">{l.replace(/^https?:\/\/(www\.)?/, '')}</span></span>)}
+        {phase === 'saved' && outcome ? (
+          <div className="flex flex-col gap-4 pb-4 pt-1">
+            <AssistantTurn glow>
+              {outcome.saved > 0 && (
+                <div className="flex items-center gap-2.5 rounded-[18px] bg-positive-soft p-3" data-testid="builder-saved">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-positive text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-semibold text-ink-1">{t('builder.savedCount', { count: outcome.saved })}</span>
+                    <button type="button" onClick={() => { onClose(); navigate('/dashboard/profile') }} className="-my-2 py-2 text-secondary font-semibold text-positive">{t('builder.viewProfile')}</button>
+                  </span>
                 </div>
               )}
-              {sent.text && <p className="max-w-[300px] whitespace-pre-wrap rounded-[20px] rounded-br-[6px] bg-hockia-primary px-3.5 py-2.5 text-[16px] leading-[22px] text-white">{sent.text}</p>}
-            </div>
-          )}
-
-          {phase === 'reading' && sent && (
-            <AssistantTurn>
-              <p className="text-secondary font-semibold text-brand-primary">{t('builder.reading')}</p>
-              <ul className="mt-2 flex flex-col gap-1.5" data-testid="builder-reading">
-                {[sent.text && t('builder.readingMessage'), sent.att.cv && t('builder.readingCv'), (sent.att.links.length + linksInText(sent.text).length) > 0 && t('builder.openingLinks'), sent.att.photos.length > 0 && t('builder.checkingPhotos', { count: sent.att.photos.length }), t('builder.preparingSummary')]
-                  .filter(Boolean).map((s) => (
-                    <li key={s as string} className="flex items-center gap-2 text-secondary text-ink-2"><Loader2 className="h-3.5 w-3.5 animate-spin text-brand-primary" />{s}</li>
-                  ))}
-              </ul>
-              <p className="mt-2 text-caption text-ink-3">{t('builder.nothingSaved')}</p>
-            </AssistantTurn>
-          )}
-
-          {phase === 'error' && error && (
-            <AssistantTurn>
-              <p className="text-[16px] leading-[22px] text-ink-1" data-testid="builder-error">{error}</p>
-              {retryable && <button type="button" onClick={retry} className="mt-2 flex h-10 items-center rounded-full bg-surface-subtle px-4 text-secondary font-semibold text-ink-1" data-testid="builder-retry">{t('builder.tryAgain')}</button>}
-            </AssistantTurn>
-          )}
-
-          {draft && (phase === 'review' || phase === 'saving') && (
-            <AssistantTurn>
-              {steps.length > 0 && (
-                <ul className="mb-2.5 flex flex-col gap-1" data-testid="builder-steps">
-                  {steps.map((s) => <li key={s} className="flex items-center gap-2 text-secondary text-ink-2"><span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-positive"><Check className="h-2.5 w-2.5 text-white" strokeWidth={3} /></span>{s}</li>)}
-                </ul>
-              )}
-              {count === 0 ? (
-                <p className="text-[16px] leading-[22px] text-ink-1" data-testid="builder-nothing">{t('builder.nothingNew')}</p>
-              ) : (
+              {outcome.failed.length > 0 && <p className="mt-2 text-secondary text-status-danger" data-testid="builder-save-failed">{t('builder.saveFailed', { parts: failedParts })}</p>}
+              {missing.length > 0 ? (
                 <>
-                  <p className="text-[16px] leading-[22px] text-ink-1">{t('builder.reviewIntro')}</p>
-                  <div className="mt-2.5 overflow-hidden rounded-[20px] border border-line bg-white shadow-[0_6px_18px_rgba(74,31,148,0.08)]" data-testid="builder-review">
-                    <div className="bg-surface-subtle px-3 py-2.5 text-micro font-semibold uppercase tracking-[0.04em] text-brand-primary">{t('builder.reviewHeader', { count })}</div>
-
-                    {draft.career.length > 0 && (
-                      <Group label={t('builder.groupCareer')}>
-                        {draft.career.map((c) => (
-                          <div key={c.key} data-testid="builder-career-row">
-                            {editing === c.key ? (
-                              <div className="flex flex-col gap-1.5 py-1">
-                                <input value={c.club_name} onChange={(e) => editCareer(c.key, { club_name: e.target.value })} aria-label={t('builder.clubLabel')} className="h-10 rounded-[10px] border border-line px-2.5 text-[15px]" />
-                                <input value={c.league ?? ''} onChange={(e) => editCareer(c.key, { league: e.target.value || null })} placeholder={t('builder.leaguePlaceholder')} aria-label={t('builder.leagueLabel')} className="h-10 rounded-[10px] border border-line px-2.5 text-[15px]" />
-                                <input value={c.years} onChange={(e) => editCareer(c.key, { years: e.target.value })} aria-label={t('builder.yearsLabel')} className="h-10 rounded-[10px] border border-line px-2.5 text-[15px]" />
-                                <button type="button" onClick={() => setEditing(null)} className="self-start text-secondary font-semibold text-brand-primary">{t('builder.done')}</button>
-                              </div>
-                            ) : (
-                              <Row onEdit={() => setEditing(c.key)} onRemove={() => removeCareer(c.key)} title={[c.club_name, c.city].filter(Boolean).join(', ')} sub={[c.years, c.league].filter(Boolean).join(', ')} tag={c.matched ? null : t('builder.checkClub')} />
-                            )}
-                          </div>
-                        ))}
-                      </Group>
-                    )}
-
-                    {(draft.videos.length > 0 || keptPhotos.length > 0 || draft.photos.some((x) => !x.ok)) && (
-                      <Group label={t('builder.groupMedia')}>
-                        <div className="flex flex-wrap gap-2">
-                          {draft.videos.slice(0, 1).map((v) => (
-                            <div key={v.url} className="relative h-16 w-24 overflow-hidden rounded-[10px] bg-surface-muted">
-                              {v.thumbnail_url && <img src={v.thumbnail_url} alt="" className="h-full w-full object-cover" />}
-                              <span className="absolute inset-0 m-auto flex h-[26px] w-[26px] items-center justify-center rounded-full bg-black/45"><Play className="h-3 w-3 fill-white text-white" /></span>
-                              <button type="button" onClick={() => setDraft((d) => d && { ...d, videos: [] })} aria-label={t('builder.removeVideo')} className="absolute right-0.5 top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white"><X className="h-3.5 w-3.5" /></button>
-                            </div>
-                          ))}
-                          {keptPhotos.map((i) => (
-                            <div key={i} className="relative h-16 w-16 overflow-hidden rounded-[10px]">
-                              <img src={urls[i]} alt={t('builder.sentPhotoAlt', { number: i + 1 })} className="h-full w-full object-cover" />
-                              <button type="button" onClick={() => setKeptPhotos((k) => k.filter((x) => x !== i))} aria-label={t('builder.removePhoto', { number: i + 1 })} className="absolute right-0.5 top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white"><X className="h-3.5 w-3.5" /></button>
-                            </div>
-                          ))}
-                        </div>
-                        <p className="text-caption text-ink-2">{[draft.videos[0] && t('builder.videoLine', { title: draft.videos[0].title }), keptPhotos.length > 0 && t('builder.photosLine', { count: keptPhotos.length })].filter(Boolean).join(', ')}</p>
-                        {draft.photos.some((x) => !x.ok) && <p className="text-caption text-ink-2" data-testid="builder-id-photo">{t('builder.idPhotos', { count: draft.photos.filter((x) => !x.ok).length })}</p>}
-                      </Group>
-                    )}
-
-                    {draft.passports.length > 0 && (
-                      <Group label={t('builder.groupPassports')}>
-                        {draft.passports.map((x) => (
-                          <Row key={x.country_id} title={`${x.flag ?? ''} ${x.name}`.trim()} sub={null} onRemove={() => setDraft((d) => d && { ...d, passports: d.passports.filter((y) => y.country_id !== x.country_id) })} />
-                        ))}
-                      </Group>
-                    )}
-
-                    {(draft.position || draft.secondary_position) && (
-                      <Group label={t('builder.groupPosition')}>
-                        {draft.position && <Row title={positionLabel(draft.position) ?? draft.position} sub={t('builder.mainPosition')} onRemove={() => setDraft((d) => d && { ...d, position: null })} />}
-                        {draft.secondary_position && <Row title={positionLabel(draft.secondary_position) ?? draft.secondary_position} sub={t('builder.secondPosition')} onRemove={() => setDraft((d) => d && { ...d, secondary_position: null })} />}
-                      </Group>
-                    )}
-
-                    {(draft.date_of_birth || draft.dob_note === 'under_18') && (
-                      <Group label={t('builder.groupDob')}>
-                        {draft.date_of_birth
-                          ? <Row title={new Date(`${draft.date_of_birth}T00:00:00Z`).toLocaleDateString(isEnglish() ? 'en-GB' : intlLocale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} sub={t('builder.dobNote')} onRemove={() => setDraft((d) => d && { ...d, date_of_birth: null })} />
-                          : <p className="text-secondary text-ink-2" data-testid="builder-under18">{t('builder.under18')}</p>}
-                      </Group>
-                    )}
-
-                    {draft.socials.length > 0 && (
-                      <Group label={t('builder.groupLinks')}>
-                        {draft.socials.map((x) => <Row key={x.url} title={SOCIAL_LABEL[x.platform] ?? x.platform} sub={x.url.replace(/^https?:\/\/(www\.)?/, '')} onRemove={() => setDraft((d) => d && { ...d, socials: d.socials.filter((y) => y.url !== x.url) })} />)}
-                      </Group>
-                    )}
-
-                    <div className="px-3 pb-3 pt-1.5">
-                      <button type="button" onClick={() => void saveAll()} disabled={phase === 'saving' || count === 0} className="flex h-[52px] w-full items-center justify-center rounded-full bg-hockia-primary text-[16px] font-semibold text-white disabled:opacity-60" data-testid="builder-save-all">
-                        {phase === 'saving' ? t('builder.saving') : t('builder.saveAll')}
-                      </button>
-                    </div>
-                  </div>
+                  <p className="mt-2.5 text-[16px] leading-[22px] text-ink-1">{t('builder.missingIntro', { count: missing.length })}</p>
+                  <ul className="mt-2 flex flex-col gap-2" data-testid="builder-missing">
+                    {missing.map((m) => (
+                      <li key={m.key} className="flex items-center gap-2.5 rounded-[14px] border border-line px-3 py-2.5">
+                        <span className="h-4 w-4 shrink-0 rounded-full border-2 border-ink-4" aria-hidden="true" />
+                        <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold text-ink-1">{m.title}</span><span className="block text-caption text-ink-2">{m.detail}</span></span>
+                      </li>
+                    ))}
+                  </ul>
                 </>
-              )}
+              ) : outcome.saved > 0 && <p className="mt-2.5 text-[16px] leading-[22px] text-ink-1">{t('builder.basicsDone')}</p>}
+              {outcome.saved > 0 && bioEmpty && <p className="mt-2.5 text-[16px] leading-[22px] text-ink-1" data-testid="builder-bio-offer">{t('builder.bioOffer')}</p>}
             </AssistantTurn>
-          )}
-
-          {phase === 'saved' && outcome && (
-            <>
-              <div className="flex justify-end"><p className="rounded-[20px] rounded-br-[6px] bg-hockia-primary px-3.5 py-2.5 text-[16px] text-white">{t('builder.saveAllBubble')}</p></div>
-              <AssistantTurn glow>
-                {outcome.saved > 0 && (
-                  <div className="flex items-center gap-2.5 rounded-[18px] bg-positive-soft p-3" data-testid="builder-saved">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-positive text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-semibold text-ink-1">{t('builder.savedCount', { count: outcome.saved })}</span>
-                      <button type="button" onClick={() => { onClose(); navigate('/dashboard/profile') }} className="text-secondary font-semibold text-positive">{t('builder.viewProfile')}</button>
-                    </span>
-                  </div>
-                )}
-                {outcome.failed.length > 0 && <p className="mt-2 text-secondary text-status-danger" data-testid="builder-save-failed">{t('builder.saveFailed', { parts: failedParts })}</p>}
-                {missing.length > 0 ? (
-                  <>
-                    <p className="mt-2.5 text-[16px] leading-[22px] text-ink-1">{t('builder.missingIntro', { count: missing.length })}</p>
-                    <ul className="mt-2 flex flex-col gap-2" data-testid="builder-missing">
-                      {missing.map((m) => (
-                        <li key={m.key} className="flex items-center gap-2.5 rounded-[14px] border border-line px-3 py-2.5">
-                          <span className="h-4 w-4 shrink-0 rounded-full border-2 border-ink-4" aria-hidden="true" />
-                          <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold text-ink-1">{m.title}</span><span className="block text-caption text-ink-2">{m.detail}</span></span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : outcome.saved > 0 && <p className="mt-2.5 text-[16px] leading-[22px] text-ink-1">{t('builder.basicsDone')}</p>}
-              </AssistantTurn>
-            </>
-          )}
-          <div ref={bottom} />
-        </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3 pb-4 pt-1">
+            <h2 className="text-[20px] font-bold leading-[26px] text-ink-1">{t('builder.filesTitle')}</h2>
+            <div className="flex flex-col gap-2 rounded-[20px] bg-brand-soft p-3" data-testid="builder-tray">
+              {att.cv && (
+                <FileRow icon={<FileText className="h-5 w-5" />} title={att.cv.name} sub={t('builder.pdf')} onRemove={busy ? undefined : () => setAtt((a) => ({ ...a, cv: null }))} />
+              )}
+              {att.links.map((l) => (
+                <FileRow key={l} icon={<Link2 className="h-5 w-5" />} title={l.replace(/^https?:\/\/(www\.)?/, '')} sub={t('builder.link')} onRemove={busy ? undefined : () => setAtt((a) => ({ ...a, links: a.links.filter((x) => x !== l) }))} />
+              ))}
+              {att.photos.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {att.photos.map((f, i) => (
+                    <div key={`${f.name}${i}`} className="relative h-[72px] w-[72px] overflow-hidden rounded-[14px]">
+                      <img src={trayUrls[i]} alt={t('builder.sentPhotoAlt', { number: i + 1 })} className="h-full w-full object-cover" />
+                      {!busy && <button type="button" onClick={() => setAtt((a) => ({ ...a, photos: a.photos.filter((_, j) => j !== i) }))} aria-label={t('builder.removePhoto', { number: i + 1 })} className="absolute right-0 top-0 flex h-11 w-11 items-start justify-end p-1"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white"><X className="h-3.5 w-3.5" /></span></button>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <label className="block">
+                <span className="sr-only">{t('builder.composerLabel')}</span>
+                <textarea
+                  value={text}
+                  rows={2}
+                  disabled={busy}
+                  onChange={(e) => setText(e.target.value.slice(0, TEXT_MAX))}
+                  placeholder={t(coach ? 'builder.filesPlaceholderCoach' : 'builder.filesPlaceholder')}
+                  className="block max-h-[140px] min-h-[52px] w-full resize-none rounded-[14px] bg-white px-3.5 py-3 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-70"
+                  data-testid="builder-composer"
+                />
+              </label>
+            </div>
+            {phase === 'error' && error && <p className="text-secondary text-ink-1" role="alert" data-testid="builder-error">{error}</p>}
+          </div>
+        )}
       </div>
 
       <div className="shrink-0 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2">
-        {hasAttachments && (
-          <div className="mb-2 flex flex-wrap gap-1.5" data-testid="builder-tray">
-            {att.cv && <Chip label={att.cv.name} icon={<FileText className="h-3.5 w-3.5" />} onRemove={() => setAtt((a) => ({ ...a, cv: null }))} />}
-            {att.photos.map((f, i) => <Chip key={`${f.name}${i}`} label={f.name} img={trayUrls[i]} onRemove={() => setAtt((a) => ({ ...a, photos: a.photos.filter((_, j) => j !== i) }))} />)}
-            {att.links.map((l) => <Chip key={l} label={l.replace(/^https?:\/\/(www\.)?/, '')} icon={<Link2 className="h-3.5 w-3.5" />} onRemove={() => setAtt((a) => ({ ...a, links: a.links.filter((x) => x !== l) }))} />)}
+        {phase === 'saved' ? (
+          outcome && outcome.saved > 0 && bioEmpty ? (
+            <button type="button" onClick={() => startStep('bio')} className="flex h-[52px] w-full items-center justify-center rounded-full bg-hockia-primary text-[16px] font-semibold text-white" data-testid="builder-write-bio">{t('builder.writeBio')}</button>
+          ) : (
+            <button type="button" onClick={onClose} className="flex h-[52px] w-full items-center justify-center rounded-full border border-line bg-white text-[16px] font-semibold text-ink-1" data-testid="builder-done">{t('builder.done')}</button>
+          )
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            <button type="button" onClick={() => setMenu(true)} disabled={busy} className="flex h-[52px] w-full items-center justify-center rounded-full border border-line bg-white text-[16px] font-semibold text-ink-1 disabled:text-ink-3" data-testid="builder-attach">{t('builder.addFile')}</button>
+            <button type="button" onClick={() => void send()} disabled={!canSend} aria-busy={reading} className="flex h-[52px] w-full items-center justify-center rounded-full bg-hockia-primary text-[16px] font-semibold text-white disabled:opacity-50 aria-busy:opacity-100" data-testid="builder-send">
+              {reading ? <Loader2 className="h-5 w-5 animate-spin" aria-label={t('builder.reading')} /> : phase === 'error' && retryable ? t('builder.tryAgain') : t('builder.readAndFill')}
+            </button>
+            <p className="text-center text-caption text-ink-3" role={reading ? 'status' : undefined} data-testid="builder-caption">{reading ? <>{t(readingKey)}<br />{t('builder.nothingSaved')}</> : t('builder.limits', { photos: PHOTOS_MAX, links: LINKS_MAX })}</p>
           </div>
         )}
-        <div className="flex items-end gap-2 rounded-[28px] border border-line bg-white p-1.5 shadow-[0_2px_10px_rgba(15,15,20,0.06)]">
-          <button type="button" onClick={() => setMenu(true)} disabled={busy} aria-label={t('builder.attachLabel')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-2 disabled:opacity-40" data-testid="builder-attach">
-            <Plus className="h-5 w-5" strokeWidth={2.2} />
-          </button>
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">{t('builder.composerLabel')}</span>
-            <textarea
-              value={text}
-              rows={1}
-              onChange={(e) => setText(e.target.value.slice(0, TEXT_MAX))}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() } }}
-              placeholder={t('builder.composerPlaceholder')}
-              className="block max-h-[140px] min-h-[40px] w-full resize-none bg-transparent py-[9px] text-[17px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none"
-              data-testid="builder-composer"
-            />
-          </label>
-          <button type="button" onClick={() => void send()} disabled={!canSend} aria-label={t('builder.send')} className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-hockia-primary text-white', !canSend && 'opacity-40')} data-testid="builder-send">
-            <ArrowUp className="h-5 w-5" strokeWidth={2.25} />
-          </button>
-        </div>
       </div>
+
+      {draft && (phase === 'review' || phase === 'saving') && createPortal(
+        <div className="fixed inset-0 z-[80] flex flex-col bg-white pt-[env(safe-area-inset-top)]" role="dialog" aria-modal="true" aria-labelledby="builder-check-title" data-testid="builder-review">
+          <div className="relative flex h-11 shrink-0 items-center justify-center px-4">
+            <button type="button" onClick={cancelReview} disabled={phase === 'saving'} className="absolute left-2 flex h-11 items-center px-2 text-[16px] text-brand-primary disabled:opacity-50" data-testid="builder-cancel">{t('builder.cancel')}</button>
+            <p className="text-[17px] font-semibold text-ink-1">{t('builder.checkHeader')}</p>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+            <span className="mt-2 inline-flex rounded-full bg-brand-soft px-3 py-1 text-caption font-medium text-brand-primary" data-testid="builder-source">{t(sourceKey)}</span>
+            <h1 id="builder-check-title" className="mt-2.5 text-[26px] font-bold leading-[32px] text-ink-1">{t('builder.checkTitle')}</h1>
+            {!showsSomething ? (
+              <p className="mt-3 text-[16px] leading-[22px] text-ink-1" data-testid="builder-nothing">{t('builder.nothingNew')}</p>
+            ) : (
+              <div className="mt-3 flex flex-col gap-3">
+                {draft.career.length > 0 && (
+                  <Group label={t('builder.groupCareer')}>
+                    {draft.career.map((c) => (
+                      <div key={c.key} data-testid="builder-career-row">
+                        {editing === c.key ? (
+                          <div className="flex flex-col gap-1.5 py-1">
+                            <input value={c.club_name} onChange={(e) => editCareer(c.key, { club_name: e.target.value })} aria-label={t('builder.clubLabel')} className="h-11 rounded-[10px] border border-line px-2.5 text-[16px]" />
+                            <input value={c.league ?? ''} onChange={(e) => editCareer(c.key, { league: e.target.value || null })} placeholder={t('builder.leaguePlaceholder')} aria-label={t('builder.leagueLabel')} className="h-11 rounded-[10px] border border-line px-2.5 text-[16px]" />
+                            <input value={c.years} onChange={(e) => editCareer(c.key, { years: e.target.value })} aria-label={t('builder.yearsLabel')} className="h-11 rounded-[10px] border border-line px-2.5 text-[16px]" />
+                            <button type="button" onClick={() => setEditing(null)} className="flex h-11 items-center self-start text-secondary font-semibold text-brand-primary">{t('builder.done')}</button>
+                          </div>
+                        ) : (
+                          <Row onEdit={() => setEditing(c.key)} onRemove={() => removeCareer(c.key)} title={[c.club_name, c.city].filter(Boolean).join(', ')} sub={[c.years, c.league].filter(Boolean).join(', ')} tag={c.matched ? null : t('builder.checkClub')} />
+                        )}
+                      </div>
+                    ))}
+                  </Group>
+                )}
+
+                {showPosition && draft && (
+                  <Group label={t('builder.groupPosition')}>
+                    {draft.position && <Row title={positionLabel(draft.position) ?? draft.position} sub={t('builder.mainPosition')} onRemove={() => setDraft((d) => d && { ...d, position: null })} />}
+                    {draft.secondary_position && <Row title={positionLabel(draft.secondary_position) ?? draft.secondary_position} sub={t('builder.secondPosition')} onRemove={() => setDraft((d) => d && { ...d, secondary_position: null })} />}
+                  </Group>
+                )}
+
+                {(draft.passports.length > 0 || passportsLeftOut.length > 0) && (
+                  <Group label={t('builder.groupPassports')}>
+                    {draft.passports.map((x) => (
+                      <Row key={x.country_id} title={`${x.flag ?? ''} ${x.name}`.trim()} sub={isEuCountryCode(x.code) ? t('builder.euPassport') : null} onRemove={() => setDraft((d) => d && { ...d, passports: d.passports.filter((y) => y.country_id !== x.country_id) })} />
+                    ))}
+                    {passportsLeftOut.length > 0 && <p className="rounded-[14px] bg-surface-subtle px-3 py-2.5 text-secondary text-ink-1" data-testid="builder-passports-left-out">{t('builder.passportsLeftOut', { count: passportsLeftOut.length, left: listOf(passportsLeftOut), owned: listOf(draft.passports_owned ?? []) })}</p>}
+                  </Group>
+                )}
+
+                {(draft.date_of_birth || draft.dob_note === 'under_18') && (
+                  <Group label={t('builder.groupDob')}>
+                    {draft.date_of_birth
+                      ? <Row title={new Date(`${draft.date_of_birth}T00:00:00Z`).toLocaleDateString(isEnglish() ? 'en-GB' : intlLocale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} sub={t('builder.dobNote')} onRemove={() => setDraft((d) => d && { ...d, date_of_birth: null })} />
+                      : <p className="text-secondary text-ink-2" data-testid="builder-under18">{t('builder.under18')}</p>}
+                  </Group>
+                )}
+
+                {(draft.videos.length > 0 || keptPhotos.length > 0 || leftOut > 0) && (
+                  <Group label={draft.videos.length > 0 ? t('builder.groupMedia') : t('builder.groupPhotos')}>
+                    {draft.videos.slice(0, 1).map((v) => (
+                      <Row key={v.url} title={t('builder.videoTitle')} sub={v.title || t('builder.videoFromLink')} onRemove={() => setDraft((d) => d && { ...d, videos: [] })} />
+                    ))}
+                    {keptPhotos.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {keptPhotos.map((i) => (
+                          <div key={i} className="relative h-16 w-16 overflow-hidden rounded-[12px]">
+                            <img src={urls[i]} alt={t('builder.sentPhotoAlt', { number: i + 1 })} className="h-full w-full object-cover" />
+                            <button type="button" onClick={() => setKeptPhotos((k) => k.filter((x) => x !== i))} aria-label={t('builder.removePhoto', { number: i + 1 })} className="absolute right-0 top-0 flex h-11 w-11 items-start justify-end p-0.5"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white"><X className="h-3.5 w-3.5" /></span></button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {leftOut > 0 && <p className="rounded-[14px] bg-surface-subtle px-3 py-2.5 text-secondary text-ink-1" data-testid="builder-id-photo">{t('builder.idPhotos', { count: leftOut })}</p>}
+                  </Group>
+                )}
+
+                {draft.socials.length > 0 && (
+                  <Group label={t('builder.groupLinks')}>
+                    {draft.socials.map((x) => <Row key={x.url} title={SOCIAL_LABEL[x.platform] ?? x.platform} sub={x.url.replace(/^https?:\/\/(www\.)?/, '')} onRemove={() => setDraft((d) => d && { ...d, socials: d.socials.filter((y) => y.url !== x.url) })} />)}
+                  </Group>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="shrink-0 border-t-[0.5px] border-line px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2.5">
+            <p className="mb-2 text-center text-caption text-ink-3">{t('builder.nothingSaved')}</p>
+            {count === 0 ? (
+              <button type="button" onClick={cancelReview} className="flex h-[52px] w-full items-center justify-center rounded-full border border-line bg-white text-[16px] font-semibold text-ink-1" data-testid="builder-back">{t('builder.back')}</button>
+            ) : (
+              <button type="button" onClick={() => void saveAll()} disabled={phase === 'saving'} className="flex h-[52px] w-full items-center justify-center rounded-full bg-hockia-primary text-[16px] font-semibold text-white disabled:opacity-60" data-testid="builder-save-all">
+                {phase === 'saving' ? t('builder.saving') : t('builder.saveAll')}
+              </button>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
 
       <input ref={cvInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { pickCv(e.target.files?.[0]); e.target.value = ''; setMenu(false) }} data-testid="builder-cv-input" />
       <input ref={photoInput} type="file" accept="image/jpeg,image/png" multiple className="hidden" onChange={(e) => { pickPhotos(e.target.files); e.target.value = ''; setMenu(false) }} data-testid="builder-photo-input" />
@@ -369,7 +396,7 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
             <p className="flex items-center gap-2 text-[16px] font-semibold text-ink-1"><Link2 className="h-5 w-5 text-ink-2" /> {t('builder.menuLink')}</p>
             <p className="mt-0.5 text-caption text-ink-2">{t('builder.menuLinkSub')}</p>
             <div className="mt-2 flex gap-2">
-              <input value={linkDraft} onChange={(e) => setLinkDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addLink() }} placeholder={t('builder.linkPlaceholder')} inputMode="url" className="h-11 min-w-0 flex-1 rounded-[12px] border border-line bg-white px-3 text-[15px]" data-testid="builder-link-input" />
+              <input value={linkDraft} onChange={(e) => setLinkDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addLink() }} placeholder={t('builder.linkPlaceholder')} inputMode="url" className="h-11 min-w-0 flex-1 rounded-[12px] border border-line bg-white px-3 text-[16px]" data-testid="builder-link-input" />
               <button type="button" onClick={addLink} disabled={!linkDraft.trim() || att.links.length >= LINKS_MAX} className="h-11 rounded-full bg-hockia-primary px-4 text-[15px] font-semibold text-white disabled:opacity-40" data-testid="builder-link-add">{t('builder.addLink')}</button>
             </div>
           </div>
@@ -382,7 +409,7 @@ export function ProfileBuilder({ onClose }: { onClose: () => void }) {
 
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 border-t-[0.5px] border-line px-3 py-2.5">
+    <div className="flex flex-col gap-1.5 rounded-[16px] border border-line px-4 py-3">
       <p className="text-micro font-semibold uppercase tracking-[0.04em] text-ink-3">{label}</p>
       {children}
     </div>
@@ -395,24 +422,24 @@ function Row({ title, sub, tag = null, onEdit, onRemove }: { title: string; sub:
     <div className="flex items-center gap-2">
       <button type="button" onClick={onEdit} disabled={!onEdit} className="min-w-0 flex-1 text-left disabled:cursor-default">
         <span className="flex items-center gap-1.5">
-          <span className="truncate text-[14px] font-semibold leading-[19px] text-ink-1">{title}</span>
+          <span className="text-[16px] leading-[22px] text-ink-1">{title}</span>
           {tag && <span className="shrink-0 rounded-full bg-surface-muted px-2 py-[1px] text-caption font-semibold text-ink-2" data-testid="builder-check-club">{tag}</span>}
         </span>
-        {sub && <span className="block truncate text-caption text-ink-2">{sub}</span>}
+        {sub && <span className="block text-secondary text-ink-2">{sub}</span>}
       </button>
-      <button type="button" onClick={onRemove} aria-label={t('builder.remove', { label: title })} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-subtle"><X className="h-4 w-4" /></button>
+      <button type="button" onClick={onRemove} aria-label={t('builder.remove', { label: title })} className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-subtle"><X className="h-[18px] w-[18px]" /></button>
     </div>
   )
 }
 
-function Chip({ label, icon, img, onRemove }: { label: string; icon?: React.ReactNode; img?: string; onRemove: () => void }) {
+function FileRow({ icon, title, sub, onRemove }: { icon: React.ReactNode; title: string; sub: string; onRemove?: () => void }) {
   const t = useHockiaAiT()
   return (
-    <span className="flex max-w-[200px] items-center gap-1.5 rounded-full bg-brand-soft py-1 pl-1.5 pr-1 text-caption text-ink-1">
-      {img ? <img src={img} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="pl-1 text-brand-primary">{icon}</span>}
-      <span className="truncate">{label}</span>
-      <button type="button" onClick={onRemove} aria-label={t('builder.remove', { label })} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:bg-white/60"><X className="h-3.5 w-3.5" /></button>
-    </span>
+    <div className="flex items-center gap-3 rounded-[14px] bg-white py-2 pl-3.5 pr-1">
+      <span className="shrink-0 text-brand-primary">{icon}</span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold text-ink-1">{title}</span><span className="block text-caption text-ink-2">{sub}</span></span>
+      {onRemove && <button type="button" onClick={onRemove} aria-label={t('builder.remove', { label: title })} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2"><X className="h-[18px] w-[18px]" /></button>}
+    </div>
   )
 }
 

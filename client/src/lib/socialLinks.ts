@@ -1,7 +1,8 @@
-import { Instagram, Linkedin, Twitter, Facebook } from 'lucide-react'
+import { Instagram, Linkedin, Facebook } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType, SVGProps } from 'react'
 import { TikTokIcon } from '@/components/icons/TikTokIcon'
+import { XIcon } from '@/components/icons/XIcon'
 import { tProfileEdit } from '@/i18n/ns/profileEdit'
 
 export type SocialPlatform = 'instagram' | 'tiktok' | 'linkedin' | 'twitter' | 'facebook'
@@ -51,7 +52,7 @@ export const SOCIAL_PLATFORMS: SocialPlatformConfig[] = [
   {
     key: 'twitter',
     label: 'X (Twitter)',
-    icon: Twitter,
+    icon: XIcon,
     placeholder: 'https://x.com/username',
     urlPrefix: 'https://x.com/',
     color: 'text-gray-800',
@@ -108,3 +109,7 @@ export const cleanSocialLinks = (links: SocialLinks): SocialLinks => {
   }
   return cleaned
 }
+
+/** A platform's own name: "LinkedIn", "TikTok". A stored key we do not know keeps its text. */
+export const socialPlatformName = (key: string): string =>
+  SOCIAL_PLATFORMS.find((p) => p.key === key)?.label ?? key

@@ -33,8 +33,9 @@ test.describe('Vacancy Management - Club', () => {
     await expect(page.getByRole('button', { name: `More actions for ${seeded.title}` })).toBeVisible()
 
     const statuses = page.getByRole('tablist', { name: 'Application status' })
-    await expect(statuses.getByRole('tab', { name: /^To review/ })).toHaveAttribute('aria-selected', 'true')
-    for (const name of [/^Shortlisted/, /^Maybe/, /^Not a fit/, /^Closed/]) {
+    // Opens on To review, or on the first group with people when nobody waits.
+    await expect(statuses.getByRole('tab', { selected: true })).toHaveCount(1)
+    for (const name of [/^To review/, /^Shortlisted/, /^Maybe/, /^Not a fit/, /^Closed/]) {
       await expect(statuses.getByRole('tab', { name })).toBeVisible()
     }
 

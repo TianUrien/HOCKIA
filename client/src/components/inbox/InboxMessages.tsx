@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
+import { chatSeedState } from '@/lib/chatSeed'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Clock, Search, X } from 'lucide-react'
+import { Clock, Search } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { ConversationRow } from './ConversationRow'
@@ -102,7 +104,7 @@ export function InboxMessages({ onCompose }: InboxMessagesProps) {
 
   return (
     <section aria-label={t('messages.label')}>
-      <div className="px-5 pb-1.5">
+      <div className="px-4 pb-1.5">
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-3" strokeWidth={2} aria-hidden="true" />
           <input
@@ -112,27 +114,19 @@ export function InboxMessages({ onCompose }: InboxMessagesProps) {
             placeholder={t('messages.searchPlaceholder')}
             aria-label={t('messages.searchLabel')}
             autoComplete="off"
+            enterKeyHint="search"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            className="h-10 w-full rounded-[12px] bg-surface-muted pl-10 pr-10 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40 [&::-webkit-search-cancel-button]:hidden"
+            className="h-10 w-full rounded-[12px] bg-surface-muted pl-10 pr-11 placeholder-shown:pr-3 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40 [&::-webkit-search-cancel-button]:hidden"
             data-testid="inbox-search"
           />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              aria-label={t('messages.clearSearch')}
-              className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-3"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
+          <SearchClearButton value={query} onClear={() => setQuery('')} />
         </label>
       </div>
 
       {notice && !query && (
-        <div className="px-5 pb-2">
+        <div className="px-4 pb-2">
           <div className="flex items-center gap-3 rounded-2xl bg-[#fdf1e4] py-3 pl-3.5 pr-3" role="status" data-testid="club-inbox-waiting-notice">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white text-[#b45309]"><Clock className="h-5 w-5" strokeWidth={2} aria-hidden="true" /></span>
             <span className="min-w-0 flex-1">
@@ -191,7 +185,7 @@ export function InboxMessages({ onCompose }: InboxMessagesProps) {
                   preview={preview}
                   unread={unread}
                   waiting={Boolean(m?.waiting)}
-                  onSelect={() => navigate(`/messages/${row.conversation_id}`)}
+                  onSelect={() => navigate(`/messages/${row.conversation_id}`, { state: chatSeedState(row) })}
                   conversationId={row.conversation_id}
                   onToggleUnread={() => void setUnread(row.conversation_id, !unread)}
                   onDelete={() => setActionTarget({ target: { id: row.conversation_id, name, unread }, deleteOnly: true })}

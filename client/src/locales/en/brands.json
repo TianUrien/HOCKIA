@@ -274,6 +274,10 @@
     "footnote": "Counts are distinct members. Test accounts, hidden profiles and your own visits are never counted."
   },
   "dashboard": {
+    "leaf": {
+      "add": "Add",
+      "invite": "Invite"
+    },
     "tabs": {
       "overview": "Overview",
       "products": "Products",
@@ -312,23 +316,24 @@
       "add": "Add Product",
       "emptyTitle": "No products yet",
       "emptyBody": "Add products so players, clubs, and coaches can discover your brand and reach out for partnerships.",
-      "addFirst": "Add Your First Product"
+      "addFirst": "Add your first product"
     },
     "posts": {
       "title": "Brand Announcements",
       "subtitle": "Appear on your brand profile and in the global feed",
       "new": "New Post",
-      "emptyTitle": "No posts yet",
-      "emptyBody": "Share updates, announcements, and news with your audience. Posts appear in the global brand feed.",
-      "createFirst": "Create Your First Post",
-      "homeFeed": "Home Feed Posts"
+      "updates": "Updates",
+      "emptyTitle": "No updates yet",
+      "emptyBody": "Share news and announcements with your audience. Updates appear on your profile and in the brand feed.",
+      "createFirst": "Post an update",
+      "homeFeed": "Home posts"
     },
     "ambassadors": {
       "title": "Ambassadors",
       "invite": "Invite Ambassador",
       "emptyTitle": "No ambassadors yet",
       "emptyBody": "Invite the players you sponsor to become brand ambassadors. They'll appear on your public profile once they accept.",
-      "inviteFirst": "Invite Your First Ambassador",
+      "inviteFirst": "Invite your first ambassador",
       "pendingHeading": "Pending Requests ({{n}})",
       "activeHeading": "Active ({{n}})",
       "pending": "Pending",
@@ -367,6 +372,8 @@
   "offersPage": {
     "toasts": {
       "live": "Your campaign is live.",
+      "changesPublished": "Changes published",
+      "changesSavedPaused": "Changes saved. Still paused.",
       "draftSaved": "Draft saved",
       "paused": "Campaign paused",
       "resumed": "Campaign is live again",
@@ -393,6 +400,7 @@
       "untitled": "Untitled campaign",
       "edit": "Edit",
       "editHintLive": "Members see your changes right away.",
+      "editHintPaused": "Members see your changes when you resume it.",
       "editHintTakenDown": "Fix what was flagged, then publish again.",
       "editHint": "Change the photo, text or audience.",
       "duplicate": "Duplicate",
@@ -422,6 +430,7 @@
       "endBodyNoTitle": "\"this campaign\" stops for good and moves to Ended. Your results are kept. To run it again, duplicate it.",
       "endYes": "End campaign",
       "endNo": "Keep it live",
+      "endNoPaused": "Keep it paused",
       "deleteTitle": "Delete this draft?",
       "deleteBody": "\"{{title}}\" is removed. Nobody has seen it.",
       "deleteBodyNoTitle": "\"this campaign\" is removed. Nobody has seen it.",
@@ -478,7 +487,7 @@
       "candidates": "Candidates"
     },
     "intro": "Players in {{countries}} who said yes to brand partnerships. Followers are what each player declared.",
-    "introNoCountry": "Players in where you sell who said yes to brand partnerships. Followers are what each player declared.",
+    "introNoCountry": "Players where you sell who said yes to brand partnerships. Followers are what each player declared.",
     "filtersAria": "Filters",
     "all": "All",
     "country": "Country",
@@ -499,7 +508,7 @@
     "failed": "Failed to add ambassador",
     "title": "Invite Ambassador",
     "subtitle": "Search for a player to invite",
-    "searchPlaceholder": "Search players by name...",
+    "searchPlaceholder": "Search by name",
     "withReferences": "With references",
     "results": "Search Results",
     "noResults": "No players found matching “{{term}}”",
@@ -517,6 +526,8 @@
     },
     "sent": "Ambassador invite sent.",
     "label": "Invite as ambassador",
+    "labelShort": "Invite",
+    "labelSentShort": "Invite sent",
     "labelSent": "Invite sent"
   },
   "editLib": {
@@ -718,7 +729,6 @@
       "liveIn": "You see this because you live in {{country}}."
     },
     "aiTopic": {
-      "movingTo": "moving to {{country}}",
       "movingAbroad": "moving abroad",
       "gear": "gear",
       "kit": "kit",
@@ -793,11 +803,14 @@
     "titleEdit": "Edit campaign",
     "titleNew": "New campaign",
     "publishChanges": "Publish changes",
+    "saveChanges": "Save changes",
     "publish": "Publish",
     "saveDraft": "Save draft",
     "saveDraftShort": "Save draft",
     "saving": "Saving…",
     "noteChangesPhone": "Members see the changes right away.",
+    "noteChangesPaused": "Members see the changes when you resume it.",
+    "noteChangesPausedDesktop": "Members see the changes when you resume it. Hockia takes down campaigns that break the rules.",
     "noteNew": "Members see it right away. Hockia takes down campaigns that break the rules.",
     "noteChangesDesktop": "Changes go live right away. Hockia takes down campaigns that break the rules.",
     "titleLabel": "Title",
@@ -905,7 +918,6 @@
       "storeTaps_other": "taps to your store",
       "title": "Reach this week",
       "seeViewers": "Only you see this. Last 7 days. See who viewed",
-      "sheetLabel": "Profile views",
       "searches_one": "Your brand appeared in {{n}} search in the last 7 days.",
       "searches_other": "Your brand appeared in {{n}} searches in the last 7 days."
     },
@@ -1192,5 +1204,77 @@
     "linkOnly": "It has not been shown inside Hockia yet. The members counted here opened it from a link.",
     "closingLinkOnly_one": "It was not shown inside Hockia; {{n}} member opened it from a link.",
     "closingLinkOnly_other": "It was not shown inside Hockia; {{n}} members opened it from a link."
+  },
+  "campaignsHub": {
+    "title": "Campaigns and results",
+    "periodAria": "Results period",
+    "contacted": "Contacted",
+    "seeAll": "See all results",
+    "waiting_one": "{{n}} person is waiting for your reply",
+    "waiting_other": "{{n}} people are waiting for your reply",
+    "reply": "Reply",
+    "section": "Your campaigns, {{live}} of {{limit}} live",
+    "draftLine": "Only you can see this",
+    "newCampaign": "New campaign",
+    "resultsError": "Results could not load. Your campaigns are below.",
+    "period_one": "{{count}} day",
+    "period_other": "{{count}} days",
+    "noneLive": "No member has seen it yet",
+    "noneEnded": "No member saw it"
+  },
+  "campaignSteps": {
+    "step1Title": "What should members do?",
+    "step2Title": "What members see",
+    "step3Title": "Who sees it",
+    "back": "Back",
+    "continue": "Continue",
+    "saved": "Saved",
+    "saveFailed": "Not saved. Tap to try again.",
+    "tellAi": "Or tell Hockia AI what you want",
+    "missingTitle_one": "{{count}} thing to add",
+    "missingTitle_other": "{{count}} things to add",
+    "linkLabel": "Link to your store",
+    "linkLabelOptional": "Link",
+    "edit": "Edit",
+    "withCode": "code {{code}}",
+    "needLine": "Members find it under {{need}}.",
+    "needChoose": "Choose where members find it.",
+    "needMissing": "Choose where members find it",
+    "change": "Change",
+    "choose": "Choose",
+    "needSheetTitle": "Where members find it",
+    "needSheetHint": "The part of the Marketplace that shows your campaign.",
+    "sameAsLast": "Same as your last campaign",
+    "everywhere": "Everywhere",
+    "myCountry": "My country",
+    "choosePlace": "Choose",
+    "placeHint": "By where members live, never by nationality.",
+    "areaLabel": "Region or city",
+    "runsFor": "Runs for",
+    "oneWeek": "1 week",
+    "twoWeeks": "2 weeks",
+    "runsHint": "Starts when you publish and stops by itself.",
+    "runsHintLive": "Counted from when it went live. It stops by itself.",
+    "noteNew": "Members see it right away.",
+    "check": {
+      "pill": "Filled in by Hockia AI",
+      "title": "Check your campaign",
+      "campaignCard": "The campaign",
+      "whoCard": "Who sees it",
+      "goal": "Goal",
+      "membersGet": "What members get",
+      "perk": "Perk",
+      "where": "Where",
+      "who": "Who",
+      "foundIn": "Members find it in",
+      "ownTitleTwo": "Two things only you can add",
+      "ownTitleOne": "One thing only you can add",
+      "ownHint": "Hockia AI never picks a photo or a link for you.",
+      "missingPhoto": "Add a photo to publish.",
+      "missingLink": "Add the link to publish.",
+      "missingBoth": "Add a photo and the link to publish.",
+      "ownDoneTwo": "Photo and link",
+      "ownDoneOne": "Photo"
+    }
   }
 }

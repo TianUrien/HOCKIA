@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
+import CookieChoiceButton from '@/components/CookieChoiceButton'
 import {
   Mail,
   Lock,
@@ -9,6 +11,7 @@ import {
   Loader2,
   ChevronRight,
   Shield,
+  Cookie,
   FileText,
   HelpCircle,
   Info,
@@ -32,6 +35,7 @@ import BlockedAccountsList from '@/components/BlockedAccountsList'
 import StagingQaResetCard from '@/components/StagingQaResetCard'
 import AboutAppCard from '@/components/AboutAppCard'
 import { usePushSubscription } from '@/hooks/usePushSubscription'
+import { usePushStatePending } from '@/hooks/usePushStatePending'
 import { useToastStore } from '@/lib/toast'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { trackPushSubscribe, trackPushUnsubscribe } from '@/lib/analytics'
@@ -102,6 +106,7 @@ export default function SettingsPage() {
 
   // Push notification subscription
   const push = usePushSubscription()
+  const pushPending = usePushStatePending(push)
   const { addToast } = useToastStore()
 
   // Sign out loading state
@@ -553,6 +558,7 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle">
+      <PageSurface tone="subtle" />
       <Header />
 
       <main className="mx-auto max-w-[1100px] px-4 pb-32 pt-under-header-lg md:px-6">
@@ -881,10 +887,10 @@ export default function SettingsPage() {
                   </div>
                   <button
                     onClick={handlePushToggle}
-                    disabled={!push.isSupported || push.permission === 'denied' || push.loading}
+                    disabled={!push.isSupported || push.permission === 'denied' || push.loading || pushPending}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 ${
                       switchTrackClass(push.isSubscribed)
-                    } ${!push.isSupported || push.permission === 'denied' || push.loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    } ${!push.isSupported || push.permission === 'denied' || push.loading || pushPending ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
                     {push.loading ? (
                       <Loader2 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 text-white animate-spin" />
@@ -1064,6 +1070,13 @@ export default function SettingsPage() {
             {expandedSection === 'legal' && (
               <div className="px-4 pb-4 space-y-1">
                 <LinkRow to="/privacy-policy" icon={Shield} label={t('links.privacyPolicy')} />
+                <CookieChoiceButton className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-left transition-colors hover:bg-gray-50">
+                  <span className="flex items-center gap-3">
+                    <Cookie className="h-5 w-5 text-gray-500" aria-hidden />
+                    <span className="text-gray-700">{t('legal.cookies')}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-gray-400" aria-hidden />
+                </CookieChoiceButton>
                 <LinkRow to="/terms" icon={FileText} label={t('links.terms')} />
               </div>
             )}

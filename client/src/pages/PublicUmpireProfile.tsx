@@ -46,8 +46,9 @@ type PublicUmpireShape = Partial<Profile> &
 
 // SELECT list moved to `client/src/lib/publicProfileFields.ts` (see note
 // in PublicPlayerProfile.tsx for rationale).
+import { useHoldTabBar } from '@/lib/navChrome'
 import { PUBLIC_UMPIRE_FIELDS } from '@/lib/publicProfileFields'
-import { PageSpinner } from '@/components/ui/PageSpinner'
+import { ProfileSkeleton } from '@/components/ScreenSkeletons'
 
 export default function PublicUmpireProfile() {
   const { username, id } = useParams<{ username?: string; id?: string }>()
@@ -192,15 +193,9 @@ export default function PublicUmpireProfile() {
       : undefined,
   })
 
+  useHoldTabBar(isLoading)
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <PageSpinner className="mb-4 inline-block" />
-          <p className="text-gray-600">{t('publicUmpireProfile.loading')}</p>
-        </div>
-      </div>
-    )
+    return <ProfileSkeleton variant="person" visited />
   }
 
   if (error || !profile) {

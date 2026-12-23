@@ -19,11 +19,16 @@ interface FeedMediaGridProps {
   altPrefix?: string
 }
 
-function CloudflareThumb({ videoId, alt, eager }: { videoId: string; alt: string; eager: boolean }) {
+// CSS px; the hook asks for 2x.
+const TILE_THUMB = { width: 400, height: 300 }
+const FULL_THUMB = { width: 640, height: 360 }
+
+function CloudflareThumb({ videoId, alt, eager, full }: { videoId: string; alt: string; eager: boolean; full: boolean }) {
   // Reels store no poster: the signed thumbnail comes from the shared token
-  // cache, minted 1.5 screens ahead, at feed-tile size.
+  // cache, minted 1.5 screens ahead, at tile size, or
+  // at card size when it is the post's only item.
   const { ref, near } = useNearViewport<HTMLSpanElement>(eager)
-  const { thumb, loaded, onThumbError, onThumbLoad } = useSignedVideoThumbnail(videoId, near, { width: 400, height: 300 })
+  const { thumb, loaded, onThumbError, onThumbLoad } = useSignedVideoThumbnail(videoId, near, full ? FULL_THUMB : TILE_THUMB)
   return (
     <span ref={ref} className="absolute inset-0 block bg-surface-grouped">
       {thumb && <img src={thumb} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={onThumbError} onLoad={onThumbLoad} className={`h-full w-full object-cover transition-opacity duration-150 ${loaded ? 'opacity-100' : 'opacity-0'}`} />}
@@ -66,7 +71,7 @@ function MediaItem({
         {item.thumb_url ? (
           <SmoothImage src={getImageUrl(item.thumb_url, imageSize) ?? undefined} srcSet={getImageSrcSet(item.thumb_url, imageSize) ?? undefined} sizes="(max-width: 640px) 50vw, 320px" alt={alt} eager={eager} className="object-cover" onError={(e) => { if (item.thumb_url && e.currentTarget.src !== item.thumb_url) e.currentTarget.src = item.thumb_url }} />
         ) : item.video_id ? (
-          <CloudflareThumb videoId={item.video_id} alt={alt} eager={eager} />
+          <CloudflareThumb videoId={item.video_id} alt={alt} eager={eager} full={imageSize === 'feed-full'} />
         ) : (
           <div className="w-full h-full bg-surface-grouped" />
         )}
@@ -136,7 +141,7 @@ export function FeedMediaGrid({ media, onImageClick, altPrefix: altPrefixProp }:
   if (count === 1) {
     const item = displayItems[0]
     const isVideo = (item.media_type ?? 'image') === 'video'
-    const aspectClass = isVideo ? 'aspect-video' : 'aspect-[4/3] max-h-[500px]'
+    const aspectClass = isVideo ? 'w-full aspect-video' : 'w-full aspect-[4/3] max-h-[500px]'
 
     return (
       <div className="overflow-hidden">

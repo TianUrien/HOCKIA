@@ -13,19 +13,26 @@ export interface RoleFilters {
   eligibleOnly: boolean
   /** Quick chip "No EU passport needed": roles with eu_passport_required = false. */
   noEuPassport?: boolean
+  /** Country name as stored on the opportunity (location_country); '' = any. */
+  country?: string
 }
 
 export const EMPTY_ROLE_FILTERS: RoleFilters = { type: 'all', position: '', gender: '', package: [], eligibleOnly: false }
 
 export function countActiveRoleFilters(f: RoleFilters): number {
-  return (f.type !== 'all' ? 1 : 0) + (f.position ? 1 : 0) + (f.gender ? 1 : 0) + f.package.length + (f.eligibleOnly ? 1 : 0) + (f.noEuPassport ? 1 : 0)
+  return (f.type !== 'all' ? 1 : 0) + (f.position ? 1 : 0) + (f.gender ? 1 : 0) + f.package.length + (f.eligibleOnly ? 1 : 0) + (f.noEuPassport ? 1 : 0) + (f.country ? 1 : 0)
 }
 
-export function applyRoleFilters(list: Vacancy[], f: RoleFilters, viewerIsEuEligible: boolean): Vacancy[] {
+/**
+ * `ownTeam` is the viewing player's own team (lib/opportunityList ownTeam).
+ * While the team filter is that team, Mixed opportunities pass too: the
+ * player can apply to them (fault 55). Any other team choice stays exact.
+ */
+export function applyRoleFilters(list: Vacancy[], f: RoleFilters, viewerIsEuEligible: boolean, ownTeam: string | null = null): Vacancy[] {
   return list.filter((v) => {
     if (f.type !== 'all' && v.opportunity_type !== f.type) return false
     if (f.position && v.position !== f.position) return false
-    if (f.gender && v.gender !== f.gender) return false
+    if (f.gender && v.gender !== f.gender && !(f.gender === ownTeam && v.gender === 'Mixed')) return false
     if (f.package.length > 0) {
       const benefits = (v.benefits ?? []).map((b) => b.toLowerCase())
       for (const key of f.package) {
@@ -34,6 +41,7 @@ export function applyRoleFilters(list: Vacancy[], f: RoleFilters, viewerIsEuElig
     }
     if (f.eligibleOnly && v.eu_passport_required && !viewerIsEuEligible) return false
     if (f.noEuPassport && v.eu_passport_required) return false
+    if (f.country && (v.location_country ?? '').trim().toLowerCase() !== f.country.trim().toLowerCase()) return false
     return true
   })
 }
@@ -80,5 +88,41 @@ export function toggleQuickChip(f: RoleFilters, key: QuickChipKey): RoleFilters 
       const pkg = CHIP_PACKAGE[key] as PackageFilterKey
       return { ...f, package: f.package.includes(pkg) ? f.package.filter((p) => p !== pkg) : [...f.package, pkg] }
     }
+  }
+}
+
+/** Countries that have results, most first; the same country spelled in another case counts once. */
+export function countryCounts(list: Vacancy[]): [string, number][] {
+  const tally = new Map<string, [string, number]>()
+  for (const v of list) {
+    const name = v.location_country?.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    const seen = tally.get(key)
+    if (seen) seen[1] += 1
+    else tally.set(key, [name, 1])
+  }
+  return [...tally.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+}
+
+/**
+ * The list's filters as kept on its own history entry, so Back from an
+ * opportunity returns to the same filtered list (iPhone check of 1.3.30,
+ * fault 27). Anything that is not exactly this shape reads as "nothing kept".
+ */
+export function roleFiltersFromState(state: unknown): RoleFilters | null {
+  const f = (state as { listFilters?: unknown } | null)?.listFilters as Partial<RoleFilters> | null | undefined
+  if (!f || typeof f !== 'object') return null
+  if (f.type !== 'all' && f.type !== 'player' && f.type !== 'coach') return null
+  if (typeof f.position !== 'string' || typeof f.gender !== 'string' || typeof f.eligibleOnly !== 'boolean') return null
+  if (!Array.isArray(f.package) || f.package.some((k) => typeof k !== 'string')) return null
+  return {
+    type: f.type,
+    position: f.position,
+    gender: f.gender,
+    package: f.package,
+    eligibleOnly: f.eligibleOnly,
+    noEuPassport: f.noEuPassport === true,
+    country: typeof f.country === 'string' ? f.country : '',
   }
 }

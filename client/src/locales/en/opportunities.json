@@ -33,7 +33,10 @@
     "passportsOnly": "Only opportunities my passports qualify for",
     "show_one": "Show {{count}} opportunity",
     "show_other": "Show {{count}} opportunities",
-    "passportHint": "{{nationality}}: {{eligible}} of {{total}} open opportunities"
+    "passportHint": "{{nationality}}: {{eligible}} of {{total}} open opportunities",
+    "countryHeading": "Country",
+    "countryAny": "Any",
+    "teamHeading": "Team"
   },
   "roleLifecycle": {
     "closed": "Opportunity closed.",
@@ -65,7 +68,8 @@
       "mensTeams": "This opportunity is for men's teams, so this opportunity can’t take your application. You can still message the club.",
       "otherCategory": "This opportunity is for another team category, so this opportunity can’t take your application. You can still message the club.",
       "passportFooter": "Nothing was sent. Passports are edited from Edit profile. If you get an EU passport later, this opportunity reopens for you.",
-      "categoryFooter": "Nothing was sent. Your team category is edited from Edit profile."
+      "categoryFooter": "Nothing was sent. Your category (Women’s or Men’s) is edited from Edit profile.",
+      "passportAddAnother": "{{club}} asks for an EU passport and yours is {{nationality}}. If you also have an EU passport, add it to apply."
     },
     "availableNow": "Now",
     "duration": {
@@ -112,7 +116,14 @@
       "passport": "Passport",
       "contact": "Contact"
     },
-    "footer": "Your profile, career and highlights are sent automatically. Withdraw any time from Applied."
+    "footer": "Your profile, career and highlights are sent automatically. Withdraw any time from Applied.",
+    "passportGate": {
+      "title": "Which passport do you have?",
+      "body": "This opportunity asks for an EU passport. Add yours to see if you can apply.",
+      "search": "Search countries",
+      "saveFailed": "That didn’t save. Check your connection and try again.",
+      "addAnother": "Add another passport"
+    }
   },
   "mustHave": {
     "compensation": {
@@ -197,7 +208,7 @@
       "closingSoonSubtitle_one": "Apply in the next {{count}} day",
       "closingSoonSubtitle_other": "Apply in the next {{count}} days"
     },
-    "paidChip": "€ Paid",
+    "paidChip": "Paid",
     "featuredEyebrow": "FEATURED OPPORTUNITY",
     "featuredAria": "Featured opportunity: {{title}} at {{club}}",
     "cardAria": "{{title}} at {{club}}",
@@ -225,8 +236,10 @@
       "applied": "Applied",
       "mine": "My opportunities",
       "mineShort": "Mine",
+      "mineSpoken": "Mine, my opportunities",
       "open": "Open opportunities",
-      "openShort": "Open"
+      "openShort": "Open",
+      "mineWaiting": "applicants waiting for a reply"
     },
     "quickFiltersAria": "Quick filters",
     "filtersCount": "Filters {{count}}",
@@ -234,8 +247,8 @@
     "subtitle": "Open opportunities from clubs and coaches",
     "subtitleCount_one": "{{count}} open opportunity from clubs and coaches",
     "subtitleCount_other": "{{count}} open opportunities from clubs and coaches",
-    "umpireTitle": "Browse-only for umpires right now",
-    "umpireBody": "Opportunities here are player and coach roster openings. You can see what clubs are building, but Apply is hidden. Umpiring opportunities and assessments will live here when we open them.",
+    "umpireTitle": "For players and coaches",
+    "umpireBody": "You can look at these opportunities, but umpires can't apply to them.",
     "myApplicationsChip": "My applications ×",
     "myApplicationsChipAria": "Clear the my-applications filter",
     "clearFilters": "Clear filters",
@@ -245,32 +258,104 @@
     "newAvailableBody_other": "Fresh opportunities were published since you opened this page.",
     "updating": "Updating...",
     "viewLatest": "View latest",
-    "errorTitle": "Something went wrong",
-    "tryAgain": "Try Again",
+    "errorTitle": "Couldn’t load opportunities",
+    "errorBody": "Check your connection and try again.",
+    "tryAgain": "Try again",
     "emptyAppliedTitle": "You haven't applied yet",
     "emptyTitle": "No opportunities found",
+    "emptyNoneTitle": "No opportunities open right now",
     "emptyAppliedBody": "Apply to opportunities and they'll show up here.",
-    "emptyFilteredBody": "Try adjusting your filters to see more results",
-    "emptyBody": "No opportunities are currently available",
-    "clearFiltersButton": "Clear Filters",
-    "postHintCoach": "As a coach, you can post opportunities to find players and staff.",
-    "postHintClub": "As a club, you can post opportunities to attract players and coaches.",
-    "postOpportunityButton": "Post an Opportunity",
+    "emptyFilteredBody": "Try other filters to see more.",
+    "emptyBody": "New ones will show here.",
+    "clearFiltersButton": "Clear filters",
+    "postOpportunityButton": "Post an opportunity",
     "allOpen": "All open opportunities",
     "sortClosingSoon": "Closing soon",
     "sortNewest": "Newest",
     "noMatch": "No opportunities match these filters",
-    "resetFilters": "Reset filters"
+    "resetFilters": "Reset filters",
+    "set": {
+      "abroad": "Abroad",
+      "home": "In {{country}}",
+      "matches": "Matches for you",
+      "remove": "Remove filter: {{name}}"
+    },
+    "appliedOn": "Applied {{date}}",
+    "posted": "Posted {{when}}",
+    "ago": {
+      "today": "today",
+      "days_one": "{{count}} day ago",
+      "days_other": "{{count}} days ago",
+      "weeks_one": "{{count}} week ago",
+      "weeks_other": "{{count}} weeks ago",
+      "months_one": "{{count}} month ago",
+      "months_other": "{{count}} months ago"
+    },
+    "forYou": "For you",
+    "forYouSubtitleBy": {
+      "Women": "Women’s and Mixed teams, your position and passport",
+      "Women2": "Women’s and Mixed teams, your positions and passport",
+      "Men": "Men’s and Mixed teams, your position and passport",
+      "Men2": "Men’s and Mixed teams, your positions and passport",
+      "coach": "Coaching opportunities your passport allows",
+      "any": "Your position and passport",
+      "any2": "Your positions and passport"
+    },
+    "more": "More opportunities",
+    "moreSubtitleTeam": {
+      "Women": "Everything else in Women’s",
+      "Men": "Everything else in Men’s",
+      "Mixed": "Everything else in Mixed",
+      "WomenMixed": "Everything else in Women’s and Mixed",
+      "MenMixed": "Everything else in Men’s and Mixed"
+    },
+    "sortBy": "Sort by",
+    "sortAria": "Sort by: {{current}}",
+    "showing": {
+      "Women_one": "Showing Women’s, {{count}} open.",
+      "Women_other": "Showing Women’s, {{count}} open.",
+      "Men_one": "Showing Men’s, {{count}} open.",
+      "Men_other": "Showing Men’s, {{count}} open.",
+      "Mixed_one": "Showing Mixed, {{count}} open.",
+      "Mixed_other": "Showing Mixed, {{count}} open.",
+      "WomenMixed_one": "Showing Women’s and Mixed, {{count}} open.",
+      "WomenMixed_other": "Showing Women’s and Mixed, {{count}} open.",
+      "MenMixed_one": "Showing Men’s and Mixed, {{count}} open.",
+      "MenMixed_other": "Showing Men’s and Mixed, {{count}} open."
+    },
+    "seeAllCount": "See all {{count}}",
+    "noMatchTitle": "Nothing open matches these filters right now",
+    "noMatchBody": "These are the closest ones that are open.",
+    "loosened": {
+      "no-country": "Any country",
+      "no-position": "Any position",
+      "team-only": {
+        "Women": "All Women’s opportunities",
+        "Men": "All Men’s opportunities",
+        "Mixed": "All Mixed opportunities",
+        "any": "All opportunities",
+        "WomenMixed": "All Women’s and Mixed opportunities",
+        "MenMixed": "All Men’s and Mixed opportunities"
+      },
+      "positionAnyCountry": "{{position}}, any country",
+      "anyPositionIn": "Any position in {{country}}"
+    },
+    "openCount_one": "{{count}} open",
+    "openCount_other": "{{count}} open",
+    "chipCount": "{{label}} {{count}}",
+    "noMatchPositionCountry": "No {{position}} opportunities in {{country}} right now",
+    "noMatchPosition": "No {{position}} opportunities right now",
+    "noMatchCountry": "No opportunities in {{country}} right now"
   },
   "sent": {
     "title": "Application sent",
-    "fallbackLine": "{{club}} has your profile, career and highlights. Their answer arrives in your Inbox.",
+    "fallbackLine": "{{club}} has your profile, career and highlights. Their answer arrives in Activity.",
     "steps": {
       "sentTitle": "Sent",
       "sentDetail": "Today, {{time}}",
       "reviewNamedTitle": "{{name}} reviews it",
       "reviewClubTitle": "The club reviews it",
-      "reviewDetail": "The answer arrives in your Inbox",
+      "reviewDetail": "The answer arrives in Activity",
       "answerTitle": "You get an answer",
       "answerDetail": "Shortlisted or not this time"
     },
@@ -281,9 +366,14 @@
     "backToRole": "Back to the opportunity"
   },
   "coachEmpty": {
-    "title": "No coaching opportunities open right now",
-    "alertsTitle": "Coaching opportunity alerts",
-    "alertsDescription": "Push and email when an opportunity fits you",
+    "title": "No coaching opportunities right now",
+    "body": "Clubs post them through the year. Get a notification when the next one is posted.",
+    "notifyMe": "Notify me",
+    "alertOn": "Alert on",
+    "alertOnTitle": "We will tell you about the next one",
+    "alertOnBody": "You get a notification when a club posts a coaching opportunity.",
+    "turnOff": "Turn off alert",
+    "listRow": "You get a notification when a club posts a coaching opportunity.",
     "beReady": "Be ready for the next one",
     "careerTitle": "Add your coaching career",
     "careerDetail": "Clubs read career first. You have none yet.",
@@ -312,6 +402,8 @@
     "coach": "Coach",
     "moreOptions": "More options",
     "closedLabel": "Closed",
+    "draftLabel": "Draft",
+    "draftNote": "Only you can see this. Post it when it’s ready.",
     "hiringClub": "Hiring club",
     "postedBy": "Posted by",
     "yourApplication": "Your application",
@@ -358,7 +450,14 @@
     "wordsMore": "More",
     "messageClubAria": "Message club",
     "apply": "Apply",
-    "backToList": "Opportunities"
+    "backToList": "Opportunities",
+    "similarTitle": "Similar opportunities",
+    "confirmedOpenToday": "Confirmed open by the club today",
+    "confirmedOpen_one": "Confirmed open by the club {{count}} day ago",
+    "confirmedOpen_other": "Confirmed open by the club {{count}} days ago",
+    "ownerEdit": "Edit",
+    "ownerContinue": "Continue editing",
+    "ownerViewApplicants": "View applicants"
   },
   "timeline": {
     "applied": "You applied",
@@ -525,7 +624,7 @@
     "startTbd": "Start TBD",
     "applicants_one": "{{count}} applicant",
     "applicants_other": "{{count}} applicants",
-    "draftHint": "Draft — publish when you're ready to go live.",
+    "draftHint": "Draft. Publish it when you're ready to go live.",
     "signInToApply": "Sign in to apply",
     "applied": "✓ Applied",
     "applyNow": "Apply now",

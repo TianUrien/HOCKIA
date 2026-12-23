@@ -28,6 +28,7 @@ import type { Profile } from './PeopleListView'
 import { useCommunityT } from '@/i18n/ns/community'
 import { useEnumsT } from '@/i18n/ns/enums'
 import { placeText } from '@/i18n/countryNames'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 interface MemberPreviewSheetProps {
   member: Profile
@@ -84,7 +85,7 @@ export function MemberPreviewSheet({ member, onClose }: MemberPreviewSheetProps)
     switch (member.role) {
       case 'player': return positions.join(', ') || null
       case 'coach': return member.coach_specialization ? getSpecializationLabel(member.coach_specialization, member.coach_specialization_custom) : null
-      case 'umpire': return member.umpire_level ?? null
+      case 'umpire': return umpireLevelLabel(member.umpire_level)
       case 'club': return (member as { competition_name?: string | null }).competition_name?.trim() || null
       case 'brand': return member.brand_category && isBrandCategory(member.brand_category) ? tEnums(`brandCategory.${member.brand_category}`) : null
       default: return null
@@ -158,7 +159,7 @@ export function MemberPreviewSheet({ member, onClose }: MemberPreviewSheetProps)
       <BottomSheet open onClose={onClose} ariaLabel={t('previewSheet.label', { name })}>
         <div className="px-5 pb-3 pt-1">
           <div className="flex justify-end">
-            <button type="button" onClick={onClose} aria-label={t('previewSheet.close')} className="-mr-2 flex h-8 w-8 items-center justify-center rounded-full text-ink-4">
+            <button type="button" onClick={onClose} aria-label={t('previewSheet.close')} className="relative before:absolute before:content-[''] before:-inset-1.5 -mr-2 flex h-8 w-8 items-center justify-center rounded-full text-ink-2">
               <X className="h-5 w-5" strokeWidth={2} />
             </button>
           </div>

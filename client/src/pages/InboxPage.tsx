@@ -2,11 +2,18 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Pencil } from 'lucide-react'
 import { Header, NewMessageModal } from '@/components'
+import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
 import { IconButton } from '@/components/ui/IconButton'
 import { InboxMessages } from '@/components/inbox/InboxMessages'
 import { InboxActivity } from '@/components/inbox/InboxActivity'
-import { InboxRequestsSegment, InboxSegmentControl } from '@/components/inbox/InboxSegments'
+import { PushNudgeRow } from '@/components/inbox/PushNudgeRow'
+import { ActivityRequestsBlock, InboxRequestsSegment } from '@/components/inbox/InboxSegments'
+import { useInboxRequests, usePendingRequestIds } from '@/hooks/useInboxRequests'
+import { BrandHomeSummary } from '@/components/home/BrandHomeSummary'
+import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
+import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -15,7 +22,7 @@ import MessagesPage from '@/pages/MessagesPage'
 import { useInboxT } from '@/i18n/ns/inbox'
 
 /**
- * /inbox — the fourth tab (Figma 03 Player, 00 Architecture decision 2).
+ * /inbox — formerly the fourth tab (Figma 03 Player, 00 Architecture decision 2).
  * "Inbox is a tab, not two header icons": it holds the three things a member
  * waits on — messages, friend requests, activity. Club replies to
  * applications land in Messages, which is why the Pulse links here.
@@ -29,42 +36,88 @@ export default function InboxPage() {
   return isPhone ? <PhoneInbox /> : <MessagesPage />
 }
 
+/**
+ * Phones, nav v2 (founder 2026-12-10, decision 3): the Inbox splits in two
+ * roots of the pill bar. /inbox is Messages; /inbox/activity is Activity, one
+ * scroll (what needs you, a Requests block, then notifications by day);
+ * /inbox/requests is the full Requests list behind Activity's "See all".
+ * Both roots keep their bars fixed (decision 10). Desktop keeps the segmented
+ * master-detail inbox.
+ */
 function PhoneInbox() {
-  const t = useInboxT()
-  useScrollRestore()
-  useDocumentTitle(t('page.documentTitle'))
-  const navigate = useNavigate()
   const { segment } = useParams<{ segment?: string }>()
   const active: InboxSegment = isInboxSegment(segment) ? segment : 'messages'
-  const [composeOpen, setComposeOpen] = useState(false)
+  useScrollRestore()
   useRefreshInboxEdges()
+  if (active === 'activity') return <PhoneActivity />
+  if (active === 'requests') return <PhoneRequests />
+  return <PhoneMessages />
+}
 
-  const setSegment = (next: InboxSegment) => {
-    navigate(inboxSegmentPath(next), { replace: true })
-  }
-
+function PhoneMessages() {
+  const t = useInboxT()
+  useDocumentTitle(t('page.messagesTitle'))
+  const [composeOpen, setComposeOpen] = useState(false)
   const newMessageButton = (
     <IconButton label={t('page.newMessage')} onClick={() => setComposeOpen(true)}>
       <Pencil className="h-[22px] w-[22px]" strokeWidth={1.8} />
     </IconButton>
   )
-
   return (
-    <div className="min-h-screen bg-white">
+    <div className="flex-1 bg-white">
       <Header mobileHidden />
-      <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24">
-        <LargeTitleBar title={t('page.title')} trailing={newMessageButton} />
-
-        <div className="px-5 pb-2 pt-0.5">
-          <InboxSegmentControl value={active} onChange={setSegment} />
-        </div>
-
-        {active === 'messages' && <InboxMessages onCompose={() => setComposeOpen(true)} />}
-        {active === 'requests' && <InboxRequestsSegment />}
-        {active === 'activity' && <InboxActivity />}
+      <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24" data-testid="messages-root">
+        <LargeTitleBar className="pb-3" title={t('page.messagesTitle')} leading={<DrawerAvatarButton />} trailing={newMessageButton} />
+        <PushNudgeRow />
+        <InboxMessages onCompose={() => setComposeOpen(true)} />
       </main>
-
       <NewMessageModal isOpen={composeOpen} onClose={() => setComposeOpen(false)} />
+    </div>
+  )
+}
+
+function PhoneActivity() {
+  const t = useInboxT()
+  useDocumentTitle(t('page.activityTitle'))
+  const navigate = useNavigate()
+  const showAi = useHockiaAiSheet((st) => st.show)
+  // One read of the requests for the block and for hiding their duplicate notification rows.
+  const requests = useInboxRequests()
+  const pendingIds = usePendingRequestIds(requests)
+  return (
+    <div className="flex-1 bg-white">
+      <Header mobileHidden />
+      <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24" data-testid="activity-root">
+        <LargeTitleBar
+          className="pb-3"
+          title={t('page.activityTitle')}
+          leading={<DrawerAvatarButton />}
+          trailing={<HockiaAiButton onClick={() => showAi('header')} testId="activity-hockia-ai" className="mr-1" />}
+        />
+        <PushNudgeRow />
+        {/* Brands: replies owed and the last 30 days at the top (decision 8). Renders nothing for other roles. */}
+        <div className="pb-3 empty:hidden"><BrandHomeSummary /></div>
+        <InboxActivity
+          cardCap={2}
+          hideIds={pendingIds}
+          requestsLoading={requests.loading}
+          requestsBlock={<ActivityRequestsBlock data={requests} onSeeAll={() => navigate(inboxSegmentPath('requests'))} />}
+        />
+      </main>
+    </div>
+  )
+}
+
+function PhoneRequests() {
+  const t = useInboxT()
+  useDocumentTitle(t('page.requestsTitle'))
+  return (
+    <div className="flex-1 bg-white">
+      <Header mobileHidden />
+      <main className="mx-auto max-w-2xl pb-24" data-testid="requests-screen">
+        <DetailNavBar pinned="white" parent={t('page.activityTitle')} title={t('page.requestsTitle')} fallbackPath={inboxSegmentPath('activity')} />
+        <InboxRequestsSegment />
+      </main>
     </div>
   )
 }

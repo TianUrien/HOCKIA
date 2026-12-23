@@ -22,3 +22,19 @@ Deno.test('names a country in Spanish and compares without accents', () => {
   assertEquals(spanishPlaceName('Inglaterra'), 'Inglaterra')
   assertEquals(spanishPlaceName('Atlantis'), 'Atlantis')
 })
+
+Deno.test('the name from an ISO code agrees with the app where the runtime differs', async () => {
+  const { countryNameEs } = await import('./nl-search-es.ts')
+  // The runtime's own list says "Chequia" and has no England; the app says these.
+  assertEquals(countryNameEs('CZ', 'Czech Republic'), 'República Checa')
+  assertEquals(countryNameEs('GB-ENG', 'England'), 'Inglaterra')
+  assertEquals(countryNameEs('NL', 'Netherlands'), 'Países Bajos')
+  // A stored name the table does not know still gets the runtime's name.
+  assertEquals(countryNameEs('ES', 'Kingdom of Spain'), 'España')
+})
+
+Deno.test('a place in a composed Spanish sentence: only countries and regions change', () => {
+  assertEquals(spanishPlaceName('Spain'), 'España')
+  assertEquals(spanishPlaceName('Madrid, Spain'), 'Madrid, España')
+  assertEquals(spanishPlaceName('Rosario'), 'Rosario')
+})

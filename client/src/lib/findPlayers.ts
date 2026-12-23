@@ -1,12 +1,11 @@
 import { positionLabel } from '@/lib/identity'
-import { genderPill } from '@/lib/opportunityCopy'
-import { buildPlayerKeyFacts, type LeagueInput, type PassportInput } from '@/lib/keyFacts'
+import { genderPill, isDefaultRoleTitle } from '@/lib/opportunityCopy'
+import { buildPlayerKeyFacts, type LeagueInput } from '@/lib/keyFacts'
 import { fitTarget, type FitState } from '@/lib/clubRecruiting'
 import { shortDayOf } from '@/lib/signing'
 import { withLazyText } from '@/lib/opportunityLazyText'
 import { tRecruiting } from '@/i18n/ns/recruiting'
 import { tProfile } from '@/i18n/ns/profile'
-import { countryLabel } from '@/i18n/countryNames'
 
 /**
  * Find players + Shortlist (Figma 04 Club · D1.9 332:318 / D1.10 332:539;
@@ -140,31 +139,15 @@ export function applyFindFilters<T extends Pick<ScoutRow, 'open_to_play' | 'full
 
 export interface CountryLite { id: number; name: string; common_name?: string | null; flag_emoji?: string | null; code?: string | null }
 
-/** "🇦🇷 🇮🇹 Argentina · Italy" — 1–2 nationalities written out (DEV NOTE 332:742). */
-export function nationalityLine(ids: (number | null | undefined)[], countries: CountryLite[]): string | null {
-  const list = ids
-    .filter((id): id is number => typeof id === 'number')
-    .filter((id, i, all) => all.indexOf(id) === i)
-    .map((id) => countries.find((c) => c.id === id))
-    .filter((c): c is CountryLite => Boolean(c))
-    .slice(0, 2)
-  if (!list.length) return null
-  const flags = list.map((c) => c.flag_emoji).filter(Boolean).join(' ')
-  const names = list.map((c) => countryLabel(c.common_name || c.name)).join(', ')
-  return flags ? `${flags} ${names}` : names
-}
-
 /**
  * The 30-second-profile facts (D2 · 395:83) that the row's other lines don't
- * already carry: plays at (+ league, "self-reported" when typed), age,
- * EU passport yes/no and availability. Built with the same key-facts rules
+ * already carry: plays at (+ league, "self-reported" when typed) and
+ * availability. Passports and age sit on the nationality line above. Built with the same key-facts rules
  * as the profile; missing facts are left out of the compact row.
  */
 export function rowFactsLine(input: {
   currentClub: string | null
   league: LeagueInput | null
-  age: number | null
-  passports: PassportInput[]
   openToPlay: boolean | null
   availableFrom: string | null
   availabilityDuration: string | null
@@ -176,10 +159,10 @@ export function rowFactsLine(input: {
     league: input.league,
     availableFrom: input.availableFrom,
     availabilityDuration: input.availabilityDuration,
-    passports: input.passports,
+    passports: [],
     fullMatchCount: 0,
     highlightCount: 0,
-    age: input.age,
+    age: null,
   }, { viewer: 'recruiter', today })
   const by = (id: string) => facts.find((f) => f.id === id)
   const parts: string[] = []
@@ -188,10 +171,6 @@ export function rowFactsLine(input: {
     parts.push(playsAt.value)
     if (playsAt.detail && !playsAt.detailMissing && playsAt.detail !== playsAt.value) parts.push(playsAt.detail)
   }
-  const age = by('age')
-  if (age && !age.missing) parts.push(tRecruiting('findPlayers.age', { age: age.value }))
-  const passport = by('passport')
-  if (passport && !passport.missing && passport.detail === tProfile('keyFacts.euPassport')) parts.push(tRecruiting('findPlayers.euPassport'))
   const available = by('available')
   if (input.openToPlay && available && !available.missing) {
     const when = available.detail && !available.detailMissing ? available.detail : available.value
@@ -215,12 +194,14 @@ export interface ContextLike {
   region?: string | null
 }
 
-/** A saved context's name; else "Midfielder · Men's" (position + team); else the label. */
-export function contextPillLabel(ctx: ContextLike | null): string {
+/** A saved context's name, or the title the club wrote for the opportunity (`title`: its current one);
+ *  else "Midfielder, Men's" (position + team); else the label. */
+export function contextPillLabel(ctx: Pick<ContextLike, 'type' | 'label' | 'target_position' | 'target_category'> | null, title?: string | null): string {
   if (!ctx) return tRecruiting('findPlayers.noContext')
-  // A saved context's own name wins (the form says "Shown in Recruiting
-  // for"); unnamed ones — and role contexts — keep "Position · Team".
-  const name = ctx.type !== 'opportunity' ? ctx.label?.trim() : null
+  // Two posts can share position and team, so an opportunity reads by its own title; a default
+  // title ("Men's midfielder") keeps position and team, like an unnamed search.
+  const own = (title ?? ctx.label)?.trim()
+  const name = ctx.type !== 'opportunity' ? ctx.label?.trim() : own && !(ctx.target_position && isDefaultRoleTitle(own, ctx.target_position)) ? own : null
   if (name) return name
   const pos = ctx.target_position ? positionLabel(ctx.target_position) : null
   const team = genderPill(ctx.target_category)?.label ?? null
@@ -293,4 +274,9 @@ export function keepAdultPlayers<T extends { id: string; role: string | null }>(
     const age = ageById.get(m.id)
     return typeof age === 'number' && age >= 18
   })
+}
+
+/** "Age 31" on the recruiting rows' flags line; null when the age is not known. */
+export function ageLabel(age: number | null | undefined): string | null {
+  return typeof age === 'number' ? tRecruiting('findPlayers.age', { age }) : null
 }

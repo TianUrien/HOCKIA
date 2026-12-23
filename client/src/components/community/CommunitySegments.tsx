@@ -39,11 +39,15 @@ export function CommunitySegments({ activeTab }: { activeTab: CommunityTab }) {
   }, [activeTab])
 
   return (
-    <div className="relative">
+    // flex column: margins of flex items never collapse, so the row's -my-1.5
+    // stays inside this box and nothing around it moves.
+    <div className="relative flex flex-col">
+    {/* py-1.5 with -my-1.5: room for the chips' 44 pt tap area (after:-inset-y-1.5),
+        which overflow-x-auto clipped to the 32 pt chip. Same place on screen. */}
     <div
       role="tablist"
       aria-label={t('segments.label')}
-      className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0"
+      className="-mx-4 -my-1.5 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0"
     >
       <div className="flex items-center gap-2">
         {SEGMENTS.map((s) => {
@@ -56,7 +60,7 @@ export function CommunitySegments({ activeTab }: { activeTab: CommunityTab }) {
               role="tab"
               aria-selected={active}
               onClick={() => navigate(pathWithSearch(s.path, query))}
-              className={`relative flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold transition-colors after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] ${
+              className={`relative flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold transition-colors after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] ${
                 chipTone(active)
               }`}
             >

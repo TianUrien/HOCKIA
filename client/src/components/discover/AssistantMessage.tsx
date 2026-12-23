@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useLeaveForScreen } from '@/components/hockiaAi/useLeaveForScreen'
 import type { DiscoverChatMessage, SuggestedAction } from '@/hooks/useDiscover'
 import { useDiscoverChat } from '@/hooks/useDiscover'
 import { useAuthStore } from '@/lib/auth'
@@ -51,7 +51,7 @@ export function SearchingIndicator() {
  * are resolved here because the store has no router.
  */
 export default function AssistantMessage({ msg }: AssistantMessageProps) {
-  const navigate = useNavigate()
+  const leaveFor = useLeaveForScreen()
   const submitAction = useDiscoverChat(s => s.submitAction)
   const loadMore = useDiscoverChat(s => s.loadMore)
   const viewerRole = useAuthStore(s => s.profile?.role ?? null)
@@ -59,7 +59,7 @@ export default function AssistantMessage({ msg }: AssistantMessageProps) {
 
   const handleAction = (action: SuggestedAction) => {
     if (action.intent.type === 'navigate') {
-      navigate(action.intent.route)
+      leaveFor(action.intent.route)
       return
     }
     submitAction(action.intent)

@@ -12,6 +12,9 @@ export default {
   // Light only in v1 (rebrand, founder 2026-10-25): `dark:` variants need a
   // .dark class that nothing sets, so they never apply.
   darkMode: 'class',
+  // Hover styles only where there is a real pointer: on a phone they stuck after
+  // a touch (a row stayed grey after scrolling over it, iPhone 2026-12-19).
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     screens: {
       'xs': '420px',
@@ -167,6 +170,8 @@ export default {
         // Additive Figma namespaces (new class names only; nothing existing moves):
         // brand-*, status-*, accent-*, social-*, focus-ring, overlay-scrim.
         brand: { DEFAULT: t.brand.primary, ...t.brand },
+        // Public website only ("Night", founder choice 2026-12-20).
+        night: { DEFAULT: '#0b0d0b', raised: '#161916', ink: '#f4f4f1', muted: '#a7aca5', line: 'rgba(255,255,255,0.14)' },
         // category-women / -men / -mixed (+ -dark, -soft): the team a role is for.
         // Chips, filter dots and the detail "Team" fact only — never a background
         // (Opportunities v2 ruling, 2026-10-16).
@@ -293,5 +298,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Where hover never applies (see `future`): what appears on hover must show there.
+    ({ addVariant }) => addVariant('touch', '@media (hover: none), (pointer: coarse)'),
+  ],
 }

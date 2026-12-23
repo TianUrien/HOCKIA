@@ -41,7 +41,7 @@ Enforced in `.github/workflows/ci.yml`, job "Build" (verified):
 | Metric | Hard limit | Warning | Notes |
 |---|---|---|---|
 | Initial-load JS (gzip of the chunks `app.html` eagerly loads) | 560 KB | 520 KB | Raised from 480 KB on 2026-10-07 (founder approval) when the Sentry Capacitor SDK joined the eager set. If a change pushes it over, split the code instead; planned recoveries: lazy Sentry replay/tracing, signed-in-only paths out of the eager graph |
-| Raw JS across all chunks | 6,600 KB | 6,500 KB | Total-bloat backstop; raised to 6,000, 6,300 and then 6,600 KB on 2026-11-16 with founder approval (Spanish interface stages 1 to 3: translation runtime and catalog keys; measured 5,847, 6,150 and 6,299 KB; history in the workflow comments) |
+| Raw JS across all chunks | 6,700 KB | 6,600 KB | Total-bloat backstop; raised to 6,000, 6,300 and then 6,600 KB on 2026-11-16 with founder approval (Spanish interface stages 1 to 3: translation runtime and catalog keys; measured 5,847, 6,150 and 6,299 KB), then to 6,700 KB on 2026-12-14 with founder approval (staging at 6,598 KB plus the admin applications-by-outcome chart); history in the workflow comments |
 | Single chunk | - | 512 KB raw | Warning only |
 | Growth vs base commit | - | +50 KB raw | Warning only; flags a new heavy dependency or code leaking out of a lazy chunk |
 
@@ -52,6 +52,7 @@ Supporting conventions in `client/vite.config.ts`:
 - `LAZY_ONLY_DEPS` keeps `posthog-js`, `recharts`, `papaparse`,
   `tus-js-client` and friends out of the eager `vendor` chunk.
 - Admin chart chunks are stripped from the HTML modulepreload list.
+- `__SENTRY_DEBUG__: false` in production builds leaves Sentry's own debug logging out (2026-12-17: -11 KB raw, -4 KB first load).
 - Images are never precached by the service worker.
 - Only the app shell is precached (2026-11-25): the JS that `index.html` loads, CSS, fonts, icons and the Spanish catalogs (`manifestTransforms` in `vite.config.ts`). Route chunks are cached on first use. A one-line change renames most chunks (their imports carry hashes), so precaching every chunk made each release a ~300-file download before the new version could wait. A waiting version is applied on the next screen change or return to the app when nothing is typed (`applyPendingUpdate` in `lib/swUpdate.ts`); an install still running after 5 minutes is reported to Sentry.
 - Catalogs (2026-11-16): Spanish text is JSON fetched on demand, outside both gates. An English catalog travels with whatever imports its `i18n/ns/<ns>` module, so a namespace that start-up code needs is split into `<ns>.core.json` (start-up keys) and `<ns>.json` (the rest); start-up files import `i18n/ns/<ns>.core`. `scripts/check-locales.mjs` fails when a start-up file uses a key outside the core file.
@@ -162,6 +163,13 @@ Verified in the 2026-09/10 migrations; older migrations predate some of these.
 - `verify_jwt` is pinned per function in `supabase/config.toml`
   (`[functions.<name>]`). Deploy with `--no-verify-jwt` when the function
   verifies auth in-handler. See operations.md for the drift trap.
+- An embed of `profiles` under `opportunities` names its foreign key
+  (`club:profiles!opportunities_club_id_fkey (...)`). The two tables are linked
+  by more than one path, so PostgREST refuses the bare form (PGRST201); that
+  failed every application expiry email from 2026-10-05 to 2026-12-22.
+  `_shared/embed-hints.test.ts` scans the function sources for it. A query
+  that feeds an email checks its `error`; a fetch that only fills optional
+  text logs the error and uses the fallback wording.
 - Tests sit next to the module (`*.test.ts`) and run with `deno test`.
 
 ## 8. Repository hygiene (public repository)

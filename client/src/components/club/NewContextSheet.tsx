@@ -96,7 +96,7 @@ export default function NewContextSheet({ open, kind, onClose, onSaved }: Props)
           trailing={isPlayer ? <HardnessPill label={t('newContextSheet.level')} on={draft.levelRequired} onToggle={() => set('levelRequired', !draft.levelRequired)} /> : <Muted>{t('newContextSheet.optional')}</Muted>}
           hint={levelHint(kind)}
         >
-          <Segments label={t('newContextSheet.level')} value={draft.level} options={LEVELS} onChange={(v) => set('level', draft.level === v ? null : v)} />
+          <Chips large label={t('newContextSheet.level')} values={draft.level ? [draft.level] : []} options={LEVELS} onToggle={(v) => set('level', draft.level === v ? null : v as typeof draft.level)} />
         </Section>
         {isPlayer && (
           <Section label={t('newContextSheet.skills')} trailing={<HardnessPill label={t('newContextSheet.skills')} on={draft.skillsRequired} onToggle={() => set('skillsRequired', !draft.skillsRequired)} />} hint={t('newContextSheet.skillsHint')}>
@@ -114,7 +114,7 @@ export default function NewContextSheet({ open, kind, onClose, onSaved }: Props)
         </Section>
       </div>
 
-      <div className="sticky bottom-0 border-t border-line bg-white px-5 pb-1 pt-3">
+      <div data-sheet-footer="" className="sticky bottom-0 border-t border-line bg-white px-5 pb-1 pt-3">
         {problem && <p role="alert" className="pb-2 text-[14px] font-medium text-status-danger">{problem}</p>}
         <button type="button" onClick={() => void save()} disabled={saving} className="flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white disabled:opacity-60" data-testid="new-context-save">
           {saving ? t('newContextSheet.saving') : t('newContextSheet.save')}

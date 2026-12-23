@@ -6,13 +6,15 @@
  * returning), real 30-minute sessionization, device/browser, and first-touch
  * referrer + UTM attribution.
  *
- * Consent-aware: durable identifiers are only persisted to localStorage once
- * the user accepts analytics cookies. Before that (or on decline) we fall back
- * to a per-tab sessionStorage id, so we still measure sessions without setting
- * a cross-session cookie. All functions are null-safe and never throw.
+ * Consent-aware (founder 2026-12-21): on the web nothing is written to the
+ * browser until the person accepts; before that, or after a decline, values
+ * live in this page's memory only. Native apps have no cookie question and
+ * keep a sessionStorage id, cleared when the app closes. All functions are
+ * null-safe and never throw.
  */
+import { Capacitor } from '@capacitor/core'
 import { hostnameOf, normalizeAttribution } from '@/lib/attributionRules'
-import { getConsentStatus } from '@/lib/cookieConsent'
+import { getConsentStatus, onConsentChange } from '@/lib/cookieConsent'
 
 const ANON_KEY = 'hockia_anon_id'
 const SESSION_KEY = 'hockia_session'
@@ -76,20 +78,31 @@ function uuid(): string {
   })
 }
 
-/** localStorage after consent, else sessionStorage. Never throws. */
+const pageValues = new Map<string, string>()
+/** What measurement uses without consent on the web: gone with the page. */
+const pageMemory = {
+  getItem: (key: string) => pageValues.get(key) ?? null,
+  setItem: (key: string, val: string) => { pageValues.set(key, val) },
+}
+onConsentChange(() => { if (getConsentStatus() !== 'accepted') pageValues.clear() })
+
+/** The store used while there is no "accepted": memory on the web, per session in the apps. */
+function temporary(): Pick<Storage, 'getItem' | 'setItem'> {
+  return Capacitor.isNativePlatform() ? sessionStorage : pageMemory
+}
 function durable(): boolean {
   return getConsentStatus() === 'accepted'
 }
 function read(key: string): string | null {
   try {
-    if (!durable()) return sessionStorage.getItem(key)
+    if (!durable()) return temporary().getItem(key)
     const fromLocal = localStorage.getItem(key)
     if (fromLocal !== null) return fromLocal
-    // Consent was granted AFTER this value was first written to the per-tab
+    // Consent was granted AFTER this value was first written to the temporary
     // store — promote it so the visitor id survives the tab closing. Without
     // this migration every return visit looks brand new and the
     // unique/returning split is meaningless.
-    const fromSession = sessionStorage.getItem(key)
+    const fromSession = temporary().getItem(key)
     if (fromSession !== null) {
       try {
         localStorage.setItem(key, fromSession)
@@ -104,7 +117,7 @@ function read(key: string): string | null {
 }
 function write(key: string, val: string): void {
   try {
-    ;(durable() ? localStorage : sessionStorage).setItem(key, val)
+    ;(durable() ? localStorage : temporary()).setItem(key, val)
   } catch {
     /* storage blocked (Safari private) — analytics degrades silently */
   }
@@ -115,13 +128,25 @@ function write(key: string, val: string): void {
 export const storageRead = read
 export const storageWrite = write
 
-/** Durable per-browser visitor id (or per-tab before consent). */
+/** Durable per-browser visitor id (this page only before consent). */
 export function getAnonymousId(): string {
   let id = read(ANON_KEY)
   if (!id) {
     id = uuid()
     write(ANON_KEY, id)
   }
+  return id
+}
+
+const GUARD_KEY = 'hockia_guard_id'
+/**
+ * The id the sign-in guard counts attempts with. Security, not statistics, so it
+ * works without consent: per tab, created only when someone signs in or up.
+ */
+export function getGuardId(): string {
+  if (durable() || Capacitor.isNativePlatform()) return getAnonymousId()
+  let id = sessionStorage.getItem(GUARD_KEY)
+  if (!id) sessionStorage.setItem(GUARD_KEY, (id = uuid()))
   return id
 }
 
@@ -147,7 +172,7 @@ export function getSessionId(): string {
   }
   // Mirror to the legacy key the existing SessionTracker still reads.
   try {
-    sessionStorage.setItem(LEGACY_SESSION_KEY, id)
+    if (durable() || Capacitor.isNativePlatform()) sessionStorage.setItem(LEGACY_SESSION_KEY, id)
   } catch {
     /* noop */
   }

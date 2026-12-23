@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Shield } from 'lucide-react'
+import { Shield, TrendingUp } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
 import { useWeeklyVisibility } from '@/hooks/useWeeklyVisibility'
-import { useTrustedReferences } from '@/hooks/useTrustedReferences'
+import { useTrustedReferences, type PublicReferenceCard } from '@/hooks/useTrustedReferences'
 import { useWeekViewers } from '@/hooks/useYourWeek'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { getImageUrl } from '@/lib/imageUrl'
@@ -22,6 +22,7 @@ import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import RolePlaceholder from '@/components/RolePlaceholder'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
 import { useCommunityT } from '@/i18n/ns/community'
+import { keepActivityCards, keptActivityCards } from '@/lib/activityCardsMemory'
 
 const REFERENCES_PATH = '/dashboard/profile?tab=references'
 const TIP_KEYS = new Set(['photo', 'career', 'complete', 'crest', 'umpire'])
@@ -35,15 +36,31 @@ const TIP_KEYS = new Set(['photo', 'career', 'complete', 'crest', 'umpire'])
  * step card on Home; /pulse now redirects here. Renders nothing when there is
  * nothing to act on, so the list of activity below keeps its own empty state.
  */
-export function ActivityCards() {
+type Shown = { steps: NextStep[]; views: number; recruiters: number; reference: PublicReferenceCard | null }
+
+/**
+ * `cap`: nav v2 Activity shows at most this many cards, then "Show N more".
+ * `onSettled`: told before paint once every source has answered, or the last visit's cards are kept.
+ * `phase`: what the host lets the block draw on this visit (fault 66).
+ *   waiting: nothing yet.
+ *   partial: the host has waited long enough; the cards of the sources that have answered
+ *     by then are drawn, and that picture is held, whatever answers after.
+ *   final (default): the last visit's cards until every source has answered, then theirs.
+ * So a first visit has at most two moments, and one slow source cannot hold the quick cards.
+ */
+export function ActivityCards({ cap, onSettled, phase = 'final' }: { cap?: number; onSettled?: () => void; phase?: 'waiting' | 'partial' | 'final' } = {}) {
   const location = useLocation()
   const navigate = useNavigate()
   const t = useCommunityT()
   const profile = useAuthStore((s) => s.profile)
-  const { steps, loading, run, dismiss, markDone } = useNextStep()
+  const { steps: liveSteps, loading, run, dismiss, markDone } = useNextStep()
   const showAi = useHockiaAiSheet((st) => st.show)
   const vis = useWeeklyVisibility(Boolean(profile), false)
-  const viewers = useWeekViewers(profile?.role === 'player' || profile?.role === 'coach')
+  // Names behind the views are read for players and coaches only. For any
+  // other role the card is plain content: no tap that leads nowhere, and no
+  // promise of names (UX lead 2026-12-20, fault 33).
+  const readsNames = profile?.role === 'player' || profile?.role === 'coach'
+  const viewers = useWeekViewers(readsNames)
   const refs = useTrustedReferences(profile?.id ?? '')
   // The views step links here with ?viewers=1: open the list straight away.
   const [showViewers, setShowViewers] = useState(() => new URLSearchParams(location.search).get('viewers') === '1')
@@ -55,15 +72,38 @@ export function ActivityCards() {
     viewersSource.current = 'inbox_activity'
   }, [showViewers, profile])
   const [busy, setBusy] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(false)
 
+  // Every source has answered: only then is the block drawn from them, all cards together.
+  const ready = !loading && !vis.loading && !refs.loading
+  const byRole = vis.visibility?.viewers_by_role ?? {}
+  const live: Shown = { steps: liveSteps, views: vis.visibility?.views_7d ?? 0, recruiters: (byRole.club ?? 0) + (byRole.coach ?? 0), reference: referenceArrivedThisWeek(refs.acceptedReferences) }
+  const memberId = profile?.id
+  const kept = keptActivityCards<Shown>(memberId)
+  const settled = ready || Boolean(kept)
+  // The picture taken when the host stopped waiting: set while rendering, so it is in that same frame.
+  const [held, setHeld] = useState<Shown | null>(null)
+  if (phase === 'partial' && !held) setHeld(ready ? live : kept ?? live)
+  useLayoutEffect(() => {
+    if (ready && memberId) keepActivityCards(memberId, live)
+    if (settled) onSettled?.()
+  })
+  const picture = phase === 'waiting' ? null : phase === 'partial' ? held : ready ? live : kept ?? held
+  // What the member answered on this visit leaves at once, from whatever picture is drawn: a held
+  // or kept one does not hear of it until every source has answered, and the member would tap again.
+  const [acted, setActed] = useState<ReadonlySet<string>>(() => new Set())
+  const leave = (key: string) => {
+    setActed((before) => new Set(before).add(key))
+    // The kept picture too, or the card would be back on the next visit until the sources answer.
+    const last = keptActivityCards<Shown>(memberId)
+    if (memberId && last) keepActivityCards(memberId, { ...last, steps: last.steps.filter((step) => step.key !== key) })
+  }
+  const { views, recruiters, reference } = picture ?? live
+  const steps = (picture ?? live).steps.filter((step) => !acted.has(step.key))
   const checkIn = steps.find((s) => s.action === 'confirm_availability')
   const primary = steps.filter((s) => s !== checkIn && !TIP_KEYS.has(s.key) && s.key !== 'views' && s.key !== 'week')
   const tips = steps.filter((s) => TIP_KEYS.has(s.key))
-  const views = vis.visibility?.views_7d ?? 0
-  const byRole = vis.visibility?.viewers_by_role ?? {}
-  const recruiters = (byRole.club ?? 0) + (byRole.coach ?? 0)
-  const reference = referenceArrivedThisWeek(refs.acceptedReferences)
-  const nothing = !loading && primary.length === 0 && !checkIn && views === 0 && !reference && tips.length === 0
+  const nothing = primary.length === 0 && !checkIn && views === 0 && !reference && tips.length === 0
 
   const go = (s: NextStep) => {
     void hapticLight()
@@ -74,18 +114,17 @@ export function ActivityCards() {
   }
   const confirm = async (s: NextStep) => {
     setBusy(s.key)
-    if (await run(s)) markDone(s.key)
+    if (await run(s)) { markDone(s.key); leave(s.key) }
     setBusy(null)
   }
-  const notNow = (s: NextStep) => dismiss(s)
+  const notNow = (s: NextStep) => { leave(s.key); return dismiss(s) }
 
-  if (nothing || (loading && steps.length === 0 && views === 0 && !reference)) return null
+  // First visit: nothing until every source has answered, so no card arrives late.
+  if (!picture || nothing) return null
 
-  return (
-    <div data-testid="activity-cards">
-      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-3 pt-1">
-        {primary.map((s, i) => (
-          <SquircleBox key={s.key} radius={20} className={i === 0 ? 'bg-hockia-soft' : 'bg-surface-subtle'}>
+  const cards: ReactNode[] = []
+  cards.push(...primary.map((s, i) => (
+          <SquircleBox key={s.key} radius={20} className={i === 0 && s.key !== 'brand' ? 'bg-hockia-soft' : 'bg-surface-subtle'}>
             <button type="button" onClick={() => go(s)} className="flex w-full items-center gap-3 px-4 py-4 text-left active:opacity-80">
               <Stack visual={s.visual} />
               <span className="min-w-0 flex-1">
@@ -94,10 +133,10 @@ export function ActivityCards() {
               </span>
             </button>
           </SquircleBox>
-        ))}
+  )))
 
-        {checkIn && (
-          <SquircleBox radius={20} className="bg-surface-subtle px-4 py-4" >
+  if (checkIn) cards.push(
+          <SquircleBox key="check-in" radius={20} className="bg-surface-subtle px-4 py-4" >
             <div className="flex gap-3" data-testid="activity-check-in">
               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#e8f7ee]">
                 <span className="h-5 w-5 rounded-full bg-gradient-to-b from-[#34c759] to-[#1f9d45] shadow-[inset_0_1px_1px_rgba(255,255,255,0.5)]" />
@@ -116,11 +155,14 @@ export function ActivityCards() {
               </span>
             </div>
           </SquircleBox>
-        )}
+  )
 
-        {views > 0 && (
-          <SquircleBox radius={20} className="bg-surface-subtle">
-            <button type="button" onClick={() => setShowViewers((v) => !v)} aria-expanded={showViewers} className="flex w-full items-center gap-3 px-4 py-4 text-left">
+  // A brand's own step already says it and opens its viewers: one card, not two (UX lead 2026-12-19).
+  if (views > 0 && !primary.some((s) => s.key === 'brand')) cards.push(
+          <SquircleBox key="views" radius={20} className="bg-surface-subtle">
+            {(() => {
+              const face = (
+                <>
               {/* Masked viewers: a generic placeholder, never a blurred crest (ruling 11 Oct). */}
               <span className="relative h-10 w-[72px] shrink-0" aria-hidden="true">
                 {[0, 1, 2].map((i) => (
@@ -133,17 +175,23 @@ export function ActivityCards() {
                 <span className="line-clamp-2 text-[16px] font-semibold leading-[21px] text-ink-1">
                   {recruiters > 0 ? t('pulse.activity.clubsViewed', { count: recruiters }) : t('pulse.activity.profileViews', { count: views })}
                 </span>
-                <span className="line-clamp-2 text-secondary text-ink-2">{t('pulse.activity.viewsHint')}</span>
+                <span className="line-clamp-2 text-secondary text-ink-2">{t(readsNames ? 'pulse.activity.viewsHint' : 'pulse.activity.viewsThisWeek')}</span>
               </span>
-            </button>
-            {showViewers && !viewers.loading && viewers.viewers.length > 0 && (
-              <div className="pb-3"><WhoLookedAtYou rows={viewers.viewers} /></div>
-            )}
+                </>
+              )
+              return readsNames
+                ? <button type="button" onClick={() => setShowViewers((v) => !v)} aria-expanded={showViewers} className="flex w-full items-center gap-3 px-4 py-4 text-left">{face}</button>
+                : <div className="flex w-full items-center gap-3 px-4 py-4 text-left" data-testid="activity-views-plain">{face}</div>
+            })()}
+            {/* The tap answers once the read is in: the names, or one line saying there are none to show. Nothing while it loads, and nothing after a failed read, which is not "no names" (iPhone check of 1.3.30, fault 33). */}
+            {readsNames && showViewers && !viewers.loading && !viewers.failed && (viewers.viewers.length > 0
+              ? <div className="pb-3"><WhoLookedAtYou rows={viewers.viewers} /></div>
+              : <p className="px-4 pb-4 text-secondary text-ink-2" data-testid="activity-views-empty">{t('pulse.activity.noViewerNames')}</p>)}
           </SquircleBox>
-        )}
+  )
 
-        {reference && (
-          <SquircleBox radius={20} className="bg-gold-soft">
+  if (reference) cards.push(
+          <SquircleBox key="reference" radius={20} className="bg-gold-soft">
             <Link to={REFERENCES_PATH} className="flex items-center gap-3 px-4 py-4" data-testid="activity-reference">
               <EntityAvatar
                 src={getImageUrl(reference.profile?.avatarUrl, 'avatar-md') ?? reference.profile?.avatarUrl}
@@ -159,9 +207,9 @@ export function ActivityCards() {
               </span>
             </Link>
           </SquircleBox>
-        )}
+  )
 
-        {tips.map((s) => (
+  cards.push(...tips.map((s) => (
           <SquircleBox key={s.key} radius={20} className="bg-surface-subtle">
             <button type="button" onClick={() => go(s)} className="flex w-full items-center gap-3 px-4 py-4 text-left">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-hockia-soft text-[18px]" aria-hidden="true">✨</span>
@@ -171,7 +219,19 @@ export function ActivityCards() {
               </span>
             </button>
           </SquircleBox>
-        ))}
+  )))
+
+  const hidden = cap !== undefined && !expanded ? Math.max(0, cards.length - cap) : 0
+  const shown = hidden > 0 ? cards.slice(0, cap) : cards
+  return (
+    <div data-testid="activity-cards">
+      <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-3">
+        {shown}
+        {hidden > 0 && (
+          <button type="button" onClick={() => setExpanded(true)} className="flex h-11 items-center justify-center text-secondary font-semibold text-hockia-primary" data-testid="activity-cards-more">
+            {t('pulse.activity.showMore', { count: hidden })}
+          </button>
+        )}
       </div>
     </div>
   )
@@ -185,8 +245,11 @@ function Stack({ visual }: { visual: NextStep['visual'] }) {
       </span>
     )
   }
+  if (visual.kind === 'icon' && visual.icon === 'chart') {
+    return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-primary" aria-hidden="true"><TrendingUp className="h-5 w-5" strokeWidth={2} /></span>
+  }
   if (visual.kind === 'icon') {
-    return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[18px]" aria-hidden="true">{visual.icon === 'user' ? '👤' : visual.icon === 'chart' ? '📈' : visual.icon === 'camera' ? '📷' : '🏑'}</span>
+    return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[18px]" aria-hidden="true">{visual.icon === 'user' ? '👤' : visual.icon === 'camera' ? '📷' : '🏑'}</span>
   }
   if (visual.kind === 'faces') {
     const people = visual.people.slice(0, 3)

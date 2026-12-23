@@ -1,4 +1,6 @@
+import { ScreenLoader } from '@/components/PageLoader'
 import { OrgLogo } from '@/components/ui/OrgLogo'
+import { useBackGuard } from '@/hooks/useBackGuard'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { deleteOrgImage, uploadOrgImage } from '@/lib/orgImageUpload'
 import { Suspense, useEffect, useRef, useState } from 'react'
@@ -56,6 +58,7 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
   const fileRef = useRef<HTMLInputElement | null>(null)
   const requestCrop = useImageCrop()
   const [step, setStep] = useState<1 | 2>(1)
+  useBackGuard(step === 2, () => setStep(1))
   const [draft, setDraft] = useState<ClubSetupDraft>(() => ({
     name: profile?.full_name ?? '',
     countryId: profile?.nationality_country_id ?? null,
@@ -170,7 +173,7 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
 
   if (step === 2 && profile) {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <Suspense fallback={<ScreenLoader />}>
         <LinkClubScreen profile={profile as Profile} mode="onboarding" onCancel={() => setStep(1)} onLinked={() => void finish()} onSkip={() => void finish()} finishing={finishing} />
       </Suspense>
     )
@@ -178,7 +181,8 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-white lg:hidden" data-testid="club-setup-screen">
-      <div className="relative flex h-11 items-center justify-center px-2 pt-[env(safe-area-inset-top)]">
+      {/* box-content: the inset adds to the 44 pt bar instead of eating it. */}
+      <div className="relative box-content flex h-11 items-center justify-center px-2 pt-[env(safe-area-inset-top)]">
         <img src="/brand/wordmark/hockia-wordmark-black.svg" alt="HOCKIA" className="h-[22px]" />
         <div className="absolute right-2 top-[env(safe-area-inset-top)] flex h-11 items-center"><SetupSignOut /></div>
       </div>
@@ -241,7 +245,7 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
         {error && <p role="alert" className="mt-4 text-secondary text-status-danger">{error}</p>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 bg-white px-6 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2">
+      <div className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] bg-white px-6 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),0.75rem)] pt-2">
         <button type="button" onClick={() => void saveAbout()} disabled={!ready || saving} className="flex h-[52px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white disabled:opacity-40">
           {saving ? t('clubSetup.saving') : t('clubSetup.continue')}
         </button>
@@ -250,7 +254,7 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
       {/* Tall sheet (onboarding QA 2026-10-04): the picker used to be a
           dropdown inside a ~144 px sheet, so its list opened below the screen
           edge. Now the search is pinned and the list scrolls in the sheet. */}
-      <BottomSheet open={sheet === 'country'} onClose={() => setSheet(null)} ariaLabel={t('clubSetup.sheets.country')} className="h-[85dvh]">
+      <BottomSheet open={sheet === 'country'} onClose={() => setSheet(null)} ariaLabel={t('clubSetup.sheets.country')} className="h-[calc(var(--sheet-vh,1dvh)*85)]">
         <div className="px-5 pb-6 pt-2">
           <h2 className="mb-1 text-[20px] font-bold leading-[25px] text-ink-1">{t('clubSetup.sheets.country')}</h2>
           <CountrySelect presentation="list" appearance="field" value={draft.countryId} onChange={(id) => { set({ countryId: id }); setSheet(null) }} />

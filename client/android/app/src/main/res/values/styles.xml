@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
@@ -15,19 +15,33 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Dark clock and signal from the first frame: the canvas is light, and
+             the launch icon's exit re-applies these from the theme. -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <!-- System dialogs the web view opens (date picker): Hockia violet, not the default teal. -->
+        <item name="colorAccent">#7C3AED</item>
+        <item name="android:colorAccent">#7C3AED</item>
     </style>
 
 
+    <!-- MainActivity.paintAroundPage: the app's white, or the launch canvas. -->
+    <style name="AroundPage">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+    <style name="AroundPageLaunch">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <!-- API 31+: the OS splash is icon-on-colour by platform rule; the full
-             artwork follows immediately via the Capacitor SplashScreen plugin. -->
+        <!-- Every Android version: the mark alone, centred, until the page is
+             drawn under it (LaunchIcon.java). The in-app launch screen has the
+             same mark at the same size and place. -->
+        <item name="android:forceDarkAllowed">false</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <!-- A dedicated 288 dp icon: the OS draws this at 240 dp, and the 108 dp
              launcher layer upscaled ~4x read blurry on Samsung phones (16 Oct 2026). -->
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
-        <!-- Pre-31: window background = artwork centred on its base colour (a plain
-             bitmap background would be stretched to the window). -->
-        <item name="android:background">@drawable/splash_window</item>
     </style>
 </resources>

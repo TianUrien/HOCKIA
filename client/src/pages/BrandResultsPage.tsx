@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Header from '@/components/Header'
@@ -23,6 +24,7 @@ import {
 } from '@/lib/brandResults'
 import { brandCount } from '@/lib/brandOffers'
 import { useBrandsT } from '@/i18n/ns/brands'
+import { goOrStartCreate } from '@/components/create/createStartStore'
 
 const card = 'rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(15,15,20,0.06)]'
 const eyebrow = 'text-caption font-semibold uppercase tracking-[0.06em] text-brand-primary'
@@ -50,9 +52,10 @@ export default function BrandResultsPage() {
   const r = q.data
 
   return (
-    <div className="min-h-screen bg-surface-subtle pt-[env(safe-area-inset-top)]" data-testid="brand-results">
+    <div className="min-h-screen bg-surface-subtle" data-testid="brand-results">
+      <PageSurface tone="subtle" />
       <Header mobileHidden />
-      <DetailNavBar parent={t('results.navParent')} title={t('results.title')} fallbackPath="/dashboard/profile" />
+      <DetailNavBar pinned="subtle" parent={t('results.navParent')} title={t('results.title')} fallbackPath="/dashboard/profile" />
       <main className="mx-auto max-w-[720px] space-y-3 px-4 pb-28 pt-3 lg:pt-under-header-lg">
         <div className="flex items-center justify-between gap-3">
           <h1 className="hidden font-display text-[40px] font-bold leading-[1.1] tracking-[-0.035em] text-ink-1 lg:block">{t('results.title')}</h1>
@@ -67,7 +70,7 @@ export default function BrandResultsPage() {
 
         {q.isLoading ? <div className={cn(card, 'h-40 animate-pulse')} /> : null}
         {q.isError ? <div className={card}><p className="text-row text-ink-2">{t('results.error')}</p></div> : null}
-        {r ? <ResultsBody r={r} countryName={countryName} onGo={(to) => navigate(to)} /> : null}
+        {r ? <ResultsBody r={r} countryName={countryName} onGo={(to) => goOrStartCreate(to, navigate)} /> : null}
       </main>
     </div>
   )

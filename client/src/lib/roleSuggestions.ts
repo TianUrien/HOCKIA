@@ -128,15 +128,6 @@ export function parseRoleSuggestions(raw: unknown): RoleSuggestionsPayload | nul
   }
 }
 
-/** Flag emojis for a card's subtitle ("Player · Midfielder · Defender · 🇦🇷 🇮🇹"). */
-export function flagsFor(ids: (number | null)[], countries: { id: number; flag_emoji?: string | null }[]): string | null {
-  const flags = ids
-    .filter((id, i, all): id is number => typeof id === 'number' && all.indexOf(id) === i)
-    .map((id) => countries.find((c) => c.id === id)?.flag_emoji)
-    .filter((f): f is string => !!f)
-  return flags.length ? flags.join(' ') : null
-}
-
 // ── D5.2 refine (nl-search mode role_suggestions_refine) ─────────────────
 
 export type RefineKind = 'answer' | 'cap_reached' | 'error'

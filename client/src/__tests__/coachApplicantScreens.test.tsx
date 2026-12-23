@@ -34,6 +34,7 @@ const fx = vi.hoisted(() => ({
   tables: {} as Record<string, unknown[]>,
   road: null as Record<string, unknown> | null,
   roleOwner: 'coach1',
+  closed: null as { closed_reason: string } | null,
 }))
 const navigateSpy = vi.hoisted(() => vi.fn())
 
@@ -74,7 +75,7 @@ vi.mock('@/hooks/useRoleApplicants', () => ({
   cachedRoleApplicants: () => null,
   useRoleApplicants: () => ({
     loading: false, error: null, expiryDays: 14, refresh: vi.fn(), setLocalStatus: vi.fn(), applicants: [],
-    role: { id: 'r1', club_id: fx.roleOwner, status: 'open', title: 'Men’s 1st player', position: 'midfielder', gender: 'Men', opportunity_type: 'player' },
+    role: { id: 'r1', club_id: fx.roleOwner, status: fx.closed ? 'closed' : 'open', ...fx.closed, title: 'Men’s 1st player', position: 'midfielder', gender: 'Men', opportunity_type: 'player' },
   }),
 }))
 vi.mock('@/hooks/useSigning', () => ({
@@ -100,6 +101,7 @@ vi.mock('@/components/club/SuggestRefineScreen', () => ({ default: () => <div da
 
 import { ApplicantReviewEntry, ApplicantsEntry, HockiaSuggestsEntry } from '@/pages/ClubRecruitingRoutes'
 import ApplicantsScreen from '@/components/club/ApplicantsScreen'
+import { rememberEntry } from '@/lib/returnTo'
 import ApplicantReviewScreen from '@/components/club/ApplicantReviewScreen'
 import OfferSheet from '@/components/club/OfferSheet'
 import MarkSignedSheet from '@/components/club/MarkSignedSheet'
@@ -127,6 +129,7 @@ beforeEach(() => {
   fx.tables = {}
   fx.road = null
   fx.roleOwner = 'coach1'
+  fx.closed = null
   as(null)
 })
 
@@ -147,6 +150,31 @@ const renderRoute = (path: string, pattern: string, element: ReactNode) =>
     </MemoryRouter>,
   ))
 const inRouter = (ui: ReactNode) => render(withClient(<MemoryRouter>{ui}</MemoryRouter>))
+
+// It kept speaking of an open opportunity after closing it (iPhone 2026-12-19).
+describe('Applicants of a closed opportunity', () => {
+  it.each([['withdrawn', 'Closed without hiring'], ['filled', 'Filled']])('%s: the outcome, and nothing about new applicants or days to reply', (closed_reason, label) => {
+    as(COACH); fx.closed = { closed_reason }
+    inRouter(<ApplicantsScreen roleId="r1" />)
+    expect(screen.getByTestId('club-role-outcome')).toHaveTextContent(label)
+    expect(screen.getByText('No applicants')).toBeTruthy()
+    expect(screen.getByText('This opportunity is closed.')).toBeTruthy()
+    expect(screen.queryByText(/14 days/)).toBeNull()
+    expect(screen.queryByText('Oldest first')).toBeNull()
+  })
+
+  it('an open one is as it was', () => {
+    as(COACH)
+    inRouter(<ApplicantsScreen roleId="r1" />)
+    expect(screen.queryByTestId('club-role-outcome')).toBeNull()
+    expect(screen.getByText(/New applicants show up here/)).toBeTruthy()
+    expect(screen.getByText(/14 days/)).toBeTruthy()
+    // Nothing to order in an empty list, whichever the chip.
+    expect(screen.queryByText('Oldest first')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Shortlisted' }))
+    expect(screen.queryByText('Most recent decision first')).toBeNull()
+  })
+})
 
 // ── 1 · route guard matrix ─────────────────────────────────────────────────
 const APPLICANTS = '/dashboard/opportunities/r1/applicants'
@@ -480,5 +508,25 @@ describe('Applicant review · coach owner', () => {
     const sheet = await screen.findByTestId('mark-signed-sheet')
     expect(sheet.textContent).toContain('join your squad')
     expect(sheet.textContent).not.toContain('signing with')
+  })
+})
+
+// It uncovered a blank screen and landed on Opportunities, Closed (iPhone review 2026-12-20).
+describe('Back from the applicants', () => {
+  const at = (idx: number, path: string) => { window.history.replaceState({ idx }, ''); rememberEntry(path) }
+  afterEach(() => { at(0, ''); window.history.replaceState(null, '') })
+
+  it('opened from Activity: back to Activity, and the arrow names no screen', () => {
+    as(CLUB); at(0, '/opportunities'); at(1, '/inbox/activity'); at(2, '/dashboard/opportunities/r1/applicants')
+    inRouter(<ApplicantsScreen roleId="r1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(navigateSpy).toHaveBeenCalledWith(-1)
+  })
+
+  it('opened from Opportunities: named, and back to that list', () => {
+    as(CLUB); at(0, '/opportunities'); at(1, '/dashboard/opportunities/r1/applicants')
+    inRouter(<ApplicantsScreen roleId="r1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Opportunities' }))
+    expect(navigateSpy).toHaveBeenCalledWith(-1)
   })
 })

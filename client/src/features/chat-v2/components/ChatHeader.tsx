@@ -16,6 +16,7 @@ import { useReportAction } from '@/components/safety/useReportAction'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { useInboxT } from '@/i18n/ns/inbox'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 interface ChatHeaderProps {
   participant?: ConversationParticipant
@@ -34,7 +35,8 @@ interface ChatHeaderProps {
   onBlock?: () => void
 }
 
-type Detail = { line: string; active: boolean }
+/** `line` is the full role line; `short` is what stays when "active today" shares the row. */
+type Detail = { line: string; short: string; active: boolean }
 const detailCache = new Map<string, Detail>()
 
 /** "Club · Serie A1 · active today" — the role line as everywhere else in the
@@ -60,9 +62,13 @@ function useParticipantDetail(participant: ConversationParticipant | undefined):
           role === 'player' ? humanizeToken(data.position) :
           role === 'coach' ? (data.coach_specialization ? coachSpecialtyLabel(data.coach_specialization, data.coach_specialization_custom) : null) :
           role === 'club' ? clubLeadLeague(data.mens_league_division, data.womens_league_division) :
-          role === 'umpire' ? data.umpire_level : null
+          role === 'umpire' ? umpireLevelLabel(data.umpire_level) : null
         const active = Boolean(data.show_last_active && data.last_active_at && Date.now() - new Date(data.last_active_at).getTime() < 86_400_000)
-        const next = { line: identityLine(role, extra), active }
+        // Beside "active today" the full line was cut mid-word ("Player, Midfi...",
+        // iPhone review 2026-12-22). A person keeps what tells them apart (position,
+        // specialisation, level); a club keeps "Club" and its league gives way whole.
+        const short = role !== 'club' && extra ? extra : identityLine(role)
+        const next = { line: identityLine(role, extra), short, active }
         detailCache.set(id, next)
         setDetail(next)
       })
@@ -71,9 +77,8 @@ function useParticipantDetail(participant: ConversationParticipant | undefined):
   return detail
 }
 
-export function ChatHeader({ participant, onBack, backLabel: backLabelProp, profilePath, isMobile, conversationId, onMarkUnread, onDeleteConversation, onBlock }: ChatHeaderProps) {
+export function ChatHeader({ participant, onBack, backLabel, profilePath, isMobile, conversationId, onMarkUnread, onDeleteConversation, onBlock }: ChatHeaderProps) {
   const t = useInboxT()
-  const backLabel = backLabelProp ?? t('chat.header.backDefault')
   const participantName = participant?.full_name || participant?.username || t('chat.header.memberFallback')
   const initials = participant?.full_name?.charAt(0).toUpperCase() || 'P'
   const detail = useParticipantDetail(participant)
@@ -107,11 +112,12 @@ export function ChatHeader({ participant, onBack, backLabel: backLabelProp, prof
   if (isMobile) {
     // Figma Chat (100:636): "‹ Inbox" in purple, 32px avatar (clubs squared),
     // 15/semibold name, 12px role line, hairline below.
-    const identityText = detail?.line ?? identityLine(participant?.role)
+    const identityText = detail ? (detail.active ? detail.short : detail.line) : identityLine(participant?.role)
     const roleLine = (
       <>
-        {identityText}
-        {detail?.active ? <>{identityText ? ' ' : null}<span className={identityText ? 'ml-2 text-ink-3' : undefined}>{t('chat.header.activeToday')}</span></> : null}
+        {identityText ? <span className="min-w-0 truncate">{identityText} </span> : null}
+        {/* Never cut: the role and league give way first (UX lead 2026-12-19). */}
+        {detail?.active ? <span className={cn('shrink-0 whitespace-nowrap', identityText && 'ml-2 text-ink-3')}>{t('chat.header.activeToday')}</span> : null}
       </>
     )
     const avatar = participant?.avatar_url ? getImageUrl(participant.avatar_url, 'avatar-sm') ?? participant.avatar_url : null
@@ -120,16 +126,16 @@ export function ChatHeader({ participant, onBack, backLabel: backLabelProp, prof
         <EntityAvatar src={avatar} name={participantName} role={participant?.role} size={32} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-row font-semibold text-ink-1">{participantName}</span>
-          <span className="block truncate text-caption text-ink-2">{roleLine}</span>
+          <span className="flex overflow-hidden text-caption text-ink-2">{roleLine}</span>
         </span>
       </>
     )
     return (
       <header className="relative flex h-[52px] flex-shrink-0 items-center gap-2 border-b border-line bg-white pl-2 pr-4" data-testid="chat-header">
         {/* iOS: chevron + where the chat was opened from. Android: the Material arrow alone, in ink. */}
-        <button type="button" onClick={onBack} aria-label={t('chat.header.backTo', { label: backLabel })} className={cn('flex h-11 items-center pr-1 text-body', ANDROID_CHROME ? 'text-ink-1' : 'text-hockia-primary')}>
+        <button type="button" onClick={onBack} aria-label={backLabel ? t('chat.header.backTo', { label: backLabel }) : t('messagesPage.back.fallback')} className={cn('flex h-11 items-center pr-1 text-body', ANDROID_CHROME ? 'text-ink-1' : 'text-hockia-primary')}>
           <span className="flex h-11 w-9 items-center justify-center"><BackGlyph className="h-6 w-6" strokeWidth={2} /></span>
-          {!ANDROID_CHROME && <span className="max-w-[96px] truncate">{backLabel}</span>}
+          {!ANDROID_CHROME && backLabel && <span className="max-w-[96px] truncate">{backLabel}</span>}
         </button>
         {profilePath ? (
           <Link to={profilePath} className="flex min-w-0 flex-1 items-center gap-2.5" aria-label={t('chat.header.viewNamedProfile', { name: participantName })}>{identity}</Link>

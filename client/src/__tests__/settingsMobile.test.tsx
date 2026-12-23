@@ -5,7 +5,7 @@
  * players-only (Phase 1 step 3) — a club flipping
  * "Open to opportunities" here used to drive its Recruiting pill.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -25,7 +25,7 @@ vi.mock('@/lib/auth', () => ({
 }))
 vi.mock('@/lib/toast', () => ({ useToastStore: (sel: (s: { addToast: () => void }) => unknown) => sel({ addToast: vi.fn() }) }))
 vi.mock('@/hooks/usePushSubscription', () => ({
-  usePushSubscription: () => ({ isSupported: true, isSubscribed: true, permission: 'granted', loading: false, subscribe: vi.fn(), unsubscribe: vi.fn() }),
+  usePushSubscription: () => ({ isSupported: true, isSubscribed: true, isChecked: true, permission: 'granted', loading: false, subscribe: vi.fn(), unsubscribe: vi.fn() }),
 }))
 vi.mock('@/hooks/useBlockedUsers', () => ({ useBlockedUsers: () => ({ blockedIds: new Set() }) }))
 vi.mock('@/components/BlockedAccountsList', () => ({ default: () => null }))
@@ -33,6 +33,13 @@ vi.mock('@/components/DeleteAccountModal', () => ({ default: () => null }))
 vi.mock('@/lib/analytics', () => ({ trackPushSubscribe: vi.fn(), trackPushUnsubscribe: vi.fn() }))
 vi.mock('@/hooks/useFullMatchPrivacyNotice', () => ({ useFullMatchPrivacyNotice: () => ({ resolveNotice: vi.fn() }) }))
 
+const native = vi.hoisted(() => ({ on: false }))
+vi.mock('@capacitor/core', async (orig) => {
+  const actual = await orig<typeof import('@capacitor/core')>()
+  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on, getPlatform: () => (native.on ? 'ios' : 'web') } }
+})
+
+import { onOpenCookieChoice } from '@/lib/cookieConsent'
 import SettingsMobile, { type SettingsSection } from '@/components/settings/SettingsMobile'
 
 const as = (role: string) => {
@@ -53,6 +60,8 @@ describe('SettingsMobile · hub', () => {
     expect(screen.getByText('Open to opportunities')).toBeTruthy()
     expect(screen.getByText('Looking for')).toBeTruthy()
     expect(screen.getByText('Date of birth')).toBeTruthy()
+    // The note about age sits right under it.
+    expect(screen.getByText('Languages').compareDocumentPosition(screen.getByText('Date of birth')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText('Languages')).toBeTruthy()
     expect(screen.queryByText('Club & league')).toBeNull()
   })
@@ -79,6 +88,28 @@ describe('SettingsMobile · hub', () => {
     expect(screen.getByText('Club & league')).toBeTruthy()
     expect(screen.getByText('Squad & invites')).toBeTruthy()
     expect(screen.getByText('Email & sign-in')).toBeTruthy()
+  })
+})
+
+describe('SettingsMobile · cookies', () => {
+  beforeEach(() => { as('player'); native.on = false })
+
+  it('on the web a Cookies row next to the Privacy policy opens the cookie question', () => {
+    const opened = vi.fn()
+    const stop = onOpenCookieChoice(opened)
+    renderAt('hub')
+    fireEvent.click(screen.getByRole('button', { name: /Terms & privacy policy/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cookies' }))
+    expect(opened).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('the apps have no cookie question, so no row', () => {
+    native.on = true
+    renderAt('hub')
+    fireEvent.click(screen.getByRole('button', { name: /Terms & privacy policy/ }))
+    expect(screen.getByRole('button', { name: 'Privacy policy' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Cookies' })).toBeNull()
   })
 })
 

@@ -9,13 +9,19 @@
  * player, chips send or navigate.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, cleanup } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { DiscoverChatMessage, OpportunityResultItem } from '@/hooks/useDiscover'
 
 // The campaigns view reads the brand's results; here only its place in the sheet matters (covered in campaignDesk.test.tsx).
 vi.mock('@/components/hockiaAi/CampaignDesk', () => ({ CampaignDesk: () => <div data-testid="campaign-desk-stub" /> }))
 vi.mock('@/components/hockiaAi/CampaignComposer', () => ({ CampaignComposer: () => <div data-testid="campaign-composer-stub" /> }))
+// The post screen is covered in postDraftComposer.test.tsx; here only its place in the sheet and the handoff.
+vi.mock('@/components/hockiaAi/PostDraftComposer', () => ({
+  PostDraftComposer: ({ onWritten, onWriteMyself }: { onWritten: (p: string) => void; onWriteMyself: () => void }) => (
+    <div data-testid="post-composer-stub"><button type="button" onClick={() => onWritten('We won today.')}>stub-written</button><button type="button" onClick={onWriteMyself}>stub-myself</button></div>
+  ),
+}))
 vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: vi.fn() } } }))
 vi.mock('@/lib/sentryHelpers', () => ({ reportSupabaseError: vi.fn() }))
 vi.mock('@/components/Avatar', () => ({ default: () => <div data-testid="avatar" /> }))
@@ -42,6 +48,7 @@ vi.mock('@/lib/auth', () => ({
 import { HockiaAiSheet } from '@/components/hockiaAi/HockiaAiSheet'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useDiscoverChat } from '@/hooks/useDiscover'
+import { usePostDraftHandoff } from '@/lib/postDraft'
 import {
   CAP_REACHED_COPY,
   ROLE_EXAMPLE,
@@ -137,6 +144,8 @@ describe('Hockia AI sheet — answer states', () => {
 
     fireEvent.click(rows[1])
     expect(screen.getByText('Role page')).toBeInTheDocument()
+    // Not behind the chat: the sheet closes first (iPhone review 2026-12-20).
+    expect(useHockiaAiSheet.getState().open).toBe(false)
   })
 
   it('no match: the zero-result message, the pool line and chips', () => {
@@ -268,7 +277,7 @@ describe('Hockia AI sheet — context chip (rebrand page 17)', () => {
     expect(screen.getByTestId('hockia-ai-context-chip')).toHaveTextContent('Your goal: Play abroad')
     expect(screen.getByTestId('hockia-ai-intro')).toHaveTextContent('I can see your profile and your goal.')
     expect(useDiscoverChat.getState().goalOn).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove context' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from the chat' }))
     expect(screen.queryByTestId('hockia-ai-context-chip')).toBeNull()
     expect(screen.getByTestId('hockia-ai-intro')).toHaveTextContent(/^Ask me anything about your hockey\. I can see your profile\.$/)
     expect(useDiscoverChat.getState().contextOff).toBe(true)
@@ -303,9 +312,10 @@ describe('Hockia AI sheet — three choices per role (rebrand page 17)', () => {
     const loc = useLocation()
     return <span data-testid="where">{loc.pathname + loc.search}</span>
   }
-  const openMedium = () => {
-    useHockiaAiSheet.setState({ open: true, detent: 'medium', mode: 'chat', roleContext: null, seed: null })
-    render(<MemoryRouter initialEntries={['/home']}><HockiaAiSheet /><Where /></MemoryRouter>)
+  // Away from Home: each role's own three choices. Home adds "Write a post with me" first (tests below).
+  const openMedium = (path = '/opportunities', entry: 'header' | 'home' = 'header') => {
+    useHockiaAiSheet.setState({ open: true, detent: 'medium', mode: 'chat', roleContext: null, seed: null, entry })
+    render(<MemoryRouter initialEntries={[path]}><HockiaAiSheet /><Where /></MemoryRouter>)
   }
   const labels = () => screen.getAllByTestId('hockia-ai-option').map((el) => el.textContent)
 
@@ -361,7 +371,7 @@ describe('Hockia AI sheet — three choices per role (rebrand page 17)', () => {
     expect(screen.getByTestId('campaign-desk-stub')).toBeInTheDocument()
     expect(sendMessage).not.toHaveBeenCalled()
     // It stays in the sheet: the route did not change.
-    expect(screen.getByTestId('where')).toHaveTextContent('/home')
+    expect(screen.getByTestId('where')).toHaveTextContent('/opportunities')
   })
 
   it('an umpire starts with "Add my latest match", which opens the Add editor', () => {
@@ -370,5 +380,37 @@ describe('Hockia AI sheet — three choices per role (rebrand page 17)', () => {
     expect(labels()[0]).toBe('OPENAdd my latest match')
     fireEvent.click(screen.getByText('Add my latest match'))
     expect(screen.getByTestId('where')).toHaveTextContent('/dashboard/profile?tab=officiating&add=match')
+  })
+
+  it('on Home every role gets "Write a post with me" first, then two of its own choices (Figma 19)', () => {
+    for (const role of ['player', 'coach', 'club', 'brand', 'umpire']) {
+      authState.profile = { id: 'x1', role, full_name: 'Sam Lee' }
+      openMedium('/home')
+      expect(labels()).toHaveLength(3)
+      expect(labels()[0]).toBe('DO IT FOR MEWrite a post with me')
+      expect(screen.getByTestId('hockia-ai-intro')).toHaveTextContent('Tell me what happened and I write the post with you. You post it.')
+      cleanup()
+    }
+  })
+
+  it('"Write a post with me" stays in the sheet; the post it writes is handed to the Home composer', () => {
+    const sendMessage = vi.fn()
+    useDiscoverChat.setState({ sendMessage })
+    openMedium('/home')
+    fireEvent.click(screen.getByText('Write a post with me'))
+    expect(screen.getByTestId('post-composer-stub')).toBeInTheDocument()
+    expect(sendMessage).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('stub-written'))
+    expect(usePostDraftHandoff.getState().take()).toBe('We won today.')
+    expect(useHockiaAiSheet.getState().open).toBe(false)
+    expect(screen.getByTestId('where')).toHaveTextContent('/home')
+  })
+
+  it('opened from the Home bar on another screen, the post still lands on Home', () => {
+    openMedium('/opportunities', 'home')
+    fireEvent.click(screen.getByText('Write a post with me'))
+    fireEvent.click(screen.getByText('stub-myself'))
+    expect(usePostDraftHandoff.getState().take()).toBe('')
+    expect(screen.getByTestId('where')).toHaveTextContent('/home')
   })
 })

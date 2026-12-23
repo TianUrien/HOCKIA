@@ -14,6 +14,7 @@ import {
   type ReportSubject,
 } from '@/lib/report'
 import { useInboxT } from '@/i18n/ns/inbox'
+import { dropScreenStills } from '@/lib/edgeBack'
 
 interface ReportSheetProps {
   open: boolean
@@ -68,6 +69,7 @@ export function ReportSheet({ open, onClose, targetId, subject, contentId, offer
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase as any).rpc('report_user', payload)
       if (error) throw error
+      dropScreenStills()
       addToast(reportThanks(), 'success')
       if (offerBlock) setSent(true)
       else onClose()

@@ -337,7 +337,7 @@ export default function ClubMembersTab({ profileId, isOwner = false }: ClubMembe
                   type="button"
                   onClick={() => setRemoveTarget(member)}
                   aria-label={member.full_name ? t('club.members.removeLabel', { name: member.full_name }) : t('club.members.removeLabelNoName')}
-                  className="flex-shrink-0 p-2 rounded-full text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors md:opacity-0 md:group-hover:opacity-100"
+                  className="flex-shrink-0 p-2 rounded-full text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors md:opacity-0 md:group-hover:opacity-100 touch:p-3.5 touch:opacity-100"
                 >
                   <X className="w-4 h-4" />
                 </button>

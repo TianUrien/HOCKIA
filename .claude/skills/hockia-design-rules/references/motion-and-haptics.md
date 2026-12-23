@@ -12,7 +12,7 @@ Principle (approved 2026-10-16 from a tappable prototype): everything responds t
 | Sheets | open 0.48 / 0.86, close 0.42 / 1.0; drag follows the finger; close below 75 % or > 600 pt/s |
 | Send / Save morph | pill → 52 pt spinner → green check; content crossfades to the result |
 | Large title | fades over 10–46 pt; inline title + glass bar fade in over 30–60 pt |
-| Tab bar (iOS) | minimises after 120 pt scrolling down; expands on scroll up / at top / on tap; Android keeps it fixed |
+| Tab bar (phones, nav v2 2026-12-10) | floating pill; hides on scroll down and returns on scroll up on Home, Community and Opportunities; fixed on Activity, Messages and forms; Reduce Motion: never hides; drawer fades instead of sliding |
 | Filters | items collapse / return (scale 0.94 → 1 + fade); a rail with < 2 cards hides |
 | Community deck | horizontal swipe = next / previous member; tap left/right of the photo = previous/next photo |
 | Home | header hides on scroll; images blur up; pull-to-refresh = a 20 pt ball; Congrats burst is calm (few faint confetti, no sparkles) |

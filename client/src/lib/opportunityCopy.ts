@@ -5,6 +5,7 @@
  * match scores, no level, no reply-time estimates. Apply = solid purple;
  * Applied = tinted with a check and never re-submittable.
  */
+import { skillText } from '@/lib/skillText'
 import type { LucideIcon } from 'lucide-react'
 import {
   BenefitBonusesIcon, BenefitCarIcon, BenefitEducationIcon, BenefitEquipmentIcon, BenefitFlightsIcon, BenefitHousingIcon,
@@ -26,10 +27,28 @@ import { NO_REPLY_DAYS } from '@/lib/statusTone'
 import { tOpportunities } from '@/i18n/ns/opportunities.core'
 import { lazyTextRecord, withLazyText } from '@/lib/opportunityLazyText'
 
-/** "Forward" — the position is the headline; free-text title is the fallback. */
+/** The title a post gets when the club writes none: "Midfielder", "Men's midfielder" (lib/postRole defaultTitle; always stored in English). */
+export function isDefaultRoleTitle(title: string, position: string): boolean {
+  const plain = title.trim().toLowerCase().replace(/’/g, "'").replace(/^(men's|women's|mixed|boys|girls) /, '')
+  return plain === position.replace(/_/g, ' ').toLowerCase() || plain === (humanizeToken(position) ?? '').toLowerCase()
+}
+
+/**
+ * An opportunity on its owner's own screens (cards, drafts, Applicants
+ * header): the title the club wrote, with the position underneath, so two
+ * posts for the same position can be told apart. With no title of its own,
+ * the position is the title and there is no second line.
+ */
+export function ownRoleNames(v: { position: string | null; title: string | null; opportunity_type: string | null }): { title: string; detail: string | null } {
+  const title = v.title?.trim() ?? ''
+  const pos = v.opportunity_type === 'player' && v.position ? humanizeToken(v.position) : null
+  if (!pos || !v.position) return { title, detail: null }
+  return !title || isDefaultRoleTitle(title, v.position) ? { title: pos, detail: null } : { title, detail: pos }
+}
+
+/** The owner-side title alone (sheets, prompts, "…" menus). */
 export function roleTitle(v: { position: string | null; title: string; opportunity_type: string | null }): string {
-  if (v.opportunity_type === 'player' && v.position) return humanizeToken(v.position) ?? v.title
-  return v.title
+  return ownRoleNames(v).title
 }
 
 /**
@@ -64,8 +83,8 @@ function categoryLabel(gender: string | null | undefined): string | undefined {
 }
 
 /**
- * The team's own colour (Opportunities v2 ruling, 2026-10-16): women #be123c,
- * men #0369a1, mixed #6c2bd9, from the Figma category/* variables (tokens).
+ * The team's own colour (palette of 2026-10-25): women #ab4832, men #137685,
+ * mixed #3a3550, from the Figma category/* variables (tokens.css).
  * Girls and Boys follow the women's and men's palettes. These colours live in
  * chips, filter dots and the detail "Team" fact only — never a background.
  */
@@ -86,9 +105,11 @@ const CATEGORY_TAG_CLASSES: Record<CategoryFamily, string> = {
   mixed: 'bg-category-mixed-soft text-category-mixed',
 }
 
-/** Filter dot / inline marker colour class for a category. */
+/** Filter dot / inline marker colour class for a category. Mixed is
+ *  violet, as on the cards: its text colour read as a black dot, and the cards'
+ *  lilac disappears on a light chip. */
 export const CATEGORY_DOT_CLASSES: Record<CategoryFamily, string> = {
-  women: 'bg-category-women', men: 'bg-category-men', mixed: 'bg-category-mixed',
+  women: 'bg-category-women', men: 'bg-category-men', mixed: 'bg-brand-primary',
 }
 
 /** The dot on a glass or dark tag over a photo (rebrand 2026-10-25,
@@ -134,6 +155,10 @@ export function formatDurationText(raw: string | null | undefined): string | nul
   if (months) {
     return tOpportunities('dates.months', { count: Number(months[1]) })
   }
+  // The Post a role picker saves these two in English; read them in the reader's
+  // language (same words as the picker, lib/postRole durationLabel).
+  if (t === 'Full season') return tOpportunities('dates.fullSeason')
+  if (t === 'Permanent') return tOpportunities('dates.permanent')
   return t
 }
 
@@ -334,7 +359,7 @@ export function rolePackageItems(
   else if (comp) items.push({ key: 'comp', type: 'note', label: compensationText(v), ...NOTE_TILE })
   for (const b of roleBenefits(v)) items.push({ key: b.key, type: 'benefit', label: b.label, icon: b.icon, tileClass: b.tileClass })
   for (const s of (v.specialist_skills_wanted ?? []).slice(0, 2)) {
-    items.push({ key: `skill-${s}`, type: 'skill', label: humanizeToken(s) ?? s, icon: specialistIcon(s), tileClass: SPECIALIST_TILE.tileClass })
+    items.push({ key: `skill-${s}`, type: 'skill', label: skillText(s) ?? s, icon: specialistIcon(s), tileClass: SPECIALIST_TILE.tileClass })
   }
   const requirement: PackageItem | null = v.eu_passport_required
     ? { key: 'eu-passport', type: 'requirement', label: tOpportunities('benefits.euPassport'), icon: REQUIREMENT_TILE.icon, tileClass: REQUIREMENT_TILE.tileClass }

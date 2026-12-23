@@ -27,11 +27,11 @@ export function HardnessPill({ on, onToggle, label }: { on: boolean; onToggle: (
   )
 }
 
-export function Section({ label, trailing, hint, children }: { label: string; trailing?: ReactNode; hint?: ReactNode; children: ReactNode }) {
+export function Section({ label, trailing, hint, mark, children }: { label: string; trailing?: ReactNode; hint?: ReactNode; /** e.g. "Filled by Hockia AI" beside the label. */ mark?: ReactNode; children: ReactNode }) {
   return (
     <section className="px-5 pt-5">
       <div className="mb-2 flex min-h-6 items-center justify-between gap-3">
-        <h2 className="text-body font-semibold text-ink-1">{label}</h2>
+        <div className="flex min-w-0 flex-wrap items-center gap-2"><h2 className="text-body font-semibold text-ink-1">{label}</h2>{mark}</div>
         {trailing}
       </div>
       {children}
@@ -64,7 +64,8 @@ export function Segments<T extends string>({ value, options, onChange, label }: 
   )
 }
 
-export function Chips({ values, options, onToggle, label }: { values: string[]; options: { value: string; label: string }[]; onToggle: (v: string) => void; label: string }) {
+/** `large`: 44 pt chips (the phone create flow, where every chip is a tap target). */
+export function Chips({ values, options, onToggle, label, large = false }: { values: string[]; options: { value: string; label: string }[]; onToggle: (v: string) => void; label: string; large?: boolean }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((o) => {
@@ -75,7 +76,7 @@ export function Chips({ values, options, onToggle, label }: { values: string[]; 
             type="button"
             aria-pressed={on}
             onClick={() => onToggle(o.value)}
-            className={cn('flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[15px]', chipTone(on), on && 'font-medium')}
+            className={cn('flex items-center gap-1.5 rounded-full px-3.5 text-[15px]', large ? 'h-11' : 'h-9', chipTone(on), on && 'font-medium')}
           >
             {on && <Check className="h-4 w-4" strokeWidth={2.2} />}
             {o.label}

@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronRight, Link2, Loader2, MoreHorizontal, Search, Share, Users, X } from 'lucide-react'
+import { ChevronRight, Link2, Loader2, MoreHorizontal, Search, Share, Users } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import type { BackTarget } from '@/lib/edgeBack'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { useClubSquad, useInviteSearch, type SquadInvitation, type SquadMember } from '@/hooks/useClubSquad'
@@ -25,13 +27,15 @@ import { useRecruitingT } from '@/i18n/ns/recruiting'
 interface SquadScreenProps {
   profile: { id: string; full_name: string | null }
   onBack: () => void
+  /** The screen onBack returns to, for the iPhone swipe. */
+  backTo?: BackTarget
   /** Back label ("Settings" when opened from Settings). */
   parent?: string
 }
 
 type Menu = { kind: 'member'; person: SquadMember } | { kind: 'pending'; person: SquadInvitation } | { kind: 'link' }
 
-export default function SquadScreen({ profile, onBack, parent }: SquadScreenProps) {
+export default function SquadScreen({ profile, onBack, backTo, parent }: SquadScreenProps) {
   const t = useRecruitingT()
   const navigate = useNavigate()
   const location = useLocation()
@@ -115,8 +119,8 @@ export default function SquadScreen({ profile, onBack, parent }: SquadScreenProp
   }
 
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)] pb-28 lg:hidden" data-testid="squad-screen">
-      <DetailNavBar parent={parent ?? t('squadScreen.backProfile')} onBack={onBack} />
+    <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="squad-screen">
+      <DetailNavBar pinned="white" parent={parent ?? t('squadScreen.backProfile')} onBack={onBack} backTo={backTo} />
       <div className="px-5 pt-1.5">
         <h1 className="text-title-xl text-ink-1">{t('squadScreen.title')}</h1>
         <p className="mt-1 text-[14px] leading-5 text-ink-2">{t('squadScreen.subtitle')}</p>
@@ -134,17 +138,17 @@ export default function SquadScreen({ profile, onBack, parent }: SquadScreenProp
             {joinLine && <span className="mt-0.5 block text-[13px] leading-[18px] text-ink-2" data-testid="squad-join-count">{joinLine}</span>}
           </span>
           {squad.link && (
-            <button type="button" onClick={() => setMenu({ kind: 'link' })} aria-label={t('squadScreen.linkOptions')} className="-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full text-ink-2">
+            <button type="button" onClick={() => setMenu({ kind: 'link' })} aria-label={t('squadScreen.linkOptions')} className="-mr-3 -mt-1.5 flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-full text-ink-2">
               <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
             </button>
           )}
         </div>
         <div className="mt-3 flex gap-2">
-          <button type="button" disabled={linkBusy} onClick={() => void withLink(share)} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-hockia-primary text-[15px] font-semibold leading-5 text-white disabled:opacity-60">
+          <button type="button" disabled={linkBusy} onClick={() => void withLink(share)} aria-label={t('squadScreen.shareLinkAria')} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-hockia-primary text-[15px] font-semibold leading-5 text-white disabled:opacity-60">
             <Share className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
             {t('squadScreen.shareLink')}
           </button>
-          <button type="button" disabled={linkBusy} onClick={() => void withLink(copy)} className="flex h-10 flex-1 items-center justify-center rounded-full bg-surface-grouped text-[15px] font-semibold leading-5 text-ink-1 disabled:opacity-60">
+          <button type="button" disabled={linkBusy} onClick={() => void withLink(copy)} className="flex h-11 flex-1 items-center justify-center rounded-full bg-surface-grouped text-[15px] font-semibold leading-5 text-ink-1 disabled:opacity-60">
             {t('squadScreen.copy')}
           </button>
         </div>
@@ -162,11 +166,7 @@ export default function SquadScreen({ profile, onBack, parent }: SquadScreenProp
             aria-label={t('squadScreen.searchPlaceholder')}
             className="min-w-0 flex-1 bg-transparent text-[17px] leading-[22px] text-ink-1 outline-none placeholder:text-ink-3 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
-          {query && (
-            <button type="button" onClick={() => setQuery('')} aria-label={t('squadScreen.clearSearch')} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-3">
-              <X className="h-4 w-4" strokeWidth={2} />
-            </button>
-          )}
+          <SearchClearButton inline value={query} onClear={() => setQuery('')} />
         </label>
       </div>
 
@@ -333,7 +333,7 @@ function PersonRow({ person, trailing, status, onOpen, onMenu, divider, testId }
         </button>
         {trailing}
         {onMenu && (
-          <button type="button" onClick={onMenu} aria-label={person.full_name != null ? t('squadScreen.optionsFor', { name: person.full_name }) : t('squadScreen.optionsForMember')} className="-mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-3">
+          <button type="button" onClick={onMenu} aria-label={person.full_name != null ? t('squadScreen.optionsFor', { name: person.full_name }) : t('squadScreen.optionsForMember')} className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3">
             <MoreHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />
           </button>
         )}

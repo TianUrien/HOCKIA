@@ -7,6 +7,8 @@ import type { RateLimitResult } from './rate-limit.ts'
 import type { AiUsageInput } from './aiUsage.ts'
 import { SHORT_ANSWER_MAX_TOKENS, SHORT_ANSWER_OUTPUT } from './role-ask.ts'
 import { CAMPAIGN_DRAFT_SYSTEM, CAMPAIGN_DRAFT_TOOL, cleanCampaignText, validateCampaignDraft } from './campaign-draft-from-text.ts'
+import { CAMPAIGN_NEED_TOOL, campaignNeedRequest, needText, pickNeed } from './campaign-need.ts'
+import { CAMPAIGN_REVISE_SYSTEM, campaignReviseMessage, cleanInstruction, currentCampaignDraft, reviseSource } from './campaign-revise.ts'
 
 export const CAMPAIGN_DRAFT_LIMIT_PER_DAY = 15
 export const CAMPAIGN_DRAFT_TIMEOUT_MS = 20_000
@@ -18,6 +20,10 @@ export interface CampaignDraftDeps {
   profile: (userId: string) => Promise<{ role?: string | null; is_blocked?: boolean | null } | null>
   /** One slot of the day's allowance. Called right before the model. */
   takeSlot: (userId: string) => Promise<RateLimitResult>
+  /** The need inference's own allowance (mode 'need'). */
+  takeNeedSlot?: (userId: string) => Promise<RateLimitResult>
+  /** The revise call's own allowance (mode 'revise'). */
+  takeReviseSlot?: (userId: string) => Promise<RateLimitResult>
   recordUsage: (row: AiUsageInput) => Promise<unknown>
   apiKey: string | undefined
   model: string
@@ -63,12 +69,14 @@ export async function handleCampaignDraft(req: Request, deps: CampaignDraftDeps)
   const p = await deps.profile(userId)
   if (!p || p.role !== 'brand' || p.is_blocked) return json({ error: 'forbidden' }, 403)
 
-  let body: { text?: unknown }
+  let body: { text?: unknown; mode?: unknown; title?: unknown; body?: unknown; draft?: unknown; instruction?: unknown }
   try {
     body = (await req.json()) as typeof body
   } catch {
     return json({ error: 'invalid_body' }, 400)
   }
+  if (body?.mode === 'need') return inferNeed(userId, needText(body.title, body.body), deps, json, log)
+  if (body?.mode === 'revise') return reviseDraft(userId, body.draft, body.instruction, deps, json, log)
   const text = cleanCampaignText(body?.text)
   if (text.length < 3) return json({ error: 'text_required' }, 400)
 
@@ -113,6 +121,116 @@ export async function handleCampaignDraft(req: Request, deps: CampaignDraftDeps)
       await deps.recordUsage({
         user_id: userId,
         function: 'campaign-draft',
+        provider: 'claude',
+        model: deps.model,
+        input_tokens: usage.input_tokens ?? null,
+        output_tokens: usage.output_tokens ?? null,
+        cached_tokens: usage.cache_read_input_tokens ?? null,
+      })
+    }
+  }
+}
+
+/** mode 'need': the campaign's title and line → one of the four needs, or null. Never a draft. */
+async function inferNeed(
+  userId: string,
+  text: string,
+  deps: CampaignDraftDeps,
+  json: (body: unknown, status?: number) => Response,
+  log: (m: string) => void,
+): Promise<Response> {
+  if (text.length < 3) return json({ error: 'text_required' }, 400)
+  if (!deps.apiKey || !deps.takeNeedSlot) return json({ need: null, reason: 'unavailable' })
+  const slot = await deps.takeNeedSlot(userId)
+  if (slot.error) {
+    log(`[campaign-draft] need limit check failed: ${slot.error}`)
+    return json({ need: null, reason: 'unavailable' })
+  }
+  if (!slot.allowed) return json({ need: null, reason: 'limit' })
+
+  let usage: ModelReply['usage'] | null = null
+  try {
+    const res = await deps.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': deps.apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(campaignNeedRequest(deps.model, text)),
+      signal: AbortSignal.timeout(CAMPAIGN_DRAFT_TIMEOUT_MS),
+    })
+    if (!res.ok) throw new Error(`anthropic ${res.status}`)
+    const data = (await res.json()) as ModelReply
+    usage = data.usage ?? null
+    if (data.stop_reason === 'refusal' || data.stop_reason === 'max_tokens') throw new Error(`need stopped: ${data.stop_reason}`)
+    const call = (data.content ?? []).find((c) => c.type === 'tool_use' && c.name === CAMPAIGN_NEED_TOOL.name)
+    if (!call) throw new Error(`need: no tool call (stop_reason ${data.stop_reason ?? 'none'})`)
+    const need = pickNeed(call.input)
+    return need ? json({ need, source: 'ai' }) : json({ need: null, reason: 'none' })
+  } catch (err) {
+    log(`[campaign-draft] ${err instanceof Error ? err.message : String(err)}`)
+    return json({ need: null, reason: 'unavailable' })
+  } finally {
+    if (usage) {
+      await deps.recordUsage({
+        user_id: userId,
+        function: 'campaign-need',
+        provider: 'claude',
+        model: deps.model,
+        input_tokens: usage.input_tokens ?? null,
+        output_tokens: usage.output_tokens ?? null,
+        cached_tokens: usage.cache_read_input_tokens ?? null,
+      })
+    }
+  }
+}
+
+/** mode 'revise': the draft being checked plus the brand's change → a whole new draft, same checks as a sentence draft. */
+async function reviseDraft(
+  userId: string,
+  rawDraft: unknown,
+  rawInstruction: unknown,
+  deps: CampaignDraftDeps,
+  json: (body: unknown, status?: number) => Response,
+  log: (m: string) => void,
+): Promise<Response> {
+  const current = currentCampaignDraft(rawDraft)
+  const instruction = cleanInstruction(rawInstruction)
+  if (!current) return json({ error: 'draft_required' }, 400)
+  if (instruction.length < 2) return json({ error: 'instruction_required' }, 400)
+  if (!deps.apiKey || !deps.takeReviseSlot) return json({ draft: null, reason: 'unavailable' })
+  const slot = await deps.takeReviseSlot(userId)
+  if (slot.error) {
+    log(`[campaign-draft] revise limit check failed: ${slot.error}`)
+    return json({ draft: null, reason: 'unavailable' })
+  }
+  if (!slot.allowed) return json({ draft: null, reason: 'limit' })
+
+  let usage: ModelReply['usage'] | null = null
+  try {
+    const request = { ...campaignDraftRequest(deps.model, ''), system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: CAMPAIGN_REVISE_SYSTEM }], messages: [{ role: 'user', content: campaignReviseMessage(current, instruction) }] }
+    const res = await deps.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': deps.apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(CAMPAIGN_DRAFT_TIMEOUT_MS),
+    })
+    if (!res.ok) throw new Error(`anthropic ${res.status}`)
+    const data = (await res.json()) as ModelReply
+    usage = data.usage ?? null
+    if (data.stop_reason === 'refusal' || data.stop_reason === 'max_tokens') throw new Error(`revise stopped: ${data.stop_reason}`)
+    const call = (data.content ?? []).find((c) => c.type === 'tool_use' && c.name === CAMPAIGN_DRAFT_TOOL.name)
+    if (!call) throw new Error(`revise: no tool call (stop_reason ${data.stop_reason ?? 'none'})`)
+    const dropped: string[] = []
+    const draft = validateCampaignDraft(call.input, reviseSource(current, instruction), dropped)
+    if (!draft) log(`[campaign-draft] revise no draft: ${dropped.join(', ') || 'nothing usable'}`)
+    else if (dropped.length) log(`[campaign-draft] revise dropped: ${dropped.join(', ')}`)
+    return draft ? json({ draft, source: 'ai' }) : json({ draft: null, reason: 'unavailable' })
+  } catch (err) {
+    log(`[campaign-draft] ${err instanceof Error ? err.message : String(err)}`)
+    return json({ draft: null, reason: 'unavailable' })
+  } finally {
+    if (usage) {
+      await deps.recordUsage({
+        user_id: userId,
+        function: 'campaign-revise',
         provider: 'claude',
         model: deps.model,
         input_tokens: usage.input_tokens ?? null,

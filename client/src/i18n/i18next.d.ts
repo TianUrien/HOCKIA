@@ -20,6 +20,8 @@ import type recruiting from '@/locales/en/recruiting.json'
 import type club from '@/locales/en/club.json'
 import type brands from '@/locales/en/brands.json'
 import type hockiaAi from '@/locales/en/hockiaAi.json'
+import type landing from '@/locales/en/landing.json'
+import type site from '@/locales/en/site.json'
 
 declare module 'i18next' {
   interface CustomTypeOptions {
@@ -44,6 +46,8 @@ declare module 'i18next' {
       club: typeof club
       brands: typeof brands
       hockiaAi: typeof hockiaAi
+      landing: typeof landing
+      site: typeof site
     }
   }
 }

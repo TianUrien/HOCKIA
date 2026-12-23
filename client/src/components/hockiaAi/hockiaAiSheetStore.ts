@@ -13,7 +13,7 @@ export interface HockiaAiSeed { text: string; send: boolean }
 /** 'builder' = "Fill my profile for me" (handoff P0–P3): its own conversation inside the same sheet.
  *  'history' = the saved chats (handoff C2). 'steps' = a next step done with
  *  the member: photo, bio, links (2026-10-18). */
-export type HockiaAiMode = 'chat' | 'builder' | 'apply' | 'history' | 'steps' | 'campaigns' | 'campaignDraft'
+export type HockiaAiMode = 'chat' | 'builder' | 'apply' | 'history' | 'steps' | 'campaigns' | 'campaignDraft' | 'postDraft'
 export type HockiaAiStep = 'photo' | 'bio' | 'video' | 'career' | 'links' | 'position' | 'passport'
 
 /** The role "Prepare my application" is for (handoff A4): what the draft card shows before the role loads. */
@@ -21,6 +21,20 @@ export interface ApplyTarget { id: string; title: string; organization: string |
 
 /** The role the sheet was opened on (handoff B3/B4): questions go to nl-search's role_ask mode. */
 export interface RoleContext extends ApplyTarget { city: string | null; label: string; /** player | coach: hides "Prepare my application" when it isn't the viewer's role. */ opportunityType?: string | null }
+
+/** The screen the sheet is opened over (Create with Hockia AI, slice 5): the
+ *  chip "You are on: ...", that screen's rows, and the `screen` field sent to
+ *  nl-search. Declared by the screen while it is mounted (useAiScreen). */
+export type AiScreenKind = 'newOpportunity' | 'newCampaign' | 'ownProfile' | 'opportunity' | 'applicants' | 'home'
+export interface AiScreen {
+  kind: AiScreenKind
+  /** What the chip names after "You are on:" when the screen has its own name (an opportunity's position and team). */
+  label?: string | null
+  /** New opportunity and New campaign: "Fill this in from my words" fills the open form's empty fields. */
+  fill?: ((text: string) => Promise<AiFillResult>) | null
+}
+/** filled: at least one field set. nothing: the draft added nothing new. failed / limit: as the start sheet. */
+export type AiFillResult = 'filled' | 'nothing' | 'failed' | 'limit'
 
 interface HockiaAiSheetState {
   open: boolean
@@ -31,6 +45,10 @@ interface HockiaAiSheetState {
   roleContext: RoleContext | null
   step: HockiaAiStep | null
   seed: HockiaAiSeed | null
+  screen: AiScreen | null
+  /** A screen declares itself on mount and clears on unmount (only its own declaration). */
+  setScreen: (screen: AiScreen | null) => void
+  clearScreen: (screen: AiScreen) => void
   /** What Opportunities shows ("N open opportunities") for the context chip; null while unknown. */
   openOpportunities: number | null
   setOpenOpportunities: (n: number | null) => void
@@ -60,6 +78,9 @@ export const useHockiaAiSheet = create<HockiaAiSheetState>((set, get) => ({
   roleContext: null,
   step: null,
   seed: null,
+  screen: null,
+  setScreen: (screen) => set({ screen }),
+  clearScreen: (screen) => { if (get().screen === screen) set({ screen: null }) },
   openOpportunities: null,
   setOpenOpportunities: (openOpportunities) => set({ openOpportunities }),
   takeSeed: () => { const seed = get().seed; if (seed) set({ seed: null }); return seed },

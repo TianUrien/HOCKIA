@@ -39,25 +39,23 @@ test.describe('notifications drawer probe', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
-  test('phone: notifications live in Inbox › Activity', async ({ page, isMobile }) => {
+  test('phone: notifications live in Activity, its own tab', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'desktop uses the bell drawer: covered above')
 
     await page.goto('/home')
-    await expect(page.getByTestId('header-new-post')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByTestId('home-post-entry-button')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toHaveCount(0)
 
-    await page.getByRole('navigation').getByRole('button', { name: /^Inbox/ }).click()
-    await expect(page).toHaveURL(/\/inbox$/)
-
-    const activity = page.getByRole('tablist', { name: 'Inbox sections' }).getByRole('tab', { name: /^Activity/ })
-    await activity.click()
-    await expect(activity).toHaveAttribute('aria-selected', 'true')
+    // Nav v2 (decision 3): Activity and Messages are two tabs of the pill bar.
+    const tabs = page.getByRole('navigation', { name: 'Main' })
+    await tabs.getByRole('button', { name: 'Activity', exact: true }).click()
     await expect(page).toHaveURL(/\/inbox\/activity$/)
+    await expect(page.getByTestId('activity-root')).toBeVisible()
+    await expect(page.getByRole('tablist', { name: 'Inbox sections' })).toHaveCount(0)
 
-    // Segments are one screen (the switch replaces the history entry), so
-    // Back leaves the Inbox for where the member came from.
-    await page.goBack()
-    await expect(page).toHaveURL(/\/home$/)
+    await tabs.getByRole('button', { name: 'Messages', exact: true }).click()
+    await expect(page).toHaveURL(/\/inbox$/)
+    await expect(page.getByTestId('messages-root')).toBeVisible()
   })
 })

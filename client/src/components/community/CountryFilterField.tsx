@@ -33,7 +33,7 @@ export function CountryFilterField({ label, caption, value, onChange, withFlags 
   const name = (id: number) => { const c = getCountryById(id); return c ? countryLabel(c.common_name || c.name) : t('countryFilter.fallbackName') }
 
   return (
-    <section className="flex flex-col gap-2.5" data-testid={testId}>
+    <section className="flex flex-col gap-2.5" data-testid={testId} data-sheet-search={open ? '' : undefined}>
       <h3 className="text-[12px] font-semibold uppercase leading-4 tracking-[0.04em] text-ink-3">{label}</h3>
       <div className="flex flex-wrap gap-2">
         {value.map((id) => {

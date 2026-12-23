@@ -1,10 +1,11 @@
 import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { navState } from '@/lib/navSource'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Shield, Plus, SlidersHorizontal } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Shield, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../lib/auth'
 import type { Vacancy } from '../lib/supabase'
+import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import Header from '../components/Header'
 import Button from '../components/Button'
 import { OpportunityCardSkeleton } from '../components/Skeleton'
@@ -18,11 +19,17 @@ import { useOpportunityNotifications } from '@/hooks/useOpportunityNotifications
 import { useCountries, isEuCountryCode, type Country } from '@/hooks/useCountries'
 import { isEuEligible } from '@/lib/euEligibility'
 import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
+import { usePassedTop } from '@/hooks/usePassedTop'
+import { VisitorBar } from '@/components/public/VisitorBar'
+import { CompactBar, FiltersButton } from '@/components/nav/CompactBar'
+import { useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { IconButton } from '@/components/ui/IconButton'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { Button as UiButton } from '@/components/ui/Button'
+import { WorldMessage } from '@/components/world/WorldUi'
 import { RoleCard } from '@/components/opportunities/RoleCard'
 import { FeaturedRoleCard } from '@/components/opportunities/FeaturedRoleCard'
-import { RailCard, RoleRail, RoleRailDesktop } from '@/components/opportunities/RoleRail'
+import { RailCard, RoleRailDesktop } from '@/components/opportunities/RoleRail'
 import { roleIdentity, type RoleIdentity } from '@/lib/opportunityIdentity'
 import { buildRails, pickFeatured, type RailKey } from '@/lib/opportunityRails'
 import { useClubCrestPalettes, useWorldClubCrestPalettes } from '@/hooks/useClubCrestColors'
@@ -31,7 +38,7 @@ import { installSpringEasing } from '@/lib/spring'
 import { hapticSelection } from '@/lib/haptics'
 import type { CrestPalette } from '@/lib/crestPalette'
 import { OpportunityFiltersSheet } from '@/components/opportunities/OpportunityFiltersSheet'
-import { EMPTY_ROLE_FILTERS, QUICK_CHIPS, applyRoleFilters, countActiveRoleFilters, isQuickChipOn, toggleQuickChip, type RoleFilters } from '@/lib/opportunityFilters'
+import { EMPTY_ROLE_FILTERS, QUICK_CHIPS, applyRoleFilters, countActiveRoleFilters, isQuickChipOn, roleFiltersFromState, toggleQuickChip, type RoleFilters } from '@/lib/opportunityFilters'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { countryRolesDescription, countryRolesPath, countryRolesTitle, resolveRoleCountry } from '@/lib/seo/opportunitiesCountry'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
@@ -48,7 +55,18 @@ import { coachingRolesOpenLine, isCandidateCoach, isRecruitingCoach } from '@/li
 import { isActiveApplication } from '@/hooks/useMyApplicationsAll'
 import { tOpportunities, useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { countryLabel, nationalityLabel } from '@/i18n/countryNames'
+import { isEnglish } from '@/i18n/format'
+import { countryInSentence } from '@/lib/brandOffers'
+import { idList, parseListSet, type ListSet } from '@/lib/opportunityListSet'
+import { useGoalActions } from '@/hooks/useMemberGoal'
+import { useOpportunitiesForYou } from '@/hooks/useOpportunitiesForYou'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { BottomSheet } from '@/components/ui/BottomSheet'
+import Skeleton from '@/components/Skeleton'
+import { MyApplicationsList } from '@/components/opportunities/MyApplicationsList'
+import { buildQuickFilters, loosenedSets, ownTeam, splitSections, toggleQuickFilter, type QuickFilter } from '@/lib/opportunityList'
+import { PACKAGE_FILTER_LABELS } from '@/lib/opportunityCopy'
+import { startCreate } from '@/components/create/createStartStore'
 
 // Coach v2 · My roles (recruiting coaches, phones): the Club v2 panel in its
 // own chunk, so players and candidate coaches never download it.
@@ -77,10 +95,37 @@ const isGenderFilterValue = (v: string | null): v is GenderFilterValue =>
   v !== null && (GENDER_FILTER_VALUES as readonly string[]).includes(v)
 
 const SORT_VALUES = ['newest', 'oldest', 'deadline'] as const
+/** Longest a first visit holds the list for the member's applications; the same limit as Activity (fault 68). */
+const APPLIED_WAIT_MS = 800
 type SortValue = typeof SORT_VALUES[number]
 const isSortValue = (v: string | null): v is SortValue =>
   v !== null && (SORT_VALUES as readonly string[]).includes(v)
 // ─── Main Page ───────────────────────────────────────────────────────────────
+
+/** Filters as the URL sets them when the page mounts. */
+function filtersFromParams(searchParams: URLSearchParams): FiltersState {
+  const roleParam = searchParams.get('role')
+  // The dropdown is labelled "Category"; the canonical param stays
+  // `gender` for backward compatibility, but `?category=` is accepted
+  // as an alias so the label and the shareable URL agree.
+  const genderParam = searchParams.get('gender') ?? searchParams.get('category')
+  const appliedParam = searchParams.get('applied')
+  return {
+    country: searchParams.get('country') || '',
+    role: (roleParam === 'player' || roleParam === 'coach') ? roleParam : 'all',
+    gender: isGenderFilterValue(genderParam) ? genderParam : 'all',
+    position: searchParams.get('position') || '',
+    euPassport: searchParams.get('eu_passport') === 'true',
+    applied: appliedParam === 'mine' ? 'mine' : 'all',
+  }
+}
+
+const vacancyFilterKey = (f: FiltersState) => `${f.role}-${f.gender}-${f.position}-${f.euPassport}`
+
+type ClubSummary = { id: string; full_name: string; avatar_url: string | null; role: string | null; current_club: string | null; coach_current_role?: string | null; womens_league_division: string | null; mens_league_division: string | null }
+type WorldClubSummary = { id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagueName: string | null }
+type OpenFeed = { vacanciesData: Vacancy[]; clubsMap: Record<string, ClubSummary>; wcMap: Record<string, WorldClubSummary> }
+type AppliedRow = { opportunity_id: string; status: string | null; applied_at: string | null; opportunities: { status: string | null } | null }
 
 export default function OpportunitiesPage() {
   const t = useOpportunitiesT()
@@ -110,17 +155,36 @@ export default function OpportunitiesPage() {
   const canPostOpportunity = profile?.role === 'club'
     || (profile?.role === 'coach' && profile?.coach_recruits_for_team === true)
 
-  const [vacancies, setVacancies] = useState<Vacancy[]>([])
-  const [clubs, setClubs] = useState<Record<string, { id: string; full_name: string; avatar_url: string | null; role: string | null; current_club: string | null; coach_current_role?: string | null; womens_league_division: string | null; mens_league_division: string | null }>>({})
-  const [worldClubsMap, setWorldClubsMap] = useState<Record<string, { id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagueName: string | null }>>({})
-  const [userApplications, setUserApplications] = useState<string[]>([])
+  // Back on the tab: paint what the app already loaded in this session at
+  // once (no skeleton), then refresh it quietly (founder, 2026-12-13).
+  const [cached] = useState(() => ({
+    feed: queryClient.getQueryData<OpenFeed>(qk.openVacancies(isCurrentUserTestAccount ? 'test' : 'std', vacancyFilterKey(filtersFromParams(searchParams)))),
+    apps: user ? queryClient.getQueryData<AppliedRow[]>(qk.userApplications(user.id)) : undefined,
+  }))
+  const [vacancies, setVacancies] = useState<Vacancy[]>(() => cached.feed?.vacanciesData ?? [])
+  const [clubs, setClubs] = useState<Record<string, ClubSummary>>(() => cached.feed?.clubsMap ?? {})
+  const [worldClubsMap, setWorldClubsMap] = useState<Record<string, WorldClubSummary>>(() => cached.feed?.wcMap ?? {})
+  const [userApplications, setUserApplications] = useState<string[]>(() => cached.apps?.map((a) => a.opportunity_id) ?? [])
+  // First visit (fault 68): the list waits for the member's applications, up
+  // to APPLIED_WAIT_MS, so it is drawn once. `orderApplied` is what the phone
+  // list is ordered by: an answer that comes after the list is on screen marks
+  // its cards and moves none, until the next visit or a refresh.
+  const [orderApplied, setOrderApplied] = useState<string[]>(() => cached.apps?.map((a) => a.opportunity_id) ?? [])
+  const [appsAnswered, setAppsAnswered] = useState(() => !!cached.apps)
+  const [appsWaitOver, setAppsWaitOver] = useState(false)
+  const listShown = useRef(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppsWaitOver(true), APPLIED_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
   // The viewer's own status per applied role — the preview shows the real
   // status (No reply, Shortlisted…) instead of a generic "submitted".
-  const [applicationStatuses, setApplicationStatuses] = useState<Record<string, string>>({})
-  const [activeApplicationCount, setActiveApplicationCount] = useState(0)
+  const [applicationStatuses, setApplicationStatuses] = useState<Record<string, string>>(() => Object.fromEntries((cached.apps ?? []).filter((a) => a.status).map((a) => [a.opportunity_id, a.status as string])))
+  const [appliedAt, setAppliedAt] = useState<Record<string, string>>(() => Object.fromEntries((cached.apps ?? []).filter((a) => a.applied_at).map((a) => [a.opportunity_id, a.applied_at as string])))
+  const [activeApplicationCount, setActiveApplicationCount] = useState(() => (cached.apps ?? []).filter((a) => isActiveApplication(a.status, a.opportunities?.status === 'open')).length)
   // Clubs and coaches post, edit and post again in the three-step flow
   // (PostRoleScreen) on every width; the old create modal is gone from here.
-  const postNew = () => navigate('/dashboard/opportunities/new')
+  const postNew = () => startCreate('opportunity', navigate)
   const editRole = useCallback((role: { id: string }) => navigate(`/dashboard/opportunities/${role.id}/edit`), [navigate])
   const postAgain = useCallback((role: { id: string }) => navigate('/dashboard/opportunities/new', { state: { postAgainId: role.id } }), [navigate])
 
@@ -129,17 +193,23 @@ export default function OpportunitiesPage() {
   // today's list and gets "My roles" next to it. Players are untouched.
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const candidateCoach = isCandidateCoach(profile)
-  const recruitingCoach = isRecruitingCoach(profile)
   const [coachView, setCoachView] = useState<'roles' | 'mine'>(() => (searchParams.get('view') === 'mine' ? 'mine' : 'roles'))
+  // "See all" on a coach's own profile only shows when they have opportunities,
+  // so it opens them even with recruiting switched off since. The URL alone
+  // still does not (a candidate coach has no My opportunities).
+  const routeLocation = useLocation()
+  const [fromOwnRoles] = useState(() => (routeLocation.state as { ownRoles?: boolean } | null)?.ownRoles === true)
+  const recruitingCoach = isRecruitingCoach(profile) || (fromOwnRoles && coachView === 'mine' && profile?.role === 'coach')
   // Desktop D3 (Figma 195:889, ruling 16 Oct 2026): a club's /opportunities is
   // its own roles; a recruiting coach gets them under "My roles" on every width.
   const clubDesktop = !isPhone && profile?.role === 'club'
   const showMyRoles = recruitingCoach && coachView === 'mine'
   const myRoles = useClubRoles(recruitingCoach || clubDesktop ? profile?.id : null)
   const myOpenRoleCount = myRoles.open.filter((r) => r.status === 'open').length
+  // A recruiting coach lands on Open: an amber dot on Mine says a reply is owed (fault 56).
+  const mineDot = myRoles.open.some((r) => r.status === 'open' && r.pipeline.toReview > 0) ? { dot: true, dotTone: 'warning' as const, dotLabel: t('list.tabs.mineWaiting') } : {}
   // "Edit role" on a coach's applicants screen lands here with the role to
   // edit: open the coach's own role form once their roles have loaded.
-  const routeLocation = useLocation()
   const routeState = routeLocation.state as { editRoleId?: string; postAgainRoleId?: string } | null
   const routeEditRoleId = routeState?.editRoleId ?? null
   // Club speed CS3 on desktop: "Post again" on the applicants page lands here too.
@@ -165,9 +235,69 @@ export default function OpportunitiesPage() {
   // Opportunities v2 (phone and desktop): filters sheet + quick chips + role
   // cards, applied client-side on top of the open list. A card opens the
   // role page (/opportunities/:id) on every width (desktop ruling 16 Oct 2026).
-  const [roleFilters, setRoleFilters] = useState<RoleFilters>(EMPTY_ROLE_FILTERS)
+  // A player's own team is preselected once on phones; they can turn it off.
+  // Set in the first render when the profile is already known, so a list
+  // painted from the cache is already the filtered one (design review of
+  // PR 834: the first frame showed every team, then swapped to Women's).
+  const myTeam = ownTeam(profile)
+  // A counted set (?set=abroad|home|matches) opens the phone list on exactly
+  // the opportunities behind a count the member tapped: the goal card's rows
+  // and "N opportunities match you". It lives in the URL, so Back from an
+  // opportunity returns to it. The member's team is not preselected on top:
+  // the count already holds only what they can apply to.
+  const [listSet, setListSet] = useState<ListSet | null>(() => (isPhone ? parseListSet(searchParams.get('set')) : null))
+  // Back from an opportunity: the filters this list had are kept on its own
+  // history entry (the address sync below writes them), next to the set chip
+  // and the sort in the address. A fresh visit carries none and starts clean.
+  const [restoredFilters] = useState(() => roleFiltersFromState(routeLocation.state))
+  const teamPreselected = useRef(Boolean(isPhone && myTeam) || listSet !== null || restoredFilters !== null)
+  const [roleFilters, setRoleFilters] = useState<RoleFilters>(() => restoredFilters ?? (isPhone && myTeam && !listSet ? { ...EMPTY_ROLE_FILTERS, gender: myTeam } : EMPTY_ROLE_FILTERS))
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
+  const [sortOpen, setSortOpen] = useState(false)
+  // Phone: Applied is a tab in place (founder 2026-12-11), not a separate page.
+  // ?tab=applied and the old ?applied=mine link both land on it.
+  const [phoneTab, setPhoneTab] = useState<'open' | 'applied'>(() => (searchParams.get('tab') === 'applied' || searchParams.get('applied') === 'mine' ? 'applied' : 'open'))
+  // Profile known only after mount: preselect then.
+  useEffect(() => {
+    if (teamPreselected.current || !isPhone || !myTeam) return
+    teamPreselected.current = true
+    setRoleFilters((f) => (f.gender ? f : { ...f, gender: myTeam }))
+  }, [isPhone, myTeam])
+  const [feedLoading, setIsLoading] = useState(() => !cached.feed)
+  const goalActions = useGoalActions(listSet === 'abroad' || listSet === 'home')
+  const setMatches = useOpportunitiesForYou(listSet === 'matches' && (profile?.role === 'player' || profile?.role === 'coach'), profile?.role === 'coach' ? 'coach' : 'player')
+  // undefined: still reading. null: the set cannot be shown (an older server
+  // function, a failed read, nothing matched), so the general list opens.
+  const setIds = useMemo<ReadonlySet<string> | null | undefined>(() => {
+    if (!listSet) return null
+    if (listSet === 'matches') {
+      if (!profile) return undefined
+      if (profile.role !== 'player' && profile.role !== 'coach') return null
+      if (setMatches.loading) return undefined
+      return setMatches.mode === 'matched' && setMatches.items.length > 0 ? new Set(setMatches.items.map((o) => o.id)) : null
+    }
+    if (!user) return null
+    if (goalActions.isPending) return undefined
+    const ids = idList(listSet === 'abroad' ? goalActions.data?.abroad_ids : goalActions.data?.home_ids)
+    return ids && ids.length > 0 ? new Set(ids) : null
+  }, [listSet, profile, user, setMatches.loading, setMatches.mode, setMatches.items, goalActions.isPending, goalActions.data])
+  const clearListSet = useCallback(() => {
+    setListSet(null)
+    if (myTeam) setRoleFilters((f) => (f.gender ? f : { ...f, gender: myTeam }))
+  }, [myTeam])
+  useEffect(() => { if (listSet && setIds === null) clearListSet() }, [listSet, setIds, clearListSet])
+  // The list may already be on screen when a count is tapped (or the tab is
+  // tapped again): follow the address, which is where the set lives.
+  const setParam = isPhone ? parseListSet(searchParams.get('set')) : null
+  const listSetRef = useRef(listSet)
+  useEffect(() => { listSetRef.current = listSet }, [listSet])
+  useEffect(() => {
+    if (setParam === listSetRef.current) return
+    if (setParam) { setListSet(setParam); setRoleFilters(EMPTY_ROLE_FILTERS) } else clearListSet()
+  }, [setParam, clearListSet])
+  const awaitsApplications = !!user && (profile?.role === 'player' || profile?.role === 'coach') && !appsAnswered && !appsWaitOver
+  const isLoading = feedLoading || (listSet !== null && setIds === undefined) || awaitsApplications
+  useEffect(() => { if (!isLoading) listShown.current = true }, [isLoading])
   // Hockia AI (beta): the header mascot opens the sheet; a one-time tip says so.
   const showAi = useHockiaAiSheet((st) => st.show)
   const [aiTip, setAiTip] = useState(() => { try { return !localStorage.getItem('hockia-ai-tip-seen') } catch { return false } })
@@ -186,6 +316,10 @@ export default function OpportunitiesPage() {
   }
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [isSyncingNewVacancies, setIsSyncingNewVacancies] = useState(false)
+  // The "new opportunity" box is for one that arrives while a list is on
+  // screen. What was published before this visit is in the list this visit
+  // reads, so the box waits until that count has been cleared (fault 68).
+  const [seenMarked, setSeenMarked] = useState(false)
 
   // Restore scroll on POP-back from /opportunities/:id so the X-close
   // (now navigate(-1)) lands the user exactly where they were. Gated on
@@ -194,22 +328,7 @@ export default function OpportunitiesPage() {
   useScrollRestore(!isLoading)
 
   // Filters — initialized from URL params
-  const [filters, setFilters] = useState<FiltersState>(() => {
-    const roleParam = searchParams.get('role')
-    // The dropdown is labelled "Category"; the canonical param stays
-    // `gender` for backward compatibility, but `?category=` is accepted
-    // as an alias so the label and the shareable URL agree.
-    const genderParam = searchParams.get('gender') ?? searchParams.get('category')
-    const appliedParam = searchParams.get('applied')
-    return {
-      country: searchParams.get('country') || '',
-      role: (roleParam === 'player' || roleParam === 'coach') ? roleParam : 'all',
-      gender: isGenderFilterValue(genderParam) ? genderParam : 'all',
-      position: searchParams.get('position') || '',
-      euPassport: searchParams.get('eu_passport') === 'true',
-      applied: appliedParam === 'mine' ? 'mine' : 'all',
-    }
-  })
+  const [filters, setFilters] = useState<FiltersState>(() => filtersFromParams(searchParams))
 
   // Sort — newest first by default. Persisted to ?sort= when non-default.
   const [sort, setSort] = useState<SortValue>(() => {
@@ -218,6 +337,10 @@ export default function OpportunitiesPage() {
   })
 
   // Sync filter + sort state to URL (replaceState)
+  // The old "My applications" filter is the Applied tab on phones: drop the filter, keep the tab.
+  useEffect(() => {
+    if (isPhone && filters.applied === 'mine') setFilters((prev) => ({ ...prev, applied: 'all' }))
+  }, [isPhone, filters.applied])
   useEffect(() => {
     const params = new URLSearchParams()
     if (filters.country) params.set('country', filters.country)
@@ -228,8 +351,10 @@ export default function OpportunitiesPage() {
     if (filters.applied !== 'all') params.set('applied', filters.applied)
     if (sort !== 'newest') params.set('sort', sort)
     if (recruitingCoach && coachView === 'mine') params.set('view', 'mine')
-    setSearchParams(params, { replace: true })
-  }, [filters, sort, recruitingCoach, coachView, setSearchParams])
+    if (isPhone && phoneTab === 'applied' && filters.applied === 'all') params.set('tab', 'applied')
+    if (listSet) params.set('set', listSet)
+    setSearchParams(params, { replace: true, state: { listFilters: roleFilters } })
+  }, [filters, sort, recruitingCoach, coachView, isPhone, phoneTab, listSet, roleFilters, setSearchParams])
 
   const { count: opportunityCount, markSeen, refresh: refreshOpportunityNotifications } = useOpportunityNotifications()
 
@@ -253,11 +378,11 @@ export default function OpportunitiesPage() {
   // ─── Data Fetching ─────────────────────────────────────────────────────────
 
   const fetchVacancies = useCallback(async (options?: { skipCache?: boolean; silent?: boolean }) => {
-    if (!options?.silent) setIsLoading(true)
+    const queryKey = qk.openVacancies(isCurrentUserTestAccount ? 'test' : 'std', vacancyFilterKey(filters))
+    // A copy already in memory stays on screen while it refreshes.
+    const showSkeleton = !options?.silent && !queryClient.getQueryData(queryKey)
+    if (showSkeleton) setIsLoading(true)
     setFetchError(null)
-
-    const filterKey = `${filters.role}-${filters.gender}-${filters.position}-${filters.euPassport}`
-    const queryKey = qk.openVacancies(isCurrentUserTestAccount ? 'test' : 'std', filterKey)
 
     await monitor.measure('fetch_vacancies', async () => {
       try {
@@ -378,18 +503,23 @@ export default function OpportunitiesPage() {
           queryFn: async () => {
             const { data, error } = await supabase
               .from('opportunity_applications')
-              .select('opportunity_id, status, opportunities(status)')
+              .select('opportunity_id, status, applied_at, opportunities(status)')
               .eq('applicant_id', user.id)
             if (error) throw error
-            return (data as unknown as { opportunity_id: string; status: string | null; opportunities: { status: string | null } | null }[]) ?? []
+            return (data as unknown as { opportunity_id: string; status: string | null; applied_at: string | null; opportunities: { status: string | null } | null }[]) ?? []
           },
         })
-        setUserApplications(appliedRows.map((app) => app.opportunity_id))
+        const appliedIds = appliedRows.map((app) => app.opportunity_id)
+        setUserApplications(appliedIds)
+        if (!listShown.current || shouldSkipCache) setOrderApplied(appliedIds)
         // The Applied tab opens My applications on Active: count what it shows there, not the archive too.
         setActiveApplicationCount(appliedRows.filter((a) => isActiveApplication(a.status, a.opportunities?.status === 'open')).length)
         setApplicationStatuses(Object.fromEntries(appliedRows.filter((a) => a.status).map((a) => [a.opportunity_id, a.status as string])))
+        setAppliedAt(Object.fromEntries(appliedRows.filter((a) => a.applied_at).map((a) => [a.opportunity_id, a.applied_at as string])))
       } catch (error) {
         logger.error('Error fetching user applications:', error)
+      } finally {
+        setAppsAnswered(true)
       }
     }, { userId: user.id })
   }, [user, profile])
@@ -397,7 +527,7 @@ export default function OpportunitiesPage() {
   useEffect(() => {
     fetchVacancies()
     fetchUserApplications()
-    void markSeen()
+    void Promise.resolve(markSeen()).catch(() => undefined).finally(() => setSeenMarked(true))
   }, [fetchVacancies, fetchUserApplications, markSeen])
 
   // SEO meta tags
@@ -505,16 +635,19 @@ export default function OpportunitiesPage() {
   const euCountryIds = useMemo(() => new Set(countries.filter((c) => isEuCountryCode(c.code)).map((c) => c.id)), [countries])
   const viewerIsEuEligible = isEuEligible(profile?.nationality_country_id, profile?.nationality2_country_id, euCountryIds)
   // The phone list's base: coaching roles only for a candidate coach.
-  const phoneBase = useMemo(
+  const roleBase = useMemo(
     () => (candidateCoach ? filteredOpportunities.filter((v) => v.opportunity_type === 'coach') : filteredOpportunities),
     [candidateCoach, filteredOpportunities],
   )
-  const mobileList = useMemo(() => applyRoleFilters(phoneBase, roleFilters, viewerIsEuEligible), [phoneBase, roleFilters, viewerIsEuEligible])
+  // A counted set narrows the base itself, so the tab count, the quick chips
+  // and the cards all speak about the same opportunities.
+  const phoneBase = useMemo(() => (listSet && setIds ? roleBase.filter((v) => setIds.has(v.id)) : roleBase), [listSet, setIds, roleBase])
+  const mobileList = useMemo(() => applyRoleFilters(phoneBase, roleFilters, viewerIsEuEligible, myTeam), [phoneBase, roleFilters, viewerIsEuEligible, myTeam])
   // Hockia AI's context chip says what this screen says: "Opportunities · N open".
   const setAiOpenCount = useHockiaAiSheet((st) => st.setOpenOpportunities)
   useEffect(() => { setAiOpenCount(isLoading || fetchError ? null : mobileList.length) }, [setAiOpenCount, isLoading, fetchError, mobileList.length])
   // No coaching role open at all (before any phone filter): the D6.2 empty state.
-  const coachEmpty = candidateCoach && !isLoading && !fetchError && filters.applied !== 'mine' && phoneBase.length === 0
+  const coachEmpty = candidateCoach && !isLoading && !fetchError && filters.applied !== 'mine' && roleBase.length === 0
 
   const leagueFor = useCallback((v: Vacancy) => {
     const wc = v.world_club_id ? worldClubsMap[v.world_club_id] : null
@@ -533,9 +666,43 @@ export default function OpportunitiesPage() {
   const worldPalettes = useWorldClubCrestPalettes(phoneWorldClubs)
   const relevance = useMemo(() => ({ profile, countries }), [profile, countries])
   const structured = !showMyRoles && !coachEmpty && filters.applied !== 'mine'
+  // Phone (founder 2026-12-11, kept at any count 2026-12-22): one list with no
+  // repeats, "For you" then "More opportunities". The featured card and the
+  // rails are desktop only.
+  const withRails = structured && !isPhone
   // A featured card over a list of one or two roles only repeats them: it needs three.
-  const featured = useMemo(() => (structured && mobileList.length >= 3 ? pickFeatured(mobileList, relevance) : null), [structured, mobileList, relevance])
-  const rails = useMemo(() => (structured ? buildRails(mobileList, relevance, featured?.id ?? null) : []), [structured, mobileList, relevance, featured])
+  const featured = useMemo(() => (withRails && mobileList.length >= 3 ? pickFeatured(mobileList, relevance) : null), [withRails, mobileList, relevance])
+  const rails = useMemo(() => (withRails ? buildRails(mobileList, relevance, featured?.id ?? null) : []), [withRails, mobileList, relevance, featured])
+  // The mark on a card follows the live answer; the order follows `orderApplied`.
+  const appliedSet = useMemo(() => new Set(userApplications), [userApplications])
+  const orderSet = useMemo(() => new Set(orderApplied), [orderApplied])
+  const sections = useMemo(() => (isPhone && structured ? splitSections(mobileList, relevance, orderSet) : { forYou: [], more: mobileList }), [isPhone, structured, mobileList, relevance, orderSet])
+  const quickFilters = useMemo(() => buildQuickFilters(phoneBase, roleFilters, { ownTeam: myTeam, viewerIsEuEligible }), [phoneBase, roleFilters, myTeam, viewerIsEuEligible])
+  const loosened = useMemo(() => (mobileList.length === 0 && phoneBase.length > 0 ? loosenedSets(phoneBase, roleFilters, viewerIsEuEligible, myTeam) : []), [mobileList.length, phoneBase, roleFilters, viewerIsEuEligible, myTeam])
+  const teamShown = roleFilters.gender === 'Women' || roleFilters.gender === 'Men' || roleFilters.gender === 'Mixed' ? roleFilters.gender : null
+  // A player's own team also lists Mixed (fault 55): the texts that name the team say so.
+  const teamKey = (g: 'Women' | 'Men' | 'Mixed'): 'Women' | 'Men' | 'Mixed' | 'WomenMixed' | 'MenMixed' => (g !== 'Mixed' && g === myTeam ? (`${g}Mixed` as const) : g)
+  const twoPositions = profile?.role === 'player' && !!profile.position && !!profile.secondary_position
+  const quickFilterLabel = (c: QuickFilter): string => {
+    const base = c.kind === 'team' ? t(`filters.chips.${c.value === 'Women' ? 'women' : c.value === 'Men' ? 'men' : 'mixed'}`)
+      : c.kind === 'country' ? `${countryFlagMap[c.value.trim().toLowerCase()] ? `${countryFlagMap[c.value.trim().toLowerCase()]} ` : ''}${countryLabel(c.value) || c.value}`
+      : c.kind === 'package' ? PACKAGE_FILTER_LABELS[c.value]
+      : t('filters.chips.noEuPassport')
+    return c.count !== null ? t('list.chipCount', { label: base, count: c.count }) : base
+  }
+  const positionWord = (f: RoleFilters) => (f.position ? t(`filters.position.${f.position}` as 'filters.position.any') : '')
+  const countryWord = (f: RoleFilters) => (f.country ? countryLabel(f.country) || f.country : '')
+  const loosenedLabel = (key: 'no-country' | 'no-position' | 'team-only', f: RoleFilters): string => {
+    if (key === 'team-only') return t(`list.loosened.team-only.${f.gender === 'Women' || f.gender === 'Men' || f.gender === 'Mixed' ? teamKey(f.gender) : 'any'}`)
+    if (key === 'no-country') return f.position ? t('list.loosened.positionAnyCountry', { position: positionWord(f) }) : t('list.loosened.no-country')
+    return f.country ? t('list.loosened.anyPositionIn', { country: countryWord(f) }) : t('list.loosened.no-position')
+  }
+  // The empty state names what is missing ("No goalkeeper opportunities in Italy right now").
+  const noMatchTitle = roleFilters.position && roleFilters.country ? t('list.noMatchPositionCountry', { position: positionWord(roleFilters).toLowerCase(), country: countryWord(roleFilters) })
+    : roleFilters.position ? t('list.noMatchPosition', { position: positionWord(roleFilters).toLowerCase() })
+    : roleFilters.country ? t('list.noMatchCountry', { country: countryWord(roleFilters) })
+    : t('list.noMatchTitle')
+  const showAppliedTab = isPhone && phoneTab === 'applied' && !!user && (profile?.role === 'player' || profile?.role === 'coach') && !showMyRoles
   const allRolesRef = useRef<HTMLDivElement>(null)
   /** Everything a phone card needs about one role: who is behind it and the cover palette. */
   const describeRole = useCallback((vacancy: Vacancy): { identity: RoleIdentity; palette: CrestPalette | null; flag: string | null; league: string | null } => {
@@ -553,10 +720,25 @@ export default function OpportunitiesPage() {
   }
   const coachHistory = useCoachingRolesHistory({ enabled: coachEmpty && isPhone, includeTestAccounts: Boolean(isStaging) || isCurrentUserTestAccount })
   const activeRoleFilterCount = countActiveRoleFilters(roleFilters)
+  // The member's own team alone is the starting point, not a filter they set: plain "Filters".
+  const shownFilterCount = activeRoleFilterCount === 1 && !!myTeam && roleFilters.gender === myTeam ? 0 : activeRoleFilterCount
   const nationalityWord = nationalityLabel(countries.find((c) => c.id === profile?.nationality_country_id)?.nationality_name ?? profile?.nationality ?? null)
-  const eligibleCount = useMemo(() => vacancies.filter((v) => !v.eu_passport_required || viewerIsEuEligible).length, [vacancies, viewerIsEuEligible])
-  const passportHint = profile?.role === 'player' && nationalityWord ? t('filters.passportHint', { nationality: nationalityWord, eligible: eligibleCount, total: vacancies.length }) : null
+  const passportHint = profile?.role === 'player' && nationalityWord ? (eligible: number, total: number) => t('filters.passportHint', { nationality: nationalityWord, eligible, total }) : null
 
+  // Phone: on scroll up the filters come back in a compact bar (UX lead 2026-12-19).
+  const showFiltersChip = !showMyRoles && !coachEmpty && !showAppliedTab
+  const setLabel = useMemo(() => {
+    if (!listSet) return null
+    if (listSet === 'abroad') return t('list.set.abroad')
+    if (listSet === 'matches') return t('list.set.matches')
+    const c = profile?.base_country_id != null ? countries.find((x) => x.id === profile.base_country_id) : undefined
+    const name = c ? countryLabel(c.common_name || c.name) : ''
+    return name ? t('list.set.home', { country: isEnglish() ? countryInSentence(name) : name }) : null
+  }, [listSet, profile?.base_country_id, countries, t])
+  const controlsRef = useRef<HTMLDivElement>(null)
+  const compactRef = useRef<HTMLDivElement>(null)
+  const passedControls = usePassedTop(controlsRef, compactRef, isPhone)
+  const { hidden: barHidden } = useHideOnScroll(isPhone)
   const hasActiveFilters = filters.country !== '' || filters.role !== 'all' || filters.gender !== 'all' || filters.position !== '' || filters.euPassport || filters.applied !== 'all'
 
   const clearFilters = () => {
@@ -576,6 +758,7 @@ export default function OpportunitiesPage() {
 
       <div className="min-h-screen bg-white lg:bg-gray-50">
         <Header mobileHidden />
+        <VisitorBar />
 
         <main className="max-w-[640px] md:max-w-5xl mx-auto px-0 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-24 lg:max-w-[1232px] lg:px-4 lg:pt-24 lg:pb-20">
           {clubDesktop ? (
@@ -584,7 +767,7 @@ export default function OpportunitiesPage() {
               layout="desktop"
               subtitle={profile?.full_name ? t('list.clubSubtitleNamed', { name: profile.full_name }) : t('list.clubSubtitle')}
               // Rebrand page 27: desktop clubs post and edit in the same three-step flow as phones.
-              onPostRole={() => navigate('/dashboard/opportunities/new')}
+              onPostRole={postNew}
               onEditRole={(role: ClubRole) => navigate(`/dashboard/opportunities/${role.id}/edit`)}
               onPostAgainRole={(role: ClubRole) => navigate('/dashboard/opportunities/new', { state: { postAgainId: role.id } })}
             />
@@ -593,9 +776,25 @@ export default function OpportunitiesPage() {
           {/* Phone header (Figma Opportunities v2): large title, one filters
               button, a search pill, and Open roles | Applied. */}
           {isPhone && (
-          <div>
+            <CompactBar ref={compactRef} shown={passedControls} hidden={barHidden} testId="opportunities-compact-header">
+              <p className="flex-1 text-center text-[17px] font-semibold text-ink-1">{t('list.title')}</p>
+              {showFiltersChip && (
+                <div className="absolute right-4 top-1">
+                <FiltersButton
+                  count={shownFilterCount}
+                  label={shownFilterCount > 0 ? t('list.filtersCount', { count: shownFilterCount }) : t('list.filters')}
+                  onClick={() => setFiltersOpen(true)}
+                />
+                </div>
+              )}
+            </CompactBar>
+          )}
+          {isPhone && (
+          <div ref={controlsRef}>
             <LargeTitleBar
               title={t('list.title')}
+              className={showFiltersChip && profile?.role !== 'player' && profile?.role !== 'coach' ? 'pb-3' : undefined /* 12 above the chips where no tabs sit between */}
+              leading={user ? <DrawerAvatarButton /> : undefined}
               trailing={showMyRoles ? (
                 <IconButton label={t('list.postOpportunity')} onClick={postNew}>
                   <Plus className="h-6 w-6" strokeWidth={2} />
@@ -605,23 +804,19 @@ export default function OpportunitiesPage() {
                 <span className="relative mr-1">
                   <HockiaAiButton onClick={openAi} />
                 </span>
-              ) : (
-                <IconButton label={t('list.filters')} onClick={() => setFiltersOpen(true)}>
-                  <span className="relative">
-                    <SlidersHorizontal className="h-6 w-6" strokeWidth={1.8} />
-                    {activeRoleFilterCount > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-hockia-primary ring-2 ring-white" />}
-                  </span>
-                </IconButton>
-              )}
+              ) : undefined /* Signed out: the Filters chip is the one way into the sheet (design review 2026-12-11). */}
             />
             {/* One-time tip (rebrand PR 4): in the flow under the mascot, right-aligned,
                 so it never covers the tabs, chips or tab bar. Shown once, gone on tap or after 6 s. */}
             {aiTipVisible && (
               <div className="flex justify-end px-4 pb-2">
-                <button type="button" onClick={dismissAiTip} className="relative max-w-[260px] truncate rounded-[12px] bg-ink-1 px-3 py-2 text-[13px] font-semibold leading-[18px] text-white shadow-float" data-testid="hockia-ai-tip">
-                  <span aria-hidden="true" className="absolute -top-1 right-5 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-ink-1" />
-                  <span className="relative min-[390px]:hidden">{t('list.aiTipShort')}</span>
-                  <span className="relative hidden min-[390px]:inline">{t('list.aiTip')}</span>
+                {/* The button is a 44 tall hit area (-my/py cancel out); the inner span keeps the 34 tall look. */}
+                <button type="button" onClick={dismissAiTip} className="relative -my-[5px] max-w-[260px] py-[5px]" data-testid="hockia-ai-tip">
+                  <span className="relative block truncate rounded-[12px] bg-ink-1 px-3 py-2 text-[13px] font-semibold leading-[18px] text-white shadow-float">
+                    <span aria-hidden="true" className="absolute -top-1 right-5 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-ink-1" />
+                    <span className="relative min-[390px]:hidden">{t('list.aiTipShort')}</span>
+                    <span className="relative hidden min-[390px]:inline">{t('list.aiTip')}</span>
+                  </span>
                 </button>
               </div>
             )}
@@ -631,60 +826,73 @@ export default function OpportunitiesPage() {
               <div className="px-5 pb-3">
                 <SegmentedControl<'roles' | 'applied' | 'mine'>
                   ariaLabel={t('list.segmentAria')}
-                  value={showMyRoles ? 'mine' : 'roles'}
+                  value={showMyRoles ? 'mine' : phoneTab === 'applied' ? 'applied' : 'roles'}
                   onChange={(v) => {
-                    if (v === 'applied') navigate('/opportunities/applications', { state: { from: '/opportunities' } })
-                    else setCoachView(v)
+                    if (v === 'applied') { setCoachView('roles'); setPhoneTab('applied') }
+                    else { setPhoneTab('open'); setCoachView(v) }
                   }}
                   options={[
-                    { value: 'roles', label: t('list.tabs.opportunities') },
+                    { value: 'roles', label: t('list.tabs.open'), shortLabel: t('list.tabs.openShort'), count: isLoading ? undefined : mobileList.length },
                     { value: 'applied', label: t('list.tabs.applied'), count: activeApplicationCount },
-                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), count: myOpenRoleCount }] : []),
+                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), spokenLabel: t('list.tabs.mineSpoken'), count: myOpenRoleCount, ...mineDot }] : []),
                   ]}
                 />
               </div>
             )}
-            {candidateCoach && !isLoading && !fetchError && (
+            {candidateCoach && !isLoading && !fetchError && !showAppliedTab && (
               <p className="px-5 pb-2.5 text-secondary text-ink-2" data-testid="coach-roles-open-line">{coachingRolesOpenLine(phoneBase.length)}</p>
             )}
             {user && profile?.role === 'player' && (
               <div className="px-5 pb-3">
                 <SegmentedControl<'open' | 'applied'>
                   ariaLabel={t('list.segmentAria')}
-                  value="open"
-                  onChange={(v) => { if (v === 'applied') navigate('/opportunities/applications', { state: { from: '/opportunities' } }) }}
+                  value={phoneTab}
+                  onChange={setPhoneTab}
                   options={[
-                    { value: 'open', label: t('list.tabs.open'), shortLabel: t('list.tabs.openShort'), count: mobileList.length },
+                    { value: 'open', label: t('list.tabs.open'), shortLabel: t('list.tabs.openShort'), count: isLoading ? undefined : mobileList.length },
                     { value: 'applied', label: t('list.tabs.applied'), count: activeApplicationCount },
                   ]}
                 />
               </div>
             )}
-            {/* Quick chips (Figma 313:1417): the same filters the sheet edits. */}
-            {!showMyRoles && !coachEmpty && (
+            {/* Quick filters (founder 2026-12-11): Filters, the member's team, the
+                countries that have results with their count, then Paid, Housing,
+                Flights and "No EU passport needed". Nothing that would show zero. */}
+            {showFiltersChip && (
             <div className="-mt-1 flex gap-2 overflow-x-auto px-5 pb-1 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('list.quickFiltersAria')} data-testid="opportunity-quick-chips">
-              {/* Selected = soft violet (chip ruling 2026-10-05, confirmed by the founder 16 Oct); category chips carry their colour dot, never a fill. */}
-              {user && (
+              {isLoading ? (
+                [84, 104, 112, 96].map((w, i) => <Skeleton key={i} width={w} height={44} className="shrink-0 rounded-full bg-white" />)
+              ) : (
+              <>
+              {listSet && setLabel && (
                 <Chip
-                  label={activeRoleFilterCount > 0 ? t('list.filtersCount', { count: activeRoleFilterCount }) : t('list.filters')}
-                  selected={activeRoleFilterCount > 0}
-                  leading={<SlidersHorizontal className="h-4 w-4" strokeWidth={1.8} />}
-                  onClick={() => setFiltersOpen(true)}
-                  data-testid="phone-filters-chip"
+                  label={setLabel}
+                  selected
+                  leading={<X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+                  className="flex-row-reverse"
+                  aria-label={t('list.set.remove', { name: setLabel })}
+                  onClick={() => { void hapticSelection(); clearListSet() }}
+                  data-testid="list-set-chip"
                 />
               )}
-              {QUICK_CHIPS.map((c) => {
-                const family = c.key === 'women' ? 'women' : c.key === 'men' ? 'men' : c.key === 'mixed' ? 'mixed' : null
-                return (
-                  <Chip
-                    key={c.key}
-                    label={c.label}
-                    selected={isQuickChipOn(roleFilters, c.key)}
-                    leading={family ? <span aria-hidden="true" className={`h-2 w-2 rounded-full ${CATEGORY_DOT_CLASSES[family]}`} /> : undefined}
-                    onClick={() => { void hapticSelection(); setRoleFilters((f) => toggleQuickChip(f, c.key)) }}
-                  />
-                )
-              })}
+              <Chip
+                label={shownFilterCount > 0 ? t('list.filtersCount', { count: shownFilterCount }) : t('list.filters')}
+                selected={shownFilterCount > 0}
+                leading={shownFilterCount > 0 ? undefined : <SlidersHorizontal className="h-4 w-4" strokeWidth={1.8} />}
+                onClick={() => setFiltersOpen(true)}
+                data-testid="phone-filters-chip"
+              />
+              {quickFilters.map((c) => (
+                <Chip
+                  key={c.key}
+                  label={quickFilterLabel(c)}
+                  selected={c.selected}
+                  onClick={() => { void hapticSelection(); setRoleFilters((f) => toggleQuickFilter(f, c)) }}
+                  data-testid={`quick-${c.kind}`}
+                />
+              ))}
+              </>
+              )}
             </div>
             )}
           </div>
@@ -717,7 +925,7 @@ export default function OpportunitiesPage() {
                   options={[
                     { value: 'open', label: profile.role === 'coach' ? t('list.tabs.opportunities') : t('list.tabs.open'), shortLabel: profile.role === 'coach' ? undefined : t('list.tabs.openShort'), count: mobileList.length },
                     { value: 'applied', label: t('list.tabs.applied'), count: activeApplicationCount },
-                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), count: myOpenRoleCount }] : []),
+                    ...(recruitingCoach ? [{ value: 'mine' as const, label: t('list.tabs.mine'), shortLabel: t('list.tabs.mineShort'), spokenLabel: t('list.tabs.mineSpoken'), count: myOpenRoleCount, ...mineDot }] : []),
                   ]}
                 />
               </div>
@@ -735,11 +943,12 @@ export default function OpportunitiesPage() {
           </div>
           )}
 
-          {/* Umpire read-only notice — opportunities are player/coach roster
-              listings today, so Apply is hidden for umpires. Kept low-key so
-              it informs without blocking the browsing experience. */}
+          {/* Umpire read-only notice: these opportunities are for players and
+              coaches, so an umpire can look but not apply. Kept low-key so it
+              informs without blocking the browsing. 16 pt under the phone's
+              filter chips (iPhone check of 1.3.30, fault 34). */}
           {isUmpire && (
-            <div className="mx-5 mb-6 flex items-start gap-3 rounded-xl bg-surface-grouped border border-line px-4 py-3 lg:mx-0">
+            <div className="mx-5 mb-6 mt-3 flex items-start gap-3 rounded-xl bg-surface-grouped border border-line px-4 py-3 lg:mx-0 lg:mt-0" data-testid="umpire-browse-note">
               <Shield className="w-5 h-5 text-ink-2 flex-shrink-0 mt-0.5" />
               <div className="text-sm text-ink-1">
                 <p className="font-medium">{t('list.umpireTitle')}</p>
@@ -795,6 +1004,10 @@ export default function OpportunitiesPage() {
                 onPostAgainRole={(role: ClubRole) => postAgain(role)}
               />
             </Suspense>
+          ) : showAppliedTab ? (
+            <div className="pt-1" data-testid="applied-tab">
+              <MyApplicationsList variant="tab" onBrowse={() => setPhoneTab('open')} />
+            </div>
           ) : coachEmpty && isPhone ? (
             <CoachRolesEmptyState
               postedThisYear={coachHistory.postedThisYear}
@@ -812,7 +1025,7 @@ export default function OpportunitiesPage() {
           ) : (
           <>
           {/* New opportunities banner */}
-          {opportunityCount > 0 && (
+          {opportunityCount > 0 && seenMarked && !isLoading && (
             <div className="mx-5 mb-6 flex flex-col gap-3 rounded-xl border border-hockia-primary/10 bg-hockia-primary/5 p-4 text-gray-900 sm:flex-row sm:items-center sm:justify-between lg:mx-0">
               <div>
                 <p className="font-semibold text-sm">
@@ -835,71 +1048,35 @@ export default function OpportunitiesPage() {
 
           {/* Content */}
           {isLoading ? (
-            <div className="columns-1 gap-4 px-5 md:columns-2 lg:px-0">
-              {[1, 2, 3, 4].map(i => (
-                <div key={i} className="break-inside-avoid mb-4">
+            <div className="columns-1 gap-4 px-5 pt-3 md:columns-2 lg:px-0 lg:pt-0" data-testid="opportunities-loading">
+              {(isPhone ? [1, 2, 3] : [1, 2, 3, 4]).map(i => (
+                <div key={i} className="break-inside-avoid mb-3 lg:mb-4">
                   <OpportunityCardSkeleton />
                 </div>
               ))}
             </div>
           ) : fetchError ? (
-            <div className="bg-white rounded-xl p-12 text-center border border-red-100">
-              <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                </svg>
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('list.errorTitle')}</h3>
-              <p className="text-gray-600 mb-6">{fetchError}</p>
-              <Button
-                onClick={() => fetchVacancies({ skipCache: true })}
-                className="mx-auto bg-gradient-to-r from-hockia-primary to-hockia-secondary"
-              >
-                {t('list.tryAgain')}
-              </Button>
+            <div data-testid="opportunities-load-error">
+              <WorldMessage title={t('list.errorTitle')} body={t('list.errorBody')}>
+                <UiButton variant="ink" onClick={() => fetchVacancies({ skipCache: true })}>{t('list.tryAgain')}</UiButton>
+              </WorldMessage>
             </div>
           ) : totalFilteredCount === 0 ? (
-            <div className="bg-white rounded-xl p-12 text-center">
-              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">🔍</span>
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                {filters.applied === 'mine' ? t('list.emptyAppliedTitle') : t('list.emptyTitle')}
-              </h3>
-              <p className="text-gray-600 mb-6">
-                {filters.applied === 'mine'
-                  ? t('list.emptyAppliedBody')
-                  : hasActiveFilters
-                    ? t('list.emptyFilteredBody')
-                    : t('list.emptyBody')}
-              </p>
-              {hasActiveFilters && (
-                <Button onClick={clearFilters} className="mx-auto">
-                  {t('list.clearFiltersButton')}
-                </Button>
-              )}
-              {/* Posting an opportunity is recruiter-only.
-                  - Clubs: always.
-                  - Coaches: only when coach_recruits_for_team is true.
-                  Without the coach gate, candidate-only coaches saw the
-                  CTA and got bounced by CoachDashboard's tab=opportunities
-                  redirect — confusing dead-end. */}
-              {canPostOpportunity && (
-                <div className="mt-4 pt-4 border-t border-gray-100">
-                  <p className="text-sm text-gray-500 mb-3">
-                    {profile?.role === 'coach'
-                      ? t('list.postHintCoach')
-                      : t('list.postHintClub')}
-                  </p>
-                  <Button
-                    onClick={postNew}
-                    className="mx-auto inline-flex items-center gap-1.5 bg-gradient-to-r from-hockia-primary to-hockia-secondary"
-                  >
-                    <Plus className="w-4 h-4" />
-                    {t('list.postOpportunityButton')}
-                  </Button>
-                </div>
-              )}
+            /* Applied, filtered, or nothing open at all. One Primary at most:
+               the post action, for whoever can post (clubs here; a recruiting
+               coach posts from Mine). */
+            <div data-testid="opportunities-empty">
+              <WorldMessage
+                title={filters.applied === 'mine' ? t('list.emptyAppliedTitle') : hasActiveFilters ? t('list.emptyTitle') : t('list.emptyNoneTitle')}
+                body={filters.applied === 'mine' ? t('list.emptyAppliedBody') : hasActiveFilters ? t('list.emptyFilteredBody') : t('list.emptyBody')}
+              >
+                {(hasActiveFilters || canPostOpportunity) && (
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    {hasActiveFilters && <UiButton variant="ink" onClick={clearFilters}>{t('list.clearFiltersButton')}</UiButton>}
+                    {canPostOpportunity && <UiButton icon={<Plus className="h-4 w-4" />} onClick={postNew}>{t('list.postOpportunityButton')}</UiButton>}
+                  </div>
+                )}
+              </WorldMessage>
             </div>
           ) : (
             /* Flat newest-first feed — App Store-style masonry bento.
@@ -907,39 +1084,11 @@ export default function OpportunitiesPage() {
                richly-completed opportunity reads taller than a sparse
                one and the feed never looks like a repetitive list. */
                         <>
-              {/* Phone (Figma O1): featured role → themed rails → all open roles. Tap → detail; Apply → sheet. */}
+              {/* Phone: quick filters above, then "For you" and "More opportunities". Tap → detail; Apply → sheet. */}
               {isPhone && (
               <div>
-              {featured && (() => {
-                const d = describeRole(featured)
-                return (
-                  <div className="px-5 pt-3">
-                    <FeaturedRoleCard vacancy={featured} clubName={d.identity.displayName} clubLogo={d.identity.displayLogo} countryFlag={d.flag} league={d.league} palette={d.palette} onOpen={() => navigate(`/opportunities/${featured.id}`, navState('opportunities'))} />
-                  </div>
-                )
-              })()}
-              {rails.map((rail) => (
-                <RoleRail key={rail.key} title={rail.title} subtitle={rail.subtitle} onSeeAll={() => seeAll(rail.key)} testId={`rail-${rail.key}`}>
-                  {rail.roles.map((v) => {
-                    const d = describeRole(v)
-                    return <RailCard key={v.id} data={{ vacancy: v, clubName: d.identity.displayName, clubLogo: d.identity.displayLogo, palette: d.palette }} countryName={countryLabel(v.location_country?.trim()) || null} onOpen={() => navigate(`/opportunities/${v.id}`, navState('opportunities'))} />
-                  })}
-                </RoleRail>
-              ))}
-              {structured && mobileList.length > 0 && (
-                <div ref={allRolesRef} className="flex items-end px-5 pb-3 pt-7 [scroll-margin-top:12px]">
-                  <h2 className="flex-1 text-title text-ink-1">{t('list.allOpen')}</h2>
-                  <span className="text-[14px] font-semibold leading-[19px] text-brand-primary">{sort === 'deadline' ? t('list.sortClosingSoon') : t('list.sortNewest')}</span>
-                </div>
-              )}
-              <div className="flex flex-col gap-3 px-5">
-                {mobileList.length === 0 && (
-                  <div className="py-10 text-center">
-                    <p className="text-row font-semibold text-ink-1">{t('list.noMatch')}</p>
-                    <button type="button" onClick={() => setRoleFilters(EMPTY_ROLE_FILTERS)} className="mt-2 text-row font-semibold text-hockia-primary">{t('list.resetFilters')}</button>
-                  </div>
-                )}
-                {mobileList.map((vacancy) => {
+              {(() => {
+                const renderCard = (vacancy: Vacancy) => {
                   const { identity, flag, league } = describeRole(vacancy)
                   return (
                     <RoleCard
@@ -951,12 +1100,89 @@ export default function OpportunitiesPage() {
                       postedBy={identity.kind === 'coach-for-club' && identity.postedBy ? { name: identity.postedBy.name, avatar: identity.postedBy.avatar } : null}
                       countryFlag={flag}
                       league={league}
-                      applied={userApplications.includes(vacancy.id)}
+                      applied={appliedSet.has(vacancy.id)}
+                      appliedAt={appliedAt[vacancy.id] ?? null}
                       onOpen={() => navigate(`/opportunities/${vacancy.id}`, navState('opportunities'))}
                     />
                   )
-                })}
-              </div>
+                }
+                const sortControl = (
+                  <button type="button" onClick={() => setSortOpen(true)} aria-label={t('list.sortAria', { current: sort === 'deadline' ? t('list.sortClosingSoon') : t('list.sortNewest') })} className="-my-3 -mr-2 flex min-h-[44px] shrink-0 items-center gap-1 px-2 text-[14px] font-semibold leading-[19px] text-brand-primary" data-testid="opportunity-sort">
+                    {sort === 'deadline' ? t('list.sortClosingSoon') : t('list.sortNewest')}
+                    <ChevronDown className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                )
+                if (mobileList.length === 0) {
+                  return (
+                    <div className="px-5 pt-6" data-testid="opportunities-no-match">
+                      <h2 className="break-words text-title text-ink-1">{noMatchTitle}</h2>
+                      {loosened.length > 0 ? (
+                        <>
+                          <p className="mt-1 text-secondary text-ink-2">{t('list.noMatchBody')}</p>
+                          <ul className="mt-4 flex flex-col gap-3">
+                            {loosened.map((set) => (
+                              <li key={set.key}>
+                                <button type="button" onClick={() => setRoleFilters(set.filters)} className="flex min-h-[64px] w-full items-center gap-3 rounded-[20px] bg-surface-subtle px-4 py-3 text-left active:bg-surface-muted-pressed" data-testid={`loosened-${set.key}`}>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-row font-semibold text-ink-1">{loosenedLabel(set.key, set.filters)}</span>
+                                    <span className="block text-secondary text-ink-2">{t('list.openCount', { count: set.count })}</span>
+                                  </span>
+                                  <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink-3" strokeWidth={1.8} aria-hidden="true" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : (
+                        <button type="button" onClick={() => { if (listSet && countActiveRoleFilters(roleFilters) === 0) clearListSet(); else setRoleFilters(EMPTY_ROLE_FILTERS) }} className="-ml-2 mt-1 flex min-h-[44px] items-center px-2 text-row font-semibold text-hockia-primary" data-testid="no-match-way-out">{listSet && setLabel && countActiveRoleFilters(roleFilters) === 0 ? t('list.set.remove', { name: setLabel }) : t('list.resetFilters')}</button>
+                      )}
+                    </div>
+                  )
+                }
+                const hasForYou = sections.forYou.length > 0
+                return (
+                  <div data-testid="opportunities-sections">
+                    {hasForYou && (
+                      <section data-testid="section-for-you">
+                        <div className="px-5 pb-3 pt-5">
+                          <h2 className="text-title text-ink-1">{t('list.forYou')}</h2>
+                          <p className="text-secondary text-ink-2">{profile?.role === 'coach' ? t('list.forYouSubtitleBy.coach') : t(`list.forYouSubtitleBy.${myTeam ?? 'any'}${twoPositions ? '2' : ''}`)}</p>
+                        </div>
+                        <div className="flex flex-col gap-3 px-5">{sections.forYou.map(renderCard)}</div>
+                      </section>
+                    )}
+                    {sections.more.length > 0 && (
+                      <section data-testid="section-more">
+                        <div ref={allRolesRef} className="flex items-start gap-3 px-5 pb-3 pt-5 [scroll-margin-top:12px]">
+                          <div className="min-w-0 flex-1">
+                            {/* Without a "For you" above there is nothing to be "more" than: no heading, only the sort. */}
+                            {hasForYou && <h2 className="text-title text-ink-1">{t('list.more')}</h2>}
+                            {hasForYou && teamShown && <p className="text-secondary text-ink-2">{t(`list.moreSubtitleTeam.${teamKey(teamShown)}`)}</p>}
+                          </div>
+                          {sortControl}
+                        </div>
+                        <div className="flex flex-col gap-3 px-5">{sections.more.map(renderCard)}</div>
+                      </section>
+                    )}
+                    {teamShown && phoneBase.length > mobileList.length && (
+                      <div className="px-5 pt-5 text-center" data-testid="opportunities-showing">
+                        <p className="text-secondary text-ink-2">{t(`list.showing.${teamKey(teamShown)}`, { count: mobileList.length })}</p>
+                        <button type="button" onClick={() => setRoleFilters(EMPTY_ROLE_FILTERS)} className="mx-auto flex min-h-[44px] items-center px-3 text-row font-semibold text-hockia-primary" data-testid="opportunities-see-all">{t('list.seeAllCount', { count: phoneBase.length })}</button>
+                      </div>
+                    )}
+                    {/* A coach with the alert on has no "Alert on" card while coaching opportunities are listed:
+                        a quiet row says so and lets them turn it off (founder 2026-12-11). */}
+                    {profile?.role === 'coach' && settings.read('notify_opportunities', true) && (
+                      <div className="mx-5 mt-5 flex items-center gap-3 border-t border-line pt-3" data-testid="coach-alert-row">
+                        <p className="min-w-0 flex-1 text-secondary text-ink-2">{t('coachEmpty.listRow')}</p>
+                        <button type="button" disabled={settings.busy === 'notify_opportunities'} onClick={() => void settings.toggle('notify_opportunities', true)} className="flex min-h-[44px] shrink-0 items-center px-1 text-row font-semibold text-hockia-primary disabled:opacity-50" data-testid="coach-alert-row-off">
+                          {t('coachEmpty.turnOff')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
               </div>
               )}
               {/* Desktop (Figma D1 192:755): wide featured → paged rails → All open roles in 3 columns (2 at 1024–1199). */}
@@ -1006,6 +1232,7 @@ export default function OpportunitiesPage() {
                             countryFlag={flag}
                             league={league}
                             applied={userApplications.includes(vacancy.id)}
+                            appliedAt={appliedAt[vacancy.id] ?? null}
                             onOpen={() => navigate(`/opportunities/${vacancy.id}`, navState('opportunities'))}
                           />
                         )
@@ -1029,9 +1256,30 @@ export default function OpportunitiesPage() {
         onClose={() => setFiltersOpen(false)}
         value={roleFilters}
         onApply={setRoleFilters}
-        countFor={(draft) => applyRoleFilters(phoneBase, draft, viewerIsEuEligible).length}
+        countFor={(draft) => applyRoleFilters(phoneBase, draft, viewerIsEuEligible, myTeam).length}
         passportHint={passportHint}
+        base={phoneBase}
+        viewerIsEuEligible={viewerIsEuEligible}
+        ownTeam={myTeam}
+        flags={countryFlagMap}
+        hideType={profile?.role === 'player' || candidateCoach}
       />
+
+      {/* Sort by (founder 2026-12-11): Newest or Closing soon, the current one checked. */}
+      <BottomSheet open={sortOpen} onClose={() => setSortOpen(false)} ariaLabel={t('list.sortBy')}>
+        <div className="px-5 pb-3 pt-1" data-testid="opportunity-sort-sheet">
+          <h2 className="pb-2 text-title text-ink-1">{t('list.sortBy')}</h2>
+          {([['newest', t('list.sortNewest')], ['deadline', t('list.sortClosingSoon')]] as const).map(([value, label]) => {
+            const current = (sort === 'deadline' ? 'deadline' : 'newest') === value
+            return (
+              <button key={value} type="button" aria-pressed={current} onClick={() => { setSort(value); setSortOpen(false) }} className={`flex min-h-[56px] w-full items-center gap-3 text-left text-row ${current ? 'font-semibold text-brand-primary' : 'font-semibold text-ink-1'}`} data-testid={`sort-${value}`}>
+                <span className="flex-1">{label}</span>
+                {current && <Check className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
+              </button>
+            )
+          })}
+        </div>
+      </BottomSheet>
 
 
     </>

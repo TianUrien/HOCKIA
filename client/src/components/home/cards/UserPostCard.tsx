@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, Suspense } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Pencil, Trash2, Flag, CircleHelp } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
 import { usePostInteractions } from '@/hooks/usePostInteractions'
@@ -22,6 +22,7 @@ import { useToastStore } from '@/lib/toast'
 import type { UserPostFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { rememberOpenedPost } from '@/lib/openedPost'
 
 // Signed Cloudflare player (mints a playback token from video_id). Lazy so its
 // HLS path stays off the entry bundle.
@@ -46,6 +47,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
   const t = useHomeT()
   const { user } = useAuthStore()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const addToast = useToastStore((s) => s.addToast)
   const { toggleLike } = usePostInteractions()
   const { deletePost } = useUserPosts()
@@ -135,9 +137,9 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
   // Questions are consumed on their own screen (Home v2 DEV NOTE: "Tap
   // anywhere → Post detail"); posts expand their comments in place.
   const openConversation = useCallback(() => {
-    if (isQuestion && !detail) navigate(detailPath)
+    if (isQuestion && !detail) { rememberOpenedPost(item); navigate(detailPath, { state: { openedFrom: pathname } }) }
     else setShowComments((v) => !v)
-  }, [isQuestion, detail, navigate, detailPath])
+  }, [isQuestion, detail, item, navigate, detailPath, pathname])
 
   const handleShareFromViewer = useCallback(async () => {
     const url = `${getShareOrigin()}${detailPath}`
@@ -162,7 +164,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
       ]
     : [{ key: 'report', label: reportMenuLabel(), icon: <Flag className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => setShowReport(true) }]
   const menu = user ? (
-    <MoreMenu items={menuItems} label={t('cards.post.menuLabel')} title={item.author_name ?? undefined} triggerClassName="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface-muted hover:text-ink-1" testId="post-more-menu" />
+    <MoreMenu items={menuItems} label={t('cards.post.menuLabel')} title={item.author_name ?? undefined} triggerClassName="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-surface-muted hover:text-ink-1" testId="post-more-menu" />
   ) : null
 
   const body = item.content.trim() ? (
@@ -290,7 +292,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
           isOpen={isEditing}
           onClose={() => setIsEditing(false)}
           onPostCreated={() => {
-            // Refetch will handle the update
+            // useUserPosts puts the edit in every list and page that shows this post.
             setIsEditing(false)
           }}
           editingPost={{

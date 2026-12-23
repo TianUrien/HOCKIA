@@ -57,9 +57,9 @@ test.describe('@smoke onboarding routes — already-onboarded redirect guard', (
     const page = await context.newPage()
     await page.goto('/complete-profile')
     // CompleteProfile init effect should detect onboarding_completed and
-    // navigate({ replace: true }) to /dashboard/profile.
+    // navigate({ replace: true }) to Home.
     await page.waitForURL((url) => !url.pathname.includes('/complete-profile'), { timeout: 10_000 })
-    expect(page.url()).toContain('/dashboard/profile')
+    expect(page.url()).toContain('/home')
     await context.close()
   })
 
@@ -69,7 +69,7 @@ test.describe('@smoke onboarding routes — already-onboarded redirect guard', (
     const page = await context.newPage()
     await page.goto('/complete-profile')
     await page.waitForURL((url) => !url.pathname.includes('/complete-profile'), { timeout: 10_000 })
-    expect(page.url()).toContain('/dashboard/profile')
+    expect(page.url()).toContain('/home')
     await context.close()
   })
 })

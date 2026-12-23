@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, Suspense } from 'react'
+import { takeStackNavigation } from '@/lib/navChrome'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType, useParams } from 'react-router-dom'
 import { initializeAuth } from '@/lib/auth'
 import { logger } from '@/lib/logger'
@@ -26,18 +27,15 @@ import NativeUpdatePrompt from '@/components/NativeUpdatePrompt'
 import UpdateOnNavigate from '@/components/UpdateOnNavigate'
 import AppRatingPrompt from '@/components/AppRatingPrompt'
 import { GlobalHockiaAiSheet } from '@/components/hockiaAi/GlobalHockiaAiSheet'
-import { GetReadySheet } from '@/components/marketplace/GetReadySheet'
 import { DiscoverRedirect } from '@/components/hockiaAi/DiscoverRedirect'
-import ContactModal from '@/components/ContactModal'
 import { useEngagementTracking } from '@/hooks/useEngagementTracking'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { recordEntryTouch } from '@/lib/attribution'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
-import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal'
-import Landing from '@/pages/Landing'
+import { AboutRoute, DevelopersRoute, FaqRoute, LandingRoute } from '@/lib/landingRoute'
 import NativeWelcome from '@/pages/NativeWelcome'
 import { IS_NATIVE } from '@/lib/isNative'
-import NativeLaunchSplash from '@/components/NativeLaunchSplash'
+import { PageLoader } from '@/components/PageLoader'
 import SignUp from '@/pages/SignUp'
 import CreateWithEmail from '@/pages/CreateWithEmail'
 import AuthScreen from '@/pages/AuthScreen'
@@ -51,22 +49,24 @@ import OfflinePage from '@/pages/OfflinePage'
 import TermsGate from '@/components/TermsGate'
 import ShortLinkGate from '@/components/ShortLinkGate'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { useContactModal } from '@/lib/contact'
+import { useGetReady } from '@/components/marketplace/getReadyStore'
 import NativeDeepLinkRouter from '@/components/NativeDeepLinkRouter'
 import NativePushBridge from '@/components/NativePushBridge'
 import AgeGate from '@/components/AgeGate'
 import { loadOpportunityDetail } from '@/lib/prefetchRole'
-import { tCommon } from '@/i18n/ns/common'
-import { useRevealFocusedField } from '@/hooks/useKeyboardInset'
-import { PageSpinner } from '@/components/ui/PageSpinner'
+import { rememberEntry } from '@/lib/returnTo'
+import { useAppKeyboardVar, useRevealFocusedField } from '@/hooks/useKeyboardInset'
+import { CreateStartHost } from '@/components/create/CreateStartHost'
 
 // Lazy load heavy components
 // Neither is on a first-paint path: Settings sits behind the profile gear,
 // Developers behind a footer link. Kept out of the eager shell so the
 // initial-load gzip budget keeps headroom (2026-09-21: 477KB / 480KB).
 const SettingsPage = lazyWithRetry(() => import('@/pages/SettingsPage'))
-const DevelopersPage = lazyWithRetry(() => import('@/pages/DevelopersPage'))
-const AboutPage = lazyWithRetry(() => import('@/pages/AboutPage'))
-const FaqPage = lazyWithRetry(() => import('@/pages/FaqPage'))
+const ContactModal = lazyWithRetry(() => import('@/components/ContactModal'))
+const KeyboardShortcutsModal = lazyWithRetry(() => import('@/components/KeyboardShortcutsModal'))
+const GetReadySheet = lazyWithRetry(() => import('@/components/marketplace/GetReadySheet').then((m) => ({ default: m.GetReadySheet })))
 const CompleteProfile = lazyWithRetry(() => import('@/pages/CompleteProfile'))
 const DashboardRouter = lazyWithRetry(() => import('@/pages/DashboardRouter'))
 const HomePage = lazyWithRetry(() => import('@/pages/HomePage'))
@@ -101,6 +101,7 @@ const SearchPage = lazyWithRetry(() => import('@/pages/SearchPage'))
 const WorldPage = lazyWithRetry(() => import('@/pages/WorldPage'))
 const WorldCountryPage = lazyWithRetry(() => import('@/pages/WorldCountryPage'))
 const WorldProvincePage = lazyWithRetry(() => import('@/pages/WorldProvincePage'))
+const WorldLeaguePage = lazyWithRetry(() => import('@/pages/WorldLeaguePage'))
 const WorldClubPage = lazyWithRetry(() => import('@/pages/WorldClubPage'))
 const PostPage = lazyWithRetry(() => import('@/pages/PostPage'))
 
@@ -199,24 +200,6 @@ const RouteErrorFallback = () => (
     </div>
   </div>
 )
-
-// Loading fallback for lazy routes. On NATIVE this is the launch-splash
-// continuation (violet + white mark): during a cold launch the welcome's
-// redirect to /dashboard/profile suspends on the dashboard chunk, and a gray
-// spinner there would break the one-uninterrupted-splash sequence
-// (2026-08-17 launch-flicker fix). Chunks are local files in the app bundle,
-// so mid-session this paints for a frame at most. Web keeps the spinner.
-const PageLoader = () => {
-  if (IS_NATIVE) return <NativeLaunchSplash />
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="flex flex-col items-center gap-4">
-        <PageSpinner />
-        <p className="text-gray-600 text-sm">{tCommon('skeletons.page')}</p>
-      </div>
-    </div>
-  )
-}
 
 // /pulse → Inbox › Activity, keeping the query (?viewers=1 opens who viewed you).
 function PulseRedirect() {
@@ -343,10 +326,19 @@ function SessionTracker() {
 
 // Scroll to top on forward navigation; skip on back/forward (POP) to allow scroll restoration
 function ScrollToTop() {
-  const { pathname } = useLocation()
+  const { pathname, search, key } = useLocation()
   const navigationType = useNavigationType()
+  // Every entry, so "Back to a list" can find the one the member left.
+  useEffect(() => { rememberEntry(pathname + search) }, [pathname, search, key])
+  const shown = useRef<string | null>(null)
   useEffect(() => {
-    if (navigationType === 'POP') return
+    // The same screen writing its own URL (a search, a filter) after a cold open
+    // or a Back is not a navigation: it sent the list to the top (2026-12-19).
+    const same = shown.current === pathname
+    shown.current = pathname
+    if (navigationType === 'POP' || same) return
+    // A profile sub-screen pushed or popped by PushStack keeps its own scroll.
+    if (takeStackNavigation()) return
     // behavior: 'instant' overrides `scroll-smooth` on <html> so route
     // changes don't visibly animate scroll-to-top after the new page
     // has already rendered at the previous scroll position.
@@ -359,7 +351,31 @@ function ScrollToTop() {
 function KeyboardShortcutsManager() {
   const [showHelp, setShowHelp] = useState(false)
   useKeyboardShortcuts({ onShowHelp: () => setShowHelp(true) })
-  return <KeyboardShortcutsModal isOpen={showHelp} onClose={() => setShowHelp(false)} />
+  // Loaded on first use, outside the first-load budget; stays mounted after.
+  const [used, setUsed] = useState(false)
+  if (showHelp && !used) setUsed(true)
+  if (!used) return null
+  return <Suspense fallback={null}><KeyboardShortcutsModal isOpen={showHelp} onClose={() => setShowHelp(false)} /></Suspense>
+}
+
+// The get-ready sheet loads the first time it opens, outside the first-load
+// budget, and stays mounted after so it can slide out.
+function GetReadySheetHost() {
+  const open = useGetReady((s) => s.open)
+  const [used, setUsed] = useState(false)
+  if (open && !used) setUsed(true)
+  if (!used) return null
+  return <Suspense fallback={null}><GetReadySheet /></Suspense>
+}
+
+// The contact dialog loads the first time it opens, outside the first-load
+// budget, and stays mounted after so it can animate out.
+function ContactModalHost() {
+  const isOpen = useContactModal((s) => s.isOpen)
+  const [used, setUsed] = useState(false)
+  if (isOpen && !used) setUsed(true)
+  if (!used) return null
+  return <Suspense fallback={null}><ContactModal /></Suspense>
 }
 
 /** /opportunities/:id is a role; a word there (/opportunities/australia) may be a country. */
@@ -372,6 +388,7 @@ function RoleOrCountryRoute() {
 function App() {
   const initRef = useRef(false)
   useRevealFocusedField()
+  useAppKeyboardVar()
 
   useEffect(() => {
     // Initialize Google Analytics
@@ -414,7 +431,7 @@ function App() {
           <NativeUpdatePrompt />
           <UpdateOnNavigate />
           <AppRatingPrompt />
-          <ContactModal />
+          <ContactModalHost />
           <EngagementTracker />
           <AnalyticsTracker />
           <NativeDeepLinkRouter />
@@ -424,7 +441,8 @@ function App() {
           <ScrollToTop />
           <KeyboardShortcutsManager />
           <GlobalHockiaAiSheet />
-          <GetReadySheet />
+          <CreateStartHost />
+          <GetReadySheetHost />
           {import.meta.env.DEV && <SentryTestButton />}
           <ShortLinkGate>
           <TermsGate>
@@ -440,7 +458,7 @@ function App() {
                     already converted on intent and doesn't need the scroll.
                     Decided once at module load — the platform can't change
                     for the lifetime of the process. */}
-                <Route path="/" element={<ErrorBoundary fallback={<RouteErrorFallback />}>{IS_NATIVE ? <NativeWelcome /> : <Landing />}</ErrorBoundary>} />
+                <Route path="/" element={<ErrorBoundary fallback={<RouteErrorFallback />}>{IS_NATIVE ? <NativeWelcome /> : <LandingRoute />}</ErrorBoundary>} />
                 <Route path="/signup" element={<ErrorBoundary fallback={<RouteErrorFallback />}><SignUp /></ErrorBoundary>} />
                 <Route path="/signup/email" element={<ErrorBoundary fallback={<RouteErrorFallback />}><CreateWithEmail /></ErrorBoundary>} />
                 <Route path="/signin" element={<ErrorBoundary fallback={<RouteErrorFallback />}><AuthScreen /></ErrorBoundary>} />
@@ -450,15 +468,20 @@ function App() {
                 <Route path="/reset-password" element={<ErrorBoundary fallback={<RouteErrorFallback />}><ResetPassword /></ErrorBoundary>} />
                 <Route path="/privacy-policy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<Terms />} />
-                <Route path="/developers" element={<DevelopersPage />} />
-                <Route path="/about" element={<AboutPage />} />
-                <Route path="/faq" element={<FaqPage />} />
+                <Route path="/es" element={IS_NATIVE ? <Navigate to="/" replace /> : <ErrorBoundary fallback={<RouteErrorFallback />}><LandingRoute /></ErrorBoundary>} />
+                <Route path="/about" element={<AboutRoute />} />
+                <Route path="/faq" element={<FaqRoute />} />
+                <Route path="/developers" element={<DevelopersRoute />} />
+                <Route path="/es/about" element={<AboutRoute />} />
+                <Route path="/es/faq" element={<FaqRoute />} />
+                <Route path="/es/developers" element={<DevelopersRoute />} />
                 <Route path="/offline" element={<OfflinePage />} />
                 
                 {/* World Directory (public) */}
                 <Route path="/world" element={<WorldPage />} />
                 <Route path="/world/clubs/:id" element={<WorldClubPage />} />
                 <Route path="/world/:countrySlug" element={<WorldCountryPage />} />
+                <Route path="/world/:countrySlug/leagues/:leagueId" element={<WorldLeaguePage />} />
                 <Route path="/world/:countrySlug/:provinceSlug" element={<WorldProvincePage />} />
 
                 {/* Single-post permalink. Public-readable (matches the

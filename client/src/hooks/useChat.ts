@@ -20,6 +20,7 @@ import { isNewConversationLimitError, newConversationLimitMessage, reportNewConv
 import { tInbox } from '@/i18n/ns/inbox'
 import { recruiterMinorMessage, isRecruiterMinorError } from '@/lib/recruiterMinor'
 import { mergeFetchedMessages, olderMessagesCursorFilter } from '@/lib/chatThread'
+import { readCachedThread, writeCachedThread } from '@/lib/chatThreadCache'
 import { requestPushAsk } from '@/lib/pushAsk'
 import type { ChatMessage, Message, Conversation, ChatMessageEvent, MessageDeliveryStatus, MessageMetadata, ConversationOrigin } from '@/types/chat'
 
@@ -75,14 +76,22 @@ export function useChat({
   onConversationCreated,
   onConversationRead
 }: UseChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  // A chat already opened in this session starts from its last messages.
+  const cachedAtMount = useRef(conversation.isPending ? null : readCachedThread<ChatMessage>(currentUserId, conversation.id)).current
+  const [messages, setMessages] = useState<ChatMessage[]>(() => cachedAtMount?.messages ?? [])
   const [newMessage, setNewMessage] = useState('')
   const [sending, setSending] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [hasMoreMessages, setHasMoreMessages] = useState(true)
+  const [loading, setLoading] = useState(() => !cachedAtMount)
+  const [hasMoreMessages, setHasMoreMessages] = useState(() => cachedAtMount?.hasMore ?? true)
+  // The messages that were simply there when the chat opened: they do not fade in.
+  const [instantMessageIds, setInstantMessageIds] = useState<ReadonlySet<string>>(() => new Set(cachedAtMount?.messages.map(message => message.id)))
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   
-  const messagesRef = useRef<ChatMessage[]>([])
+  const messagesRef = useRef<ChatMessage[]>(cachedAtMount?.messages ?? [])
+  // The conversation whose messages on screen came from the session cache:
+  // its first fetch replaces them (no skeleton) instead of merging, so what was
+  // deleted or edited while the chat was closed is right again.
+  const restoredForRef = useRef<string | null>(null)
   const fetchMessagesPromiseRef = useRef<Promise<Message[]> | null>(null)
   const oldestLoadedCursorRef = useRef<MessageCursor | null>(null)
   // The conversation the on-screen messages belong to: a refetch for the same
@@ -194,8 +203,9 @@ export function useChat({
     // A refetch of the thread already on screen (realtime reconnect) folds the
     // newest page in without the skeleton: unmounting the list threw the
     // reader back to the bottom and dropped the older pages they had loaded.
-    const silent = loadedForRef.current === conversation.id && messagesRef.current.length > 0
-    if (!silent) setLoading(true)
+    const fromCache = restoredForRef.current === conversation.id
+    const silent = !fromCache && loadedForRef.current === conversation.id && messagesRef.current.length > 0
+    if (!silent && !fromCache) setLoading(true)
     const pendingFetch = (async () => {
       try {
         Sentry.addBreadcrumb({
@@ -242,12 +252,14 @@ export function useChat({
           feature: 'messaging_chat',
           operation: 'fetch_messages'
         })
-        if (!silent) {
+        // Cached messages stay readable when the refresh fails.
+        if (!silent && !fromCache) {
           syncMessagesState([])
           setHasMoreMessages(false)
         }
         return [] as Message[]
       } finally {
+        if (fromCache && restoredForRef.current === conversation.id) restoredForRef.current = null
         setLoading(false)
         fetchMessagesPromiseRef.current = null
       }
@@ -1055,6 +1067,19 @@ export function useChat({
       return
     }
 
+    const cached = readCachedThread<ChatMessage>(currentUserId, conversation.id)
+    if (cached && cached.messages.length > 0) {
+      syncMessagesState(cached.messages)
+      setHasMoreMessages(cached.hasMore)
+      oldestLoadedCursorRef.current = { sentAt: cached.messages[0].sent_at, messageId: cached.messages[0].id }
+      restoredForRef.current = conversation.id
+      setInstantMessageIds(new Set(cached.messages.map(message => message.id)))
+      setLoading(false)
+    } else {
+      restoredForRef.current = null
+      setInstantMessageIds(prev => (prev.size ? new Set() : prev))
+    }
+
     let cancelled = false
 
     const loadConversation = async () => {
@@ -1072,7 +1097,17 @@ export function useChat({
       }
       void flushPendingReadReceipts()
     }
-  }, [conversation.id, conversation.isPending, fetchMessages, flushPendingReadReceipts, markConversationAsRead, syncMessagesState])
+  }, [conversation.id, conversation.isPending, currentUserId, fetchMessages, flushPendingReadReceipts, markConversationAsRead, syncMessagesState])
+
+  // Remember the newest page of the chat on screen for its next opening.
+  // Only what the server confirmed: a message still sending or failed is not kept.
+  useEffect(() => {
+    if (loading || conversation.isPending || !conversation.id) return
+    if (loadedForRef.current !== conversation.id) return
+    const confirmed = messages.filter(message => !message.status || message.status === 'delivered')
+    const newest = confirmed.slice(-MESSAGES_PAGE_SIZE)
+    writeCachedThread(currentUserId, conversation.id, { messages: newest, hasMore: hasMoreMessages || confirmed.length > newest.length })
+  }, [messages, loading, hasMoreMessages, conversation.id, conversation.isPending, currentUserId])
 
   // Cleanup on unmount — mark as unmounted so async flush skips state updates
   useEffect(() => {
@@ -1103,6 +1138,7 @@ export function useChat({
     hideMessageForMe,
     loadOlderMessages,
     queueReadReceipt,
-    markConversationAsRead
+    markConversationAsRead,
+    instantMessageIds
   }
 }

@@ -142,7 +142,7 @@ export default function OfferCard({ offerId, isMine, fallbackText }: Props) {
             rows={3}
             placeholder={t('chat.offerCard.declineSheet.placeholder')}
             aria-label={t('chat.offerCard.declineSheet.reasonLabel')}
-            className="mt-3 w-full resize-none rounded-card border border-line px-3.5 py-3 text-row text-ink-1 outline-none placeholder:text-ink-3 focus:border-hockia-primary"
+            className="mt-3 w-full resize-none rounded-card border border-line px-3.5 py-3 text-row text-ink-1 placeholder:text-ink-3 focus:border-hockia-primary focus:outline-none"
             data-testid="offer-decline-reason"
           />
           <button type="button" onClick={() => void decline()} disabled={busy} className="mt-3 flex h-12 w-full items-center justify-center rounded-full bg-hockia-primary text-[16px] font-semibold text-white disabled:opacity-60" data-testid="offer-decline-confirm">

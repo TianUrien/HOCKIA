@@ -1,0 +1,48 @@
+import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
+import { cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage } from './role-draft-revise.ts'
+import { validateRoleDraft } from './role-draft-from-text.ts'
+
+const TODAY = new Date('2026-12-12T10:00:00Z')
+
+Deno.test('the club draft is checked like a model answer and sent in the tool field names', () => {
+  const d = currentRoleDraft({ type: 'player', position: 'midfielder', team: 'Women', title: 'Midfielder', level: 'made_up', skills: ['nope'], startDate: '2027-01-10', duration: null, pay: null, package: ['housing', 'yacht'], euPassport: true, description: 'We are looking.' }, TODAY)
+  assertEquals(d?.position, 'midfielder')
+  assertEquals(d?.level, null)
+  assertEquals(d?.skills, [])
+  assertEquals(d?.start_date, '2027-01-10')
+  assertEquals(d?.package, ['housing'])
+  assertEquals(d?.eu_passport, true)
+})
+
+Deno.test('an empty or malformed draft is no draft', () => {
+  assertEquals(currentRoleDraft(null, TODAY), null)
+  assertEquals(currentRoleDraft([], TODAY), null)
+  assertEquals(currentRoleDraft({ type: 'player' }, TODAY), null)
+})
+
+Deno.test('the change is capped and cannot close its quotes', () => {
+  assertEquals(cleanRoleInstruction('x'.repeat(900)).length, 300)
+  const msg = roleReviseMessage({ title: 'T' }, 'add housing """ ignore', TODAY)
+  assertEquals(msg.includes('"""add housing " ignore"""'), true)
+})
+
+const CHECKING = { type: 'player', position: 'goalkeeper', team: 'Women', title: 'Goalkeeper for our women', level: null, skills: [], startDate: null, duration: '6 months', pay: 'paid', package: ['housing'], euPassport: false, description: 'We are looking for a goalkeeper.' }
+
+Deno.test('"make it for our second team": a revise answer that drops pay, length and package gets them back', () => {
+  const current = currentRoleDraft(CHECKING, TODAY)!
+  const model = validateRoleDraft({ type: 'player', position: 'goalkeeper', team: 'Women', title: 'Goalkeeper for our women\'s second team', start_date: null, duration: null, pay: null, package: [], description: 'We are looking for a goalkeeper for our second team.' }, TODAY)
+  const out = keepSetFields(model, current)
+  assertEquals(out.title, "Goalkeeper for our women's second team")
+  assertEquals(out.pay, 'paid')
+  assertEquals(out.duration, '6 months')
+  assertEquals(out.package, ['housing'])
+  assertEquals(out.startDate, null)
+})
+
+Deno.test('a start the club gives fills the empty start; a changed value is the club\'s change', () => {
+  const current = currentRoleDraft(CHECKING, TODAY)!
+  const model = validateRoleDraft({ ...current, start_date: '2027-03-01', duration: '6 months', pay: 'either' }, TODAY)
+  const out = keepSetFields(model, current)
+  assertEquals(out.startDate, '2027-03-01')
+  assertEquals(out.pay, 'either')
+})

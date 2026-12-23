@@ -244,7 +244,7 @@ export default function PublicPlayerProfile() {
   })
 
   if (isLoading) {
-    return <ProfileSkeleton variant="person" />
+    return <ProfileSkeleton variant="person" visited />
   }
 
   if (error || !profile) {

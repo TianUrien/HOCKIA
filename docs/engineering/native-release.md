@@ -118,6 +118,14 @@ continue past a failure.
    (`cap:build` now refuses to package while this list is non-empty; see
    `client/scripts/assert-prod-bundle.mjs`). Move stray mockups and artwork
    out of the tree; do not `git add` them.
+   The title font is the opposite case: the three Satoshi files are
+   gitignored and must be there. `npm run build` fetches them (`prebuild`,
+   `client/scripts/fetch-fonts.mjs`: `HOCKIA_ASSETS_TOKEN`, or off CI the
+   GitHub CLI sign-in), and `cap:build` refuses to package without them
+   (`client/scripts/assert-brand-fonts.mjs`, 22 Dec 2026: every store build up
+   to 1.3.30 had shipped its titles in the fallback font). A script that calls
+   `vite build` directly skips `prebuild`: run both scripts yourself, and check
+   the native folder too, `node scripts/assert-brand-fonts.mjs ios/App/App/public`.
 3. Bump the versions (section 1) in both Xcode configurations and in
    `build.gradle`; commit.
 4. `npm run cap:build` with the three `SENTRY_*` variables in the environment.
@@ -149,10 +157,14 @@ continue past a failure.
    - keyboard over sheets (since 1.3.24 / 1.25, 2026-11-06): the goal card's
      "Other…", Hockia AI's composer and "Fill my profile", Edit profile ›
      About, Settings › Send feedback. The field, its button and the sheet's
-     header stay in view. `@capacitor/keyboard` with `resize: 'native'`
-     shrinks the web view to the space above the keyboard; on the web,
-     `useKeyboardInset` lifts bottom sheets and `useRevealFocusedField`
-     (App) scrolls a covered field into view;
+     header stay in view. Since 2026-12-14 (issue 841) `@capacitor/keyboard`
+     uses `resize: 'none'`: the web view keeps its full height and the app
+     lifts sheets (`useKeyboardInset`), the chat composer (`useSafeArea`)
+     and form bottom bars (`--app-keyboard-inset`) with the keyboard, from
+     the plugin's will-show height. Check also: closing a sheet with the
+     keyboard up shows no frame of the page over the sheet, and the bottom
+     nav hides while typing. On the web, `useKeyboardInset` and
+     `useRevealFocusedField` (App) use the visual viewport;
    - deep link into the app;
    - report and block a member;
    - delete account;

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useParams, useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
@@ -10,6 +10,9 @@ import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { MoreMenu } from '@/components/safety/MoreMenu'
 import { useReportAction } from '@/components/safety/useReportAction'
 import { canReport } from '@/lib/report'
+import { forgetOpenedPost, openedPost } from '@/lib/openedPost'
+import { onPostChange, type PostChange } from '@/lib/postChanges'
+import { openedInApp } from '@/components/world/worldNav'
 import type { UserPostFeedItem, PostMediaItem, PostType, TransferMetadata, SigningMetadata } from '@/types/homeFeed'
 import type { Profile } from '@/lib/supabase'
 import { useCommunityT, tCommunity } from '@/i18n/ns/community'
@@ -49,22 +52,42 @@ type AuthorRow = Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'role'>
 
 export default function PostPage() {
   const { postId } = useParams<{ postId: string }>()
+  // Another post is another page: nothing of the one before stays on screen.
+  return <PostDetail key={postId} postId={postId} />
+}
+
+function PostDetail({ postId }: { postId: string | undefined }) {
   const navigate = useNavigate()
+  // "Home" only when Back goes there: opened from Home, or by a link with nothing behind.
+  const from = (useLocation().state as { openedFrom?: unknown } | null)?.openedFrom
+  const [homeBehind] = useState(() => from === '/home' || !openedInApp())
   const t = useCommunityT()
   const { user } = useAuthStore()
 
-  const [item, setItem] = useState<UserPostFeedItem | null>(null)
+  // Tapped on a card: that post is drawn at once, and the latest replaces it.
+  const [item, setItem] = useState<UserPostFeedItem | null>(() => openedPost(postId))
   const [loading, setLoading] = useState(true)
-  const [notFound, setNotFound] = useState(false)
-  // Distinguish "post genuinely doesn't exist / was deleted" (notFound)
+  // A like given before the latest arrived counts more than what was read.
+  const liked = useRef(false)
+  // So does an edit saved before it arrived.
+  const edited = useRef<PostChange>(null)
+  // Distinguish "post genuinely doesn't exist / was deleted" (no item)
   // from "we couldn't reach the database" (loadError). Lumping them
   // together meant a transient network failure looked identical to a
   // 404, denying the user any retry signal.
   const [loadError, setLoadError] = useState(false)
 
+  useEffect(() => { forgetOpenedPost() }, [])
+
+  // Saved: the page has the new text and photos at once (a deletion leaves the page, below).
+  useEffect(() => onPostChange((id, change) => {
+    if (id !== postId || !change) return
+    edited.current = change
+    setItem((prev) => (prev ? { ...prev, ...change } : prev))
+  }), [postId])
+
   useEffect(() => {
     if (!postId) {
-      setNotFound(true)
       setLoading(false)
       return
     }
@@ -84,7 +107,7 @@ export default function PostPage() {
         if (cancelled) return
         if (postErr) throw postErr
         if (!postData) {
-          setNotFound(true)
+          setItem(null)
           return
         }
 
@@ -98,7 +121,7 @@ export default function PostPage() {
         if (authorErr) throw authorErr
         if (!author || !author.role || author.role === 'member') {
           // Author missing or in a role we don't render in the feed UI.
-          setNotFound(true)
+          setItem(null)
           return
         }
 
@@ -114,7 +137,7 @@ export default function PostPage() {
           hasLiked = Boolean(likeRow)
         }
 
-        const feedItem: UserPostFeedItem = {
+        const latest: UserPostFeedItem = {
           feed_item_id: postData.id,
           item_type: 'user_post',
           created_at: postData.created_at,
@@ -131,7 +154,8 @@ export default function PostPage() {
           post_type: postData.post_type ?? undefined,
           metadata: postData.metadata ?? null,
         }
-        setItem(feedItem)
+        const feedItem = { ...latest, ...edited.current }
+        setItem((prev) => (prev && liked.current ? { ...feedItem, has_liked: prev.has_liked, like_count: prev.like_count } : feedItem))
         document.title = tCommunity('post.documentTitle', { name: author.full_name ?? tCommunity('post.fallbackAuthor') })
       } catch (err) {
         logger.error('[PostPage] failed to load post', err)
@@ -149,98 +173,76 @@ export default function PostPage() {
   // The author edits / deletes from the card's own menu.
   const report = useReportAction({ targetId: item?.author_id, subject: 'post', contentId: item?.post_id })
 
-  if (loading) {
-    return (
-      <>
-        <Header />
-        <div className="flex flex-1 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" aria-label={t('post.loading')} />
-        </div>
-      </>
-    )
-  }
-
-  if (loadError) {
-    return (
-      <>
-        <Header />
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-          <p className="text-lg font-semibold text-gray-900">{t('post.loadErrorTitle')}</p>
-          <p className="max-w-md text-sm text-gray-500">
-            {t('post.loadErrorBody')}
-          </p>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="rounded-lg bg-hockia-primary px-4 py-2 text-sm font-medium text-white hover:bg-[#6B20D4]"
-            >
-              {t('post.tryAgain')}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/home')}
-              className="text-sm font-medium text-gray-600 hover:text-gray-900"
-            >
-              {t('post.backHome')}
-            </button>
-          </div>
-        </div>
-      </>
-    )
-  }
-
-  if (notFound || !item) {
-    return (
-      <>
-        <Header />
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-          <p className="text-lg font-semibold text-gray-900">{t('post.notFoundTitle')}</p>
-          <p className="max-w-md text-sm text-gray-500">
-            {t('post.notFoundBody')}
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/home')}
-            className="text-sm font-medium text-hockia-primary hover:text-[#6B20D4]"
-          >
-            {t('post.goFeed')}
-          </button>
-        </div>
-      </>
-    )
-  }
-
-  // If the post is deleted while open, UserPostCard's onDelete fires —
-  // route the user back to feed since the page no longer has anything
-  // to render.
-  const handleDelete = () => navigate('/home', { replace: true })
+  // Deleted: back to the screen that opened it, at its place (UX lead
+  // 2026-12-20). Home only when there is nothing behind.
+  const handleDelete = () => { if (openedInApp()) navigate(-1); else navigate('/home', { replace: true }) }
 
   // Keep the like button live on the standalone post page. UserPostCard fires
   // onLikeUpdate optimistically (then reconciles with the server / rolls back on
   // error), so mirror it into our local item — without this, liking here changed
   // nothing visible (this page has its own state, not the feed cache).
-  const handleLikeUpdate = (postId: string, liked: boolean, likeCount: number) => {
+  const handleLikeUpdate = (postId: string, nowLiked: boolean, likeCount: number) => {
+    liked.current = true
     setItem((prev) =>
-      prev && prev.post_id === postId ? { ...prev, has_liked: liked, like_count: likeCount } : prev,
+      prev && prev.post_id === postId ? { ...prev, has_liked: nowLiked, like_count: likeCount } : prev,
     )
   }
 
+  let body: ReactNode
+  if (item) {
+    body = (
+      <div className="mx-auto w-full max-w-2xl lg:px-4 lg:py-6">
+        <UserPostCard item={item} onLikeUpdate={handleLikeUpdate} onDelete={handleDelete} detail />
+      </div>
+    )
+  } else if (loading) {
+    body = (
+      <div className="flex flex-1 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-gray-400" aria-label={t('post.loading')} />
+      </div>
+    )
+  } else if (loadError) {
+    body = (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-lg font-semibold text-gray-900">{t('post.loadErrorTitle')}</p>
+        <p className="max-w-md text-sm text-gray-500">{t('post.loadErrorBody')}</p>
+        <div className="flex gap-3">
+          <button type="button" onClick={() => window.location.reload()} className="rounded-lg bg-hockia-primary px-4 py-2 text-sm font-medium text-white hover:bg-[#6B20D4]">
+            {t('post.tryAgain')}
+          </button>
+          <button type="button" onClick={() => navigate('/home')} className="text-sm font-medium text-gray-600 hover:text-gray-900">
+            {t('post.backHome')}
+          </button>
+        </div>
+      </div>
+    )
+  } else {
+    body = (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-lg font-semibold text-gray-900">{t('post.notFoundTitle')}</p>
+        <p className="max-w-md text-sm text-gray-500">{t('post.notFoundBody')}</p>
+        <button type="button" onClick={() => navigate('/home')} className="text-sm font-medium text-hockia-primary hover:text-[#6B20D4]">
+          {t('post.goFeed')}
+        </button>
+      </div>
+    )
+  }
+
+  // One bar in every state: it was the app header while the post loaded (UX lead 2026-12-19).
   return (
     <>
       <Header mobileHidden />
-      <div className="flex-1 bg-white pt-[env(safe-area-inset-top)] lg:bg-gray-50 lg:pt-[var(--app-header-offset)]">
+      <div className="flex flex-1 flex-col bg-white lg:bg-gray-50 lg:pt-[var(--app-header-offset)]">
         {/* Figma Post detail: chevron + "Home" on the left, more on the right */}
         <DetailNavBar
-          parent={t('post.parent')}
+          pinned="white"
+          parent={homeBehind ? t('post.parent') : undefined}
           fallbackPath="/home"
-          trailing={canReport(user?.id, item.author_id) ? (
+          trailing={item && canReport(user?.id, item.author_id) ? (
             <MoreMenu items={[report.item]} label={t('post.moreOptions')} triggerClassName="flex h-11 w-11 items-center justify-center text-ink-1" iconClassName="h-6 w-6" testId="post-more-menu" />
           ) : undefined}
         />
-        <div className="mx-auto max-w-2xl lg:px-4 lg:py-6">
-          <UserPostCard item={item} onLikeUpdate={handleLikeUpdate} onDelete={handleDelete} detail />
-        </div>
+        {body}
         {report.sheet}
       </div>
     </>

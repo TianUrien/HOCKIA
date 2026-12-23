@@ -8,12 +8,13 @@
  */
 
 import { OrgLogo } from '@/components/ui/OrgLogo'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { chipTone } from '@/components/ui/chipClasses'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { onOpenSearchOverlay } from '@/lib/searchOverlayBus'
-import { Search, ArrowLeft, X, Clock, Loader2, SearchX, Shield, ChevronRight, Briefcase, MapPin } from 'lucide-react'
+import { Search, ArrowLeft, Clock, Loader2, SearchX, Shield, ChevronRight, Briefcase, MapPin } from 'lucide-react'
 import { Avatar, RoleBadge } from '@/components'
 import { useSearch } from '@/hooks/useSearch'
 import { useRecentSearches } from '@/hooks/useRecentSearches'
@@ -378,7 +379,7 @@ export function SearchOverlay({ triggerClassName }: { triggerClassName?: string 
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('searchOverlay.placeholder')}
-                className="w-full pl-9 pr-9 py-2 text-sm bg-gray-100 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30 focus:bg-white focus:border-hockia-primary border border-transparent transition-colors"
+                className="w-full pl-9 pr-11 placeholder-shown:pr-3 py-2 text-sm bg-gray-100 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30 focus:bg-white focus:border-hockia-primary border border-transparent transition-colors"
                 autoComplete="off"
                 autoFocus
                 enterKeyHint="search"
@@ -386,16 +387,7 @@ export function SearchOverlay({ triggerClassName }: { triggerClassName?: string 
                 autoCorrect="off"
                 spellCheck={false}
               />
-              {query && (
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 transition-colors"
-                  aria-label={t('searchOverlay.clear')}
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
+              <SearchClearButton value={query} onClear={handleClear} />
             </form>
           </div>
 

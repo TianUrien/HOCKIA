@@ -39,7 +39,7 @@ describe('OpportunityFiltersSheet', () => {
     const onClose = vi.fn()
     render(
       <OpportunityFiltersSheet open onClose={onClose} value={{ ...EMPTY_ROLE_FILTERS, type: 'player' }} onApply={onApply}
-        countFor={(d: RoleFilters) => (d.position ? 2 : 6)} passportHint="Argentine · 4 of 14 open opportunities" {...over} />,
+        countFor={(d: RoleFilters) => (d.position ? 2 : 6)} passportHint={() => 'Argentine · 4 of 14 open opportunities'} {...over} />,
     )
     return { onApply, onClose }
   }
@@ -100,7 +100,7 @@ describe('OpportunityFiltersSheet', () => {
 
 describe('CommunityFiltersDrawer', () => {
   const state = (over: Partial<CommunityFiltersState> = {}): CommunityFiltersState => ({
-    searchQuery: '', setSearchQuery: vi.fn(),
+    searchQuery: '', setSearchQuery: vi.fn(), clearFiltersKeepSearch: vi.fn(),
     filters: { ...defaultFilters('player'), position: ['forward'] },
     updateFilter: vi.fn() as CommunityFiltersState['updateFilter'], clearFilters: vi.fn(), togglePosition: vi.fn(),
     showFilters: true, setShowFilters: vi.fn(), sort: 'newest' as CommunityFiltersState['sort'], setSort: vi.fn(),

@@ -4,7 +4,7 @@
  * BottomSheet trap stays on while the photo lightbox or the guest Join sheet
  * is open; focus must never ping-pong between the two traps.
  */
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -116,7 +116,7 @@ describe('MemberPreviewSheet nested overlays', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it("guest: the Join sheet over the preview doesn't fight it for focus; Escape closes only the Join sheet", () => {
+  it("guest: the Join sheet over the preview doesn't fight it for focus; Escape closes only the Join sheet", async () => {
     authState.user = null
     const onClose = renderSheet()
     fireEvent.click(screen.getByText('Add friend'))
@@ -127,7 +127,8 @@ describe('MemberPreviewSheet nested overlays', () => {
     expect(create.closest('[role="dialog"]')?.contains(document.activeElement)).toBe(true)
 
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.queryByText('Create a profile')).toBeNull()
+    // The closed sheet slides away before it unmounts (UX lead, 2026-12-13).
+    await waitFor(() => expect(screen.queryByText('Create a profile')).toBeNull())
     expect(onClose).not.toHaveBeenCalled()
   })
 })

@@ -2,8 +2,9 @@ import type { Vacancy } from '@/lib/supabase'
 import type { Profile } from '@/lib/supabase'
 import type { Country } from '@/hooks/useCountries'
 import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
-import { closesLabel, deadlineDaysLeft, isPaid } from '@/lib/opportunityCopy'
+import { DEADLINE_COUNTDOWN_DAYS, closesLabel, deadlineDaysLeft, isPaid } from '@/lib/opportunityCopy'
 import { tOpportunities } from '@/i18n/ns/opportunities'
+import { dayFirst } from '@/lib/dayFirst'
 
 /**
  * Opportunities v2 list structure (founder ruling 3 + 16 Oct 2026 answers):
@@ -53,14 +54,53 @@ export function roleStatus(v: Pick<Vacancy, 'created_at' | 'application_deadline
   return null
 }
 
-export function isRelevantForViewer(v: Vacancy, ctx: RelevanceContext): boolean {
+/** "3 weeks ago", "2 months ago": how long an opportunity has been posted. */
+export function postedAgo(createdAt: string, now = new Date()): string {
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(createdAt).getTime()) / DAY))
+  if (days < 1) return tOpportunities('list.ago.today')
+  if (days < 14) return tOpportunities('list.ago.days', { count: days })
+  if (days < 60) return tOpportunities('list.ago.weeks', { count: Math.floor(days / 7) })
+  return tOpportunities('list.ago.months', { count: Math.floor(days / 30) })
+}
+
+export type CardFooterTone = 'brand' | 'ink' | 'amber' | 'quiet'
+
+/**
+ * The card footer is never empty (founder 2026-12-11): "Applied 21 Nov" once
+ * the member applied, else "Closes in N days" at 14 days or fewer (amber at 5
+ * or fewer), else New for 7 days, else a later deadline ("Closes 30 Nov"),
+ * else "Posted 3 weeks ago". New wins over a far deadline (fault 53,
+ * 2026-12-22): that date is on the detail page. created_at, not
+ * published_at, which is stamped again when an opportunity is reopened.
+ */
+export function cardFooterStatus(v: Pick<Vacancy, 'created_at' | 'application_deadline'>, appliedAt: string | null | undefined, now = new Date()): { label: string; tone: CardFooterTone } {
+  if (appliedAt !== undefined && appliedAt !== null) {
+    const day = appliedAt ? dayFirst(appliedAt, { now }) : null
+    return { label: day ? tOpportunities('list.appliedOn', { date: day }) : tOpportunities('list.appliedTag'), tone: 'quiet' }
+  }
+  const days = deadlineDaysLeft(v.application_deadline, now)
+  const closingSoon = days !== null && days >= 0 && days <= DEADLINE_COUNTDOWN_DAYS
+  if (!closingSoon && isNewRole(v, now)) return { label: tOpportunities('list.newTag'), tone: 'brand' }
+  const status = roleStatus(v, now)
+  if (status) return status
+  return { label: tOpportunities('list.posted', { when: postedAgo(v.created_at, now) }), tone: 'quiet' }
+}
+
+/**
+ * `bothPositions`: a player also matches on their second position. The phone
+ * sections ask for it (fault 55); the desktop featured card and "For you"
+ * rail keep the main position, the one their "See all" filters by.
+ */
+export function isRelevantForViewer(v: Vacancy, ctx: RelevanceContext, bothPositions = false): boolean {
   const { profile } = ctx
   if (!profile || (profile.role !== 'player' && profile.role !== 'coach')) return false
   if (profile.role === 'player' && v.opportunity_type !== 'player') return false
   if (profile.role === 'coach' && v.opportunity_type !== 'coach') return false
   if (!checkOpportunityEligibility(v, profile, ctx.countries).eligible) return false
   if (profile.role === 'player' && v.position && profile.position) {
-    return v.position.trim().toLowerCase() === profile.position.trim().toLowerCase()
+    const wanted = v.position.trim().toLowerCase()
+    const is = (mine: string | null | undefined) => !!mine && mine.trim().toLowerCase() === wanted
+    return is(profile.position) || (bothPositions && is(profile.secondary_position))
   }
   return true
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type RefObject } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Star, X } from 'lucide-react'
 import { useBottomPrompt } from '@/lib/bottomPrompt'
@@ -11,6 +11,7 @@ import {
   type RatingDecision,
 } from '@/lib/appRating'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { backOverlayCount } from '@/lib/nativeBack'
 import { useSettingsT } from '@/i18n/ns/settings'
 
 /**
@@ -34,6 +35,34 @@ export const RATING_MIN_SCREENS = 2
 // opportunity apply, onboarding) is intentionally excluded.
 function isCalmSurface(pathname: string): boolean {
   return pathname === '/home' || pathname.startsWith('/community')
+}
+
+const isTextField = (el: Element | null) =>
+  el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable) ||
+  (el instanceof HTMLInputElement && !['button', 'submit', 'checkbox', 'radio', 'range', 'file'].includes(el.type))
+
+/**
+ * The member is in the middle of something: writing in a field that is not the
+ * card's own, or in a sheet. The card waits, and steps aside if it was already
+ * up (UX lead 2026-12-19: it sat over the field being typed in). Busy until
+ * the first look. The clock catches a sheet that closes without moving focus.
+ */
+function useMemberBusy(enabled: boolean, card: RefObject<HTMLElement | null>) {
+  const [state, setState] = useState({ busy: true, ownField: false })
+  useEffect(() => {
+    if (!enabled) return
+    const look = () => {
+      const field = isTextField(document.activeElement)
+      const ownField = field && Boolean(card.current?.contains(document.activeElement))
+      const busy = (field && !ownField) || backOverlayCount() > 0
+      setState((s) => (s.busy === busy && s.ownField === ownField ? s : { busy, ownField }))
+    }
+    look()
+    const timer = window.setInterval(look, 500)
+    document.addEventListener('focusin', look)
+    return () => { window.clearInterval(timer); document.removeEventListener('focusin', look) }
+  }, [enabled, card])
+  return state
 }
 
 export default function AppRatingPrompt() {
@@ -66,7 +95,10 @@ export default function AppRatingPrompt() {
   // Lowest-priority bottom prompt: claim a slot while the card wants to show, so the
   // AI FAB and other bottom prompts defer to it; we defer while a higher prompt is up.
   const wantsToShow = Boolean(decision?.show) && !closed && calm
-  const otherActive = useBottomPrompt('rating', wantsToShow)
+  const card = useRef<HTMLDivElement>(null)
+  const { busy, ownField } = useMemberBusy(wantsToShow, card)
+  const waits = busy || (kb.inset > 0 && !ownField)
+  const otherActive = useBottomPrompt('rating', wantsToShow && !waits)
 
   // Ask the server once per session, on a calm surface once the session has settled. Stacking with other
   // bottom prompts is handled reactively by the coordinator (otherActive), so the
@@ -87,13 +119,13 @@ export default function AppRatingPrompt() {
   // Record "shown" exactly once, when the card actually renders (not while deferred
   // behind another prompt).
   useEffect(() => {
-    if (decision?.show && calm && !closed && !otherActive && !shownRef.current) {
+    if (decision?.show && calm && !closed && !otherActive && !waits && !shownRef.current) {
       shownRef.current = true
       recordRatingPromptShown()
     }
-  }, [decision, calm, closed, otherActive])
+  }, [decision, calm, closed, otherActive, waits])
 
-  if (!decision?.show || closed || !calm || otherActive) return null
+  if (!decision?.show || closed || !calm || otherActive || waits) return null
 
   const handleDismiss = () => {
     if (!submitted) recordRatingPromptDismissed()
@@ -118,7 +150,7 @@ export default function AppRatingPrompt() {
   const display = hover || rating
 
   return (
-    <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl animate-slide-up md:bottom-6 md:left-auto md:right-4 md:w-96" style={kb.inset ? { bottom: kb.inset + 12 } : undefined}>
+    <div ref={card} className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl animate-slide-up md:bottom-6 md:left-auto md:right-4 md:w-96" style={kb.inset ? { bottom: kb.inset + 12 } : undefined}>
       <button
         type="button"
         onClick={handleDismiss}

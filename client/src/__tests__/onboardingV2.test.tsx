@@ -116,7 +116,10 @@ vi.mock('@/components/WorldClubSearch', () => ({
   default: ({ label }: { label: string }) => <label>{label}<input /></label>,
 }))
 vi.mock('@/components/CountrySelect', () => ({
-  default: ({ label }: { label: string }) => <label>{label}<input /></label>,
+  // A plain number field stands in for the country picker: typing 30 picks country 30.
+  default: ({ label, value, onChange }: { label: string; value: number | null; onChange: (id: number | null) => void }) => (
+    <label>{label}<input value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)} /></label>
+  ),
 }))
 vi.mock('@/components/profile/mobile/PlayerLeagueField', () => ({
   PlayerLeagueField: () => <p>League</p>,
@@ -330,19 +333,35 @@ describe('Set up (114:537 / 114:608)', () => {
     id: 'u-1', role: 'player', onboarding_completed: false,
     full_name: 'Sam Rivers', date_of_birth: dob, position: 'midfielder', secondary_position: null, playing_category: 'adult_women',
     avatar_url: null, current_club: null, current_world_club_id: null, base_location: null, base_city: null, base_country_id: null,
-    nationality_country_id: null, nationality2_country_id: null,
+    // Step 1 is saved: it has the nationality (required since fault 57).
+    nationality_country_id: 30, nationality2_country_id: null,
   })
 
-  it('step 1 gate: name, DOB, category and position are required; second position must differ', () => {
-    expect(aboutYouProblem({ fullName: '', dateOfBirth: '', playingCategory: '', position: '', secondaryPosition: '' })).toMatch(/full name/)
-    expect(aboutYouProblem({ fullName: 'A', dateOfBirth: '', playingCategory: '', position: '', secondaryPosition: '' })).toMatch(/date of birth/)
-    expect(aboutYouProblem({ fullName: 'A', dateOfBirth: '2000-01-01', playingCategory: 'adult_men', position: 'forward', secondaryPosition: 'forward' })).toMatch(/different/)
-    expect(aboutYouProblem({ fullName: 'A', dateOfBirth: '2000-01-01', playingCategory: 'adult_men', position: 'forward', secondaryPosition: '' })).toBeNull()
+  it('step 1 gate: name, DOB, nationality, category and position are required; second position and second nationality must differ', () => {
+    const base = { fullName: 'A', dateOfBirth: '2000-01-01', playingCategory: 'adult_men', position: 'forward', secondaryPosition: '', passport1: 30 as number | null, passport2: null as number | null, showSecondPassport: false }
+    expect(aboutYouProblem({ ...base, fullName: '', dateOfBirth: '', playingCategory: '', position: '', passport1: null })).toMatch(/full name/)
+    expect(aboutYouProblem({ ...base, dateOfBirth: '', playingCategory: '', position: '', passport1: null })).toMatch(/date of birth/)
+    // Fault 57: nationality comes right after the date of birth, before category.
+    expect(aboutYouProblem({ ...base, playingCategory: '', position: '', passport1: null })).toBe('Choose your nationality')
+    expect(aboutYouProblem({ ...base, passport2: 30, showSecondPassport: true })).toBe('Choose two different nationalities')
+    expect(aboutYouProblem({ ...base, passport2: 30, showSecondPassport: false })).toBeNull()
+    expect(aboutYouProblem({ ...base, passport2: 44, showSecondPassport: true })).toBeNull()
+    expect(aboutYouProblem({ ...base, secondaryPosition: 'forward' })).toMatch(/different/)
+    expect(aboutYouProblem(base)).toBeNull()
+  })
+
+  it('a player who did step 1 before nationality was asked comes back to step 1, with the rest filled in', () => {
+    mocks.profile.current = { ...playerProfile(years(25)), nationality_country_id: null }
+    render(<MemoryRouter><PlayerSetupFlow onFinished={vi.fn()} /></MemoryRouter>)
+    expect(screen.getByText('Step 1 of 2')).toBeInTheDocument()
+    expect(screen.getByLabelText('Full name')).toHaveValue('Sam Rivers')
+    expect(within(screen.getByRole('radiogroup', { name: 'Position' })).getByRole('radio', { name: /Midfielder/ })).toBeChecked()
+    expect(screen.getByLabelText('Nationality')).toHaveValue('')
   })
 
   it('step 1 renders the About you fields with the photo helper and saves DOB through the existing gate', async () => {
     const user = userEvent.setup()
-    mocks.profile.current = { ...playerProfile(years(25)), full_name: '', date_of_birth: null, position: null, playing_category: null }
+    mocks.profile.current = { ...playerProfile(years(25)), full_name: '', date_of_birth: null, position: null, playing_category: null, nationality_country_id: null }
     const onFinished = vi.fn()
     render(<MemoryRouter><PlayerSetupFlow onFinished={onFinished} /></MemoryRouter>)
     expect(screen.getByText('Step 1 of 2')).toBeInTheDocument()
@@ -376,11 +395,23 @@ describe('Set up (114:537 / 114:608)', () => {
     await user.selectOptions(screen.getByLabelText('Year'), '2000')
     await user.click(within(screen.getByRole('radiogroup', { name: 'Category' })).getAllByRole('radio')[0])
     await user.click(within(screen.getByRole('radiogroup', { name: 'Position' })).getByRole('radio', { name: /Midfielder/ }))
+
+    // Fault 57: nationality is asked here, after the date of birth and before the category, and is required.
+    const nationality = screen.getByTestId('setup-nationality')
+    expect(screen.getByRole('group', { name: /date of birth/i }).compareDocumentPosition(nationality) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(nationality.compareDocumentPosition(screen.getByRole('radiogroup', { name: 'Category' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('The passport you have. Clubs check it for visas and permits when the opportunity is in another country.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add a second one' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('Choose your nationality')).toBeInTheDocument()
+    expect(mocks.updates).toHaveLength(0)
+    expect(screen.getByText('Step 1 of 2')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Nationality'), '30')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('declare_date_of_birth', { p_dob: '2000-01-01' }))
     await waitFor(() => expect(screen.getByText('Step 2 of 2')).toBeInTheDocument())
-    expect(mocks.updates[0]).toMatchObject({ role: 'player', full_name: 'Sam Rivers', playing_category: 'adult_women', position: 'midfielder', secondary_position: null })
+    expect(mocks.updates[0]).toMatchObject({ role: 'player', full_name: 'Sam Rivers', playing_category: 'adult_women', position: 'midfielder', secondary_position: null, nationality_country_id: 30, nationality2_country_id: null })
     expect(mocks.updates[0]).not.toHaveProperty('date_of_birth')
     expect(mocks.events).toContain('db:onboarding_step:wizard_step_completed:1')
   })
@@ -394,8 +425,10 @@ describe('Set up (114:537 / 114:608)', () => {
     expect(screen.getByRole('heading', { name: 'Where you play' })).toBeInTheDocument()
     expect(screen.getByText('Current club')).toBeInTheDocument()
     expect(screen.getByText('Base location')).toBeInTheDocument()
-    expect(screen.getByText('Passport')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /add second/i })).toBeInTheDocument()
+    // Passports moved to step 1 (fault 57): step 2 keeps club, location and Open to play.
+    expect(screen.queryByText('Passport')).toBeNull()
+    expect(screen.queryByText('Nationality')).toBeNull()
+    expect(screen.queryByRole('button', { name: /add (a )?second/i })).toBeNull()
     expect(screen.getByRole('switch', { name: 'Open to play' })).toBeChecked()
     expect(screen.getByText('Clubs can see you and message you about opportunities.')).toBeInTheDocument()
     // List item / Switch (472:186), as Confirm signing uses: muted grouped
@@ -431,7 +464,9 @@ describe('Set up (114:537 / 114:608)', () => {
     render(<MemoryRouter><PlayerSetupFlow onFinished={onFinished} /></MemoryRouter>)
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1))
-    expect(mocks.updates[0]).toMatchObject({ onboarding_completed: true, nationality_country_id: null })
+    expect(mocks.updates[0]).toMatchObject({ onboarding_completed: true })
+    // Step 2 no longer writes the passports: step 1 saved them.
+    expect(mocks.updates[0]).not.toHaveProperty('nationality_country_id')
     expect(mocks.updates[0]).not.toHaveProperty('open_to_play')
     expect(mocks.events).toContain('set_open_to_play')
     expect(mocks.events).toContain('db:onboarding_step:wizard_step_completed:2')
@@ -470,7 +505,7 @@ describe('Set up (114:537 / 114:608)', () => {
   })
 
   it('a draft saved before the change restores the name but asks for the DOB again', () => {
-    mocks.profile.current = { ...playerProfile(years(25)), full_name: '', date_of_birth: null, position: null, playing_category: null }
+    mocks.profile.current = { ...playerProfile(years(25)), full_name: '', date_of_birth: null, position: null, playing_category: null, nationality_country_id: null }
     localStorage.setItem('hockia-onboarding-v2:player:u-1', JSON.stringify({
       draft: { fullName: 'Jo Park', dateOfBirth: '1994-03-07', passport1: 30 }, savedAt: new Date().toISOString(),
     }))
@@ -488,7 +523,7 @@ describe('funnel events keep their order through the whole flow', () => {
       id: 'u-1', role: 'player', onboarding_completed: false, full_name: 'Sam Rivers', date_of_birth: years(25),
       position: 'midfielder', secondary_position: null, playing_category: 'adult_men', avatar_url: null,
       current_club: null, current_world_club_id: null, base_location: null, base_city: null, base_country_id: null,
-      nationality_country_id: null, nationality2_country_id: null,
+      nationality_country_id: 30, nationality2_country_id: null,
     }
     render(<MemoryRouter initialEntries={['/complete-profile']}><CompleteProfile /></MemoryRouter>)
     await user.click(await screen.findByRole('button', { name: 'Skip' }))

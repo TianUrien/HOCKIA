@@ -20,6 +20,9 @@ export const fieldInputBase =
   'h-[50px] w-full rounded-[16px] border border-line bg-white text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:border-brand-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-primary disabled:bg-surface-muted disabled:opacity-60'
 export const fieldInput = `${fieldInputBase} px-4`
 
+/** Text field, several lines. */
+export const fieldArea = `block resize-none py-3 ${fieldInput.replace('h-[50px] ', '')}`
+
 /** Trailing chevron (ink-4) for a native `<select>`. The data URI has no
  *  spaces (%20): the Tailwind scanner splits candidates on whitespace, so a
  *  URL with literal spaces never becomes a class. */

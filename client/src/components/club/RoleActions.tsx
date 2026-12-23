@@ -7,6 +7,7 @@ import { logger } from '@/lib/logger'
 import { useToastStore } from '@/lib/toast'
 import { useFindForRole } from '@/hooks/useFindForRole'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
+import { patchKeptRole } from '@/hooks/useClubRoles'
 import { reopenRoleToast, reopenRolePatch } from '@/lib/roleLifecycle'
 import { CloseRoleSheet } from './CloseRoleSheet'
 import { roleTitle } from '@/lib/opportunityCopy'
@@ -77,8 +78,10 @@ export function RoleActions({ role, onChanged, className, onEdit, onPostAgain }:
     if (busy) return
     setBusy(true)
     try {
-      const { error } = await supabase.from('opportunities').update(reopenRolePatch(role.application_deadline) as never).eq('id', role.id).eq('club_id', role.club_id)
+      const patch = reopenRolePatch(role.application_deadline)
+      const { error } = await supabase.from('opportunities').update(patch as never).eq('id', role.id).eq('club_id', role.club_id)
       if (error) throw error
+      patchKeptRole(role.id, patch)
       void useRecruitingContextStore.getState().roleStatusChanged(role.id, 'open')
       setSheet(null)
       addToast(reopenRoleToast(), 'success')
@@ -104,7 +107,7 @@ export function RoleActions({ role, onChanged, className, onEdit, onPostAgain }:
     }
   }
 
-  const item = 'flex h-[52px] w-full items-center gap-3 px-4 text-left text-body text-ink-1 disabled:opacity-50'
+  const item = 'flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left text-body text-ink-1 disabled:opacity-50'
 
   return (
     <>
@@ -155,24 +158,24 @@ export function RoleActions({ role, onChanged, className, onEdit, onPostAgain }:
 
       <BottomSheet open={sheet === 'menu' && !isClosed} onClose={() => setSheet(null)} ariaLabel={t('roleActions.sheetLabel')}>
         <div className="px-5 pb-[max(env(safe-area-inset-bottom),1rem)] pt-1" data-testid="role-actions-sheet">
-          <p className="truncate pb-3 text-center text-secondary font-semibold text-ink-2">{role.title}</p>
+          <p className="truncate pb-3 text-center text-secondary font-semibold text-ink-2">{shownTitle}</p>
           <div className="divide-y divide-line overflow-hidden rounded-card bg-surface-grouped">
             {isOpen && (
               <button type="button" className={item} disabled={finding} onClick={() => void find()} data-testid="role-actions-find">
-                <Search className="h-[18px] w-[18px] text-ink-2" strokeWidth={1.8} /> {isPlayerRole ? t('roleActions.findPlayers') : t('roleActions.findCoaches')}
+                <Search className="h-[18px] w-[18px] shrink-0 text-ink-2" strokeWidth={1.8} /> {isPlayerRole ? t('roleActions.findPlayers') : t('roleActions.findCoaches')}
               </button>
             )}
             <button type="button" className={item} onClick={() => { setSheet(null); if (onEdit) onEdit(); else navigate(`/dashboard/opportunities/${role.id}/edit`) }}>
-              <Pencil className="h-[18px] w-[18px] text-ink-2" strokeWidth={1.8} /> {t('roleActions.edit')}
+              <Pencil className="h-[18px] w-[18px] shrink-0 text-ink-2" strokeWidth={1.8} /> {t('roleActions.edit')}
             </button>
             {isOpen && (
               <button type="button" className={item} onClick={() => setSheet('close')}>
-                <XCircle className="h-[18px] w-[18px] text-ink-2" strokeWidth={1.8} /> {t('roleActions.close')}
+                <XCircle className="h-[18px] w-[18px] shrink-0 text-ink-2" strokeWidth={1.8} /> {t('roleActions.close')}
               </button>
             )}
             {isClosed && (
               <button type="button" className={item} disabled={busy} onClick={() => void reopen()}>
-                <RotateCcw className="h-[18px] w-[18px] text-ink-2" strokeWidth={1.8} /> {t('roleActions.reopen')}
+                <RotateCcw className="h-[18px] w-[18px] shrink-0 text-ink-2" strokeWidth={1.8} /> {t('roleActions.reopen')}
               </button>
             )}
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import Header from '@/components/Header'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
@@ -48,9 +49,10 @@ export default function NeedPage() {
   const moving = meta.key === 'moving_abroad'
 
   return (
-    <div className="min-h-screen bg-surface-subtle pt-[env(safe-area-inset-top)]" data-testid="need-page">
+    <div className="min-h-screen bg-surface-subtle" data-testid="need-page">
+      <PageSurface tone="subtle" />
       <Header mobileHidden />
-      <DetailNavBar parent={t('needPage.parent')} fallbackPath="/community/brands" onBack={() => navigate(`/community/brands${countryId != null ? `?near=${countryId}` : ''}`)} />
+      <DetailNavBar pinned="subtle" parent={t('needPage.parent')} fallbackPath="/community/brands" onBack={() => navigate(`/community/brands${countryId != null ? `?near=${countryId}` : ''}`)} backTo={`/community/brands${countryId != null ? `?near=${countryId}` : ''}`} />
       <main className="mx-auto max-w-[760px] px-4 pb-28 lg:pt-under-header-lg">
         <h1 className="text-title-xl text-ink-1">{meta.label}</h1>
         <p className="mt-1 text-body text-ink-2">{meta.pageSubtitle}</p>

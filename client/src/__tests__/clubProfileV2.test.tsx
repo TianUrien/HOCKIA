@@ -7,7 +7,7 @@
  */
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import type { ClubMember, ClubOpenRole } from '@/hooks/useClubProfileScrollData'
 
 let openRoles: ClubOpenRole[] = []
@@ -15,14 +15,15 @@ let members: ClubMember[] = []
 
 // The goal card has its own tests (memberGoals); here it only needs to mount.
 vi.mock('@/components/home/goal/GoalCard', () => ({ GoalCard: () => null }))
-vi.mock('@/hooks/useMemberGoal', () => ({ useMyGoal: () => ({ data: null, isLoading: false, refresh: vi.fn() }) }))
+vi.mock('@/hooks/useMemberGoal', () => ({ useGoalPending: () => false, useMyGoal: () => ({ data: null, isLoading: false, refresh: vi.fn() }) }))
 vi.mock('@/hooks/useClubProfileScrollData', () => ({
   useClubProfileScrollData: () => ({
     loading: false, photos: [], members, memberCount: members.length, openRoles, posts: [], postCount: 0,
     worldClub: null, viewsThisWeek: 3, refresh: vi.fn(),
   }),
 }))
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: undefined }) }))
+const steps = vi.hoisted(() => ({ data: undefined as unknown }))
+vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: steps.data }) }))
 vi.mock('@/lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn(), auth: { getSession: vi.fn() } } }))
 vi.mock('@/hooks/useFriendship', () => ({
   useFriendship: () => ({ isFriend: false, isOutgoingRequest: false, isIncomingRequest: false, mutating: false, sendRequest: vi.fn(), acceptRequest: vi.fn() }),
@@ -44,7 +45,7 @@ import type { ClubProfileShape } from '@/pages/ClubDashboard'
 
 const role = (id: string): ClubOpenRole => ({ id, title: 'Midfielder', position: 'midfielder', gender: 'Women', opportunityType: 'player', startDate: null, durationText: null })
 
-function renderScreen(profile: Partial<ClubProfileShape> = {}, props: { readOnly?: boolean; onOpenRoles?: () => void } = {}) {
+function renderScreen(profile: Partial<ClubProfileShape> = {}, props: { readOnly?: boolean; onOpenRoles?: () => void; onEditField?: (f: 'contact' | 'website') => void } = {}) {
   const base = {
     id: 'club-1', role: 'club', full_name: 'Test HC', avatar_url: null, base_location: 'Dublin', nationality: null,
     nationality_country_id: null, club_bio: null, club_history: null, website: null, year_founded: null, email: 'c@x.io',
@@ -55,7 +56,7 @@ function renderScreen(profile: Partial<ClubProfileShape> = {}, props: { readOnly
     <MemoryRouter>
       <ClubProfileV2
         profile={base} readOnly={props.readOnly ?? false} isOwnProfile={!props.readOnly}
-        onEdit={noop} onViewPublic={noop} onMessage={noop} onOpenSquad={noop}
+        onEdit={noop} onEditField={props.onEditField} onViewPublic={noop} onMessage={noop} onOpenSquad={noop}
         onOpenRoles={props.onOpenRoles ?? noop} onPostRole={noop} onOpenPosts={noop} onOpenMedia={noop}
       />
     </MemoryRouter>,
@@ -113,13 +114,57 @@ describe('ClubProfileV2 · squad rail', () => {
 })
 
 describe('ClubProfileV2 · one primary per screen', () => {
-  it('with nothing to review: no Review applicants, View opportunities instead', async () => {
+  it('with nothing to review: no Review applicants; Post (Tonal) and View all (Secondary)', async () => {
     const mod = await import('@/hooks/useRolesHealth')
     vi.spyOn(mod, 'useRolesHealth').mockReturnValue({ roles: [], totals: { openRoles: 1, pending: 0, newApplicants: 0 }, loading: false, failed: false })
     openRoles = [role('r1')]; members = []
     renderScreen()
     expect(screen.getByText('No new applicants')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Review applicants' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'View opportunities' })).toBeTruthy()
+    const post = screen.getByTestId('recruiting-new-opportunity')
+    expect(post).toHaveAccessibleName('Post an opportunity')
+    const view = screen.getByRole('button', { name: 'View all' })
+    // Polish C (UX 2026-12-15): posting is the next move (Tonal), viewing is Secondary; no wrap.
+    expect(post.className).toContain('bg-hockia-soft')
+    expect(view.className).toContain('ring-line')
+    for (const b of [post, view]) expect(b.className).toContain('whitespace-nowrap')
+  })
+})
+
+// The contact email existed, kept private, and the profile asked for it again (iPhone 2026-12-19).
+describe('ClubProfileV2 · a contact email kept private', () => {
+  const kept = { contact_email: 'office@club.test', contact_email_public: false }
+  afterEach(() => { steps.data = undefined })
+
+  it('reads Private for the owner and opens the email editor', () => {
+    const onEditField = vi.fn()
+    renderScreen(kept, { onEditField })
+    expect(screen.queryByText('Add contact email')).toBeNull()
+    expect(screen.queryByText(/office@club/)).toBeNull()
+    fireEvent.click(screen.getByText('Private'))
+    expect(onEditField).toHaveBeenCalledWith('contact')
+  })
+
+  it('never reaches a visitor', () => {
+    const { container } = renderScreen(kept, { readOnly: true })
+    expect(container.textContent).not.toMatch(/Private|office@club/)
+  })
+
+  it('the suggestion asks for a website only', () => {
+    steps.data = { pct: 90, parts: [{ key: 'contact', weight: 10, done: false }] }
+    const onEditField = vi.fn()
+    renderScreen(kept, { onEditField })
+    expect(screen.queryByText('Add a website or email')).toBeNull()
+    expect(screen.getByText('Add a website')).toBeInTheDocument()
+    // The suggestion card comes before the About rows.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0])
+    expect(onEditField).toHaveBeenCalledWith('website')
+  })
+
+  it('still asks for a website or email when there is none', () => {
+    steps.data = { pct: 90, parts: [{ key: 'contact', weight: 10, done: false }] }
+    renderScreen()
+    expect(screen.getByText('Add a website or email')).toBeInTheDocument()
+    expect(screen.getByText('Add contact email')).toBeInTheDocument()
   })
 })

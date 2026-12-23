@@ -3,8 +3,16 @@ import { useLocation, useNavigationType } from 'react-router-dom'
 
 /** In-memory map — fast writes on scroll, survives within a single SPA session */
 const SCROLL_POSITIONS = new Map<string, number>()
+/** Where the member left the screen of this history entry. */
+export const savedScroll = (key: string): number => SCROLL_POSITIONS.get(key) ?? 0
 /** The entry being restored: its own scroll events are not saved meanwhile. */
 let restoringKey: string | null = null
+
+/**
+ * The menu, or a sheet, is open: useBodyScrollLock pins the body, so the window
+ * reads 0. Saving that sent Back from any menu row to the top (2026-12-16).
+ */
+const bodyLocked = () => document.body.style.position === 'fixed'
 
 /**
  * Saves scroll position on scroll events and restores it on POP (back/forward) navigation.
@@ -16,6 +24,14 @@ export function useScrollRestore(ready = true) {
   const location = useLocation()
   const navigationType = useNavigationType()
   const hasRestoredRef = useRef(false)
+  // Back to a list still loading: the page is short, so the browser pulls the
+  // window up. Saving that lost the place it is about to restore (iPhone 17
+  // simulator, the club's Opportunities, 2026-12-19). It holds until the restore
+  // below has read the place: when the cards arrive the browser keeps the foot
+  // of the short page on screen, and that scroll came first (iPhone, same day).
+  const waitingRef = useRef(false)
+  if (navigationType !== 'POP') waitingRef.current = false
+  else if (!ready) waitingRef.current = true
 
   // Reset restoration flag when the location changes
   useEffect(() => {
@@ -35,7 +51,7 @@ export function useScrollRestore(ready = true) {
     const handleScroll = () => {
       cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
-        if (isCurrent() && restoringKey !== key) SCROLL_POSITIONS.set(key, window.scrollY)
+        if (isCurrent() && restoringKey !== key && !waitingRef.current && !bodyLocked()) SCROLL_POSITIONS.set(key, window.scrollY)
       })
     }
 
@@ -53,8 +69,10 @@ export function useScrollRestore(ready = true) {
 
   // Restore scroll position on POP navigation when ready
   useEffect(() => {
-    if (navigationType !== 'POP' || hasRestoredRef.current) return
     if (!ready) return
+    // From here restoringKey guards the place; nothing runs in between.
+    waitingRef.current = false
+    if (navigationType !== 'POP' || hasRestoredRef.current) return
 
     const savedY = SCROLL_POSITIONS.get(location.key)
     if (savedY == null || savedY === 0) {

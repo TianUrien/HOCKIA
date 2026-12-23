@@ -18,8 +18,8 @@
  *   session_source   how the CURRENT session was entered (direct_app for a
  *                    home-screen open on native). Never rewrites first_touch.
  *
- * Persistence follows the analytics identity's consent rule (per-tab until
- * consent, then durable). Normalization labels here are advisory: the
+ * Persistence follows the analytics identity's consent rule (memory until
+ * consent, then durable), and nothing is sent without it. Normalization labels here are advisory: the
  * server re-normalizes on write (record_signup_attribution).
  */
 
@@ -27,6 +27,7 @@ import { Capacitor } from '@capacitor/core'
 import { supabase } from '@/lib/supabase'
 import { getAnonymousId, getDeviceContext, getSessionId, storageRead, storageWrite } from '@/lib/analyticsIdentity'
 import { hostnameOf, normalizeAttribution } from '@/lib/attributionRules'
+import { measurement } from '@/lib/cookieConsent'
 import { isShortLinkPath } from '@/lib/shortLinks'
 
 export const ATTRIBUTION_KEY = 'hockia_attr_v2'
@@ -349,6 +350,7 @@ export function getSessionSource(state: AttributionState): string {
 
 /** Compact snapshot that rides auth metadata through an OAuth round-trip. */
 export function getAttributionSnapshot(): Record<string, unknown> | null {
+  if (measurement() !== 'on') return null
   const s = getAttributionState()
   if (!s?.first) return null
   const f = s.first
@@ -411,7 +413,7 @@ function safeDevice(): string {
 let submitInFlight = false
 
 export function submitSignupAttribution(userId?: string | null): void {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || measurement() !== 'on') return
   try {
     if (submitInFlight) return
     // The flag remembers WHICH account this browser submitted for. A second

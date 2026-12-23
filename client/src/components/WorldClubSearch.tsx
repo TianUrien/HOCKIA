@@ -359,7 +359,7 @@ export default function WorldClubSearch({
         {/* Right side: linked badge or clear */}
         <div className="absolute inset-y-0 right-0 flex items-center pr-2">
           {isField && (isLinked ? (
-            <button type="button" onClick={handleClear} aria-label={t('clubSearch.unlink')} className="flex h-9 w-9 items-center justify-center text-ink-3">
+            <button type="button" onClick={handleClear} aria-label={t('clubSearch.unlink')} className="relative before:absolute before:content-[''] before:-inset-1 flex h-9 w-9 items-center justify-center text-ink-3">
               <X className="h-4 w-4" />
             </button>
           ) : (

@@ -41,7 +41,7 @@
     "leagueWomen": "Damas: {{division}}",
     "leagueMen": "Caballeros: {{division}}",
     "aboutHeading": "Sobre el club",
-    "aboutEmpty": "Describe tu club: su identidad, sus ambiciones y cómo es jugar acá.",
+    "aboutEmpty": "Describe tu club: su identidad, sus ambiciones y cómo es jugar aquí.",
     "historyHeading": "Historia del club"
   },
   "completionArc": {
@@ -89,7 +89,7 @@
   "hero": {
     "openToCoach": "Disponible para entrenar",
     "openToPlay": "Disponible para jugar",
-    "recruiting": "Incorporando",
+    "recruiting": "Buscando incorporaciones",
     "shareTitle": "Perfil de Hockia",
     "linkCopied": "Enlace copiado",
     "friend": {
@@ -460,7 +460,7 @@
       "signing": "Nueva incorporación"
     },
     "signing": {
-      "personSearch": "Buscar jugador/a o entrenador/a...",
+      "personSearch": "Jugador/a o entrenador/a",
       "personEmpty": "No se encontraron jugadores/as ni entrenadores/as",
       "taggedAria": "Se etiquetó a {{name}}. Toca para cambiar",
       "personLabel": "Incorporación (etiquetar integrante)",
@@ -691,7 +691,8 @@
   },
   "postEntry": {
     "member": "Comparte algo de tu hockey",
-    "club": "Comparte novedades de tu club"
+    "club": "Comparte novedades de tu club",
+    "addPhoto": "Agregar fotos"
   },
   "cardMenu": {
     "fallbackName": "esta persona",
@@ -790,8 +791,7 @@
       "cta": "Revisar"
     },
     "quiet": {
-      "title": "{{title}} todavía no tiene postulaciones",
-      "subtitle": "Compártela con tu red",
+      "title": "Todavía no hay postulaciones",
       "cta": "Abrir"
     },
     "available": {
@@ -850,7 +850,7 @@
     "loadFailed": "No se pudieron cargar los comentarios.",
     "empty": "Todavía no hay comentarios. Deja el primero.",
     "emptyDisabled": "Sin comentarios.",
-    "viewProfileAria": "{{name}} — ver perfil",
+    "viewProfileAria": "{{name}}, ver perfil",
     "unnamedAuthor": "Integrante",
     "reply": "Responder",
     "more": "Más",
@@ -911,7 +911,7 @@
       "photoAria": "Foto {{number}} de {{total}}"
     },
     "reference": {
-      "viewProfileAria": "{{name}} — ver perfil",
+      "viewProfileAria": "{{name}}, ver perfil",
       "unnamedMember": "Integrante",
       "nameFallback": "esta persona",
       "label": "Referencia",
@@ -1063,5 +1063,12 @@
     "postAnother": "Publicar otra oportunidad en menos de un minuto",
     "postFirst": "Publicar una oportunidad en menos de un minuto",
     "postAction": "Publicar una oportunidad"
+  },
+  "nationalityAsk": {
+    "title": "¿Cuál es tu nacionalidad?",
+    "body": "Agrega el pasaporte que tienes para ver a qué oportunidades en otros países puedes postularte.",
+    "add": "Agregar nacionalidad",
+    "notNow": "Ahora no",
+    "saved": "Nacionalidad agregada: {{country}}. Puedes cambiarla en Editar perfil."
   }
 }

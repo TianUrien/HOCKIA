@@ -31,6 +31,8 @@ export const SPRING = {
   release: { response: 0.45, damping: 0.62 },
   sheetOpen: { response: 0.48, damping: 0.86 },
   sheetClose: { response: 0.42, damping: 1.0 },
+  /** Sheet inset riding the iOS keyboard (design spec 2026-12-13). */
+  keyboard: { response: 0.38, damping: 1.0 },
   send: { response: 0.42, damping: 0.7 },
   default: { response: 0.42, damping: 0.82 },
 } as const
@@ -93,9 +95,30 @@ export function animateSpring(s: SpringValue, target: number, opts: SpringOption
   }
   active.add(s)
   if (!raf) {
-    last = performance.now()
+    // A frame's timestamp can be earlier than now: counting from now gave the
+    // first step no time at all, a one-frame stall right after a release.
+    last = performance.now() - 16
     raf = requestAnimationFrame(tick)
   }
+}
+
+/** A spring's whole way at 60 frames a second, for element.animate: it goes on while the page is busy. */
+export function springFrames(from: number, to: number, opts: SpringOptions = {}): number[] {
+  const k = Math.pow((2 * Math.PI) / (opts.response ?? SPRING.default.response), 2)
+  const c = (4 * Math.PI * (opts.damping ?? SPRING.default.damping)) / (opts.response ?? SPRING.default.response)
+  let x = from
+  let v = opts.v ?? 0
+  const out = [x]
+  // The last pixels are not seen.
+  while (Math.abs(x - to) > 5e-3 && out.length < 120) {
+    for (let i = 0; i < 4; i++) {
+      v += (-k * (x - to) - c * v) / 240
+      x += v / 240
+    }
+    out.push(x)
+  }
+  out[out.length - 1] = to
+  return out
 }
 
 /** Stop a spring where it is (unmount). */

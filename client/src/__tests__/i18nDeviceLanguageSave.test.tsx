@@ -78,6 +78,34 @@ describe('device language is saved for the server', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
+  it('keeps the language picked on this device when the profile arrives later with another one', async () => {
+    // English picked in Settings; the profile (cached before the switch) still says Spanish.
+    await setLanguage('en', { remember: true })
+    render(<LanguageBoundary><p>app</p></LanguageBoundary>)
+    store.setState(member('es'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const { currentLanguage } = await import('@/i18n')
+    expect(currentLanguage()).toBe('en')
+    // Launching never rewrites a profile that has a language: only a switch does.
+    expect(update).not.toHaveBeenCalled()
+    expect(updateUser).not.toHaveBeenCalled()
+  })
+
+  it('opens a fresh install on an English phone in the profile language and leaves the profile alone', async () => {
+    // Spanish picked on the web; nothing stored on this new device; English device.
+    vi.stubGlobal('navigator', { ...navigator, languages: ['en-US'] })
+    const { applyResolvedLanguage, currentLanguage } = await import('@/i18n')
+    await applyResolvedLanguage() // start-up: no profile yet
+    expect(currentLanguage()).toBe('en')
+    render(<LanguageBoundary><p>app</p></LanguageBoundary>)
+    store.setState(member('es'))
+    await waitFor(() => expect(currentLanguage()).toBe('es'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(update).not.toHaveBeenCalled()
+    expect(updateUser).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull()
+  })
+
   it('writes nothing while signed out', async () => {
     await setLanguage('es')
     render(<LanguageBoundary><p>app</p></LanguageBoundary>)

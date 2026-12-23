@@ -2,11 +2,13 @@
 
 ## iOS (primary)
 - Design at 393 × 852 (iPhone). Respect safe areas once (avoid double insets: body padding + page padding + Capacitor content inset).
+- Detail screens that scroll keep their top bar: `DetailNavBar pinned="white|subtle"` (the bar owns the safe area, so the page does not pad it too). Over a cover, `CoverStatusBar` keeps the clock light until the cover has passed. Bars that follow the scroll read `pageScrollY()`, not `window.scrollY`, which is 0 under a sheet (2026-12-16).
+- Date and month fields need no iPhone-specific classes: `globals.css` makes WebKit respect their column (2026-12-16).
 - Large titles on root tabs, glass nav bars on scroll, bottom sheets with detents, swipe-down to dismiss full-screen views.
 - Liquid-glass style surfaces (blur + highlight) for floating bars and chips over photos.
 
 ## Android
-- Design at 412 × 915. Material navigation bar with a pill indicator on the active tab (no minimising tab bar), Android status bar, gesture handle, system back closes sheets and details (predictive back), Material back arrow in nav bars.
+- Design at 412 × 915. the same floating tab pill as iOS (navigation v2, 2026-12-10; it hides on scroll down on Home, Community and Opportunities and clears the gesture bar), Android status bar, gesture handle, system back closes sheets and details (predictive back), Material back arrow in nav bars.
 - Same tokens, radii and motion springs; haptics map to Android equivalents.
 
 ## Tablets (native)

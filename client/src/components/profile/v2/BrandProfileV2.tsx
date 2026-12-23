@@ -1,9 +1,9 @@
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { openOutbound, tagOutboundLink } from '@/lib/outboundLink'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMyGoal } from '@/hooks/useMemberGoal'
+import { useGoalPending } from '@/hooks/useMemberGoal'
 import { Camera, Check, ChevronRight, Lock, MessageCircle, Package, Plus, Settings, Share, UserPlus } from 'lucide-react'
 import { useMyBrandOffers, useMyBrandOfferTotals } from '@/hooks/useBrandOffers'
 import { OffersCard } from './BrandOffersCard'
@@ -24,11 +24,14 @@ import { instagramHandleOf } from '@/lib/brandEdit'
 import { nextStepPart, NEXT_STEP_COPY, type CompletenessPart } from '@/lib/profileV2'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
 import VerifiedBadge from '@/components/VerifiedBadge'
-import { ProfileViewersSection } from '@/components/ProfileViewersSection'
-import { BottomSheet } from '@/components/ui/BottomSheet'
+import { ProfileViewersSheet } from '@/components/profile/ProfileViewersSheet'
+import { useViewersDeepLink } from '@/hooks/useViewersDeepLink'
 import { BlurImage } from '@/components/home/v1/BlurImage'
+import { useCoverPhotos } from '@/hooks/useCoverPhotos'
+import { CoverPhoto } from './CoverPhoto'
 import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import { cn } from '@/lib/utils'
+import { DrawerMenuButton } from '@/components/nav/NavDrawer'
 import { useQueuedToggle } from '@/hooks/useQueuedToggle'
 import pitchHorizontal from '@/assets/community/pitch-full-horizontal.svg'
 import { CompactHeader, SectionAnchors } from './ProfileChrome'
@@ -45,6 +48,7 @@ import RolePlaceholder from '@/components/RolePlaceholder'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { formatNumber, isEnglish } from '@/i18n/format'
 import { countryLabel } from '@/i18n/countryNames'
+import { startCreate } from '@/components/create/createStartStore'
 
 /**
  * Profile v2 — brand, phone (Figma PR9 public 111:446 · PR13 own 116:654 ·
@@ -90,6 +94,8 @@ export interface BrandProfileV2Props {
   isFollowing?: boolean
   followBusy?: boolean
   onFollow?: () => void
+  /** The brand looking at its own public page: no Follow, no Message, no report menu. */
+  selfPreview?: boolean
   onMessage?: () => void
   canMessage?: boolean
   sendingMessage?: boolean
@@ -157,26 +163,17 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
   const heroRef = useRef<HTMLDivElement>(null)
   const compact = useScrolledPast(heroRef)
   const [bioOpen, setBioOpen] = useState(false)
-  const [viewersOpen, setViewersOpen] = useState(false)
+  // Home's card and the daily notice link here (ruling 2026-10-16): open who viewed you.
+  const [viewersOpen, setViewersOpen] = useViewersDeepLink(owner ? brand.id : null)
   // Rebrand page 27 · Web · Brand dashboard (owner): its own desktop layout.
   const isDesktop = useMediaQuery('(min-width: 1024px)')
-  // Home's views card links here with ?viewers=1 (ruling 2026-10-16): open who viewed you.
-  useEffect(() => {
-    if (!owner) return
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('viewers') !== '1') return
-    setViewersOpen(true)
-    trackDbEvent('profile_viewers_view', 'profile', brand.id, { source: 'home' })
-    params.delete('viewers')
-    const qs = params.toString()
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`)
-  }, [owner, brand.id])
 
   const country = countries.find((c) => c.id === brand.country_id) ?? null
   const countryName = country ? countryLabel(country.common_name || country.name) : null
   const placeLine = countryName ? [country?.flag_emoji, countryName].filter(Boolean).join(' ') : null
   const category = categoryLabel(brand.category)
   const cover = brand.cover_url ?? null
+  const coverPhotos = useCoverPhotos(useMemo(() => (cover ? [cover] : []), [cover]))
   const logo = brand.logo_url ? getImageUrl(brand.logo_url, 'avatar-md') ?? brand.logo_url : null
   const instagram = instagramHandleOf(brand.instagram_url)
   const bio = brand.bio?.trim() || null
@@ -231,13 +228,13 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
   const searches = useSearchAppearances({ profileId: owner ? brand.profile_id : null })
   const myOffers = useMyBrandOffers(Boolean(owner))
   const offerTotals = useMyBrandOfferTotals(Boolean(owner) && myOffers.offers.length > 0)
-  const goal = useMyGoal()
+  const goalPending = useGoalPending()
   // The owner's cards (offers, next step, goal) each load on their own.
   // The offers card grows when its totals land: wait for them too (only asked
   // for when there is an offer; the hook re-renders this when they arrive).
   const queryClient = useQueryClient()
   const totalsPending = Boolean(owner) && myOffers.offers.length > 0 && queryClient.getQueryState(['brand-offers', 'totals', 30])?.status === 'pending'
-  const ownerSettling = Boolean(owner) && (myOffers.isLoading || completeness.isLoading || goal.isLoading || totalsPending)
+  const ownerSettling = Boolean(owner) && (myOffers.isLoading || completeness.isLoading || goalPending || totalsPending)
   const hasOffers = myOffers.offers.length > 0
   const pending = props.pendingInvites ?? []
   // B0/B0b (founder 2026-10-23): empty blocks and all-zero numbers stay hidden.
@@ -267,7 +264,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
     ? { key: 'follow', label: t('profile.bar.following'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'done', onClick: props.onFollow, disabled: props.followBusy, testId: 'brand-follow' }
     : { key: 'follow', label: t('profile.bar.follow'), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: props.onFollow, disabled: props.followBusy, testId: 'brand-follow' }
   const messageButton: ActionBarButton = { key: 'message', label: props.sendingMessage ? t('profile.bar.opening') : t('profile.bar.message'), icon: <MessageCircle className="h-5 w-5" strokeWidth={1.8} />, tone: 'secondary', onClick: props.onMessage, disabled: props.sendingMessage, testId: 'brand-message' }
-  const buttons: ActionBarButton[] = owner ? [] : props.canMessage ? [followButton, messageButton] : [followButton]
+  const buttons: ActionBarButton[] = owner || props.selfPreview ? [] : props.canMessage ? [followButton, messageButton] : [followButton]
 
 
   // Shared by the phone page and the desktop dashboard.
@@ -315,6 +312,16 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
               <Lock className="h-3 w-3" strokeWidth={2} aria-hidden="true" /> {t('profile.reach.seeViewers')} <ChevronRight className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
             </button>
   )
+  // The menu's "Open to partners" lands on the switch itself, once the cards above it are in place.
+  const partnersRef = useRef<HTMLDivElement>(null)
+  const { search, key: locationKey } = useLocation()
+  const toPartners = Boolean(owner) && new URLSearchParams(search).get('section') === 'partners'
+  useEffect(() => {
+    if (!toPartners || ownerSettling) return
+    const id = window.setTimeout(() => partnersRef.current?.scrollIntoView({ block: 'center' }), 50)
+    return () => window.clearTimeout(id)
+  }, [toPartners, ownerSettling, locationKey])
+
   const partnersRow = (
             <div className="flex items-center gap-3 rounded-[20px] bg-surface-subtle px-4 py-3.5">
               <span className="min-w-0 flex-1">
@@ -350,7 +357,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
     )
   })
 
-  const moreMenu = (cls: string) => (!owner ? <ProfileActionMenu targetId={brand.profile_id} targetName={brand.name} triggerClassName={cls} iconClassName="h-[22px] w-[22px]" /> : null)
+  const moreMenu = (cls: string) => (!owner && !props.selfPreview ? <ProfileActionMenu targetId={brand.profile_id} targetName={brand.name} triggerClassName={cls} iconClassName="h-[22px] w-[22px]" /> : null)
 
   const anchors = ANCHORS.filter((id) => (
     id === 'products' ? owner || props.products.length > 0
@@ -360,16 +367,13 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
   )).map((id) => ({ id, label: t(`profile.anchor.${id}`) }))
 
   const viewersSheet = owner ? (
-    <BottomSheet open={viewersOpen} onClose={() => setViewersOpen(false)} ariaLabel={t('profile.reach.sheetLabel')}>
-      <div className="px-1 pb-4">
-        {(searches.summary?.total ?? 0) > 0 && (
-          <p className="px-3 pb-2 text-secondary text-ink-2" data-testid="brand-viewers-searches">
-            {t('profile.reach.searches', { count: searches.summary?.total ?? 0, n: count(searches.summary?.total ?? 0) })}
-          </p>
-        )}
-        <ProfileViewersSection />
-      </div>
-    </BottomSheet>
+    <ProfileViewersSheet open={viewersOpen} onClose={() => setViewersOpen(false)}>
+      {(searches.summary?.total ?? 0) > 0 && (
+        <p className="px-3 pb-2 text-secondary text-ink-2" data-testid="brand-viewers-searches">
+          {t('profile.reach.searches', { count: searches.summary?.total ?? 0, n: count(searches.summary?.total ?? 0) })}
+        </p>
+      )}
+    </ProfileViewersSheet>
   ) : null
 
   // Rebrand page 27 · Web · Brand dashboard (owner), ≥1024: cover band,
@@ -399,7 +403,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h1 className="min-w-0 truncate font-display text-[30px] font-bold leading-[1.15] tracking-[-0.03em] text-ink-1">{brand.name}</h1>
+                <h1 className="-mb-1 min-w-0 truncate pb-1 font-display text-[30px] font-bold leading-[1.15] tracking-[-0.03em] text-ink-1">{brand.name}</h1>
                 <VerifiedBadge verified={brand.is_verified} className="shrink-0" />
               </div>
               <p className="mt-1 truncate text-[15px] leading-[1.45] text-ink-2">{[category, placeLine].filter(Boolean).join(', ')}</p>
@@ -413,7 +417,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
           <div className="mt-6 grid grid-cols-[minmax(0,1fr)_360px] items-start gap-6 min-[1440px]:grid-cols-[minmax(0,1fr)_416px]">
             <div className="flex min-w-0 flex-col gap-6">
               {!myOffers.isLoading && (
-                <OffersCard desktop offers={myOffers.offers} totals={offerTotals} onCreate={() => navigate('/dashboard/offers/new')} onOpen={() => navigate('/dashboard/offers')} onResults={() => navigate('/dashboard/results')} />
+                <OffersCard desktop offers={myOffers.offers} totals={offerTotals} onCreate={() => startCreate('campaign', navigate)} onOpen={() => navigate('/dashboard/offers')} onResults={() => navigate('/dashboard/results')} />
               )}
               {showInvites && invitesCard}
               <GoalCard />
@@ -486,10 +490,11 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
 
       {/* Hero */}
       <ProfileLayout actions={buttons} hero={<div ref={heroRef}>
-        <section className={cn('relative w-full overflow-hidden bg-ink-1', cover ? 'h-[480px] lg:h-[min(480px,max(400px,calc(100dvh-200px)))] xl:h-[min(640px,max(400px,calc(100dvh-200px)))]' : 'h-[360px] lg:h-[min(450px,max(400px,calc(100dvh-200px)))] xl:h-[min(600px,max(400px,calc(100dvh-200px)))]')} data-testid="brand-hero" style={cover ? undefined : { backgroundImage: BRAND_GRADIENT }}>
+        <section className={cn('relative w-full overflow-hidden', cover ? 'h-[480px] lg:h-[min(480px,max(400px,calc(100dvh-200px)))] xl:h-[min(640px,max(400px,calc(100dvh-200px)))]' : 'h-[360px] lg:h-[min(450px,max(400px,calc(100dvh-200px)))] xl:h-[min(600px,max(400px,calc(100dvh-200px)))]')} data-testid="brand-hero" style={{ backgroundImage: BRAND_GRADIENT }}>
+          {/* The brand colour is the base; the cover photo goes over it once decoded. */}
           {cover
-            ? <BlurImage src={getImageUrl(cover, 'lightbox') ?? cover} lqip={getLqipUrl(cover)} eager className="absolute inset-0 h-full w-full" />
-            // No cover (as the other roles): brand gradient + faint pitch lines, shorter hero.
+            ? <CoverPhoto url={coverPhotos.isReady(cover) ? cover : null} />
+            // No cover (as the other roles): faint pitch lines, shorter hero.
             : <img src={pitchHorizontal} alt="" aria-hidden="true" className="absolute inset-x-0 top-[60px] h-[200px] w-full" />}
           {!cover && owner && (
             <button type="button" onClick={props.onEdit} className="absolute left-1/2 top-[38%] z-10 flex h-[104px] w-[104px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1.5 rounded-full border-2 border-dashed border-white/50 bg-white/10 text-[13px] font-semibold text-white" data-testid="brand-hero-add-cover">
@@ -500,9 +505,10 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
           <div className="absolute inset-x-4 top-[max(env(safe-area-inset-top),12px)] flex items-center justify-between pt-1">
             {owner
               // With no cover the "Add a cover" circle is the one camera action.
-              ? (cover ? <button type="button" onClick={props.onEdit} aria-label={t('profile.hero.editCover')} className={GLASS_BTN}><Camera className="h-[22px] w-[22px]" strokeWidth={1.6} /></button> : <span />)
+              ? <DrawerMenuButton className={GLASS_BTN} />
               : <button type="button" onClick={back} aria-label={t('profile.hero.back')} className={cn(GLASS_BTN, 'lg:invisible')}><BackGlyph className="h-[22px] w-[22px]" strokeWidth={1.8} /></button>}
             <div className="flex items-center gap-2">
+              {owner && cover && <button type="button" onClick={props.onEdit} aria-label={t('profile.hero.editCover')} className={GLASS_BTN}><Camera className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>}
               <button type="button" onClick={() => void share()} aria-label={t('profile.hero.share')} className={GLASS_BTN}><Share className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>
               {owner
                 ? <button type="button" onClick={() => navigate('/settings')} aria-label={t('profile.hero.settings')} className={GLASS_BTN}><Settings className="h-[22px] w-[22px]" strokeWidth={1.6} /></button>
@@ -528,8 +534,8 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
             {placeLine && <p className="max-w-full truncate text-secondary text-white/85">{placeLine}</p>}
           </div>
           {brand.open_to_partners && (
-            <span className={cn('absolute right-4 bottom-[132px] inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="brand-partners-pill">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#4ade80]" aria-hidden="true" /> {t('profile.partners.pill')}
+            <span className={cn('absolute right-4 bottom-[132px] inline-flex items-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] px-2.5 py-[5px] text-caption font-semibold text-white', GLASS)} data-testid="brand-partners-pill">
+              {t('profile.partners.pill')}
             </span>
           )}
         </section>
@@ -548,7 +554,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
             <OffersCard
               offers={myOffers.offers}
               totals={offerTotals}
-              onCreate={() => navigate('/dashboard/offers/new')}
+              onCreate={() => startCreate('campaign', navigate)}
               onOpen={() => navigate('/dashboard/offers')}
               onResults={() => navigate('/dashboard/results')}
             />
@@ -565,7 +571,7 @@ export default function BrandProfileV2(props: BrandProfileV2Props) {
           {showReach && <div className="px-4" data-testid="brand-private-stats">{reachStats}{seeViewers}</div>}
 
           {/* Open to partners */}
-          <div className="px-4">{partnersRow}</div>
+          <div ref={partnersRef} className="scroll-mt-32 px-4">{partnersRow}</div>
           </>}
         </div>
       )}

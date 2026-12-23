@@ -202,7 +202,7 @@ export default defineConfig(({ mode, command }) => {
           // hard way 2026-07-29). The SW fetches it at install time.
           additionalManifestEntries: [{ url: '/app.html', revision: String(Date.now()) }],
           // llms.txt is a text file for AI crawlers, never the app shell.
-          navigateFallbackDenylist: [/^\/api/, /^\/auth/, /^\/llms\.txt$/, /^\/sitemap\.xml$/],
+          navigateFallbackDenylist: [/^\/api/, /^\/auth/, /^\/llms\.txt$/, /^\/sitemap\.xml$/, /^\/es\/?$/, /^(\/es)?\/(about|faq|developers)\/?$/],
           // A new worker WAITS until the user taps Reload (SKIP_WAITING
           // message from src/lib/swUpdate.ts); once activated it claims the
           // open clients so the reload lands on the new build.
@@ -300,6 +300,9 @@ export default defineConfig(({ mode, command }) => {
       }
     },
     define: {
+      // Sentry's own debug logging, which only speaks with `debug: true`.
+      // Their documented switch to leave it out of production bundles.
+      ...(command === 'build' ? { __SENTRY_DEBUG__: 'false' } : {}),
       // These feed supabase.ts's `process.env.*` branch, which is DEAD CODE
       // in the browser/WebView (typeof process === 'undefined' there — we
       // don't polyfill process), so the active client always resolves via

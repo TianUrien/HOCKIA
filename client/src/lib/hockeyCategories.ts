@@ -16,6 +16,24 @@ export const PLAYING_CATEGORIES = [
 
 export type PlayingCategory = typeof PLAYING_CATEGORIES[number]
 
+/**
+ * What a player may choose for their own category (fault 60). Hockia players
+ * are adults: Girls and Boys describe the teams a coach works with and the
+ * opportunities a club posts, never the player.
+ */
+export const PLAYER_OWN_CATEGORIES = ['adult_women', 'adult_men', 'mixed'] as const satisfies readonly PlayingCategory[]
+
+/**
+ * The choices to show a player: the three above, plus the value they already
+ * have when it is an older one (Girls or Boys), so the form never shows
+ * nothing selected and never rewrites it for them.
+ */
+export function playerCategoryChoices(current: string | null | undefined): PlayingCategory[] {
+  const own: PlayingCategory[] = [...PLAYER_OWN_CATEGORIES]
+  const kept = PLAYING_CATEGORIES.find((c) => c === current)
+  return kept && !own.includes(kept) ? [...own, kept] : own
+}
+
 /** "Any category" sentinel for coaches and umpires who are open to all. */
 export const ANY_CATEGORY = 'any' as const
 

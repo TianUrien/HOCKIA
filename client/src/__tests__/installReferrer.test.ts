@@ -10,7 +10,7 @@ vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => m.platform !== 'web', getPlatform: () => m.platform },
   registerPlugin: () => ({ getReferrer: m.getReferrer }),
 }))
-vi.mock('@/lib/cookieConsent', () => ({ getConsentStatus: () => m.consent }))
+vi.mock('@/lib/cookieConsent', () => ({ getConsentStatus: () => m.consent, measurement: () => (m.consent === 'accepted' ? 'on' : 'held'), onConsentChange: () => () => {} }))
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: vi.fn() } }))
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }))
 vi.mock('@/lib/analyticsIdentity', async (orig) => {

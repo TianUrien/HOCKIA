@@ -111,9 +111,9 @@ export function toReviewClosedNote(p: Pick<Pipeline, 'noReply' | 'withdrawn'>): 
  * and created_at can predate publishing (drafts), so neither describes when
  * applications came in.
  */
-export function appliedSinceLine(apps: { status: AppStatus; appliedAt: string | null }[], formatDay: (iso: string) => string | null): string {
+export function appliedSinceLine(apps: { status: AppStatus; appliedAt: string | null }[], formatDay: (iso: string) => string | null, closed = false): string {
   const counted = apps
-  if (!counted.length) return tClub('recruitingCopy.noApplicants')
+  if (!counted.length) return closed ? tClub('clubRoles.noApplicantsClosed') : tClub('recruitingCopy.noApplicants')
   const first = counted.map((a) => a.appliedAt).filter((x): x is string => Boolean(x)).sort()[0]
   const day = first ? formatDay(first) : null
   return day ? tClub('recruitingCopy.appliedSince', { count: counted.length, day }) : tClub('recruitingCopy.applied', { count: counted.length })
@@ -130,6 +130,22 @@ export function waitingNotice(pendingAppliedAt: (string | null)[], expiryDays = 
     : days === 0 ? tClub('recruitingCopy.oldestClosesToday')
     : tClub('recruitingCopy.oldestClosesIn', { count: days })
   return { title, detail }
+}
+
+/**
+ * The opportunity holding the oldest application still waiting for a reply,
+ * read from the dates themselves, not from the order of the list (a
+ * highlighted card can sit on top). Null when nobody is waiting.
+ */
+export function oldestWaitingRoleId(roles: { id: string; pendingAppliedAt: (string | null)[] }[]): string | null {
+  let best: { id: string; at: number } | null = null
+  for (const role of roles) {
+    for (const date of role.pendingAppliedAt) {
+      const at = date ? new Date(date).getTime() : NaN
+      if (!Number.isNaN(at) && (!best || at < best.at)) best = { id: role.id, at }
+    }
+  }
+  return best?.id ?? null
 }
 
 export type FitState = 'green' | 'yellow' | 'grey'
@@ -315,7 +331,18 @@ export function decisionToast(firstName: string, status: 'shortlisted' | 'maybe'
     : tClub('recruitingCopy.toast.declined', { name: firstName })
 }
 
-/** "Player · Midfielder · Defender" — the role line under every person row. */
+/**
+ * The role line on a list where everyone is a player (Find players, Shortlist,
+ * Hockia suggests, applicants of a player opportunity): the positions alone,
+ * because "Player" says nothing there. Falls back to the full line when there
+ * is no position, or when the person is not a player.
+ */
+export function playerPositionsLine(p: { role: string | null; position: string | null; secondaryPosition: string | null }): string {
+  if ((p.role ?? 'player') !== 'player' || !(p.position || p.secondaryPosition)) return personRoleLine(p)
+  return [p.position, p.secondaryPosition].filter((v, i, a): v is string => Boolean(v) && a.indexOf(v) === i).map((v) => humanizeToken(v) ?? v).join(', ')
+}
+
+/** "Player, Midfielder, Defender" — the role line under every person row. */
 export function personRoleLine(p: { role: string | null; position: string | null; secondaryPosition: string | null }): string {
   const positions = [p.position, p.secondaryPosition].filter((v, i, a): v is string => Boolean(v) && a.indexOf(v) === i).map((v) => humanizeToken(v) ?? v)
   return [roleLabel((p.role ?? 'player') as 'player'), ...positions].join(', ')

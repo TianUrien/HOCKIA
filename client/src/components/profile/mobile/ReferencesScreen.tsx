@@ -1,5 +1,6 @@
+import { relationshipText } from '@/lib/referenceRelationships'
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronRight } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
@@ -12,7 +13,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useFriendsList } from '@/hooks/useFriendsList'
 import { useTrustedReferences, type PublicReferenceCard } from '@/hooks/useTrustedReferences'
 import { getImageUrl } from '@/lib/imageUrl'
-import { humanizeToken, identityLine } from '@/lib/identity'
+import { identityLine } from '@/lib/identity'
 import { profilePath } from '@/lib/profileNavigation'
 import { cn } from '@/lib/utils'
 import { intlLocale, isEnglish } from '@/i18n/format'
@@ -57,7 +58,7 @@ function monthYear(iso: string | null | undefined): string | null {
 
 type Author = PublicReferenceCard['profile']
 function authorLine(author: Author, relationship: string): string {
-  const rel = humanizeToken(relationship)
+  const rel = relationshipText(relationship)
   const detail = author?.role === 'coach' || author?.role === 'player' ? [rel, author.currentClub].filter(Boolean).join(', ') : rel
   return identityLine(author?.role, detail)
 }
@@ -82,7 +83,10 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
   const [openId, setOpenId] = useState<string | null>(initialReferenceId)
   // Arrived from a profile card → back returns to the profile, not the list.
   const [cameFromProfile, setCameFromProfile] = useState(Boolean(initialReferenceId))
-  const [asking, setAsking] = useState(false)
+  // ?ask=<friend> opens the request with that friend picked (Home's "new friend" card).
+  const [searchParams] = useSearchParams()
+  const [askFriendId, setAskFriendId] = useState(own ? searchParams.get('ask') : null)
+  const [asking, setAsking] = useState(Boolean(askFriendId))
   const [writingId, setWritingId] = useState<string | null>(null)
   // Withdrawing has no undo — always confirmed first (same pattern as Delete
   // on Career entry).
@@ -117,7 +121,7 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
     return (
       <div className="min-h-screen bg-white pb-24 lg:hidden" data-testid="reference-detail-screen">
         <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-          <DetailNavBar parent={firstName ?? t('references.screen.detailParent')} title={t('references.screen.detailTitle')} showParent onBack={() => { if (cameFromProfile) onBack(); else setOpenId(null) }} />
+          <DetailNavBar parent={firstName ?? t('references.screen.detailParent')} title={t('references.screen.detailTitle')} onBack={() => { if (cameFromProfile) onBack(); else setOpenId(null) }} />
         </div>
         <div className="px-5 pt-3">
           <button type="button" onClick={() => goToAuthor(author)} className="flex w-full items-center gap-3.5 text-left">
@@ -135,7 +139,7 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
           <p className="mt-2 whitespace-pre-line text-[20px] leading-[28px] text-ink-1" data-testid="reference-detail-quote">{open.endorsementText?.trim() || (firstName ? t('references.screen.vouchesNamed', { author: name, name: firstName }) : t('references.screen.vouches', { author: name }))}</p>
 
           <div className="mt-7 divide-y divide-line" data-testid="reference-facts">
-            <DetailRowItem align="start" label={t('references.screen.relationship')} value={humanizeToken(open.relationshipType)} />
+            <DetailRowItem align="start" label={t('references.screen.relationship')} value={relationshipText(open.relationshipType)} />
             <DetailRowItem align="start" label={t('references.screen.written')} value={writtenDate ? t('references.screen.writtenOnDate', { date: writtenDate }) : t('references.screen.writtenOn')} />
             <DetailRowItem align="start" tone="gold" label={t('references.screen.status')} value={<span className="flex items-start gap-1"><Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" /> {approvedBy}</span>} />
           </div>
@@ -148,7 +152,7 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
   return (
     <div className="min-h-screen bg-white pb-24 lg:hidden" data-testid={own ? 'references-screen-own' : 'references-screen-public'}>
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={own ? t('references.screen.parent') : firstName ?? t('references.screen.parent')} title={count === null ? t('references.screen.title') : t('references.screen.titleCount', { count, total: count })} showParent onBack={onBack} />
+        <DetailNavBar parent={own ? t('references.screen.parent') : firstName ?? t('references.screen.parent')} title={count === null ? t('references.screen.title') : t('references.screen.titleCount', { count, total: count })} onBack={onBack} />
       </div>
 
       <div className="flex flex-col gap-3 px-5 pt-2">
@@ -176,14 +180,19 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
               {incoming.map((r) => {
                 const who = r.requesterProfile?.fullName?.trim() || t('references.screen.fallbackName')
                 return (
-                  <li key={r.id} className="flex items-center gap-3 py-2.5">
-                    <EntityAvatar src={authorAvatar(r.requesterProfile)} name={who} role={r.requesterProfile?.role} size={40} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-row font-semibold text-ink-1">{who}</span>
-                      <span className="block truncate text-secondary text-ink-2">{humanizeToken(r.relationshipType)}</span>
-                    </span>
-                    <button type="button" onClick={() => void mine.respondToRequest({ referenceId: r.id, accept: false })} className={buttonClassName({ variant: 'tertiary', size: 'small', radius: 'rounded-full', className: 'px-2' })}>{t('references.screen.incomingDecline')}</button>
-                    <button type="button" onClick={() => setWritingId(r.id)} className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full' })}>{t('references.screen.incomingWrite')}</button>
+                  <li key={r.id} className="py-2.5" data-testid="reference-request">
+                    {/* The name and the relationship have the row's width; the answers sit under them (fault 65). */}
+                    <div className="flex items-center gap-3">
+                      <EntityAvatar src={authorAvatar(r.requesterProfile)} name={who} role={r.requesterProfile?.role} size={40} />
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 block text-row font-semibold text-ink-1">{who}</span>
+                        <span className="block truncate text-secondary text-ink-2">{relationshipText(r.relationshipType)}</span>
+                      </span>
+                    </div>
+                    <div className="mt-1 flex justify-end gap-2">
+                      <button type="button" onClick={() => void mine.respondToRequest({ referenceId: r.id, accept: false })} className={buttonClassName({ variant: 'tertiary', size: 'small', radius: 'rounded-full', className: 'min-h-11 px-3' })}>{t('references.screen.incomingDecline')}</button>
+                      <button type="button" onClick={() => setWritingId(r.id)} className={buttonClassName({ variant: 'tonal', size: 'small', radius: 'rounded-full', className: 'min-h-11' })}>{t('references.screen.incomingWrite')}</button>
+                    </div>
                   </li>
                 )
               })}
@@ -252,12 +261,13 @@ export default function ReferencesScreen({ profileId, profileName, profileRole, 
       {own && (
         <AddReferenceModal
           isOpen={asking}
-          onClose={() => setAsking(false)}
+          onClose={() => { setAsking(false); setAskFriendId(null) }}
           friends={friendOptions}
           onSubmit={refs.requestReference}
           isSubmitting={refs.isMutating('request')}
           remainingSlots={refs.maxReferences - refs.acceptedCount}
           requesterRole={profileRole}
+          preselectedFriendId={askFriendId}
         />
       )}
       <ConfirmActionModal

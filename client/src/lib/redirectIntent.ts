@@ -12,6 +12,13 @@ import { isSafeRedirectPath } from '@/lib/safeRedirect'
  */
 export const REDIRECT_INTENT_KEY = 'hockia-redirect-after-login'
 
+/**
+ * Where a signed-in member lands when nothing else was asked for: launch,
+ * sign-in and the website's front page (founder 2026-12-17; it was their own
+ * profile). A saved destination always wins. Finishing set-up is separate.
+ */
+export const SIGNED_IN_START = '/home'
+
 export function stashRedirectIntent(next: string | null | undefined): void {
   if (!next || !isSafeRedirectPath(next)) return
   try {
@@ -19,6 +26,11 @@ export function stashRedirectIntent(next: string | null | undefined): void {
   } catch {
     /* incognito / storage-disabled browsers just lose the next param */
   }
+}
+
+/** The sign-in page, remembering the page the visitor is on (AuthScreen reads `?next=`, not location.state). */
+export function signInPath(from: string): string {
+  return isSafeRedirectPath(from) ? `/signin?next=${encodeURIComponent(from)}` : '/signin'
 }
 
 export function clearRedirectIntent(): void {

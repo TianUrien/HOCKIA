@@ -34,18 +34,17 @@ describe('Card / Role', () => {
     expect(buttons[0].querySelector('a, button')).toBeNull()
     fireEvent.click(buttons[0])
     expect(onOpen).toHaveBeenCalled()
-    expect(screen.queryByTestId('applied-tag')).toBeNull()
+    expect(screen.queryByTestId('role-card-applied')).toBeNull()
   })
-  it('Applied: a neutral "Applied" tag right after the team tag, no Tonal button', () => {
+  it('Applied: the footer status reads "Applied", in quiet grey, and there is no Tonal button', () => {
     card(true)
     expect(screen.getByTestId('role-card')).toHaveAttribute('data-status', 'applied')
     expect(screen.queryByRole('button', { name: /^Applied$/ })).toBeNull()
-    const tag = screen.getByTestId('applied-tag')
-    expect(tag).toHaveTextContent('Applied')
-    expect(tag.className).toContain('bg-surface-muted')
-    expect(tag.className).toContain('text-ink-2')
-    expect(tag.className).not.toMatch(/brand|hockia|amber/)
-    expect(screen.getByTestId('category-tag').nextElementSibling).toBe(tag)
+    const status = screen.getByTestId('role-card-applied')
+    expect(status).toHaveTextContent('Applied')
+    expect(status.className).toContain('text-ink-2')
+    expect(status.className).toContain('shrink-0')
+    expect(status.className).not.toMatch(/brand|hockia|amber|warning/)
     expect(screen.getAllByRole('button')).toHaveLength(1)
   })
   it('coach roles get the position + the team tag in its category colour too', () => {
@@ -54,9 +53,11 @@ describe('Card / Role', () => {
     expect(screen.getByTestId('category-tag').className).toContain('bg-category-men-soft')
     expect(screen.queryByText("Head coach · Men's")).toBeNull()
   })
-  it('shows "Club · flag city · league", a category-coloured team tag and the closing status', () => {
-    card(false, { application_deadline: '2027-02-13' })
-    expect(screen.getByTestId('role-card-subline')).toHaveTextContent('Hockey Team Bologna, 🇮🇹 Bologna, Serie A1')
+  it('shows "Club, flag city", the league on its own line, a category-coloured team tag and the closing status', () => {
+    // Listed more than 7 days ago: within 7 days the footer says "New" (fault 53, 2026-12-22).
+    card(false, { application_deadline: '2027-02-13', created_at: new Date(Date.now() - 10 * 86_400_000).toISOString() })
+    expect(screen.getByTestId('role-card-subline')).toHaveTextContent(/^Hockey Team Bologna, 🇮🇹 Bologna$/)
+    expect(screen.getByTestId('role-card-league')).toHaveTextContent(/^Serie A1$/)
     expect(screen.getByTestId('category-tag').className).toMatch(/bg-category-(women|men|mixed)-soft/)
     expect(screen.getByTestId('role-card-apply-by').textContent).toBe('Closes 13 Feb')
   })

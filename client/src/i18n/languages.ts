@@ -30,7 +30,7 @@ export function matchUiLanguage(tag: string | null | undefined): UiLanguage | nu
 export interface ResolveLanguageInput {
   /** profiles.ui_language: the member's saved choice (null = follow the device). */
   profileChoice?: string | null
-  /** A choice stored on this device before signing in. */
+  /** The choice made on this device (the switch, signed in or not). */
   storedChoice?: string | null
   /** navigator.languages, most preferred first. */
   deviceLanguages?: readonly string[]
@@ -38,11 +38,15 @@ export interface ResolveLanguageInput {
 }
 
 /**
- * First match wins: saved profile choice, choice stored on this device,
- * device language (most preferred first, unless auto-detect is off), English.
+ * First match wins: the choice made on this device, the profile's saved
+ * choice, device language (most preferred first, unless auto-detect is off),
+ * English. This device's choice comes first: the profile can arrive late or
+ * from a cache older than the switch (Android, 2026-12-18: English picked in
+ * Settings, Spanish again after a relaunch), and a member who picked a
+ * language here must never see the app change it back.
  */
 export function resolveLanguage(input: ResolveLanguageInput): UiLanguage {
-  const explicit = matchUiLanguage(input.profileChoice) ?? matchUiLanguage(input.storedChoice)
+  const explicit = matchUiLanguage(input.storedChoice) ?? matchUiLanguage(input.profileChoice)
   if (explicit) return explicit
   if (input.autoDetect ?? AUTO_DETECT_DEVICE_LANGUAGE) {
     for (const tag of input.deviceLanguages ?? []) {

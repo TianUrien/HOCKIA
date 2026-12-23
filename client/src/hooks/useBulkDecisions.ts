@@ -5,6 +5,7 @@ import { useUndoToast } from '@/lib/undoToast'
 import { useToastStore } from '@/lib/toast'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { bulkDecisionToast, firstWord, personalDeclineNote } from '@/lib/declineNotes'
+import { tRecruiting } from '@/i18n/ns/recruiting'
 import type { Json } from '@/lib/database.types'
 
 /**
@@ -27,8 +28,8 @@ export function useBulkDecisions(roleId: string) {
     const done = () => {
       settled += 1
       if (settled < rows.length) return
-      if (refused) addToast(refused === 1 ? '1 application changed before your decision was saved, so it was left as it is.' : `${refused} applications changed before your decision was saved, so they were left as they are.`, 'info')
-      if (failed) addToast(failed === 1 ? 'Couldn’t save 1 decision. Please try again.' : `Couldn’t save ${failed} decisions. Please try again.`, 'error')
+      if (refused) addToast(tRecruiting('declineNotes.bulkChanged', { count: refused }), 'info')
+      if (failed) addToast(tRecruiting('declineNotes.bulkFailed', { count: failed }), 'error')
     }
     for (const a of rows) {
       const id = a.applicationId

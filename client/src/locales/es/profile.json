@@ -1,4 +1,9 @@
 {
+  "profileLeaf": {
+    "parent": "Perfil",
+    "posts": "Publicaciones",
+    "comments": "Comentarios"
+  },
   "dashboardRouter": {
     "loadError": {
       "title": "Algo salió mal al cargar tu perfil.",
@@ -491,7 +496,7 @@
       "title": "Solicitudes recibidas",
       "subtitle": "Aprueba o rechaza las solicitudes pendientes de otras personas.",
       "emptyTitle": "No hay solicitudes nuevas por ahora",
-      "emptyBody": "Las solicitudes pendientes van a aparecer acá."
+      "emptyBody": "Las solicitudes pendientes van a aparecer aquí."
     },
     "sent": {
       "title": "Enviadas",
@@ -534,7 +539,7 @@
       "umpire": "Notas de colegas en Hockia.",
       "club": "Notas de jugadores/as, entrenadores/as y visitantes.",
       "brand": "Notas de la comunidad de Hockia.",
-      "default": "Testimonios verificados de integrantes de Hockia."
+      "default": "Lo que dicen otros integrantes."
     },
     "ownerHint": {
       "umpire": "No puedes comentar en tu propio perfil, pero otras personas sí. Pide uno a colegas, a quienes designan o a entrenadores/as.",
@@ -792,9 +797,13 @@
     "openRolesWithNames_many": "{{count}} oportunidades abiertas: {{names}}",
     "openRolesWithNames_other": "{{count}} oportunidades abiertas: {{names}}",
     "postToReceive": "Publica una oportunidad para que deportistas puedan postularse",
+    "review": "Revisar",
     "reviewApplicants": "Revisar postulaciones",
     "postOpportunity": "+ Publicar una oportunidad",
-    "viewOpportunities": "Ver oportunidades"
+    "viewOpportunities": "Ver oportunidades",
+    "newOpportunity": "Publicar",
+    "viewAll": "Ver todas",
+    "newOpportunityAria": "Publicar una oportunidad"
   },
   "umpireProfileV2": {
     "anchors": {
@@ -829,15 +838,18 @@
     "action": {
       "friends": "Conexión",
       "requested": "Solicitud enviada",
+      "requestedShort": "Enviada",
       "accept": "Aceptar",
       "addFriend": "Agregar conexión",
+      "addFriendNamed": "Conectar con {{name}}",
+      "addFriendShort": "Conectar",
       "opening": "Abriendo…",
       "message": "Mensaje"
     },
     "addLevelLine": "Agregar tu nivel de arbitraje",
     "previewPublic": "Alguien en Hockia",
     "previewPublicDetail": "Lo que ven deportistas, clubes y ligas",
-    "statsEmpty": "Tus estadísticas aparecen acá cuando otras personas empiecen a ver tu perfil",
+    "statsEmpty": "Tus estadísticas aparecen aquí cuando otras personas empiecen a ver tu perfil",
     "federation": {
       "label": "Federación",
       "add": "Agregar tu federación",
@@ -923,11 +935,16 @@
     "action": {
       "friends": "Conexión",
       "requested": "Solicitud enviada",
+      "requestedShort": "Enviada",
       "accept": "Aceptar",
       "addFriend": "Agregar conexión",
+      "addFriendNamed": "Conectar con {{name}}",
+      "addFriendShort": "Conectar",
       "opening": "Abriendo…",
       "message": "Mensaje",
       "shortlisted": "En preselección",
+      "shortlistedNamed": "En la lista de preselección",
+      "shortlistedShort": "En la lista",
       "shortlist": "Preseleccionar"
     },
     "menu": {
@@ -963,11 +980,12 @@
     "roles": {
       "title": "Oportunidades abiertas",
       "post": "+ Publicar",
-      "seeAll": "Ver todo",
+      "seeAll": "Ver todas",
       "empty": "No hay oportunidades abiertas por ahora.",
       "seeAllCount_one": "Ver {{count}} oportunidad",
       "seeAllCount_many": "Ver las {{count}} oportunidades",
-      "seeAllCount_other": "Ver las {{count}} oportunidades"
+      "seeAllCount_other": "Ver las {{count}} oportunidades",
+      "postAria": "Publicar una oportunidad"
     },
     "references": {
       "title": "Referencias",
@@ -984,6 +1002,7 @@
     "career": {
       "title": "Trayectoria",
       "seeAll": "Ver todo ({{count}})",
+      "edit": "Editar",
       "addFirst": "Agregar tu primer club",
       "fillWithAi": "Completar mi perfil con Hockia AI",
       "fillWithAiDetail": "A partir de tu CV, fotos, enlaces o unas líneas. Lo revisas antes de guardar."
@@ -1024,6 +1043,7 @@
     "career": {
       "title": "Trayectoria",
       "seeAll": "Ver todo ({{count}})",
+      "edit": "Editar",
       "addFirst": "Agregar tu primer club"
     },
     "skills": {
@@ -1070,7 +1090,6 @@
     }
   },
   "publicUmpireProfile": {
-    "loading": "Cargando el perfil de árbitro/a...",
     "errors": {
       "invalidUrl": "La URL del perfil no es válida",
       "notFound": "No se encontró el perfil de árbitro/a.",
@@ -1082,8 +1101,7 @@
     "label": "Incorporación vía Hockia"
   },
   "publicProfileFooterCTA": {
-    "eyebrow": "Con la tecnología de Hockia",
-    "title": "Crear tu perfil en Hockia",
+    "title": "Crea tu perfil en Hockia",
     "body": "Arma tu perfil de hockey sobre césped y compártelo con clubes, cuerpos técnicos y toda la comunidad del hockey.",
     "signUp": "Crear cuenta"
   },
@@ -1208,23 +1226,23 @@
   },
   "profileViewersSection": {
     "title": "Quién vio tu perfil",
+    "titleClub": "Quién vio tu club",
+    "period": "Últimos 30 días",
     "totalViews": "Visitas totales",
     "uniqueViewers": "Personas distintas",
-    "hideViewers": "Ocultar visitas",
-    "showViewers": "Ver visitas",
-    "emptyTitle": "Todavía no hay visitas al perfil",
-    "emptyBody": "Comparte tu perfil para que te descubran",
+    "emptyTitle": "No hay visitas para mostrar",
+    "emptyTitleAnonymous": "No hay nombres para mostrar",
+    "emptyBody": "Aquí aparecen las personas que vieron tu perfil en los últimos 30 días. Quienes usan la navegación anónima no se muestran.",
+    "emptyBodyClub": "Aquí aparecen las personas que vieron tu club en los últimos 30 días. Quienes usan la navegación anónima no se muestran.",
+    "errorTitle": "No pudimos cargar las visitas.",
+    "retry": "Reintentar",
     "brandFallback": "Marca",
     "viewCount_one": "{{count}} visita",
     "viewCount_many": "{{count}} visitas",
     "viewCount_other": "{{count}} visitas",
-    "showLess": "Ver menos",
-    "seeAll_one": "Ver {{count}} visita",
-    "seeAll_many": "Ver las {{count}} visitas",
-    "seeAll_other": "Ver las {{count}} visitas",
-    "anonymous_one": "+{{count}} visita anónima",
-    "anonymous_many": "+{{count}} visitas anónimas",
-    "anonymous_other": "+{{count}} visitas anónimas"
+    "anonymous_one": "+{{count}} persona anónima",
+    "anonymous_many": "+{{count}} personas anónimas",
+    "anonymous_other": "+{{count}} personas anónimas"
   },
   "profilePostsTab": {
     "tryAgain": "Reintentar",

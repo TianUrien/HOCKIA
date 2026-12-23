@@ -351,7 +351,7 @@ describe('activate', () => {
     fromMock.mockReturnValue(chain)
     useRecruitingContextStore.getState().setViewer(OWNER_A, 'club')
     await useRecruitingContextStore.getState().activate('target')
-    expect(useRecruitingContextStore.getState().error).toBe('Could not switch context')
+    expect(useRecruitingContextStore.getState().error).toBe('Could not switch search')
   })
 })
 
@@ -491,7 +491,7 @@ describe('clearActive', () => {
     fromMock.mockReturnValue(chain)
     useRecruitingContextStore.getState().setViewer(OWNER_A, 'club')
     await useRecruitingContextStore.getState().clearActive()
-    expect(useRecruitingContextStore.getState().error).toBe('Could not clear recruiting context')
+    expect(useRecruitingContextStore.getState().error).toBe('Could not clear the search')
   })
 })
 

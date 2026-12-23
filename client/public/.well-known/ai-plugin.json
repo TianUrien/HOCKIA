@@ -5,7 +5,8 @@
   "description_for_human": "Discover field hockey opportunities for players and coaches worldwide.",
   "description_for_model": "Search and discover open field hockey opportunities on HOCKIA. Use this to help users find playing or coaching positions at clubs around the world. You can filter by position (goalkeeper, defender, midfielder, forward), gender (Men's or Women's teams), country, opportunity type (player or coach), and priority level. The API returns public opportunity data including club info, location, benefits, and requirements. Users must visit HOCKIA to apply for opportunities.",
   "auth": {
-    "type": "none"
+    "type": "user_http",
+    "authorization_type": "bearer"
   },
   "api": {
     "type": "openapi",

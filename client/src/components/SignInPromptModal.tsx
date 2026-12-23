@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { trackSignupWallAction } from '@/lib/analytics'
 import { trackDbEvent, markWallIntent } from '@/lib/trackDbEvent'
+import { signInPath } from '@/lib/redirectIntent'
 import { useAuthT } from '@/i18n/ns/auth'
 
 interface SignInPromptModalProps {
@@ -58,7 +59,7 @@ export default function SignInPromptModal({
   const handleSignIn = () => {
     trackSignupWallAction('sign_in')
     markWallIntent(action ?? 'unknown')
-    navigate('/signin', { state: { from: location.pathname } })
+    navigate(signInPath(location.pathname + location.search))
     onClose()
   }
 

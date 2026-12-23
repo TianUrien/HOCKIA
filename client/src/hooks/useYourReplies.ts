@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+import { useKeptState } from '@/hooks/useKeptState'
 import { supabase } from '@/lib/supabase'
 import { YOUR_REPLIES_DAYS, yourReplies, type YourReplies } from '@/lib/yourReplies'
 
 /** The publisher's own applications from the last 30 days → Your replies (CS8). null = not enough to show. */
 export function useYourReplies(publisherId: string | null | undefined): YourReplies | null {
-  const [value, setValue] = useState<YourReplies | null>(null)
+  const [value, setValue] = useKeptState<YourReplies | null>(`yourReplies:${publisherId}`, null)
   useEffect(() => {
     if (!publisherId) return
     let cancelled = false
@@ -25,6 +26,6 @@ export function useYourReplies(publisherId: string | null | undefined): YourRepl
       }
     })()
     return () => { cancelled = true }
-  }, [publisherId])
+  }, [publisherId, setValue])
   return value
 }

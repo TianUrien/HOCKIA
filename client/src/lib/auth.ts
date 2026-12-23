@@ -1,5 +1,8 @@
 import { create } from 'zustand'
+import { clearCachedThreads } from '@/lib/chatThreadCache'
+import { forgetSessionMemory } from '@/lib/sessionMemory'
 import { clearOfferContacts } from '@/lib/offerContactMarker'
+import { clearFeedbackDraft } from '@/lib/feedbackDraft'
 import * as Sentry from '@sentry/react'
 import type { User, PostgrestError, Session, AuthError } from '@supabase/supabase-js'
 import { AuthApiError } from '@supabase/supabase-js'
@@ -173,11 +176,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         // the age-gate column revoke (PostgREST select=* fails on any
         // ungranted column, so the base table would 42501 here).
         const runQuery = () =>
-          supabase
-            .from('profiles_self')
-            .select('*')
-            .eq('id', userId)
-            .single()
+          withTimeLimit(
+            supabase
+              .from('profiles_self')
+              .select('*')
+              .eq('id', userId)
+              .single(),
+          )
 
         let { data, error } = await runQuery()
 
@@ -320,6 +325,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   }
 }))
 
+/** Routes wait on this row with a loader and nothing else, so a request that
+ *  never answers must end in the retry screen, like one that fails. */
+export const PROFILE_FETCH_LIMIT_MS = 20_000
+
+function withTimeLimit<T>(query: PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Profile request timed out')), PROFILE_FETCH_LIMIT_MS)
+  })
+  return Promise.race([query, limit]).finally(() => clearTimeout(timer))
+}
+
 const localStorageAvailable = () => typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
 
 interface ClearSessionOptions {
@@ -354,6 +371,10 @@ const clearLocalSession = async (reason: string, options?: ClearSessionOptions) 
   requestCache.clear()
   // A campaign visit belongs to the member who made it, not to the next account on this device.
   clearOfferContacts()
+  clearFeedbackDraft()
+  // Private messages never outlive the session on a shared phone.
+  clearCachedThreads()
+  forgetSessionMemory()
 
   // Service-worker Cache Storage keys on URL alone — the Authorization header
   // is not part of the key — so any cached /rest/v1/ response would otherwise

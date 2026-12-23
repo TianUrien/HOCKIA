@@ -38,6 +38,8 @@ import { useMediaT } from '@/i18n/ns/media'
 interface ManageMediaScreenProps {
   profileId: string
   onBack: () => void
+  /** Coaches and umpires: photos only, as on their profile. */
+  photosOnly?: boolean
 }
 
 type Pending =
@@ -56,13 +58,13 @@ function VideoCard({ video, onPlay, onVisibility, onDelete }: { video: ProfileVi
       <div className="min-w-0 flex-1">
         <p className="truncate text-row font-semibold text-ink-1">{video.title}</p>
         <p className="text-secondary text-ink-2">{duration && <><span className="tabular-nums">{duration}</span>{' '}</>}<span className={duration ? 'ml-1 text-ink-2' : undefined}>{t('manageMedia.ready')}</span></p>
-        <button type="button" onClick={onVisibility} className="mt-1.5 inline-flex h-[26px] max-w-full items-center gap-1 whitespace-nowrap rounded-full bg-surface-grouped px-2.5 text-caption font-semibold text-ink-2">
-          {locked ? <Lock className="h-3 w-3" strokeWidth={2.2} /> : null}
-          {locked ? t('manageMedia.chipRecruiters') : t('manageMedia.chipEveryone')}
-          <ChevronDown className="h-3 w-3" strokeWidth={2.2} />
+        <button type="button" onClick={onVisibility} className="relative mt-1.5 inline-flex h-[26px] max-w-full items-center gap-1 whitespace-nowrap rounded-full bg-surface-grouped px-2.5 text-caption font-semibold text-ink-2 before:absolute before:-inset-y-[9px] before:inset-x-0 before:content-['']">
+          {locked ? <Lock className="h-3 w-3 shrink-0" strokeWidth={2.2} /> : null}
+          <span className="min-w-0 truncate">{locked ? t('manageMedia.chipRecruiters') : t('manageMedia.chipEveryone')}</span>
+          <ChevronDown className="h-3 w-3 shrink-0" strokeWidth={2.2} />
         </button>
       </div>
-      <button type="button" onClick={onDelete} aria-label={t('manageMedia.deleteVideo', { title: video.title })} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
+      <button type="button" onClick={onDelete} aria-label={t('manageMedia.deleteVideo', { title: video.title })} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 before:absolute before:-inset-1 before:content-['']"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
     </div>
   )
 }
@@ -70,19 +72,19 @@ function VideoCard({ video, onPlay, onVisibility, onDelete }: { video: ProfileVi
 function Section({ title, count, action, onAction, secondary, onSecondary, children }: { title: string; count?: number; action?: string; onAction?: () => void; secondary?: string; onSecondary?: () => void; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
+      {(title || action || secondary) && <div className="flex items-center justify-between">
         <h2 className="text-body font-semibold text-ink-1">{title}{typeof count === 'number' && <>{' '}<span className="ml-1 text-ink-2">{count}</span></>}</h2>
         <span className="flex items-center gap-4">
           {secondary && <button type="button" onClick={onSecondary} className="-my-3 flex min-h-[44px] items-center text-row font-semibold text-ink-2">{secondary}</button>}
           {action && <button type="button" onClick={onAction} className="-my-3 flex min-h-[44px] items-center text-row font-semibold text-hockia-primary" data-testid="media-section-link">{action}</button>}
         </span>
-      </div>
+      </div>}
       {children}
     </section>
   )
 }
 
-export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScreenProps) {
+export default function ManageMediaScreen({ profileId, onBack, photosOnly = false }: ManageMediaScreenProps) {
   const t = useMediaT()
   const { profile, refreshProfile } = useAuthStore()
   const navigate = useNavigate()
@@ -198,10 +200,11 @@ export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScre
   return (
     <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="manage-media-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={t('manageMedia.parent')} title={t('manageMedia.title')} onBack={onBack} />
+        <DetailNavBar parent={t('manageMedia.parent')} title={photosOnly ? t('manageMedia.photosTitle') : t('manageMedia.title')} onBack={onBack} />
       </div>
 
       <div className="flex flex-col gap-7 px-5 pt-2">
+        {!photosOnly && <>
         <Section title={t('manageMedia.highlightSection')} action={highlights.length || legacyHighlight ? t('manageMedia.highlightAdd') : undefined} onAction={() => setUploadKind('highlight')}>
           <ShareToHomePrompt video={shareVideo} onDone={() => setShareVideo(null)} />
           {videos.loading ? (
@@ -213,7 +216,7 @@ export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScre
                 <div className="flex items-center gap-3">
                   <a href={legacyHighlight} target="_blank" rel="noopener noreferrer" className="flex h-[72px] w-[120px] shrink-0 items-center justify-center rounded-card bg-gradient-to-br from-ink-1 to-ink-2 text-white"><ExternalLink className="h-5 w-5" /></a>
                   <div className="min-w-0 flex-1"><p className="text-row font-semibold text-ink-1">{t('manageMedia.linkedHighlight')}</p><p className="truncate text-secondary text-ink-2">{legacyHighlight.replace(/^https?:\/\//, '')}</p></div>
-                  <button type="button" onClick={() => setPending({ kind: 'legacy' })} aria-label={t('manageMedia.removeLinked')} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
+                  <button type="button" onClick={() => setPending({ kind: 'legacy' })} aria-label={t('manageMedia.removeLinked')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 before:absolute before:-inset-1 before:content-['']"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
                 </div>
               )}
               {!highlights.length && !legacyHighlight && (
@@ -229,10 +232,12 @@ export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScre
         <Section title={t('manageMedia.fullMatchSection')} action={fullMatches.length || fullGames.videos.length ? t('manageMedia.fullMatchAdd') : undefined} onAction={() => setFullMatchChoice(true)}>
           {/* The player's master switch (profiles.full_match_visibility) —
               one place to change who can watch every full match. */}
-          <button type="button" onClick={() => navigate('/settings/privacy')} className="flex h-11 w-full items-center gap-2 rounded-card bg-surface-grouped px-3.5 text-left" data-testid="manage-media-full-match-audience">
+          <button type="button" onClick={() => navigate('/settings/privacy')} className="flex min-h-11 w-full items-center gap-2.5 rounded-card bg-surface-grouped px-3.5 py-2.5 text-left" data-testid="manage-media-full-match-audience">
             <Lock className="h-4 w-4 shrink-0 text-ink-2" strokeWidth={2} aria-hidden="true" />
-            <span className="flex-1 text-row text-ink-1">{t('manageMedia.whoCanWatch')}</span>
-            <span className="text-row text-ink-2">{fullMatchAudience}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-row text-ink-1">{t('manageMedia.whoCanWatch')}</span>
+              <span className="block text-secondary text-ink-2">{fullMatchAudience}</span>
+            </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" strokeWidth={2} aria-hidden="true" />
           </button>
           {fullMatches.map((v) => <VideoCard key={v.id} video={v} onPlay={() => setPlaying(v)} onVisibility={() => setVisibilityFor(v)} onDelete={() => setPending({ kind: 'video', video: v })} />)}
@@ -240,7 +245,7 @@ export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScre
             <div key={l.id} className="flex items-center gap-3">
               <a href={l.video_url} target="_blank" rel="noopener noreferrer" className="relative flex h-[72px] w-[120px] shrink-0 items-center justify-center rounded-card bg-gradient-to-br from-ink-1 to-ink-2 text-white"><ExternalLink className="h-5 w-5" />{l.visibility === 'recruiters' && <VideoLockBadge size="sm" />}</a>
               <button type="button" onClick={() => setLinkForm({ open: true, edit: l })} className="min-w-0 flex-1 text-left"><span className="block truncate text-row font-semibold text-ink-1">{l.match_title || (l.opponent_team ? t('manageMedia.versus', { opponent: l.opponent_team }) : t('manageMedia.fullMatch'))}</span><span className="block truncate text-secondary text-ink-2">{[l.match_date?.slice(0, 7), l.competition].filter(Boolean).join(', ') || t('manageMedia.linkedVideo')}</span></button>
-              <button type="button" onClick={() => setPending({ kind: 'link', link: l })} aria-label={l.match_title ? t('manageMedia.deleteLinkNamed', { title: l.match_title }) : t('manageMedia.deleteLink')} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
+              <button type="button" onClick={() => setPending({ kind: 'link', link: l })} aria-label={l.match_title ? t('manageMedia.deleteLinkNamed', { title: l.match_title }) : t('manageMedia.deleteLink')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 before:absolute before:-inset-1 before:content-['']"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
             </div>
           ))}
           {!fullMatches.length && !fullGames.videos.length && !videos.loading && (
@@ -251,10 +256,11 @@ export default function ManageMediaScreen({ profileId, onBack }: ManageMediaScre
             </button>
           )}
         </Section>
+        </>}
 
         <Section
-          title={t('manageMedia.photosTitle')}
-          count={gallery.photos.length}
+          title={!photosOnly ? t('manageMedia.photosTitle') : gallery.photos.length ? t('manageMedia.photosCount', { count: gallery.photos.length }) : ''}
+          count={photosOnly ? undefined : gallery.photos.length}
           action={gallery.photos.length > 0 ? (reordering ? t('manageMedia.done') : t('manageMedia.reorder')) : undefined}
           onAction={() => (reordering ? finishReorder() : (setDraftOrder(gallery.photos), setReordering(true)))}
           secondary={reordering ? t('manageMedia.cancel') : undefined}

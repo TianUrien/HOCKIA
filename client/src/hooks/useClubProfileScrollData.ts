@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
+import { changeProfilePosts, onPostChange } from '@/lib/postChanges'
 import type { UserPostFeedItem } from '@/types/homeFeed'
 import { coachSpecs } from '@/hooks/useClubSquad'
 
@@ -69,6 +70,7 @@ const EMPTY: Omit<ClubProfileScrollData, 'loading' | 'refresh'> = {
 
 const TTL = 60_000
 const cache = new Map<string, { at: number; data: typeof EMPTY }>()
+onPostChange((postId, change) => cache.forEach((hit) => { hit.data = changeProfilePosts(hit.data, postId, change) }))
 
 export function clearClubProfileScrollCache(clubId: string) {
   cache.delete(`${clubId}:0`)
@@ -90,6 +92,7 @@ export function useClubProfileScrollData(clubId: string | null | undefined, worl
     if (key) cache.delete(key)
     setNonce((n) => n + 1)
   }, [key])
+  useEffect(() => onPostChange((postId, change) => setData((d) => changeProfilePosts(d, postId, change))), [])
 
   useEffect(() => {
     if (!clubId || !key) return
