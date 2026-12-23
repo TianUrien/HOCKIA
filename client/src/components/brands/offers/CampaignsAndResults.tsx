@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, MoreHorizontal } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { formatNumber } from '@/i18n/format'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { RESULT_PERIODS, fetchBrandResults, type ResultPeriod } from '@/lib/brandResults'
+import { waitingCard } from '@/lib/brandWaiting'
 import { OFFER_LIVE_LIMIT, brandCount, hubOrder, liveCount, offerShortLine, offerShownFields, type BrandOffer } from '@/lib/brandOffers'
 import { OfferPill } from './OfferParts'
 
@@ -31,10 +32,13 @@ interface Props {
 export function CampaignsAndResults({ offers, loading, empty, onOpen, onMenu, onNew }: Props) {
   const t = useBrandsT()
   const navigate = useNavigate()
+  const location = useLocation()
   const [days, setDays] = useState<ResultPeriod>(30)
   // The same query (and cache) as the full Results page.
   const q = useQuery({ queryKey: ['brand-results', days], queryFn: () => fetchBrandResults(days), staleTime: 60_000 })
   const r = q.data
+  // Fault 69: who is waiting, and where Reply goes.
+  const who = r ? waitingCard(r.waiting) : null
   const sorted = useMemo(() => [...offers].sort((a, b) => hubOrder(a) - hubOrder(b)), [offers])
   const hasOffers = offers.length > 0
 
@@ -67,8 +71,8 @@ export function CampaignsAndResults({ offers, loading, empty, onOpen, onMenu, on
         {r && r.waiting.count > 0 ? (
           // Amber: the brand owes these members a reply.
           <div className="mt-1 flex min-h-[52px] items-center gap-3 rounded-[16px] bg-status-warning-soft pl-4 pr-2" data-testid="campaigns-hub-waiting">
-            <p className="min-w-0 flex-1 text-row text-ink-1">{t('campaignsHub.waiting', { count: r.waiting.count, n: brandCount(r.waiting.count) })}</p>
-            <button type="button" onClick={() => navigate('/messages')} className="flex min-h-11 shrink-0 items-center px-2 text-row font-semibold text-brand-primary">{t('campaignsHub.reply')}</button>
+            <p className="min-w-0 flex-1 break-words py-2 text-row text-ink-1">{who?.name ? (who.more > 0 ? t('campaignsHub.waitingNamedMore', { name: who.name, more: brandCount(who.more) }) : t('campaignsHub.waitingNamed', { name: who.name })) : t('campaignsHub.waiting', { count: r.waiting.count, n: brandCount(r.waiting.count) })}</p>
+            <button type="button" onClick={() => navigate(who?.to ?? '/messages', { state: { returnTo: location.pathname + location.search } })} className="flex min-h-11 shrink-0 items-center px-2 text-row font-semibold text-brand-primary">{t('campaignsHub.reply')}</button>
           </div>
         ) : null}
 

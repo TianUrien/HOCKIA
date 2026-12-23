@@ -1,9 +1,10 @@
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { agoLine, fetchBrandResults, nextStep } from '@/lib/brandResults'
+import { waitingCard } from '@/lib/brandWaiting'
 import { useHomeT } from '@/i18n/ns/home'
 import { goOrStartCreate } from '@/components/create/createStartStore'
 
@@ -15,21 +16,25 @@ import { goOrStartCreate } from '@/components/create/createStartStore'
 export function BrandHomeSummary() {
   const t = useHomeT()
   const navigate = useNavigate()
+  const location = useLocation()
   const role = useAuthStore((s) => s.profile?.role)
   const names = useCountryNames()
-  const q = useQuery({ queryKey: ['brand-results', 30], queryFn: () => fetchBrandResults(30), enabled: role === 'brand', staleTime: 60_000 })
+  const q = useQuery({ queryKey: ['brand-results', 30], queryFn: () => fetchBrandResults(30), enabled: role === 'brand', staleTime: 60_000, refetchOnMount: 'always' })
   if (role !== 'brand' || !q.data) return null
   const r = q.data
   const step = nextStep(r, (id) => names([id])[0] ?? null)
+  // Fault 69: the card says who is waiting; with one person its tap opens that chat.
+  const who = waitingCard(r.waiting)
+  const ago = agoLine(r.waiting.oldest_at)
 
   return (
     <section className="mx-4 space-y-2" aria-label={t('brandSummary.ariaLabel')} data-testid="brand-home-summary">
       {r.waiting.count > 0 ? (
-        <button type="button" onClick={() => navigate('/messages')} className="flex w-full items-center gap-3 rounded-[20px] bg-status-warning-soft p-4 text-left">
+        <button type="button" onClick={() => navigate(who.to, { state: { returnTo: location.pathname + location.search } })} className="flex w-full items-center gap-3 rounded-[20px] bg-status-warning-soft p-4 text-left" data-testid="brand-waiting-card">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-status-warning" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block text-body font-semibold text-status-warning">{t('brandSummary.waiting', { count: r.waiting.count })}</span>
-            <span className="block text-row text-status-warning/90">{t('brandSummary.oldestWrote', { ago: agoLine(r.waiting.oldest_at) })}</span>
+            <span className="block break-words text-body font-semibold text-status-warning">{who.name ? (who.more > 0 ? t('brandSummary.waitingNamedMore', { name: who.name, more: who.more }) : t('brandSummary.waitingNamed', { name: who.name })) : t('brandSummary.waiting', { count: r.waiting.count })}</span>
+            <span className="block text-row text-status-warning/90">{who.name && who.more === 0 ? t('brandSummary.wrote', { ago }) : t('brandSummary.oldestWrote', { ago })}</span>
           </span>
           <span className="text-row font-semibold text-status-warning">{t('brandSummary.reply')}</span>
         </button>
