@@ -219,6 +219,9 @@
       "title_other": "{{n}} personas esperan respuesta",
       "title_many": "{{n}} personas esperan respuesta",
       "oldest": "El primer mensaje llegó {{ago}}",
+      "titleNamed": "{{name}} espera tu respuesta",
+      "titleNamedMore": "{{name}} y {{more}} más esperan tu respuesta",
+      "wrote": "Escribió {{ago}}",
       "reply": "Responder"
     },
     "contacted": {
@@ -1258,6 +1261,8 @@
     "waiting_one": "{{n}} persona espera tu respuesta",
     "waiting_other": "{{n}} personas esperan tu respuesta",
     "reply": "Responder",
+    "waitingNamed": "{{name}} espera tu respuesta",
+    "waitingNamedMore": "{{name}} y {{more}} más esperan tu respuesta",
     "section": "Tus campañas, {{live}} de {{limit}} activas",
     "draftLine": "Solo tú puedes verla",
     "newCampaign": "Nueva campaña",

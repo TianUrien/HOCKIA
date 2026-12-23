@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PageSurface } from '@/components/nav/PageSurface'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Header from '@/components/Header'
 import Avatar from '@/components/Avatar'
@@ -22,6 +22,7 @@ import {
   type BrandResults,
   type ResultPeriod,
 } from '@/lib/brandResults'
+import { waitingCard } from '@/lib/brandWaiting'
 import { brandCount } from '@/lib/brandOffers'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { goOrStartCreate } from '@/components/create/createStartStore'
@@ -77,6 +78,11 @@ export default function BrandResultsPage() {
 }
 
 function ResultsBody({ r, countryName, onGo }: { r: BrandResults; countryName: (id: number) => string | null; onGo: (to: string) => void }) {
+  // Fault 69: the card says who is waiting; with one person Reply opens that chat.
+  const navigate = useNavigate()
+  const location = useLocation()
+  const who = waitingCard(r.waiting)
+  const waitingAgo = agoLine(r.waiting.oldest_at)
   const t = useBrandsT()
   const step = nextStep(r, countryName)
   const contactChange = changeLine(r.totals.contacted, r.previous.contacted)
@@ -88,10 +94,10 @@ function ResultsBody({ r, countryName, onGo }: { r: BrandResults; countryName: (
         <div className="flex items-center gap-3 rounded-[20px] bg-status-warning-soft p-4" data-testid="results-waiting">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-status-warning" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="text-body font-semibold text-status-warning">{t('results.waiting.title', { count: r.waiting.count, n: brandCount(r.waiting.count) })}</p>
-            <p className="text-row text-status-warning/90">{t('results.waiting.oldest', { ago: agoLine(r.waiting.oldest_at) })}</p>
+            <p className="break-words text-body font-semibold text-status-warning">{who.name ? (who.more > 0 ? t('results.waiting.titleNamedMore', { name: who.name, more: brandCount(who.more) }) : t('results.waiting.titleNamed', { name: who.name })) : t('results.waiting.title', { count: r.waiting.count, n: brandCount(r.waiting.count) })}</p>
+            <p className="text-row text-status-warning/90">{who.name && who.more === 0 ? t('results.waiting.wrote', { ago: waitingAgo }) : t('results.waiting.oldest', { ago: waitingAgo })}</p>
           </div>
-          <Button size="small" className="shrink-0 rounded-full" onClick={() => onGo('/messages')}>{t('results.waiting.reply')}</Button>
+          <Button size="small" className="shrink-0 rounded-full" onClick={() => navigate(who.to, { state: { returnTo: location.pathname + location.search } })}>{t('results.waiting.reply')}</Button>
         </div>
       ) : null}
 
