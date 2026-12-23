@@ -2,7 +2,8 @@
 import { type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
-import { captureException } from '../_shared/sentry.ts'
+import { captureException, captureMessage } from '../_shared/sentry.ts'
+import { stageDeletedAccountIdentity } from '../_shared/identity-hash.ts'
 import { deleteStreamAssets } from '../_shared/cloudflare-stream.ts'
 
 // Rate limiting for delete-account endpoint (database-backed, survives cold starts)
@@ -445,6 +446,17 @@ Deno.serve(async (req) => {
     } catch (streamError) {
       logger.warn('Cloudflare Stream cleanup failed', { error: streamError })
       warnings.push('Video asset cleanup failed')
+    }
+
+    // Reports against this account are kept for 12 months after it is deleted
+    // (migration 20261223220000). The keyed hash of the email is all that lets
+    // an admin recognise the same person later. Never blocks the deletion.
+    const staged = await stageDeletedAccountIdentity(supabase, user.id, user.email)
+    if (staged === 'staged_without_hash' || staged === 'failed') {
+      logger.warn('Reported account deleted without an identity hash', { outcome: staged })
+      captureMessage('delete-account: reported account deleted without an identity hash', 'error', {
+        functionName: 'delete-account', correlationId, extra: { outcome: staged },
+      })
     }
 
     try {

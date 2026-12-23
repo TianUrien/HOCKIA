@@ -300,6 +300,8 @@ export default function PrivacyPolicy() {
                 <li>Messages already delivered to other users may remain in their conversation history.</li>
                 <li>References and endorsements you provided to other users may persist on their profiles.</li>
                 <li>Anonymized, aggregated data that cannot identify you may be retained for analytics purposes.</li>
+                <li>If an account that was reported is deleted, we keep the report and the minimum information needed to identify that account for up to 12 months, to protect members and to handle complaints. After that we delete it, unless the law requires us to keep it longer.</li>
+                <li>If the person who made a report deletes their account, we keep the report for the same period without their name or account details.</li>
                 <li>Data required to be retained by law or for legal proceedings.</li>
               </ul>
             </div>

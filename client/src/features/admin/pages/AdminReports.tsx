@@ -6,7 +6,8 @@
  */
 
 import { useEffect, useState, useCallback } from 'react'
-import { formatAdminDateTime } from '../utils/formatDate'
+import { formatAdminDate, formatAdminDateTime } from '../utils/formatDate'
+import { reportParties } from '../utils/reportParties'
 import {
   Ban,
   RefreshCw,
@@ -28,10 +29,10 @@ const PAGE_SIZE = 25
 
 interface Report {
   id: string
-  reporter_id: string
+  reporter_id: string | null
   reporter_name: string | null
   reporter_avatar: string | null
-  target_id: string
+  target_id: string | null
   target_name: string | null
   target_avatar: string | null
   target_role: string | null
@@ -45,6 +46,10 @@ interface Report {
   reviewed_at: string | null
   created_at: string
   total_count: number
+  /** Set when the account was deleted; the report is kept until purge_after. */
+  target_deleted_at?: string | null
+  reporter_deleted_at?: string | null
+  purge_after?: string | null
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -310,7 +315,9 @@ export function AdminReports() {
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {reports.map((report) => (
+            {reports.map((report) => {
+              const parties = reportParties(report)
+              return (
               <div key={report.id} className="p-4 hover:bg-gray-50 transition-colors">
                 <div className="flex items-start gap-4">
                   {/* Reporter avatar */}
@@ -328,17 +335,30 @@ export function AdminReports() {
                   <div className="flex-1 min-w-0">
                     {/* Top row: reporter → target */}
                     <div className="flex items-center gap-1.5 flex-wrap text-sm">
-                      <span className="font-medium text-gray-900">
-                        {report.reporter_name || 'Unknown'}
+                      <span className={parties.reporterDeleted ? 'text-gray-500' : 'font-medium text-gray-900'}>
+                        {parties.reporterLabel}
                       </span>
-                      <span className="text-gray-400">reported</span>
+                      <span className="text-gray-400">{parties.reporterDeleted ? 'They reported' : 'reported'}</span>
                       <span className="font-medium text-gray-900">
-                        {report.target_name || 'Unknown'}
+                        {parties.targetLabel}
                       </span>
                       {report.target_role && (
                         <span className="text-xs text-gray-400">({report.target_role})</span>
                       )}
+                      {parties.targetDeleted && (
+                        <span
+                          className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700"
+                          data-testid="report-target-deleted"
+                        >
+                          Deleted account
+                        </span>
+                      )}
                     </div>
+                    {parties.keptUntil && (
+                      <p className="mt-1 text-xs text-gray-500" data-testid="report-kept-until">
+                        Kept until {formatAdminDate(parties.keptUntil)}, then deleted
+                      </p>
+                    )}
 
                     {/* Badges row */}
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -450,7 +470,7 @@ export function AdminReports() {
                   )}
                 </div>
               </div>
-            ))}
+            )})}
           </div>
         )}
 

@@ -281,6 +281,24 @@ Push texts live in `send-push`, which must be deployed with the migration.
   that address, whatever the bounce type, single sends (messages, references)
   as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
   as `unauthorized sender` and 21 full mailboxes.
+- **Reports kept after an account is deleted** (2026-12-23; founder decisions
+  of that day, recorded in `docs/design-handoff/decisions.md`). A report
+  survives the deletion of either account for 12 months from the first of the
+  two deletions, then `purge_expired_reports()` (daily, 03:17 UTC) deletes it.
+  A deleted reporter leaves no name or id. A deleted reported account leaves
+  display name, role and a keyed hash of its email in
+  `deleted_reported_accounts`, which nothing can read through the API. The
+  hash is computed by `delete-account` and `admin-actions` with the secret
+  `HOCKIA_IDENTITY_HMAC_KEY` (32 characters or more, set per project in the
+  functions' secrets, never in the database or the repository). Without the
+  secret the deletion still goes through and Sentry gets an error for each
+  reported account deleted without a hash. Never rotate the secret while
+  kept hashes exist: old hashes would stop matching. An account removed from
+  the Supabase dashboard by hand, or with `admin_delete_orphan_profile`,
+  keeps its reports but gets no hash.
+  **Production order, each step with its own yes:** 1) the Privacy Policy
+  sentences live on the web, 2) the notice to members, 3) the secret, the
+  migration, then `delete-account` and `admin-actions`. Not before 1 and 2.
 - **Releasing an address from a bounce** (2026-12-23): insert one row in
   `email_suppression_releases` (lowercased address, the member's profile,
   `released_at`, reason), service role only, with the founder's OK.
