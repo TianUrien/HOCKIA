@@ -106,3 +106,20 @@ Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
   configurable: true,
   value: 320
 })
+
+// Fault 71: Hockia AI asks for permission before it sends anything. Tests of
+// the AI flows run as a member who already allowed it; aiConsent.test.tsx
+// (which unmocks this) covers the asking itself.
+vi.mock('@/lib/aiConsent', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/aiConsent')>()
+  return {
+    ...actual,
+    hasAiConsent: () => true,
+    ensureAiConsent: () => Promise.resolve(true),
+    aiInvoke: async (name: string, options?: unknown) => {
+      const { supabase } = await import('@/lib/supabase')
+      return supabase.functions.invoke(name, options as never)
+    },
+  }
+})
+

@@ -88,6 +88,9 @@ async function once(body: Record<string, unknown>, onStep: (s: AiStep) => void):
  * envelope as `supabase.functions.invoke('nl-search')`; refreshes the session
  * once on a 401 and retries, like invokeNlSearch.
  */
+/** The permission rule, loaded when a send needs it (kept out of the first load). */
+export const aiAllowed = (): Promise<boolean> => import('@/lib/aiConsent').then((m) => m.ensureAiConsent())
+
 export async function streamNlSearch(body: Record<string, unknown>, onStep: (s: AiStep) => void): Promise<StreamResult> {
   let res = await once(body, onStep)
   if (res.error?.status === 401) {

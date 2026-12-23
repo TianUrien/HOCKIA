@@ -1,3 +1,4 @@
+import { ensureAiConsent } from '@/lib/aiConsent'
 import { useCallback, useState } from 'react'
 import { invokeNlSearch } from '@/hooks/useDiscover'
 import { parseRefineResponse, type RefineAnswer } from '@/lib/roleSuggestions'
@@ -21,6 +22,7 @@ export function useSuggestRefine(roleId: string | null | undefined, poolIds: str
   const ask = useCallback(async (question: string) => {
     const q = question.trim()
     if (!q || !roleId || pending) return
+    if (!(await ensureAiConsent())) return
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     const history = turns
       .flatMap((t) => [
