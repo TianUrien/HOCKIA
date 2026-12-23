@@ -284,7 +284,9 @@ function createLookupSupabase(bouncedRows: string[], failWhenAsked?: string) {
 /** Sends to the given addresses with Resend stubbed; returns who was mailed. */
 async function batchTo(client: any, emails: string[]): Promise<string[]> {
   fetchStub = async (input, init) => {
-    if (getUrl(input).includes('sentry.io')) {
+    // Compare the host itself: a substring test would also match other hosts.
+    const host = new URL(getUrl(input)).hostname
+    if (host === 'sentry.io' || host.endsWith('.sentry.io')) {
       sentryFetchCalls.push(getUrl(input))
       return new Response('ok', { status: 200 })
     }
