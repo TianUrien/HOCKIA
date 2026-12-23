@@ -1,3 +1,4 @@
+import { ensureAiConsent } from '@/lib/aiConsent'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
@@ -62,6 +63,7 @@ export function CampaignComposer({ onGo }: { onGo: (to: string, state?: unknown)
 
   const send = async () => {
     if (sentence.length < 3 || phase.step === 'drafting') return
+    if (!(await ensureAiConsent())) return
     setPhase({ step: 'drafting' })
     try {
       const res = await draftCampaign(sentence)

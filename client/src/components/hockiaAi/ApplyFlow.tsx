@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { ensureAiConsent } from '@/lib/aiConsent'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
@@ -60,11 +61,18 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
   // Only players are asked for a highlights video (founder, 2026-12-16).
   const askForVideo = profile?.role === 'player' && !profile.highlight_video_url
 
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
   useEffect(() => {
     let cancelled = false
     setPhase('loading')
-    void loadApplyDraft(target.id).then((d) => {
-      if (cancelled) return
+    // Opening this flow is the request: the note is drafted from the profile. "Not now" closes it.
+    void ensureAiConsent().then((ok) => {
+      if (cancelled) return null
+      if (!ok) { onCloseRef.current(); return null }
+      return loadApplyDraft(target.id)
+    }).then((d) => {
+      if (cancelled || !d) return
       setDraft(d)
       if (d.kind === 'draft') { setNote(d.note); setPhase('draft') } else setPhase(d.kind)
     })
