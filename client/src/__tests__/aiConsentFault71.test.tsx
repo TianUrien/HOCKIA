@@ -35,7 +35,13 @@ beforeEach(async () => {
 })
 
 // A sheet that was answered slides out, then its host goes: wait for that before the next test.
-afterEach(async () => { await gone() })
+afterEach(async () => {
+  await gone()
+  // Unmounting the sheet's own root leaves React one scheduled task. Let it
+  // run while the DOM still exists; after the last test it would otherwise
+  // fire once jsdom is gone ("window is not defined", seen on CI 2026-12-23).
+  await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+})
 
 describe('the rule', () => {
   it('names the one provider used in production', () => {
