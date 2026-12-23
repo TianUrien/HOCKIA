@@ -1,3 +1,4 @@
+import { nationalityCountries } from '@/lib/nationality'
 import { Suspense, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUp, Sparkles } from 'lucide-react'
@@ -6,6 +7,7 @@ import { SuggestionCard } from './SuggestionCard'
 import { InviteLimitNotice } from './InviteAction'
 import type { InviteSheetPlayer } from './InviteSheet'
 import { useCountries } from '@/hooks/useCountries'
+import { useMemberAges } from '@/hooks/useMemberAges'
 import { useRoleSuggestions } from '@/hooks/useRoleSuggestions'
 import { useShortlistWrites } from '@/hooks/useScouting'
 import { useClubInviteStatuses, useInviteAllowance } from '@/hooks/useInvites'
@@ -14,7 +16,6 @@ import { roleTitle } from '@/lib/opportunityCopy'
 import { COMPOSER_MAX_LENGTH } from '@/lib/hockiaAi'
 import {
   suggestsCopy,
-  flagsFor,
   suggestsIntro,
 } from '@/lib/roleSuggestions'
 import { suggestionReasons } from '@/lib/suggestionReasons'
@@ -40,6 +41,7 @@ export default function HockiaSuggestsScreen({ roleId }: { roleId: string }) {
   const role = data?.role ?? null
   const writes = useShortlistWrites(role?.title ?? null)
   const ids = useMemo(() => suggestions.map((s) => s.player_id), [suggestions])
+  const ages = useMemberAges(ids)
   const inviteStatuses = useClubInviteStatuses(ids)
   const allowance = useInviteAllowance()
   const limitReason = allowance.reached ? inviteLimitReason(allowance.limit) : null
@@ -53,8 +55,8 @@ export default function HockiaSuggestsScreen({ roleId }: { roleId: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)] pb-28 lg:hidden" data-testid="hockia-suggests-screen">
-      <DetailNavBar parent={backLabel} fallbackPath={`/dashboard/opportunities/${roleId}/applicants`} />
+    <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="hockia-suggests-screen">
+      <DetailNavBar pinned="white" parent={backLabel} fallbackPath={`/dashboard/opportunities/${roleId}/applicants`} />
       <div className="px-5 pb-3 pt-0.5">
         <h1 className="flex items-center gap-2 text-[30px] font-bold leading-9 tracking-[-0.36px] text-ink-1">
           <Sparkles className="h-6 w-6 shrink-0 text-hockia-primary" strokeWidth={2} aria-hidden="true" />
@@ -82,7 +84,8 @@ export default function HockiaSuggestsScreen({ roleId }: { roleId: string }) {
                 key={s.player_id}
                 suggestion={s}
                 rank={i + 1}
-                flags={flagsFor([s.nationality_country_id, s.nationality2_country_id], countries)}
+                nationalities={nationalityCountries([s.nationality_country_id, s.nationality2_country_id], countries)}
+                age={ages.get(s.player_id) ?? null}
                 reasons={suggestionReasons(s.evidence, role)}
                 shortlisted={saved}
                 onToggleShortlist={() => void (saved ? writes.remove(s.player_id) : writes.add(s.player_id))}

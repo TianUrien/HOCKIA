@@ -15,10 +15,17 @@
  * sit above it cleanly.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { Search, SlidersHorizontal, Loader2, X, ChevronDown } from 'lucide-react'
 import { Header } from '@/components'
+import { useHideOnScroll } from '@/hooks/useHideOnScroll'
+import { usePassedTop } from '@/hooks/usePassedTop'
+import { quietFocus } from '@/lib/quietFocus'
+import { CompactBar, FiltersButton } from '@/components/nav/CompactBar'
+import { VisitorBar } from '@/components/public/VisitorBar'
+import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { PullToRefresh } from '@/components/PullToRefresh'
 import {
   CommunitySegments,
@@ -38,6 +45,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useCountries } from '@/hooks/useCountries'
 import { getActiveFilterChips } from '@/lib/communityActiveFilters'
 import { isRecruitingViewer, recruitingScopedRole } from '@/lib/recruiterAccess'
+import { readScopeHint, readScopeLine, writeScopeHint, writeScopeLine } from '@/lib/communityScopeHint'
 import { useActiveRecruitingTargetRole, useHasActiveRecruitingScope, useRecruitingContext, useRecruitingViewKind } from '@/hooks/useRecruitingContext'
 import { scopeBannerLine, scopeFilters } from '@/lib/recruitingScopeFilters'
 import { RankedForControl } from '@/components/recruiting/RankedForControl'
@@ -46,6 +54,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { BrandOffersSection } from '@/components/offers/OffersWhereYouLive'
 import { Trans } from 'react-i18next'
 import { useCommunityT } from '@/i18n/ns/community'
+import { useSearchTextInUrl } from '@/hooks/useSearchTextInUrl'
 import { formatNumber } from '@/i18n/format'
 
 const VALID_TABS: CommunityTab[] = ['all', 'players', 'coaches', 'clubs', 'umpires', 'brands', 'questions']
@@ -67,7 +76,7 @@ export default function CommunityPage() {
   const { tab } = useParams<{ tab?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const [refreshKey, setRefreshKey] = useState(0)
   // Viewer role drives the lane order on the All tab (Slice B+):
   // a player wants to see "Featured clubs" first because that's
@@ -97,8 +106,18 @@ export default function CommunityPage() {
   // 'player' or 'coach' today; category-only/custom scopes don't hard-filter
   // by role.)
   const hasActiveScope = useHasActiveRecruitingScope()
-  const { active: activeScopeRow } = useRecruitingContext()
-  const scopedRole = recruitingScopedRole(viewerProfile, activeRecruitingRole, hasActiveScope)
+  const { active: activeScopeRow, pending: scopePending = false, loading: scopeLoading, error: scopeError } = useRecruitingContext()
+  const knownScopedRole = recruitingScopedRole(viewerProfile, activeRecruitingRole, hasActiveScope)
+  // Until the context is read, the page stands in the layout it had last time,
+  // so nothing swaps when the answer comes (design review 2026-12-17).
+  const hintTab = tab ?? 'all'
+  const viewerId = viewerProfile?.id ?? null
+  const scopeHint = useMemo(() => (scopePending ? readScopeHint(viewerId, hintTab) : null), [scopePending, viewerId, hintTab])
+  const scopedRole = scopePending ? (scopeHint === 'player' || scopeHint === 'coach' ? scopeHint : null) : knownScopedRole
+  useEffect(() => {
+    if (!viewerId || !isRecruiterViewer || scopePending || scopeLoading || scopeError) return
+    writeScopeHint(viewerId, hintTab, knownScopedRole ?? 'none')
+  }, [viewerId, isRecruiterViewer, scopePending, scopeLoading, scopeError, hintTab, knownScopedRole])
   // "Show everyone" escape — the recruiter can widen past the auto role
   // filter without clearing the scope (Fit ranking + category still apply).
   // Reset whenever the scoped role changes so a new scope re-focuses.
@@ -163,6 +182,12 @@ export default function CommunityPage() {
     setTotalCount(null)
     setFilteredCount(null)
   }, [activeTab])
+  // The grid cross-fades when the segment or a refresh swaps it, never when
+  // the tab opens: on a tab switch the fade washed the cards out (design
+  // review of PR 834). Compared with the key the page opened on, so a
+  // re-render never adds the class to the grid already on screen.
+  const openedOn = useRef(`${activeTab}-${refreshKey}`)
+  const swapFade = `${activeTab}-${refreshKey}` !== openedOn.current ? 'animate-fade-in' : undefined
 
   // Unknown /community/<garbage> redirects to /community instead of
   // silently rendering the All grid under a stale URL. QA flagged
@@ -195,6 +220,10 @@ export default function CommunityPage() {
   // cards that open the full profile. Club v2 is phone-only; desktop stays v1.
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const clubView = isPhone && isRecruiterViewer && isMembers && memberRoleFilter === 'player'
+  // First visit on this phone: not known yet which layout it will be. The
+  // frame is the club view's (the usual answer), with a shape for its title.
+  const layoutUnknown = isPhone && scopePending && scopeHint === null && activeTab === 'all'
+  const clubLayout = clubView || layoutUnknown
 
   // Lifted filter state. searchQuery is seeded from the URL ?q= param
   // on first mount via the hook's initial value; the sync effects
@@ -202,6 +231,9 @@ export default function CommunityPage() {
   const filtersState = useCommunityFiltersState(memberRoleFilter, searchParams.get('q') ?? '')
   const { searchQuery, setSearchQuery, filters, updateFilter, clearFilters, isNarrowed, sort, setSort, showFilters, setShowFilters, setApplyContextFit } = filtersState
   const { countries } = useCountries()
+  const scopeLine = scopedRole && !scopePending ? scopeBannerLine(scopeFilters(activeScopeRow, countries), scopedRole) : null
+  useEffect(() => { if (viewerId && scopeLine) writeScopeLine(viewerId, hintTab, scopeLine) }, [viewerId, hintTab, scopeLine])
+  const pendingScopeLine = useMemo(() => (scopePending ? readScopeLine(viewerId, hintTab) : null), [scopePending, viewerId, hintTab])
   // A player scope that narrows the grid (team / region): the heading counts
   // the scoped result, not the role total (16 Oct 2026).
   const scopeNarrows = (() => {
@@ -209,6 +241,24 @@ export default function CommunityPage() {
     const f = scopeFilters(activeScopeRow, countries)
     return f.categories.length > 0 || f.countryIds.length > 0 || !!f.location
   })()
+  // A name typed on All is looked for in every role: the scope only says who
+  // to show first, and it comes back when the search is cleared.
+  const widenedForSearch = useRef(false)
+  const searchEmpty = searchQuery.trim() === ''
+  useEffect(() => {
+    if (searchEmpty) {
+      if (widenedForSearch.current) setShowEveryone(false)
+      widenedForSearch.current = false
+    } else if (scopedRole && activeTab === 'all') {
+      setShowEveryone((on) => { if (!on) widenedForSearch.current = true; return true })
+    }
+  }, [searchEmpty, scopedRole, activeTab])
+  // "Search everyone", when a search finds nobody: opens All with the same
+  // words and drops the picked filters. A role tab is a filter picked by hand too.
+  const searchEveryone = activeTab !== 'all' || filtersState.hasActiveFilters ? () => {
+    filtersState.clearFiltersKeepSearch()
+    if (activeTab !== 'all') navigate(pathWithSearch(roleToPath('all'), searchQuery))
+  } : undefined
   // Removable active-filter chips shown below the search bar; its length is also
   // the "Filters · N" badge count. Role is intentionally excluded (the chip row
   // already shows it). Rebuilt each render so onRemove closes over current state.
@@ -223,37 +273,8 @@ export default function CommunityPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopedRole])
 
-  // Input → URL: write searchQuery to the URL ?q= param.
-  //
-  // No "skip first render" guard here — we read the live URL inside
-  // the effect (window.location.search, not the captured searchParams
-  // ref) and compare to the current searchQuery. If they're already
-  // aligned (which they are on mount thanks to the hook initialising
-  // from the URL), this is a no-op. That's StrictMode-safe: the
-  // double-invoke just runs two no-ops on first mount.
-  //
-  // Reading from window.location.search rather than the captured
-  // `searchParams` ref makes the comparison robust against stale
-  // closures across StrictMode reruns.
-  useEffect(() => {
-    const trimmed = searchQuery.trim()
-    const liveParams = new URLSearchParams(window.location.search)
-    const current = liveParams.get('q') ?? ''
-    if (trimmed === current) return
-    if (trimmed) liveParams.set('q', trimmed)
-    else liveParams.delete('q')
-    setSearchParams(liveParams, { replace: true })
-  }, [searchQuery, setSearchParams])
-
-  // URL → input: handle URL changes (browser back/forward, external
-  // navigation). Deps are JUST [searchParams] — including searchQuery
-  // would create a ping-pong loop in reverse.
-  useEffect(() => {
-    const urlQ = searchParams.get('q') ?? ''
-    if (urlQ !== searchQuery) {
-      setSearchQuery(urlQ)
-    }
-  }, [searchParams]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The search box and ?q= stay in step both ways (hooks/useSearchTextInUrl).
+  useSearchTextInUrl(searchQuery, setSearchQuery)
 
   // Sync filters.role with the URL-driven member type. Both the visible role
   // chips AND the drawer's "Member type" section navigate the same
@@ -338,15 +359,21 @@ export default function CommunityPage() {
 
   // Phone: the large title collapses into a compact centred bar once it has
   // scrolled away (Figma Community P2 — inset + 44, blur, 1 px hairline).
+  // On scroll up it brings the search field and the filters back with it.
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const [compactHeader, setCompactHeader] = useState(false)
-  useEffect(() => {
-    const el = titleRef.current
-    if (!el || !isPhone || typeof IntersectionObserver === 'undefined') { setCompactHeader(false); return }
-    const io = new IntersectionObserver(([entry]) => setCompactHeader(!entry.isIntersecting), { threshold: 0 })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [isPhone])
+  const searchRef = useRef<HTMLDivElement>(null)
+  const compactRef = useRef<HTMLDivElement>(null)
+  const [barFocused, setBarFocused] = useState(false)
+  const passed = usePassedTop(isMembers ? searchRef : titleRef, compactRef, isPhone)
+  const { hidden: compactHidden } = useHideOnScroll(isPhone)
+
+  /** Typing in the bar: the results start right under it. */
+  const resultsFromTop = () => {
+    const field = searchRef.current?.getBoundingClientRect()
+    if (field) window.scrollTo({ top: Math.max(0, window.scrollY + field.bottom - (compactRef.current?.offsetHeight ?? 0)), behavior: 'instant' })
+  }
+  const searchHint = SEARCH_HINT_TABS.includes(activeTab) ? t(`page.searchHint.${activeTab as 'players'}`) : t('page.searchHintAll')
+  const filtersLabel = activeFilterChips.length > 0 ? t('page.filtersActive', { count: activeFilterChips.length }) : t('page.filters')
 
   const handleRefresh = useCallback(async () => {
     setRefreshKey(k => k + 1)
@@ -357,48 +384,72 @@ export default function CommunityPage() {
       {/* No app header on mobile (UI redesign 2026-09-19) — the screen
           opens on its own title row, like Profile. Desktop keeps it. */}
       <Header mobileHidden />
+      <VisitorBar />
 
+      {/* The strip under the clock comes from the tab bar (StatusBarStrip), from the first point of scroll. */}
       {isPhone && (
-        <div
-          aria-hidden={!compactHeader}
-          className={`fixed inset-x-0 top-0 z-30 border-b border-line bg-surface-base/[0.92] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-opacity duration-150 ${compactHeader ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-          data-testid="community-compact-header"
-        >
-          <p className="flex h-11 items-center justify-center text-[17px] font-semibold text-ink-1">{t('page.compactTitle')}</p>
-        </div>
+        // Typing here keeps the bar, also when the list is now too short to scroll.
+        <CompactBar ref={compactRef} shown={passed || barFocused} hidden={compactHidden && !barFocused} testId="community-compact-header">
+          {isMembers ? (
+            <>
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-3" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => { setSearchQuery(e.target.value); resultsFromTop() }}
+                  onMouseDown={quietFocus}
+                  onFocus={() => setBarFocused(true)}
+                  onBlur={() => setBarFocused(false)}
+                  placeholder={searchHint}
+                  aria-label={searchHint}
+                  className="h-11 w-full rounded-[12px] border-0 bg-surface-grouped pl-10 pr-11 text-[16px] text-ink-1 placeholder:text-ink-3 placeholder-shown:pr-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-testid="community-compact-search"
+                />
+                <SearchClearButton value={searchQuery} onClear={() => setSearchQuery('')} />
+              </div>
+              <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />
+            </>
+          ) : (
+            <p className="flex-1 text-center text-[17px] font-semibold text-ink-1">{t('page.compactTitle')}</p>
+          )}
+        </CompactBar>
       )}
 
       <PullToRefresh onRefresh={handleRefresh}>
-        <main className="max-w-7xl mx-auto px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:max-w-[1248px] lg:pt-24 pb-12">
+        {/* While typing in the bar the page stays tall enough to hold its place, however few the results. */}
+        <main className={`max-w-7xl mx-auto px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:max-w-[1248px] lg:pt-24 pb-12 ${barFocused ? 'min-h-[200vh]' : ''}`}>
           {/* Title row: "Community" + the filters button (members only).
               The badge shows how many filters are narrowing the grid. */}
-          <div className="mb-2 flex items-center justify-between lg:mb-3">
-            <h1 ref={titleRef} className="text-large-title text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
-            {isMembers && (
+          <div className={`mb-2 flex items-center justify-between lg:mb-3 ${barFocused ? 'invisible' : ''}`}>
+            <div className="flex min-w-0 items-center gap-2">
+              {isPhone && viewerProfile && <DrawerAvatarButton className="-ml-1.5" />}
+              <h1 ref={titleRef} className="text-large-title text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
+            </div>
+            {isMembers && (isPhone ? (
+              <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />
+            ) : (
               <button
                 type="button"
                 onClick={() => setShowFilters(!showFilters)}
                 aria-expanded={showFilters}
-                aria-label={activeFilterChips.length > 0 ? t('page.filtersActive', { count: activeFilterChips.length }) : t('page.filters')}
-                className={isPhone
-                  ? `relative flex h-11 w-11 items-center justify-center rounded-full text-ink-1 transition-colors ${activeFilterChips.length > 0 ? 'bg-hockia-soft' : 'bg-surface-muted'} active:bg-surface-muted-pressed`
-                  : 'relative -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-1 transition-colors hover:bg-gray-200/60'}
+                aria-label={filtersLabel}
+                className="relative -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-1 transition-colors hover:bg-gray-200/60"
               >
-                <SlidersHorizontal className={isPhone ? 'h-[22px] w-[22px]' : 'h-6 w-6'} strokeWidth={1.8} />
-                {activeFilterChips.length > 0 && (isPhone ? (
-                  <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-hockia-primary px-1 text-[11px] font-semibold leading-none text-white ring-2 ring-white">
-                    {activeFilterChips.length}
-                  </span>
-                ) : (
-                  <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-hockia-primary ring-2 ring-white" />
-                ))}
+                <SlidersHorizontal className="h-6 w-6" strokeWidth={1.8} />
+                {activeFilterChips.length > 0 && <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-hockia-primary ring-2 ring-white" />}
               </button>
-            )}
+            ))}
           </div>
 
           {/* The one context control (Figma U1): recruiters only, self-hides for everyone else.
               Only where the context ranks people: All, Players, Coaches (not Brands, Umpires, Clubs). */}
-          {!clubView && isRecruiterViewer && contextTab && (
+          {!clubLayout && isRecruiterViewer && contextTab && (
             <div className="mb-3" data-testid="community-ranked-for">
               <RankedForControl kind={tab === 'coaches' ? 'coach' : 'player'} />
             </div>
@@ -409,31 +460,22 @@ export default function CommunityPage() {
             <>
 
               {/* Search */}
-              <div className="relative mb-3">
+              <div ref={searchRef} className={`relative mb-3 ${barFocused ? 'invisible' : ''}`}>
                 <Search className="absolute left-4 top-1/2 z-10 h-[18px] w-[18px] -translate-y-1/2 text-gray-400" />
                 <input
                   type="search"
                   data-keyboard-shortcut="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={SEARCH_HINT_TABS.includes(activeTab) ? t(`page.searchHint.${activeTab as 'players'}`) : t('page.searchHintAll')}
-                  className="min-h-[44px] w-full rounded-[12px] border-0 bg-surface-grouped py-2.5 pl-11 pr-10 text-body text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
+                  placeholder={searchHint}
+                  className="min-h-[44px] w-full rounded-[12px] border-0 bg-surface-grouped py-2.5 pl-11 pr-11 placeholder-shown:pr-3 text-body text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
                   autoComplete="off"
                   enterKeyHint="search"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
                 />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label={t('page.clearSearch')}
-                    className="absolute right-1 top-1/2 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center text-lg text-gray-400 hover:text-gray-600"
-                  >
-                    ×
-                  </button>
-                )}
+                <SearchClearButton value={searchQuery} onClear={() => setSearchQuery('')} />
                 {searchLoading && (
                   <div className="absolute right-10 top-1/2 -translate-y-1/2">
                     <Loader2 className="h-4 w-4 animate-spin text-hockia-primary" />
@@ -466,16 +508,16 @@ export default function CommunityPage() {
                       type="button"
                       onClick={chip.onRemove}
                       aria-label={t('page.removeFilter', { label: chip.label })}
-                      className="inline-flex items-center gap-1 pl-3 pr-2 py-1 rounded-full text-xs font-medium bg-purple-50 text-[#6B20D4] border border-purple-200 hover:bg-purple-100 transition-colors"
+                      className="relative inline-flex h-9 items-center gap-1 rounded-full bg-brand-soft pl-3 pr-2 text-[14px] font-medium text-brand-text transition-colors before:absolute before:-inset-1 before:content-[''] active:bg-brand-soft-pressed"
                     >
                       {chip.label}
-                      <X className="w-3 h-3" />
+                      <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     </button>
                   ))}
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="text-xs text-gray-500 hover:text-gray-700 font-medium underline underline-offset-2 ml-0.5"
+                    className="flex h-11 items-center px-2 text-secondary font-semibold text-brand-text"
                   >
                     {t('page.clearAll')}
                   </button>
@@ -486,7 +528,7 @@ export default function CommunityPage() {
                   narrowing (search/drawer active), total otherwise. The
                   featured carousel that sat here was removed in the
                   2026-09-19 redesign ("more simple"). */}
-              {clubView ? <ClubViewPlayersHeader sort={sort} onSort={setSort} /> : (
+              {clubLayout ? <ClubViewPlayersHeader sort={sort} onSort={setSort} titlePending={layoutUnknown} /> : (
               <section id="community-all-members" className="scroll-mt-20 mb-3 flex items-center justify-between gap-3">
                 <h2 className="min-w-0 truncate text-[17px] font-bold text-gray-900">
                   {/* The heading follows the selected tab on every screen size (audit A9). */}
@@ -520,7 +562,24 @@ export default function CommunityPage() {
                   it explicit that results are role-filtered + ranked for
                   the active recruiting search, with a one-tap escape to
                   widen back to everyone (without clearing the scope). */}
-              {scopedRole && contextTab && !(clubView && activeTab === 'players') && (
+              {searchEmpty && scopePending && (scopedRole || layoutUnknown) && contextTab && !(clubView && activeTab === 'players') && (
+                // The banner below with its words hidden, so it takes the same
+                // lines while the search it names is read.
+                <div aria-hidden="true" className="relative mb-3 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-2.5" data-testid="scope-banner-pending">
+                  <p className="invisible min-w-0 text-xs">
+                    <Trans
+                      t={t}
+                      i18nKey="page.scopeBanner"
+                      values={{ scope: pendingScopeLine ?? scopeBannerLine({ ...scopeFilters(null, countries), team: 'Men' }, scopedRole ?? 'player') }}
+                      components={{ b: <span className="font-semibold" /> }}
+                    />
+                  </p>
+                  <span className="invisible flex-shrink-0 whitespace-nowrap pl-2 text-xs font-semibold">{t('page.showEveryone')}</span>
+                  <span className="absolute left-4 top-1/2 h-3 w-40 -translate-y-1/2 animate-pulse rounded bg-surface-muted motion-reduce:animate-none" />
+                </div>
+              )}
+              {/* Not while there is text: the words decide what shows, not the scope. */}
+              {searchEmpty && !scopePending && scopedRole && contextTab && !(clubView && activeTab === 'players') && (
                 <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-hockia-primary/20 bg-hockia-primary/[0.04] px-4 py-2.5">
                   <p className="min-w-0 text-xs text-gray-700">
                     {/* Keyed so the banner copy crossfades when toggling between
@@ -530,7 +589,7 @@ export default function CommunityPage() {
                         <Trans
                           t={t}
                           i18nKey="page.scopeBanner"
-                          values={{ scope: scopeBannerLine(scopeFilters(activeScopeRow, countries), scopedRole) }}
+                          values={{ scope: scopeLine }}
                           components={{ b: <span className="font-semibold" /> }}
                         />
                       ) : (
@@ -549,9 +608,9 @@ export default function CommunityPage() {
               )}
 
               {/* All Members grid */}
-              <div key={`${activeTab}-${refreshKey}`} className="animate-fade-in">
+              <div key={`${activeTab}-${refreshKey}`} className={swapFade}>
                 {memberRoleFilter === 'brand' ? (
-                  <BrandOffersSection>
+                  <BrandOffersSection searching={!searchEmpty}>
                     <PeopleListView
                       roleFilter={memberRoleFilter}
                       state={filtersState}
@@ -560,7 +619,9 @@ export default function CommunityPage() {
                       onVideoCountChange={setVideoCount}
                       onEuCountChange={setEuCount}
                       scopeReshaping={scopeReshaping}
+                      scopePending={scopePending && contextTab}
                       clubView={clubView}
+                      onSearchEveryone={searchEveryone}
                     />
                   </BrandOffersSection>
                 ) : (
@@ -572,8 +633,9 @@ export default function CommunityPage() {
                   onVideoCountChange={setVideoCount}
                   onEuCountChange={setEuCount}
                   scopeReshaping={scopeReshaping}
+                  scopePending={scopePending && contextTab}
                   clubView={clubView}
-
+                  onSearchEveryone={searchEveryone}
                 />
                 )}
               </div>
@@ -583,7 +645,7 @@ export default function CommunityPage() {
               <div className="mb-4">
                 <CommunitySegments activeTab={activeTab} />
               </div>
-              <div className="animate-fade-in">
+              <div className={swapFade}>
                 <QuestionsListView />
               </div>
             </>

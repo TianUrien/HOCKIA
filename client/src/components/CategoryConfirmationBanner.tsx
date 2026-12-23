@@ -1,5 +1,7 @@
 import { Info } from 'lucide-react'
 import Button from './Button'
+import { buttonClassName } from '@/components/ui/buttonClasses'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useOnboardingT } from '@/i18n/ns/onboarding.core'
 
 interface CategoryConfirmationBannerProps {
@@ -27,6 +29,7 @@ export default function CategoryConfirmationBanner({
   onConfirm,
 }: CategoryConfirmationBannerProps) {
   const t = useOnboardingT()
+  const isPhone = useMediaQuery('(max-width: 1023px)')
   if (!needsConfirmation) return null
 
   return (
@@ -37,6 +40,9 @@ export default function CategoryConfirmationBanner({
           {t('categoryBanner.body')}
         </p>
       </div>
+      {isPhone ? (
+        <button type="button" onClick={onConfirm} className={buttonClassName({ size: 'large', block: true })}>{t('categoryBanner.action')}</button>
+      ) : (
       <Button
         variant="primary"
         onClick={onConfirm}
@@ -44,6 +50,7 @@ export default function CategoryConfirmationBanner({
       >
         {t('categoryBanner.action')}
       </Button>
+      )}
     </div>
   )
 }

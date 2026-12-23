@@ -5,6 +5,7 @@ import { clubLeadLeague } from '@/lib/clubProfileCopy'
 import { DEFAULT_EXPIRY_DAYS } from '@/lib/clubRecruiting'
 import { pickApplication, type ClubApplication } from '@/lib/clubInbox'
 import { WAITING_APPLICATION_STATUSES } from '@/lib/roleLifecycle'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 /**
  * Data for the club's Inbox rows and Chat context card (Figma D1.19–D1.21;
@@ -42,7 +43,7 @@ export function roleDetailOf(p: DetailRow | undefined): string | null {
   if (p.role === 'player') return positionLabel(p.position)
   if (p.role === 'coach') return coachSpecialtyLabel(p.coach_specialization, p.coach_specialization_custom)
   if (p.role === 'club') return clubLeadLeague(p.mens_league_division, p.womens_league_division)
-  if (p.role === 'umpire') return p.umpire_level
+  if (p.role === 'umpire') return umpireLevelLabel(p.umpire_level)
   return null
 }
 

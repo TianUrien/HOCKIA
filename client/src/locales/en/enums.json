@@ -95,5 +95,15 @@
       "description": "A different coaching or staff role"
     },
     "fallback": "Coach"
+  },
+  "umpireLevel": {
+    "fihWorldPanel": "FIH World Panel",
+    "fihInternational": "FIH International",
+    "continentalPanel": "Continental Panel",
+    "nationalPanel": "National Panel",
+    "national": "National",
+    "regional": "Regional",
+    "club": "Club",
+    "learning": "Learning"
   }
 }

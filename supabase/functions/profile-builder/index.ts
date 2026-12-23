@@ -19,6 +19,7 @@ import { getCorsHeaders } from '../_shared/cors.ts'
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import { checkUserRateLimit } from '../_shared/rate-limit.ts'
 import { recordAiUsage } from '../_shared/aiUsage.ts'
+import { fillPassportSlots } from '../_shared/passport-slots.ts'
 import { captureException, setSentryUser } from '../_shared/sentry.ts'
 import { resolveAiLanguage } from '../_shared/ai-language.ts'
 import { ageOn, builderSteps, normalizeClub, PROFILE_DRAFT_SYSTEM, PROFILE_DRAFT_TOOL, seasonDate, TEXT_MAX, validateProfileDraft, yearsLabel } from '../_shared/profile-draft.ts'
@@ -166,10 +167,10 @@ Deno.serve(async (req) => {
     }
 
     // Passports: only empty slots, never one the profile already has.
-    const owned = [p.nationality_country_id, p.nationality2_country_id].filter((x): x is number => typeof x === 'number')
-    const free = 2 - owned.length
-    const passports = d.passports.map(findCountry).filter((c): c is NonNullable<typeof c> => Boolean(c) && !owned.includes(c!.id)).slice(0, Math.max(0, free))
-      .map((c) => ({ country_id: c.id, name: c.common_name || c.name, code: c.code, flag: c.flag_emoji }))
+    // Countries past the free slots come back named (passports_left_out), never silently dropped.
+    const byId = (id: number | null | undefined) => (typeof id === 'number' ? C.find((c) => c.id === id) ?? null : null)
+    const slots = fillPassportSlots(d.passports.map(findCountry), [byId(p.nationality_country_id), byId(p.nationality2_country_id)])
+    const passports = slots.passports
 
     // Date of birth: only when none is set; never under 18 from the chat.
     let date_of_birth: string | null = null
@@ -203,7 +204,8 @@ Deno.serve(async (req) => {
     }, lang)
 
     return json({
-      draft: { career, passports, date_of_birth, dob_note, position, secondary_position, videos: vids, socials: newSocials, photos: photoResults },
+      // passports_left_out / passports_owned are additive: older clients ignore them.
+      draft: { career, passports, passports_left_out: slots.leftOut, passports_owned: slots.leftOut.length ? slots.owned : [], date_of_birth, dob_note, position, secondary_position, videos: vids, socials: newSocials, photos: photoResults },
       steps,
     })
   } catch (err) {

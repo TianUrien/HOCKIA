@@ -135,6 +135,28 @@ Deno.test('club reminder pushes use the server copy, route like the bell, and ob
   assertEquals(pushAllowed('applicant_last_call', { notify_push: true, notify_applications: false }), false)
 })
 
+// ── Opportunity freshness (20261211100000) ──
+Deno.test('freshness push: the question, the day-6 reminder and the closed notice name the opportunity and open Opportunities', () => {
+  const meta = { opportunity_id: 'opp-1', opportunity_title: 'Goalkeeper, Men\'s 1st team' }
+  const ask = buildPushPayload('opportunity_still_open_prompt', meta, 'x')
+  assertEquals(ask.title, 'Is Goalkeeper, Men\'s 1st team still open?')
+  assertEquals(ask.body, 'Answer in 7 days or it closes by itself.')
+  assertEquals(ask.url, '/opportunities')
+  assertEquals(ask.tag, 'opportunity-freshness-opp-1')
+  const last = buildPushPayload('opportunity_still_open_last_call', meta, 'x')
+  assertEquals(last.title, 'Last day to confirm Goalkeeper, Men\'s 1st team')
+  assertEquals(last.body, 'It closes tomorrow unless you say it is still open.')
+  const closed = buildPushPayload('opportunity_closed_unconfirmed', meta, 'x')
+  assertEquals(closed.title, 'Goalkeeper, Men\'s 1st team was closed')
+  assertEquals(closed.body, 'There was no answer in 7 days. You can post it again any time.')
+  // The tag never carries the title (it travels as an HTTP header on iOS).
+  assertEquals(closed.tag, 'opportunity-freshness-opp-1')
+  // Without metadata the push still reads as a sentence.
+  assertEquals(buildPushPayload('opportunity_still_open_prompt', {}, 'x').title, 'Is your opportunity still open?')
+  // Operational: only the master push switch governs these.
+  assertEquals(pushPreferenceColumn('opportunity_still_open_prompt'), null)
+})
+
 // ── Spanish (localization Stage 2, 2026-11-16) ──
 const SPANISH_KINDS = [
   'friend_request_received', 'friend_request_accepted', 'reference_request_received',
@@ -146,6 +168,7 @@ const SPANISH_KINDS = [
   'content_removed', 'message_received', 'conversation_started', 'opportunity_published',
   'vacancy_application_received', 'vacancy_application_status', 'recruiting_update',
   'applications_expired', 'profile_completed', 'account_verified', 'system_announcement', 'unknown_kind',
+  'opportunity_still_open_prompt', 'opportunity_still_open_last_call', 'opportunity_closed_unconfirmed',
 ]
 
 Deno.test('Spanish push: every kind has text, the same route and tag as English, and no English left', () => {

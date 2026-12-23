@@ -3,16 +3,17 @@ import { Clock, FileText, PlaySquare } from 'lucide-react'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { FitBadge } from '@/components/ui/FitBadge'
 import { getImageUrl } from '@/lib/imageUrl'
-import { personRoleLine } from '@/lib/clubRecruiting'
-import { nationalityLine, rowFactsLine, type CountryLite, type ScoutRow } from '@/lib/findPlayers'
-import { passportInputs } from '@/hooks/useProfileKeyFacts'
+import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
+import { playerPositionsLine } from '@/lib/clubRecruiting'
+import { ageLabel, rowFactsLine, type ScoutRow } from '@/lib/findPlayers'
+import { nationalityCountries } from '@/lib/nationality'
 import type { Country } from '@/hooks/useCountries'
 
 /**
- * One player row on Find players (D1.9) and Shortlist (D1.10): name, the
- * role line, the fit chip (club-only; grey = none) + nationalities, the
- * 30-second key facts (plays at + league, age, EU passport, availability),
- * then the evidence or source line. The whole row opens the profile; the
+ * One player row on Find players (D1.9) and Shortlist (D1.10): name,
+ * positions (everyone here is a player), the fit chip alone (club-only; grey
+ * = none), every flag + the EU badge + age on a line that wraps and is never
+ * cut, club + league + availability, then the evidence or source line. The whole row opens the profile; the
  * trailing slot holds the row's one action.
  */
 interface Props {
@@ -30,12 +31,10 @@ interface Props {
 const ICON = { video: PlaySquare, career: FileText, active: Clock } as const
 
 export function ScoutPlayerRow({ row, countries, meta, below, trailing, onOpen, onLongPress, testId = 'scout-row' }: Props) {
-  const nat = nationalityLine([row.nationality_country_id, row.nationality2_country_id], countries as CountryLite[])
+  const nationalities = nationalityCountries([row.nationality_country_id, row.nationality2_country_id], countries)
   const facts = rowFactsLine({
     currentClub: row.current_club,
     league: row.league,
-    age: row.age,
-    passports: passportInputs([row.nationality_country_id, row.nationality2_country_id], countries),
     openToPlay: row.open_to_play,
     availableFrom: row.available_from,
     availabilityDuration: row.availabilityDuration,
@@ -66,15 +65,11 @@ export function ScoutPlayerRow({ row, countries, meta, below, trailing, onOpen, 
         <EntityAvatar src={avatar} name={row.full_name} role="player" size={52} className="shrink-0 self-start" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">{row.full_name || 'Player'}</span>
-          <span className="block truncate text-[14px] leading-[19px] text-ink-2">
-            {personRoleLine({ role: row.role, position: row.position, secondaryPosition: row.secondary_position })}
+          <span className="line-clamp-2 text-[14px] leading-[19px] text-ink-2">
+            {playerPositionsLine({ role: row.role, position: row.position, secondaryPosition: row.secondary_position })}
           </span>
-          {(row.fitState === 'green' || row.fitState === 'yellow' || nat) && (
-            <span className="flex items-center gap-2 pt-[3px]">
-              <span className="shrink-0 whitespace-nowrap empty:hidden"><FitBadge state={row.fitState} /></span>
-              {nat && <span className="min-w-0 truncate text-secondary text-ink-2">{nat}</span>}
-            </span>
-          )}
+          {(row.fitState === 'green' || row.fitState === 'yellow') && <span className="flex pt-[3px]"><FitBadge state={row.fitState} /></span>}
+          <NationalityFlagsLine nationalities={nationalities} tail={ageLabel(row.age)} className="pt-[3px]" />
           {facts && <span className="line-clamp-2 pt-[3px] text-secondary text-ink-2" data-testid="scout-row-facts">{facts}</span>}
           {meta && (
             <span className="flex items-start gap-1.5 pt-[3px] text-secondary text-ink-3">

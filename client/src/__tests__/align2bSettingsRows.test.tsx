@@ -3,7 +3,9 @@
  * value and chevron; "Sign out" is a menu row; "Delete account" is a small
  * Destructive button, last; Notifications keeps Push | Email and its footer.
  */
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
@@ -34,7 +36,7 @@ vi.mock('@/lib/auth', () => ({
 }))
 vi.mock('@/lib/toast', () => ({ useToastStore: (sel: (s: { addToast: () => void }) => unknown) => sel({ addToast: vi.fn() }) }))
 vi.mock('@/hooks/usePushSubscription', () => ({
-  usePushSubscription: () => ({ isSupported: true, isSubscribed: true, permission: 'granted', loading: false, subscribe: vi.fn(), unsubscribe: vi.fn() }),
+  usePushSubscription: () => ({ isSupported: true, isSubscribed: true, isChecked: true, permission: 'granted', loading: false, subscribe: vi.fn(), unsubscribe: vi.fn() }),
 }))
 vi.mock('@/hooks/useBlockedUsers', () => ({ useBlockedUsers: () => ({ blockedIds: new Set() }) }))
 vi.mock('@/components/BlockedAccountsList', () => ({ default: () => null }))
@@ -43,6 +45,7 @@ vi.mock('@/lib/analytics', () => ({ trackPushSubscribe: vi.fn(), trackPushUnsubs
 vi.mock('@/hooks/useFullMatchPrivacyNotice', () => ({ useFullMatchPrivacyNotice: () => ({ resolveNotice: vi.fn() }) }))
 
 import SettingsMobile, { type SettingsSection } from '@/components/settings/SettingsMobile'
+import { tabBarHidden, useNavChrome } from '@/lib/navChrome'
 
 const renderAt = (section: SettingsSection) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -52,10 +55,10 @@ const renderAt = (section: SettingsSection) => render(
 const rowOf = (title: string) => screen.getByText(title).closest('button, div.flex') as HTMLElement
 
 describe('Settings · hub rows', () => {
-  it('large title with a back to Profile', () => {
+  it('large title with Back, the arrow alone', () => {
     renderAt('hub')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings')
-    expect(screen.getByRole('button', { name: 'Back to Profile' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
   })
 
   it('navigation rows carry an icon tile, a value and a chevron', () => {
@@ -112,5 +115,56 @@ describe('Settings · notifications and privacy rows', () => {
     const blocked = rowOf('Blocked members')
     expect(blocked.textContent).toContain('None')
     expect(blocked.querySelector('svg.lucide-chevron-right')).not.toBeNull()
+  })
+})
+
+// Fault 63 (founder, 2026-12-22): Settings is a place to do one thing and come
+// back, so it has no tab bar, leaves no room for one, and keeps its name on scroll.
+describe('Settings · no tab bar, and the title stays', () => {
+  it('the bar is gone while a Settings screen is up and back when it leaves', () => {
+    expect(tabBarHidden(useNavChrome.getState())).toBe(false)
+    const hub = renderAt('hub')
+    expect(tabBarHidden(useNavChrome.getState())).toBe(true)
+    hub.unmount()
+    expect(tabBarHidden(useNavChrome.getState())).toBe(false)
+    const inner = renderAt('notifications')
+    expect(tabBarHidden(useNavChrome.getState())).toBe(true)
+    inner.unmount()
+    expect(tabBarHidden(useNavChrome.getState())).toBe(false)
+  })
+
+  it('every route under /settings hides the bar, and nothing else that starts the same', () => {
+    const nav = readFileSync(resolve(__dirname, '../components/MobileBottomNav.tsx'), 'utf8')
+    const rule = /\/\^\\\/settings\(\\\/\|\$\)\//.exec(nav)
+    expect(rule).not.toBeNull()
+    const under = /^\/settings(\/|$)/
+    for (const path of ['/settings', '/settings/notifications', '/settings/privacy', '/settings/blocked', '/settings/account', '/settings/brand-partnerships']) expect(under.test(path)).toBe(true)
+    for (const path of ['/settingsx', '/home', '/admin/settings']) expect(under.test(path)).toBe(false)
+  })
+
+  it('no room is left for the bar under the last row', () => {
+    renderAt('hub')
+    const screenBox = screen.getByTestId('settings-settings')
+    expect(screenBox.className).not.toContain('pb-28')
+    expect(screenBox.className).toContain('safe-area-inset-bottom')
+  })
+
+  it('once the large title is under the top bar, the bar carries it with a hairline; back at the top it goes', () => {
+    let fire: (hit: boolean) => void = () => {}
+    const original = globalThis.IntersectionObserver
+    globalThis.IntersectionObserver = class { constructor(cb: (e: Array<{ isIntersecting: boolean }>) => void) { fire = (hit) => cb([{ isIntersecting: hit }]) } observe() {} disconnect() {} unobserve() {} takeRecords() { return [] } } as never
+    try {
+      renderAt('notifications')
+      const bar = screen.getByTestId('settings-notifications').querySelector('[data-compact]') as HTMLElement
+      expect(bar.getAttribute('data-compact')).toBe('false')
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+      act(() => fire(false))
+      expect(bar.getAttribute('data-compact')).toBe('true')
+      expect(bar.className).toContain('border-line')
+      expect(bar.querySelector('h1')?.textContent).toBe('Notifications')
+      act(() => fire(true))
+      expect(bar.getAttribute('data-compact')).toBe('false')
+      expect(bar.querySelector('h1')).toBeNull()
+    } finally { globalThis.IntersectionObserver = original }
   })
 })

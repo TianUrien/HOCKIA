@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Loader2, Lock, X } from 'lucide-react'
-import Button from './Button'
+import { DateInput } from './ui/DateInput'
+import { buttonClassName } from './ui/buttonClasses'
 import Input from './Input'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
 import { useToastStore } from '@/lib/toast'
@@ -8,7 +9,7 @@ import { useAuthStore } from '@/lib/auth'
 import { fullMatchVisibilityOf } from '@/lib/recruiter'
 import { validateFullMatchUrl } from '@/lib/videoUrlValidator'
 import type { FullGameVideo, FullGameVideoVisibility } from '@/hooks/useFullGameVideos'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { useKeepFocusedFieldInside, useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { useMediaT } from '@/i18n/ns/media'
 import { useEnumsT } from '@/i18n/ns/enums'
 
@@ -74,11 +75,14 @@ export default function FullGameVideoFormModal({
     Other: t('fullGameForm.positionOther'),
   }
   const kb = useKeyboardInset(isOpen)
+  const scroller = useRef<HTMLDivElement>(null)
+  useKeepFocusedFieldInside(scroller, isOpen)
   const { addToast } = useToastStore()
   const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const titleId = useId()
   const urlInputId = useId()
+  const dateInputId = useId()
 
   const [videoUrl, setVideoUrl] = useState('')
   const [matchTitle, setMatchTitle] = useState('')
@@ -231,14 +235,14 @@ export default function FullGameVideoFormModal({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            className="relative rounded-full p-1.5 text-gray-400 before:absolute before:-inset-1.5 before:content-[''] hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
             aria-label={t('fullGameForm.close')}
           >
             <X className="h-5 w-5" />
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+        <div ref={scroller} className="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
           <div className="space-y-4">
             <Input
               ref={inputRef}
@@ -261,13 +265,16 @@ export default function FullGameVideoFormModal({
             />
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input
-                label={t('fullGameForm.dateLabel')}
-                type="date"
-                value={matchDate}
-                onChange={(e) => setMatchDate(e.target.value)}
-                disabled={isSaving}
-              />
+              <div className="space-y-2">
+                <label htmlFor={dateInputId} className="block text-sm font-medium text-gray-700">{t('fullGameForm.dateLabel')}</label>
+                <DateInput
+                  id={dateInputId}
+                  value={matchDate}
+                  onChange={(e) => setMatchDate(e.target.value)}
+                  disabled={isSaving}
+                  className="h-[50px] w-full rounded-lg border border-gray-200 bg-gray-50 px-4 focus:border-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary"
+                />
+              </div>
               <Input
                 label={t('fullGameForm.competitionLabel')}
                 placeholder={t('fullGameForm.competitionPlaceholder')}
@@ -392,22 +399,14 @@ export default function FullGameVideoFormModal({
           </div>
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-5 py-3 sm:px-6">
-          <Button variant="outline" onClick={onClose} disabled={isSaving}>
+        <footer className="flex items-center justify-end gap-2 border-t border-gray-200 bg-white px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),0.75rem)] pt-3 sm:px-6 sm:pb-3">
+          <button type="button" onClick={onClose} disabled={isSaving} className={buttonClassName({ variant: 'secondary', className: 'flex-auto sm:flex-none' })}>
             {t('fullGameForm.cancel')}
-          </Button>
-          <Button onClick={handleSubmit} disabled={isSaving}>
-            {isSaving ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t('fullGameForm.saving')}
-              </>
-            ) : isEditing ? (
-              t('fullGameForm.saveChanges')
-            ) : (
-              t('fullGameForm.addVideo')
-            )}
-          </Button>
+          </button>
+          <button type="button" onClick={handleSubmit} disabled={isSaving} className={buttonClassName({ className: 'flex-auto sm:flex-none' })}>
+            {isSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {isSaving ? t('fullGameForm.saving') : isEditing ? t('fullGameForm.saveChanges') : t('fullGameForm.addVideo')}
+          </button>
         </footer>
       </div>
     </div>

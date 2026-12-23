@@ -97,7 +97,6 @@
     "saving": "Guardando…"
   },
   "hub": {
-    "parent": "Perfil",
     "title": "Ajustes",
     "fallbackName": "Tu perfil",
     "signedInWith": "Sesión iniciada con {{provider}}",
@@ -170,7 +169,8 @@
     "label": "Términos y política de privacidad",
     "title": "Términos y política de privacidad",
     "terms": "Términos del servicio",
-    "privacy": "Política de privacidad"
+    "privacy": "Política de privacidad",
+    "cookies": "Cookies"
   },
   "notifications": {
     "parent": "Ajustes",
@@ -232,7 +232,7 @@
     "version": "Versión",
     "platform": "Plataforma",
     "environment": "Entorno",
-    "webLatest": "Web — siempre la última",
+    "webLatest": "Web: siempre la última",
     "envProduction": "Producción",
     "envStaging": "Staging",
     "envDevelopment": "Desarrollo"
@@ -268,7 +268,7 @@
       "not_found": "No encontré lo que buscaba",
       "not_enough_activity": "Hay poca actividad cerca de mí",
       "too_many_notifications": "Demasiadas notificaciones o correos",
-      "bad_experience": "Tuve una mala experiencia con otro miembro",
+      "bad_experience": "Tuve una mala experiencia con otra persona de Hockia",
       "privacy": "Me preocupa mi privacidad",
       "mistake_or_duplicate": "Creé la cuenta por error o tengo otra",
       "other": "Otro"
@@ -315,8 +315,6 @@
     "urgentLabel": "Es urgente (afecta mi trabajo)",
     "urgentHint": "Úsalo con moderación para que la etiqueta de urgente siga sirviendo.",
     "disclosure": "Con tu mensaje incluimos: tu rol, la página en la que estás y la hora. <strong>No</strong> tomamos capturas de pantalla ni datos de la consola.",
-    "cancel": "Cancelar",
-    "sending": "Enviando…",
     "send": "Enviar comentarios",
     "rateLimited": "Enviaste muchos comentarios en poco tiempo. Intenta de nuevo en una hora.",
     "sendFailed": "No se pudieron enviar tus comentarios. Intenta de nuevo."
@@ -408,5 +406,25 @@
       "title": "Este enlace no es válido",
       "body": "Puede que tu programa de email lo haya cortado. Puedes responder desde tu panel."
     }
+  },
+  "assistantConsent": {
+    "title": "¿Permitir el conector de Hockia?",
+    "intro": "Un asistente de IA que estás conectando pide leer tu cuenta de Hockia a través del conector de Hockia.",
+    "canRead": "Podrá leer, en tu nombre:",
+    "readOwn": "tu propio perfil y tus postulaciones",
+    "readOpportunities": "las oportunidades abiertas en Hockia",
+    "readProfiles": "los perfiles públicos de otras personas de la comunidad",
+    "readRecruiting": "para clubes y entrenadores que reclutan: tus oportunidades y sus postulantes",
+    "cannot": "No puede postularse, enviar mensajes, publicar ni cambiar nada.",
+    "signedInAs": "Sesión iniciada como {{name}}",
+    "allow": "Permitir",
+    "deny": "No permitir",
+    "working": "Un momento",
+    "signInTitle": "Inicia sesión para continuar",
+    "signInBody": "Inicia sesión en Hockia para conectar tu cuenta con tu asistente de IA.",
+    "signIn": "Iniciar sesión",
+    "invalidTitle": "Este enlace venció",
+    "invalidBody": "Vuelve a tu asistente de IA y empieza a conectar Hockia de nuevo.",
+    "failed": "Hockia no pudo terminar la conexión. Prueba de nuevo desde tu asistente de IA."
   }
 }

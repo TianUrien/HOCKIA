@@ -57,7 +57,8 @@ test.describe('@smoke android-feedback — DoB picker (Vincent\'s original ask)'
     await page.goto('/dashboard/profile')
     await page.waitForURL((url) => !url.pathname.includes('/complete-profile'), { timeout: 30_000 })
 
-    const editButton = page.getByRole('button', { name: /edit/i }).first()
+    // Exact: a notification whose text says "edited" matched /edit/ first.
+    const editButton = page.getByRole('button', { name: 'Edit profile', exact: true }).first()
     await editButton.click()
 
     await expect(page.getByText(/locked after registration/i)).toBeVisible({ timeout: 10_000 })

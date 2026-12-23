@@ -96,8 +96,8 @@ export default function OpportunityCard({
   // Coded opening type — matches HOCKIA's app-wide role colours
   // (RoleBadge): player = turf, coach = cyan (role tokens, rebrand 2026-10-25).
   const accent = isPlayerOpening
-    ? { dot: 'bg-role-player-ink', text: 'text-role-player-ink' }
-    : { dot: 'bg-role-coach-ink', text: 'text-role-coach-ink' }
+    ? { text: 'text-role-player-ink' }
+    : { text: 'text-role-coach-ink' }
   const openingLabel = isPlayerOpening ? t('card.playerOpening') : t('card.coachOpening')
 
   const handlePublisherClick = (e: React.MouseEvent) => {
@@ -150,8 +150,7 @@ export default function OpportunityCard({
       >
         {/* ── Header: opening type · country ── */}
         <div className="flex items-center justify-between gap-2">
-          <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider ${accent.text}`}>
-            <span className={`h-2 w-2 rounded-full ${accent.dot}`} aria-hidden="true" />
+          <span className={`inline-flex items-center text-[11px] font-bold uppercase tracking-wider ${accent.text}`}>
             {openingLabel}
           </span>
           {vacancy.location_country && (

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ImagePlus, Plus, X } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import type { BackTarget } from '@/lib/edgeBack'
 import { SmoothImage } from '@/components/ui/SmoothImage'
 import ConfirmActionModal from '@/components/ConfirmActionModal'
 import { MediaLightbox } from '@/components/home/MediaLightbox'
@@ -23,9 +24,11 @@ interface ClubManageMediaScreenProps {
   /** Back label: the screen it returns to ("Profile", or "Edit profile"). */
   parent: string
   onBack: () => void
+  /** The screen onBack returns to, for the iPhone swipe. */
+  backTo?: BackTarget
 }
 
-export default function ClubManageMediaScreen({ clubId, parent, onBack }: ClubManageMediaScreenProps) {
+export default function ClubManageMediaScreen({ clubId, parent, onBack, backTo }: ClubManageMediaScreenProps) {
   const t = useClubT()
   const addToast = useToastStore((s) => s.addToast)
   const media = useClubMedia(clubId)
@@ -78,7 +81,7 @@ export default function ClubManageMediaScreen({ clubId, parent, onBack }: ClubMa
   return (
     <div className="min-h-screen bg-white pb-12 lg:hidden" data-testid="club-manage-media-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={parent} title={t('manageMedia.title')} showParent onBack={onBack} />
+        <DetailNavBar parent={parent} title={t('manageMedia.title')} showParent onBack={onBack} backTo={backTo} />
       </div>
 
       <div className="flex flex-col gap-3 px-5 pt-2">

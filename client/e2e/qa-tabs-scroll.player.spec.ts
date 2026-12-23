@@ -27,7 +27,8 @@ test.describe('Profile section deep-links + adjacent flows (mobile)', () => {
     // so PlayerDashboard redirects it.
     await page.goto('/dashboard/profile/friends?section=incoming')
     await page.waitForFunction(() => window.location.pathname === '/inbox/requests', { timeout: 15000 })
-    await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible({ timeout: 15000 })
+    // Nav v2: Requests is a detail screen behind Activity on phones.
+    await expect(page.getByTestId('requests-screen')).toBeVisible({ timeout: 15000 })
   })
 
   test('?section=requests legacy is silently no-op for player (hideReferences=true)', async ({ page }) => {

@@ -72,7 +72,7 @@ Measured: DOM state after real gestures (scroll positions, pinned body, overflow
 
 ## Android system Back (added 2026-11-21)
 
-`client/src/lib/nativeBack.ts` owns the Android Back button: it closes the topmost open sheet or modal (an Escape press to the top focus trap), otherwise navigates back, and at the first screen sends the app to the background. A new overlay gets this for free if it uses `useFocusTrap` and closes on Escape when it is the top trap. Check by hand on an emulator after touching overlays: `adb shell input keyevent 4` with a sheet open must leave the screen behind it in place.
+`client/src/lib/nativeBack.ts` owns the Android Back button: it closes the topmost open sheet or modal (an Escape press to the top focus trap), otherwise navigates back, and at the first screen sends the app to the background. It trusts the router's own history index as well as the WebView: after a notification opened a screen with the app closed, the WebView says there is nothing to go back to. A form whose steps share one URL must call `useBackGuard` (`client/src/hooks/useBackGuard.ts`), so Back does what the screen's own arrow does instead of leaving the form. A new overlay gets this for free if it uses `useFocusTrap` and closes on Escape when it is the top trap. Check by hand on an emulator after touching overlays: `adb shell input keyevent 4` with a sheet open must leave the screen behind it in place.
 
 ## Known traps
 

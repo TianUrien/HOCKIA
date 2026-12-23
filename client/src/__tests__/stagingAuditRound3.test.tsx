@@ -46,6 +46,7 @@ vi.mock('@/components/index', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }))
 
 import { OpportunityDetailMobile } from '@/components/opportunities/OpportunityDetailMobile'
+import { OpportunityDetailDesktop } from '@/components/opportunities/OpportunityDetailDesktop'
 import OpportunityDetailView from '@/components/OpportunityDetailView'
 import ApplicationTimeline from '@/components/ApplicationTimeline'
 import { playerVideoChecklist } from '@/lib/playerVideoChecklist'
@@ -94,7 +95,7 @@ describe('closed roles readable by signed-in members (migration)', () => {
   })
 })
 
-const renderPhone = (props: { hasApplied: boolean; applicationStatus: string | null }, onMessage = vi.fn()) => {
+const renderPhone = (props: { hasApplied: boolean; applicationStatus: string | null; vacancy?: typeof vacancy; isPublisher?: boolean }, onMessage = vi.fn()) => {
   render(
     <MemoryRouter>
       <OpportunityDetailMobile
@@ -116,6 +117,37 @@ const renderPhone = (props: { hasApplied: boolean; applicationStatus: string | n
   )
   return onMessage
 }
+
+describe('phone draft on its owner\'s page', () => {
+  it('reads as a draft, never as closed', () => {
+    renderPhone({ vacancy: { ...vacancy, status: 'draft' } as typeof vacancy, isPublisher: true, hasApplied: false, applicationStatus: null })
+    expect(screen.getByTestId('role-draft-label')).toHaveTextContent('Draft')
+    expect(screen.queryByTestId('role-closed-label')).toBeNull()
+    expect(screen.getByTestId('role-posted')).toHaveTextContent('Only you can see this')
+    expect(screen.getByTestId('role-owner-edit')).toHaveTextContent('Continue editing')
+    expect(screen.queryByTestId('role-owner-applicants')).toBeNull()
+    expect(screen.queryByRole('button', { name: /share/i })).toBeNull()
+  })
+})
+
+describe('desktop page of the owner', () => {
+  const show = (status: string) => render(
+    <MemoryRouter>
+      <OpportunityDetailDesktop vacancy={{ ...vacancy, status } as typeof vacancy} clubName="QA Club" clubLogo={null} clubId="club-1" publisherRole="club" countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply={false} isPublisher isClosed={status !== 'open'} onApply={() => {}} onMessage={() => {}} />
+    </MemoryRouter>,
+  )
+  it('a draft can be finished from its page, and has nothing to share', () => {
+    show('draft')
+    expect(screen.getByTestId('role-owner-edit')).toHaveTextContent('Continue editing')
+    expect(screen.queryByTestId('role-owner-applicants')).toBeNull()
+    expect(screen.queryByRole('button', { name: /share/i })).toBeNull()
+  })
+  it('an open opportunity leads to its applicants, with Edit beside it', () => {
+    show('open')
+    expect(screen.getByTestId('role-owner-edit')).toHaveTextContent('Edit')
+    expect(screen.getByTestId('role-owner-applicants')).toHaveTextContent('View applicants')
+  })
+})
 
 describe('phone closed role: Message the club', () => {
   it('applicant gets a Message button (no Apply) that opens the message flow', () => {

@@ -42,5 +42,10 @@ export async function saveLanguageOnAccount(language: UiLanguage): Promise<void>
     logger.warn('[i18n] could not save the language on the profile', error)
     return
   }
-  useAuthStore.setState({ profile: { ...profile, ui_language: language } as typeof profile })
+  // Through setProfile, which also refreshes the profile kept on the device for
+  // the next launch; that copy still held the old language.
+  const next = { ...profile, ui_language: language } as typeof profile
+  const { setProfile } = useAuthStore.getState() as { setProfile?: (p: typeof profile) => void }
+  if (setProfile) setProfile(next)
+  else useAuthStore.setState({ profile: next })
 }

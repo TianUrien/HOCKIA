@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { DateInput } from '@/components/ui/DateInput'
 import { ChevronRight } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { BENEFIT_TILES } from '@/lib/opportunityCopy'
@@ -105,7 +106,7 @@ export default function OfferSheet({ open, firstName, roleLabel, role, current, 
           {/* No start date on the role = starts immediately (Post a role convention), so this never reads "Not set". */}
           <Row label={t('offerSheet.start')} value={offerStartLine(draft.startDate, draft.length)} open={field === 'start'} onToggle={() => toggle('start')} testId="offer-row-start">
             <div className="flex gap-2">
-              <input type="date" value={draft.startDate ?? ''} onChange={(e) => set('startDate', e.target.value || null)} aria-label={t('offerSheet.startDate')} className="h-10 min-w-0 flex-1 rounded-tile border border-line bg-white px-2.5 text-[15px] text-ink-1" />
+              <DateInput hintClassName="px-2.5" value={draft.startDate ?? ''} onChange={(e) => set('startDate', e.target.value || null)} aria-label={t('offerSheet.startDate')} className="h-10 w-full rounded-tile border border-line bg-white px-2.5 text-[15px] text-ink-1" />
               <select value={draft.length ?? ''} onChange={(e) => set('length', e.target.value || null)} aria-label={t('offerSheet.length')} className="h-10 min-w-0 flex-1 rounded-tile border border-line bg-white px-2 text-[15px] text-ink-1">
                 <option value="">{t('offerSheet.length')}</option>
                 {[...new Set([...(draft.length && !DURATION_OPTIONS.includes(draft.length) ? [draft.length] : []), ...DURATION_OPTIONS])].map((o) => <option key={o} value={o}>{o}</option>)}
@@ -127,7 +128,7 @@ export default function OfferSheet({ open, firstName, roleLabel, role, current, 
           </Row>
           <Divider />
           <Row label={t('offerSheet.openUntil')} value={shortDay(draft.openUntil) ?? t('offerSheet.chooseDate')} open={field === 'openUntil'} onToggle={() => toggle('openUntil')} testId="offer-row-open-until">
-            <input type="date" value={draft.openUntil} min={today} max={maxDay} onChange={(e) => set('openUntil', e.target.value)} aria-label={t('offerSheet.openUntil')} className="h-10 w-full rounded-tile border border-line bg-white px-2.5 text-[15px] text-ink-1" />
+            <DateInput hintClassName="px-2.5" value={draft.openUntil} min={today} max={maxDay} onChange={(e) => set('openUntil', e.target.value)} aria-label={t('offerSheet.openUntil')} className="h-10 w-full rounded-tile border border-line bg-white px-2.5 text-[15px] text-ink-1" />
           </Row>
         </div>
         {dateError && <p className="mt-2 text-secondary text-ink-2" data-testid="offer-date-error">{dateError}</p>}
@@ -138,7 +139,7 @@ export default function OfferSheet({ open, firstName, roleLabel, role, current, 
           rows={2}
           placeholder={t('offerSheet.notePlaceholder')}
           aria-label={t('offerSheet.noteLabel')}
-          className="mt-3 w-full resize-none rounded-card border border-line px-3.5 py-3 text-[15px] text-ink-1 outline-none placeholder:text-ink-3 focus:border-hockia-primary"
+          className="mt-3 w-full resize-none rounded-card border border-line px-3.5 py-3 text-[15px] text-ink-1 placeholder:text-ink-3 focus:border-hockia-primary focus:outline-none"
           data-testid="offer-note"
         />
         <p className="mt-2 text-caption leading-4 text-ink-2" data-testid="offer-contract-note">{offerContractNote(publisherIsClub, organisation)}</p>

@@ -1,28 +1,21 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, TrendingUp, TrendingDown, Users, EyeOff, ChevronDown, ChevronUp } from 'lucide-react'
+import { Eye, TrendingUp, TrendingDown, Users, EyeOff } from 'lucide-react'
 import { Avatar, RoleBadge } from '@/components'
 import { useProfileViewers } from '@/hooks/useProfileViewers'
 import { getTimeAgo } from '@/lib/utils'
 import { useProfileT } from '@/i18n/ns/profile'
+import { buttonClassName } from '@/components/ui/buttonClasses'
 
-const COLLAPSED_COUNT = 3
-
-export function ProfileViewersSection() {
+/** The list inside ProfileViewersSheet, which is its surface: no card of its own.
+ * `onLeave` runs before a viewer's profile opens, so the sheet that holds the list closes. */
+export function ProfileViewersSection({ club = false, onLeave }: { club?: boolean; onLeave?: () => void }) {
   const t = useProfileT()
   const navigate = useNavigate()
-  const { viewers, stats, isLoading } = useProfileViewers()
-  // Outer collapse: hides the viewer list and anonymous note by default,
-  // keeping the card compact to just title + metrics. Progressive
-  // disclosure — the list reveals only when the user taps "Show viewers".
-  const [cardOpen, setCardOpen] = useState(false)
-  // Inner "see all" — controls 3-item preview vs full list within the
-  // already-open card. Only matters when viewers.length > COLLAPSED_COUNT.
-  const [showAll, setShowAll] = useState(false)
+  const { viewers, stats, isLoading, failed, refetch } = useProfileViewers()
 
   if (isLoading) {
     return (
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6 animate-pulse">
+      <div className="px-4 pb-4 pt-2 animate-pulse" role="status" aria-busy="true" aria-label={t(club ? 'profileViewersSection.titleClub' : 'profileViewersSection.title')}>
         <div className="h-5 w-40 bg-gray-200 rounded mb-4" />
         <div className="flex gap-4 mb-6">
           <div className="h-16 flex-1 bg-gray-100 rounded-xl" />
@@ -49,6 +42,7 @@ export function ProfileViewersSection() {
   const trendUp = trendPct !== null && trendPct >= 0
 
   const handleViewerClick = (viewer: typeof viewers[0]) => {
+    onLeave?.()
     if (viewer.role === 'club') {
       navigate(`/clubs/id/${viewer.viewer_id}`)
     } else if (viewer.role === 'brand') {
@@ -65,22 +59,23 @@ export function ProfileViewersSection() {
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6">
+    <div className="px-4 pb-4 pt-2">
       {/* Header */}
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex items-center gap-2">
         <Eye className="w-5 h-5 text-hockia-primary" />
-        <h3 className="text-base font-semibold text-gray-900">{t('profileViewersSection.title')}</h3>
+        <h3 className="text-base font-semibold text-gray-900">{t(club ? 'profileViewersSection.titleClub' : 'profileViewersSection.title')}</h3>
       </div>
+      <p className="mb-4 mt-0.5 text-secondary text-ink-2">{t('profileViewersSection.period')}</p>
 
       {/* Stats row */}
-      {stats && (stats.total_views > 0 || stats.anonymous_viewers > 0) && (
+      {!failed && stats && (stats.total_views > 0 || stats.anonymous_viewers > 0) && (
         <div className="flex gap-3 mb-5">
           <div className="flex-1 bg-gray-50 rounded-xl p-3">
             <p className="text-xs text-gray-500 mb-0.5">{t('profileViewersSection.totalViews')}</p>
             <div className="flex items-baseline gap-1.5">
               <p className="text-xl font-bold text-gray-900">{stats.total_views}</p>
               {trendPct !== null && (
-                <span className={`text-xs font-medium flex items-center gap-0.5 ${trendUp ? 'text-emerald-600' : 'text-red-500'}`}>
+                <span className={`text-xs font-medium flex items-center gap-0.5 ${trendUp ? 'text-emerald-600' : 'text-ink-2'}`}>
                   {trendUp ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
                   {trendUp ? '+' : ''}{trendPct}%
                 </span>
@@ -94,38 +89,30 @@ export function ProfileViewersSection() {
         </div>
       )}
 
-      {/* Outer disclosure toggle — only meaningful when there are viewers
-          to reveal. With zero viewers we fall through to the empty state
-          below so the toggle isn't a dead control. */}
-      {viewers.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setCardOpen((v) => !v)}
-          aria-expanded={cardOpen ? 'true' : 'false'}
-          aria-controls="profile-viewers-list"
-          className="w-full flex items-center justify-center gap-1.5 py-2 text-sm font-medium text-hockia-primary hover:bg-purple-50 rounded-xl transition-colors"
-        >
-          {cardOpen ? t('profileViewersSection.hideViewers') : t('profileViewersSection.showViewers')}
-          {cardOpen ? <ChevronUp className="w-4 h-4" aria-hidden="true" /> : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
-        </button>
-      )}
-
-      {/* Empty state — shown when there are no viewers at all, with no
-          toggle above it (nothing to disclose). */}
-      {viewers.length === 0 && (
-        <div className="text-center py-6">
-          <Users className="w-10 h-10 text-gray-500 mx-auto mb-2" />
-          <p className="text-sm text-gray-500">{t('profileViewersSection.emptyTitle')}</p>
-          <p className="text-xs text-gray-400 mt-1">{t('profileViewersSection.emptyBody')}</p>
+      {failed && (
+        <div className="py-6 text-center" role="alert">
+          <p className="text-sm text-gray-500">{t('profileViewersSection.errorTitle')}</p>
+          <button type="button" onClick={() => void refetch()} className={`${buttonClassName({ variant: 'tonal', size: 'large', radius: 'rounded-full' })} mt-4`}>
+            {t('profileViewersSection.retry')}
+          </button>
         </div>
       )}
 
-      {/* Disclosed content: viewer list + anonymous note. Only when
-          there are viewers AND the user has expanded the card. */}
-      {viewers.length > 0 && cardOpen && (
-        <div id="profile-viewers-list" className="mt-3 pt-3 border-t border-gray-100">
+      {/* Never "nobody viewed you": a viewer may browse anonymously, or have
+          started to after the notice was sent. With totals above, only the
+          names are missing, not the views. */}
+      {!failed && viewers.length === 0 && (
+        <div className="text-center py-6">
+          <Users className="w-10 h-10 text-gray-500 mx-auto mb-2" />
+          <p className="text-sm font-medium text-gray-900">{t(stats && stats.total_views > 0 ? 'profileViewersSection.emptyTitleAnonymous' : 'profileViewersSection.emptyTitle')}</p>
+          <p className="text-sm text-gray-500 mt-1">{t(club ? 'profileViewersSection.emptyBodyClub' : 'profileViewersSection.emptyBody')}</p>
+        </div>
+      )}
+
+      {!failed && viewers.length > 0 && (
+        <div className="pt-3 border-t border-gray-100">
           <div className="space-y-1">
-            {(showAll ? viewers : viewers.slice(0, COLLAPSED_COUNT)).map((viewer) => {
+            {viewers.map((viewer) => {
               const displayName = viewer.full_name ?? (viewer.role === 'brand' ? t('profileViewersSection.brandFallback') : '')
               const initials = viewer.full_name
                 ? viewer.full_name.split(' ').map(n => n[0]).filter(Boolean).join('').slice(0, 2)
@@ -135,7 +122,7 @@ export function ProfileViewersSection() {
                 key={viewer.viewer_id}
                 type="button"
                 onClick={() => handleViewerClick(viewer)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-50 active:bg-gray-100 transition-colors text-left"
+                className="flex items-center gap-3 -mx-2 w-[calc(100%+1rem)] px-2 py-2.5 rounded-xl hover:bg-gray-50 active:bg-gray-100 transition-colors text-left"
               >
                 <Avatar
                   src={viewer.avatar_url}
@@ -162,16 +149,6 @@ export function ProfileViewersSection() {
               </button>
               )
             })}
-            {viewers.length > COLLAPSED_COUNT && (
-              <button
-                type="button"
-                onClick={() => setShowAll(!showAll)}
-                className="w-full flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-hockia-primary hover:bg-purple-50 rounded-xl transition-colors"
-              >
-                {showAll ? t('profileViewersSection.showLess') : t('profileViewersSection.seeAll', { count: viewers.length })}
-                <ChevronDown className={`w-4 h-4 transition-transform ${showAll ? 'rotate-180' : ''}`} />
-              </button>
-            )}
           </div>
 
           {stats && stats.anonymous_viewers > 0 && (

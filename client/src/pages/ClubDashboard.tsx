@@ -1,7 +1,10 @@
 import { Suspense, useEffect, useMemo, useState, useRef } from 'react'
+import { ProfileSkeleton } from '@/components/ScreenSkeletons'
+import { ScreenLoader } from '@/components/PageLoader'
 import ProfileTopBar from '@/components/dashboard/ProfileTopBar'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
+import { IN_SETTINGS } from '@/lib/settingsReturn'
 import Header from '@/components/Header'
 import {
   EditProfileModal,
@@ -33,8 +36,11 @@ import PortfolioSectionNav from '@/components/profile/PortfolioSectionNav'
 import PublicConnectionsPage from '@/components/profile/PublicConnectionsPage'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { useClubT } from '@/i18n/ns/club'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { signInPath } from '@/lib/redirectIntent'
+import { startCreate } from '@/components/create/createStartStore'
 // Club v2 phone screens: own chunks, so desktop never downloads them.
 const ClubProfileV2 = lazyWithRetry(() => import('@/components/profile/v2/ClubProfileV2'))
 const ClubLeagueScreen = lazyWithRetry(() => import('@/components/profile/mobile/ClubLeagueScreen'))
@@ -43,12 +49,6 @@ const LinkClubScreen = lazyWithRetry(() => import('@/components/profile/mobile/L
 const SquadScreen = lazyWithRetry(() => import('@/components/club/SquadScreen'))
 // Club photos (Photos row of Edit club profile, D1.27): phone leaf for the owner; desktop keeps the v1 Media section.
 const ClubManageMediaScreen = lazyWithRetry(() => import('@/components/club/ClubManageMediaScreen'))
-
-// `?section=` query param → DOM anchor id. Drives the deep-link scroll
-// for notifications + shareable URLs (e.g. ?section=viewers).
-const CLUB_SECTION_ANCHORS = {
-  viewers: 'profile-viewers',
-} as const
 
 type TabType =
   | 'profile'
@@ -220,9 +220,15 @@ export default function ClubDashboard({
   // Phone: the Figma Club profile (own / public) replaces the bento and the
   // portfolio on the landing view only — section pages keep their surface.
   const isPhone = useMediaQuery('(max-width: 1023px)')
+  // Back from Edit club profile (or an opportunity) lands where the member left the profile.
+  useScrollRestore()
   // Phone owners edit on Edit club profile (Figma D1.27); desktop keeps the modal.
   const openEditor = () => {
     if (isPhone) navigate('/dashboard/club/edit')
+    else setShowEditModal(true)
+  }
+  const openField = (field: 'contact' | 'website') => {
+    if (isPhone) navigate(`/dashboard/club/edit?edit=${field}`)
     else setShowEditModal(true)
   }
 
@@ -275,7 +281,6 @@ export default function ClubDashboard({
     }
   }, [activeTab, isLeagueLeaf, isLinkLeaf, readOnly, visitorBasePath, navigate])
 
-  const sectionParam = searchParams.get('section')
   const profileId = profile?.id ?? null
 
   // Hero roster count — single-row probe of get_club_members.
@@ -355,8 +360,6 @@ export default function ClubDashboard({
   useTabDeepLinkScroll({
     activeTab,
     tabParam: sectionFromRoute ?? null,
-    sectionParam,
-    sectionAnchors: CLUB_SECTION_ANCHORS,
   })
 
   // Refresh profile strength when switching tabs.
@@ -522,8 +525,8 @@ export default function ClubDashboard({
   }
 
   const handleCreateOpportunity = () => {
-    // The Post a role flow (Figma 04 Club 330:318) on every width (desktop: rebrand page 27).
-    navigate('/dashboard/opportunities/new')
+    // The start sheet on a phone; the Post flow straight away on desktop (rebrand page 27).
+    startCreate('opportunity', navigate)
   }
 
   const isLanding = activeTab === 'profile'
@@ -533,7 +536,8 @@ export default function ClubDashboard({
   const fromSettings = searchParams.get('from') === 'settings'
   const editPath = searchParams.get('via') === 'settings' ? '/dashboard/club/edit?from=settings' : '/dashboard/club/edit'
   const leafParent = fromEdit ? t('dashboard.parent.editProfile') : fromSettings ? t('dashboard.parent.settings') : t('dashboard.parent.profile')
-  const leafBack = () => (fromEdit ? navigate(editPath) : fromSettings ? navigate('/settings') : handleTabChange('profile'))
+  const leafBackTo = fromEdit ? editPath : fromSettings ? '/settings' : '/dashboard/profile'
+  const leafBack = () => (fromEdit ? navigate(editPath) : fromSettings ? navigate('/settings', { state: IN_SETTINGS }) : handleTabChange('profile'))
 
   return (
     <div className={`min-h-screen ${isLanding ? 'bg-white' : 'bg-gray-50'}`}>
@@ -544,23 +548,23 @@ export default function ClubDashboard({
       {readOnly && isOwnProfile && <PublicViewBanner compactOnPhone={isLanding} />}
 
       {(isLeagueLeaf || isLinkLeaf || isSquadLeaf || isMediaLeaf) && (
-        <Suspense fallback={<div className="min-h-screen bg-white" />}>
+        <Suspense fallback={<ScreenLoader />}>
           {isLeagueLeaf && (
             <ClubLeagueScreen
               profile={profile}
               // Opened from Edit club profile (?from=edit) or Settings: back names and returns there.
               parent={leafParent}
-              onBack={leafBack}
+              onBack={leafBack} backTo={leafBackTo}
               onLink={() => handleTabChange('link')}
             />
           )}
           {isLinkLeaf && <LinkClubScreen profile={profile} onCancel={() => handleTabChange('league')} onLinked={() => handleTabChange('league')} />}
-          {isSquadLeaf && <SquadScreen profile={profile} parent={leafParent} onBack={leafBack} />}
+          {isSquadLeaf && <SquadScreen profile={profile} parent={leafParent} onBack={leafBack} backTo={leafBackTo} />}
           {isMediaLeaf && (
             <ClubManageMediaScreen
               clubId={profile.id}
               parent={leafParent}
-              onBack={leafBack}
+              onBack={leafBack} backTo={leafBackTo}
             />
           )}
         </Suspense>
@@ -570,13 +574,14 @@ export default function ClubDashboard({
       <main className={`max-w-7xl mx-auto px-4 md:px-6 ${isLanding ? 'pt-0' : readOnly ? 'pt-24' : 'pt-[calc(env(safe-area-inset-top)+0.75rem)]'} lg:pt-24 pb-12 space-y-5 md:space-y-6`}>
         {isLanding ? (
           <div className="-mx-4 !mt-0 md:-mx-6">
-            <Suspense fallback={<div className="min-h-screen bg-white" />}>
+            <Suspense fallback={<ProfileSkeleton variant="club" visited={readOnly} />}>
             <ClubProfileV2
               profile={profile}
               readOnly={readOnly}
               isOwnProfile={isOwnProfile}
               authProfileRole={authProfile?.role}
               onEdit={openEditor}
+              onEditField={openField}
               onViewPublic={handleViewPublic}
               onMessage={() => void handleSendMessage()}
               sendingMessage={sendingMessage}
@@ -781,7 +786,7 @@ export default function ClubDashboard({
                       </p>
                       <button
                         type="button"
-                        onClick={() => navigate('/signin')}
+                        onClick={() => navigate(signInPath(location.pathname + location.search))}
                         className="rounded-lg bg-hockia-primary px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                       >
                         {t('dashboard.signInButton')}

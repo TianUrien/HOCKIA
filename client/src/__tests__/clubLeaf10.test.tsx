@@ -36,6 +36,7 @@ describe('Edit club helpers', () => {
   it('Club & league row: linked with the lead league, or not linked', () => {
     expect(clubLeagueRowValue(true, 'Leinster Division 1A', 'Leinster Division 1A')).toBe('Linked: Leinster Division 1A')
     expect(clubLeagueRowValue(true, null, 'Serie A1')).toBe('Linked: Serie A1')
+    expect(clubLeagueRowValue(true, 'Hockey One League', 'Premier League')).toBe('Linked: Premier League, Hockey One League')
     expect(clubLeagueRowValue(true, null, null)).toBe('Linked')
     expect(clubLeagueRowValue(false, 'Anything', null)).toBeNull()
   })
@@ -93,6 +94,11 @@ vi.mock('@/lib/supabase', () => ({
         }
       }
       return {
+        delete: () => {
+          db.calls.push(`${table}-delete`)
+          const chain = { eq: (col: string, val: string) => { db.calls.push(`eq:${col}=${val}`); return Object.assign(Promise.resolve({ error: null }), chain) } }
+          return chain
+        },
         update: (patch: unknown) => {
           db.update(table, patch)
           return { eq: (col: string, val: string) => { db.eq(col, val); return Promise.resolve({ error: null }) } }
@@ -232,7 +238,7 @@ describe('ClubEditScreen (D1.27)', () => {
   it('opened from Settings: back reads Settings and returns there; leaves keep the way back', () => {
     render(<MemoryRouter initialEntries={['/dashboard/club/edit?from=settings']}><ClubEditScreen /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }))
-    expect(navigateMock).toHaveBeenCalledWith('/settings')
+    expect(navigateMock).toHaveBeenCalledWith('/settings', { state: { inSettings: true } })
     fireEvent.click(row('Club & league'))
     expect(navigateMock).toHaveBeenCalledWith('/dashboard/profile/league?from=edit&via=settings')
   })
@@ -267,7 +273,7 @@ describe('ClubEditScreen (D1.27)', () => {
 const roles = vi.hoisted(() => ({ state: { loading: false, open: [] as unknown[], closed: [] as unknown[], expiryDays: 14, refresh: vi.fn() } }))
 // Opportunities v2 covers read the owner's crest through react-query; no provider here.
 vi.mock('@/hooks/useOwnerCrest', () => ({ useOwnerCrest: () => ({ crestUrl: null, palette: null, clubName: 'Club' }) }))
-vi.mock('@/hooks/useClubRoles', () => ({ useClubRoles: () => roles.state }))
+vi.mock('@/hooks/useClubRoles', () => ({ useClubRoles: () => roles.state, dropKeptRole: () => undefined }))
 vi.mock('@/hooks/useScouting', () => ({
   useScoutingContext: () => ({ ctx: null, roleTitle: null }),
   useRoleShortlist: () => ({ loading: false, rows: [] }),
@@ -305,13 +311,50 @@ describe('ClubOpportunitiesScreen first run (D1.25)', () => {
     expect(posts).toHaveLength(2)
     for (const b of posts) {
       navigateMock.mockClear()
+      useCreateStart.getState().close()
       fireEvent.click(b)
-      expect(screen.getByTestId('post-role-start')).toBeTruthy()
-      fireEvent.click(screen.getByTestId('post-role-scratch'))
-      expect(navigateMock).toHaveBeenCalledWith('/dashboard/opportunities/new')
+      // The one start sheet (mounted once for the app) opens over the screen; nothing navigates yet.
+      expect(useCreateStart.getState().kind).toBe('opportunity')
+      expect(navigateMock).not.toHaveBeenCalled()
     }
+    useCreateStart.getState().close()
     fireEvent.click(screen.getByRole('button', { name: /Find players now/ }))
     expect(navigateMock).toHaveBeenLastCalledWith('/dashboard/find-players?context=none')
+  })
+
+  it('phone: drafts get their own segment, shown only while one exists; Open counts published roles only (Addendum 6)', () => {
+    const refresh = vi.fn()
+    roles.state = { loading: false, open: [{ id: 'd1', club_id: 'club-1', status: 'draft', title: '', position: 'midfielder', opportunity_type: 'player', gender: 'Women', created_at: '2026-12-01', application_deadline: null, pipeline: { toReview: 0, shortlisted: 0, declined: 0, closed: 0, total: 0 }, pendingAppliedAt: [] }], closed: [], expiryDays: 14, refresh }
+    renderOpps()
+    const tabs = screen.getAllByRole('tab').map((el) => el.textContent)
+    expect(tabs).toHaveLength(3)
+    expect(tabs[1]).toMatch(/^Drafts.*1/)
+    // Open counts published roles only: the draft does not make it "Open 1".
+    expect(tabs[0]).toMatch(/^Open/)
+    expect(tabs[0]).not.toMatch(/1/)
+    // Open lists no draft card; Drafts does.
+    expect(screen.queryByTestId('club-draft-more')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: /Drafts/ }))
+    expect(screen.getByTestId('club-draft-more')).toBeTruthy()
+    // Drafts carries no prompts and no scouting rows.
+    expect(screen.queryByTestId('club-scouting-group')).toBeNull()
+  })
+
+  it('a draft card deletes the draft after a confirm (export 32): drafts only, then the list reloads', async () => {
+    const refresh = vi.fn()
+    roles.state = { loading: false, open: [{ id: 'd1', club_id: 'club-1', status: 'draft', title: '', position: 'midfielder', opportunity_type: 'player', gender: 'Women', created_at: '2026-12-01', application_deadline: null, pipeline: { toReview: 0, shortlisted: 0, declined: 0, closed: 0, total: 0 }, pendingAppliedAt: [] }], closed: [], expiryDays: 14, refresh }
+    renderOpps()
+    // Phone: drafts have their own segment (Addendum 6).
+    fireEvent.click(screen.getByRole('tab', { name: /Drafts/ }))
+    fireEvent.click(screen.getByTestId('club-draft-more'))
+    expect(screen.getByRole('heading', { name: 'Delete this draft?' })).toBeTruthy()
+    expect(screen.getByTestId('delete-draft-sheet').textContent).toContain('was never posted. Deleting it cannot be undone.')
+    fireEvent.click(screen.getByTestId('delete-draft-keep'))
+    expect(db.calls).not.toContain('opportunities-delete')
+    fireEvent.click(screen.getByTestId('club-draft-more'))
+    fireEvent.click(screen.getByTestId('delete-draft-confirm'))
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(db.calls).toEqual(expect.arrayContaining(['opportunities-delete', 'eq:id=d1', 'eq:club_id=club-1', 'eq:status=draft']))
   })
 
   it('while loading, and once any role exists, the normal screen shows', () => {
@@ -333,6 +376,7 @@ vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.phone }))
 
 import { Route, Routes } from 'react-router-dom'
 import { ClubEditEntry } from '@/pages/ClubRecruitingRoutes'
+import { useCreateStart } from '@/components/create/createStartStore'
 
 const renderEntry = () => render(
   <MemoryRouter initialEntries={['/dashboard/club/edit']}>

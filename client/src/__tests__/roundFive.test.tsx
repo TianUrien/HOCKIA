@@ -253,6 +253,20 @@ describe('desktop preview on an open opportunity the viewer applied to', () => {
     expect(src).not.toContain('OpportunityPreviewModal')
     expect(src).toContain("onOpen={() => navigate(`/opportunities/${vacancy.id}`, navState('opportunities'))}")
   })
+
+  it('phones keep the list at any count: the featured card and the rails are desktop only (founder 2026-12-22)', () => {
+    const src = read('../pages/OpportunitiesPage.tsx')
+    expect(src).toContain('const withRails = structured && !isPhone')
+    expect(src).not.toContain('RAILS_THRESHOLD')
+    expect(read('../lib/opportunityList.ts')).not.toContain('RAILS_THRESHOLD')
+    // The phone block renders the sections and nothing else; the desktop block keeps its rails.
+    const desktopAt = src.indexOf('{/* Desktop (Figma D1 192:755)')
+    const phone = src.slice(src.indexOf('{/* Phone: quick filters above'), desktopAt)
+    expect(phone).toContain('data-testid="opportunities-sections"')
+    expect(phone).not.toMatch(/FeaturedRoleCard|RoleRail|rails\.map/)
+    expect(desktopAt).toBeGreaterThan(0)
+    expect(src.slice(desktopAt)).toContain('RoleRailDesktop')
+  })
 })
 
 // ── C4. Greeting ────────────────────────────────────────────────────────────

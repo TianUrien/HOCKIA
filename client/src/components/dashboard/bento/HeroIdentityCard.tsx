@@ -1,3 +1,4 @@
+import { skillText } from '@/lib/skillText'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Camera, Check, ChevronLeft, Eye, MapPin, MessageCircle, Pencil, Plus, Settings, Share, Shield, Sparkles, Star, Target, UserPlus } from 'lucide-react'
@@ -300,16 +301,14 @@ export default function HeroIdentityCard({
           </div>
           <div className="mb-1 flex min-w-0 flex-wrap items-center gap-1.5">
             {(isAvailable || isRecruiterMode) && (d2 && isOwnerView && !isCoach && onOpenToPlay ? (
-              <button type="button" onClick={onOpenToPlay} className="inline-flex items-center gap-1.5 rounded-full bg-positive-soft px-3 py-[7px] text-secondary font-semibold text-[#1b8a3f]" data-testid="open-to-play-pill">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1b8a3f]" aria-hidden="true" />
+              <button type="button" onClick={onOpenToPlay} className="inline-flex items-center rounded-full bg-positive-soft px-3 py-[7px] text-secondary font-semibold text-[#1b8a3f]" data-testid="open-to-play-pill">
                 {availabilityLabel}
               </button>
             ) : (
               // Coach (Figma D6.1 377:186): "Open to coach" from open_to_coach, in
               // the Open to play slot and tone. "Recruiting" only when the
               // coach recruits and is not open to coach.
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-positive-soft px-3 py-[7px] text-secondary font-semibold text-[#1b8a3f]" data-testid="hero-status-pill">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1b8a3f]" aria-hidden="true" />
+              <span className="inline-flex items-center rounded-full bg-positive-soft px-3 py-[7px] text-secondary font-semibold text-[#1b8a3f]" data-testid="hero-status-pill">
                 {isAvailable ? availabilityLabel : t('hero.recruiting')}
               </span>
             ))}
@@ -367,7 +366,7 @@ export default function HeroIdentityCard({
               <MetaPill icon="club">{profile.current_club}</MetaPill>
             ))}
             {specialistSkills.map((skill) => (
-              <MetaPill key={skill} icon="position">{humanizeToken(skill)}</MetaPill>
+              <MetaPill key={skill} icon="position">{skillText(skill)}</MetaPill>
             ))}
             {brandRepresentation && authProfileRole !== 'brand' && (
               <MetaPill tone="brand" icon="specialist">{brandRepresentation}</MetaPill>
@@ -393,7 +392,7 @@ export default function HeroIdentityCard({
             {specialistSkills.map((skill) => (
               <span key={skill} className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-surface-grouped pl-2 pr-3 text-secondary font-semibold text-ink-1">
                 <Target className="h-[15px] w-[15px]" strokeWidth={1.4} />
-                {humanizeToken(skill)}
+                {skillText(skill)}
               </span>
             ))}
             {brandRepresentation && authProfileRole !== 'brand' && (

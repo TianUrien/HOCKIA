@@ -22,10 +22,15 @@ vi.mock('@/components/inbox/InboxActivity', () => ({ InboxActivity: () => <div d
 vi.mock('@/components/inbox/InboxSegments', () => ({
   InboxSegmentControl: ({ value }: { value: string }) => <div data-testid="segments">{value}</div>,
   InboxRequestsSegment: () => <div data-testid="phone-requests" />,
+  ActivityRequestsBlock: () => <div data-testid="activity-requests" />,
 }))
+vi.mock('@/hooks/useInboxRequests', () => ({ useInboxRequests: () => ({}), usePendingRequestIds: () => new Set() }))
+vi.mock('@/components/hockiaAi/HockiaAiButton', () => ({ HockiaAiButton: () => <button type="button">Hockia AI</button> }))
+vi.mock('@/components/inbox/PushNudgeRow', () => ({ PushNudgeRow: () => null }))
+vi.mock('@/components/home/BrandHomeSummary', () => ({ BrandHomeSummary: () => <div data-testid="brand-home-summary" /> }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: (sel?: (s: unknown) => unknown) => { const s = { profile: { id: 'v1', role: 'player' } }; return sel ? sel(s) : s } }))
 vi.mock('@/hooks/friendshipEdgeCache', () => ({ loadFriendshipEdges: vi.fn(async () => {}) }))
-vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined }))
+vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined, savedScroll: () => 0 }))
 vi.mock('@/hooks/useDocumentTitle', () => ({ useDocumentTitle: () => undefined }))
 
 import InboxPage from '@/pages/InboxPage'
@@ -65,12 +70,25 @@ describe('inbox routes', () => {
     }
   })
 
-  it('phones keep the Inbox tab and its segments', () => {
+  it('phones split the Inbox in two roots, no segments (nav v2 decision 3)', () => {
     mocks.isPhone = true
-    at('/inbox/requests')
+    const { unmount } = at('/inbox')
     expect(screen.queryByTestId('desktop-inbox')).toBeNull()
-    expect(screen.getByTestId('segments')).toHaveTextContent('requests')
+    expect(screen.queryByTestId('segments')).toBeNull()
+    expect(screen.getByTestId('messages-root')).toBeInTheDocument()
+    expect(screen.getByTestId('phone-messages')).toBeInTheDocument()
+    unmount()
+    const activity = at('/inbox/activity')
+    expect(screen.getByTestId('activity-root')).toBeInTheDocument()
+    expect(screen.getByTestId('phone-activity')).toBeInTheDocument()
+    // Brands: the summary sits at the top of Activity (nav v2 decision 8); it renders nothing for other roles.
+    expect(screen.getByTestId('brand-home-summary')).toBeInTheDocument()
+    expect(screen.queryByTestId('phone-messages')).toBeNull()
+    activity.unmount()
+    at('/inbox/requests')
+    expect(screen.getByTestId('requests-screen')).toBeInTheDocument()
     expect(screen.getByTestId('phone-requests')).toBeInTheDocument()
+    expect(screen.queryByTestId('segments')).toBeNull()
   })
 
   it('segment paths round-trip; a thread belongs to Messages', () => {

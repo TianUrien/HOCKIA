@@ -105,8 +105,6 @@ html {
   --color-hockia-orange: #ff9500;
 
   /* Layout metrics */
-  --app-safe-area-top: 0px;
-  --app-safe-area-bottom: 0px;
   --app-header-height: 0px;
   --app-header-offset: 0px;
   --chat-safe-area-bottom: 0px;
@@ -126,6 +124,14 @@ html {
 }
 
 @layer base {
+  /* One clear button on search fields, ours (grey). The WebView's own
+     cancel button showed next to it on Android, tinted violet (2026-12-18). */
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
   * {
     @apply m-0 p-0 box-border;
   }
@@ -147,6 +153,29 @@ html {
   #root {
     height: 100%;
   }
+  /* iOS app: the keyboard lies over the full-height web view (issue 841).
+     Room after the last of the page's content, so a last field can scroll
+     up above the keyboard. 0 elsewhere. (#root is 100% tall and the page
+     overflows it, so padding on #root or body would not add room.) */
+  #root::after {
+    content: '';
+    display: block;
+    height: var(--app-keyboard-room, 0px);
+  }
+
+  /* Phones: while a search inside a sheet is being typed in, the buttons
+     pinned to the sheet's bottom leave the room to its results. */
+  @media (pointer: coarse) {
+    [role='dialog']:has([data-sheet-search] input:focus) [data-sheet-footer] {
+      display: none;
+    }
+  }
+
+  /* The layer around a centred dialog: the dialog stays clear of the notch and
+     of the keyboard, which covers the iOS app's page without resizing it. */
+  .dialog-clear-of-keyboard {
+    padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, calc(var(--app-keyboard-inset, 0px) + 0.5rem));
+  }
 
   body {
     @apply font-sans leading-normal text-gray-900;
@@ -158,6 +187,30 @@ html {
   @media screen and (max-width: 767px) {
     input, select, textarea {
       font-size: 16px !important;
+    }
+  }
+
+  /* iPhone and iPad only (-webkit-touch-callout): WebKit sizes a date or month
+     field by its own content and ignores width: 100%, so it ran 14 px past the
+     screen and the whole form could slide sideways (device lab, 2026-11-22 and
+     2026-12-16). Without the native appearance and its minimum width it obeys
+     the column; WebKit then centres the value and pins it to the top, so it is
+     put back on the left and in the middle. :where keeps utilities stronger. */
+  @supports (-webkit-touch-callout: none) {
+    :where(input[type='date'], input[type='month']) {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      max-width: 100%;
+      -webkit-min-logical-width: 0;
+      -webkit-appearance: none;
+      appearance: none;
+      background-color: transparent; /* not WebKit's grey, which reads as disabled */
+    }
+    :where(input[type='date'], input[type='month'])::-webkit-date-and-time-value {
+      margin: 0;
+      min-height: 1.5em; /* an empty field keeps its line, or it collapses to its padding */
+      text-align: left;
     }
   }
 
@@ -177,11 +230,6 @@ html {
      (capacitor.config.ts contentInset 'never'). Browsers report 0 for these
      insets, so none of this changes the web. */
   @supports (padding-top: env(safe-area-inset-top)) {
-    :root {
-      --app-safe-area-top: env(safe-area-inset-top);
-      --app-safe-area-bottom: env(safe-area-inset-bottom);
-    }
-
     body {
       padding-left: env(safe-area-inset-left);
       padding-right: env(safe-area-inset-right);
@@ -318,10 +366,12 @@ html {
     color: white;
   }
 
-  .btn-primary:hover:not(:disabled) {
-    opacity: 0.9;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(109, 40, 217, 0.3);
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) {
+      opacity: 0.9;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(109, 40, 217, 0.3);
+    }
   }
 
   .btn-glass {
@@ -332,8 +382,10 @@ html {
     color: white;
   }
 
-  .btn-glass:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.15);
+  @media (hover: hover) and (pointer: fine) {
+    .btn-glass:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.15);
+    }
   }
 
   .btn:disabled {
@@ -413,6 +465,12 @@ html {
   }
 
   /* Custom Animations */
+  /* Android launch: the name and the line join the mark (NativeLaunchSplash). */
+  @keyframes launch-name-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
   @keyframes fadeIn {
     from {
       opacity: 0;
@@ -647,128 +705,20 @@ html {
   display: none !important;
 }
 
-/* ════════════════════════════════════════════════════════════════════════
-   LANDING v3 MOTION (Figma Hockia-UI-UX "Landing v3" 122:1885, motion spec
-   139:518, approved 6 Oct 2026)
-   Keyframes only — no library. Every rule here is gated on a class that
-   React adds AFTER hydration (`lv3-enter` on the hero), so the prerendered
-   static HTML and a no-JS read show the FINAL state: nothing is hidden by
-   default. Under prefers-reduced-motion every animation is off and content
-   simply appears. All animations touch transform/opacity only.
-   ════════════════════════════════════════════════════════════════════════ */
-
-:root {
-  --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --lv3-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* ── Copy: fade up 12 px, 600 ms, delay per element (--d) ──────────────── */
-@keyframes lv3-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+/* Public home page: the app screens and the last photo drift with the scroll.
+   Driven by the scroll position itself, so there is no script and nothing
+   moves on its own. Browsers without scroll timelines show it still. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-drift { animation: landing-drift linear both; animation-timeline: view(); }
+    .landing-zoom { animation: landing-zoom linear both; animation-timeline: view(); }
   }
 }
-
-.lv3-enter [data-enter] {
-  animation: lv3-fade-up 600ms var(--lv3-ease) both;
-  animation-delay: var(--d, 0ms);
-}
-
-/* ── Phones: the front one rises 24 px and fades (700 ms); the side ones
-      slide out from behind it ±32 px (800 ms, +100 ms); then every phone
-      floats ±6 px on a 6 s cycle, each on its own phase. ─────────────── */
-@keyframes lv3-phone-front {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes lv3-phone-left {
-  from {
-    opacity: 0;
-    transform: translateX(32px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes lv3-phone-right {
-  from {
-    opacity: 0;
-    transform: translateX(-32px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes lv3-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-.lv3-enter [data-phone='front'] {
-  animation: lv3-phone-front 700ms var(--lv3-ease) both;
-}
-
-.lv3-enter [data-phone='left'] {
-  animation: lv3-phone-left 800ms var(--lv3-ease) 100ms both;
-}
-
-.lv3-enter [data-phone='right'] {
-  animation: lv3-phone-right 800ms var(--lv3-ease) 100ms both;
-}
-
-.lv3-enter [data-float] {
-  animation: lv3-float 6s ease-in-out infinite;
-  animation-delay: var(--float-delay, 0s);
-}
-
-/* ── Carousel (open roles on phones): native momentum + snap, scrollbar
-      hidden; the next card peeks past the gutter. ───────────────────── */
-.snap-rail {
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.snap-rail::-webkit-scrollbar {
-  display: none;
-}
-
-/* Club crests: many uploads carry a baked-in white square; multiply over
-   the white page removes it. */
-.lv3-crest {
-  mix-blend-mode: multiply;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lv3-enter [data-enter],
-  .lv3-enter [data-phone],
-  .lv3-enter [data-float] {
-    animation: none !important;
-  }
-}
+/* The two white cards stack: the next one slides over the one before. Only
+   where a whole card fits on the screen. */
+@media (min-width: 1024px) and (min-height: 860px) { .landing-card { position: sticky; top: 92px; } }
+@keyframes landing-drift { from { transform: translate3d(0, 48px, 0); } to { transform: translate3d(0, -48px, 0); } }
+@keyframes landing-zoom { from { transform: scale(1.14); } to { transform: scale(1); } }
 
 /* ── Home v1 motion (Figma "Motion spec · Home v1" 95:1012) ──────────────────
    Durations fast 150 / base 250 / slow 400 ms. Standard ease (.2,0,0,1),
@@ -803,6 +753,7 @@ html {
 .hockia-step-out { animation: hockia-step-out 150ms cubic-bezier(.4, 0, 1, 1) both; }
 .hockia-pop { animation: hockia-pop 420ms cubic-bezier(.2, 0, 0, 1); }
 .hockia-count-roll { display: inline-block; animation: hockia-count-roll 250ms cubic-bezier(.2, 0, 0, 1) both; }
+.hockia-cover-in { animation: hockia-fade-in 200ms linear both; }
 .hockia-ball-spin { animation: hockia-ball-spin 600ms linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .hockia-step-in { animation: hockia-fade-in 150ms linear both; }
@@ -823,6 +774,17 @@ html {
   .font-display {
     font-family: var(--font-display);
   }
+}
+
+/* Still copies under the iPhone's edge swipe (lib/screenStills.ts): drawn as
+   they were, so nothing in them starts its entrance again. */
+[data-still] *,
+[data-still] *::before,
+[data-still] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: -1s !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
 }
 
 /* Owner cards still loading on a profile (OwnerCardsSkeleton): hide what comes

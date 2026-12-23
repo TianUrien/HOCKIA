@@ -16,14 +16,16 @@ const m = vi.hoisted(() => ({
   platform: 'ios' as 'ios' | 'android' | 'web',
   hide: vi.fn(() => Promise.resolve()),
   lightSurface: vi.fn(() => Promise.resolve()),
+  release: vi.fn(() => Promise.resolve()),
+  canvas: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => m.native, getPlatform: () => m.platform },
-  registerPlugin: () => ({ applyLightSurface: m.lightSurface }),
+  registerPlugin: (name: string) => (name === 'LaunchIcon' ? { release: m.release, canvas: m.canvas } : { applyLightSurface: m.lightSurface }),
 }))
 vi.mock('@capacitor/splash-screen', () => ({ SplashScreen: { hide: m.hide } }))
 
-import { hideNativeSplash, armLaunchSplashFailsafe, warmLaunchArtwork, LAUNCH_ARTWORK_URL, LAUNCH_CANVAS_COLOR, paintBootLaunchCanvas, __resetLaunchSplashForTests } from '@/lib/launchSplash'
+import { hideNativeSplash, armLaunchSplashFailsafe, holdLaunchCanvas, reportIntroDecided, reportIntroReady, rememberIntroBuild, INTRO_BUILD_KEY, warmLaunchArtwork, LAUNCH_ARTWORK_URL, LAUNCH_CANVAS_COLOR, paintBootLaunchCanvas, __resetLaunchSplashForTests } from '@/lib/launchSplash'
 import NativeLaunchSplash from '@/components/NativeLaunchSplash'
 import LaunchSplashController from '@/components/LaunchSplashController'
 
@@ -36,9 +38,64 @@ describe('launch splash hand-off', () => {
     m.platform = 'ios'
     m.hide.mockClear()
     m.lightSurface.mockClear()
+    m.release.mockReset().mockResolvedValue(undefined)
     __resetLaunchSplashForTests()
+    reportIntroReady() // no intro on these launches; see 'iOS: waits for the intro' below
   })
   afterEach(() => { vi.useRealTimers() })
+
+  it('iOS: the launch artwork waits for the intro\'s first frame', () => {
+    __resetLaunchSplashForTests()
+    hideNativeSplash(); flushFrames()
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(m.hide).not.toHaveBeenCalled()
+    reportIntroReady(); flushFrames()
+    expect(m.hide).toHaveBeenCalledTimes(1)
+  })
+
+  it('iOS: a later launch of a build that already decided does not wait for the intro', () => {
+    vi.stubEnv('VITE_SENTRY_RELEASE', 'build-a')
+    try {
+      __resetLaunchSplashForTests()
+      rememberIntroBuild()
+      expect(localStorage.getItem(INTRO_BUILD_KEY)).toBe('build-a')
+      hideNativeSplash(); flushFrames()
+      expect(m.hide).toHaveBeenCalledTimes(1)
+    } finally { vi.unstubAllEnvs(); localStorage.removeItem(INTRO_BUILD_KEY) }
+  })
+
+  it('iOS: a new build (an update) waits for the intro again', () => {
+    localStorage.setItem(INTRO_BUILD_KEY, 'build-a')
+    vi.stubEnv('VITE_SENTRY_RELEASE', 'build-b')
+    try {
+      __resetLaunchSplashForTests()
+      hideNativeSplash(); flushFrames()
+      expect(m.hide).not.toHaveBeenCalled()
+      reportIntroReady(); flushFrames()
+      expect(m.hide).toHaveBeenCalledTimes(1)
+    } finally { vi.unstubAllEnvs(); localStorage.removeItem(INTRO_BUILD_KEY) }
+  })
+
+  it('iOS: with Reduce Motion the artwork never waits', () => {
+    const before = window.matchMedia
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia
+    try {
+      __resetLaunchSplashForTests()
+      hideNativeSplash(); flushFrames()
+      expect(m.hide).toHaveBeenCalledTimes(1)
+    } finally { window.matchMedia = before }
+  })
+
+  it('iOS: an intro that never shows a frame holds the artwork 1.5 s at most', () => {
+    __resetLaunchSplashForTests()
+    hideNativeSplash()
+    act(() => { vi.advanceTimersByTime(1450) })
+    expect(m.hide).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(50) }); flushFrames()
+    expect(m.hide).toHaveBeenCalledTimes(1)
+    reportIntroReady(); flushFrames()
+    expect(m.hide).toHaveBeenCalledTimes(1)
+  })
 
   it('hides the native splash exactly once, after two frames, with no fade', () => {
     hideNativeSplash()
@@ -61,6 +118,73 @@ describe('launch splash hand-off', () => {
     hideNativeSplash(); flushFrames()
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(m.lightSurface).not.toHaveBeenCalled()
+  })
+
+  describe('Android: one mark, then the name joins it', () => {
+    const name = () => screen.getByTestId('launch-name')
+    const markLoads = () => fireEvent.load(screen.getByTestId('native-launch-splash').querySelector('img')!)
+    const settle = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
+    let now = 0
+    beforeEach(() => {
+      m.platform = 'android'
+      reportIntroDecided()
+      now = 1000
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+    })
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('shows the mark alone until the system icon is gone, then waits 500 ms to fade the name in', async () => {
+      let gone!: () => void
+      m.release.mockImplementation(() => new Promise<undefined>((r) => { gone = () => r(undefined) }))
+      render(<div><NativeLaunchSplash /><LaunchSplashController /></div>)
+      expect(screen.getByTestId('native-launch-splash').querySelector('img')!.getAttribute('src')).toBe('/native/launch-mark.webp')
+      markLoads(); await settle()
+      expect(m.release).toHaveBeenCalledTimes(1)
+      expect(m.hide).not.toHaveBeenCalled()
+      expect(name().style.opacity).toBe('0')
+      gone(); await settle()
+      expect(name().style.animation).toContain('200ms ease-out 500ms both')
+    })
+
+    it('a second loader picks the fade up, and a later one shows the whole lockup', async () => {
+      const first = render(<NativeLaunchSplash />)
+      markLoads(); await settle(); first.unmount()
+      now += 100
+      const second = render(<NativeLaunchSplash />)
+      expect(name().style.animation).toContain('200ms ease-out 400ms both')
+      second.unmount()
+      now += 60_000
+      render(<NativeLaunchSplash />)
+      expect(name().style.animation).toContain('200ms ease-out -59600ms both')
+    })
+
+    it('a launch straight to a screen: a loader after it shows the whole lockup', async () => {
+      render(<LaunchSplashController />); await settle()
+      render(<NativeLaunchSplash />)
+      expect(name().style.animation).toContain('200ms ease-out -1200ms both')
+    })
+
+    it('the icon stays until the intro is settled, and never longer than 500 ms', async () => {
+      __resetLaunchSplashForTests()
+      render(<LaunchSplashController />); await settle()
+      expect(m.release).not.toHaveBeenCalled()
+      act(() => { vi.advanceTimersByTime(500) }); await settle()
+      expect(m.release).toHaveBeenCalledTimes(1)
+    })
+
+    it('the sides of a tablet keep the launch colour until the last launch screen goes', () => {
+      const release = holdLaunchCanvas()
+      expect(m.canvas).toHaveBeenLastCalledWith({ on: true })
+      release()
+      expect(m.canvas).toHaveBeenLastCalledWith({ on: false })
+    })
+
+    it('a failed release still brings the name in', async () => {
+      m.release.mockRejectedValue(new Error('no plugin'))
+      render(<NativeLaunchSplash />)
+      markLoads(); await settle()
+      expect(name().style.animation).toContain('500ms both')
+    })
   })
 
   it('is a no-op on the web', () => {

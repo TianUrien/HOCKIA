@@ -6,7 +6,8 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { Plus, ChevronDown, Search, X, Loader2 } from 'lucide-react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
+import { Plus, ChevronDown, Search, Loader2 } from 'lucide-react'
 import { QuestionCard } from './QuestionCard'
 import { AskQuestionModal } from './AskQuestionModal'
 import SignInPromptModal from '@/components/SignInPromptModal'
@@ -118,18 +119,9 @@ export function QuestionsListView() {
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
           placeholder={t('questions.list.searchPlaceholder')}
-          className="w-full pl-10 pr-10 py-2.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-purple-500"
+          className="w-full pl-10 pr-11 placeholder-shown:pr-3 py-2.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-purple-500"
         />
-        {searchInput && (
-          <button
-            type="button"
-            onClick={clearSearch}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-gray-100 transition-colors"
-            aria-label={t('questions.list.clearSearch')}
-          >
-            <X className="w-4 h-4 text-gray-400" />
-          </button>
-        )}
+        <SearchClearButton value={searchInput} onClear={clearSearch} />
       </div>
 
       {/* Filters */}

@@ -4,6 +4,7 @@ import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '../lib/supabase'
 import { logger } from '../lib/logger'
 import { useAuthStore } from '../lib/auth'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
+import { useKeepFocusedFieldInside } from '@/hooks/useKeyboardInset'
 import { clearAllProfileDraftsForUser } from '@/lib/profileDrafts'
 import { Trans } from 'react-i18next'
 import { useSettingsT } from '@/i18n/ns/settings'
@@ -35,7 +36,6 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement | null>(null)
   const titleId = useId()
   const descriptionId = useId()
   const reasonFieldId = useId()
@@ -53,7 +53,10 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
     onClose()
   }, [isDeleting, onClose])
 
-  useFocusTrap({ containerRef: dialogRef, isActive: isOpen, initialFocusRef: inputRef })
+  // The dialog itself, not the field: on a phone the field would raise the
+  // keyboard over the warning before it is read.
+  useFocusTrap({ containerRef: dialogRef, isActive: isOpen, initialFocusRef: dialogRef })
+  useKeepFocusedFieldInside(dialogRef, isOpen)
 
   useEffect(() => {
     if (!isOpen) {
@@ -167,10 +170,10 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="presentation">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 dialog-clear-of-keyboard" role="presentation">
       <div
         ref={dialogRef}
-        className="bg-white rounded-xl max-w-md w-full p-6 relative focus:outline-none max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        className="bg-white rounded-xl max-w-md w-full p-6 relative focus:outline-none max-h-full overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -227,7 +230,7 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             disabled={isDeleting}
-            className="w-full h-11 px-3 border border-gray-300 rounded-lg bg-white text-gray-900 focus-visible:ring-2 focus-visible:ring-red-500 focus:border-transparent disabled:bg-gray-100"
+            className="w-full h-11 px-3 border border-gray-300 rounded-lg bg-white text-gray-900 focus:border-red-600 focus:outline-none disabled:bg-gray-100"
             data-testid="delete-account-reason"
           >
             <option value="">{t('deleteAccount.reasonPlaceholder')}</option>
@@ -246,7 +249,7 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
             rows={2}
             placeholder={t('deleteAccount.commentPlaceholder')}
             disabled={isDeleting}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 focus-visible:ring-2 focus-visible:ring-red-500 focus:border-transparent disabled:bg-gray-100"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 focus:border-red-600 focus:outline-none disabled:bg-gray-100"
             data-testid="delete-account-comment"
           />
         </div>
@@ -257,13 +260,12 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
             <Trans t={t} i18nKey="deleteAccount.typeToConfirm" values={{ word: confirmWord }} components={{ word: <span className="font-bold text-red-600" /> }} />
           </label>
           <input
-            ref={inputRef}
             type="text"
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             placeholder={t('deleteAccount.placeholder', { word: confirmWord })}
             disabled={isDeleting}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-red-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:border-red-600 focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
             autoComplete="off"
             id={confirmationFieldId}
           />

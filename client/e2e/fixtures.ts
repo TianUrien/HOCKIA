@@ -287,7 +287,7 @@ export class HomeFeedPage extends HockiaPage {
 
   /** Home: the post entry under the header (every width); "+" in the phone header also opens the composer. */
   newPostButton() {
-    return this.page.locator('[data-testid="home-post-entry-button"]:visible, [data-testid="header-new-post"]:visible').first()
+    return this.page.locator('[data-testid="home-post-entry-button"]:visible').first()
   }
 
   async expectPostComposerVisible() {

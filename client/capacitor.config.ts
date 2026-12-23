@@ -50,10 +50,12 @@ const config: CapacitorConfig = {
   },
   plugins: {
     Keyboard: {
-      // The web view shrinks to the space above the keyboard, so fields in
-      // bottom sheets and composers stay in view and iOS doesn't pan the
-      // whole page (founder 2026-11-06: "Other…" goal field was hidden).
-      resize: 'native',
+      // The web view keeps its full height under the keyboard: the app
+      // lifts sheets and composers itself, with the keyboard, from the
+      // plugin's will-show height (hooks/useKeyboardInset). 'native' shrank
+      // the web view instead, and WebKit painted a stale frame of the page
+      // over every sheet closing with the keyboard (issue 841, 2026-12-14).
+      resize: 'none',
       resizeOnFullScreen: true,
     },
     SplashScreen: {
@@ -69,6 +71,13 @@ const config: CapacitorConfig = {
       splashFullScreen: true,
       splashImmersive: false,
     },
+    // Both plugins that paint the clock and the Android navigation buttons
+    // follow the phone's dark mode by default and only hear from the page
+    // later: in dark mode the icons turned white on the light launch artwork
+    // (2026-12-17). The app is light only, so: LIGHT = dark icons, always.
+    // Dark covers still ask for white ones (components/ui/CoverStatusBar).
+    SystemBars: { style: 'LIGHT' },
+    StatusBar: { style: 'LIGHT' },
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'alert'],
     },

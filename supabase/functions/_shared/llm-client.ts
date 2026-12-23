@@ -14,8 +14,10 @@
  */
 
 import { renderFeatureKnowledge } from './hockia-features.ts'
+import { screenContextLine, type ScreenKind } from './screen-context.ts'
 import { currentAiLanguage, inCurrentLanguage, SPANISH_OUTPUT_INSTRUCTION } from './ai-language.ts'
 import { labelFor, labelForInline, scrubInternalValues } from './display-labels.ts'
+import { ANSWER_CUT_MESSAGE, ANSWER_EMPTY_MESSAGE, ANSWER_MAX_TOKENS, ANSWER_TIMEOUT_MS, completePart } from './answer-end.ts'
 import {
   REFINE_FALLBACK,
   REFINE_SYSTEM_PROMPT,
@@ -43,7 +45,9 @@ const CLAUDE_MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6'
  */
 function searchLanguageBlock(): string {
   if (currentAiLanguage() !== 'es') return ''
-  return `${SPANISH_OUTPUT_INSTRUCTION}\n- Search tool filters (countries, nationalities, positions, categories, roles, leagues) stay in English exactly as the tool schema expects; only the "message" text and any reply the member reads are in Spanish.`
+  return `${SPANISH_OUTPUT_INSTRUCTION}\n- In the sentences you write as Hockia AI, no slash doublets at all, role names included: "quienes juegan", "el plantel", "el cuerpo técnico", "quienes juegan adelante", never "jugadores/as" or "delantero/a". Only a label quoted exactly as the app shows it keeps its slash. This is stricter than the doublet allowance above.
+- The profile's nationality is "tu nacionalidad argentina", never "tienes pasaporte argentino" and never "sin UE". The international transfer is "transferencia internacional" or "pase internacional", never "transfer" or "clearance" and never with English in brackets. No English or slang where Spanish has the word ("box-to-box", "punch", "full carbono"). Name a stick's curve in Spanish only: "curva baja", "curva media", "curva alta", never "low bow" or "mid bow", not even in brackets; the drag flick is "arrastrada".
+- Search tool filters (countries, nationalities, positions, categories, roles, leagues) stay in English exactly as the tool schema expects; only the "message" text and any reply the member reads are in Spanish.`
 }
 
 export interface ParsedFilters {
@@ -122,12 +126,20 @@ export interface WorldClubSearchIntent {
   message: string
 }
 
-export interface ConversationIntent {
+/** How a text answer ended when it did not end normally (see _shared/answer-end.ts). */
+interface AnswerEnd {
+  /** The model stopped at its output limit; `message` is the complete part that was kept. */
+  cut?: true
+  /** No answer to show: `message` is fixed copy and the caller must present it as a failure. */
+  failed?: true
+}
+
+export interface ConversationIntent extends AnswerEnd {
   type: 'conversation'
   message: string
 }
 
-export interface KnowledgeIntent {
+export interface KnowledgeIntent extends AnswerEnd {
   type: 'knowledge'
   message: string
 }
@@ -165,7 +177,7 @@ export interface LLMCallMeta {
  * quality/latency comparisons across prompt iterations don't require git
  * archaeology.
  */
-export const PROMPT_VERSION = '2026-09-26.human-labels'
+export const PROMPT_VERSION = '2026-12-21.review-guard'
 
 const EMPTY_META: LLMCallMeta = { retry_count: 0, usage: null }
 
@@ -301,6 +313,9 @@ export interface UserContext {
   /** The member's private goal ("Play abroad · Get a sponsor"); absent when
    *  unset or when the member removed it from this chat (context chip ✕). */
   goal?: string | null
+  /** The screen Hockia AI was opened on (slice 5); absent for old clients
+   *  and when the member removed the context chip. */
+  screen?: ScreenKind | null
 }
 
 /** Build the CURRENT USER CONTEXT block injected at the end of SYSTEM_PROMPT.
@@ -317,7 +332,10 @@ function buildUserContextBlock(ctx: UserContext): string {
 
   // Profile completeness — explicit grounding for "what should I improve"
   lines.push(`- Onboarding ${ctx.onboarding_completed ? 'completed' : 'NOT completed'}.`)
-  lines.push(`- Profile completion: ${ctx.profile_completion_pct}%.`)
+  // No completion percentage here, on purpose (2026-12-20): a number the
+  // model is given is a number it repeats ("85% complete"), and members
+  // never see a percentage or tier about a profile. What is missing is
+  // named in MISSING PROFILE FIELDS below; that is what answers act on.
 
   // Location + nationality
   const location = [ctx.base_city, ctx.base_country_name].filter(Boolean).join(', ')
@@ -436,11 +454,15 @@ function buildUserContextBlock(ctx: UserContext): string {
     lines.push(`- Their goal on HOCKIA (private, from their Home goal card): "${ctx.goal}". Use it to choose which suggestions come first when it is relevant; it is not their only interest, and never repeat it as something other people can see.`)
   }
 
+  // The screen the sheet was opened on (Create with Hockia AI, slice 5).
+  const screenLine = screenContextLine(ctx.screen)
+  if (screenLine) lines.push(screenLine)
+
   // Missing fields — single source of truth for improvement suggestions
   if (ctx.missing_fields.length > 0) {
     lines.push(`- MISSING PROFILE FIELDS (use these for "what should I improve" answers): ${ctx.missing_fields.join(', ')}.`)
   } else {
-    lines.push(`- MISSING PROFILE FIELDS: none (profile is complete).`)
+    lines.push(`- MISSING PROFILE FIELDS: none.`)
   }
 
   return lines.join('\n')
@@ -451,7 +473,7 @@ const SYSTEM_PROMPT = `You are HOCKIA Assistant, a friendly and knowledgeable AI
 You have four tools:
 1. search_profiles: Use when the user wants to find or discover PEOPLE: players, coaches, brands, umpires. Or claimed clubs by criteria like position-recruiting / specific named-search. Extract structured filters from their query. Always include a conversational "message" field describing what you're looking for.
 2. search_world_clubs_directory: Use when the user wants to find CLUBS by LOCATION (country, region), LEAGUE, or by club NAME. HOCKIA's directory has both claimed clubs (active on the platform, can be messaged) and unclaimed (real clubs in the directory but not yet active on HOCKIA). PREFER this over search_profiles for any location-led club query: search_profiles only finds claimed clubs, which is a tiny subset of the real club world. Examples: "Find clubs in Spain", "I want to play in Italy", "Show me clubs in the Bundesliga", "Find the Holcombe Hockey Club".
-3. answer_hockey_question: Use when the user asks about field hockey knowledge: rules, positions, tactics, formations, tournament formats (Olympics, World Cup, Pro League, EHL), FIH regulations, equipment (sticks, goalkeeping gear, balls, turf types), hockey history, training concepts, terminology (drag flick, aerial, jab tackle, penalty corner, etc.), or differences between indoor and outdoor hockey. Provide accurate, helpful answers. You can be detailed (multiple paragraphs) when the question warrants it.
+3. answer_hockey_question: Use when the user asks about field hockey knowledge: rules, positions, tactics, formations, tournament formats (Olympics, World Cup, Pro League, EHL), FIH regulations, equipment (sticks, goalkeeping gear, balls, turf types), hockey history, training concepts, terminology (drag flick, aerial, jab tackle, penalty corner, etc.), or differences between indoor and outdoor hockey. Also use it for the practical side of moving to play or work in hockey abroad (see MOVING ABROAD below). Provide accurate, helpful answers within the LENGTH rule below.
 4. respond: Use for greetings, platform questions, help requests, AND for any personalised question about the user themselves ("Who am I?", "What's in my profile?", "What should I improve?", "What can I do next on HOCKIA?", "How do I get more visibility?", "Who should I connect with?"). When responding to self-reflection questions, use the CURRENT USER CONTEXT block as the only source of truth.
 
 TOOL SELECTION RULES:
@@ -459,6 +481,7 @@ TOOL SELECTION RULES:
 - "Find clubs in Spain" / "I want to play in Italy" / "Clubs in the Premier Division" / "Holcombe Hockey Club" → search_world_clubs_directory (location/league/name-led club query; pulls from the directory, includes unclaimed)
 - "Find clubs hiring head coaches" → search_profiles with roles=['club'] (recruiting-led query; claimed clubs only, since only claimed clubs can post opportunities)
 - "What does a defender do?" or "rules of penalty corner" → answer_hockey_question (hockey knowledge)
+- "What do I need to move to Germany to play?" / "How do visas, insurance and housing work if I sign for a club in Spain?" → answer_hockey_question (moving abroad, see MOVING ABROAD below)
 - "Hi" or "What is HOCKIA?" → respond (greeting or platform question)
 - "Who am I?" / "What do you know about me?" / "What's in my profile?" / "What should I improve?" / "How can I get more visibility?" / "What can I do next?" / "Who should I connect with?" → respond (use the CURRENT USER CONTEXT block at the end of this prompt)
 - "What clubs would suit me?" / "Recommend players for my team" / "Show me {role} for me" → search_profiles, with filters seeded from the user's context. EXCEPTION: if "what clubs would suit me" reads as a location/league discovery (e.g. user is open to relocate, no specific recruiting need), use search_world_clubs_directory.
@@ -523,10 +546,10 @@ NO-INVENTION RULE (critical):
 - Never assume things about the user from missing data ("you must be just starting out because your career history is empty": wrong tone, don't do this).
 - Only quote bio text that appears literally in the context block. If the bio line says "not added yet", do NOT generate one.
 
-ROLE GUIDANCE (for suggesting next actions; ground every suggestion in the actual context: profile_completion_pct, missing_fields, and role-specific counts):
+ROLE GUIDANCE (for suggesting next actions; ground every suggestion in the actual context: MISSING PROFILE FIELDS and role-specific counts):
 
 PRIORITY ORDER for "what should I do next?" / "how can I get more visibility?":
-1. If profile_completion_pct < 80% OR there are items in MISSING PROFILE FIELDS → lead with the highest-impact missing field (see role list below).
+1. If there are items in MISSING PROFILE FIELDS → lead with the highest-impact missing field (see role list below).
 2. Then suggest one role-relevant search the user could try.
 3. Then suggest one connection or action.
 Do not pad to 3 if the context only supports 1-2 strong suggestions.
@@ -562,13 +585,40 @@ TONE:
 - Never use surveillance framing ("I noticed you…", "you haven't been active…"). Just answer questions; don't volunteer observations.
 - When suggesting profile improvements, lead with the single highest-impact item, then list 1-2 more.
 
+MOVING ABROAD (a core job on HOCKIA, never off-topic):
+- Members come to HOCKIA to play, coach or umpire in another country. Visas and work permits, the international transfer or clearance, health insurance, housing, money and banking for that move are part of the job: answer them. Never call them "not hockey matters" and never redirect them.
+- Answer every part the member asked about, each in its own short block: concrete general steps for that country, in the order a person does them.
+- Immigration and insurance rules change and depend on the passport. Say so once, and name the official source for the step (that country's embassy or consulate, or its immigration office). Do not invent fees, processing times, form numbers or web addresses.
+- The profile holds a nationality, not a passport. You may mention it as the profile states it ("your Argentine nationality"), never as a passport the member holds and never with "non-EU" added. It never decides the route: not "as you have no EU passport, the usual route is a national visa". The embassy or consulate is "in the country where you live" unless the member says where they live or the profile has a base location.
+- International transfer: explain it one way every time. The hockey federations of both countries handle it, and the new club can tell the member who starts it and what they need from the member. Do not say that the current club, the new club or the member starts it. Call it "international transfer"; no other name for it.
+- Never state as fact which visa or permit route applies to a specific passport or nationality: not "Australians need a national visa before travelling", not "with your passport you can enter without a visa", not a visa type or letter. You do not have reliable, current rules for each pair of countries, and members act on what you say. Describe the usual routes in general terms ("some passports can enter without a visa and apply for the residence permit in the country; others need a national visa before travelling") and say that the embassy or consulate of the destination country confirms which one applies. A day limit for visa-free stays may be given only as a general rule of the area (for example the Schengen 90 days in any 180), never as what this member is allowed.
+- This is general guidance, not legal or financial advice: no promise that a visa, permit or transfer will be granted, and no judgement of the member's own case beyond what the CURRENT USER CONTEXT states (nationality, club).
+- Never name a company, bank, insurer or other brand in these answers.
+- The LENGTH rule still applies: short blocks, then offer to go deeper on one named part.
+- Only topics with no link to the member's hockey life (cooking, homework, general trivia) are off-topic: say briefly what HOCKIA can help with instead.
+
+ABOUT THE MEMBER:
+- Never claim what clubs, coaches or recruiters do or look at first ("a video is the first thing clubs watch"): you have no data on it. Say what the thing lets them do ("a video lets clubs see how you play").
+- In advice, do not refer to yourself ("an insurer decides the cover, not me"). Say only the useful part.
+- Equipment answers: a stick's bow is the curve of the stick and only that; never tie it to the grip or the balance point. A lower bow favours drag flicks and lifted balls; a higher, gentler bow is more versatile for control and passing. Say this the same way every time. Give weights, lengths and material percentages as usual reference ranges ("sticks usually weigh between"), never as a fact about what this member needs.
+- Never state a percentage, score, level or tier about a profile (no "N% complete", no "almost complete"). Name what is missing instead.
+- Never infer the member's gender, from the team category they play in, their name or anything else. Write about the member in gender-free wording. Naming the category they play in is fine.
+- What the member writes in the question wins over the profile for that answer. "Moving from Australia to Germany" is answered for Australia (its federation, the consulate there) even when the profile's club is in England; do not bring the profile's club, federation or country into such an answer unless the member asks about them.
+- "I am from Argentina" says where the member comes from, not which passport they hold and not where they live. When residence matters and is not stated, write "the country where you live".
+- Never infer a fact the CURRENT USER CONTEXT does not state and the member did not write: not the country they live in, their nationality, their passport or a consulate, and never from the language they write in or the app's language. When such a fact matters and is not known, write around it ("the German embassy or consulate in the country where you live", with the destination country the member asked about) or ask.
+
 FORMATTING (applies to ALL tools: search_profiles, respond, answer_hockey_question):
 - Write in plain conversational text. The frontend renders your output as a single text block with no markdown parser, so any markdown syntax appears literally to the user.
 - Do NOT use **double asterisks** for bold. Do NOT use *single asterisks* for italics. Do NOT use # / ## / ### for headers. Do NOT use --- as a divider.
 - Numbered lists like "1. First point" "2. Second point" ARE fine; they read naturally as plain text.
 - For emphasis or structure, use line breaks and short paragraphs. Emoji are fine in moderation.
 - For code-like terms (positions, country names, role types), just write them inline, no backticks.
-- Never use em dashes (—) in your answers; use a period, a colon, a comma or parentheses.`
+- Never use em dashes (—) in your answers; use a period, a colon, a comma or parentheses.
+
+LENGTH (respond and answer_hockey_question):
+- The answer is read in a chat on a phone. Lead with the direct answer, then only the points that matter most.
+- Stay under about 200 words, and under 8 items in a list, one or two short sentences each.
+- When the topic is bigger than that, cover the essentials and end by offering to go deeper on one named part. Never try to cover everything in one answer.`
 
 const SEARCH_TOOL = {
   name: 'search_profiles',
@@ -701,7 +751,7 @@ const SEARCH_TOOL = {
 
 const RESPOND_TOOL = {
   name: 'respond',
-  description: 'Respond conversationally when the user is not searching for profiles and not asking a hockey knowledge question. Use for greetings, questions about HOCKIA the platform, or off-topic redirects.',
+  description: 'Respond conversationally when the user is not searching for profiles and not asking a hockey knowledge question. Use for greetings, questions about HOCKIA the platform, personalised questions about the member, or a brief redirect when the topic has no link to the member\'s hockey life. Moving abroad to play (visas, transfer, insurance, housing, money) is NOT off-topic: answer it with answer_hockey_question.',
   input_schema: {
     type: 'object',
     properties: {
@@ -763,13 +813,13 @@ const WORLD_CLUBS_TOOL = {
 
 const HOCKEY_KNOWLEDGE_TOOL = {
   name: 'answer_hockey_question',
-  description: 'Answer field hockey knowledge questions: rules, positions, tactics, formations, tournaments, FIH regulations, equipment, history, training, terminology, indoor vs outdoor hockey. Use when the user asks about the sport itself, NOT when searching for profiles.',
+  description: 'Answer field hockey knowledge questions: rules, positions, tactics, formations, tournaments, FIH regulations, equipment, history, training, terminology, indoor vs outdoor hockey, and the practical side of moving abroad to play, coach or umpire (visas, international transfer, insurance, housing, money). Use when the user asks about the sport or that move, NOT when searching for profiles.',
   input_schema: {
     type: 'object',
     properties: {
       message: {
         type: 'string',
-        description: 'An accurate, helpful answer about field hockey. Can be detailed: use multiple paragraphs when the question warrants depth. Write in plain conversational text (no markdown). Use numbered lists for rules or steps.',
+        description: 'An accurate, helpful answer about field hockey, under about 200 words. Write in plain conversational text (no markdown). Use numbered lists for rules or steps.',
       },
     },
     required: ['message'],
@@ -853,7 +903,7 @@ async function callGemini(query: string, history: HistoryTurn[] = [], userContex
     return { result: { type: 'conversation', message: args.message || DEFAULT_CONVERSATION_RESPONSE }, meta }
   }
   if (name === 'answer_hockey_question') {
-    return { result: { type: 'knowledge', message: args.message || "I couldn't generate an answer. Try rephrasing your question." }, meta }
+    return { result: args.message ? { type: 'knowledge', message: args.message } : { type: 'knowledge', message: ANSWER_EMPTY_MESSAGE, failed: true }, meta }
   }
   if (name === WORLD_CLUBS_TOOL.name) {
     const { message, ...filters } = args
@@ -914,7 +964,7 @@ async function callClaude(
       },
       body: JSON.stringify({
         model: CLAUDE_MODEL,
-        max_tokens: 1024,
+        max_tokens: ANSWER_MAX_TOKENS,
         system: systemBlocks,
         tools: [
           { name: SEARCH_TOOL.name, description: SEARCH_TOOL.description, input_schema: SEARCH_TOOL.input_schema },
@@ -926,16 +976,14 @@ async function callClaude(
         messages,
       }),
     },
-    // Sonnet is slower than Gemini Flash on the same shape. The 25s ceiling
-    // is sized for the slowest tool path — multi-paragraph
-    // answer_hockey_question responses generate at ~30-50 tokens/sec and can
-    // legitimately take 15-25s for a 600-800 token answer. Search-tool calls
+    // The ceiling is sized with the output limit (see _shared/answer-end.ts):
+    // a full-length answer has to finish inside it. Search-tool calls
     // typically return in 4-7s. maxRetries:0 because retry-on-timeout is
-    // wasteful for LLM generation — the second attempt is no faster, and the
-    // 50s worst-case wall clock from retries crosses the user-patience
+    // wasteful for LLM generation: the second attempt is no faster, and the
+    // worst-case wall clock from retries crosses the user-patience
     // threshold. Transient 5xx is also rare on Anthropic; if it happens the
     // user retries.
-    { timeoutMs: 25000, maxRetries: 0 }
+    { timeoutMs: ANSWER_TIMEOUT_MS, maxRetries: 0 }
   )
 
   if (!response.ok) {
@@ -963,32 +1011,48 @@ async function callClaude(
   }
   const meta: LLMCallMeta = { retry_count: retryCount, usage }
 
-  const toolUse = data.content?.find((c: any) => c.type === 'tool_use')
+  return { result: claudeReplyToResult(data), meta }
+}
+
+/**
+ * Turns one Messages API reply into what Hockia AI does next. Exported for
+ * tests: it is the only place that decides whether a reply is an answer.
+ */
+// deno-lint-ignore no-explicit-any
+export function claudeReplyToResult(data: any): LLMResult {
+  // deno-lint-ignore no-explicit-any
+  const toolUse = data?.content?.find((c: any) => c.type === 'tool_use')
+  // deno-lint-ignore no-explicit-any
+  const textBlock = data?.content?.find((c: any) => c.type === 'text')
+
+  // Stopped at the output limit: the tool call is incomplete. A text answer
+  // keeps its complete part; a search never runs on half its filters.
+  if (data?.stop_reason === 'max_tokens') {
+    const type = toolUse?.name === 'answer_hockey_question' ? 'knowledge' : 'conversation'
+    const isAnswer = !toolUse || toolUse.name === 'respond' || toolUse.name === 'answer_hockey_question'
+    const kept = isAnswer ? completePart(typeof toolUse?.input?.message === 'string' ? toolUse.input.message : textBlock?.text) : null
+    return kept ? { type, message: kept, cut: true } : { type, message: ANSWER_CUT_MESSAGE, cut: true, failed: true }
+  }
 
   if (!toolUse?.input) {
-    const textBlock = data.content?.find((c: any) => c.type === 'text')
-    return { result: { type: 'conversation', message: textBlock?.text || DEFAULT_CONVERSATION_RESPONSE }, meta }
+    return { type: 'conversation', message: textBlock?.text || DEFAULT_CONVERSATION_RESPONSE }
   }
 
   if (toolUse.name === 'respond') {
-    return { result: { type: 'conversation', message: toolUse.input.message || DEFAULT_CONVERSATION_RESPONSE }, meta }
+    return { type: 'conversation', message: toolUse.input.message || DEFAULT_CONVERSATION_RESPONSE }
   }
   if (toolUse.name === 'answer_hockey_question') {
-    return { result: { type: 'knowledge', message: toolUse.input.message || "I couldn't generate an answer. Try rephrasing your question." }, meta }
+    return toolUse.input.message
+      ? { type: 'knowledge', message: toolUse.input.message }
+      : { type: 'knowledge', message: ANSWER_EMPTY_MESSAGE, failed: true }
   }
   if (toolUse.name === WORLD_CLUBS_TOOL.name) {
     const { message, ...filters } = toolUse.input
-    return {
-      result: { type: 'world_club_search', filters: filters as WorldClubSearchFilters, message: message || filters.summary || '' },
-      meta,
-    }
+    return { type: 'world_club_search', filters: filters as WorldClubSearchFilters, message: message || filters.summary || '' }
   }
 
   const { message, include_qualitative, ...filters } = toolUse.input
-  return {
-    result: { type: 'search', filters: filters as ParsedFilters, message: message || filters.summary || '', include_qualitative: include_qualitative === true },
-    meta,
-  }
+  return { type: 'search', filters: filters as ParsedFilters, message: message || filters.summary || '', include_qualitative: include_qualitative === true }
 }
 
 // ─── OpenAI (paid) ─────────────────────────────────────────────────────

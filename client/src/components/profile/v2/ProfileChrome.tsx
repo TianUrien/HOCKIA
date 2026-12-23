@@ -1,3 +1,4 @@
+import { isPageScrollHeld, pageScrollY } from '@/hooks/useBodyScrollLock'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { chipTone } from '@/components/ui/chipClasses'
 import { COMPACT_HEADER_PX, useHeroStatusBar } from './profileChromeHooks'
@@ -6,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { useProfileT } from '@/i18n/ns/profile'
+import { inFrozenStackLayer } from '@/lib/navChrome'
 
 /**
  * Compact header (Figma PR10 / PR11): once the hero has scrolled away, a white
@@ -46,6 +48,16 @@ export function CompactHeader({ name, avatarUrl, role = 'player', visible, owner
   )
 }
 
+/** Space between the chips and the title under them. */
+const TITLE_GAP = 12
+/** Where the pinned bars end: the chip row's own place on screen, clock and header included. */
+const barsBottom = (nav: HTMLElement | null) => {
+  const top = nav ? parseFloat(getComputedStyle(nav).top) : NaN
+  return (Number.isFinite(top) ? top : COMPACT_HEADER_PX) + (nav?.getBoundingClientRect().height ?? 0)
+}
+/** Where a section's title starts, past the section's own space on top. */
+const titleTop = (el: HTMLElement) => el.getBoundingClientRect().top + (parseFloat(getComputedStyle(el).paddingTop) || 0)
+
 export interface AnchorItem { id: string; label: string }
 
 /**
@@ -56,35 +68,41 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
   const t = useProfileT()
   const [active, setActive] = useState(items[0]?.id ?? null)
   const rowRef = useRef<HTMLDivElement>(null)
+  const navRef = useRef<HTMLElement>(null)
   const ids = items.map((i) => i.id).join(',')
   // A tapped chip stays the current one while its smooth scroll runs, so
   // sections passing through the band don't steal the highlight (QA F1).
   const pinnedUntil = useRef(0)
 
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return
-    // At the top of the page the first chip is the current one, whatever
-    // section briefly sat in the band while the page was still loading.
-    if (window.scrollY < 40 && items[0]) setActive(items[0].id)
-    const els = items.map((i) => document.getElementById(i.id)).filter((e): e is HTMLElement => Boolean(e))
-    const io = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-        if (Date.now() < pinnedUntil.current) return
-        if (visible[0]) setActive(visible[0].target.id)
-      },
-      { rootMargin: '-120px 0px -55% 0px' },
-    )
-    els.forEach((el) => io.observe(el))
-    // At the very bottom the last section can't reach the band (it's too
-    // short to scroll up to the top), so the last chip becomes current.
-    const onScroll = () => {
-      if (Date.now() < pinnedUntil.current) return
-      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
-      if (atBottom && items.length) setActive(items[items.length - 1].id)
+    // The current section is the last one whose title has reached its
+    // place under the sticky chip row. Worked out from positions on every scroll frame, so a
+    // short section that left the screen never stays highlighted (an
+    // IntersectionObserver band kept "Videos" over References and Career on
+    // the founder's iPhone, 18 Dec).
+    let frame = 0
+    const pick = () => {
+      frame = 0
+      // Under a pushed screen the window scrolls that screen, not this profile.
+      if (Date.now() < pinnedUntil.current || inFrozenStackLayer(rowRef.current) || !items.length) return
+      // At the top of the page the first chip is the current one.
+      if (pageScrollY() < 40) { setActive(items[0].id); return }
+      // At the very bottom the last section can't reach the line (it's too
+      // short to scroll up to the top), so the last chip becomes current.
+      if (!isPageScrollHeld() && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) { setActive(items[items.length - 1].id); return }
+      // The line a tap scrolls a title to, and the pixels a scroll may stop short.
+      const line = barsBottom(navRef.current) + TITLE_GAP + 2
+      let current = items[0].id
+      for (const item of items) {
+        const el = document.getElementById(item.id)
+        if (el && titleTop(el) <= line) current = item.id
+      }
+      setActive(current)
     }
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(pick) }
+    pick()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll) }
+    return () => { if (frame) cancelAnimationFrame(frame); window.removeEventListener('scroll', onScroll) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, refreshKey])
 
@@ -104,14 +122,17 @@ export function SectionAnchors({ items, refreshKey }: { items: AnchorItem[]; /**
   const go = (id: string) => {
     const el = document.getElementById(id)
     if (!el) return
-    const top = el.getBoundingClientRect().top + window.scrollY - (COMPACT_HEADER_PX + 60)
+    const top = titleTop(el) + window.scrollY - barsBottom(navRef.current) - TITLE_GAP
     pinnedUntil.current = Date.now() + 1000
     window.scrollTo({ top, behavior: 'smooth' })
     setActive(id)
   }
 
+  // One section has nothing to jump to.
+  if (items.length < 2) return null
   return (
     <nav
+      ref={navRef}
       // Phone: under the compact header; desktop: under the app header.
       className="sticky top-[calc(env(safe-area-inset-top)+52px)] z-30 bg-white/95 backdrop-blur-[20px] lg:top-[77px]"
       aria-label={t('profileChrome.sections')}

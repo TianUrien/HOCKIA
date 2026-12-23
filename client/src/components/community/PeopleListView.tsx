@@ -5,7 +5,7 @@
  * Displays a searchable, filterable member directory.
  */
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react'
 import { Loader2, Search, Users } from 'lucide-react'
 import { useNavigationType } from 'react-router-dom'
 import { useOpenRoleCounts } from '@/hooks/useOpenRoleCounts'
@@ -159,6 +159,9 @@ interface PeopleListViewProps {
    *  grid that reads state from props — it no longer owns search,
    *  filters, sort, or shows-filters-drawer state. */
   state: CommunityFiltersState
+  /** Nobody matches the words, and something other than the words narrows the
+   *  list: search everyone with the same words. Absent = nothing to widen. */
+  onSearchEveryone?: () => void
   /** Fires once after the initial fetch with the total members count
    *  (scoped to role + test-account visibility). CommunityPage uses
    *  this to render "12,458 members" under the All members heading. */
@@ -182,6 +185,9 @@ interface PeopleListViewProps {
    *  Player cards carry the server fit chip, "Best fit" ranks by
    *  compute_club_fit then evidence, and a card opens the full profile. */
   clubView?: boolean
+  /** The recruiter's context is still being read: loading shapes, and no read
+   *  yet, because the answer decides the role and the team asked for. */
+  scopePending?: boolean
 }
 
 /** Player has at least one video proof signal (highlight or full-game). */
@@ -203,7 +209,7 @@ const memberEvidence = (m: Profile) =>
 const EMPTY_CATEGORIES: PlayingCategory[] = []
 const EMPTY_IDS: number[] = []
 
-export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilteredCountChange, onVideoCountChange, onEuCountChange, scopeReshaping = false, clubView = false }: PeopleListViewProps) {
+export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilteredCountChange, onVideoCountChange, onEuCountChange, scopeReshaping = false, clubView = false, scopePending = false, onSearchEveryone }: PeopleListViewProps) {
   const t = useCommunityT()
   const navigationType = useNavigationType()
   // `loading` flips false once the auth session + profile resolve.
@@ -278,13 +284,19 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
     [countries],
   )
   const { active: activeContext } = useRecruitingContext()
-  const euFilterActive = scopeReshaping && euRequired
+  // Words in the search look for someone in particular: the scope's own
+  // narrowing steps aside while they are there (a club ranked for a men's team
+  // searched a woman by name and got nobody, iPhone review 2026-12-20). Filters
+  // the member picked by hand stay.
+  const searching = searchQuery.trim() !== ''
+  const scopeNarrowing = scopeReshaping && !searching
+  const euFilterActive = scopeNarrowing && euRequired
   // A PLAYER scope narrows the grid while it reshapes the page: the target
   // team's categories and, for a saved search, its region (lib/
   // recruitingScopeFilters). "Show everyone" lifts it like the EU filter.
   const scopeNarrow = useMemo(
-    () => (scopeReshaping && contextTargetRole !== 'coach' ? scopeFilters(activeContext, countries) : null),
-    [scopeReshaping, contextTargetRole, activeContext, countries],
+    () => (scopeNarrowing && contextTargetRole !== 'coach' ? scopeFilters(activeContext, countries) : null),
+    [scopeNarrowing, contextTargetRole, activeContext, countries],
   )
   const scopeCategories = scopeNarrow?.categories ?? EMPTY_CATEGORIES
   const scopeCountryIds = scopeNarrow?.countryIds ?? EMPTY_IDS
@@ -451,17 +463,20 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
     const seq = ++fetchSeqRef.current
     const isLatest = () => seq === fetchSeqRef.current
 
-    // Fastest path: fresh data already in the query cache → hand it
-    // back synchronously, never touch isLoading or measure.
+    // Data already in the query cache → hand it back synchronously, never
+    // touch isLoading. Fresh: done. Older: it stays on screen, undimmed,
+    // while a quiet refetch replaces it (founder, 2026-12-13: back on the
+    // tab, the grid dimmed and faded in again).
     const cachedState = queryClient.getQueryState<Profile[]>(queryKey)
-    if (cachedState?.data !== undefined && Date.now() - cachedState.dataUpdatedAt < 30_000) {
-      setBaseMembers(cachedState.data)
+    const hasCached = cachedState?.data !== undefined
+    if (hasCached) {
+      setBaseMembers(cachedState.data as Profile[])
       setLoadError(false)
       setIsLoading(false)
-      return
+      if (Date.now() - cachedState.dataUpdatedAt < 30_000) return
+    } else {
+      setIsLoading(true)
     }
-
-    setIsLoading(true)
     setLoadError(false)
     try {
       const members = await queryClient.fetchQuery({
@@ -582,8 +597,12 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
       setIsLoading(false)
       return
     }
+    if (scopePending) {
+      setIsLoading(true)
+      return
+    }
     fetchMembers()
-  }, [authLoading, fetchMembers])
+  }, [authLoading, scopePending, fetchMembers])
 
   // Perform server-side search
   const performServerSearch = useCallback(async (query: string) => {
@@ -718,8 +737,11 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
     )
   }, [searchQuery, baseMembers])
 
-  // Update grid with client-side results instantly; fall back to server when no matches
-  useEffect(() => {
+  // Update grid with client-side results instantly; fall back to server when no matches.
+  // Layout effects (this one and the displayed-members one below) so the
+  // members → grid steps land before the next paint: no frame with an empty
+  // grid and "No members yet" between them.
+  useLayoutEffect(() => {
     setAllMembers(clientFilteredMembers)
     setIsSearching(false)
 
@@ -737,6 +759,17 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
   // Client-side filtering (all filters)
   const clubFitIds = useMemo(() => (clubView ? allMembers.filter((m) => m.role === 'player').map((m) => m.id) : []), [clubView, allMembers])
   const clubFit = useCommunityClubFit(clubFitIds, clubFitTarget ? clubCtx?.id ?? null : null, clubView)
+  // Best fit: the first cards wait for their fit (3 s at most), so they come up
+  // once, in their order. Later pools re-rank on screen, as before.
+  const [rankSettled, setRankSettled] = useState(false)
+  const fitPending = clubView && clubFit.loading && !rankSettled
+  const clubPoolIn = clubView && clubFitIds.length > 0
+  useEffect(() => {
+    if (!clubPoolIn || rankSettled) return
+    if (!clubFit.loading) { setRankSettled(true); return }
+    const limit = setTimeout(() => setRankSettled(true), 3000)
+    return () => clearTimeout(limit)
+  }, [clubPoolIn, clubFit.loading, rankSettled])
 
   // Brands looking for ambassadors (brands.open_to_partners) — one read of the
   // brand list while the switch is on; member rows match on the profile id.
@@ -1242,7 +1275,7 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
   // flipping the sort dropdown momentarily hid the 13th card until
   // the user scrolled. Preserve the loaded count across resorts by
   // slicing to `page * pageSize` instead of `pageSize`.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isRestoredRef.current) {
       const endIndex = page * pageSize
       setDisplayedMembers(filteredMembers.slice(0, endIndex))
@@ -1354,10 +1387,13 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
     sort: clubView && sort === 'newest' ? t('people.deckSort.bestFit') : t(`people.deckSort.${sortKey}`),
   })
 
-  const isBusy = isLoading || isSearching || authLoading
+  // Members are in but the grid has not caught up yet (the steps above):
+  // busy, so the empty state never flashes for a list that has people.
+  const gridCatchingUp = displayedMembers.length === 0 && (filteredMembers.length > 0 || (allMembers !== clientFilteredMembers && clientFilteredMembers.length > 0))
+  const isBusy = isLoading || isSearching || authLoading || scopePending || fitPending || gridCatchingUp
   // A brand never lists itself, so on the Brands tab "No members yet" reads as broken (iOS audit 2026-11-06).
   const brandSeesOnlyItself = roleFilter === 'brand' && currentUserProfile?.role === 'brand'
-  const showSkeletons = isBusy && displayedMembers.length === 0
+  const showSkeletons = isBusy && (displayedMembers.length === 0 || fitPending)
   const isReshaping = isLoading && displayedMembers.length > 0
 
   return (
@@ -1385,6 +1421,18 @@ export function PeopleListView({ roleFilter, state, onTotalCountChange, onFilter
           <button type="button" onClick={() => void fetchMembers()} className="mt-5 inline-flex h-11 items-center rounded-full bg-hockia-primary px-6 text-body font-semibold text-white">
             {t('people.retry')}
           </button>
+        </div>
+      ) : (!isBusy && displayedMembers.length === 0 && searching) ? (
+        // Right under the search field, with no drawing: the keyboard is up and
+        // the way out has to be above it.
+        <div className="flex flex-col items-center px-4 pb-10 pt-3 text-center" data-testid="community-search-empty">
+          <h3 className="text-[20px] font-bold leading-6 text-ink-1">{t('people.emptyMatchTitle')}</h3>
+          <p className="mt-1 text-row text-ink-2">{onSearchEveryone ? t('people.emptySearchWidenBody') : t('people.emptySearchBody')}</p>
+          {onSearchEveryone && (
+            <button type="button" onClick={onSearchEveryone} className="mt-3 inline-flex h-11 items-center rounded-full border-[1.5px] border-line bg-white px-6 text-row font-semibold text-ink-1">
+              {t('people.searchEveryone')}
+            </button>
+          )}
         </div>
       ) : (!isBusy && displayedMembers.length === 0) ? (
         <div className="flex flex-col items-center px-6 pb-10 pt-16 text-center">

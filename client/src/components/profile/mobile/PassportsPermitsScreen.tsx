@@ -25,6 +25,8 @@ import {
   type WorkPermitStatus,
 } from '@/lib/workPermits'
 import { cn } from '@/lib/utils'
+import { DateInput } from '@/components/ui/DateInput'
+import { useHideTabBar } from '@/lib/navChrome'
 import { tProfileEdit, useProfileEditT } from '@/i18n/ns/profileEdit'
 import { countryLabel as countryLabelText } from '@/i18n/countryNames'
 
@@ -76,6 +78,8 @@ function permitSubtitle(type: string | null, validFrom: string, expiresOn: strin
 }
 
 export default function PassportsPermitsScreen({ onDone }: PassportsPermitsScreenProps) {
+  // A pushed edit screen with Back / Done: the floating tab bar would cover its last rows (iOS hides it here too).
+  useHideTabBar(true)
   const t = useProfileEditT()
   const { user, profile, refreshProfile } = useAuthStore()
   const addToast = useToastStore((s) => s.addToast)
@@ -225,7 +229,7 @@ export default function PassportsPermitsScreen({ onDone }: PassportsPermitsScree
   }
 
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)] pb-28" data-testid="passports-permits-screen">
+    <div className="min-h-screen bg-white pb-28" data-testid="passports-permits-screen">
       <CancelSaveBar title={t('passports.screen.title')} onCancel={onDone} onSave={() => void save()} saving={saving} />
 
       <div className="flex flex-col gap-3 px-5 pt-3">
@@ -326,14 +330,14 @@ export default function PassportsPermitsScreen({ onDone }: PassportsPermitsScree
                 ))}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 items-end gap-3">
               <div>
                 <label htmlFor="permit-from" className={fieldLabel}>{t('passports.sheet.startDate')}</label>
-                <input id="permit-from" type="date" value={permitSheet.valid_from} onChange={(e) => setPermitSheet({ ...permitSheet, valid_from: e.target.value })} className={input} />
+                <DateInput id="permit-from" value={permitSheet.valid_from} onChange={(e) => setPermitSheet({ ...permitSheet, valid_from: e.target.value })} className={input} hintClassName="px-3.5" />
               </div>
               <div>
                 <label htmlFor="permit-expiry" className={fieldLabel}>{t('passports.sheet.expires')}</label>
-                <input id="permit-expiry" type="date" value={permitSheet.expires_on} onChange={(e) => setPermitSheet({ ...permitSheet, expires_on: e.target.value })} className={input} />
+                <DateInput id="permit-expiry" value={permitSheet.expires_on} onChange={(e) => setPermitSheet({ ...permitSheet, expires_on: e.target.value })} className={input} hintClassName="px-3.5" />
               </div>
             </div>
             <p className="text-caption text-ink-3">{t('passports.sheet.permitHint')}</p>

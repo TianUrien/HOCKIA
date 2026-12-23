@@ -5,6 +5,7 @@ import { roleTitle } from '@/lib/opportunityCopy'
 import { shortDayOf } from '@/lib/signing'
 import { cn } from '@/lib/utils'
 import { useClubT } from '@/i18n/ns/club'
+import { useKeptState } from '@/hooks/useKeptState'
 import { EXPIRY_OUTCOMES, fetchOutcomeApplicants, fetchRoleOutcomeStates, nextRoleToAsk, saveRoleOutcome, trackRoleOutcomeAsked, type OutcomeApplicant, type RoleOutcome, type RoleOutcomeState } from '@/lib/roleOutcome'
 
 /**
@@ -37,12 +38,14 @@ function markAskedThisSession(): void {
 interface Props {
   recruiterId: string | null | undefined
   closed: OutcomePromptRole[]
+  /** Another prompt is showing above the list (Addendum 6): this one waits for a later visit. */
+  held?: boolean
   className?: string
 }
 
-export function RoleOutcomePrompt({ recruiterId, closed, className }: Props) {
+export function RoleOutcomePrompt({ recruiterId, closed, held = false, className }: Props) {
   const t = useClubT()
-  const [states, setStates] = useState<Map<string, RoleOutcomeState> | null>(null)
+  const [states, setStates] = useKeptState<Map<string, RoleOutcomeState> | null>(`roleOutcome:${recruiterId}`, null)
   // One question per app session: answering or closing one role never chains into the next.
   const [doneThisVisit, setDoneThisVisit] = useState(() => askedThisSession())
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -52,15 +55,20 @@ export function RoleOutcomePrompt({ recruiterId, closed, className }: Props) {
   const [busy, setBusy] = useState(false)
   // The applicants of the role being asked about; awaited before offering to name one.
   const loading = useRef<Promise<OutcomeApplicant[]>>(Promise.resolve([]))
+  // The read in flight. The banner may be drawn from the kept answers, so a
+  // fast tap on the X waits for this before counting its close.
+  const reading = useRef<Promise<Map<string, RoleOutcomeState> | null>>(Promise.resolve(null))
 
   useEffect(() => {
     if (!recruiterId) return
     let cancelled = false
-    void fetchRoleOutcomeStates(recruiterId).then((found) => { if (!cancelled) setStates(found) })
+    reading.current = fetchRoleOutcomeStates(recruiterId)
+    void reading.current.then((found) => { if (!cancelled) setStates(found) })
     return () => { cancelled = true }
-  }, [recruiterId])
+  }, [recruiterId, setStates])
 
-  const role = useMemo(() => (states && !doneThisVisit ? nextRoleToAsk(closed, states) : null), [states, closed, doneThisVisit])
+  // Held: not asked, not counted as asked, and its applicants are not read.
+  const role = useMemo(() => (states && !doneThisVisit && !held ? nextRoleToAsk(closed, states) : null), [states, closed, doneThisVisit, held])
   const roleId = role?.id ?? null
 
   useEffect(() => {
@@ -77,7 +85,9 @@ export function RoleOutcomePrompt({ recruiterId, closed, className }: Props) {
   const save = async (outcome: RoleOutcome) => {
     if (busy) return
     setBusy(true)
-    const dismissCount = outcome === 'skipped' ? (states?.get(role.id)?.dismissCount ?? 0) + 1 : 0
+    // A failed read (null) falls back to what the banner was drawn from.
+    const latest = outcome === 'skipped' ? (await reading.current) ?? states : null
+    const dismissCount = outcome === 'skipped' ? (latest?.get(role.id)?.dismissCount ?? 0) + 1 : 0
     await saveRoleOutcome({ roleId: role.id, recruiterId, outcome, via: 'expiry', hiredApplicationId: hiredId || null, dismissCount })
     // One question per session, whether or not the write landed: never a loop of prompts.
     markAskedThisSession()

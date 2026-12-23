@@ -26,8 +26,8 @@ vi.mock('@/lib/auth', () => {
   return { useAuthStore }
 })
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false } }))
-vi.mock('@/lib/cookieConsent', () => ({ getConsentStatus: () => mocks.consent, enableGA4: vi.fn() }))
-vi.mock('@/lib/posthog', () => ({ initPostHog: vi.fn() }))
+vi.mock('@/lib/cookieConsent', () => ({ getConsentStatus: () => mocks.consent, enableGA4: vi.fn(), onOpenCookieChoice: () => () => {}, saveConsent: vi.fn() }))
+vi.mock('@/lib/posthog', () => ({ initPostHog: vi.fn(), stopPostHog: vi.fn() }))
 vi.mock('@/lib/analytics', () => ({ trackPwaInstall: vi.fn(), trackPwaInstallDismiss: vi.fn() }))
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), debug: vi.fn(), warn: vi.fn(), info: vi.fn() } }))
 
@@ -54,7 +54,7 @@ const renderApp = (path = '/home') =>
   )
 
 const termsModal = () => screen.queryByText(/terms of use/i)
-const cookieBanner = () => screen.queryByRole('region', { name: /cookie consent/i })
+const cookieBanner = () => screen.queryByRole('dialog', { name: /cookie consent/i })
 const installCard = () => screen.queryByText('Install Hockia')
 
 function offerInstall() {
@@ -126,7 +126,7 @@ describe('post-onboarding overlays — one at a time', () => {
     await waitFor(() => expect(cookieBanner()).toBeInTheDocument())
     expect(installCard()).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /^accept$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^accept cookies$/i }))
     expect(cookieBanner()).not.toBeInTheDocument()
     // Still the first app visit after onboarding: no install pitch.
     expect(installCard()).not.toBeInTheDocument()
@@ -143,7 +143,7 @@ describe('post-onboarding overlays — one at a time', () => {
     expect(termsModal()).not.toBeInTheDocument()
     expect(installCard()).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /^accept$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^accept cookies$/i }))
     await waitFor(() => expect(installCard()).toBeInTheDocument())
   })
 
@@ -162,9 +162,27 @@ describe('post-onboarding overlays — one at a time', () => {
     expect(cookieBanner()).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['a visitor who comes back never gets the install card', null, false],
+    ['a member who comes back to the same page does', { id: 'u-1' }, true],
+  ])('%s', async (_name, user, shows) => {
+    recordAppVisit()
+    newSession()
+    localStorage.setItem('hockia-terms-u-1-1.1', 'accepted')
+    mocks.user = user
+    mocks.consent = 'declined'
+    renderApp('/')
+    offerInstall()
+
+    await waitFor(() => expect(screen.getByText('APP CONTENT')).toBeInTheDocument())
+    expect(cookieBanner()).not.toBeInTheDocument()
+    expect(!!installCard()).toBe(shows)
+    expect(localStorage.getItem('pwa-install-visible')).toBe(shows ? '1' : null)
+  })
+
   it('the hidden-route lists still apply (no install card on /signup)', async () => {
     localStorage.setItem('hockia-first-app-session', 'an-earlier-session')
-    mocks.user = null
+    localStorage.setItem('hockia-terms-u-1-1.1', 'accepted')
     mocks.consent = 'accepted'
     renderApp('/signup')
     offerInstall()

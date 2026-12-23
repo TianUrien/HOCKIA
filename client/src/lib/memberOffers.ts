@@ -60,8 +60,9 @@ export const DISMISS_REASONS: { value: DismissReason; label: string }[] = [
 
 // ── Server calls ────────────────────────────────────────────────────────────
 
-export async function fetchOffersForMe(limit: number): Promise<MemberOffer[]> {
-  const { data, error } = await supabase.rpc('get_brand_offers_for_me', { p_limit: limit })
+export async function fetchOffersForMe(limit: number, need?: OfferNeed): Promise<MemberOffer[]> {
+  // p_need is only sent when asked for: Home's call stays the one every build makes.
+  const { data, error } = await supabase.rpc('get_brand_offers_for_me', need ? { p_limit: limit, p_need: need } : { p_limit: limit })
   if (error) throw error
   return (data ?? []) as unknown as MemberOffer[]
 }
@@ -190,6 +191,30 @@ const AI_TOPICS: { topic: string; re: RegExp }[] = [
 /** Topic tokens (also sent with events) to their catalog keys. */
 const AI_TOPIC_KEYS = { 'moving abroad': 'movingAbroad', gear: 'gear', kit: 'kit', training: 'training', camps: 'camps', physio: 'physio' } as const
 
+/**
+ * Whether a campaign may sit under this Hockia AI turn: only a finished
+ * answer. Never next to a failure, neither one the app caught nor one the
+ * function reports as `soft_error` (founder rule; a card sat under "I couldn't
+ * generate an answer", iPhone review 2026-12-20).
+ */
+export function answerMayCarryOffer(turn: { role: string; status?: string; kind?: string } | undefined): boolean {
+  return turn?.role === 'assistant' && turn.status === 'complete' && turn.kind !== 'soft_error'
+}
+
+/** The need a campaign must have to sit under an answer on that topic. */
+export type OfferNeed = 'gear' | 'moving_abroad' | 'training_recovery'
+const AI_TOPIC_NEED: Record<keyof typeof AI_TOPIC_KEYS, OfferNeed> = {
+  'moving abroad': 'moving_abroad', gear: 'gear', kit: 'gear', training: 'training_recovery', camps: 'training_recovery', physio: 'training_recovery',
+}
+
+/**
+ * Only a campaign about what was asked may follow the answer; a topic with no
+ * need gets no card (iPhone check of 1.3.30, fault 36).
+ */
+export function hockiaAiOfferNeed(topic: string): OfferNeed | null {
+  return hasKey(AI_TOPIC_NEED, topic) ? AI_TOPIC_NEED[topic] : null
+}
+
 /** The topic of a member's question when it may carry an offer, else null. */
 export function hockiaAiOfferTopic(question: string | null | undefined): string | null {
   const q = (question ?? '').trim()
@@ -197,10 +222,13 @@ export function hockiaAiOfferTopic(question: string | null | undefined): string 
   return AI_TOPICS.find((t) => t.re.test(q))?.topic ?? null
 }
 
-/** H3 reason line: "Shown because you asked about moving to England. It did not change the answer." */
-export function hockiaAiReasonLine(topic: string, countryName: string | null): string {
-  const about = topic === 'moving abroad' && countryName
-    ? tBrands('memberOffers.aiTopic.movingTo', { country: countryInSentence(countryName) })
-    : hasKey(AI_TOPIC_KEYS, topic) ? tBrands(`memberOffers.aiTopic.${AI_TOPIC_KEYS[topic]}`) : topic
+/**
+ * H3 reason line: "Shown because you asked about moving abroad. It did not
+ * change the answer." Never a country: the only one known here is where the
+ * member lives, not where they asked about moving to (it named the United
+ * Kingdom under a question about Germany, iPhone review 2026-12-20).
+ */
+export function hockiaAiReasonLine(topic: string): string {
+  const about = hasKey(AI_TOPIC_KEYS, topic) ? tBrands(`memberOffers.aiTopic.${AI_TOPIC_KEYS[topic]}`) : topic
   return tBrands('memberOffers.aiReason', { about })
 }

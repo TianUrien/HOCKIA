@@ -1,5 +1,6 @@
 import { useAuthStore } from './auth'
 import { logger } from './logger'
+import { queryClient } from './queryClient'
 
 // Pure helpers re-exported from profileHelpers so callers can import either
 // the auth-coupled `invalidateProfile` (this file) or the pure helpers
@@ -28,5 +29,9 @@ export async function invalidateProfile({ userId, reason }: InvalidateProfileOpt
     logger.debug('[PROFILE] Invalidating profile cache', { userId: targetUserId, reason })
   }
 
+  // The "next step" on the member's own profile is read from the server and
+  // kept for a minute: a saved field must not leave the old step on screen.
+  // Read again now, so it is right by the time they are back on the profile.
+  void queryClient.invalidateQueries({ queryKey: ['profile-completeness'], refetchType: 'all' })
   await fetchProfile(targetUserId, { force: true })
 }

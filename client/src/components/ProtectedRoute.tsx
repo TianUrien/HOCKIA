@@ -1,17 +1,17 @@
 import { useEffect } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
-import { logger } from '@/lib/logger'
 import { IS_NATIVE } from '@/lib/isNative'
-import NativeLaunchSplash from '@/components/NativeLaunchSplash'
-import { tCommon } from '@/i18n/ns/common'
-import { PageSpinner } from '@/components/ui/PageSpinner'
+import { logger } from '@/lib/logger'
+import { hasPersistedSession } from '@/lib/persistedSession'
+import { isPaintedPage } from '@/lib/publicHome'
+import { PageLoader } from '@/components/PageLoader'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
 }
 
-const PUBLIC_ROUTES = ['/', '/signup', '/signin', '/verify-email', '/auth/callback', '/forgot-password', '/reset-password', '/privacy-policy', '/terms', '/developers', '/about', '/faq', '/offline', '/opportunities', '/community', '/world', '/investors', '/invite', '/brands', '/marketplace', '/post', '/players', '/coaches', '/clubs', '/umpires', '/members', '/email-action', '/juniors-waitlist']
+const PUBLIC_ROUTES = ['/', '/es', '/signup', '/signin', '/verify-email', '/auth/callback', '/forgot-password', '/reset-password', '/privacy-policy', '/terms', '/developers', '/about', '/faq', '/offline', '/opportunities', '/community', '/world', '/investors', '/invite', '/brands', '/marketplace', '/post', '/players', '/coaches', '/clubs', '/umpires', '/members', '/email-action', '/juniors-waitlist']
 
 /**
  * ProtectedRoute - Centralized auth guard
@@ -21,6 +21,7 @@ const PUBLIC_ROUTES = ['/', '/signup', '/signin', '/verify-email', '/auth/callba
  *
  * PUBLIC ROUTES (no auth required):
  * - /                    Landing page (hero + CTAs only after 2026 redesign)
+ * - /es                  The landing page in Spanish
  * - /signup              Role selection → AuthScreen in signup mode
  * - /signin              AuthScreen in signin mode (added in redesign)
  * - /verify-email        Email verification instructions
@@ -118,18 +119,14 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   // launch is one uninterrupted splash: system splash → this → the right
   // screen. Part of the 2026-08-17 launch-flicker fix — no unauthenticated
   // (or off-brand) frame may paint while the session restores.
-  if (loading) {
-    if (IS_NATIVE) return <NativeLaunchSplash />
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        {/* Same circle and text as App.tsx's PageLoader: the two paint one
-            after the other on a reload, and different ones read as a jump. */}
-        <div className="flex flex-col items-center gap-4">
-          <PageSpinner />
-          <p className="text-gray-600 text-sm">{tCommon('skeletons.page')}</p>
-        </div>
-      </div>
-    )
+  //
+  // The website's painted pages with no stored session are the exception: nobody
+  // can turn out to be signed in, and the prerendered page is already on
+  // screen. A loader here wiped it for a moment on every visit.
+  const isSignedOutVisit = !IS_NATIVE && isPaintedPage(location.pathname) && !hasPersistedSession()
+  if (loading && !isSignedOutVisit) {
+    // The route's own loader is the same one, so the two read as one wait.
+    return <PageLoader />
   }
 
   // ONBOARDING GATE (the founder's age-gate decision 3, 2026-07-11): an authenticated

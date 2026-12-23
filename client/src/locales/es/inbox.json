@@ -45,7 +45,6 @@
     "newMessagesToast_many": "{{label}} mensajes nuevos",
     "empty": "Todavía no hay mensajes. Envía un saludo.",
     "header": {
-      "backDefault": "Inbox",
       "memberFallback": "Integrante de Hockia",
       "viewProfile": "Ver perfil",
       "markUnread": "Marcar como no leída",
@@ -96,7 +95,7 @@
       "title": "Oferta",
       "decline": "Rechazar",
       "accept": "Aceptar",
-      "questions": "¿Dudas? Responde acá antes de decidir.",
+      "questions": "¿Dudas? Responde aquí antes de decidir.",
       "declineSheet": {
         "label": "Rechazar la oferta",
         "title": "¿Rechazar esta oferta?",
@@ -184,7 +183,10 @@
         "shortlistedToday": "En preselección desde hoy",
         "shortlistedYesterday": "En preselección desde ayer",
         "shortlistedOn": "En preselección desde el {{day}}",
-        "applied": "postulación del {{day}}"
+        "applied": "se postuló el {{day}}",
+        "sinceToday": "Desde hoy",
+        "sinceYesterday": "Desde ayer",
+        "sinceOn": "Desde el {{day}}"
       },
       "waitingLine": "Esperando la confirmación de {{name}}",
       "signedLine": "Incorporación a través de Hockia"
@@ -450,7 +452,8 @@
   "activity": {
     "label": "Actividad",
     "markAllRead": "Marcar todo como leído",
-    "empty": "Todavía no hay novedades. Acá aparecen las visitas al perfil, las respuestas de clubes y las referencias.",
+    "empty": "Todavía no hay novedades. Aquí aparecen las visitas al perfil, las respuestas de clubes y las referencias.",
+    "emptyBrand": "Todavía no hay novedades. Aquí aparecen las respuestas a tus campañas, los nuevos seguidores y las referencias.",
     "memberFallback": "Integrante de Hockia",
     "requestFailed": "No se pudo actualizar la solicitud. Intenta de nuevo.",
     "accept": "Aceptar",
@@ -459,7 +462,8 @@
       "today": "Hoy",
       "thisWeek": "Esta semana",
       "earlier": "Anteriores"
-    }
+    },
+    "seeAllRequests": "Ver todas"
   },
   "messages": {
     "label": "Mensajes",
@@ -471,8 +475,8 @@
     "noMatch": "Ninguna conversación coincide",
     "emptyTitle": "Todavía no hay mensajes",
     "noMatchHint": "Prueba con otro nombre.",
-    "emptyBodyClub": "Acá aparecen los mensajes de jugadores/as, entrenadores/as y clubes.",
-    "emptyBody": "Acá aparecen los mensajes con clubes, jugadores/as y entrenadores/as.",
+    "emptyBodyClub": "Aquí aparecen los mensajes de jugadores/as, entrenadores/as y clubes.",
+    "emptyBody": "Aquí aparecen los mensajes con clubes, jugadores/as y entrenadores/as.",
     "newMessage": "Nuevo mensaje",
     "memberFallback": "Integrante de Hockia",
     "previewMine": "Tú: {{text}}",
@@ -507,7 +511,8 @@
   },
   "messagesPage": {
     "back": {
-      "inbox": "Inbox",
+      "inbox": "Mensajes",
+      "activity": "Actividad",
       "profile": "Perfil",
       "opportunity": "Oportunidad",
       "opportunities": "Oportunidades",
@@ -535,7 +540,7 @@
     "memberFallback": "Integrante de Hockia",
     "thisMember": "esta persona",
     "selectTitle": "Elige una conversación",
-    "selectBody": "Acá se abren tus conversaciones.",
+    "selectBody": "Aquí se abren tus conversaciones.",
     "paneActivityTitle": "Tu actividad",
     "paneActivityBody": "Lo que necesita tu acción y lo que te pasó está en la lista.",
     "paneRequestsTitle": "Solicitudes",
@@ -544,7 +549,10 @@
   "page": {
     "documentTitle": "Inbox",
     "newMessage": "Nuevo mensaje",
-    "title": "Inbox"
+    "title": "Inbox",
+    "messagesTitle": "Mensajes",
+    "activityTitle": "Actividad",
+    "requestsTitle": "Solicitudes"
   },
   "newMessage": {
     "recentFailed": "No se pudieron cargar los contactos recientes. Igual puedes buscar por nombre.",
@@ -625,7 +633,7 @@
     },
     "blockReason": {
       "title": "¿Por qué bloqueaste a {{name}}?",
-      "titleNoName": "¿Por qué bloqueaste a este miembro?",
+      "titleNoName": "¿Por qué bloqueaste a esta persona?",
       "message": "Opcional. Solo el equipo de Hockia ve tu respuesta.",
       "reasons": {
         "spam": "Spam o estafa",

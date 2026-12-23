@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { sortCareer } from '@/lib/utils'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Database } from '@/lib/database.types'
+import { changeProfilePosts, onPostChange } from '@/lib/postChanges'
 import type { UserPostFeedItem } from '@/types/homeFeed'
 
 /**
@@ -63,17 +65,58 @@ const EMPTY: Omit<ProfileScrollData, 'loading' | 'refresh'> = {
   highlights: [], fullMatches: [], fullGameLinks: [], reels: [], career: [], photos: [], photoCount: 0, posts: [], postCount: 0,
 }
 
-type CareerRow = Database['public']['Tables']['career_history']['Row'] & {
+/** A stored career row with its joined club, the shape both career reads select. */
+export type CareerRow = Database['public']['Tables']['career_history']['Row'] & {
   world_club: { id: string; club_name: string; avatar_url: string | null; country: { flag_emoji: string | null } | null } | null
 }
 
 // One minute of memory per profile: crossing the phone/desktop breakpoint (or
 // coming back from a leaf) remounts this tree, and that must not refetch.
 const TTL = 60_000
-const cache = new Map<string, { at: number; data: typeof EMPTY }>()
+const cache = new Map<string, { at: number; data: typeof EMPTY; careerRows: CareerRow[] }>()
+onPostChange((postId, change) => cache.forEach((hit) => { hit.data = changeProfilePosts(hit.data, postId, change) }))
+/** The profile previews this many career entries; the Career screen reads them all. */
+const CAREER_PREVIEW = 4
 
+const editListeners = new Map<string, Set<() => void>>()
+
+/**
+ * The profile's content changed (career, photos, videos): drop the copy and
+ * tell any profile still on screen. On the phone the profile stays mounted
+ * under a pushed sub-screen (PushStack), so it never re-reads by itself.
+ */
 export function clearProfileScrollCache(profileId: string) {
   cache.delete(profileId)
+  editListeners.get(profileId)?.forEach((on) => on())
+}
+
+/** Run `on` after an edit to this profile's content. Edits in a row (several photos) count once. */
+export function useProfileEdited(profileId: string | null | undefined, on: () => void) {
+  const latest = useRef(on)
+  useEffect(() => { latest.current = on })
+  useEffect(() => {
+    if (!profileId) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const edited = () => { clearTimeout(timer); timer = setTimeout(() => latest.current(), 150) }
+    const set = editListeners.get(profileId) ?? new Set<() => void>()
+    editListeners.set(profileId, set.add(edited))
+    return () => {
+      clearTimeout(timer)
+      set.delete(edited)
+      if (set.size === 0 && editListeners.get(profileId) === set) editListeners.delete(profileId)
+    }
+  }, [profileId])
+}
+
+/**
+ * The career rows the profile already read, for the Career screen to show
+ * while it reads the full timeline. Past the TTL they still count: the caller
+ * always refetches. `partial` = the preview was cut, there may be more. Null
+ * when nothing was loaded (or the read failed), never another profile's rows.
+ */
+export function peekCareerRows(profileId: string): { rows: CareerRow[]; partial: boolean } | null {
+  const rows = cache.get(profileId)?.careerRows ?? []
+  return rows.length > 0 ? { rows, partial: rows.length >= CAREER_PREVIEW } : null
 }
 
 export function useProfileScrollData(profileId: string | null | undefined, enabled = true): ProfileScrollData {
@@ -88,13 +131,18 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
     if (profileId) cache.delete(profileId)
     setNonce((n) => n + 1)
   }, [profileId])
+  useProfileEdited(enabled ? profileId : null, refresh)
+  useEffect(() => onPostChange((postId, change) => setData((d) => changeProfilePosts(d, postId, change))), [])
+  // Whose content is on screen: a re-read of it is quiet, with no placeholders.
+  const shownFor = useRef(fresh(profileId) ? profileId : null)
 
   useEffect(() => {
     if (!profileId || !enabled) return
     const hit = cache.get(profileId)
-    if (hit && Date.now() - hit.at < TTL) { setData(hit.data); setLoading(false); return }
+    if (hit && Date.now() - hit.at < TTL) { shownFor.current = profileId; setData(hit.data); setLoading(false); return }
     let cancelled = false
-    setLoading(true)
+    const quiet = shownFor.current === profileId
+    if (!quiet) setLoading(true)
     void (async () => {
       const [videos, links, career, photos, photoCount, posts] = await Promise.all([
         supabase
@@ -114,9 +162,11 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
           .from('career_history')
           .select('*, world_club:world_clubs!career_history_world_club_id_fkey(id, club_name, avatar_url, country:countries(flag_emoji))')
           .eq('user_id', profileId)
+          // Current entries (no end date) first, then by end date: compareCareer in lib/utils.
+          .order('end_date', { ascending: false, nullsFirst: true })
           .order('start_date', { ascending: false, nullsFirst: false })
           .order('display_order', { ascending: false })
-          .limit(4),
+          .limit(CAREER_PREVIEW),
         supabase
           .from('gallery_photos')
           .select('id, photo_url, caption, created_at')
@@ -130,10 +180,12 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
       for (const r of [videos, links, career, photos, photoCount, posts]) {
         if (r && 'error' in r && r.error) logger.debug('[useProfileScrollData] read failed', r.error)
       }
+      // A failed quiet re-read keeps what is on screen instead of emptying it.
+      if (quiet && [videos, links, career, photos, photoCount, posts].some((r) => r && 'error' in r && r.error)) return
       const allVideos = ((videos.data ?? []) as Array<{ id: string; title: string; kind: string; visibility: string | null; status: string | null; duration_seconds: number | null }>)
         .filter((v) => v.status === 'ready' || v.status === null)
         .map<ScrollVideo>((v) => ({ id: v.id, title: v.title, kind: v.kind as ScrollVideo['kind'], visibility: v.visibility, status: v.status, durationSeconds: v.duration_seconds }))
-      const careerRows = (career.data ?? []) as unknown as CareerRow[]
+      const careerRows = sortCareer((career.data ?? []) as unknown as CareerRow[])
       const postsPayload = (posts.data ?? null) as { items?: UserPostFeedItem[]; total?: number } | null
       const next = {
         highlights: allVideos.filter((v) => v.kind === 'highlight'),
@@ -161,7 +213,8 @@ export function useProfileScrollData(profileId: string | null | undefined, enabl
         posts: Array.isArray(postsPayload?.items) ? postsPayload!.items : [],
         postCount: postsPayload?.total ?? 0,
       }
-      cache.set(profileId, { at: Date.now(), data: next })
+      cache.set(profileId, { at: Date.now(), data: next, careerRows })
+      shownFor.current = profileId
       setData(next)
       setLoading(false)
     })().catch((err) => {

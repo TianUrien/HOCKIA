@@ -11,12 +11,15 @@ import { UserBubble } from '@/components/discover/UserBubble'
 import SoftErrorCard from '@/components/discover/SoftErrorCard'
 import { SearchingIndicator } from '@/components/discover/AssistantMessage'
 import { useCountries } from '@/hooks/useCountries'
+import { useMemberAges } from '@/hooks/useMemberAges'
+import { ageLabel } from '@/lib/findPlayers'
 import { useRoleSuggestions } from '@/hooks/useRoleSuggestions'
 import { useSuggestRefine } from '@/hooks/useSuggestRefine'
 import { useClubInviteStatuses, useInviteAllowance } from '@/hooks/useInvites'
 import { getImageUrl } from '@/lib/imageUrl'
 import { inviteLimitReason } from '@/lib/invites'
-import { nationalityLine, type CountryLite } from '@/lib/findPlayers'
+import { NationalityFlagsLine } from '@/components/ui/NationalityBadges'
+import { nationalityCountries } from '@/lib/nationality'
 import { COMPOSER_MAX_LENGTH, TRY_AGAIN_CHIP, hockiaAiCopy } from '@/lib/hockiaAi'
 import {
   suggestsCopy,
@@ -57,6 +60,7 @@ export default function SuggestRefineScreen({ roleId }: { roleId: string }) {
   const poolIds = useMemo(() => suggestions.map((s) => s.player_id), [suggestions])
   const { turns, pending, ask } = useSuggestRefine(roleId, poolIds)
   const { countries } = useCountries()
+  const ages = useMemberAges(poolIds)
   const inviteStatuses = useClubInviteStatuses(poolIds)
   const allowance = useInviteAllowance()
   const limitReason = allowance.reached ? inviteLimitReason(allowance.limit) : null
@@ -115,7 +119,6 @@ export default function SuggestRefineScreen({ roleId }: { roleId: string }) {
                       <div className="pt-2">
                         {matches.map((s) => {
                           const avatar = s.avatar_url ? getImageUrl(s.avatar_url, 'avatar-md') ?? s.avatar_url : null
-                          const nat = nationalityLine([s.nationality_country_id, s.nationality2_country_id], countries as CountryLite[])
                           const facts = factsLine(s)
                           return (
                             <div key={s.player_id} className="flex items-center gap-3 py-3" data-testid="refine-match-row">
@@ -123,11 +126,9 @@ export default function SuggestRefineScreen({ roleId }: { roleId: string }) {
                                 <EntityAvatar src={avatar} name={s.full_name} role="player" size={52} className="shrink-0 self-start" />
                                 <span className="min-w-0 flex-1">
                                   <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">{s.full_name || t('suggestRefine.playerFallback')}</span>
-                                  {facts && <span className="block truncate text-[14px] leading-[19px] text-ink-2">{facts}</span>}
-                                  <span className="flex items-center gap-2 pt-[3px]">
-                                    <span className="shrink-0 empty:hidden"><FitBadge state={s.fit_state} /></span>
-                                    {nat && <span className="min-w-0 truncate text-secondary text-ink-2">{nat}</span>}
-                                  </span>
+                                  {facts && <span className="line-clamp-2 text-[14px] leading-[19px] text-ink-2">{facts}</span>}
+                                  <span className="flex pt-[3px] empty:hidden"><FitBadge state={s.fit_state} /></span>
+                                  <NationalityFlagsLine nationalities={nationalityCountries([s.nationality_country_id, s.nationality2_country_id], countries)} tail={ageLabel(ages.get(s.player_id))} className="pt-[3px]" />
                                 </span>
                               </button>
                               <span className="shrink-0">

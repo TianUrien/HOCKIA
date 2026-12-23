@@ -97,7 +97,7 @@ export default function SearchResultsResponse({
           // rows too, so they sit flush with the result rows.
           <div className="mt-3 overflow-hidden rounded-[16px] bg-surface-muted divide-y divide-line">
             {visible.map(r => (
-              <DiscoverResultCard key={r.id} result={r} />
+              <DiscoverResultCard key={r.id} result={r} roleAsked={parsedFilters?.roles?.length === 1 && parsedFilters.roles[0] === r.role} openAsked={Boolean(parsedFilters?.availability)} />
             ))}
             {showCollapseToggle && (
               <button

@@ -58,7 +58,7 @@ describe('CompleteProfile routes phone clubs to the set-up', () => {
 
   it('an already-onboarded club is never routed to the set-up', async () => {
     renderAs({ ...newClub, onboarding_completed: true })
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/dashboard/profile', { replace: true }))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/home', { replace: true }))
     expect(screen.queryByTestId('club-setup-stub')).toBeNull()
   })
 

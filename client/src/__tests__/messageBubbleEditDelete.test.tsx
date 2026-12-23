@@ -104,6 +104,9 @@ describe('MessageBubble — edit & delete', () => {
     await user.clear(screen.getByLabelText('Edit message'))
 
     expect(screen.getByTestId('message-edit-save')).toBeDisabled()
+    // 44 pt to tap, and one border: the ring was cut on the right (iPhone review 2026-12-20).
+    for (const b of [screen.getByTestId('message-edit-save'), screen.getByRole('button', { name: 'Cancel' })]) expect(b.className).toContain('min-h-[44px]')
+    expect(screen.getByLabelText('Edit message').className).not.toContain('ring')
     expect(onEditSave).not.toHaveBeenCalled()
   })
 

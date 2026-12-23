@@ -24,6 +24,7 @@ import { packWideCards } from '@/lib/communityGridPack'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useCommunityT } from '@/i18n/ns/community'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { usePreviewOnReturn } from '@/lib/previewReturn'
 
 const MemberFullPreview = lazyWithRetry(() => import('./MemberFullPreview'))
 
@@ -126,6 +127,11 @@ export function MemberPhotoGrid({ members, fitById, openProfile, deckMembers, co
   }
   // Every card opens the deck (Figma P18): the full filtered list, starting here.
   const deckList = deckMembers && deckMembers.length > 0 ? deckMembers : members
+  usePreviewOnReturn(({ memberId }) => {
+    const member = deckList.find((m) => m.id === memberId)
+    if (member) setPreview(member)
+    return Boolean(member)
+  })
   const deckStart = preview ? Math.max(0, deckList.findIndex((m) => m.id === preview.id)) : 0
 
   return (

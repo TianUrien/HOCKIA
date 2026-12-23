@@ -25,7 +25,7 @@ import CoachCommunityHub from '@/components/community/CoachCommunityHub'
 import PublicCommunityView from '@/components/community/PublicCommunityView'
 import type { Profile } from '@/lib/supabase'
 import { supabase } from '@/lib/supabase'
-import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
 import { useToastStore } from '@/lib/toast'
 import { useNotificationStore } from '@/lib/notifications'
 import { useCoachProfileStrength } from '@/hooks/useCoachProfileStrength'
@@ -42,18 +42,24 @@ import { useClubViewOfPlayer } from '@/hooks/useClubViewOfPlayer'
 import { KeyFactsGrid } from '@/components/profile/KeyFactsGrid'
 import { ShortlistRoleSheet } from '@/components/profile/ClubViewCards'
 import PlayerProfileV2 from '@/components/profile/v2/PlayerProfileV2'
+import { useEditProfileScreen } from '@/components/profile/mobile/useEditProfileScreen'
+import PushStack, { type StackScreen } from '@/components/nav/PushStack'
+import { memberLeaf, type MemberLeafId } from '@/components/profile/mobile/memberLeaf'
+import { LEAF_FROM_PROFILE, useLeafNavigation } from '@/hooks/useLeafNavigation'
+import { AboutSheet } from '@/components/profile/mobile/AboutSheet'
 import { isRecruitingViewer } from '@/lib/recruiterAccess'
 import { recruiterMinorMessage, recruiterCannotStartWith } from '@/lib/recruiterMinor'
 import type { KeyFactsViewer } from '@/lib/keyFacts'
+import { signInPath } from '@/lib/redirectIntent'
 import type { PlayerProfileShape } from '@/pages/PlayerDashboard'
 import { useProfileT } from '@/i18n/ns/profile'
+import { startCreate } from '@/components/create/createStartStore'
 
 // `?section=` query param → DOM anchor id. Drives the deep-link scroll
 // for notifications and shareable URLs. Mirrors PlayerDashboard so
 // /coaches/:username?section=connections lands on the Connections
 // section inside the Community hub.
 const COACH_SECTION_ANCHORS = {
-  viewers: 'profile-viewers',
   connections: 'community-connections',
   references: 'community-references',
   comments: 'community-comments',
@@ -103,6 +109,21 @@ const LEGACY_SECTION_ALIASES: Record<string, TabType> = {
   // tab. Map the legacy ?tab=connections to 'community' so deep links
   // from notifications / bookmarks land on the right surface.
   connections: 'community',
+}
+
+/** The phone sub-screen a section opens, pushed over the profile. The old hub
+ *  ('community') splits into Friends and References by its ?section=. */
+function coachPhoneLeaf(tab: TabType, section: string | null, readOnly: boolean): MemberLeafId | null {
+  switch (tab) {
+    case 'journey': return 'career'
+    case 'media': return readOnly ? 'gallery' : 'manage-photos'
+    case 'community': return section === 'references' || section === 'comments' || section === 'posts' ? section : 'friends'
+    case 'references':
+    case 'friends':
+    case 'comments':
+    case 'posts': return tab
+    default: return null
+  }
 }
 
 const resolveLegacySection = (section: string | undefined): TabType | null =>
@@ -262,6 +283,10 @@ export default function CoachDashboard({
   }, [sectionFromRoute, sectionIsValid, readOnly, routeParams.username, routeParams.id, navigate])
 
   const [showEditModal, setShowEditModal] = useState(false)
+  const [editField, setEditField] = useState<'category' | null>(null)
+  const openEditAt = (field: 'category') => { setEditField(field); setShowEditModal(true) }
+  // About opens in place over the profile on phones (design spec 2026-12-13).
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [showSignInPrompt, setShowSignInPrompt] = useState(false)
 
   // ?action=edit deep-link from Home cards (AvailabilityCheckIn 'Not now')
@@ -331,10 +356,15 @@ export default function CoachDashboard({
     navigate(`${path}${qsSuffix}`, { replace: true })
   }, [searchParams, routeParams.username, routeParams.id, readOnly, navigate])
 
+  // Phone: every section is a screen pushed over the profile, which opens at
+  // its own top; only a desktop section scrolls into view.
+  const isPhone = useMediaQuery('(max-width: 1023px)')
+  const phoneLeaf = isPhone ? coachPhoneLeaf(activeTab, sectionParam, readOnly) : null
+
   useTabDeepLinkScroll({
     activeTab,
-    tabParam: sectionFromRoute ?? null,
-    sectionParam,
+    tabParam: isPhone ? null : sectionFromRoute ?? null,
+    sectionParam: phoneLeaf ? null : sectionParam,
     sectionAnchors: COACH_SECTION_ANCHORS,
   })
 
@@ -376,6 +406,7 @@ export default function CoachDashboard({
 
       const preserved = new URLSearchParams(searchParams)
       preserved.delete('tab')
+      if (isPhone) for (const key of ['section', 'ask', 'action']) preserved.delete(key)
       const qs = preserved.toString()
       const qsSuffix = qs ? `?${qs}` : ''
 
@@ -392,6 +423,8 @@ export default function CoachDashboard({
         path = tab === 'profile' ? '/dashboard/profile' : `/dashboard/profile/${tab}`
       }
 
+      // Phone: a push, so Back (the bar, the swipe and Android's) returns to the profile.
+      if (isPhone && tab !== 'profile') { navigate(`${path}${qsSuffix}`, { state: LEAF_FROM_PROFILE }); return }
       navigate(`${path}${qsSuffix}`, { replace: true })
 
       // Tap on the same tab → replay scroll (mirrors Player).
@@ -406,7 +439,7 @@ export default function CoachDashboard({
         window.setTimeout(performTabContentScroll, 400)
       }
     },
-    [activeTab, navigate, readOnly, routeParams.id, routeParams.username, searchParams],
+    [activeTab, isPhone, navigate, readOnly, routeParams.id, routeParams.username, searchParams],
   )
 
   // PUBLIC PORTFOLIO deep links — visitor /:section URLs scroll to the
@@ -421,17 +454,36 @@ export default function CoachDashboard({
     posts: 'community-posts',
     community: 'community-references',
   }
-  usePortfolioAnchorScroll(readOnly ? portfolioAnchors[activeTab] ?? null : null)
+  usePortfolioAnchorScroll(readOnly && !isPhone ? portfolioAnchors[activeTab] ?? null : null)
+
+  // The reference tapped on the profile; forgotten once the screen closes.
+  const [openReferenceId, setOpenReferenceId] = useState<string | null>(null)
+  const referencesOpen = phoneLeaf === 'references'
+  const referencesWereOpen = useRef(false)
+  useEffect(() => {
+    if (referencesWereOpen.current && !referencesOpen) setOpenReferenceId(null)
+    referencesWereOpen.current = referencesOpen
+  }, [referencesOpen])
+  const leafNav = useLeafNavigation({
+    open: phoneLeaf !== null,
+    pending: searchParams.has('tab'),
+    toProfile: () => handleTabChange('profile'),
+  })
 
   // D2 · coach key facts (phone): specialization · categories · current role ·
   // available · passport · age replace the stats strip. Desktop stays v1.
-  const isPhone = useMediaQuery('(max-width: 1023px)')
-  const d2 = isPhone && activeTab === 'profile'
+  const isLanding = isPhone || activeTab === 'profile'
+  const d2 = isPhone
   const viewAsClub = readOnly && isOwnProfile && searchParams.get('view') === 'club'
   const keyFactsViewer: KeyFactsViewer = !readOnly ? 'owner' : viewAsClub || isRecruitingViewer(authProfile) ? 'recruiter' : 'public'
-  const keyFacts = useProfileKeyFacts({ profile: profile as unknown as PlayerProfileShape | null, viewer: keyFactsViewer, videoCounts: null, enabled: activeTab === 'profile' })
+  const keyFacts = useProfileKeyFacts({ profile: profile as unknown as PlayerProfileShape | null, viewer: keyFactsViewer, videoCounts: null, enabled: isLanding })
   const clubView = useClubViewOfPlayer(readOnly && !isOwnProfile && profile ? profile : null)
   const [rolePicker, setRolePicker] = useState(false)
+
+  // Edit profile: a pushed screen on the phone, the dialog on desktop.
+  const closeEdit = () => { setShowEditModal(false); setEditField(null) }
+  const editOnPhone = isPhone && !readOnly && profile?.role === 'coach'
+  const editScreen = useEditProfileScreen({ open: showEditModal && editOnPhone, role: 'coach', field: editField, onClose: closeEdit })
 
   if (!profile) return null
 
@@ -499,14 +551,17 @@ export default function CoachDashboard({
     }
   }
 
-  const handleReferencesClick = () => {
+  const handleReferencesClick = (referenceId: string | null = null) => {
     trackReferenceBadgeClick('coach', profile.accepted_reference_count ?? 0)
-    navigateToCommunitySection('references')
+    setOpenReferenceId(referenceId)
+    if (isPhone) handleTabChange('references')
+    else navigateToCommunitySection('references')
   }
 
   const handleFriendsClick = () => navigateToCommunitySection('connections')
 
-  const handleManageOpportunities = () => handleTabChange('opportunities')
+  // Phone: the coach's own list in Opportunities ("Mine"), where they are managed.
+  const handleManageOpportunities = () => (isPhone ? navigate('/opportunities?view=mine', { state: { ownRoles: true } }) : handleTabChange('opportunities'))
 
   // Primary CTA for the CoachPostedOpportunitiesCard. Two responsibilities:
   //
@@ -542,12 +597,26 @@ export default function CoachDashboard({
         return
       }
     }
-    // The three-step Post flow (PostRoleScreen), as for clubs.
-    navigate('/dashboard/opportunities/new')
+    // The start sheet on a phone, then the three-step Post flow, as for clubs.
+    startCreate('opportunity', navigate)
   }
 
+  // Phone: old links keep working, on the screens that replaced these sections.
+  if (isPhone && !readOnly) {
+    if (activeTab === 'opportunities') return <Navigate to="/opportunities?view=mine" replace />
+    if (activeTab === 'friends' && sectionParam === 'incoming') return <Navigate to="/inbox/requests" replace />
+  }
 
-  const isLanding = activeTab === 'profile'
+  const stackTop: StackScreen | null = editScreen ?? (phoneLeaf
+    ? memberLeaf(phoneLeaf, {
+        profile: profile as Profile,
+        mode: readOnly ? 'public' : 'own',
+        back: leafNav.back,
+        swipe: leafNav.swipe,
+        openReferenceId,
+        highlightedCommentIds: highlightedComments,
+      })
+    : null)
 
   return (
     <div className={`min-h-screen ${isLanding ? 'bg-white' : 'bg-gray-50'}`}>
@@ -559,10 +628,20 @@ export default function CoachDashboard({
 
       {/* Own profile on phone: the hero cover carries Share + Settings (as for
           players), so there is no separate Profile title row above it. */}
+      <PushStack
+        enabled={isPhone}
+        top={stackTop}
+        base={(
       <main className={`max-w-7xl mx-auto px-4 md:px-6 ${isLanding ? 'pt-0' : 'pt-[calc(env(safe-area-inset-top)+1rem)]'} lg:pt-24 pb-12 space-y-5 md:space-y-6`}>
         {isLanding ? (
           // Profile v2 — coach, phone (Figma PR8 public / PR12 own).
           <div className="-mx-4 !mt-0 md:-mx-6">
+            {!readOnly && <AboutSheet open={aboutOpen} onClose={() => setAboutOpen(false)} />}
+            {!readOnly && Boolean(profile.category_confirmation_needed) && (
+              <div className="px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:pt-0">
+                <CategoryConfirmationBanner needsConfirmation onConfirm={() => openEditAt('category')} />
+              </div>
+            )}
             <PlayerProfileV2
               profile={profile as unknown as PlayerProfileShape}
               readOnly={readOnly}
@@ -584,10 +663,10 @@ export default function CoachDashboard({
                   }}
               onMessage={handleSendMessage}
               sendingMessage={sendingMessage}
-              onEdit={() => setShowEditModal(true)}
+              onEdit={(field) => (field === 'about' && isPhone ? setAboutOpen(true) : setShowEditModal(true))}
               onOpenSection={(section) => (section === 'open-to-play' || section === 'passports' ? setShowEditModal(true) : handleTabChange(section as never))}
-              onOpenReferences={handleReferencesClick}
-              onOpenReference={() => handleReferencesClick()}
+              onOpenReferences={() => handleReferencesClick()}
+              onOpenReference={(id) => handleReferencesClick(id)}
               onViewPublic={handleViewPublic}
               onViewAsClub={() => navigate(`/coaches/${profile.username ? profile.username : `id/${profile.id}`}?view=club`)}
               onPostRole={() => void handleCreateOpportunity()}
@@ -658,7 +737,7 @@ export default function CoachDashboard({
           onMessage={handleSendMessage}
           sendingMessage={sendingMessage}
           onFriendsClick={handleFriendsClick}
-          onReferencesClick={handleReferencesClick}
+          onReferencesClick={() => handleReferencesClick()}
           d2={d2}
           onViewAsClub={() => navigate(`/coaches/${profile.username ? profile.username : `id/${profile.id}`}?view=club`)}
           recruiterActions={
@@ -878,7 +957,7 @@ export default function CoachDashboard({
                       </p>
                       <button
                         type="button"
-                        onClick={() => navigate('/signin')}
+                        onClick={() => navigate(signInPath(location.pathname + location.search))}
                         className="rounded-lg bg-hockia-primary px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                       >
                         {t('coachDashboard.signIn')}
@@ -969,11 +1048,14 @@ export default function CoachDashboard({
         </>
         )}
       </main>
+        )}
+      />
 
       <EditProfileModal
-        isOpen={showEditModal}
-        onClose={() => setShowEditModal(false)}
+        isOpen={showEditModal && !editOnPhone}
+        onClose={closeEdit}
         role={profile.role as 'player' | 'coach'}
+        initialField={editField}
       />
 
       <SignInPromptModal

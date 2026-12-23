@@ -110,11 +110,13 @@ describe('waiting for a first reply', () => {
 const ctx = (p: Partial<ContextLike>): ContextLike => ({ id: 'c', type: 'custom', label: null, target_category: 'Men', target_position: 'midfielder', target_role: 'player', opportunity_id: null, ...p })
 
 describe('saved context names', () => {
-  it('a saved context shows its name; unnamed ones and role contexts keep Position · Team', () => {
+  it('a saved context shows its name; unnamed ones and default titles keep position and team', () => {
     expect(contextPillLabel(ctx({ label: '[QA] Scout R8' }))).toBe('[QA] Scout R8')
     expect(contextPillLabel(ctx({ label: '  ' }))).toBe('Midfielder, Men\'s')
     expect(contextPillLabel(ctx({ label: null }))).toBe('Midfielder, Men\'s')
-    expect(contextPillLabel(ctx({ type: 'opportunity', opportunity_id: 'r', label: '[QA] Midfielder R8' }))).toBe('Midfielder, Men\'s')
+    expect(contextPillLabel(ctx({ type: 'opportunity', opportunity_id: 'r', label: '[QA] Midfielder R8' }))).toBe('[QA] Midfielder R8')
+    expect(contextPillLabel(ctx({ type: 'opportunity', opportunity_id: 'r', label: 'Old title' }), 'New title')).toBe('New title')
+    expect(contextPillLabel(ctx({ type: 'opportunity', opportunity_id: 'r', label: "Men's midfielder" }))).toBe('Midfielder, Men\'s')
   })
   it('the Recruiting for sheet lists the saved context by its name', () => {
     render(<RankedForSheet open contexts={[ctx({ id: 's1', label: '[QA] Scout R8' })]} activeId="s1" roles={new Map()} onPick={() => {}} onClose={() => {}} />)
@@ -200,8 +202,8 @@ describe('opened from Settings', () => {
   })
   it('the club leaves name Settings and return there', () => {
     expect(dashboardSource).toContain("fromSettings ? t('dashboard.parent.settings')")
-    expect(dashboardSource).toContain("navigate('/settings')")
-    expect(dashboardSource).toContain('<SquadScreen profile={profile} parent={leafParent} onBack={leafBack} />')
+    expect(dashboardSource).toContain("navigate('/settings', { state: IN_SETTINGS })")
+    expect(dashboardSource).toContain('<SquadScreen profile={profile} parent={leafParent} onBack={leafBack} backTo={leafBackTo} />')
   })
 })
 

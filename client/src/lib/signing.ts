@@ -392,9 +392,18 @@ export function roadSteps(i: RoadInput): RoadStep[] {
 }
 
 /** "Shortlisted today · applied 17 Sep" — the line under the name on the road (Figma 390:3). */
-export function roadHeaderLine(shortlistedAt: string | null | undefined, appliedAt: string | null | undefined, now = new Date()): string {
+export function roadHeaderLine(shortlistedAt: string | null | undefined, appliedAt: string | null | undefined, now = new Date(), status?: string): string {
   const when = dayWordOf(shortlistedAt, now)
   const applied = shortDayOf(appliedAt, now)
+  // The chip beside this line already says Shortlisted: only the dates here ("Since 18 Oct, applied 10 Oct").
+  if (status === 'shortlisted') {
+    const since = !when ? null
+      : when.kind === 'today' ? tInbox('signing.road.header.sinceToday')
+        : when.kind === 'yesterday' ? tInbox('signing.road.header.sinceYesterday')
+          : tInbox('signing.road.header.sinceOn', { day: when.day })
+    const line = [since, applied ? tInbox('signing.road.header.applied', { day: applied }) : null].filter(Boolean).join(', ')
+    return line.charAt(0).toUpperCase() + line.slice(1)
+  }
   const shortlisted = !when ? tInbox('signing.road.header.shortlisted')
     : when.kind === 'today' ? tInbox('signing.road.header.shortlistedToday')
       : when.kind === 'yesterday' ? tInbox('signing.road.header.shortlistedYesterday')
@@ -681,6 +690,25 @@ export function applicantChipFor(status: string): string {
   if (isOnRoad(status) || status === 'offer_declined') return 'shortlisted'
   if (status === 'filled' || status === 'withdrawn') return 'no_response'
   return status
+}
+
+/** The Applicants chips, in the order they are drawn. */
+export const APPLICANT_CHIPS = ['pending', 'shortlisted', 'maybe', 'rejected', 'no_response'] as const
+export type ApplicantChip = (typeof APPLICANT_CHIPS)[number]
+
+export function applicantChipCounts(statuses: string[]): Record<ApplicantChip, number> {
+  const counts: Record<ApplicantChip, number> = { pending: 0, shortlisted: 0, maybe: 0, rejected: 0, no_response: 0 }
+  for (const s of statuses) {
+    const chip = applicantChipFor(s) as ApplicantChip
+    if (chip in counts) counts[chip] += 1
+  }
+  return counts
+}
+
+/** Where Applicants opens: To review, or the first group with people when nobody is waiting. */
+export function firstApplicantChip(statuses: string[]): ApplicantChip {
+  const counts = applicantChipCounts(statuses)
+  return APPLICANT_CHIPS.find((c) => counts[c] > 0) ?? 'pending'
 }
 
 /** Grey tag on a club's applicant row (the club waits, so never amber). */

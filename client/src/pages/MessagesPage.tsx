@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Search, MessageCircle, X, Plus, Pencil, Bell, UserPlus } from 'lucide-react'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
+import { Search, MessageCircle, Plus, Pencil, Bell, UserPlus } from 'lucide-react'
 import * as Sentry from '@sentry/react'
 import { useAuthStore } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
@@ -12,6 +13,8 @@ import Header from '@/components/Header'
 import { ConversationSkeleton } from '@/components/Skeleton'
 import { NewMessageModal } from '@/components'
 import { queryClient } from '@/lib/queryClient'
+import { entryBehind } from '@/lib/returnTo'
+import { openedInApp } from '@/components/world/worldNav'
 import { qk } from '@/lib/queryKeys'
 import { monitor } from '@/lib/monitor'
 import { logger } from '@/lib/logger'
@@ -27,6 +30,7 @@ import { inboxSegmentFromPath, inboxSegmentPath, useRefreshInboxEdges, type Inbo
 import { ApplicantChatEmpty, ChatApplicationCard } from '@/components/club/ChatApplicationCard'
 import { applicantChatEmpty } from '@/lib/clubInbox'
 import { ThreadSkeleton } from '@/components/ScreenSkeletons'
+import { readChatSeed, seedConversation } from '@/lib/chatSeed'
 import { invalidateConversationCaches, useConversationActions } from '@/lib/conversationActions'
 import { ConversationActionsSheet, type ConversationActionTarget } from '@/components/inbox/ConversationActionsSheet'
 import { BlockMemberSheet, type BlockTarget } from '@/components/safety/BlockMemberSheet'
@@ -93,21 +97,25 @@ interface Conversation {
   origin?: ConversationOrigin
 }
 
-/** "‹ Inbox" by default; when the chat was opened from somewhere else, name
- *  that destination ("‹ Profile", "‹ Opportunity"); "Back" only as a fallback. */
-function backLabelFor(state: { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null): string {
+/** The screen the arrow goes to: the one the opener named, else the one right
+ *  behind. "Messages" when that is the list, or nothing is behind (Back opens
+ *  it). A screen without a name here gives the arrow alone (iPhone review
+ *  2026-12-20: a chat opened from Activity said "Messages"). */
+function backLabelFor(state: { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null, behind: string | null): string | undefined {
   // The opener names itself (Applicant review → the applicant's first name, D1.21).
   if (typeof state?.backLabel === 'string' && state.backLabel.trim()) return state.backLabel.trim()
-  const path = typeof state?.returnTo === 'string' ? state.returnTo : typeof state?.from === 'string' ? state.from : null
-  if (!path) return tInbox('messagesPage.back.inbox')
+  const path = typeof state?.returnTo === 'string' ? state.returnTo : typeof state?.from === 'string' ? state.from : behind
+  if (!path) return openedInApp() ? undefined : tInbox('messagesPage.back.inbox')
   if (/^\/(players|coaches|clubs|brands|umpires)\b/.test(path)) return tInbox('messagesPage.back.profile')
-  if (/^\/dashboard\b/.test(path)) return tInbox('messagesPage.back.profile')
+  if (/^\/dashboard\/profile\b/.test(path)) return tInbox('messagesPage.back.profile')
   if (/^\/opportunities\/[^/]+/.test(path)) return tInbox('messagesPage.back.opportunity')
   if (/^\/opportunities\b/.test(path)) return tInbox('messagesPage.back.opportunities')
   if (/^\/community\b/.test(path)) return tInbox('messagesPage.back.community')
-  if (/^\/inbox\b/.test(path)) return tInbox('messagesPage.back.inbox')
+  // Phone tabs (nav v2): /inbox is Messages, /inbox/activity and /inbox/requests are Activity.
+  if (/^\/(inbox\/(activity|requests)|notifications)\b/.test(path)) return tInbox('messagesPage.back.activity')
+  if (/^\/(inbox|messages)\b/.test(path)) return tInbox('messagesPage.back.inbox')
   if (/^\/home\b/.test(path)) return tInbox('messagesPage.back.home')
-  return tInbox('messagesPage.back.fallback')
+  return undefined
 }
 
 export default function MessagesPage() {
@@ -115,6 +123,7 @@ export default function MessagesPage() {
   const { user, profile: viewerProfile } = useAuthStore()
   const location = useLocation()
   const navigate = useNavigate()
+  const [behind] = useState(entryBehind)
   const { conversationId: conversationIdParam } = useParams<{ conversationId?: string }>()
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
   const conversationIdFromQuery = searchParams.get('conversation')
@@ -592,7 +601,14 @@ export default function MessagesPage() {
       })
     : combinedConversations
 
-  const selectedConversation = combinedConversations.find((conv) => conv.id === selectedConversationId)
+  // Opened from a list row: until this page's own list has loaded, the row's
+  // data stands in, so the chat's header is there at once (never a grey one).
+  const chatSeed = useMemo(() => readChatSeed(location.state, selectedConversationId), [location.state, selectedConversationId])
+  const selectedConversation = useMemo(
+    () => combinedConversations.find((conv) => conv.id === selectedConversationId)
+      ?? (loading && chatSeed && user?.id ? seedConversation(chatSeed, user.id) : undefined),
+    [combinedConversations, selectedConversationId, loading, chatSeed, user?.id],
+  )
   // Club v2 Chat (Figma D1.20 / D1.21): the application card on top, a useful
   // empty line for a new chat with an applicant, no read receipts. Phones only.
   const clubV2Chat = isPhone && viewerProfile?.role === 'club'
@@ -676,10 +692,12 @@ export default function MessagesPage() {
   const handleBackToList = useCallback(() => {
     // Context-aware back: if the caller passed a returnTo via
     // location.state (e.g. profile Message button stores the profile
-    // path before navigating here), honor it so the user lands back
-    // on the surface they came from. `replace: true` collapses the
-    // conversation entry so browser-back from the returnTo destination
-    // doesn't loop right back to the conversation.
+    // path before navigating here), the user lands back on the surface
+    // they came from. Its history entry is right behind this one (every
+    // URL change of the chat replaces), so a real Back brings its scroll
+    // and state with it; opening returnTo made a second copy at the top
+    // (UX lead 2026-12-19). Only a chat with nothing behind it opens
+    // returnTo, replacing itself so browser-back doesn't loop.
     //
     // Fall back to the inbox-style behavior (clear conversation
     // selection, stay on /messages) when no returnTo is present —
@@ -687,7 +705,8 @@ export default function MessagesPage() {
     const state = location.state as { returnTo?: unknown; from?: unknown } | null
     const returnTo = typeof state?.returnTo === 'string' ? state.returnTo : typeof state?.from === 'string' ? state.from : null
     if (returnTo) {
-      navigate(returnTo, { replace: true })
+      if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1)
+      else navigate(returnTo, { replace: true })
       return
     }
     if (isPhone) {
@@ -1113,7 +1132,10 @@ export default function MessagesPage() {
     return <Navigate to="/inbox" replace />
   }
 
-  if (loading) {
+  const threadBackLabel = backLabelFor(location.state as { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null, behind)
+  if (loading && shouldHideGlobalHeader && !selectedConversation) return <ThreadSkeleton onBack={handleBackToList} backLabel={threadBackLabel} fullScreen />
+
+  if (loading && !(shouldHideGlobalHeader && selectedConversation)) {
     return (
       <div className={rootContainerClasses}>
         {!shouldHideGlobalHeader && <Header />}
@@ -1186,23 +1208,14 @@ export default function MessagesPage() {
                   aria-label={t('messagesPage.searchLabel')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-10 w-full rounded-[12px] bg-surface-muted pl-10 pr-10 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40 [&::-webkit-search-cancel-button]:hidden"
+                  className="h-10 w-full rounded-[12px] bg-surface-muted pl-10 pr-11 placeholder-shown:pr-3 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/40 [&::-webkit-search-cancel-button]:hidden"
                   autoComplete="off"
                   enterKeyHint="search"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
                 />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-3"
-                    aria-label={t('messagesPage.clearSearch')}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
+                <SearchClearButton value={searchQuery} onClear={() => setSearchQuery('')} />
               </div>
               )}
             </div>
@@ -1282,7 +1295,7 @@ export default function MessagesPage() {
                 conversation={selectedConversation}
                 currentUserId={user?.id || ''}
                 onBack={handleBackToList}
-                backLabel={backLabelFor(location.state as { returnTo?: unknown; from?: unknown; backLabel?: unknown } | null)}
+                backLabel={threadBackLabel}
                 anchor={(location.state as { anchor?: unknown } | null)?.anchor === 'offer' ? 'offer' : undefined}
                 anchorApplicationId={typeof (location.state as { anchorApplicationId?: unknown } | null)?.anchorApplicationId === 'string' ? (location.state as { anchorApplicationId: string }).anchorApplicationId : null}
                 topSlot={clubV2Chat && chatApplication ? <ChatApplicationCard app={chatApplication.app} expiryDays={chatApplication.expiryDays} /> : undefined}
@@ -1304,7 +1317,7 @@ export default function MessagesPage() {
                 }) : undefined}
               />
             ) : selectedConversationId ? (
-              <ThreadSkeleton onBack={handleBackToList} />
+              <ThreadSkeleton onBack={handleBackToList} backLabel={threadBackLabel} fullScreen={shouldHideGlobalHeader} />
             ) : (
               <div className="flex h-full flex-col items-center justify-center bg-surface-subtle p-6 text-center" data-testid="inbox-detail-empty">
                 {/* The pane speaks about the segment in view: "Choose a conversation"

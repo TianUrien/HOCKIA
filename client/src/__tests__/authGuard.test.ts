@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/supabase', () => ({ SUPABASE_URL: 'https://example.supabase.co', SUPABASE_ANON_KEY: 'anon-key' }))
-vi.mock('@/lib/analyticsIdentity', () => ({ getAnonymousId: () => 'install-1' }))
+vi.mock('@/lib/analyticsIdentity', () => ({ getGuardId: () => 'install-1' }))
 vi.mock('@/lib/appVersion', () => ({
   getRuntimePlatform: () => 'android-native',
   getAppVersion: () => Promise.resolve({ version: '1.26', build: '28' }),

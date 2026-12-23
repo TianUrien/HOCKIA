@@ -1,3 +1,6 @@
+import { skillText } from '@/lib/skillText'
+import { levelText } from '@/lib/opportunityIntent'
+import { opportunityPlace } from '@/lib/opportunityPlace'
 import { RoleAiEntry } from '@/components/hockiaAi/RoleAiEntry'
 import { ClubNoteOriginal } from './ClubNoteOriginal'
 import { roleViewerGate } from '@/lib/roleViewerGate'
@@ -38,10 +41,11 @@ import {
 } from '@/lib/opportunityCopy'
 import { useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { askWhenApplying, asksHeading, messageLabel, offersHeading, onBehalfNote, reviewsLine, roleIdentity, wordsHeading, type RoleIdentity } from '@/lib/opportunityIdentity'
-import { isRelevantForViewer, roleStatus } from '@/lib/opportunityRails'
+import { isRelevantForViewer, postedAgo, roleStatus } from '@/lib/opportunityRails'
 import { CrestTile, GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { BenefitItem, Fact } from '@/components/opportunities/OpportunityDetailMobile'
 import { roleDates, shareRole, useOwnApplicationRow } from '@/components/opportunities/roleDetailShared'
+import { RoleOwnerActions } from '@/components/opportunities/RoleOwnerActions'
 import { countryLabel } from '@/i18n/countryNames'
 
 export interface OpportunityDetailDesktopProps {
@@ -102,20 +106,22 @@ export function OpportunityDetailDesktop({
   const city = vacancy.location_city?.trim() || ''
   const country = countryLabel(vacancy.location_country?.trim()) || ''
   const identity = identityProp ?? roleIdentity({ publisherRole, publisherName: clubName, publisherAvatar: clubLogo })
-  const placeLine = [countryFlag && (city || country) ? `${countryFlag} ${city || country}` : city || country, league].filter(Boolean).join(', ')
+  const placeLine = opportunityPlace(countryFlag, city, country)
   const benefits = roleBenefits(vacancy)
   const customBenefits = vacancy.custom_benefits ?? []
   const specialists = vacancy.specialist_skills_wanted ?? []
   const status = hasApplied ? applicationStatusPill(applicationStatus ?? 'pending', null, vacancy.status === 'open') : null
   const notSelected = hasApplied && applicationStatus === 'rejected'
   const withdrawn = hasApplied && applicationStatus === 'withdrawn'
-  const closedView = closedRoleView({ isClosed, hasApplied, isPublisher })
+  // The owner's own draft is not live yet, which is not the same as closed.
+  const draft = isPublisher && vacancy.status === 'draft'
+  const closedView = closedRoleView({ isClosed: isClosed && !draft, hasApplied, isPublisher })
   // Who can act here (audit A7): non-applicants get a plain note + Message, never apply copy.
   const viewerGate = roleViewerGate({ viewerRole: profile?.role, roleType: vacancy.opportunity_type, isPublisher, signedIn: Boolean(profile) })
   const showApplyCopy = viewerGate.applyCopy || hasApplied
   const closed = closedView !== 'open'
-  const roleStat = closed ? null : roleStatus(vacancy)
-  const { startsValue, duration, applyByValue, applyBySub } = roleDates(vacancy)
+  const roleStat = closed || draft ? null : roleStatus(vacancy)
+  const { startsValue, duration, applyByValue, applyBySub } = roleDates(vacancy, closed)
   const userId = profile?.id ?? null
   const needsOwnRow = hasApplied && !!userId && (applicationStatus === 'rejected' || closed)
   const { clubNote, clubNoteOriginal, appliedAt } = useOwnApplicationRow(vacancy.id, userId, needsOwnRow, applicationStatus)
@@ -150,9 +156,12 @@ export function OpportunityDetailDesktop({
         <aside className="sticky top-[88px] self-start" data-testid="role-detail-aside">
           <RoleCover coverUrl={vacancy.cover_url} crestUrl={identity.displayLogo} palette={palette} scrim="hero" className="rounded-[28px] shadow-[0_12px_30px_rgba(0,0,0,0.12)]" style={{ height: wide ? 520 : 460 }}>
             <div className="absolute right-4 top-4 flex items-center gap-2.5">
+              {/* Only the owner can open a draft: nothing to share yet. */}
+              {!draft && (
               <button type="button" onClick={() => void shareRole(vacancy, `${headline.title}, ${clubName}`, addToast)} aria-label={t('detail.share')} className={GLASS_BUTTON} style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
                 <Share className="h-[18px] w-[18px]" strokeWidth={1.8} />
               </button>
+              )}
               {showMore && (
                 <span className={GLASS_BUTTON} style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
                   <MoreMenu items={[report.item]} label={t('detail.moreOptions')} title={vacancy.title ?? undefined} triggerClassName="flex h-9 w-9 items-center justify-center rounded-full text-white" iconClassName="h-[18px] w-[18px]" testId="role-more-menu" />
@@ -166,10 +175,13 @@ export function OpportunityDetailDesktop({
                 {positionText && <GlassChip testId="role-detail-position">{positionText}</GlassChip>}
                 {pill && family && <GlassChip dotClass={CATEGORY_DOT_ON_PHOTO_CLASSES[family]} testId="role-detail-team-tag">{pill.label}</GlassChip>}
                 {roleStat && <GlassChip testId="role-detail-status">{roleStat.label}</GlassChip>}
+                {draft && <GlassChip testId="role-draft-label">{t('detail.draftLabel')}</GlassChip>}
                 {closed && <GlassChip testId="role-closed-label">{t('detail.closedLabel')}</GlassChip>}
               </div>
             </div>
           </RoleCover>
+
+          {isPublisher && <div className="mt-4" data-testid="role-owner-bar"><RoleOwnerActions vacancy={vacancy} /></div>}
 
           {!isPublisher && !closed && (canApply || hasApplied) && (
             <div className="mt-4" data-testid="role-action-bar">
@@ -226,7 +238,8 @@ export function OpportunityDetailDesktop({
               <span className="min-w-0 flex-1">
                 <span className="block text-micro font-semibold uppercase tracking-[0.02em] text-ink-3">{identity.hiringClub ? t('detail.hiringClub') : t('detail.coach')}</span>
                 <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">{identity.displayName}</span>
-                {placeLine && <span className="block truncate text-secondary text-ink-2">{placeLine}</span>}
+                {placeLine && <span className="block break-words text-secondary text-ink-2" data-testid="role-place">{placeLine}</span>}
+                {league && <span className="block truncate text-secondary text-ink-2" data-testid="role-place-league">{league}</span>}
               </span>
               {!showPostedBy && <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" strokeWidth={1.8} />}
             </button>
@@ -243,7 +256,8 @@ export function OpportunityDetailDesktop({
             )}
           </div>
           {onBehalfNote(identity) && <p className="pt-2 text-caption text-ink-3">{onBehalfNote(identity)}</p>}
-          <p className="pt-2 text-caption text-ink-3">{postedOnlyLine(vacancy, new Date(), closed)}</p>
+          {/* Same wording as the phone and the list card (design review 2026-12-17). */}
+          <p className="pt-2 text-caption text-ink-3">{draft ? t('detail.draftNote') : closed || !vacancy.created_at ? postedOnlyLine(vacancy, new Date(), closed) : t('list.posted', { when: postedAgo(vacancy.created_at) })}</p>
 
           {!closed && hasApplied && ownApplicationSlot && <section className="pt-4">{ownApplicationSlot}</section>}
 
@@ -318,13 +332,13 @@ export function OpportunityDetailDesktop({
                 {vacancy.opportunity_type === 'player' && vacancy.position && askRow(t('detail.asks.position'), vacancy.position_required ? t('detail.asks.positionRequired', { position: humanizeToken(vacancy.position) }) : humanizeToken(vacancy.position))}
                 {vacancy.opportunity_type === 'player' && pill && askRow(t('detail.asks.category'), pill.label)}
                 {askRow(t('detail.asks.passport'), vacancy.eu_passport_required ? (lacksEuPassport ? t('detail.asks.euPassportMissing') : t('detail.asks.euPassportRequired')) : t('detail.asks.passportAny'))}
-                {vacancy.level_sought && askRow(t('detail.asks.level'), humanizeToken(vacancy.level_sought))}
+                {vacancy.level_sought && askRow(t('detail.asks.level'), levelText(vacancy.level_sought))}
                 {specialists.length > 0 && askRow(t('detail.asks.specialist'), (
                   <span className="flex flex-wrap justify-end gap-1.5">
                     {specialists.map((s) => (
                       <span key={s} className="flex items-center gap-1 text-[14px] leading-[19px] text-ink-1">
                         <span className={`flex h-5 w-5 items-center justify-center rounded-[6px] ${SPECIALIST_TILE.tileClass}`}>{(() => { const SkillIcon = specialistIcon(s); return <SkillIcon className="h-3 w-3" strokeWidth={1.8} /> })()}</span>
-                        {humanizeToken(s)}
+                        {skillText(s)}
                       </span>
                     ))}
                   </span>

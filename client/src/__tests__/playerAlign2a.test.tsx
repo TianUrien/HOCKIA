@@ -65,7 +65,8 @@ vi.mock('@/hooks/useFriendRequests', () => ({
 vi.mock('@/hooks/useClubInvitations', () => ({ useMyClubInvitations: () => ({ invitations: [] }) }))
 vi.mock('@/hooks/useRespondToClubInvite', () => ({ useRespondToClubInvite: () => ({ pendingId: null, respond: async () => true }) }))
 vi.mock('@/hooks/friendshipEdgeCache', () => ({ loadFriendshipEdges: async () => {} }))
-vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined }))
+let savedPlace = 0
+vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined, savedScroll: () => savedPlace }))
 vi.mock('@/hooks/useDocumentTitle', () => ({ useDocumentTitle: () => undefined }))
 vi.mock('@/lib/notifications', () => ({
   useNotificationStore: (sel: (s: unknown) => unknown) =>
@@ -108,23 +109,15 @@ beforeEach(() => {
 
 // ── A. Inbox ─────────────────────────────────────────────────────────────
 describe('Inbox header + segments', () => {
-  it('large title, one edit action, and a DOT (never a number) on Requests', () => {
-    render(withQuery(<InboxPage />, '/inbox/requests'))
-    expect(screen.getAllByRole('heading', { name: 'Inbox' }).length).toBeGreaterThan(0)
+  // Nav v2 (decision 3): Messages is its own root on phones; the segments
+  // live on desktop only and unread is a dot on the pill bar.
+  it('Messages root: large title, one edit action, no segments', () => {
+    render(withQuery(<InboxPage />, '/inbox'))
+    expect(screen.getAllByRole('heading', { name: 'Messages' }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole('button', { name: 'New message' }).length).toBeGreaterThan(0)
-    const tabs = screen.getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Messages', 'Requests', 'Activity'])
-    const requests = tabs[1]
-    expect(within(requests).getByTestId('segment-dot-requests')).toBeInTheDocument()
-    expect(requests.textContent).not.toMatch(/\d/)
-    expect(screen.queryByTestId('segment-dot-messages')).toBeNull()
-    expect(screen.queryByTestId('segment-dot-activity')).toBeNull()
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
   })
-  it('no dot when nothing is pending', () => {
-    dots = { messages: false, requests: false, activity: false }
-    render(withQuery(<InboxPage />, '/inbox/requests'))
-    expect(screen.queryByTestId('segment-dot-requests')).toBeNull()
-  })
+  // The Activity and Requests screens are covered by auditB4DesktopInbox (routed).
 })
 
 describe('Inbox › Messages rows', () => {
@@ -187,6 +180,17 @@ describe('Inbox › Requests rows (List item / Request)', () => {
     renderRequests({ outgoing: [req('f9', person('p9', 'North East H.C.', 'club', null))] })
     expect(screen.getByTestId('requests-explainer')).toHaveTextContent('Friends can message you, see your full media and write you a reference.')
     expect(screen.getByRole('heading', { name: 'Sent' })).toBeInTheDocument()
+  })
+
+  it('Activity block (nav v2): at most two rows, no explainer, no Sent list', () => {
+    renderRequests({
+      limit: 2,
+      incoming: [req('f1', person('p1', 'A')), req('f2', person('p2', 'B')), req('f3', person('p3', 'C'))],
+      outgoing: [req('f9', person('p9', 'North East H.C.', 'club', null))],
+    })
+    expect(screen.getAllByTestId('request-row')).toHaveLength(2)
+    expect(screen.queryByTestId('requests-explainer')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Sent' })).toBeNull()
   })
 
   it('Incoming: "role · position", mutual friends, Primary Small Accept + Muted ✕', () => {
@@ -352,6 +356,14 @@ describe('My applications rows (List item / Application)', () => {
     expect(document.body.textContent).not.toMatch(/Declined/)
   })
 
+  it('an archived Shortlisted is grey, never green (design review 2026-12-11)', () => {
+    applications = [app({ id: 'a5', status: 'shortlisted', roleOpen: false, active: false })]
+    render(withQuery(<MyApplicationsPage />, '/opportunities/applications?segment=closed'))
+    const status = screen.getByTestId('application-status')
+    expect(status.className).toContain('text-ink-2')
+    expect(status.className).not.toMatch(/positive/)
+  })
+
   it('the help card’s "Message <club>" is a Link button', () => {
     applications = [app({ id: 'a5', status: 'pending', appliedAt: new Date(Date.now() - 16 * 86_400_000).toISOString(), club: { id: 'club-3', name: 'CASI', avatarUrl: null, role: 'club' } })]
     render(withQuery(<MyApplicationsPage />, '/opportunities/applications'))
@@ -447,7 +459,7 @@ describe('Application sent', () => {
   it('O3b (rebrand page 20): green check, "Application sent", What happens next, Primary "View my applications", Secondary back', () => {
     sent()
     expect(screen.getByRole('heading', { name: 'Application sent' })).toBeInTheDocument()
-    expect(screen.getByText('Hockey Team Bologna has your profile, career and highlights. Their answer arrives in your Inbox.')).toBeInTheDocument()
+    expect(screen.getByText('Hockey Team Bologna has your profile, career and highlights. Their answer arrives in Activity.')).toBeInTheDocument()
     expect(screen.getByTestId('what-happens-next')).toHaveTextContent('You get an answer')
     expect(screen.getByTestId('what-happens-next').textContent).not.toMatch(/within|days/i)
     const view = screen.getByTestId('application-sent-view')
@@ -499,5 +511,151 @@ describe('Role detail header', () => {
     detail({})
     expect(screen.getByTestId('role-detail-position')).toHaveTextContent('Forward')
     expect(screen.getByTestId('role-detail-team-tag')).toHaveTextContent("Women's")
+  })
+  // iPhone check of 1.3.30, fault 26: Close, Share and More scrolled away with the cover.
+  it('Close stays on screen: glass buttons over the cover, then a white bar with the title', () => {
+    const onClose = vi.fn()
+    render(
+      <MemoryRouter>
+        <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+          countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} onClose={onClose} />
+      </MemoryRouter>,
+    )
+    const hero = screen.getByTestId('role-hero-controls')
+    const bar = screen.getByTestId('role-top-bar')
+    const title = screen.getByTestId('role-title')
+    const cover = title.closest('div[class*="w-full"]')?.parentElement as HTMLElement
+    const box = (top: number, height: number) => () => ({ top, bottom: top + height, left: 0, right: 393, width: 393, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    // The glass buttons sit at 55..91; the cover is 440 tall and its title starts 330 down it.
+    hero.getBoundingClientRect = box(55, 36)
+    const scrollTo = (y: number) => {
+      cover.getBoundingClientRect = box(-y, 440)
+      title.getBoundingClientRect = box(330 - y, 40)
+      fireEvent.scroll(document)
+    }
+    // At rest, and while the title is still below the buttons: glass buttons held in place.
+    scrollTo(0)
+    scrollTo(200)
+    expect(hero.className).toContain('fixed')
+    expect(hero).not.toHaveAttribute('inert')
+    expect(bar).toHaveAttribute('inert')
+    expect(bar).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'false')
+    // The title reaches the buttons, with most of the cover still on screen: the bar takes over.
+    scrollTo(239)
+    expect(bar).not.toHaveAttribute('inert')
+    expect(hero).toHaveAttribute('inert')
+    expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'true')
+    expect(screen.getByTestId('role-top-bar-title')).toHaveTextContent('Forward')
+    expect(within(bar).getByTestId('role-top-bar-share')).toHaveAccessibleName(within(hero).getAllByRole('button', { hidden: true })[0].getAttribute('aria-label') ?? '')
+    fireEvent.click(screen.getByTestId('role-top-bar-close'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    // The same line on the way up.
+    scrollTo(238)
+    expect(bar).toHaveAttribute('inert')
+    expect(hero).not.toHaveAttribute('inert')
+  })
+
+  it('the line over the title ends 8 pt before the glass buttons and wraps, never cut', () => {
+    authState = { user: { id: 'me' }, profile: { id: 'me', role: 'player' } }
+    detail({})
+    const eyebrow = screen.getByTestId('role-eyebrow')
+    const buttons = screen.getByTestId('role-hero-controls').children.length
+    expect(eyebrow.style.paddingRight).toBe(`${buttons * 36 + (buttons - 1) * 10 + 8}px`)
+    expect(eyebrow.className).toContain('break-words')
+    expect(eyebrow.className).not.toMatch(/truncate|line-clamp|whitespace-nowrap/)
+  })
+
+  it('a title that starts above the buttons at rest keeps the glass buttons until the first scroll', () => {
+    render(
+      <MemoryRouter>
+        <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+          countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} />
+      </MemoryRouter>,
+    )
+    const hero = screen.getByTestId('role-hero-controls')
+    const bar = screen.getByTestId('role-top-bar')
+    const title = screen.getByTestId('role-title')
+    const cover = title.closest('div[class*="w-full"]')?.parentElement as HTMLElement
+    const box = (top: number, height: number) => () => ({ top, bottom: top + height, left: 0, right: 393, width: 393, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    hero.getBoundingClientRect = box(55, 36)
+    title.getBoundingClientRect = box(60, 320)
+    cover.getBoundingClientRect = box(0, 440)
+    fireEvent.scroll(document)
+    expect(bar).toHaveAttribute('inert')
+    cover.getBoundingClientRect = box(-4, 440)
+    title.getBoundingClientRect = box(56, 320)
+    fireEvent.scroll(document)
+    expect(bar).not.toHaveAttribute('inert')
+  })
+  // Back from the club's profile can open the screen with the window already scrolled.
+  it('opened already scrolled past the title line: the bar is on from the first paint', () => {
+    const original = Element.prototype.getBoundingClientRect
+    const scrollY = Object.getOwnPropertyDescriptor(window, 'scrollY')
+    const box = (top: number, height: number) => ({ top, bottom: top + height, left: 0, right: 393, width: 393, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 300 })
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const id = this.getAttribute('data-testid')
+      if (id === 'role-hero-controls') return box(55, 36)
+      if (id === 'role-title') return box(30, 40)
+      return box(-300, 440) // the cover, 300 up the page
+    }
+    try {
+      render(
+        <MemoryRouter>
+          <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+            countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} />
+        </MemoryRouter>,
+      )
+      // No scroll event: the first measure alone decides.
+      expect(screen.getByTestId('role-top-bar')).not.toHaveAttribute('inert')
+      expect(screen.getByTestId('role-hero-controls')).toHaveAttribute('inert')
+      expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'true')
+    } finally {
+      Element.prototype.getBoundingClientRect = original
+      if (scrollY) Object.defineProperty(window, 'scrollY', scrollY)
+      else Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+    }
+  })
+  // Fault 30: the first measure and Back's return to the place being read are
+  // jumps, so the bar and the glass buttons change at once; they cross-fade
+  // only once the member has touched the page.
+  it('the bar and the glass buttons do not cross-fade until the member touches the page', () => {
+    render(
+      <MemoryRouter>
+        <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+          countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} />
+      </MemoryRouter>,
+    )
+    const bar = screen.getByTestId('role-top-bar')
+    const controls = screen.getByTestId('role-hero-controls')
+    expect(bar.className).not.toContain('transition')
+    expect(controls.className).not.toContain('transition')
+    // A scroll alone (the restore) is not the member's touch.
+    fireEvent.scroll(document)
+    expect(bar.className).not.toContain('transition')
+    fireEvent.touchStart(document)
+    expect(bar.className).toContain('transition-[opacity,transform]')
+    expect(controls.className).toContain('transition-opacity')
+  })
+  // Back to a place being read: the window is there before the first paint, so
+  // the top of the screen (glass buttons, light clock) is never shown first.
+  it('Back to a saved place jumps there in the first commit, at once', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    savedPlace = 640
+    try {
+      // MemoryRouter's first entry is a POP, like Back.
+      render(
+        <MemoryRouter>
+          <OpportunityDetailMobile vacancy={vacancy} clubName="Hockey Team Bologna" clubLogo={null} clubId="club-1" publisherRole="club"
+            countryFlag={null} league={null} hasApplied={false} applicationStatus={null} canApply isPublisher={false} onApply={() => {}} onMessage={() => {}} />
+        </MemoryRouter>,
+      )
+      expect(scrollTo).toHaveBeenCalledWith({ top: 640, left: 0, behavior: 'instant' })
+      expect(screen.getByTestId('role-top-bar').className).not.toContain('transition')
+    } finally {
+      savedPlace = 0
+      scrollTo.mockRestore()
+    }
   })
 })

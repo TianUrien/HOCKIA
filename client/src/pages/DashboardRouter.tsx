@@ -8,6 +8,7 @@ import CoachDashboard from './CoachDashboard'
 import ClubDashboard from './ClubDashboard'
 import BrandDashboard from './BrandDashboard'
 import UmpireDashboard from './UmpireDashboard'
+import { ProfileViewersLinkSheet } from '@/components/profile/ProfileViewersSheet'
 import { ProfileSkeleton } from '@/components/ScreenSkeletons'
 import { useProfileT } from '@/i18n/ns/profile'
 
@@ -132,7 +133,7 @@ export default function DashboardRouter() {
 
   // Route based on role
   if (profile.role === 'player') {
-    return <div data-testid="dashboard-player"><PlayerDashboard /></div>
+    return <div data-testid="dashboard-player"><PlayerDashboard /><ProfileViewersLinkSheet profileId={profile.id} /></div>
   }
 
   if (profile.role === 'coach') {
@@ -142,20 +143,21 @@ export default function DashboardRouter() {
     // visitor-mode (readOnly + isOwnProfile=false) path lives in the
     // public profile routes, not here. QA caught the dashboard chip
     // missing because the gate was previously defaulting to false.
-    return <div data-testid="dashboard-coach"><CoachDashboard isOwnProfile /></div>
+    return <div data-testid="dashboard-coach"><CoachDashboard isOwnProfile /><ProfileViewersLinkSheet profileId={profile.id} /></div>
   }
 
-  // Brand users: render BrandDashboard (handles its own loading/redirect logic)
+  // Brand users: render BrandDashboard (handles its own loading/redirect logic,
+  // and its own who-viewed sheet, which carries the searches line).
   if (profile.role === 'brand') {
     return <div data-testid="dashboard-brand"><BrandDashboard /></div>
   }
 
   if (profile.role === 'umpire') {
-    return <div data-testid="dashboard-umpire"><UmpireDashboard /></div>
+    return <div data-testid="dashboard-umpire"><UmpireDashboard /><ProfileViewersLinkSheet profileId={profile.id} /></div>
   }
 
   if (profile.role === 'club') {
-    return <div data-testid="dashboard-club"><ClubDashboard isOwnProfile /></div>
+    return <div data-testid="dashboard-club"><ClubDashboard isOwnProfile /><ProfileViewersLinkSheet profileId={profile.id} club /></div>
   }
 
   // Unrecognised role — surface explicitly instead of silently rendering

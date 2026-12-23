@@ -19,6 +19,8 @@
 
 // ── Words ──────────────────────────────────────────────────────────────────
 
+import { spanishCountryName, spanishPlaceName } from './country-names-es.ts'
+
 export const ENTITY_ES: Record<string, { plural: string; singular: string }> = {
   clubs: { plural: 'clubes', singular: 'club' },
   players: { plural: 'jugadores/as', singular: 'jugador/a' },
@@ -86,8 +88,11 @@ function positionNounFromSingularEs(singularEs: string): string | null {
   return null
 }
 
-/** A country's Spanish name from its ISO code ("NL" → "Países Bajos"); the stored name when unknown. */
+/** A country's Spanish name: the app's table by stored name, else from its ISO code ("NL" → "Países Bajos"); the stored name when unknown. */
 export function countryNameEs(code: string | null | undefined, fallback: string): string {
+  // The app's own name first, so the AI and the screens say the same thing.
+  const known = spanishCountryName(fallback)
+  if (known !== fallback) return known
   if (!code || !/^[A-Za-z]{2}$/.test(code)) return fallback
   try {
     return new Intl.DisplayNames(['es'], { type: 'region' }).of(code.toUpperCase()) ?? fallback
@@ -126,7 +131,7 @@ export function buildRoleSummaryEs(applied: {
   const cat = applied.category_label ?? (applied.gender_label === 'Women' ? 'adult_women' : applied.gender_label === 'Men' ? 'adult_men' : null)
   if (cat && CATEGORY_SUMMARY_ES[cat]) parts.push(CATEGORY_SUMMARY_ES[cat])
   if (applied.age?.max != null) parts.push(`sub-${applied.age.max + 1}`)
-  if (applied.location_label) parts.push(`en ${applied.location_label}`)
+  if (applied.location_label) parts.push(`en ${spanishPlaceName(applied.location_label)}`)
   return parts.join(' ')
 }
 
@@ -314,6 +319,7 @@ export const MESSAGE_ES: Record<string, string> = {
   'Who would you like to look for?': '¿A quién quieres buscar?',
   "Hey! I'm HOCKIA Assistant. I can help you discover players, coaches, clubs, and brands. Try asking something like 'Find U25 midfielders from the Netherlands'.": '¡Hola! Soy Hockia AI. Puedo ayudarte a encontrar jugadores/as, entrenadores/as, clubes y marcas. Prueba con algo como "volantes sub-25 de Países Bajos".',
   "I couldn't generate an answer. Try rephrasing your question.": 'No pude generar una respuesta. Intenta reformular tu pregunta.',
+  'That answer got too long to finish. Try again, or ask about one part of it.': 'La respuesta quedó demasiado larga para terminarla. Intenta de nuevo o pregunta por una sola parte.',
   'There are no suggestions for this role yet. Hockia checks again tonight.': 'Todavía no hay sugerencias para esta oportunidad. Hockia vuelve a revisar esta noche.',
   'This role isn’t open any more, so I can’t answer about it. Ask me about other roles instead.': 'Esta oportunidad ya no está abierta, así que no puedo responder sobre ella. Pregúntame por otras oportunidades.',
   'I can’t answer about this role right now. Try again in a moment.': 'Por ahora no puedo responder sobre esta oportunidad. Intenta de nuevo en un momento.',
@@ -361,6 +367,8 @@ export function messageEs(text: string): string {
 
 export const STEP_ES: Record<string, string> = {
   'Understanding your question': 'Entendiendo tu pregunta',
+  'Preparing your answer': 'Preparando tu respuesta',
+  'Reviewing your answer': 'Revisando tu respuesta',
   'Matching team, position and passport': 'Comparando equipo, posición y pasaporte',
   'Writing your answer': 'Escribiendo tu respuesta',
   'Reading this role': 'Leyendo esta oportunidad',

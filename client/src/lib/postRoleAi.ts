@@ -1,14 +1,16 @@
 import { BENEFIT_TILES, genderPill } from '@/lib/opportunityCopy'
 import { positionLabel } from '@/lib/identity'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
+import { countryLabel } from '@/i18n/countryNames'
 import { DESCRIPTION_MAX, LEVELS, PAY_OPTIONS, SKILLS, TITLE_MAX, hardnessFootnote, startLabel, type PostRoleDraft, type RoleGender, type RoleLevel, type RolePay, type RolePosition } from '@/lib/postRole'
 
 /**
  * Club speed CS1–CS2 · Start with Hockia AI (Figma 05 204:892 / 204:981).
  * The club's sentence → role-description-draft (mode 'from_text') → the
- * validated fields below, merged into a new draft whose location already
- * comes from the club profile. Nothing is posted until "Post role"; whatever
- * the club didn't say stays empty and reads "Not set · optional".
+ * validated fields below, merged into a new draft. A city the club's words
+ * name ("in London") is the location; otherwise it stays the club profile's.
+ * Nothing is posted until "Post role"; whatever the club didn't say stays
+ * empty and reads "Not set · optional".
  */
 export interface AiRoleDraft {
   type: 'player' | 'coach'
@@ -23,6 +25,9 @@ export interface AiRoleDraft {
   package: string[]
   euPassport: boolean
   description: string
+  /** Only when the club's words name a city. Absent from older server answers. */
+  city?: string | null
+  country?: string | null
 }
 
 /** Router state handed from the start sheet to Post a role. */
@@ -36,11 +41,32 @@ export interface PostRoleStartState {
 
 export const AI_TEXT_MAX = 500
 
-/** Merge the drafted fields into a fresh draft (keeps its location, cover and defaults). */
-export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft): PostRoleDraft {
+/**
+ * The drafted city and country, kept only when the country is a row of the
+ * countries list (the form and the flag look it up by exact name). "UK" or
+ * "United Kingdom" match nothing, so they give null and the profile location
+ * stays (design review of PR 833). Case is forgiven; the row's own name is kept.
+ */
+export function draftedPlace(ai: Pick<AiRoleDraft, 'city' | 'country'>, countryNames: readonly string[]): { city: string; country: string } | null {
+  const city = ai.city?.trim()
+  const wanted = ai.country?.trim().toLowerCase()
+  if (!city || !wanted) return null
+  const country = countryNames.find((n) => n.toLowerCase() === wanted)
+  return country ? { city, country } : null
+}
+
+/**
+ * Merge the drafted fields into a fresh draft (keeps its cover and defaults).
+ * A city named in the club's words wins over the profile city already in the
+ * draft when its country is in `countryNames`; otherwise the location stays,
+ * and only the profile's own location says "from your club profile".
+ */
+export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft, countryNames: readonly string[] = []): PostRoleDraft {
   const player = ai.type === 'player'
+  const place = draftedPlace(ai, countryNames)
   return {
     ...base,
+    ...(place ?? {}),
     type: ai.type,
     position: (ai.position as RolePosition | null) ?? null,
     gender: (ai.team as RoleGender | null) ?? null,
@@ -56,6 +82,47 @@ export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft): PostRoleDraf
   }
 }
 
+/**
+ * "Fill this in from my words" on the open form (Create with Hockia AI,
+ * slice 5; design rule 2026-12-12): Hockia AI fills only the fields that are
+ * still empty and never overwrites what the member typed or chose. The type
+ * (player or coach) follows the draft only while nothing type-specific is
+ * set. `filled` counts the fields it set; 0 means nothing could be filled.
+ * `kept` counts the fields where the words said something else and the
+ * member's own value stayed.
+ */
+export function fillEmptyFromAi(base: PostRoleDraft, ai: AiRoleDraft): { draft: PostRoleDraft; filled: number; kept: number } {
+  const typeFree = base.position === null && base.level === null && base.skills.length === 0
+  const type = typeFree ? ai.type : base.type
+  const sameType = ai.type === type
+  const player = type === 'player'
+  const d: PostRoleDraft = { ...base, type }
+  let filled = 0
+  let kept = typeFree || ai.type === base.type ? 0 : 1
+  const put = <K extends keyof PostRoleDraft>(key: K, empty: boolean, value: PostRoleDraft[K] | null | undefined) => {
+    if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) return
+    if (!empty) { if (JSON.stringify(base[key]) !== JSON.stringify(value)) kept++; return }
+    d[key] = value as PostRoleDraft[K]
+    filled++
+  }
+  if (sameType) {
+    put('position', base.position === null, ai.position as RolePosition | null)
+    if (player) {
+      put('level', base.level === null, ai.level as RoleLevel | null)
+      put('skills', base.skills.length === 0, ai.skills)
+    }
+  }
+  put('gender', base.gender === null, ai.team as RoleGender | null)
+  put('title', !base.title.trim(), ai.title.slice(0, TITLE_MAX))
+  put('startDate', base.startDate === null, ai.startDate)
+  put('duration', base.duration === null, ai.duration)
+  put('pay', base.pay === null, ai.pay as RolePay | null)
+  put('benefits', base.benefits.length === 0, ai.package.filter((k) => k in BENEFIT_TILES))
+  put('euPassport', !base.euPassport, ai.euPassport ? true : null)
+  put('description', !base.description.trim(), ai.description.slice(0, DESCRIPTION_MAX))
+  return { draft: d, filled, kept }
+}
+
 export interface SummarySection {
   key: 'role' | 'who' | 'offer' | 'where' | 'about'
   label: string
@@ -66,6 +133,8 @@ export interface SummarySection {
   optionalMissing: string[]
   /** Needed before posting — position, team. */
   neededMissing: string[]
+  /** Lines from this index on are secondary (ink-2): the title leads "The opportunity". */
+  secondaryFrom?: number
 }
 
 const join = (xs: (string | null | undefined | false)[]) => xs.filter(Boolean).join(', ')
@@ -76,7 +145,7 @@ const join = (xs: (string | null | undefined | false)[]) => xs.filter(Boolean).j
  * block a candidate (audit 2026-11-23: the check showed none of these, so a
  * club could not see whether Hockia AI understood who it is looking for).
  */
-export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean }): SummarySection[] {
+export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A coach: the place is theirs, not a club profile's. */ fromLocation?: boolean }): SummarySection[] {
   const player = d.type === 'player'
   const team = genderPill(d.gender)?.label
   const pos = positionLabel(d.position)
@@ -86,12 +155,15 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean }): Sum
   const start = startLabel(d.startDate)
   const level = player ? LEVELS.find((l) => l.value === d.level)?.label ?? null : null
   const skills = player ? d.skills.map((k) => SKILLS.find((x) => x.value === k)?.label ?? k) : []
-  const place = [d.city, d.country].map((x) => x.trim()).filter(Boolean).join(', ')
+  // The country in the viewer's language; the draft keeps it as stored.
+  const place = [d.city, countryLabel(d.country)].map((x) => x.trim()).filter(Boolean).join(', ')
   return [
     {
       key: 'role',
       label: tHockiaAi('postRole.sectionRole'),
-      lines: [join([pos, title && title.toLowerCase() !== (pos ?? '').toLowerCase() ? title : null, team ? tHockiaAi('postRole.teamLine', { team }) : null])].filter(Boolean),
+      // The title on its own line, then position and team once each (UX review 2026-12-12).
+      lines: [title || null, join([pos, team ? tHockiaAi('postRole.teamLine', { team }) : null])].filter((x): x is string => Boolean(x)),
+      secondaryFrom: title ? 1 : undefined,
       optionalMissing: [],
       neededMissing: [!d.position ? (player ? tHockiaAi('postRole.missingPosition') : tHockiaAi('postRole.missingRole')) : null, !d.gender ? tHockiaAi('postRole.missingTeam') : null].filter((x): x is string => Boolean(x)),
     },
@@ -113,7 +185,7 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean }): Sum
     {
       key: 'where',
       label: tHockiaAi('postRole.sectionWhere'),
-      lines: place ? [join([place, opts.fromClub ? tHockiaAi('postRole.fromClub') : null])] : [],
+      lines: place ? [join([place, opts.fromClub ? tHockiaAi(opts.fromLocation ? 'postRole.fromLocation' : 'postRole.fromClub') : null])] : [],
       optionalMissing: [],
       neededMissing: d.city.trim() && d.country.trim() ? [] : [tHockiaAi('postRole.missingWhere')],
     },
@@ -128,6 +200,30 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean }): Sum
 }
 
 /** Why Hockia AI couldn't draft, in the toast. */
+/** After "Fill this in from my words": what changed, and that the member's own choices stayed (design 2026-12-12). */
+export function formFillToast(filled: number, kept: number): string {
+  const head = tHockiaAi('screenFill.filled', { count: filled })
+  return kept > 0 ? `${head} ${tHockiaAi('screenFill.kept')}` : head
+}
+
 export function aiDraftFailedCopy(reason: string | null | undefined): string {
   return reason === 'limit' ? tHockiaAi('postRole.draftLimit') : tHockiaAi('postRole.draftFailed')
+}
+
+/** The fields Hockia AI drafts, read back from the form (the inverse of applyAiDraft). */
+export function draftToAi(d: PostRoleDraft): AiRoleDraft {
+  return {
+    type: d.type,
+    position: d.position,
+    team: d.gender,
+    title: d.title,
+    level: d.level,
+    skills: d.skills,
+    startDate: d.startDate,
+    duration: d.duration,
+    pay: d.pay,
+    package: d.benefits,
+    euPassport: d.euPassport,
+    description: d.description,
+  }
 }

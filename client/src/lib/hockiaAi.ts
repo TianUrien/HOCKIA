@@ -18,6 +18,7 @@ import en from '@/locales/en/hockiaAi.json'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
 import { lazyTextRecord, withLazyText } from '@/lib/opportunityLazyText'
 import { placeText } from '@/i18n/countryNames'
+import { ADD_MATCH_ROUTE } from '@/lib/profileV2'
 
 export const HOCKIA_AI_TITLE = 'Hockia AI'
 export const COMPOSER_MAX_LENGTH = 500
@@ -123,7 +124,7 @@ const CANDIDATE_COACH_EXAMPLES = ['examples.coach1', 'examples.coach2', 'example
 type AiViewer = { role?: string | null; coach_recruits_for_team?: boolean | null } | null | undefined
 
 /** What a role option does: ask Hockia AI, open the profile builder, or open the screen where it happens. */
-export type RoleOptionAction = { type: 'ask'; query: string; /** The same prompt in the member's language, for their chat bubble. */ shown: string } | { type: 'builder' } | { type: 'go'; to: string } | /** A brand's campaigns as cards in the chat, read from its results (no model, no invented numbers). */ { type: 'campaigns' } | /** A campaign drafted from one sentence, reviewed in the chat and finished in the editor. */ { type: 'campaignDraft' }
+export type RoleOptionAction = /** The create start sheet: "Tell Hockia AI" drafts from the member's own words (from_text). */ { type: 'createOpportunity' } | /** Home: "Write a post with me" (post-draft), the post opens in the composer. */ { type: 'postDraft' } | { type: 'ask'; query: string; /** The same prompt in the member's language, for their chat bubble. */ shown: string } | { type: 'builder' } | { type: 'go'; to: string } | /** A brand's campaigns as cards in the chat, read from its results (no model, no invented numbers). */ { type: 'campaigns' } | /** A campaign drafted from one sentence, reviewed in the chat and finished in the editor. */ { type: 'campaignDraft' } | /** A next step done with the member inside the sheet ("Write my bio with me"). */ { type: 'step'; step: 'bio' } | /** New opportunity / campaign: the member's words fill the open form (the composer takes them). */ { type: 'fillForm' }
 export interface RoleOption {
   /** FIND / LEARN / ASK: Hockia AI answers. DO IT FOR ME: the builder. OPEN: a screen, no AI answer. Translate with `eyebrowLabel`. */
   eyebrow: 'FIND' | 'LEARN' | 'ASK' | 'DO IT FOR ME' | 'OPEN'
@@ -159,7 +160,8 @@ export function roleOptionsFor(profile: AiViewer, activeRoleTitle?: string | nul
     return [
       role ? ask('FIND', 'options.findForRole', { role }) : ask('FIND', 'options.findForOpen'),
       ask('ASK', 'options.summarise'),
-      ask('DO IT FOR ME', 'options.draftNew', {}, 'options.draftQuery'),
+      // Opens the start sheet over the screen, where one sentence becomes a draft (Create with Hockia AI, slice 1).
+      { eyebrow: 'DO IT FOR ME', label: tx('options.draftNew'), action: { type: 'createOpportunity' } },
     ]
   }
   switch (profile?.role) {
@@ -187,13 +189,42 @@ export function roleOptionsFor(profile: AiViewer, activeRoleTitle?: string | nul
       ]
     case 'umpire':
       return [
-        go('options.umpireAddMatch', '/dashboard/profile?tab=officiating&add=match'),
+        go('options.umpireAddMatch', ADD_MATCH_ROUTE),
         ask('LEARN', 'options.umpireMissing'),
         ask('FIND', 'options.umpireCountry'),
       ]
     default:
       return null
   }
+}
+
+/**
+ * The rows for the screen the sheet is opened over (Create with Hockia AI,
+ * slice 5): own profile (export 10) and an opening's applicants (export 21).
+ * Null where the screen keeps the role's rows (Home, Figma 19) or has its
+ * own (an opportunity, the role suggestions). No reply drafting exists, so
+ * export 21's "Draft a reply" row is not offered.
+ */
+export function screenOptionsFor(kind: string | null | undefined, profile: AiViewer): RoleOption[] | null {
+  if (kind === 'ownProfile' && (profile?.role === 'player' || profile?.role === 'coach')) {
+    return [
+      { eyebrow: 'DO IT FOR ME', label: tx('options.fillFromFiles'), action: { type: 'builder' } },
+      { eyebrow: 'DO IT FOR ME', label: tx('options.writeBio'), action: { type: 'step', step: 'bio' } },
+      ask('ASK', 'options.profileMissing'),
+    ]
+  }
+  // Exports 2 and 6: the form under the sheet is filled from the member's words, never posted.
+  if (kind === 'newOpportunity') return [{ eyebrow: 'DO IT FOR ME', label: tx('options.fillFromWords'), action: { type: 'fillForm' } }, ask('ASK', 'options.playersAskFirst')]
+  if (kind === 'newCampaign') return [{ eyebrow: 'DO IT FOR ME', label: tx('options.fillFromWords'), action: { type: 'fillForm' } }, ask('ASK', 'options.membersSeeCampaign')]
+  if (kind === 'applicants' && isRecruiterProfile(profile)) {
+    return [ask('ASK', 'options.applicantsSummarise'), ask('ASK', 'options.applicantsWaiting')]
+  }
+  return null
+}
+
+/** Home, first (Create with Hockia AI, founder decision 3, 2026-12-11): the member says what happened, the post opens in the composer. */
+export function postDraftOption(): RoleOption {
+  return { eyebrow: 'DO IT FOR ME', label: tx('options.writePost'), action: { type: 'postDraft' } }
 }
 
 export function isRecruiterProfile(profile: AiViewer): boolean {

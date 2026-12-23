@@ -1,0 +1,65 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+const statusBar = vi.fn<(tone: string) => Promise<void>>(() => Promise.resolve())
+vi.mock('@/lib/nativeUi', () => ({ setStatusBarForBackground: (tone: string) => statusBar(tone) }))
+vi.mock('@/lib/afterPaint', () => ({ afterPaint: (fn: () => void) => { fn(); return () => {} } }))
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/components/Header', () => ({ default: () => null }))
+vi.mock('@/components/safety/MoreMenu', () => ({ MoreMenu: () => null }))
+vi.mock('@/components/safety/useReportAction', () => ({ useReportAction: () => ({ open: vi.fn(), sheet: null, item: null }) }))
+vi.mock('@/hooks/useFollowBrand', () => ({ useFollowBrand: () => ({ isFollowing: false, toggle: vi.fn(), isPending: false }) }))
+vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
+vi.mock('@/lib/auth', () => ({ useAuthStore: () => ({ user: { id: 'u1' }, profile: { role: 'player' } }) }))
+const h = vi.hoisted(() => ({ image: null as string | null }))
+vi.mock('@/lib/memberOffers', async (orig) => ({ ...(await orig<typeof import('@/lib/memberOffers')>()), fetchOfferObjective: () => Promise.resolve('offer') }))
+vi.mock('@/hooks/useMemberOffers', () => ({
+  useVisitId: () => 'v1',
+  useOfferDetail: () => ({
+    isLoading: false, isError: false,
+    data: {
+      id: 'o1', brand_id: 'b1', title: 'Health insurance for players moving to Europe', body: 'Cover from day one.', image_url: h.image,
+      link_url: null, country_ids: [], area: null, roles: ['player'], ends_at: null, everywhere: true,
+      brand_name: 'Northline', brand_slug: 'northline', brand_logo_url: null, brand_category: 'Services', brand_country_id: 46,
+      brand_profile_id: 'p-brand', brand_open_to_partners: true, member_country_id: 46,
+    },
+  }),
+}))
+
+import OfferDetailPage from '@/pages/OfferDetailPage'
+
+const draw = () => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={['/offers/o1']}><Routes><Route path="/offers/:offerId" element={<OfferDetailPage />} /></Routes></MemoryRouter>
+  </QueryClientProvider>,
+)
+
+/**
+ * The campaign page opens on a dark cover (a photo, or the violet one when the
+ * campaign has none) with the clock on top of it. The clock stayed dark there
+ * (iPhone review, 2026-12-20, fault 47).
+ */
+describe('campaign page on a phone: the clock over the cover', () => {
+  beforeEach(() => {
+    statusBar.mockClear(); h.image = null
+    // jsdom lays nothing out: a 250 px cover under a 59 px status bar.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ bottom: 250 } as DOMRect)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(59)
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  for (const [name, image] of [['with no photo', null], ['with a photo', 'https://example.test/cover.jpg']] as const) {
+    it(`is light over the cover ${name}, and dark again on leaving`, async () => {
+      h.image = image
+      const page = draw()
+      await screen.findByTestId('offer-detail')
+      await waitFor(() => expect(statusBar).toHaveBeenLastCalledWith('dark-bg'))
+      expect(screen.getByTestId('cover-status-strip').getAttribute('data-past')).toBe('false')
+      page.unmount()
+      expect(statusBar).toHaveBeenLastCalledWith('light-bg')
+    })
+  }
+})

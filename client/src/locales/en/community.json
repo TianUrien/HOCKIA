@@ -185,8 +185,8 @@
       "completeness": "Most complete",
       "evidence": "Strongest evidence"
     },
-    "scopeBanner": "Showing <b>{{scope}}</b>, ranked for your recruiting context.",
-    "scopeEveryone": "Showing everyone. Your context still personalises ranking.",
+    "scopeBanner": "Showing <b>{{scope}}</b>, ranked for your search.",
+    "scopeEveryone": "Showing everyone. Your search still personalises ranking.",
     "showEveryone": "Show everyone",
     "showCoachesOnly": "Show coaches only",
     "showPlayersOnly": "Show players only"
@@ -247,7 +247,10 @@
     "emptyMatchTitle": "No members match",
     "emptyBrandsTitle": "No other brands yet",
     "emptyTitle": "No members yet",
-    "emptyScopeBody": "No players match your recruiting context yet. Tap “Show everyone” to widen, or change the context.",
+    "emptySearchBody": "Check the spelling or try another name.",
+    "emptySearchWidenBody": "Nobody here matches. Search everyone on Hockia instead.",
+    "searchEveryone": "Search everyone",
+    "emptyScopeBody": "No players match your search yet. Tap “Show everyone” to widen, or change the search.",
     "emptyMatchBody": "Try a different search or fewer filters. New members join every week.",
     "emptyBrandsBody": "Other brands show up here when they join Hockia.",
     "emptyBody": "New members join every week.",
@@ -366,6 +369,7 @@
     },
     "nameWithAge": "{{name}}, {{age}}",
     "facts": {
+      "twoLeagues": "Women: {{women}}\nMen: {{men}}",
       "coachesAt": "Coaches at",
       "playsAt": "Plays at",
       "passport": "Passport",
@@ -415,8 +419,8 @@
     "whyThisFit": "Why this fit",
     "deck": {
       "memberFallback": "Member",
-      "cardLabel": "{{name}} — preview, {{position}} of {{total}}",
-      "singleLabel": "{{name}} — preview",
+      "cardLabel": "{{name}}, preview, {{position}} of {{total}}",
+      "singleLabel": "{{name}}, preview",
       "desktopLabel": "{{name}} preview",
       "desktopPagedLabel": "{{name}} preview, {{position}} of {{total}}",
       "endLabel": "End of the list",
@@ -662,8 +666,8 @@
     "given": {
       "coachTitle": "Players you recommend",
       "title": "References you gave",
-      "coachSubtitle": "Endorsements you wrote that appear on the players' profiles — your coaching social proof. Not counted toward your {{max}} above.",
-      "subtitle": "Endorsements you wrote that appear on other members' profiles — not counted toward your {{max}} above.",
+      "coachSubtitle": "Endorsements you wrote that appear on players' profiles. They don't count toward your {{max}} above.",
+      "subtitle": "Endorsements you wrote that appear on other members' profiles. They don't count toward your {{max}} above.",
       "empty": "You haven't endorsed anyone yet.",
       "endorsed": "Endorsed",
       "noEndorsement": "No endorsement",
@@ -798,10 +802,14 @@
       "profileViews_one": "{{count}} profile view",
       "profileViews_other": "{{count}} profile views",
       "viewsHint": "This week. Names shown when visible",
+      "viewsThisWeek": "This week",
+      "noViewerNames": "No names to show this week.",
       "leftReference": "{{name}} left you a reference",
       "receivedReference": "You received a reference",
       "emptyTitle": "Nothing new this week",
-      "emptyBody": "Opportunities, views and references will show up here."
+      "emptyBody": "Opportunities, views and references will show up here.",
+      "showMore_one": "Show {{count}} more",
+      "showMore_other": "Show {{count}} more"
     },
     "replies": {
       "title": "You answered {{answered}} of {{total}} applicants",
@@ -866,7 +874,7 @@
     "club": {
       "p1": "What's new at your club?",
       "p2": "Tell people about a recent match.",
-      "p3": "Welcoming someone new? Player, coach, staff, sponsor?",
+      "p3": "A result, a milestone or a thank-you worth sharing?",
       "p4": "A moment from training worth sharing?",
       "p5": "Anything coming up your members should know about?"
     },

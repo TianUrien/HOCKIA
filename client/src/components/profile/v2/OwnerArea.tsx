@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Award, BookOpen, Briefcase, CalendarDays, Camera, ChevronRight, CircleCheck, Crosshair, Eye, FileText, Flag, Image as ImageIcon, Images,
-  Landmark, Link2, Lock, Mail, MapPin, Medal, MessageSquare, Pencil, PenLine, Route, Shield, Sparkles, Trophy, UserPlus, Video,
+  Award, BookOpen, Briefcase, CalendarDays, Camera, ChevronRight, CircleCheck, Crosshair, Eye, FileText, Flag, Globe, Image as ImageIcon, Images,
+  Landmark, Link2, Lock, Mail, MapPin, Medal, MessageSquare, Pencil, PenLine, Plus, Route, Shield, Sparkles, Trophy, UserPlus, Video,
   type LucideIcon,
 } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
@@ -61,7 +61,7 @@ const STEP_ICONS: Record<string, LucideIcon> = {
   bio: PenLine, career: Route, references: Award, work_permit: FileText, nationality_base: Flag,
   specialization: Crosshair, gallery: Images, friends: UserPlus, open_to_coach: CircleCheck, level: Medal,
   federation: Landmark, available: CircleCheck, appointments: CalendarDays, country: Flag, year_founded: CalendarDays,
-  contact: Mail, media: Images, posts: MessageSquare, links: Link2, ambassadors: UserPlus,
+  contact: Mail, website: Globe, media: Images, posts: MessageSquare, links: Link2, ambassadors: UserPlus,
 }
 
 /** The next missing item's own icon in a white tile. */
@@ -170,23 +170,40 @@ export function RecruitingCard({ pending, openRoleCount, roleNames, hasNextStep,
         <div className="flex items-center gap-3">
           <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-hockia-primary', toReview ? 'bg-white' : 'bg-hockia-soft')}><Briefcase className="h-5 w-5" strokeWidth={1.8} /></span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[16px] font-semibold leading-[21px] text-ink-1">
+            <span className="line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ink-1">
               {toReview ? t('ownerArea.applicantsToReview', { count: pending }) : recruiting ? t('ownerArea.noNewApplicants') : t('ownerArea.notRecruiting')}
             </span>
-            <span className="block truncate text-secondary text-ink-2">
+            <span className="line-clamp-2 break-words text-secondary text-ink-2">
               {recruiting ? (names ? t('ownerArea.openRolesWithNames', { count: openRoleCount, names }) : t('ownerArea.openRoles', { count: openRoleCount })) : t('ownerArea.postToReceive')}
             </span>
           </span>
         </div>
-        <div className="flex gap-2.5">
-          {toReview && (
-            <button type="button" onClick={onReview} className="flex h-11 flex-1 items-center justify-center rounded-full bg-hockia-primary text-[16px] font-semibold text-white">{t('ownerArea.reviewApplicants')}</button>
-          )}
-          <button type="button" onClick={onPostRole} className={cn('flex h-11 items-center justify-center rounded-full px-4 text-[16px] font-semibold', toReview ? 'bg-white text-hockia-primary' : hasNextStep ? 'border border-line bg-white text-hockia-primary' : 'flex-1 bg-hockia-primary text-white')}>{t('ownerArea.postOpportunity')}</button>
-          {recruiting && !toReview && (
-            <button type="button" onClick={onReview} className="flex h-11 items-center px-2 text-[16px] font-semibold text-hockia-primary">{t('ownerArea.viewOpportunities')}</button>
-          )}
+        {recruiting && !toReview ? (
+          // No new applicants: the useful next move is posting (Tonal), viewing is
+          // Secondary. Short labels so both sit side by side without wrapping; they
+          // stack only below 340 px.
+          <div className="flex gap-2.5 max-[339px]:flex-col">
+            <button type="button" onClick={onPostRole} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-hockia-soft px-3 text-[16px] font-semibold text-brand-text active:bg-brand-soft-pressed" aria-label={t('ownerArea.newOpportunityAria')} data-testid="recruiting-new-opportunity">
+              <Plus className="h-[18px] w-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />{t('ownerArea.newOpportunity')}
+            </button>
+            <button type="button" onClick={onReview} className="flex h-11 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-white px-3 text-[16px] font-semibold text-ink-1 ring-1 ring-inset ring-line active:bg-surface-muted" data-testid="recruiting-view-all">
+              {t('ownerArea.viewAll')}
+            </button>
+          </div>
+        ) : toReview ? (
+          // Short labels, the title already says what there is to review. They never
+          // wrap inside a pill: side by side when both fit, else one per row.
+          <div className="flex flex-wrap gap-2.5">
+            <button type="button" onClick={onReview} aria-label={t('ownerArea.reviewApplicants')} className="flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-4 text-[16px] font-semibold text-white" data-testid="recruiting-review">{t('ownerArea.review')}</button>
+            <button type="button" onClick={onPostRole} className="flex h-11 grow items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-[16px] font-semibold text-hockia-primary" aria-label={t('ownerArea.newOpportunityAria')} data-testid="recruiting-new-opportunity">
+              <Plus className="h-[18px] w-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />{t('ownerArea.newOpportunity')}
+            </button>
+          </div>
+        ) : (
+        <div className="flex">
+          <button type="button" onClick={onPostRole} className={cn('flex h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-[16px] font-semibold', hasNextStep ? 'border border-line bg-white text-hockia-primary' : 'flex-1 bg-hockia-primary text-white')}>{t('ownerArea.postOpportunity')}</button>
         </div>
+        )}
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { armLaunchSplashFailsafe, hideNativeSplash, releaseBootLaunchCanvas } from '@/lib/launchSplash'
+import { armLaunchSplashFailsafe, hideNativeSplash, releaseBootLaunchCanvas, skipLaunchName } from '@/lib/launchSplash'
 
 /**
  * Decides, on React's FIRST commit, whether the native launch splash can go.
@@ -19,7 +19,10 @@ import { armLaunchSplashFailsafe, hideNativeSplash, releaseBootLaunchCanvas } fr
 export default function LaunchSplashController() {
   useEffect(() => {
     armLaunchSplashFailsafe()
-    if (!document.querySelector('[data-testid="native-launch-splash"]')) hideNativeSplash()
+    if (!document.querySelector('[data-testid="native-launch-splash"]')) {
+      skipLaunchName()
+      hideNativeSplash()
+    }
     releaseBootLaunchCanvas()
   }, [])
   return null

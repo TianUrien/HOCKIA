@@ -26,6 +26,7 @@ import { useOfferDetail, useVisitId } from '@/hooks/useMemberOffers'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { useFollowBrand } from '@/hooks/useFollowBrand'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
 import { MoreMenu } from '@/components/safety/MoreMenu'
 import { useReportAction } from '@/components/safety/useReportAction'
 import { MENU_ICON_CLASS } from '@/lib/report'
@@ -53,6 +54,7 @@ export default function OfferDetailPage() {
   const addToast = useToastStore((s) => s.addToast)
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const visitId = useVisitId()
+  const coverRef = useRef<HTMLDivElement>(null)
   const { data: offer, isLoading, isError } = useOfferDetail(offerId)
   const names = useCountryNames()
   const follow = useFollowBrand(offer?.brand_id)
@@ -239,7 +241,8 @@ export default function OfferDetailPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle pb-[calc(env(safe-area-inset-bottom)+96px)]" data-testid="offer-detail">
-      <div className={cn('relative', offer.image_url ? 'h-[250px]' : 'h-[160px]')}>
+      <CoverStatusBar cover={coverRef} />
+      <div ref={coverRef} className={cn('relative', offer.image_url ? 'h-[250px]' : 'h-[160px]')}>
         <OfferHero url={offer.image_url} className="absolute inset-0 h-full w-full" />
         {noPhotoLogo}
         <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+12px)]">

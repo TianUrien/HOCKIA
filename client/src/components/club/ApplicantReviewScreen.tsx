@@ -1,10 +1,12 @@
 import { safeVideoHref, videoLinkSite } from '@/lib/videoUrlValidator'
 import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, ExternalLink, Lock, MessageCircle, MoreHorizontal, Target, UserRound } from 'lucide-react'
+import { useCommonT } from '@/i18n/ns/common'
+import { entryBehind, stepsBackTo } from '@/lib/returnTo'
+import { ExternalLink, Lock, MessageCircle, MoreHorizontal, Target, UserRound } from 'lucide-react'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
 import { GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
-import { setStatusBarForBackground } from '@/lib/nativeUi'
+import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { ProfileVideoTile } from '@/components/profile/mobile/ProfileVideoTile'
@@ -31,6 +33,7 @@ import { coachSigningNeedsClub, coachSigningNeedsClubNote } from '@/lib/coachRol
 import { cachedRoleApplicants, markRoleApplicantViewed, patchRoleApplicantStatus } from '@/hooks/useRoleApplicants'
 import { UndoToast } from './UndoToast'
 import { useReviewRun } from '@/lib/reviewRun'
+import { midSentence } from '@/lib/midSentence'
 import { holdDecision } from '@/lib/pendingDecisions'
 import { applicationMovedOnMessage, withdrawnApplicationMessage, applicationNote, closedApplicationNote, isDecidableApplicationStatus } from '@/lib/applicationStatus'
 import { useUndoToast } from '@/lib/undoToast'
@@ -38,7 +41,7 @@ import { getImageUrl } from '@/lib/imageUrl'
 import { categoryToDisplay } from '@/lib/hockeyCategories'
 import { specialistSkillLabel } from '@/lib/specialistSkills'
 import { trackDbEvent } from '@/lib/trackDbEvent'
-import { canOpenLinkedDecline, DECLINE_DEEP_LINK_PARAM, DECLINE_DEEP_LINK_REASON, wantsDeclineSheet, daysLeftLabel, daysLeftToReply, decisionToast, DEFAULT_EXPIRY_DAYS, fitRows, fitTarget, isClubReplyUrgent, personRoleLine, type FitComponents, type FitState } from '@/lib/clubRecruiting'
+import { canOpenLinkedDecline, DECLINE_DEEP_LINK_PARAM, DECLINE_DEEP_LINK_REASON, wantsDeclineSheet, daysLeftLabel, daysLeftToReply, decisionToast, DEFAULT_EXPIRY_DAYS, fitRows, fitTarget, isClubReplyUrgent, playerPositionsLine, type FitComponents, type FitState } from '@/lib/clubRecruiting'
 import { cn } from '@/lib/utils'
 import { flagForCountryName } from '@/lib/careerCopy'
 import { profileVideoTotal } from '@/hooks/useProfileVideoTotal'
@@ -46,7 +49,7 @@ import { MENU_ICON_CLASS } from '@/lib/report'
 import { nationalityCountries } from '@/lib/nationality'
 import { fitChipLabel } from '@/lib/clubRecruiting'
 import { FitBadge } from '@/components/ui/FitBadge'
-import { EuBadge } from '@/components/ui/NationalityBadges'
+import { EuBadge, NationalityPills } from '@/components/ui/NationalityBadges'
 import type { Json } from '@/lib/database.types'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
 import { countryLabel, placeText } from '@/i18n/countryNames'
@@ -116,6 +119,7 @@ const monthDay = (iso: string | null) => shortDayOf(iso)
 
 export default function ApplicantReviewScreen({ roleId, applicationId, layout = 'screen', onDecided, actionsRef }: Props) {
   const t = useRecruitingT()
+  const tCommon = useCommonT()
   const pane = layout === 'pane'
   const navigate = useNavigate()
   const location = useLocation()
@@ -131,13 +135,12 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   const [searchParams, setSearchParams] = useSearchParams()
   const [linkedDeclineReason, setLinkedDeclineReason] = useState<string | null>(null)
   const declineLinkHandled = useRef(false)
-  const [scrolled, setScrolled] = useState(false)
+  const coverRef = useRef<HTMLDivElement>(null)
   const [sheet, setSheet] = useState<'offer' | 'sign' | 'menu' | null>(null)
   const [confirm, setConfirm] = useState<'withdraw_offer' | 'undo_signing' | null>(null)
   const signing = useSigningActions()
 
   const playerId = review?.person.id ?? null
-  useEffect(() => { if (pane) return; void setStatusBarForBackground('dark-bg'); return () => { void setStatusBarForBackground('light-bg') } }, [pane])
   const scroll = useProfileScrollData(playerId, Boolean(playerId))
   // Level played: the highest league and the national team, above everything else a recruiter reads.
   const { level, loading: levelLoading } = usePlayerLevel(playerId, Boolean(playerId))
@@ -217,6 +220,33 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   }, [club?.id, club?.mens_league_id, club?.womens_league_id, club?.current_world_club_id, roleId, applicationId, t])
 
   const p = review?.person
+  // Phone: once the name has gone under where the bar sits, a plain bar takes
+  // over (back, the name, "…"). Before, nothing stayed at the top, so there was
+  // no way back and no name while reading an applicant (iPhone review 2026-12-22).
+  const phoneNameRef = useRef<HTMLHeadingElement>(null)
+  const phoneBarRef = useRef<HTMLDivElement>(null)
+  const [topBarOn, setTopBarOn] = useState(false)
+  const phoneReady = Boolean(p && review)
+  useEffect(() => {
+    if (!phoneReady) return
+    const update = () => {
+      const name = phoneNameRef.current
+      const bar = phoneBarRef.current
+      if (!name || !bar) return
+      // Not laid out (the desktop pane, where this branch is hidden): no bar.
+      // The glass buttons scroll away with the photo; the bar's own place is the fixed line.
+      const line = bar.getBoundingClientRect()
+      setTopBarOn(line.height > 0 && name.getBoundingClientRect().bottom <= line.bottom)
+    }
+    update()
+    // Captured: the screen scrolls in its own box, and that event does not bubble.
+    document.addEventListener('scroll', update, { passive: true, capture: true })
+    window.addEventListener('resize', update)
+    return () => {
+      document.removeEventListener('scroll', update, { capture: true })
+      window.removeEventListener('resize', update)
+    }
+  }, [phoneReady, applicationId])
   const firstName = p?.full_name?.trim().split(/\s+/)[0] || t('applicantReview.playerFallback')
   const onRoad = review ? isOnRoad(review.status) : false
   const road = useApplicationRoad({ applicationId, roleId, clubId: club?.id ?? null, playerId, enabled: onRoad })
@@ -299,12 +329,16 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   const days = review?.status === 'pending' ? daysLeftToReply(review.appliedAt, review.expiryDays) : null
   const replyLine = days === null ? null : days === 0 ? t('applicantReview.closesToday') : t('applicantReview.daysLeftToReply', { daysLeft: daysLeftLabel(days) })
   const appliedLine = review
-    ? onRoad ? roadHeaderLine(roadData?.shortlistedAt, review.appliedAt) : [t('applicantReview.appliedOn', { date: monthDay(review.appliedAt) }), review.status === 'pending' ? replyLine : null].filter(Boolean).join(', ')
+    ? onRoad ? roadHeaderLine(roadData?.shortlistedAt, review.appliedAt, undefined, review.status) : [t('applicantReview.appliedOn', { date: monthDay(review.appliedAt) }), review.status === 'pending' && replyLine ? midSentence(replyLine) : null].filter(Boolean).join(', ')
     : ''
+  // Back to the list that is already behind, not to a second copy on top of it
+  // (its Back led here again); opened from Activity, back to Activity.
+  const listPath = (location.state as { from?: string } | null)?.from ?? `/dashboard/opportunities/${roleId}/applicants`
+  const [behind] = useState(entryBehind)
   const backToApplicants = () => {
-    const from = (location.state as { from?: string } | null)?.from
-    if (from) navigate(from)
-    else navigate(`/dashboard/opportunities/${roleId}/applicants`)
+    const steps = stepsBackTo(listPath) ?? (behind ? -1 : null)
+    if (steps) navigate(steps)
+    else navigate(listPath)
   }
 
   // Club speed CS7 (Figma 05 204:1358): on the phone, after a decision on an
@@ -399,7 +433,8 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
     if (review.status === 'rejected') return { label: t('applicantReview.status.notAFit'), brand: false }
     return { label: review.status, brand: false }
   })()
-  const heroLine = p ? [personRoleLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review?.age ? String(review.age) : null, ...passports].filter(Boolean).join(', ') : ''
+  const nats = p ? nationalityCountries([p.nationality_country_id, p.nationality2_country_id], countries) : []
+  const heroLine = p ? [playerPositionsLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review?.age ? String(review.age) : null].filter(Boolean).join(', ') : ''
   const statusNote = review && review.status !== 'pending' && !onRoad
     ? ({ shortlisted: t('applicantReview.statusNote.shortlisted'), maybe: t('applicantReview.statusNote.maybe'), rejected: t('applicantReview.statusNote.rejected'), no_response: t('applicantReview.statusNote.noResponse'), filled: t('applicantReview.statusNote.filled'), withdrawn: t('applicantReview.statusNote.withdrawn') } as Record<string, string>)[review.status] ?? null
     : null
@@ -439,7 +474,6 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
     : null
 
   function renderPane() {
-    const nats = p ? nationalityCountries([p.nationality_country_id, p.nationality2_country_id], countries) : []
     const fitLine = review?.fit?.state ? fitChipLabel(review.fit.state) : null
     const H2 = 'text-[22px] font-bold leading-7 tracking-[-0.01em] text-ink-1'
     return (
@@ -473,7 +507,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   />
                 </div>
                 <h1 className="text-[34px] font-bold leading-[41px] tracking-[-0.015em] text-ink-1" data-testid="review-name">{p.full_name}</h1>
-                <p className="-mt-1 text-[17px] leading-[22px] text-ink-2">{[personRoleLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review.age ? String(review.age) : null].filter(Boolean).join(', ')}</p>
+                <p className="-mt-1 text-[17px] leading-[22px] text-ink-2">{[playerPositionsLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review.age ? String(review.age) : null].filter(Boolean).join(', ')}</p>
                 {nats.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2" data-testid="review-nationalities">
                     {nats.map((c) => (
@@ -492,11 +526,11 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                 {statusNote && <p className="rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-secondary text-ink-2">{statusNote}</p>}
                 {decidable && (
                   <div data-testid="decision-bar">
-                    <div className="flex gap-2.5">
-                      <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] w-[120px] items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
-                      <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] w-[110px] items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
-                      <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-hockia-primary text-[16px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40">
-                        <Check className="h-[18px] w-[18px]" strokeWidth={2.4} /> {t('applicantReview.decision.shortlist')}
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-4 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
+                      <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-4 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
+                      <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 bg-hockia-primary text-[16px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40">
+                        {t('applicantReview.decision.shortlist')}
                       </button>
                     </div>
                     <button type="button" onClick={() => void message()} className="mt-2 text-secondary font-semibold text-hockia-primary hover:underline">{t('applicantReview.messageName', { name: firstName })}</button>
@@ -695,19 +729,59 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
 
   if (pane) return renderPane()
 
+  const phoneBackLabel = behind && !/\/applicants(\?|$)/.test(behind) ? tCommon('detailNav.back') : t('applicantReview.backToApplicants')
+  // Founder ruling: the applicant "…" = Message · View full profile · Report.
+  // Drawn twice on the phone: glass over the photo, ink in the bar once scrolled.
+  const phoneMenu = (triggerClassName: string, iconClassName: string) => (
+    <ProfileActionMenu
+      targetId={p!.id}
+      targetName={p!.full_name ?? t('applicantReview.playerFallback')}
+      showBlock={false}
+      triggerClassName={triggerClassName}
+      iconClassName={iconClassName}
+      leadingItems={[
+        { key: 'message', label: t('applicantReview.menuMessage'), icon: <MessageCircle className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => void message() },
+        { key: 'profile', label: t('applicantReview.viewFullProfile'), icon: <UserRound className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => navigate(`/players/id/${p!.id}`, { state: { from: location.pathname } }) },
+      ]}
+    />
+  )
+
   return (
     <div className="flex h-app-screen flex-col bg-white lg:hidden" data-testid="applicant-review-screen">
-      <div className="flex-1 overflow-y-auto pb-40" onScroll={(e) => { const past = e.currentTarget.scrollTop > HERO_HEIGHT - 80; if (past !== scrolled) { setScrolled(past); void setStatusBarForBackground(past ? 'light-bg' : 'dark-bg') } }}>
+      {/* Room for the decision bar when enlarged text wraps it to three rows. */}
+      <div className="flex-1 overflow-y-auto pb-[13.5rem]">
         {error && <p className="px-5 py-6 text-row text-ink-2">{error}</p>}
         {p && review && (
           <>
             {/* Figma O9 169:642: the applicant's photo as a hero under the status bar; glass back + "…". */}
-            <RoleCover coverUrl={p.avatar_url} palette={null} scrim="portrait" className="w-full" style={{ height: HERO_HEIGHT }}>
-              {!p.avatar_url && (
-                <span className="absolute inset-0 flex items-center justify-center"><EntityAvatar src={null} name={p.full_name} role={p.role} size={120} /></span>
-              )}
+            <CoverStatusBar cover={coverRef} covered={topBarOn} />
+            <div
+              ref={phoneBarRef}
+              className={cn('fixed inset-x-0 top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-[20px] lg:hidden', topBarOn ? 'opacity-100' : 'pointer-events-none opacity-0')}
+              aria-hidden={!topBarOn}
+              inert={!topBarOn}
+              data-testid="review-top-bar"
+            >
+              <div className="flex h-[52px] items-center px-2">
+                <button type="button" onClick={backToApplicants} aria-label={phoneBackLabel} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-1" data-testid="review-top-bar-back">
+                  <BackGlyph className="h-6 w-6" strokeWidth={1.75} />
+                </button>
+                <p className="min-w-0 flex-1 truncate px-1 text-center font-display text-[17px] font-bold leading-[21px] tracking-[-0.02em] text-ink-1" data-testid="review-top-bar-name">{p.full_name}</p>
+                {phoneMenu('flex h-11 w-11 shrink-0 items-center justify-center text-ink-1', 'h-[22px] w-[22px]')}
+              </div>
+            </div>
+            <div ref={coverRef}>
+            <RoleCover
+              coverUrl={p.avatar_url}
+              palette={null}
+              scrim="portrait"
+              keepSmallPhoto
+              photoFallback={<span className="absolute inset-0 flex items-center justify-center"><EntityAvatar src={null} name={p.full_name} role={p.role} size={120} /></span>}
+              className="w-full"
+              style={{ height: HERO_HEIGHT }}
+            >
               <div className="absolute inset-x-4 flex items-center justify-between" style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }}>
-                <button type="button" onClick={backToApplicants} aria-label={t('applicantReview.backToApplicants')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }} data-testid="review-back">
+                <button type="button" onClick={backToApplicants} aria-label={phoneBackLabel} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }} data-testid="review-back">
                   <BackGlyph className="h-5 w-5" strokeWidth={2.2} />
                 </button>
                 {showCounter && (
@@ -716,18 +790,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   </span>
                 )}
                 <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-[10px]" style={{ backgroundColor: 'rgba(0,0,0,0.35)' }}>
-                  {/* Founder ruling: the applicant "…" = Message · View full profile · Report. */}
-                  <ProfileActionMenu
-                    targetId={p.id}
-                    targetName={p.full_name ?? t('applicantReview.playerFallback')}
-                    showBlock={false}
-                    triggerClassName="flex h-9 w-9 items-center justify-center rounded-full text-white"
-                    iconClassName="h-[18px] w-[18px]"
-                    leadingItems={[
-                      { key: 'message', label: t('applicantReview.menuMessage'), icon: <MessageCircle className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => void message() },
-                      { key: 'profile', label: t('applicantReview.viewFullProfile'), icon: <UserRound className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => navigate(`/players/id/${p.id}`, { state: { from: location.pathname } }) },
-                    ]}
-                  />
+                  {phoneMenu('flex h-9 w-9 items-center justify-center rounded-full text-white', 'h-[18px] w-[18px]')}
                 </span>
               </div>
               <div className="absolute inset-x-4 bottom-4 flex flex-col gap-1.5">
@@ -738,10 +801,13 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   </GlassChip>
                   {appliedLine && <GlassChip className={review.status === 'pending' && isClubReplyUrgent(review.appliedAt, days) ? '!text-status-warning' : ''}>{appliedLine}</GlassChip>}
                 </div>
-                <h1 className="text-title-xl text-white" data-testid="review-name">{p.full_name}</h1>
-                <p className="truncate text-secondary text-white/85">{heroLine}</p>
+                <h1 ref={phoneNameRef} className="text-title-xl text-white" data-testid="review-name">{p.full_name}</h1>
+                <p className="line-clamp-2 text-secondary text-white/85">{heroLine}</p>
+                {/* Its own line, and it wraps: a second nationality is never cut. */}
+                <NationalityPills nationalities={nats} className="pt-0.5" />
               </div>
             </RoleCover>
+            </div>
 
             {statusNote && <p className="mx-4 mb-3 mt-4 rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-secondary text-ink-2">{statusNote}</p>}
 
@@ -890,13 +956,14 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
 
       {/* Decision bar */}
       {p && review && decidable && (
-        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/94 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px]" data-testid="decision-bar">
+        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px]" data-testid="decision-bar">
           {/* Figma O9 169:687: glass bar — Not a fit · Maybe quiet, Shortlist Primary, Message as a link. */}
-          <div className="flex gap-2">
-            <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] w-[100px] items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
-            <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] w-[92px] items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
-            <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-hockia-primary text-[16px] font-semibold text-white disabled:opacity-40">
-              <Check className="h-[18px] w-[18px]" strokeWidth={2.4} /> {t('applicantReview.decision.shortlist')}
+          {/* Wraps when the phone's text is enlarged: Shortlist takes its own row and the other two share theirs. At normal size Shortlist takes the free width. */}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] shrink-0 grow items-center whitespace-nowrap px-3.5 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
+            <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] shrink-0 grow items-center whitespace-nowrap px-3.5 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
+            <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-max flex-[9999_1_0%] items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-2 text-[16px] font-semibold text-white disabled:opacity-40">
+              {t('applicantReview.decision.shortlist')}
             </button>
           </div>
           <button type="button" onClick={() => void message()} className="mt-1 flex min-h-10 w-full items-center justify-center text-secondary font-semibold text-hockia-primary">
@@ -906,7 +973,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       )}
       {/* Road to signing bar (D4.1): "…" · Message · the next step. */}
       {p && review && onRoad && (
-        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/94 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex items-center gap-2.5" data-testid="road-bar">
+        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex items-center gap-2.5" data-testid="road-bar">
           {menu.length > 0 && (
             <button type="button" onClick={() => setSheet('menu')} aria-label={t('applicantReview.moreActions')} className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-1" data-testid="road-more">
               <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
@@ -921,7 +988,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
               className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-hockia-primary px-3 text-[16px] font-semibold text-white disabled:opacity-60"
               data-testid="road-main"
             >
-              <span className="truncate">{mainAction === 'make_offer' ? t('applicantReview.road.makeOffer') : mainAction === 'edit_offer' ? t('applicantReview.road.editOffer') : t('applicantReview.road.markSigned')}</span>
+              <span className="line-clamp-2 text-center leading-[1.2]">{mainAction === 'make_offer' ? t('applicantReview.road.makeOffer') : mainAction === 'edit_offer' ? t('applicantReview.road.editOffer') : t('applicantReview.road.markSigned')}</span>
             </button>
           ) : waitingLine ? (
             <span className="flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-[20px] bg-surface-grouped px-3 py-1.5 text-center text-secondary font-semibold leading-[17px] text-ink-2" data-testid="road-waiting">
@@ -931,7 +998,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
         </div>
       )}
       {p && review && !decidable && !onRoad && (
-        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/94 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex items-center gap-2 text-secondary text-ink-2" data-testid="closed-application-note">
+        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex items-center gap-2 text-secondary text-ink-2" data-testid="closed-application-note">
           <Lock className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={2} /> {closedApplicationNote(review.status, firstName)}
           <button type="button" onClick={() => void message()} className="ml-auto shrink-0 font-semibold text-hockia-primary">{t('applicantReview.message')}</button>
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ChevronRight, Plus } from 'lucide-react'
 import Header from '@/components/Header'
 import { useAuthStore } from '@/lib/auth'
 import { useMyBrand } from '@/hooks/useMyBrand'
@@ -15,7 +15,10 @@ import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { OfferRow } from '@/components/brands/offers/OfferParts'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { OfferEditor } from '@/components/brands/offers/OfferEditor'
+import { CampaignSteps } from '@/components/brands/offers/CampaignSteps'
+import { CampaignsAndResults } from '@/components/brands/offers/CampaignsAndResults'
 import { useQuery } from '@tanstack/react-query'
+import { startCreate } from '@/components/create/createStartStore'
 import { logger } from '@/lib/logger'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { fetchMyItemNeeds, setOfferNeed, type Need } from '@/lib/marketplace'
@@ -31,6 +34,7 @@ import {
   type BrandOffer,
   type OfferFields,
   type OfferGroup,
+  campaignSubmitCopy,
 } from '@/lib/brandOffers'
 
 const GROUP_ORDER: OfferGroup[] = ['needs_you', 'live', 'waiting', 'paused_ended']
@@ -43,10 +47,22 @@ type Confirm = { offer: BrandOffer; action: 'pause' | 'end' | 'delete' } | null
  * /dashboard/offers, /dashboard/offers/new, /dashboard/offers/:offerId/edit.
  * Phones push the editor as its own screen; desktop shows it beside the list.
  */
+/**
+ * Where the campaigns list sits in the history while a phone shows it, so an
+ * editor opened on top of it closes back onto that same entry. Closing used to
+ * put a second copy of the list in the editor's place, one more for every
+ * campaign opened (iPhone review, 2026-12-20).
+ */
+let listEntry: number | null = null
+const historyIndex = (): number | null => (window.history.state as { idx?: number } | null)?.idx ?? null
+const isEditorPath = (path: string) => path === '/dashboard/offers/new' || /^\/dashboard\/offers\/[^/]+\/edit$/.test(path)
+
 export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'new' | 'edit' }) {
   const navigate = useNavigate()
   const t = useBrandsT()
   const { offerId } = useParams()
+  // A campaign Hockia AI drafted opens on "Check your campaign" (slice 6).
+  const aiCheck = Boolean((useLocation().state as { aiCheck?: boolean } | null)?.aiCheck)
   const { user, profile } = useAuthStore()
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const { brand, isLoading: brandLoading } = useMyBrand()
@@ -77,6 +93,13 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   }, [isPhone, mode, offerId])
   // A different offer (or a new one) starts from its own saved need.
   useEffect(() => { setNeedDraft(null) }, [offerId, mode, deskOpen])
+  useEffect(() => {
+    if (mode !== 'list') return
+    const at = historyIndex()
+    listEntry = at
+    // Kept only while the next screen is an editor opened right on top of the list.
+    return () => { if (at === null || historyIndex() !== at + 1 || !isEditorPath(window.location.pathname)) listEntry = null }
+  }, [mode])
 
   const editing = mode === 'edit' ? offers.find((o) => o.id === offerId) ?? null : null
   const deskOffer = deskOpen && deskOpen !== 'new' ? offers.find((o) => o.id === deskOpen) ?? null : null
@@ -108,18 +131,24 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   if (profile && profile.role !== 'brand') return <Navigate to="/dashboard/profile" replace />
   if (!brandLoading && !brand) return <Navigate to="/brands/onboarding" replace />
 
-  const openNew = () => (isPhone ? navigate('/dashboard/offers/new') : setDeskOpen('new'))
+  // Phone: the start sheet (Tell Hockia AI, Run again, Start from scratch); desktop keeps its editor.
+  const openNew = () => (isPhone ? startCreate('campaign', navigate) : setDeskOpen('new'))
   const openEdit = (o: BrandOffer) => (isPhone ? navigate(`/dashboard/offers/${o.id}/edit`) : setDeskOpen(o.id))
   const openReport = (o: BrandOffer) => navigate(`/dashboard/offers/${o.id}/report`)
   // An ended campaign cannot be edited: its row opens what it did.
   const openRow = (o: BrandOffer) => (o.status === 'ended' ? openReport(o) : openEdit(o))
   const closeEditor = () => {
     if (!isPhone) setDeskOpen(null)
+    // Opened from the list: back to that entry, at its place. Opened any other
+    // way (a link, the report, Hockia AI): the list takes the editor's place.
+    const here = historyIndex()
+    if (isPhone && listEntry !== null && here === listEntry + 1) navigate(-1)
     // Leave the edit or new address, on desktop too, so closing does not reopen it.
-    if (isPhone || mode !== 'list') navigate('/dashboard/offers', { replace: true })
+    else if (isPhone || mode !== 'list') navigate('/dashboard/offers', { replace: true })
   }
 
-  const doSave = async (id: string | null, current: BrandOffer | null, fields: OfferFields, submit: boolean) => {
+  // `need` (the three-step editor): its own need, inferred or chosen, in place of needDraft.
+  const doSave = async (id: string | null, current: BrandOffer | null, fields: OfferFields, submit: boolean, need?: Need | null) => {
     // A new go-live would pass the limit: say so before sending (B1-limit).
     const goesLiveLater = submit && current?.status !== 'live' && current?.status !== 'paused'
     if (goesLiveLater && live >= OFFER_LIVE_LIMIT) {
@@ -129,10 +158,11 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
     setSaving(submit ? 'submit' : 'draft')
     try {
       const savedId = await save.mutateAsync({ id, fields, submit })
-      if (needDraft && needDraft !== (id ? needs.get(id) : null)) {
-        try { await setOfferNeed(savedId, needDraft); void refetchNeeds() } catch (err) { logger.error('[BrandOffers] need not saved', err) }
+      const wantNeed = need !== undefined ? need : needDraft
+      if (wantNeed && wantNeed !== (id ? needs.get(id) : null)) {
+        try { await setOfferNeed(savedId, wantNeed); void refetchNeeds() } catch (err) { logger.error('[BrandOffers] need not saved', err) }
       }
-      addToast(submit ? t('offersPage.toasts.live') : t('offersPage.toasts.draftSaved'), 'success')
+      addToast(submit ? campaignSubmitCopy(current?.status).toast : t('offersPage.toasts.draftSaved'), 'success')
       closeEditor()
     } catch (err) {
       addToast(offerErrorMessage(err), 'error')
@@ -194,19 +224,21 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
     if (mode === 'edit' && !editing) return <Navigate to="/dashboard/offers" replace />
     return (
       <>
-        <OfferEditor
+        {/* Create with Hockia AI, slice 3: the phone editor in three steps; desktop keeps OfferEditor. */}
+        <CampaignSteps
           key={editing?.id ?? 'new'}
           offer={editing}
           initial={editing ? offerShownFields(editing) : EMPTY_OFFER}
-          brandName={brandName}
+          brandCountryId={brand?.country_id ?? null}
           openToPartners={Boolean(brand?.open_to_partners)}
           userId={user.id}
-          saving={saving}
-          onSave={(fields, submit) => void doSave(editing?.id ?? null, editing, fields, submit)}
-          need={needDraft ?? (editing ? needs.get(editing.id) ?? null : null)}
-          onNeedChange={setNeedDraft}
+          offers={offers}
+          savedNeed={editing ? needs.get(editing.id) ?? null : null}
+          publishing={saving === 'submit'}
+          saveDraft={(id, fields) => save.mutateAsync({ id, fields, submit: false })}
+          onPublish={(id, fields, need) => void doSave(id, id ? offers.find((o) => o.id === id) ?? editing : null, fields, true, need)}
           onCancel={closeEditor}
-          layout="phone"
+          aiCheck={aiCheck}
         />
         <LimitSheet
           open={limitDraft !== null}
@@ -264,6 +296,41 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   )
 
   const body = loading ? <ListSkeleton /> : offers.length === 0 ? empty : list
+
+  const sheets = (
+    <>
+      <ActionsSheet
+        offer={menuFor}
+        countries={menuFor ? names(offerShownFields(menuFor).country_ids).join(', ') : ''}
+        onClose={() => setMenuFor(null)}
+        onEdit={(o) => { setMenuFor(null); openEdit(o) }}
+        onReport={(o) => { setMenuFor(null); openReport(o) }}
+        onDuplicate={(o) => { setMenuFor(null); void runDuplicate(o) }}
+        onResume={(o) => { setMenuFor(null); void runState(o, 'resume').catch(() => undefined) }}
+        onConfirm={(o, action) => { setMenuFor(null); setConfirm({ offer: o, action }) }}
+        cards={isPhone}
+      />
+
+      <OfferConfirmSheet confirm={confirm} onClose={() => setConfirm(null)} onConfirm={(c) => runState(c.offer, c.action)} />
+
+      <LimitSheet
+        open={limitDraft !== null}
+        onClose={() => setLimitDraft(null)}
+        onChoose={() => { setLimitDraft(null); setDeskOpen(null) }}
+        onDraft={() => void saveLimitDraft()}
+      />
+    </>
+  )
+
+  // Phone: Campaigns and results on one screen (Create with Hockia AI slice 4).
+  if (isPhone) {
+    return (
+      <>
+        <CampaignsAndResults offers={offers} loading={loading} empty={empty} onOpen={openRow} onMenu={setMenuFor} onNew={openNew} />
+        {sheets}
+      </>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-surface-subtle" data-testid="brand-offers">
@@ -334,25 +401,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
         )}
       </main>
 
-      <ActionsSheet
-        offer={menuFor}
-        countries={menuFor ? names(offerShownFields(menuFor).country_ids).join(', ') : ''}
-        onClose={() => setMenuFor(null)}
-        onEdit={(o) => { setMenuFor(null); openEdit(o) }}
-        onReport={(o) => { setMenuFor(null); openReport(o) }}
-        onDuplicate={(o) => { setMenuFor(null); void runDuplicate(o) }}
-        onResume={(o) => { setMenuFor(null); void runState(o, 'resume').catch(() => undefined) }}
-        onConfirm={(o, action) => { setMenuFor(null); setConfirm({ offer: o, action }) }}
-      />
-
-      <OfferConfirmSheet confirm={confirm} onClose={() => setConfirm(null)} onConfirm={(c) => runState(c.offer, c.action)} />
-
-      <LimitSheet
-        open={limitDraft !== null}
-        onClose={() => setLimitDraft(null)}
-        onChoose={() => { setLimitDraft(null); setDeskOpen(null) }}
-        onDraft={() => void saveLimitDraft()}
-      />
+      {sheets}
     </div>
   )
 }
@@ -375,10 +424,12 @@ interface ActionsSheetProps {
   onDuplicate: (o: BrandOffer) => void
   onResume: (o: BrandOffer) => void
   onConfirm: (o: BrandOffer, action: 'pause' | 'end' | 'delete') => void
+  /** Phone (export 98): the title, then each action as a card with a chevron. */
+  cards?: boolean
 }
 
 /** B3 / B3-paused: what the brand can do with one offer. */
-function ActionsSheet({ offer, countries, onClose, onEdit, onReport, onDuplicate, onResume, onConfirm }: ActionsSheetProps) {
+function ActionsSheet({ offer, countries, onClose, onEdit, onReport, onDuplicate, onResume, onConfirm, cards = false }: ActionsSheetProps) {
   const t = useBrandsT()
   if (!offer) return null
   const title = offerShownFields(offer).title || t('offersPage.actions.untitled')
@@ -387,7 +438,7 @@ function ActionsSheet({ offer, countries, onClose, onEdit, onReport, onDuplicate
   const edit: Item = {
     key: 'edit',
     label: t('offersPage.actions.edit'),
-    hint: offer.status === 'live' || offer.status === 'paused' ? t('offersPage.actions.editHintLive') : offer.status === 'not_approved' ? t('offersPage.actions.editHintTakenDown') : t('offersPage.actions.editHint'),
+    hint: offer.status === 'live' ? t('offersPage.actions.editHintLive') : offer.status === 'paused' ? t('offersPage.actions.editHintPaused') : offer.status === 'not_approved' ? t('offersPage.actions.editHintTakenDown') : t('offersPage.actions.editHint'),
     run: () => onEdit(offer),
   }
   const dup: Item = { key: 'dup', label: t('offersPage.actions.duplicate'), hint: t('offersPage.actions.duplicateHint'), run: () => onDuplicate(offer) }
@@ -406,6 +457,30 @@ function ActionsSheet({ offer, countries, onClose, onEdit, onReport, onDuplicate
             : [edit, dup, end]
   // Anything that has gone live has something to report.
   const items = offer.live_at ? [report, ...base] : base
+
+  if (cards) {
+    // Export 98 look; the actions and their order stay today's (Addendum 2).
+    return (
+      <BottomSheet open onClose={onClose} ariaLabel={t('offersPage.actions.aria', { title })}>
+        <div className="px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)]" data-testid="offer-actions">
+          <h2 className="px-1 text-[20px] font-bold leading-[25px] text-ink-1">{title}</h2>
+          <ul className="mt-3 space-y-2.5">
+            {items.map((it) => (
+              <li key={it.key}>
+                <button type="button" onClick={it.run} className="flex min-h-[64px] w-full items-center gap-3 rounded-[16px] border border-line bg-white px-4 py-3 text-left active:bg-surface-subtle" data-testid={`offer-action-${it.key}`}>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-body font-semibold ${it.danger ? 'text-status-danger' : 'text-ink-1'}`}>{it.label}</span>
+                    <span className="mt-0.5 block text-secondary text-ink-2">{it.hint}</span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-ink-3" strokeWidth={2} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </BottomSheet>
+    )
+  }
 
   return (
     <BottomSheet open onClose={onClose} ariaLabel={t('offersPage.actions.aria', { title })}>
@@ -435,7 +510,7 @@ function OfferConfirmSheet({ confirm, onClose, onConfirm }: { confirm: Confirm; 
   const shownTitle = offerShownFields(confirm.offer).title
   const copy = {
     pause: { h: t('offersPage.confirm.pauseTitle'), p: shownTitle ? t('offersPage.confirm.pauseBody', { title: shownTitle }) : t('offersPage.confirm.pauseBodyNoTitle'), yes: t('offersPage.confirm.pauseYes'), no: t('offersPage.confirm.pauseNo'), danger: false },
-    end: { h: t('offersPage.confirm.endTitle'), p: shownTitle ? t('offersPage.confirm.endBody', { title: shownTitle }) : t('offersPage.confirm.endBodyNoTitle'), yes: t('offersPage.confirm.endYes'), no: t('offersPage.confirm.endNo'), danger: true },
+    end: { h: t('offersPage.confirm.endTitle'), p: shownTitle ? t('offersPage.confirm.endBody', { title: shownTitle }) : t('offersPage.confirm.endBodyNoTitle'), yes: t('offersPage.confirm.endYes'), no: t(confirm.offer.status === 'paused' ? 'offersPage.confirm.endNoPaused' : 'offersPage.confirm.endNo'), danger: true },
     delete: { h: t('offersPage.confirm.deleteTitle'), p: shownTitle ? t('offersPage.confirm.deleteBody', { title: shownTitle }) : t('offersPage.confirm.deleteBodyNoTitle'), yes: t('offersPage.confirm.deleteYes'), no: t('offersPage.confirm.deleteNo'), danger: true },
   }[confirm.action]
   const run = async () => {
@@ -455,7 +530,7 @@ function OfferConfirmSheet({ confirm, onClose, onConfirm }: { confirm: Confirm; 
         <h2 className="text-title text-ink-1">{copy.h}</h2>
         <p className="mt-2 text-body text-ink-2">{copy.p}</p>
         <Button block variant={copy.danger ? 'danger' : 'primary'} className="mt-5 rounded-full" loading={busy} onClick={() => void run()} data-testid="offer-confirm-yes">{copy.yes}</Button>
-        <Button block variant="tonal" className="mt-3 rounded-full" disabled={busy} onClick={onClose}>{copy.no}</Button>
+        <Button block variant="tonal" className="mt-3 rounded-full" disabled={busy} onClick={onClose} data-testid="offer-confirm-no">{copy.no}</Button>
       </div>
     </BottomSheet>
   )

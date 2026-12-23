@@ -209,6 +209,23 @@ export function offerPill(o: Pick<BrandOffer, 'status' | 'pending_status'>): { l
   }
 }
 
+/**
+ * The words around publishing, by the status the campaign has when the brand
+ * opens it. An edit never changes the status (save_brand_offer keeps a paused
+ * campaign paused), so a paused one is saved, not published, and nobody sees
+ * the change until the brand resumes it.
+ */
+export function campaignSubmitCopy(status: OfferStatus | null | undefined): { button: string; notePhone: string; noteDesktop: string | null; toast: string } {
+  if (status === 'paused') {
+    return { button: tBrands('offerEditor.saveChanges'), notePhone: tBrands('offerEditor.noteChangesPaused'), noteDesktop: tBrands('offerEditor.noteChangesPausedDesktop'), toast: tBrands('offersPage.toasts.changesSavedPaused') }
+  }
+  if (status === 'live') {
+    return { button: tBrands('offerEditor.publishChanges'), notePhone: tBrands('offerEditor.noteChangesPhone'), noteDesktop: tBrands('offerEditor.noteChangesDesktop'), toast: tBrands('offersPage.toasts.changesPublished') }
+  }
+  // New, a draft, or published again after a take-down. Each editor keeps its own note for a new campaign.
+  return { button: tBrands('offerEditor.publish'), notePhone: tBrands('offerEditor.noteNew'), noteDesktop: null, toast: tBrands('offersPage.toasts.live') }
+}
+
 export function liveCount(offers: Pick<BrandOffer, 'status'>[]): number {
   return offers.filter((o) => o.status === 'live').length
 }
@@ -401,6 +418,41 @@ export function offerStatusLine(o: BrandOffer, now: Date = new Date()): string {
         : [countPart('shown', o.shown), linkOptional(o.objective) && !(o.store_visits ?? 0) ? null : countPart('storeVisits', o.store_visits ?? 0), countPart('contacted', o.contacted)].filter(Boolean).join(', '),
     })
   }
+}
+
+/**
+ * The shorter line on the phone's Campaigns and results rows (export 97):
+ * live and ended show only what happened (no zeros, at most two numbers, or
+ * "No member saw it"); a draft says only the owner sees it; the rest keep the
+ * list's line.
+ */
+export function offerShortLine(o: BrandOffer, now: Date = new Date()): string {
+  if (o.status === 'live' || o.status === 'ended') {
+    // Only what happened: zeros left out, at most two numbers (export 97).
+    const parts = isSmallAudience(o)
+      ? [tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })]
+      : ([
+          { key: 'shown', n: o.shown },
+          { key: 'storeVisits', n: o.store_visits ?? 0 },
+          { key: 'contacted', n: o.contacted },
+        ] as { key: 'shown' | 'storeVisits' | 'contacted'; n: number }[])
+          .filter((p) => p.n > 0)
+          .slice(0, 2)
+          .map((p) => countPart(p.key, p.n))
+    if (o.status === 'live') {
+      const counts = parts.length ? parts.join(', ') : tBrands('campaignsHub.noneLive')
+      return [counts, daysLeftLine(o, now)].filter(Boolean).join('. ')
+    }
+    return tBrands('offers.status.ended', { date: shortDate(o.ended_at ?? o.updated_at), counts: `${parts.length ? parts.join(', ') : tBrands('campaignsHub.noneEnded')}.` })
+  }
+  if (o.status === 'draft' || o.status === 'in_review') return tBrands('campaignsHub.draftLine')
+  return offerStatusLine(o, now)
+}
+
+/** Phone order (export 97): live, drafts, paused, taken down, ended. */
+export function hubOrder(o: Pick<BrandOffer, 'status' | 'pending_status'>): number {
+  if (o.status === 'not_approved' || o.pending_status === 'not_approved') return 3
+  return { live: 0, draft: 1, in_review: 1, paused: 2, ended: 4 }[o.status as 'live'] ?? 4
 }
 
 /** The offer as members will see it: a pending change wins over the live copy. */

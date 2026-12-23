@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '@/lib/auth'
 import { useProfileT } from '@/i18n/ns/profile'
+import { cn } from '@/lib/utils'
+import { buttonClassName } from '@/components/ui/buttonClasses'
 
 /**
  * Anon-only footer CTA shown at the bottom of public profile pages.
@@ -8,8 +10,12 @@ import { useProfileT } from '@/i18n/ns/profile'
  * Renders nothing if the viewer is logged in — the footer is meant to
  * convert external visitors who arrived from a WhatsApp/email/LinkedIn
  * share, not to nag existing users on their own profile.
+ *
+ * On the phone a profile keeps its Connect / Message bar fixed at the bottom:
+ * the card sits in the space the page leaves for it and ends above it.
+ * `aboveActionBar` is false on a page with no such bar (a brand not found).
  */
-export default function PublicProfileFooterCTA() {
+export default function PublicProfileFooterCTA({ aboveActionBar = true }: { aboveActionBar?: boolean }) {
   const user = useAuthStore((s) => s.user)
   const t = useProfileT()
   if (user) return null
@@ -17,21 +23,14 @@ export default function PublicProfileFooterCTA() {
   return (
     <div
       data-testid="public-profile-footer-cta"
-      className="mx-auto mt-10 max-w-3xl px-4 pb-10 md:pb-14"
+      className={cn('mx-auto max-w-3xl px-4 pb-10 lg:mt-10 lg:pb-14', aboveActionBar ? 'max-lg:-mt-[calc(84px+env(safe-area-inset-bottom))] max-lg:pb-[calc(96px+env(safe-area-inset-bottom))]' : 'mt-10')}
     >
-      <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm md:p-8">
-        <p className="text-sm font-semibold uppercase tracking-wide text-hockia-primary">
-          {t('publicProfileFooterCTA.eyebrow')}
-        </p>
-        <h2 className="mt-2 text-lg font-bold text-gray-900 md:text-xl">
-          {t('publicProfileFooterCTA.title')}
-        </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-gray-600">
-          {t('publicProfileFooterCTA.body')}
-        </p>
+      <div className="rounded-card border border-line bg-white p-6 text-center shadow-card">
+        <h2 className="text-[20px] font-semibold leading-6 text-ink-1">{t('publicProfileFooterCTA.title')}</h2>
+        <p className="mx-auto mt-2 max-w-md text-body text-ink-2">{t('publicProfileFooterCTA.body')}</p>
         <Link
           to="/signup"
-          className="mt-5 inline-flex items-center justify-center rounded-lg bg-hockia-primary px-5 py-2.5 text-sm font-medium text-white hover:bg-[#6B20D4]"
+          className={buttonClassName({ variant: 'tonal', className: 'mt-5' })}
         >
           {t('publicProfileFooterCTA.signUp')}
         </Link>

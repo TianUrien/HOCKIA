@@ -108,7 +108,7 @@ export function CommunityFiltersDrawer({ state, resultCount, euCount = null, onS
 
   if (isPhone) {
     return (
-      <BottomSheet open={showFilters} onClose={close} ariaLabel={t('filters.title')}>
+      <BottomSheet open={showFilters} onClose={close} ariaLabel={t('filters.title')} initialFocus="panel">
         <div className="flex flex-col gap-5 px-5 pb-2 pt-1" data-testid="community-filters-sheet">
           <div className="flex items-center justify-between">
             <h2 className="text-[22px] font-bold leading-[27px] tracking-[-0.006em] text-ink-1">{t('filters.title')}</h2>
@@ -172,16 +172,18 @@ export function CommunityFiltersDrawer({ state, resultCount, euCount = null, onS
             />
           )}
 
-          <button type="button" onClick={close} className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full', block: true })} data-testid="community-filter-show">
-            {showLabel}
-          </button>
+          <div data-sheet-footer="" className="sticky bottom-0 -mx-5 -mb-2 border-t border-line bg-white px-5 pb-1 pt-3">
+            <button type="button" onClick={close} className={buttonClassName({ variant: 'primary', size: 'large', radius: 'rounded-full', block: true })} data-testid="community-filter-show">
+              {showLabel}
+            </button>
+          </div>
         </div>
       </BottomSheet>
     )
   }
 
   return (
-    <BottomSheet open={showFilters} onClose={close} ariaLabel={t('filters.title')}>
+    <BottomSheet open={showFilters} onClose={close} ariaLabel={t('filters.title')} initialFocus="panel">
       <div className="flex flex-col gap-[18px] px-5 pb-2 pt-1">
         <div className="flex items-center justify-between">
           <h2 className="text-title text-ink-1">{t('filters.title')}</h2>
@@ -240,13 +242,15 @@ export function CommunityFiltersDrawer({ state, resultCount, euCount = null, onS
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={close}
-          className="mt-1 flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white"
-        >
-          {showLabel}
-        </button>
+        <div data-sheet-footer="" className="sticky bottom-0 -mx-5 -mb-2 border-t border-line bg-white px-5 pb-1 pt-3">
+          <button
+            type="button"
+            onClick={close}
+            className="flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white"
+          >
+            {showLabel}
+          </button>
+        </div>
       </div>
     </BottomSheet>
   )

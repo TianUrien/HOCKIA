@@ -17,6 +17,7 @@ vi.mock('@/lib/homeInstrumentation', () => ({
   recordModuleImpression: vi.fn(),
   trackModuleClick: vi.fn(),
 }))
+vi.mock('@/hooks/useCountries', async () => ({ ...await vi.importActual<object>('@/hooks/useCountries'), useCountries: () => ({ countries: [{ id: 1, code: 'ES', name: 'Spain', common_name: null, flag_emoji: null }, { id: 2, code: 'AR', name: 'Argentina', common_name: null, flag_emoji: null }] }) }))
 vi.mock('@/components/Avatar', () => ({ default: () => <div data-testid="avatar" /> }))
 vi.mock('@/components', () => ({ Avatar: () => <div data-testid="avatar" /> }))
 
@@ -72,6 +73,30 @@ const setViewer = (role: string | null, recruits = false) => {
   authState.user = role ? { id: 'viewer-1' } : null
   authState.profile = role ? { id: 'viewer-1', role, coach_recruits_for_team: recruits } : null
 }
+
+// iPhone review 2026-12-20: the name was cut by tags the search had already asked for.
+describe('DiscoverResultCard, the name first', () => {
+  const card = (r: DiscoverResult, props = {}) => render(<MemoryRouter><DiscoverResultCard result={r} {...props} /></MemoryRouter>)
+  const eu = { ...result, full_name: 'Maximiliana Fernández de la Vega', nationality_country_id: 2, nationality2_country_id: 1, nationality_name: 'Argentina', nationality2_name: 'Spain', open_to_play: true } as DiscoverResult
+
+  it('the name has its line to itself and is never cut; EU shows with either passport', () => {
+    setViewer('player')
+    card(eu)
+    const name = screen.getByTestId('ai-result-name')
+    expect(name).toHaveTextContent(/^Maximiliana Fernández de la Vega$/)
+    expect(name.className).not.toMatch(/truncate|line-clamp/)
+    expect(screen.getByText('EU')).toBeInTheDocument()
+  })
+
+  it('does not repeat what the search asked for', () => {
+    setViewer('player')
+    const { unmount } = card(eu)
+    expect(screen.getByTestId('ai-result-tags')).toHaveTextContent('Player')
+    unmount()
+    card(eu, { roleAsked: true, openAsked: true })
+    expect(screen.queryByTestId('ai-result-tags')).toBeNull()
+  })
+})
 
 describe('DiscoverResultCard — fit pills are recruiter-only', () => {
   const renderCard = (r: DiscoverResult = result) =>

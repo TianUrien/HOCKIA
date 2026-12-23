@@ -34,6 +34,7 @@
  *     write will silently 403.
  */
 
+import { dropScreenStills } from '@/lib/edgeBack'
 import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import { supabase } from '@/lib/supabase'
@@ -150,6 +151,10 @@ export interface UseRecruitingContextResult {
   kindNone: KindNone
   available: RecruitingContextRow[]
   loading: boolean
+  /** True until this recruiter's first read has answered (or failed, or taken
+   *  3 s): a screen must not say "Not set" before that. Never true again
+   *  afterwards, and never for someone who does not recruit. */
+  pending: boolean
   error: string | null
   /** Switch the active context via atomic RPC. */
   activate: (id: string) => Promise<void>
@@ -186,6 +191,8 @@ interface RecruitingContextStoreState {
   eligibleRole: 'club' | 'coach' | null
   rows: RecruitingContextRow[]
   loading: boolean
+  /** The owner whose first read answered, failed or ran out of time. */
+  answeredFor: string | null
   error: string | null
   /** Set on the first fetch attempt for a given owner so consumers
    *  can avoid re-triggering it from every mount. */
@@ -247,6 +254,9 @@ function eligibleRecruiterRole(
  */
 let latestFetchToken = 0
 
+/** How long a screen may wait for the first read before it shows itself without a context. */
+const CONTEXT_WAIT_MS = 3000
+
 /** Shared fetch implementation used by both ensureFetched (first-mount)
  *  and refresh (forced). Writes results into the store via the
  *  injected setter so caller-specific state (loading, fetchedForOwner)
@@ -266,7 +276,7 @@ async function doFetch(
   if (myToken !== latestFetchToken) return
   if (fetchError) {
     reportSupabaseError('useRecruitingContext.fetch', fetchError)
-    set({ error: tCommon('savedLists.contextsLoadFailed'), loading: false })
+    set({ error: tCommon('savedLists.contextsLoadFailed'), loading: false, answeredFor: ownerId })
     return
   }
   // Flatten the embedded role status onto the row (round 6: fallback
@@ -275,7 +285,7 @@ async function doFetch(
     ...r,
     opportunity_status: opportunity?.status ?? null,
   }))
-  set({ rows, loading: false })
+  set({ rows, loading: false, answeredFor: ownerId })
 }
 
 /** Exported for unit tests. Production code should use the
@@ -289,6 +299,7 @@ export const useRecruitingContextStore = create<RecruitingContextStoreState>((se
   // ensureFetched effect runs) doesn't flash the empty-state chip
   // for clubs that DO have an auto-seeded context.
   loading: true,
+  answeredFor: null,
   error: null,
   fetchedForOwner: null,
   viewKind: null,
@@ -306,6 +317,7 @@ export const useRecruitingContextStore = create<RecruitingContextStoreState>((se
       ownerId,
       eligibleRole,
       rows: [],
+      answeredFor: null,
       error: null,
       fetchedForOwner: null,
       kindNone: NO_KIND_NONE,
@@ -324,7 +336,9 @@ export const useRecruitingContextStore = create<RecruitingContextStoreState>((se
     // fetch will populate rows.
     if (fetchedForOwner === ownerId) return
     set({ fetchedForOwner: ownerId, loading: true, error: null })
+    const limit = setTimeout(() => { if (get().ownerId === ownerId) set({ answeredFor: ownerId }) }, CONTEXT_WAIT_MS)
     await doFetch(ownerId, set)
+    clearTimeout(limit)
   },
 
   refresh: async () => {
@@ -512,6 +526,7 @@ export const useRecruitingContextStore = create<RecruitingContextStoreState>((se
   clearError: () => set({ error: null }),
 
   roleStatusChanged: async (opportunityId, status) => {
+    dropScreenStills()
     const { ownerId, eligibleRole, rows, refresh, activate } = get()
     if (!ownerId || !eligibleRole) return
     const hit = rows.filter((r) => r.opportunity_id === opportunityId)
@@ -557,6 +572,7 @@ export function useRecruitingContext(): UseRecruitingContextResult {
 
   const rows = useRecruitingContextStore((s) => s.rows)
   const loading = useRecruitingContextStore((s) => s.loading)
+  const answeredFor = useRecruitingContextStore((s) => s.answeredFor)
   const error = useRecruitingContextStore((s) => s.error)
   const setViewer = useRecruitingContextStore((s) => s.setViewer)
   const ensureFetched = useRecruitingContextStore((s) => s.ensureFetched)
@@ -586,6 +602,7 @@ export function useRecruitingContext(): UseRecruitingContextResult {
     kindNone,
     available: rows,
     loading,
+    pending: isRecruitingViewer(viewer) && answeredFor !== viewerId,
     error,
     activate,
     clearActive,

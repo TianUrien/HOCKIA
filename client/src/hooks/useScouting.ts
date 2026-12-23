@@ -171,7 +171,7 @@ export function useScoutingContext() {
   const viewer = useAuthStore((s) => s.profile)
   const recruits = isRecruitingViewer(viewer)
   const viewerId = viewer?.id ?? null
-  const { active, available, loading, activate, clearActive, activateForOpportunity } = useRecruitingContext()
+  const { active, available, loading, pending, activate, clearActive, activateForOpportunity } = useRecruitingContext()
   const { data: openRoles = [] } = useQuery({
     queryKey: ['scouting', 'open-roles', viewerId],
     enabled: recruits && !!viewerId,
@@ -189,25 +189,28 @@ export function useScoutingContext() {
     },
   })
   const roleIds = openRoles.map((r) => r.id)
-  const { data: pending = [] } = useQuery({
-    queryKey: ['scouting', 'to-review', viewerId, roleIds.join(',')],
+  const { data: applications = [] } = useQuery({
+    queryKey: ['scouting', 'applications', viewerId, roleIds.join(',')],
     enabled: recruits && roleIds.length > 0,
     staleTime: 60_000,
-    queryFn: async (): Promise<string[]> => {
-      const { data, error } = await supabase.from('opportunity_applications').select('opportunity_id').in('opportunity_id', roleIds).eq('status', 'pending')
+    queryFn: async (): Promise<{ opportunity_id: string; status: string }[]> => {
+      const { data, error } = await supabase.from('opportunity_applications').select('opportunity_id, status').in('opportunity_id', roleIds)
       if (error) throw error
-      return ((data ?? []) as { opportunity_id: string }[]).map((a) => a.opportunity_id)
+      return (data ?? []) as { opportunity_id: string; status: string }[]
     },
   })
   const roles = useMemo(() => {
-    const m = new Map<string, { title: string; toReview: number }>()
-    for (const r of openRoles) m.set(r.id, { title: r.title, toReview: pending.filter((id) => id === r.id).length })
+    const m = new Map<string, { title: string; toReview: number; total: number }>()
+    for (const r of openRoles) {
+      const own = applications.filter((a) => a.opportunity_id === r.id)
+      m.set(r.id, { title: r.title, toReview: own.filter((a) => a.status === 'pending').length, total: own.length })
+    }
     return m
-  }, [openRoles, pending])
+  }, [openRoles, applications])
   const ctx = active as ContextLike | null
   const role = ctx?.opportunity_id ? openRoles.find((r) => r.id === ctx.opportunity_id) ?? null : null
   const roleTitle = ctx?.type === 'opportunity' ? role?.title ?? ctx.label ?? null : null
-  return { recruits, viewer, ctx, contexts: available as ContextLike[], loading, openRoles, roles, role, roleTitle, activate, clearActive, activateForOpportunity }
+  return { recruits, viewer, ctx, contexts: available as ContextLike[], loading, pending, openRoles, roles, role, roleTitle, activate, clearActive, activateForOpportunity }
 }
 
 /** The club's own league for the active target — named in the notice when it has no level. */

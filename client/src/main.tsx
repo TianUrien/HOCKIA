@@ -18,10 +18,12 @@ import { claimStaleChunkRecovery, handleStaleChunkRejection, isSafeSilentUpdate,
 import { hasPersistedSession } from './lib/persistedSession'
 import { showUpdatePrompt } from './lib/updatePromptRoot'
 import { Capacitor } from '@capacitor/core'
-import { hasAnalyticsConsent, enableGA4 } from './lib/cookieConsent'
+import { hasAnalyticsConsent, enableGA4, onConsentChange } from './lib/cookieConsent'
 import { initPostHog } from './lib/posthog'
 import { initNativeBack } from './lib/nativeBack'
 import { applyResolvedLanguage, startupNeedsCatalogs } from './i18n'
+import { loadPublicPage } from './lib/landingRoute'
+import { isSpanishSite } from './lib/publicHome'
 import { LanguageBoundary } from './i18n/LanguageBoundary'
 import { rerouteSpentEmailLink } from './lib/spentEmailLink'
 
@@ -75,6 +77,21 @@ initSentry()
 // Attach the heavyweight integrations once the page has painted and the
 // main thread is idle. Errors before this point are still captured by the
 // minimal init above; we only defer performance tracing and replay.
+// Recording a visit needs a yes to the cookie question (founder 2026-12-21).
+// Error reports themselves do not depend on it.
+let replayStopped: Promise<void> | undefined
+const followConsentWithReplay = () => {
+  const replay = Sentry.getReplay()
+  if (!hasAnalyticsConsent()) {
+    replayStopped = replay?.stop()
+  } else if (!replay) Sentry.addIntegration(Sentry.replayIntegration())
+  else if (replayStopped) {
+    // Accepted again in the same visit: from here on, kept only if an error happens.
+    const stopped = replayStopped
+    replayStopped = undefined
+    void stopped.then(() => { if (hasAnalyticsConsent()) replay.startBuffering() }).catch(() => {})
+  }
+}
 const attachDeferredSentryIntegrations = () => {
   try {
     // idleTimeout 3 s (default 1 s): Home loads in waves, and requests that
@@ -83,7 +100,10 @@ const attachDeferredSentryIntegrations = () => {
     Sentry.addIntegration(Sentry.browserTracingIntegration({ idleTimeout: 3000 }))
     // Disable session replay on native — sends user interaction data to
     // sentry.io which Apple considers third-party tracking (Guideline 5.1.2)
-    if (!isNativePlatform) Sentry.addIntegration(Sentry.replayIntegration())
+    if (!isNativePlatform) {
+      followConsentWithReplay()
+      onConsentChange(followConsentWithReplay)
+    }
   } catch (e) {
     logger.debug('[SENTRY] deferred integration attach failed', e)
   }
@@ -156,10 +176,18 @@ paintBootLaunchCanvas()
 // Interface language: English renders at once. Any other stored choice waits
 // for its catalogs (bundled on native, cached on the web) so the first frame
 // is already in that language; after 2 s it starts in English and switches
-// when they arrive.
+// when they arrive. "/es/…" waits longer: its Spanish page is already on screen.
 const mount = () => createRoot(document.getElementById('root')!).render(<RootApp />)
+const startup: Promise<unknown>[] = []
 if (startupNeedsCatalogs()) {
-  void Promise.race([applyResolvedLanguage(), new Promise((resolve) => setTimeout(resolve, 2000))]).finally(mount)
+  startup.push(Promise.race([applyResolvedLanguage(), new Promise((resolve) => setTimeout(resolve, isSpanishSite(window.location.pathname) ? 10_000 : 2000))]))
+}
+// Public site: the prerendered HTML stays up until its chunk is here. A
+// failed load mounts anyway, and the route's own retry takes over.
+const publicPage = IS_NATIVE ? null : loadPublicPage(window.location.pathname)
+if (publicPage) startup.push(publicPage)
+if (startup.length > 0) {
+  void Promise.allSettled(startup).then(mount)
 } else {
   mount()
 }

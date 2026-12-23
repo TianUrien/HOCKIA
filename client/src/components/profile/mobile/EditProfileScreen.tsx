@@ -1,3 +1,7 @@
+import { skillText } from '@/lib/skillText'
+import { hapticSuccess } from '@/lib/haptics'
+import { DateInput } from '@/components/ui/DateInput'
+import { useHideTabBar } from '@/lib/navChrome'
 import { useImageCrop } from '@/components/media/ImageCropProvider'
 import { imageKindForRole, uploadIdentityImage } from '@/lib/identityImage'
 import { deleteOrgImage } from '@/lib/orgImageUpload'
@@ -36,11 +40,12 @@ import { nationalityLine } from '@/lib/nationalityLine'
 import { categoryToDisplay, playingCategoryToLegacyGender, type PlayingCategory } from '@/lib/hockeyCategories'
 import { pruneSpecialistSkillsForPosition } from '@/lib/specialistSkills'
 import { DURATION_LABEL, RELOCATION_LABEL } from '@/lib/candidateIntent'
-import { cleanSocialLinks, validateSocialLinks, type SocialLinks } from '@/lib/socialLinks'
+import { cleanSocialLinks, socialPlatformName, validateSocialLinks, type SocialLinks } from '@/lib/socialLinks'
 import { useProfileEditT } from '@/i18n/ns/profileEdit'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { dayFirst } from '@/lib/dayFirst'
 import { placeText } from '@/i18n/countryNames'
+import { BIO_MAX } from '@/lib/aboutDraft'
 
 /**
  * Edit profile (Figma 101:585): everything the profile shows, as one grouped
@@ -67,7 +72,6 @@ interface EditProfileScreenProps {
 
 const POSITIONS = ['goalkeeper', 'defender', 'midfielder', 'forward'] as const
 const NAME_MAX = 80
-const BIO_MAX = 1500
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** "Oct 2026" in English; the interface language's short month and year otherwise. */
 const monthYear = (iso: string | null | undefined) => {
@@ -100,8 +104,10 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export default function EditProfileScreen({ field = null, onDone, onOpenPassports, onOpenToPlay }: EditProfileScreenProps) {
+  // A pushed edit screen with Back / Done: the floating tab bar would cover its last rows (iOS hides it here too).
+  useHideTabBar(true)
   const t = useProfileEditT()
-  const { user, profile, refreshProfile } = useAuthStore()
+  const { user, profile, refreshProfile, setProfile } = useAuthStore()
   const addToast = useToastStore((s) => s.addToast)
   const { countries, getCountryById } = useCountries()
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -112,6 +118,9 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
   const [error, setError] = useState<string | null>(null)
   // Draft of the field being edited — reset every time an editor opens.
   const [draft, setDraft] = useState<Record<string, unknown>>({})
+  // Text typed into an editor whose instant save failed: the editor reopens
+  // with it, so nothing the member wrote is lost.
+  const keepDraft = useRef<Record<string, unknown> | null>(null)
   const clubCrest = useWorldClubLogo((draft.current_world_club_id as string | null | undefined) ?? profile?.current_world_club_id ?? null)
   const { league } = usePlayerLeague({
     playerId: profile?.role === 'player' ? profile.id : null,
@@ -148,7 +157,9 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
       relocation_countries_open: profile.relocation_countries_open ?? [],
       contact_email: profile.contact_email ?? '',
       social_links: (profile.social_links ?? {}) as SocialLinks,
+      ...keepDraft.current,
     })
+    keepDraft.current = null
   }, [editing, profile])
 
   if (!profile || !user) return null
@@ -172,6 +183,42 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
     } finally {
       setSaving(false)
     }
+  }
+
+  // Saves without a wait (UX review 2026-12-14): Save closes the sheet at
+  // once and the profile shows the change before the write answers. If the
+  // write fails, the old value comes back, a toast says so and the editor
+  // reopens with what the member typed.
+  const persistInstantly = (field: EditField, patch: Record<string, unknown>, failedKey: 'mobileEdit.errors.saveFailed' | 'mobileEdit.errors.bioSaveFailed' = 'mobileEdit.errors.saveFailed') => {
+    const before = profile
+    void hapticSuccess()
+    const typed = draft
+    setError(null)
+    setProfile({ ...profile, ...patch })
+    setEditing(null)
+    void (async () => {
+      try {
+        const { error: updateError } = await supabase.from('profiles').update(patch as never).eq('id', user.id)
+        if (updateError) throw updateError
+        invalidateProfile({ userId: user.id, reason: 'edit-profile-field' })
+        void refreshProfile()
+      } catch (err) {
+        logger.error('[EditProfileScreen] instant save failed', err)
+        // Put back only the fields this save changed, and only if nothing
+        // newer replaced them: other edits made meanwhile stay.
+        const now = useAuthStore.getState().profile
+        if (now) {
+          const restore: Record<string, unknown> = {}
+          for (const key of Object.keys(patch)) {
+            if (now[key as keyof typeof now] === patch[key]) restore[key] = before[key as keyof typeof before]
+          }
+          setProfile({ ...now, ...restore })
+        }
+        keepDraft.current = typed
+        addToast(t(failedKey), 'error')
+        setEditing(field)
+      }
+    })()
   }
 
   const save = async () => {
@@ -235,7 +282,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
       case 'about': {
         const bio = d<string>('bio').trim()
         if (bio.length > BIO_MAX) return setError(t('mobileEdit.errors.bioTooLong', { max: BIO_MAX }))
-        return persist({ bio: bio || null })
+        return persistInstantly('about', { bio: bio || null }, 'mobileEdit.errors.bioSaveFailed')
       }
       case 'availability':
         return persist({ available_from: d<string>('available_from') || null, availability_duration: d<string>('availability_duration') || null })
@@ -311,9 +358,9 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
   }
 
   return (
-    <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="edit-profile-screen">
+    <div className="min-h-screen bg-white pb-[calc(env(safe-area-inset-bottom)+2rem)] lg:hidden" data-testid="edit-profile-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={t('mobileEdit.screen.parent')} title={t('mobileEdit.screen.title')} onBack={onDone} trailing={<button type="button" onClick={onDone} className="h-11 px-3 text-row font-semibold text-hockia-primary">{t('mobileEdit.screen.done')}</button>} />
+        <DetailNavBar parent={t('mobileEdit.screen.parent')} title={t('mobileEdit.screen.title')} onBack={onDone} trailing={<button type="button" onClick={onDone} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('mobileEdit.screen.done')}</button>} />
       </div>
 
       <div className="px-5">
@@ -344,7 +391,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
           {p.role === 'player'
             ? <Row label={t('mobileEdit.rows.league')} value={leagueLine} locked={league?.source === 'club'} onClick={() => setEditing('club')} />
             : null}
-          <Row label={t('mobileEdit.rows.skills')} value={(p.specialist_skills ?? []).map((sk) => humanizeToken(sk)).join(', ') || null} onClick={() => setEditing('skills')} />
+          <Row label={t('mobileEdit.rows.skills')} value={(p.specialist_skills ?? []).map((sk) => skillText(sk)).join(', ') || null} onClick={() => setEditing('skills')} />
           <Row label={t('mobileEdit.rows.about')} value={p.bio?.trim() || null} onClick={() => setEditing('about')} />
         </Group>
 
@@ -370,7 +417,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
 
         <Group label={t('mobileEdit.screen.contactLinks')}>
           <Row label={t('mobileEdit.rows.contact')} value={p.contact_email?.trim() || null} onClick={() => setEditing('contact')} />
-          <Row label={t('mobileEdit.rows.links')} value={links.length ? links.map((k) => humanizeToken(k)).join(', ') : null} onClick={() => setEditing('links')} />
+          <Row label={t('mobileEdit.rows.links')} value={links.length ? links.map(socialPlatformName).join(', ') : null} onClick={() => setEditing('links')} />
         </Group>
       </div>
 
@@ -394,7 +441,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
                 </>
               )}
 
-              {editing === 'category' && <PlayingCategorySelector value={d<PlayingCategory | null>('playing_category') ?? null} onChange={(next) => set({ playing_category: next })} idPrefix="edit-category" />}
+              {editing === 'category' && <PlayingCategorySelector value={d<PlayingCategory | null>('playing_category') ?? null} onChange={(next) => set({ playing_category: next })} idPrefix="edit-category" appearance="chips" />}
 
               {editing === 'dob' && (
                 <>
@@ -447,7 +494,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
                 />
               )}
 
-              {editing === 'skills' && <SpecialistSkillsSelect value={d<string[]>('specialist_skills') ?? []} onChange={(value) => set({ specialist_skills: value })} position={profile.position} />}
+              {editing === 'skills' && <SpecialistSkillsSelect value={d<string[]>('specialist_skills') ?? []} onChange={(value) => set({ specialist_skills: value })} position={profile.position} appearance="chips" />}
 
               {editing === 'about' && (
                 <>
@@ -459,7 +506,7 @@ export default function EditProfileScreen({ field = null, onDone, onOpenPassport
               {editing === 'availability' && (
                 <>
                   <div><label htmlFor="edit-available-from" className={fieldLabel}>{t('mobileEdit.sheet.availableFrom')}</label>
-                    <input id="edit-available-from" type="date" value={d<string>('available_from') ?? ''} onChange={(e) => set({ available_from: e.target.value })} className={input} /></div>
+                    <DateInput id="edit-available-from" value={d<string>('available_from') ?? ''} onChange={(e) => set({ available_from: e.target.value })} className={input} /></div>
                   <div><label htmlFor="edit-duration" className={fieldLabel}>{t('mobileEdit.sheet.forHowLong')}</label>
                     <select id="edit-duration" value={d<string>('availability_duration') ?? ''} onChange={(e) => set({ availability_duration: e.target.value })} className={fieldSelect}>
                       <option value="">{t('mobileEdit.sheet.notSet')}</option>{Object.entries(DURATION_LABEL).map(([value, text]) => <option key={value} value={value}>{text}</option>)}

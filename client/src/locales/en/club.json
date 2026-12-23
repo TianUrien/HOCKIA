@@ -17,7 +17,7 @@
   "roleViewerGate": {
     "coachOnPlayerRole": "This opportunity is for players. Coaching opportunities are in Opportunities.",
     "playerOnCoachRole": "This opportunity is for coaches. Player opportunities are in Opportunities.",
-    "umpireBrowse": "You can browse opportunities here. Umpiring opportunities and assessments will live here when we open them.",
+    "umpireBrowse": "You can look at these opportunities, but umpires can't apply to them.",
     "brandBrowse": "You can browse opportunities here. Applying is for players and coaches."
   },
   "submitApplication": {
@@ -31,8 +31,8 @@
   "postRoleLib": {
     "otherCoach": "Other",
     "teams": {
-      "men": "Men",
-      "women": "Women",
+      "men": "Men’s",
+      "women": "Women’s",
       "mixed": "Mixed",
       "boys": "Boys",
       "girls": "Girls"
@@ -70,6 +70,7 @@
       "titleLength": "Keep the title to {{max}} characters.",
       "skill": "Pick a specialist skill, or make it nice to have.",
       "location": "Add where the opportunity is.",
+      "locationCity": "Add the city where the opportunity is.",
       "descriptionLength": "Keep “About the opportunity” to {{max}} characters."
     },
     "check": {
@@ -490,20 +491,6 @@
     "whoNone": "Prefer not to say",
     "privateNote": "Only you and Hockia see this answer. Nothing is published."
   },
-  "postRoleStart": {
-    "title": "Post an opportunity",
-    "aiTitle": "Start with Hockia AI",
-    "aiSub": "Beta. Say it in your own words",
-    "aiPlaceholder": "Left back for our men’s 1st team, paid, with housing, from January",
-    "aiAria": "Describe the opportunity in your own words",
-    "drafting": "Drafting your opportunity…",
-    "draft": "Draft my opportunity",
-    "aiNote": "Hockia AI fills in the opportunity, the offer and the description. Nothing is posted until you check it.",
-    "postAgain": "Post again",
-    "againRow": "{{title}}, {{team}} team",
-    "scratch": "Start from scratch",
-    "scratchSub": "The three steps, empty"
-  },
   "rolePosted": {
     "close": "Close",
     "pushBody": "A notification for each applicant and before one closes.",
@@ -517,9 +504,9 @@
     "niceToHave": "Nice to have"
   },
   "newContextSheet": {
-    "saved": "Context saved. Ranking for it now.",
-    "saveFailed": "Could not save the context. Try again.",
-    "title": "New context",
+    "saved": "Search saved. People are now ranked for it.",
+    "saveFailed": "Couldn't save the search. Try again.",
+    "title": "New search",
     "intro": "A saved search for scouting without a posting. Only you see this.",
     "close": "Close",
     "position": "Position",
@@ -630,6 +617,8 @@
       "notSet": "Not set",
       "where": "Where",
       "fromClub": "From your club profile.",
+      "fromLocation": "From your location.",
+      "cityMissing": "Add the city.",
       "addCity": "Add a city",
       "pay": "Pay",
       "package": "Package",
@@ -666,6 +655,35 @@
     "saveAsDraft": {
       "title": "Save as draft?",
       "body": "Keep what you’ve written and finish the opportunity later from Opportunities."
+    },
+    "phone": {
+      "title1": "Who are you looking for?",
+      "moreDetail": "Add more detail",
+      "moreDetailPlayer": "Title, level, skills, cover photo",
+      "moreDetailCoach": "Title, level, cover photo",
+      "detailTitle": "More detail",
+      "done": "Done",
+      "change": "Change",
+      "starts": "Starts",
+      "included": "What is included",
+      "mustTitle": "What is a must?",
+      "mustNote": "Players who match a must rank first. It never hides anyone.",
+      "mustAdd": "Add {{items}} in step 1 or 2 to use them here.",
+      "mustPay": "pay",
+      "mustLevel": "level",
+      "mustSkills": "skills",
+      "chipSkills": "Skills",
+      "chipLevel": "Level",
+      "chipPay": "Pay",
+      "chipLocation": "Location",
+      "chipStart": "Start date",
+      "aboutPlaceholder": "A few lines about the team and the season",
+      "startsOn": "Starts {{date}}",
+      "startsNow": "Starts immediately",
+      "autosaving": "Saving…",
+      "autosaved": "Saved",
+      "autosaveFailed": "Not saved",
+      "autosaveRetry": "Not saved. Tap to try again."
     }
   },
   "recruitingCopy": {
@@ -741,7 +759,7 @@
     "toast": {
       "shortlisted": "{{name}} shortlisted",
       "maybe": "{{name}} marked maybe",
-      "declined": "{{name}} declined"
+      "declined": "{{name}} marked not a fit"
     }
   },
   "inviteLanding": {
@@ -780,7 +798,7 @@
     "unsorted": "Unsorted",
     "backAria": "Back to status options",
     "reasonHeading": "Reason for “{{status}}”, optional",
-    "skipReason": "Skip — just set status",
+    "skipReason": "Skip, just set the status",
     "clear": "Clear",
     "viewProfile": "View Profile"
   },
@@ -802,7 +820,8 @@
     "review_other": "Review {{count}} applicants",
     "viewApplicants": "View applicants",
     "noApplicants": "No applicants yet",
-    "openApplicantsAria": "Open applicants",
+    "noApplicantsClosed": "No applicants",
+    "openApplicantsAria": "Open applicants for {{title}}",
     "stat": {
       "toReview": "To review",
       "shortlisted": "Shortlisted",
@@ -819,15 +838,23 @@
     "statusAria": "Opportunity status",
     "segment": {
       "open": "Open",
-      "closed": "Closed"
+      "closed": "Closed",
+      "drafts": "Drafts"
     },
     "postOpportunity": "Post an opportunity",
     "repliesHeading": "Your replies in the last 30 days",
     "repliesAria": "Applicants answered",
-    "postRole": "Post a role",
+    "postRole": "Post an opportunity",
     "noClosed": "No closed opportunities yet.",
     "findPlayers": "Find players for this opportunity",
-    "shortlist": "Shortlist"
+    "shortlist": "Shortlist",
+    "draftMore": "More actions for {{title}}",
+    "deleteTitle": "Delete this draft?",
+    "deleteBody": "“{{title}}” was never posted. Deleting it cannot be undone.",
+    "deleteConfirm": "Delete draft",
+    "deleteKeep": "Keep it",
+    "deleteFailed": "The draft could not be deleted. Try again.",
+    "deleted": "Draft deleted"
   },
   "dashboard": {
     "docTitle": {
@@ -871,6 +898,16 @@
     "signInConnections": "Sign in to see {{clubName}}'s connections.",
     "signInConnectionsNoName": "Sign in to see this club's connections.",
     "signInButton": "Sign in"
+  },
+  "stillOpen": {
+    "title": "Is this one still open?",
+    "bodyStartDate": "{{title}} was due to start in {{month}}. If you do not answer in 7 days it closes by itself.",
+    "bodyAge_one": "{{title}} was posted {{count}} day ago. If you do not answer in 7 days it closes by itself.",
+    "bodyAge_other": "{{title}} was posted {{count}} days ago. If you do not answer in 7 days it closes by itself.",
+    "stillOpen": "Still open",
+    "closeIt": "Close it",
+    "confirmed": "It stays open. We will ask again in 60 days.",
+    "failed": "That did not save. Try again."
   },
   "roleOutcome": {
     "banner": "Closed. Did you fill it?",

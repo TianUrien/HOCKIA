@@ -1,7 +1,7 @@
 # Product rulings by area (dated; newer wins)
 
 ## Navigation
-- Tab bar: Home · Community · **Opportunities (centre)** · Inbox · Profile. Hockia AI is not a tab while it is beta (2026-10-16).
+- Tab bar (phones, navigation v2, 2026-12-10, supersedes the 2026-10-16 bar with Profile as fifth tab): a floating icon-only pill, Home, Community, Opportunities, Activity, Messages, for every role and on iOS and Android; a violet dot for unread, no counts. Profile, the role's tools and Settings live in the left drawer opened by the avatar on the root tabs (menu icon on the own Profile). Hockia AI is not a tab; it sits in the top bar. The phone root top bar is avatar, wordmark (Home) or title, and Hockia AI only: no "+" and no global Search on phones (search lives in Community and the Opportunities filters; founder 2026-12-12).
 - Root tabs use a large title; pushed screens use the nav bar with a back label.
 
 ## Nationality and location (2026-10-16; shipped)
@@ -31,6 +31,7 @@
 ## Profile (live, all five roles, phone + desktop)
 - Full-bleed photo hero with name (continuity with Community); single scroll with sticky section anchors; compact glass header on scroll.
 - One Primary: visitors get Add friend / Message (brand: Follow + Message; club: Message); own profiles get Edit profile as Secondary + Preview as… (Public / Club or coach).
+- "Who viewed your profile" ("Who viewed your club" for clubs) is one sheet for every role, opened straight on the list by the daily notice, the bell, Home and the club menu. An empty list says there are no views to show, never that nobody viewed you: visitors may browse anonymously (2026-12-16).
 - Facts: Plays at (full row) + Available + Nationalities tile; Available derives from `open_to_*` flags; public views hide empty sections.
 - Sections: skills once, friends + mutual, videos 16:9 (hide unplayable for the viewer), references (gold), career timeline, posts & photos grid (text-post tiles included), comments near About, About (3 lines + details).
 - Sponsor: confirmed ambassador = logo + "<Brand> athlete ✓" linking to the brand; self-declared = plain "<Brand> player" (no logo or link; hidden if the same brand is confirmed).
@@ -49,6 +50,7 @@
 - Desktop: content max 1200; list = wide featured + 4-up rails + 3-column list; role detail = page with a sticky left cover column (Apply, Message, Ask Hockia AI); applicants = master-detail with inline decisions. Filters on desktop = the phone filters sheet shown as a centred dialog; desktop role detail reuses the phone copy (no desktop-only copy). Hockia AI: mascot button in the Opportunities header and "Ask Hockia AI about this role" in the role detail (shipped).
 
 ## Inbox and chat
+- Phones (nav v2, 2026-12-12): Messages (/inbox) and Activity (/inbox/activity) are two roots of the pill bar, no segments. Activity is one scroll: at most two "what needs you" cards then "Show N more", a Requests block (two rows and "See all" to /inbox/requests), then notifications by day; a pending request shows once, in the block, not again as a notification. Desktop keeps the segmented master-detail inbox.
 - Conversation rows: amber dot only when the viewer owes a first reply; offer and invitation cards keep a stable height; offer deadline amber only for the player in the last 5 days.
 - Chat header may show activity only if the user allows it.
 

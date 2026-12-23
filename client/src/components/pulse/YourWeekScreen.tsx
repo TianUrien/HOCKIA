@@ -95,8 +95,8 @@ export function YourWeekScreen() {
   const tilesLoading = vis.loading || roles.loading || apps.loading
 
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)]" data-testid="your-week-screen">
-      <DetailNavBar parent={backLabelFrom(location.state, tCommon('nav.home'))} fallbackPath="/home" />
+    <div className="min-h-screen bg-white" data-testid="your-week-screen">
+      <DetailNavBar pinned="white" parent={backLabelFrom(location.state, tCommon('nav.home'))} fallbackPath="/home" />
 
       <div className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-8">
         <header className="px-1 pt-1">

@@ -42,6 +42,7 @@ export function SetupSignOut({ placement = 'nav', className }: { placement?: 'na
       type="button"
       onClick={() => void signOut()}
       disabled={busy}
+      aria-label={busy ? t('signOut.busy') : undefined}
       data-testid="setup-sign-out"
       className={cn(
         placement === 'nav'
@@ -50,7 +51,8 @@ export function SetupSignOut({ placement = 'nav', className }: { placement?: 'na
         className,
       )}
     >
-      {busy ? t('signOut.busy') : t('signOut.action')}
+      {/* In a nav bar the longer busy text would run over the centred title: it only fades. */}
+      {busy && placement === 'footer' ? t('signOut.busy') : t('signOut.action')}
     </button>
   )
 }

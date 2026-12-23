@@ -54,8 +54,8 @@ export async function shareRole(vacancy: Vacancy, title: string, addToast: (mess
   }
 }
 
-/** Starts / duration / Apply by, as the key facts and the asks table read them. */
-export function roleDates(vacancy: Vacancy) {
+/** Starts / duration / Apply by, as the key facts and the asks table read them. Closed: it says so, with the day. */
+export function roleDates(vacancy: Vacancy, closed = false) {
   const deadlineDays = daysUntil(vacancy.application_deadline)
   const startsValue = (() => {
     if (!vacancy.start_date) return tOpportunities('detail.startsImmediately')
@@ -64,8 +64,8 @@ export function roleDates(vacancy: Vacancy) {
     return !d ? tOpportunities('detail.startsImmediately') : d.toLocaleDateString(isEnglish() ? 'en-GB' : intlLocale(), { month: 'short', year: 'numeric' })
   })()
   const duration = formatDurationText(vacancy.duration_text)
-  const applyByValue = vacancy.application_deadline ? dayFirst(vacancy.application_deadline, { year: 'never' }) ?? tOpportunities('detail.applyByOpen') : tOpportunities('detail.applyByOpen')
-  const applyBySub = vacancy.application_deadline
+  const applyByValue = closed ? tOpportunities('detail.closedLabel') : vacancy.application_deadline ? dayFirst(vacancy.application_deadline, { year: 'never' }) ?? tOpportunities('detail.applyByOpen') : tOpportunities('detail.applyByOpen')
+  const applyBySub = closed ? dayFirst(vacancy.closed_at, { year: 'always' }) : vacancy.application_deadline
     ? (deadlineDays !== null && deadlineDays >= 0 ? closesSoonLabel(vacancy.application_deadline) : tOpportunities('detail.deadlinePassed'))
     : tOpportunities('detail.untilFilled')
   return { deadlineDays, startsValue, duration, applyByValue, applyBySub }

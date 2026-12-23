@@ -30,14 +30,43 @@ const isWebPushSupported =
   'Notification' in window &&
   !!VAPID_PUBLIC_KEY
 
+/**
+ * What the last check found for each member on this device, kept for the life
+ * of the app. Every screen that mounts the hook starts from it, so a screen
+ * that is rebuilt (the Inbox, on every return from a chat) does not start from
+ * "not subscribed" and flash its reminder while the check runs again.
+ */
+interface KnownPushState {
+  subscribed: boolean
+  /** Native only: the phone's own answer. The web reads it synchronously. */
+  permission?: NotificationPermission
+}
+const knownPushState = new Map<string, KnownPushState>()
+
+function rememberPushState(userId: string, patch: Partial<KnownPushState>) {
+  const before = knownPushState.get(userId)
+  if (!before && patch.subscribed === undefined) return
+  knownPushState.set(userId, { subscribed: false, ...before, ...patch })
+}
+
+function toPermission(receive: string): NotificationPermission {
+  return receive === 'granted' ? 'granted' : receive === 'denied' ? 'denied' : 'default'
+}
+
 export function usePushSubscription() {
   const { user } = useAuthStore()
+  const userId = user?.id ?? null
+  const known = userId ? knownPushState.get(userId) : undefined
   const [permission, setPermission] = useState<NotificationPermission>(
     isNative
-      ? 'default' // native permission is read from the Capacitor plugin (effect below)
+      ? known?.permission ?? 'default' // native permission is read from the Capacitor plugin (effects below)
       : typeof Notification !== 'undefined' ? Notification.permission : 'denied'
   )
-  const [isSubscribed, setIsSubscribed] = useState(false)
+  const [isSubscribed, setIsSubscribed] = useState(known?.subscribed ?? false)
+  // False until this device's state is known. `isSubscribed` is false both
+  // when the device is not subscribed and when nobody has checked yet; a
+  // screen that asks the member to turn notifications on must wait for this.
+  const [isChecked, setIsChecked] = useState(known !== undefined)
   const [loading, setLoading] = useState(false)
 
   const isSupported = isNative || isWebPushSupported
@@ -46,37 +75,72 @@ export function usePushSubscription() {
   useEffect(() => {
     if (!user) {
       setIsSubscribed(false)
+      setIsChecked(false)
       return
+    }
+    const uid = user.id
+    // Start from what is known for THIS member (the hook can outlive a
+    // sign-out and sign-in), then confirm it below.
+    const remembered = knownPushState.get(uid)
+    setIsSubscribed(remembered?.subscribed ?? false)
+    setIsChecked(remembered !== undefined)
+    const settle = (subscribed: boolean, phonePermission?: NotificationPermission) => {
+      rememberPushState(uid, phonePermission ? { subscribed, permission: phonePermission } : { subscribed })
+      if (phonePermission) setPermission(phonePermission)
+      setIsSubscribed(subscribed)
+      setIsChecked(true)
     }
 
     if (isNative) {
-      // For native, check if we have an FCM token stored in the database
+      // Native: this DEVICE is subscribed when the phone allows notifications
+      // and the account has a token for this platform. A token from another
+      // phone must not count: it hid the ask on every new device.
       let cancelled = false
-      supabase
-        .from('push_subscriptions')
-        .select('id')
-        .eq('profile_id', user.id)
-        .not('fcm_token', 'is', null)
-        .limit(1)
-        .then(({ data }) => {
-          if (!cancelled) setIsSubscribed(!!data && data.length > 0)
-        })
+      void (async () => {
+        let phonePermission: NotificationPermission | undefined
+        try {
+          const { PushNotifications } = await import('@capacitor/push-notifications')
+          const { receive } = await PushNotifications.checkPermissions()
+          phonePermission = toPermission(receive)
+          if (receive !== 'granted') {
+            if (!cancelled) settle(false, phonePermission)
+            return
+          }
+        } catch {
+          // Plugin unavailable: fall through to the stored-token check.
+        }
+        try {
+          const { data, error } = await supabase
+            .from('push_subscriptions')
+            .select('id')
+            .eq('profile_id', uid)
+            .eq('platform', Capacitor.getPlatform())
+            .not('fcm_token', 'is', null)
+            .limit(1)
+          if (cancelled) return
+          // A read that failed (offline) says nothing about this device: keep
+          // what was known instead of calling a subscribed phone unsubscribed.
+          if (error || !data) return
+          settle(data.length > 0, phonePermission)
+        } catch {
+          // Same as a failed read.
+        }
+      })()
       return () => { cancelled = true }
     }
 
     if (!isWebPushSupported) {
-      setIsSubscribed(false)
+      settle(false)
       return
     }
 
     let cancelled = false
-    navigator.serviceWorker.ready.then((registration) => {
-      registration.pushManager.getSubscription().then((sub) => {
-        if (!cancelled) {
-          setIsSubscribed(!!sub)
-        }
+    navigator.serviceWorker.ready
+      .then((registration) => registration.pushManager.getSubscription())
+      .then((sub) => {
+        if (!cancelled) settle(!!sub)
       })
-    })
+      .catch(() => { /* no service worker answer: stays unknown */ })
     return () => { cancelled = true }
   }, [isSupported, user])
 
@@ -102,12 +166,13 @@ export function usePushSubscription() {
       .then(async ({ PushNotifications }) => {
         const { receive } = await PushNotifications.checkPermissions()
         if (!cancelled) {
-          setPermission(receive === 'granted' ? 'granted' : receive === 'denied' ? 'denied' : 'default')
+          setPermission(toPermission(receive))
+          if (userId) rememberPushState(userId, { permission: toPermission(receive) })
         }
       })
       .catch(() => { /* plugin unavailable — keep optimistic 'default' */ })
     return () => { cancelled = true }
-  }, [isSubscribed])
+  }, [isSubscribed, userId])
 
   const subscribe = useCallback(async () => {
     if (!isSupported || !user) return
@@ -119,13 +184,17 @@ export function usePushSubscription() {
         const { PushNotifications } = await import('@capacitor/push-notifications')
 
         let permResult = await PushNotifications.checkPermissions()
-        if (permResult.receive === 'prompt') {
+        // Android answers 'prompt-with-rationale' after one refusal: the
+        // system dialog can still be shown once more, so ask then too.
+        if (permResult.receive === 'prompt' || permResult.receive === 'prompt-with-rationale') {
           permResult = await PushNotifications.requestPermissions()
         }
 
         if (permResult.receive !== 'granted') {
           logger.info('[Push] Native permission denied')
           setPermission('denied')
+          rememberPushState(user.id, { subscribed: false, permission: 'denied' })
+          setIsChecked(true)
           return
         }
         setPermission('granted')
@@ -140,6 +209,8 @@ export function usePushSubscription() {
         await saveNativePushToken(user.id, fcmToken)
 
         setIsSubscribed(true)
+        setIsChecked(true)
+        rememberPushState(user.id, { subscribed: true, permission: 'granted' })
         logger.info('[Push] Native FCM registered')
       } else {
         // ---- Web Push (VAPID) registration ----
@@ -189,6 +260,8 @@ export function usePushSubscription() {
         if (error) throw error
 
         setIsSubscribed(true)
+        setIsChecked(true)
+        rememberPushState(user.id, { subscribed: true })
         logger.info('[Push] Web push subscribed')
       }
     } catch (err) {
@@ -230,6 +303,8 @@ export function usePushSubscription() {
       }
 
       setIsSubscribed(false)
+      setIsChecked(true)
+      rememberPushState(user.id, { subscribed: false })
       logger.info('[Push] Unsubscribed successfully')
     } catch (err) {
       logger.error('[Push] Unsubscribe failed:', err)
@@ -243,6 +318,7 @@ export function usePushSubscription() {
     isSupported,
     permission,
     isSubscribed,
+    isChecked,
     loading,
     subscribe,
     unsubscribe,

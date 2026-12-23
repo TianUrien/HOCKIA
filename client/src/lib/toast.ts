@@ -28,8 +28,7 @@ export const useToastStore = create<ToastStore>((set) => ({
       toasts: state.toasts.filter((toast) => toast.id !== id),
     }))
   },
-  // No-op when nothing is showing: a sheet re-announces itself whenever its
-  // onClose changes, and a fresh [] would re-render every store subscriber
-  // and loop.
+  // No-op when nothing is showing: a fresh [] would re-render every store
+  // subscriber.
   clearToasts: () => set((state) => (state.toasts.length ? { toasts: [] } : state)),
 }))

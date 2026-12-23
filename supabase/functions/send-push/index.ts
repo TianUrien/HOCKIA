@@ -193,7 +193,7 @@ Deno.serve(async (req: Request) => {
       .is('cleared_at', null)
 
     // Build push payload
-    const pushPayload = { ...buildPushPayload(kind, metadata, actorName, actorId, language), badge: unreadCount ?? 1 }
+    const pushPayload = { ...buildPushPayload(kind, metadata, actorName, actorId, language, record.source_entity_id ?? null), badge: unreadCount ?? 1 }
     const payloadString = JSON.stringify(pushPayload)
 
     // Send to each device

@@ -55,7 +55,7 @@ const sample = (pattern: string) => pattern.replace(/:[A-Za-z]+/g, 'x')
  * route that falls through the component's lists by accident shows up.
  */
 const MEANT_TO_BE_PUBLIC = [
-  '/', '/signup', '/signin', '/auth/callback', '/verify-email', '/forgot-password', '/reset-password',
+  '/', '/es', '/signup', '/signin', '/auth/callback', '/verify-email', '/forgot-password', '/reset-password',
   '/privacy-policy', '/terms', '/developers', '/about', '/faq', '/offline',
   '/world', '/post', '/marketplace', '/brands', '/investors', '/invite', '/email-action', '/juniors-waitlist',
   '/community', '/opportunities',

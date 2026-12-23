@@ -106,7 +106,8 @@ export function PlayerLeagueField({ worldClubId, fallbackCountryId, playingCateg
         <option value="">{t('league.field.notSet')}</option>
         {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
-      <p className="mt-1.5 text-caption text-ink-3">{t('league.field.selfReportedHint')}</p>
+      {/* Only a chosen club can be said to have no league on Hockia. */}
+      {worldClubId && <p className="mt-1.5 text-caption text-ink-3">{t('league.field.selfReportedHint')}</p>}
     </div>
   )
 }

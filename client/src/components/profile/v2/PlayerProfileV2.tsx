@@ -1,3 +1,6 @@
+import { skillText } from '@/lib/skillText'
+import { SPECIALIST_TILE, specialistIcon } from '@/lib/opportunityCopy'
+import { relationshipText } from '@/lib/referenceRelationships'
 import { useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from 'react'
 import { personActionGate, useAmbassadorInvite } from '@/lib/ambassadorInvite'
 import { BetaPill } from '@/components/hockiaAi/BetaPill'
@@ -6,6 +9,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Check, ExternalLink, MessageCircle, Play, Plus, Sparkles, Star, UserPlus } from 'lucide-react'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
+import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
@@ -18,7 +22,11 @@ import { useTrustedReferences } from '@/hooks/useTrustedReferences'
 import { useWeeklyVisibility } from '@/hooks/useWeeklyVisibility'
 import { useSearchAppearances } from '@/hooks/useSearchAppearances'
 import { useVideoAccessSummary } from '@/hooks/useVideoAccessSummary'
-import { useProfileScrollData, type ScrollVideo } from '@/hooks/useProfileScrollData'
+import { usePreloadCover } from '@/hooks/useCoverPhotos'
+import { useSectionsReady } from '@/hooks/useSectionsReady'
+import { useCommentsPreview } from '@/hooks/useCommentsPreview'
+import { ProfileSectionsSkeleton } from '@/components/ScreenSkeletons'
+import { useProfileEdited, useProfileScrollData, type ScrollVideo } from '@/hooks/useProfileScrollData'
 import { useRolesHealth } from '@/hooks/useRolesHealth'
 import type { ClubOpenRole } from '@/hooks/useClubProfileScrollData'
 import { isRecruiterProfile, fullMatchVisibilityOf, canViewLinkedHighlight } from '@/lib/recruiter'
@@ -50,11 +58,12 @@ import { CompactHeader, SectionAnchors } from './ProfileChrome'
 import { useScrolledPast } from './profileChromeHooks'
 import { OwnerButtons, PrimaryCard, PrivateStats, RecruitingCard, OwnerCardsSkeleton } from './OwnerArea'
 import { GoalCard } from '@/components/home/goal/GoalCard'
-import { useMyGoal } from '@/hooks/useMemberGoal'
+import { useGoalPending } from '@/hooks/useMemberGoal'
 import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
 import { Chip, CommentsPreview, FacesRow, FactTile, PostsPhotosGrid, RoleRow, Section, type GridTile } from './ProfileSections'
 import { safeVideoHref, videoPlatformLabel, videoThumbnailUrl, videoLinkSite } from '@/lib/videoUrlValidator'
+import { rememberOpenedPost } from '@/lib/openedPost'
 import { useProfileT } from '@/i18n/ns/profile'
 import { useEnumsT } from '@/i18n/ns/enums'
 import { countryLabel } from '@/i18n/countryNames'
@@ -88,6 +97,8 @@ export interface PlayerProfileV2Props {
   recruiter: RecruiterProps
   /** Club view cards (Applied to …, Fit for this role) — placed after the facts. */
   clubViewSlot?: ReactNode
+  /** Still finding out whether clubViewSlot has something. */
+  clubViewLoading?: boolean
   onMessage: () => void
   sendingMessage: boolean
   onEdit: (field?: string) => void
@@ -108,6 +119,17 @@ function fact(facts: KeyFact[], id: string): KeyFact | undefined {
   return facts.find((f) => f.id === id)
 }
 
+/** A skill with the icon the opportunity page uses for it (fault 58: an emoji stood in for the icon). */
+function SkillChip({ skill }: { skill: string }) {
+  const SkillIcon = specialistIcon(skill)
+  return (
+    <Chip>
+      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] ${SPECIALIST_TILE.tileClass}`} aria-hidden="true"><SkillIcon className="h-3 w-3" /></span>
+      <span data-testid="profile-skill">{skillText(skill)}</span>
+    </Chip>
+  )
+}
+
 export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   const { profile, readOnly, isOwnProfile, facts, recruiter } = props
   const t = useProfileT()
@@ -120,9 +142,12 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   const ambassador = useAmbassadorInvite(personGate.inviteAmbassador && readOnly && !isOwnProfile ? profile.id : null, addToast)
   const signedIn = useAuthStore((s) => Boolean(s.user))
   const owner = !readOnly
+  // Hockia AI opened on the member's own profile: "You are on: Your profile" (slice 5, export 10).
+  // `owner` (not read-only) is the member's own profile: the player dashboard never passes isOwnProfile.
+  useAiScreen(owner ? 'ownProfile' : null)
   const visitor = readOnly && !isOwnProfile
   const profileId = profile.id ?? null
-  const { countries } = useCountries()
+  const { countries, loading: countriesLoading } = useCountries()
   const data = useProfileScrollData(profileId)
   // "Fill my profile with Hockia AI" (ruling 2026-10-18): the owner opens the
   // builder from a thin Career section; after "Save all" the list reloads.
@@ -174,9 +199,12 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   // Hero photos: the gallery (first = cover), else the avatar.
   const photos = useMemo(() => {
     const urls = data.photos.map((p) => p.url).filter(Boolean)
-    if (urls.length === 0 && profile.avatar_url) urls.push(profile.avatar_url)
+    // The avatar stands in only once the gallery is known to be empty: shown
+    // before that, the cover swapped photos while opening.
+    if (urls.length === 0 && !data.loading && profile.avatar_url) urls.push(profile.avatar_url)
     return urls.slice(0, 4)
-  }, [data.photos, profile.avatar_url])
+  }, [data.photos, data.loading, profile.avatar_url])
+  usePreloadCover(data.loading ? profile.avatar_url : null)
 
   const share = async () => {
     const url = profileId ? publicProfileShareUrl(profile.role, profileId, profile.username) : null
@@ -202,11 +230,16 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
       return res as unknown as { pct: number; parts: CompletenessPart[] }
     },
   })
+  // Content edited in a pushed sub-screen while this profile stays underneath:
+  // the lists re-read themselves; the counts and the next step follow here.
+  const refetchCompleteness = completeness.refetch
+  const refreshOwnProfile = useAuthStore((s) => s.refreshProfile)
+  useProfileEdited(owner ? profileId : null, () => { void refreshOwnProfile(); void refetchCompleteness() })
   const step = owner ? nextStepPart(completeness.data?.parts) : null
-  const goal = useMyGoal()
+  const goalPending = useGoalPending()
   // The owner's cards (next step, goal) each load on their own: hold their
   // place until both are in, so nothing pushes the page down on open.
-  const ownerSettling = Boolean(owner) && (completeness.isLoading || goal.isLoading)
+  const ownerSettling = Boolean(owner) && (completeness.isLoading || goalPending)
   const stepCopy = step ? NEXT_STEP_COPY[step.key] : null
   const runStep = () => {
     if (!stepCopy) return
@@ -347,7 +380,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
       const media = (post.images ?? []).filter((m) => m.url || m.thumb_url || m.video_id)
       const first = media[0]
       const url = first ? (first.media_type === 'video' ? first.thumb_url ?? null : first.url ?? null) : null
-      out.push({ kind: 'post', id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => navigate(`/post/${post.post_id}`) })
+      out.push({ kind: 'post', id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => { rememberOpenedPost(post); navigate(`/post/${post.post_id}`) } })
     }
     for (const r of data.reels) out.push({ kind: 'reel', id: r.id, poster: null, at: '', onOpen: () => openVideo(r, false) })
     return out.sort((a, b) => (b.at || '').localeCompare(a.at || ''))
@@ -357,6 +390,13 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
 
   // ── About ───────────────────────────────────────────────────────────────
   const bio = profile.bio?.trim() || null
+  // A first bio fades in where the empty card was (200 ms); a replaced bio
+  // just swaps its text (UX lead, 2026-12-13).
+  const firstBio = useRef(bio)
+  // The first bio written in this visit; later edits of it just swap.
+  const [fadeBio] = useState<{ text: string | null }>({ text: null })
+  if (!firstBio.current && bio && fadeBio.text === null) fadeBio.text = bio
+  const bioIsNew = bio !== null && bio === fadeBio.text
   const [bioOpen, setBioOpen] = useState(false)
   const relocation = profile.relocation_willingness ? RELOCATION_LABEL[profile.relocation_willingness] ?? null : null
 
@@ -372,19 +412,19 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
   const friendButton: ActionBarButton = friendship.isFriend
     ? { key: 'friend', label: t('playerProfileV2.action.friends'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'done', disabled: true }
     : friendship.isOutgoingRequest
-      ? { key: 'friend', label: t('playerProfileV2.action.requested'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
-      : { key: 'friend', label: friendship.isIncomingRequest ? t('playerProfileV2.action.accept') : t('playerProfileV2.action.addFriend'), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
+      ? { key: 'friend', label: t('playerProfileV2.action.requested'), shortLabel: t('playerProfileV2.action.requestedShort'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
+      : { key: 'friend', label: friendship.isIncomingRequest ? t('playerProfileV2.action.accept') : t('playerProfileV2.action.addFriend'), shortLabel: friendship.isIncomingRequest ? undefined : t('playerProfileV2.action.addFriendShort'), accessibleName: friendship.isIncomingRequest ? undefined : t('playerProfileV2.action.addFriendNamed', { name }), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
   const messageButton: ActionBarButton = { key: 'message', label: props.sendingMessage ? t('playerProfileV2.action.opening') : t('playerProfileV2.action.message'), icon: <MessageCircle className="h-5 w-5" strokeWidth={1.8} />, tone: 'secondary', onClick: recruiter.preview ? undefined : (signedIn ? props.onMessage : () => navigate('/signup')), disabled: props.sendingMessage, testId: 'profile-message' }
   const buttons: ActionBarButton[] = !readOnly ? [] : showRecruiter
     ? [
-        { key: 'shortlist', label: recruiter.shortlisted ? t('playerProfileV2.action.shortlisted') : t('playerProfileV2.action.shortlist'), icon: <Star className={cn('h-5 w-5', recruiter.shortlisted && 'fill-current')} strokeWidth={1.8} />, tone: recruiter.shortlisted ? 'done' : 'primary', onClick: recruiter.onShortlist, disabled: recruiter.busy, testId: 'profile-shortlist' },
+        { key: 'shortlist', label: recruiter.shortlisted ? t('playerProfileV2.action.shortlisted') : t('playerProfileV2.action.shortlist'), shortLabel: recruiter.shortlisted ? t('playerProfileV2.action.shortlistedShort') : undefined, accessibleName: recruiter.shortlisted ? t('playerProfileV2.action.shortlistedNamed') : undefined, icon: <Star className={cn('h-5 w-5', recruiter.shortlisted && 'fill-current')} strokeWidth={1.8} />, tone: recruiter.shortlisted ? 'done' : 'primary', onClick: recruiter.onShortlist, disabled: recruiter.busy, testId: 'profile-shortlist' },
         messageButton,
       ]
     : !personGate.addFriend
       ? [
           { ...messageButton, tone: 'primary' as const },
           ...(personGate.inviteAmbassador
-            ? [{ key: 'ambassador', label: ambassador.label, icon: ambassador.state === 'sent' ? <Check className="h-5 w-5" strokeWidth={2.4} /> : undefined, tone: 'tonal' as const, onClick: () => void ambassador.invite(), disabled: ambassador.state !== 'idle', testId: 'profile-invite-ambassador' }]
+            ? [{ key: 'ambassador', label: ambassador.label, shortLabel: ambassador.shortLabel, icon: ambassador.state === 'sent' ? <Check className="h-5 w-5" strokeWidth={2.4} /> : undefined, tone: 'tonal' as const, onClick: () => void ambassador.invite(), disabled: ambassador.state !== 'idle', testId: 'profile-invite-ambassador' }]
             : []),
         ]
       : [friendButton, messageButton]
@@ -411,6 +451,8 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
     },
   })
   const coachRoles = coachRolesQ.data ?? []
+  const comments = useCommentsPreview(profileId)
+  const sectionsReady = useSectionsReady(profileId, data.loading || countriesLoading || comments.loading || confirmed.isLoading || coachRolesQ.isLoading || (referenceCount > 0 && refsLoading) || Boolean(props.clubViewLoading) || ownerSettling || (owner && (vis.loading || searches.loading)))
   const coachHealth = useRolesHealth(owner && isCoach && (recruitsForTeam || coachRoles.length > 0))
 
   const anchors = ANCHORS_PUBLIC.filter((id) => (id === 'roles' ? isCoach && (coachRoles.length > 0 || (owner && recruitsForTeam)) : id === 'videos' ? (owner && !isCoach) || shownVideoCount > 0 : id === 'career' ? owner || careerCount > 0 : id === 'posts' ? owner || tiles.length > 0 : id === 'references' ? owner || referenceCount > 0 : id === 'about' ? owner || Boolean(bio) || Boolean(relocation) : true))
@@ -444,11 +486,13 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
       <ProfileLayout actions={buttons} hero={<div ref={heroRef}>
         <ProfileHero
           photos={photos}
+          photosPending={data.loading}
           name={name}
           age={age}
           roleLine={roleLine}
           place={place}
           nationalities={nationalities}
+          nationalitiesPending={countriesLoading && profile.nationality_country_id != null}
           instagram={instagram}
           // Coaches get the coach (teal) no-photo hero, never player blue (Batch C).
           role={isCoach ? 'coach' : 'player'}
@@ -459,6 +503,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           onShare={() => void share()}
           onCamera={() => props.onOpenSection('media')}
           onSettings={() => navigate('/settings')}
+          onAi={() => showAi('header')}
           moreMenu={moreMenu(cn('flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-[rgba(15,15,20,0.35)] text-white', GLASS))}
         />
       </div>}>
@@ -472,7 +517,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
               { key: 'club', label: t('playerProfileV2.preview.club'), detail: t('playerProfileV2.preview.clubDetail'), onSelect: props.onViewAsClub },
             ]}
           />
-          {ownerSettling ? <OwnerCardsSkeleton /> : <>
+          {ownerSettling || !sectionsReady ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && (
             <PrimaryCard role={profile.role} stepKey={step?.key ?? null} title={stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} />
           )}
@@ -496,6 +541,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         </>
       )}
 
+      {!sectionsReady ? <ProfileSectionsSkeleton /> : <>
       <SectionAnchors items={anchors} refreshKey={data.loading} />
 
       {/* Overview */}
@@ -525,7 +571,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         )}
         {!isCoach && (skills.length > 0 || (confirmed.data?.length ?? 0) > 0 || showSelfDeclared) && (
           <div className="flex flex-wrap gap-2">
-            {skills.map((s) => <Chip key={s}>🎯 {humanizeToken(s)}</Chip>)}
+            {skills.map((s) => <SkillChip key={s} skill={s} />)}
             {(confirmed.data ?? []).map((b) => (
               <button key={b.id} type="button" onClick={() => navigate(`/brands/${b.slug}`)} className="inline-flex" data-testid="sponsor-confirmed">
                 <Chip outline>
@@ -580,11 +626,12 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           title={t('playerProfileV2.roles.title')}
           count={coachRoles.length > 0 ? coachRoles.length : null}
           action={owner && props.onPostRole ? t('playerProfileV2.roles.post') : coachRoles.length > 2 ? t('playerProfileV2.roles.seeAll') : null}
+          actionLabel={owner && props.onPostRole ? t('playerProfileV2.roles.postAria') : undefined}
           onAction={owner && props.onPostRole ? props.onPostRole : () => navigate('/opportunities')}
         >
           <div className="flex flex-col gap-2.5 px-4">
             {coachRoles.slice(0, owner ? 3 : 2).map((r) => (
-              <RoleRow key={r.id} role={r} onOpen={() => navigate(`/opportunities/${r.id}`)} />
+              <RoleRow key={r.id} role={r} owner={owner} onOpen={() => navigate(`/opportunities/${r.id}`)} />
             ))}
             {owner && coachRoles.length === 0 && !coachRolesQ.isLoading && <p className="text-body text-ink-3">{t('playerProfileV2.roles.empty')}</p>}
             {owner && coachRoles.length > 3 && (
@@ -603,7 +650,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         <div className="flex flex-col gap-3 px-4">
           {acceptedReferences.slice(0, 1).map((r) => {
             const p = r.profile
-            const who = [p?.fullName?.trim() || t('playerProfileV2.references.memberFallback'), humanizeToken(r.relationshipType)].filter(Boolean).join(', ')
+            const who = [p?.fullName?.trim() || t('playerProfileV2.references.memberFallback'), relationshipText(r.relationshipType)].filter(Boolean).join(', ')
             return (
               <button key={r.id} type="button" onClick={() => props.onOpenReference(r.id)} className="w-full text-left" data-testid="profile-reference">
                 <SquircleBox className="flex flex-col gap-3 bg-gold-soft px-[18px] py-4 shadow-[inset_0_0_0_0.5px_rgba(15,15,20,0.06)]">
@@ -627,7 +674,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
 
       {/* Career */}
       {(owner || careerCount > 0) && (
-        <Section id="career" title={t('playerProfileV2.career.title')} action={careerCount > 0 ? t('playerProfileV2.career.seeAll', { count: careerCount }) : null} onAction={() => props.onOpenSection('journey')}>
+        <Section id="career" title={t('playerProfileV2.career.title')} action={careerCount > data.career.length ? t('playerProfileV2.career.seeAll', { count: careerCount }) : owner && careerCount > 0 ? t('playerProfileV2.career.edit') : null} onAction={() => props.onOpenSection('journey')}>
           {careerCount === 0 && !data.loading && dashed(t('playerProfileV2.career.addFirst'), () => props.onOpenSection('journey'))}
           {owner && careerCount < 2 && !data.loading && (
             <div className="px-4 pt-2">
@@ -669,7 +716,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
         </Section>
       )}
 
-      {profileId && <CommentsPreview profileId={profileId} profileRole={profile.role} owner={owner} />}
+      {profileId && <CommentsPreview comments={comments} profileId={profileId} profileRole={profile.role} owner={owner} />}
 
       {/* About */}
       {(owner || bio || relocation) && (
@@ -677,7 +724,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           <div className="px-4">
             {bio ? (
               <>
-                <p className={cn('whitespace-pre-line text-body text-ink-1', !bioOpen && 'line-clamp-3')}>{bio}</p>
+                <p key={bio} className={cn('whitespace-pre-line text-body text-ink-1', !bioOpen && 'line-clamp-3', bioIsNew && 'animate-fade-in')} style={bioIsNew ? { animationDuration: '200ms' } : undefined}>{bio}</p>
                 {!bioOpen && bio.length > 140 && <button type="button" onClick={() => setBioOpen(true)} className="min-h-[32px] text-secondary font-semibold text-hockia-primary">{t('playerProfileV2.about.more')}</button>}
               </>
             ) : owner ? (step?.key === 'bio' ? <p className="text-body text-ink-3">{t('playerProfileV2.about.noBio')}</p> : dashed(t('playerProfileV2.about.writeBio'), () => props.onEdit('about'))) : null}
@@ -687,6 +734,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           </div>
         </Section>
       )}
+      </>}
 
       </ProfileLayout>
 

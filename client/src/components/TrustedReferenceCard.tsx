@@ -4,6 +4,7 @@ import Avatar from './Avatar'
 import RoleBadge from './RoleBadge'
 import { NationalityFlagsInline } from './DualNationalityDisplay'
 import { cn, formatRelationshipType } from '@/lib/utils'
+import { repeatsRole } from '@/lib/identity'
 import type { ReferenceCard, PublicReferenceCard } from '@/hooks/useTrustedReferences'
 import { useMediaT } from '@/i18n/ns/media'
 
@@ -157,7 +158,9 @@ export default function TrustedReferenceCard({
         {/* Role badge + Relationship type */}
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           <RoleBadge role={reference.profile?.role ?? undefined} className="px-2 py-0.5 text-[11px]" />
-          <span className="text-xs font-medium text-slate-500">{formatRelationshipType(reference.relationshipType)}</span>
+          {repeatsRole(reference.profile?.role, formatRelationshipType(reference.relationshipType)) ? null : (
+            <span className="text-xs font-medium text-slate-500">{formatRelationshipType(reference.relationshipType)}</span>
+          )}
         </div>
 
         {/* Nationality flags (preferred) or location fallback */}

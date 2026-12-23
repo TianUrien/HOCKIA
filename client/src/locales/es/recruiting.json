@@ -30,28 +30,23 @@
   },
   "applicantsScreen": {
     "chips": {
-      "toReviewCount_one": "Por revisar {{count}}",
-      "toReviewCount_other": "Por revisar {{count}}",
-      "toReviewCount_many": "Por revisar {{count}}",
       "toReview": "Por revisar",
       "shortlisted": "En preselección",
       "maybe": "Tal vez",
       "notAFit": "No encaja",
-      "closedCount_one": "Cerradas {{count}}",
-      "closedCount_other": "Cerradas {{count}}",
-      "closedCount_many": "Cerradas {{count}}",
       "closed": "Cerradas"
     },
     "caption": {
-      "pending": "Las más antiguas primero. Cada una se cierra {{days}} días después de llegar",
+      "pending": "Las más antiguas primero",
       "closed": "Cerradas sin respuesta a los {{days}} días, cubiertas o retiradas por quien se postuló",
       "recent": "Decisión más reciente primero"
     },
     "empty": {
-      "pending": "No hay postulaciones en espera. Las nuevas aparecen acá.",
+      "pending": "No hay postulaciones en espera. Las nuevas aparecen aquí.",
+      "roleClosed": "Esta oportunidad está cerrada.",
       "shortlisted": "Todavía no hay nadie en preselección.",
       "maybe": "No hay nadie en Tal vez.",
-      "rejected": "No hay postulaciones descartadas.",
+      "rejected": "No hay postulaciones en No encaja.",
       "closed": "Todavía no hay postulaciones cerradas."
     },
     "cancel": "Cancelar",
@@ -64,41 +59,33 @@
     "newLabel": "Nueva",
     "invitedTag": "Con invitación",
     "newTag": "Nueva",
-    "footer": "Preseleccionar, Tal vez o Descartar. Lo que no respondas se cierra a los {{days}} días.",
-    "footerWithNote": "Preseleccionar, Tal vez o Descartar. Lo que no respondas se cierra a los {{days}} días. {{note}}.",
+    "footer": "Preseleccionar, Tal vez o No encaja. Lo que no respondas se cierra a los {{days}} días.",
+    "footerWithNote": "Preseleccionar, Tal vez o No encaja. Lo que no respondas se cierra a los {{days}} días. {{note}}.",
     "selectedCount_one": "{{count}} seleccionada",
     "selectedCount_other": "{{count}} seleccionadas",
     "selectedCount_many": "{{count}} seleccionadas",
     "bulkMaybe": "Tal vez",
-    "bulkDeclineCount_one": "No encaja {{count}}",
-    "bulkDeclineCount_other": "No encaja {{count}}",
-    "bulkDeclineCount_many": "No encaja {{count}}",
     "bulkDecline": "No encaja"
   },
   "applicantsDesktop": {
     "chips": {
-      "toReviewCount_one": "Por revisar {{count}}",
-      "toReviewCount_other": "Por revisar {{count}}",
-      "toReviewCount_many": "Por revisar {{count}}",
       "toReview": "Por revisar",
       "shortlisted": "En preselección",
       "maybe": "Tal vez",
       "notAFit": "No encaja",
-      "closedCount_one": "Cerradas {{count}}",
-      "closedCount_other": "Cerradas {{count}}",
-      "closedCount_many": "Cerradas {{count}}",
       "closed": "Cerradas"
     },
     "caption": {
-      "pending": "Las más antiguas primero. Cada una se cierra {{days}} días después de llegar",
+      "pending": "Las más antiguas primero",
       "closed": "Cerradas sin respuesta a los {{days}} días, cubiertas o retiradas por quien se postuló",
       "recent": "Decisión más reciente primero"
     },
     "empty": {
-      "pending": "No hay postulaciones en espera. Las nuevas aparecen acá.",
+      "pending": "No hay postulaciones en espera. Las nuevas aparecen aquí.",
+      "roleClosed": "Esta oportunidad está cerrada.",
       "shortlisted": "Todavía no hay nadie en preselección.",
       "maybe": "No hay nadie en Tal vez.",
-      "rejected": "No hay postulaciones descartadas.",
+      "rejected": "No hay postulaciones en No encaja.",
       "closed": "Todavía no hay postulaciones cerradas."
     },
     "cancel": "Cancelar",
@@ -111,8 +98,8 @@
     "newLabel": "Nueva",
     "invitedTag": "Con invitación",
     "newTag": "Nueva",
-    "footer": "Preseleccionar, Tal vez o Descartar. Lo que no respondas se cierra a los {{days}} días.",
-    "footerWithNote": "Preseleccionar, Tal vez o Descartar. Lo que no respondas se cierra a los {{days}} días. {{note}}.",
+    "footer": "Preseleccionar, Tal vez o No encaja. Lo que no respondas se cierra a los {{days}} días.",
+    "footerWithNote": "Preseleccionar, Tal vez o No encaja. Lo que no respondas se cierra a los {{days}} días. {{note}}.",
     "bulkMaybe": "Tal vez",
     "bulkDeclineCount_one": "No encaja {{count}}",
     "bulkDeclineCount_other": "No encaja {{count}}",
@@ -120,7 +107,7 @@
     "bulkDecline": "No encaja",
     "errorTitle": "No se pueden abrir estas postulaciones",
     "loadFailed": "No se pudieron cargar las postulaciones. Intenta de nuevo.",
-    "keyboardHint": "Teclado: ↑ ↓ para moverte, S Preseleccionar, M Tal vez, D Descartar",
+    "keyboardHint": "Teclado: ↑ ↓ para moverte, S Preseleccionar, M Tal vez, D No encaja",
     "selectedCount_one": "{{count}} seleccionada",
     "selectedCount_other": "{{count}} seleccionadas",
     "selectedCount_many": "{{count}} seleccionadas",
@@ -165,7 +152,7 @@
     "referencesUnavailable": "No se pudieron cargar las referencias. Puede que no se muestren las referencias de quienes se postularon.",
     "empty": {
       "title": "Todavía no hay postulaciones",
-      "body": "Las postulaciones a esta oportunidad aparecen acá a medida que llegan."
+      "body": "Las postulaciones a esta oportunidad aparecen aquí a medida que llegan."
     },
     "noMatches": {
       "title": "Sin resultados",
@@ -234,7 +221,13 @@
     "bulkMaybe_other": "Tal vez: {{count}} postulantes",
     "bulkDeclined_one": "No encaja: {{count}} postulante",
     "bulkDeclined_many": "No encaja: {{count}} postulantes",
-    "bulkDeclined_other": "No encaja: {{count}} postulantes"
+    "bulkDeclined_other": "No encaja: {{count}} postulantes",
+    "bulkChanged_one": "1 postulación cambió antes de guardar tu decisión, así que quedó como estaba.",
+    "bulkChanged_other": "{{count}} postulaciones cambiaron antes de guardar tu decisión, así que quedaron como estaban.",
+    "bulkChanged_many": "{{count}} postulaciones cambiaron antes de guardar tu decisión, así que quedaron como estaban.",
+    "bulkFailed_one": "No se pudo guardar 1 decisión. Intenta de nuevo.",
+    "bulkFailed_other": "No se pudieron guardar {{count}} decisiones. Intenta de nuevo.",
+    "bulkFailed_many": "No se pudieron guardar {{count}} decisiones. Intenta de nuevo."
   },
   "undoToast": {
     "undo": "Deshacer"
@@ -352,7 +345,7 @@
     "notNow": "Ahora no"
   },
   "fitCard": {
-    "title": "Encaje con esta oportunidad",
+    "title": "Encaje",
     "footer": "Solo los clubes y entrenadores/as que reclutan ven el encaje. Se basa en el perfil y en nada más."
   },
   "levelCard": {
@@ -382,21 +375,22 @@
   },
   "rankedForPill": {
     "prefix": "Ranking para",
-    "ariaLabel": "Ranking para {{label}}. Cambiar el contexto"
+    "ariaLabel": "Ranking para {{label}}. Cambiar"
   },
   "rankedForSheet": {
     "title": "Ranking para",
-    "intro": "Filtra y ordena perfiles según un contexto. Solo tú lo ves.",
+    "intro": "Elige una oportunidad o una búsqueda para ordenar los perfiles. Solo lo ves tú.",
     "close": "Cerrar",
     "openRoles": "Tus oportunidades abiertas",
-    "savedContexts": "Contextos guardados",
+    "savedContexts": "Búsquedas guardadas",
     "savedSearch": "Búsqueda guardada",
     "savedSearchRegion": "Búsqueda guardada, {{region}}",
-    "noContext": "Sin contexto",
-    "noContextDetail": "Más recientes primero, sin encaje",
-    "newContext": "Nuevo contexto",
+    "noContext": "Sin elegir",
+    "noContextDetail": "Los perfiles se muestran sin encaje",
+    "newContext": "Nueva búsqueda",
     "toReview": "{{count}} por revisar",
-    "noApplicants": "Todavía no hay postulaciones"
+    "noApplicants": "Todavía no hay postulaciones",
+    "nothingToReview": "Nada por revisar"
   },
   "rankedForControl": {
     "coachingFallback": "Oportunidad para entrenar"
@@ -702,7 +696,7 @@
     "limitedPlayer": "Por ahora hay pocos videos y pocas referencias en el perfil."
   },
   "clubFitChip": {
-    "tooltip": "{{label}} — {{reasons}}",
+    "tooltip": "{{label}}: {{reasons}}",
     "ariaClub": "Encaje con el club: {{label}}. Toca para ver el porqué.",
     "ariaCoach": "Encaje como entrenador/a: {{label}}. Toca para ver el porqué.",
     "forTeam": " para tu equipo de {{target}}",
@@ -715,7 +709,7 @@
     "privacyCoach": "Basado en datos de este perfil. Nunca se le muestra a esa persona."
   },
   "evidenceSignal": {
-    "tooltip": "{{tier}} — {{reasons}}",
+    "tooltip": "{{tier}}: {{reasons}}",
     "ariaExpandable": "Evidencia: {{tier}}. Toca para ver la lista completa.",
     "aria": "Evidencia: {{tier}}. {{reasons}}",
     "heading": "{{tier}} <muted>evidencia cargada</muted>",
@@ -725,11 +719,11 @@
     "missing": "Sin cargar"
   },
   "interestSignal": {
-    "tooltip": "{{label}} — {{reasons}}",
+    "tooltip": "{{label}}: {{reasons}}",
     "aria": "Interés: {{label}}. {{reasons}}"
   },
   "provenSignal": {
-    "tooltip": "{{tier}} — {{reasons}}",
+    "tooltip": "{{tier}}: {{reasons}}",
     "aria": "Evidencia: {{tier}}. {{reasons}}"
   },
   "candidateCard": {
@@ -755,11 +749,11 @@
     "umpireLevel": "Árbitro/a {{level}}"
   },
   "fitExplain": {
-    "empty": "Todavía no hay encaje para explicar. Elige un contexto en \"Ranking para\"."
+    "empty": "Todavía no hay encaje para explicar. Elige una oportunidad o una búsqueda en \"Ranking para\"."
   },
   "verdictCard": {
-    "groupLabel": "Encaje con tu contexto",
-    "scoped": "Para tu contexto",
+    "groupLabel": "Encaje con tu búsqueda",
+    "scoped": "Para tu búsqueda",
     "general": "Encaje general",
     "weightedFor": "Ponderado para <strong>{{problem}}</strong>"
   },
@@ -836,9 +830,8 @@
     "careerShort_other": "{{count}} de trayectoria",
     "careerShort_many": "{{count}} de trayectoria",
     "age": "Edad {{age}}",
-    "euPassport": "Pasaporte de la UE",
     "availableFrom": "Disponible desde {{day}}",
-    "noContext": "Sin contexto",
+    "noContext": "Sin elegir",
     "customSearch": "Búsqueda personalizada",
     "sourceAppliedToOn": "Se postuló a {{position}}, en preselección desde el {{day}}",
     "sourceAppliedTo": "Se postuló a {{position}}, en preselección",
@@ -921,7 +914,7 @@
     "saveName": "Guardar nombre",
     "cancelRename": "Cancelar cambio de nombre",
     "makeDefault": "Usar como lista predeterminada",
-    "makeDefaultTitle": "Usar como predeterminada. Los guardados rápidos van acá",
+    "makeDefaultTitle": "Usar como predeterminada. Los guardados rápidos van aquí",
     "rename": "Cambiar nombre",
     "delete": "Eliminar",
     "openList": "Abrir {{name}}",
@@ -953,7 +946,7 @@
     "moveTo": "Mover a…",
     "removeFromList": "Quitar de la lista",
     "emptyTitle": "Todavía no hay jugadores/as",
-    "emptyBody": "Guarda a alguien desde Comunidad, la búsqueda o cualquier perfil para sumarlo acá.",
+    "emptyBody": "Guarda a alguien desde Comunidad, la búsqueda o cualquier perfil para sumarlo aquí.",
     "browseCommunity": "Explorar Comunidad"
   },
   "savedCandidates": {
@@ -965,11 +958,11 @@
     "back": "Volver",
     "title": "Guardados",
     "privacy": "Solo tú ves a quién guardaste. Nunca se les avisa.",
-    "errorRetry": "{{error}} — <button>reintentar</button>",
+    "errorRetry": "{{error}} <button>Reintentar</button>",
     "emptyTitleCandidates": "Todavía no hay perfiles guardados",
     "emptyTitleProfiles": "Todavía no hay perfiles guardados",
-    "emptyBodyCandidates": "Toca el ícono de marcador en cualquier tarjeta de jugador/a en Comunidad para guardar el perfil acá.",
-    "emptyBodyProfiles": "Toca el ícono de marcador en cualquier perfil en Comunidad para guardarlo acá.",
+    "emptyBodyCandidates": "Toca el ícono de marcador en cualquier tarjeta de jugador/a en Comunidad para guardar el perfil aquí.",
+    "emptyBodyProfiles": "Toca el ícono de marcador en cualquier perfil en Comunidad para guardarlo aquí.",
     "browseCommunity": "Explorar Comunidad",
     "unavailable": "Este perfil ya no está disponible en Hockia.",
     "openNamed": "Abrir {{name}}",
@@ -1026,7 +1019,7 @@
     "linkTitle": "Enlace de invitación",
     "linkBody": "Jugadores/as y entrenadores/as con este enlace se suman a tu plantel al instante. Puedes quitar a quien quieras.",
     "linkOptions": "Opciones del enlace de invitación",
-    "shareLink": "Compartir enlace",
+    "shareLink": "Compartir",
     "copy": "Copiar",
     "searchPlaceholder": "Invitar a alguien en Hockia",
     "clearSearch": "Borrar búsqueda",
@@ -1037,7 +1030,7 @@
     "loading": "Cargando…",
     "tryAgain": "Reintentar",
     "emptyTitle": "Todavía no hay nadie",
-    "emptyBody": "Quienes elijan {{clubName}} como club actual aparecen acá automáticamente. También puedes enviarles una invitación.",
+    "emptyBody": "Quienes elijan {{clubName}} como club actual aparecen aquí automáticamente. También puedes enviarles una invitación.",
     "invitedSection": "Con invitación",
     "membersSection": "Integrantes {{count}}",
     "memberFallback": "Integrante",
@@ -1051,7 +1044,8 @@
     "removeFromSquad": "Quitar del plantel",
     "invitationPending": "Invitación pendiente",
     "optionsFor": "Opciones para {{name}}",
-    "optionsForMember": "Opciones para integrante"
+    "optionsForMember": "Opciones para integrante",
+    "shareLinkAria": "Compartir enlace"
   },
   "scoutingToasts": {
     "loadPlayersFailed": "No se pudo cargar la lista. Desliza hacia abajo para intentar de nuevo.",

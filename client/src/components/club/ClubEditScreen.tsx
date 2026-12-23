@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { rememberCrestColor } from '@/hooks/useClubCrestColors'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Lock } from 'lucide-react'
+import { IN_SETTINGS } from '@/lib/settingsReturn'
+import { stepsBackTo } from '@/lib/returnTo'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
@@ -78,14 +80,19 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 export default function ClubEditScreen() {
   const t = useClubT()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const fromSettings = searchParams.get('from') === 'settings'
   const { user, profile, refreshProfile } = useAuthStore()
   const addToast = useToastStore((s) => s.addToast)
   const { getCountryById } = useCountries()
   const fileRef = useRef<HTMLInputElement | null>(null)
   const requestCrop = useImageCrop()
-  const [editing, setEditing] = useState<Field | null>(null)
+  // ?edit=contact opens that editor once (the profile's Contact row).
+  const asked = searchParams.get('edit')
+  const [editing, setEditing] = useState<Field | null>(asked === 'contact' || asked === 'website' ? asked : null)
+  useEffect(() => {
+    if (asked) setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete('edit'); return next }, { replace: true })
+  }, [asked, setSearchParams])
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -128,7 +135,13 @@ export default function ClubEditScreen() {
   const d = <T,>(key: string) => draft[key] as T
   const set = (patch: Record<string, unknown>) => setDraft((prev) => ({ ...prev, ...patch }))
   // Opened from Settings (?from=settings): back names and returns there.
-  const toParent = () => navigate(fromSettings ? '/settings' : '/dashboard/profile')
+  const toParent = () => {
+    if (fromSettings) { navigate('/settings', { state: IN_SETTINGS }); return }
+    // The profile the member left, at its place, not a new one at the top.
+    const steps = stepsBackTo('/dashboard/profile')
+    if (steps !== null) navigate(steps)
+    else navigate('/dashboard/profile')
+  }
   const via = fromSettings ? '&via=settings' : ''
 
   const persist = async (patch: Record<string, unknown>) => {
@@ -236,7 +249,7 @@ export default function ClubEditScreen() {
   return (
     <div className="min-h-screen bg-white pb-12 lg:hidden" data-testid="club-edit-screen">
       <div className="sticky top-0 z-20 bg-white pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={fromSettings ? t('clubEdit.nav.settings') : t('clubEdit.nav.profile')} title={t('clubEdit.nav.title')} showParent onBack={toParent} trailing={<button type="button" onClick={toParent} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('clubEdit.nav.done')}</button>} />
+        <DetailNavBar parent={fromSettings ? t('clubEdit.nav.settings') : t('clubEdit.nav.profile')} title={t('clubEdit.nav.title')} showParent onBack={toParent} backTo={fromSettings ? '/settings' : '/dashboard/profile'} trailing={<button type="button" onClick={toParent} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('clubEdit.nav.done')}</button>} />
       </div>
 
       <div className="px-5">

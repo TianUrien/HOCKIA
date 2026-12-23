@@ -1,3 +1,5 @@
+import { relationshipText } from '@/lib/referenceRelationships'
+import { skillText } from '@/lib/skillText'
 import { safeVideoHref, videoLinkSite } from '@/lib/videoUrlValidator'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -22,6 +24,7 @@ import { careerSpan, flagForCountryName, isCurrentEntry } from '@/lib/careerCopy
 import { SignedThroughHockiaPill } from '@/components/profile/SignedThroughHockiaPill'
 import { cn } from '@/lib/utils'
 import { dayFirst } from '@/lib/dayFirst'
+import { rememberOpenedPost } from '@/lib/openedPost'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import type { PlayerProfileShape } from '@/pages/PlayerDashboard'
 import type { UserPostFeedItem } from '@/types/homeFeed'
@@ -137,7 +140,7 @@ export function ReferenceCard({ reference, onOpen }: { reference: PublicReferenc
   const t = useProfileT()
   const p = reference.profile
   const name = p?.fullName?.trim() || t('profileLongScroll.memberFallback')
-  const detail = p?.role === 'player' ? p.position : p?.role === 'coach' ? [humanizeToken(reference.relationshipType), p.currentClub].filter(Boolean).join(', ') : humanizeToken(reference.relationshipType)
+  const detail = p?.role === 'player' ? p.position : p?.role === 'coach' ? [relationshipText(reference.relationshipType), p.currentClub].filter(Boolean).join(', ') : relationshipText(reference.relationshipType)
   const avatar = p?.avatarUrl ? getImageUrl(p.avatarUrl, 'avatar-md') ?? p.avatarUrl : null
   return (
     <button type="button" onClick={onOpen} className="w-full rounded-card border border-gold-line bg-white p-3.5 text-left" data-testid="reference-card">
@@ -320,7 +323,8 @@ export default function ProfileLongScroll({ profile, readOnly, onEdit, onOpenVid
 
       {showCareer && (
         <section className="flex flex-col gap-4" data-testid="profile-career-section">
-          <SectionHeader title={t('profileLongScroll.career.title')} action={careerCount > 0 ? t('profileLongScroll.career.seeAll', { count: careerCount }) : null} onAction={onOpenCareer} />
+          {/* "See all N" only when the preview hides some; the owner still gets in to edit. */}
+          <SectionHeader title={t('profileLongScroll.career.title')} action={careerCount > data.career.length ? t('profileLongScroll.career.seeAll', { count: careerCount }) : owner && careerCount > 0 ? t('profileLongScroll.career.edit') : null} onAction={onOpenCareer} />
           {careerCount === 0 && !data.loading && empty(t('profileLongScroll.career.addFirst'), onOpenCareer)}
           {data.career.length > 0 && (
             <div className="flex flex-col">
@@ -339,7 +343,7 @@ export default function ProfileLongScroll({ profile, readOnly, onEdit, onOpenVid
               {skills.map((skill) => (
                 <span key={skill} className="inline-flex items-center gap-[7px] text-row text-ink-1">
                   <span className="flex h-[22px] w-[22px] items-center justify-center rounded-[6px] bg-hockia-soft text-hockia-primary"><Target className="h-3.5 w-3.5" strokeWidth={1.8} /></span>
-                  {humanizeToken(skill)}
+                  {skillText(skill)}
                 </span>
               ))}
             </div>
@@ -392,7 +396,7 @@ export default function ProfileLongScroll({ profile, readOnly, onEdit, onOpenVid
           {data.posts.length === 0 && !data.loading && empty(t('profileLongScroll.posts.newPost'), () => setComposer(true))}
           {data.posts.length > 0 && (
             <div className="-mx-5 flex snap-x scroll-pl-5 gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {data.posts.map((p) => <PostTile key={p.post_id} post={p} onOpen={() => navigate(`/post/${p.post_id}`)} />)}
+              {data.posts.map((p) => <PostTile key={p.post_id} post={p} onOpen={() => { rememberOpenedPost(p); navigate(`/post/${p.post_id}`) }} />)}
             </div>
           )}
         </section>

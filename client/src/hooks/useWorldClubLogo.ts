@@ -11,7 +11,6 @@ import { qk } from '@/lib/queryKeys'
  * and auth store re-renders.
  */
 const logoCache = new Map<string, string | null>()
-const pendingFetches = new Map<string, Promise<string | null>>()
 
 /**
  * P1.2 + P1.4 — parallel cache of per-club league metadata
@@ -54,8 +53,7 @@ export function getClubLevelBand(
 /**
  * Read a player's current league display name, picking the
  * gender-appropriate league based on the player's playing_category.
- * Mirrors the SQL CASE in get_top_community_members so server- and
- * client-rendered cards display the same name.
+ * Never the other category's league (design 2026-12-19).
  *
  * Reads the linked WORLD CLUB's league only (the verified one). A league the
  * player typed themselves (profiles.mens/womens_league_id — D2 "Add league",
@@ -70,49 +68,32 @@ export function getPlayerLeagueName(
   const entry = clubLeagueCache.get(worldClubId)
   if (!entry) return null
   if (playingCategory === 'adult_men' || playingCategory === 'boys') {
-    return entry.men_name ?? entry.women_name
+    return entry.men_name
   }
   if (playingCategory === 'adult_women' || playingCategory === 'girls') {
-    return entry.women_name ?? entry.men_name
+    return entry.women_name
   }
+  // Mixed or unknown: a name only when there is one, never a guess between two
+  // (iPhone 2026-12-19, a men's player under the club's women's league).
+  if (entry.men_name && entry.women_name && entry.men_name !== entry.women_name) return null
   return entry.women_name ?? entry.men_name
 }
 
+/** A club's own leagues, women's first. */
+export function getClubLeagues(worldClubId: string | null | undefined): { women: string | null; men: string | null } {
+  const entry = worldClubId ? clubLeagueCache.get(worldClubId) : undefined
+  return { women: entry?.women_name ?? null, men: entry?.men_name ?? null }
+}
+
+/**
+ * One club goes through the same read as a list, so a club in logoCache always
+ * has its leagues too. A crest-only read here left the club known without
+ * them, and every later card read it as "no league" until the app restarted,
+ * level for the fit included (iPhone 2026-12-19).
+ */
 async function fetchLogo(worldClubId: string): Promise<string | null> {
-  // Return cached result
-  if (logoCache.has(worldClubId)) {
-    return logoCache.get(worldClubId)!
-  }
-
-  // De-duplicate in-flight requests
-  if (pendingFetches.has(worldClubId)) {
-    return pendingFetches.get(worldClubId)!
-  }
-
-  const promise = (async () => {
-    try {
-      const { data, error } = await supabase
-        .from('world_clubs')
-        .select('avatar_url, claimed_profile:profiles!world_clubs_claimed_profile_id_fkey(avatar_url)')
-        .eq('id', worldClubId)
-        .single()
-
-      if (error) {
-        logger.error('[useWorldClubLogo] Failed to fetch:', error)
-        return null
-      }
-      // COALESCE: prefer world club logo, fall back to claimed profile avatar
-      const claimedAvatar = (data?.claimed_profile as { avatar_url: string | null } | null)?.avatar_url
-      const url = data?.avatar_url || claimedAvatar || null
-      logoCache.set(worldClubId, url)
-      return url
-    } finally {
-      pendingFetches.delete(worldClubId)
-    }
-  })()
-
-  pendingFetches.set(worldClubId, promise)
-  return promise
+  await prefetchWorldClubLogos([worldClubId])
+  return logoCache.get(worldClubId) ?? null
 }
 
 /**

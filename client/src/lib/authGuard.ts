@@ -15,7 +15,7 @@
  */
 
 import { getCaptchaToken, captchaFailedCopy } from '@/lib/captcha'
-import { getAnonymousId } from '@/lib/analyticsIdentity'
+import { getGuardId } from '@/lib/analyticsIdentity'
 import { getAppVersion, getRuntimePlatform } from '@/lib/appVersion'
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase'
 import { tAuth } from '@/i18n/ns/auth'
@@ -51,7 +51,7 @@ async function clientInfo(): Promise<{ platform: string; appVersion: string | nu
   let appVersion: string | null = null
   let installId: string | null = null
   try { appVersion = (await getAppVersion())?.version ?? null } catch { /* web has none */ }
-  try { installId = getAnonymousId() } catch { /* storage blocked */ }
+  try { installId = getGuardId() } catch { /* storage blocked */ }
   return { platform, appVersion, installId }
 }
 

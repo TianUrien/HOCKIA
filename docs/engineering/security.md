@@ -285,6 +285,44 @@ migration backfilled members blocked before it. Probe:
 - Spam limits on new conversations and invites are founder-specified and
   enforced server-side (daily caps, stricter in the first week).
 
+### 3.6a Assistant connector functions (2026-11-25, founder decision 2026-11-24)
+
+Migration `20261125100000_mcp_connector_read_functions`. The planned
+assistant connector (members connect Claude to their own account) calls only
+the eight `mcp_*` functions, as the signed-in member:
+
+- Read only. Each answers for `auth.uid()` alone, returns a fixed field list
+  (never date of birth, email, phone, last-active or internal flags) and
+  applies the hidden-profile, test-account, block-pair and adult fences
+  itself. Lists and counts use the same fence.
+- Players get no counts, fit, levels or rankings. Fit (state only) and a
+  player's level target go to the recruiter who owns the role; recruiter-only
+  tools answer `{"error": "recruiters_only"}` to everyone else.
+- `mcp_guard` (server only) checks the caller, the switch and the account
+  state, then per-member limits through `check_rate_limit` (`mcp_<tool>` and
+  60 calls an hour across tools; member search also 60 a day, ten per page,
+  five pages, no total).
+- 18+ (migration `20261127100000_mcp_connector_minors_and_blocks`, founder
+  decision 2026-11-27): a player, coach or umpire must be adult by
+  `profile_is_adult` to use the connector (unknown date of birth = not adult,
+  so `account_unavailable`), and `mcp_get_member_profile` never returns a
+  minor, even by a known id. Clubs and brands have no date of birth and are
+  unaffected.
+- Applicants in a block relationship with the club, either side, are left
+  out of `mcp_list_applicants` and of the counts in
+  `mcp_list_my_opportunities`.
+- Switch: `app_settings` key `mcp_connector_enabled`, absent row = off.
+- Probe: `supabase/tests/security/mcp_connector_read_functions.probe.sql`
+  (31 checks; all passed on staging, rolled back, 2026-11-25; block and age
+  cases B4, B5, Y1-Y4 added 2026-11-27; after the 20261127100000 apply, the
+  full probe ran on staging 2026-11-27: 38 PASS, 0 FAIL, rolled back).
+- The connector itself is `mcp-server/` (Cloudflare Worker, not deployed yet):
+  it is the OAuth server the assistants see and keeps the member's Supabase
+  session encrypted in the grant, so an assistant never holds a Hockia token.
+  Members approve on `/oauth/consent` (client page for the Supabase OAuth 2.1
+  server, where the Worker is the only registered client; dynamic
+  registration off). Details and setup in `mcp-server/README.md`.
+
 ### 3.7 Test-account fencing
 
 `profiles.is_test_account` is referenced by 234 migration files, 22 client
@@ -322,7 +360,7 @@ gateway only; their blast radius is the configured test recipients.
   URL and anon key so store binaries never carry staging values.
 - The service worker never caches `/rest/v1/` responses (user-scoped data on
   shared devices).
-- Analytics are consent-gated, off on native and off for automated browsers;
+- Google Analytics and PostHog are consent-gated, and since 2026-12-21 so are our own statistics on the web (`measurement()`, see `analytics-tracking-plan.md` 1.1); GA and PostHog are off on native and off for automated browsers;
   autocapture is disabled to avoid collecting names and message text.
 - Open-redirect protection for auth returns (`lib/safeRedirect.ts`).
 - Report and block flows exist for user-generated content

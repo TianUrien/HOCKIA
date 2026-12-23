@@ -3,6 +3,7 @@ import { trackDbEvent } from '@/lib/trackDbEvent'
 import { countryInSentence } from '@/lib/brandOffers'
 import { withLazyText } from '@/lib/opportunityLazyText'
 import { tHome } from '@/i18n/ns/home'
+import { idList, listSetPath } from '@/lib/opportunityListSet'
 import type enHome from '@/locales/en/home.json'
 
 /**
@@ -79,6 +80,9 @@ export async function goalLater(): Promise<number> {
 export interface GoalActionData {
   roles_abroad?: number
   roles_home?: number
+  /** The opportunities behind each count, newest first (absent from an older server function). */
+  abroad_ids?: string[]
+  home_ids?: string[]
   position?: string | null
   open_roles?: number
   applicants_waiting?: number
@@ -120,10 +124,10 @@ export function goalRows(role: GoalRole, goal: Pick<MyGoal, 'options'>, data: Go
     const text = position
       ? tHome(`goalRows.abroadFor.${position}`, { count: abroad })
       : tHome('goalRows.abroad', { count: abroad })
-    rows.push({ key: 'abroad', goal: has('play_abroad') ? 'play_abroad' : 'coach_abroad', text, action: tHome('goalRows.see'), to: '/opportunities' })
+    rows.push({ key: 'abroad', goal: has('play_abroad') ? 'play_abroad' : 'coach_abroad', text, action: tHome('goalRows.see'), to: listSetPath('abroad', idList(data.abroad_ids)) })
   }
   if (has('club_near_me') && home > 0 && countryName) {
-    rows.push({ key: 'home', goal: 'club_near_me', text: tHome('goalRows.inCountry', { count: home, country: countryInSentence(countryName) }), action: tHome('goalRows.see'), to: '/opportunities' })
+    rows.push({ key: 'home', goal: 'club_near_me', text: tHome('goalRows.inCountry', { count: home, country: countryInSentence(countryName) }), action: tHome('goalRows.see'), to: listSetPath('home', idList(data.home_ids)) })
   }
   if (role === 'club' && has('fill_role')) {
     const open = data.open_roles ?? 0

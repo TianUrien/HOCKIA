@@ -29,7 +29,7 @@
     "leagueWomen": "Women: {{division}}",
     "leagueMen": "Men: {{division}}",
     "aboutHeading": "About the club",
-    "aboutEmpty": "Describe your club — its identity, ambitions, and what playing here is like.",
+    "aboutEmpty": "Describe your club: its identity, ambitions and what playing here is like.",
     "historyHeading": "Club history"
   },
   "completionArc": {
@@ -424,7 +424,7 @@
       "signing": "New signing"
     },
     "signing": {
-      "personSearch": "Search for a player or coach...",
+      "personSearch": "Player or coach",
       "personEmpty": "No players or coaches found",
       "taggedAria": "Tagged {{name}}. Tap to change",
       "personLabel": "Signing (tag a member)",
@@ -648,7 +648,8 @@
   },
   "postEntry": {
     "member": "Share something from your hockey",
-    "club": "Share news from your club"
+    "club": "Share news from your club",
+    "addPhoto": "Add photos"
   },
   "cardMenu": {
     "fallbackName": "this member",
@@ -744,8 +745,7 @@
       "cta": "Review"
     },
     "quiet": {
-      "title": "{{title}} has no applicants yet",
-      "subtitle": "Share it with your network",
+      "title": "No applicants yet",
       "cta": "Open"
     },
     "available": {
@@ -801,7 +801,7 @@
     "loadFailed": "Couldn’t load comments.",
     "empty": "No comments yet. Say something nice.",
     "emptyDisabled": "No comments.",
-    "viewProfileAria": "{{name}} — view profile",
+    "viewProfileAria": "{{name}}, view profile",
     "unnamedAuthor": "Member",
     "reply": "Reply",
     "more": "More",
@@ -859,7 +859,7 @@
       "photoAria": "Photo {{number}} of {{total}}"
     },
     "reference": {
-      "viewProfileAria": "{{name}} — view profile",
+      "viewProfileAria": "{{name}}, view profile",
       "unnamedMember": "Member",
       "nameFallback": "them",
       "label": "Reference",
@@ -997,5 +997,12 @@
     "postAnother": "Post another opportunity in under a minute",
     "postFirst": "Post an opportunity in under a minute",
     "postAction": "Post an opportunity"
+  },
+  "nationalityAsk": {
+    "title": "What’s your nationality?",
+    "body": "Add the passport you have, so you see which opportunities abroad you can apply to.",
+    "add": "Add nationality",
+    "notNow": "Not now",
+    "saved": "Nationality added: {{country}}. You can change it in Edit profile."
   }
 }

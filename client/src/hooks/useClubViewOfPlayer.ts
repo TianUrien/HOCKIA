@@ -116,7 +116,7 @@ export function useClubViewOfPlayer(player: ClubViewPlayer | null) {
   const [shortlistedRoleIds, setShortlistedRoleIds] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
 
-  const { data: roles = [] } = useQuery({
+  const { data: roles = [], isLoading: rolesLoading } = useQuery({
     queryKey: ['club-view', 'roles', viewerId, kind],
     enabled: recruits,
     staleTime: 60_000,
@@ -133,7 +133,7 @@ export function useClubViewOfPlayer(player: ClubViewPlayer | null) {
     },
   })
 
-  const { data: application = null } = useQuery({
+  const { data: application = null, isLoading: applicationLoading } = useQuery({
     queryKey: ['club-view', 'application', viewerId, playerId],
     enabled: recruits,
     staleTime: 30_000,
@@ -165,7 +165,7 @@ export function useClubViewOfPlayer(player: ClubViewPlayer | null) {
 
   const fitRole = useMemo(() => pickFitRole({ application, roles, activeOpportunityId }), [application, roles, activeOpportunityId])
 
-  const { data: fit = null } = useQuery({
+  const { data: fit = null, isLoading: fitLoading } = useQuery({
     queryKey: ['club-view', 'fit', viewerId, playerId, fitRole?.id ?? null],
     // Same "viewer recruits" rule as the rest of the club view: clubs and
     // coaches who recruit (lib/recruiterAccess). compute_club_fit enforces
@@ -277,6 +277,8 @@ export function useClubViewOfPlayer(player: ClubViewPlayer | null) {
 
   return {
     enabled: recruits,
+    /** What decides whether the profile shows "Applied to" and Fit. */
+    loading: recruits && (rolesLoading || applicationLoading || fitLoading),
     isClub,
     roles,
     application,

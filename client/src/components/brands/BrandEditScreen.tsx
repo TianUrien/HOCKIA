@@ -18,6 +18,7 @@ import { BRAND_CATEGORY_OPTIONS, instagramHandleOf, normalizeInstagram, validate
 import type { BrandDetail } from '@/hooks/useBrand'
 import type { UpdateBrandInput } from '@/hooks/useMyBrand'
 import { cn } from '@/lib/utils'
+import { useWhiteScreenOverCover } from '@/components/profile/v2/profileChromeHooks'
 import { useQueuedToggle } from '@/hooks/useQueuedToggle'
 import { switchTrackClass } from '@/components/ui/switchClasses'
 import RolePlaceholder from '@/components/RolePlaceholder'
@@ -66,6 +67,7 @@ export default function BrandEditScreen({ brand, onClose, onPreview, onSave }: {
 }) {
   const t = useBrandsT()
   const user = useAuthStore((s) => s.user)
+  useWhiteScreenOverCover()
   const addToast = useToastStore((s) => s.addToast)
   const { getCountryById } = useCountries()
   const logoRef = useRef<HTMLInputElement>(null)
@@ -178,6 +180,7 @@ export default function BrandEditScreen({ brand, onClose, onPreview, onSave }: {
           title={t('brandEdit.navTitle')}
           showParent
           onBack={onPreview}
+          backTo={`/brands/${brand.slug}`}
           trailing={<button type="button" onClick={onClose} className="h-11 px-3 text-body font-semibold text-hockia-primary">{t('brandEdit.done')}</button>}
         />
       </div>

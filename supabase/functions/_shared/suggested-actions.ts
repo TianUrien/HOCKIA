@@ -211,6 +211,18 @@ export function getSoftErrorActions(): SuggestedAction[] {
 }
 
 /**
+ * Chips under a text answer that could not be shown (empty, or stopped at
+ * the output limit with nothing complete to keep). No search ran, so the
+ * search chips of getSoftErrorActions would lead nowhere.
+ */
+export function getAnswerFailedActions(): SuggestedAction[] {
+  return [
+    { label: 'Retry', intent: { type: 'retry' } },
+    { label: 'Start over', intent: { type: 'clear' } },
+  ]
+}
+
+/**
  * Alternate chip set for *repeated* soft errors — when the previous turn was
  * also a soft_error and a plain "retry" feels insufficient. Shifts the
  * leading chip from Retry → Start over (recommend starting fresh) and

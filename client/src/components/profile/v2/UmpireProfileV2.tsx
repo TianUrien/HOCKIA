@@ -1,3 +1,5 @@
+import { relationshipText } from '@/lib/referenceRelationships'
+import { matchFormatText } from '@/lib/umpireMatchFormat'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -12,6 +14,10 @@ import { useFriendsInCommonSummary } from '@/hooks/useFriendsInCommonBatch'
 import { useTrustedReferences } from '@/hooks/useTrustedReferences'
 import { useWeeklyVisibility } from '@/hooks/useWeeklyVisibility'
 import { useSearchAppearances } from '@/hooks/useSearchAppearances'
+import { usePreloadCover } from '@/hooks/useCoverPhotos'
+import { useSectionsReady } from '@/hooks/useSectionsReady'
+import { useCommentsPreview } from '@/hooks/useCommentsPreview'
+import { ProfileSectionsSkeleton } from '@/components/ScreenSkeletons'
 import { useProfileScrollData } from '@/hooks/useProfileScrollData'
 import { useUmpireAppointments, type UmpireAppointment } from '@/hooks/useUmpireAppointments'
 import { displayPlace } from '@/lib/communityCard'
@@ -20,7 +26,7 @@ import { humanizeToken } from '@/lib/identity'
 import { flagForCountryName } from '@/lib/careerCopy'
 import { publicProfileShareUrl } from '@/lib/profileShare'
 import { dayFirst } from '@/lib/dayFirst'
-import { nextStepPart, NEXT_STEP_COPY, type CompletenessPart } from '@/lib/profileV2'
+import { nextStepPart, NEXT_STEP_COPY, ADD_MATCH_ROUTE, type CompletenessPart } from '@/lib/profileV2'
 import type { Profile } from '@/lib/supabase'
 import ProfileActionMenu from '@/components/ProfileActionMenu'
 import SignInPromptModal from '@/components/SignInPromptModal'
@@ -34,7 +40,7 @@ import { CompactHeader, SectionAnchors } from './ProfileChrome'
 import { useScrolledPast } from './profileChromeHooks'
 import { OwnerButtons, PrimaryCard, PrivateStats, OwnerCardsSkeleton } from './OwnerArea'
 import { GoalCard } from '@/components/home/goal/GoalCard'
-import { useMyGoal } from '@/hooks/useMemberGoal'
+import { useGoalPending } from '@/hooks/useMemberGoal'
 import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
 import { CommentsPreview, FacesRow, FactTile, PostsPhotosGrid, Section, type GridTile } from './ProfileSections'
@@ -42,6 +48,8 @@ import { useProfileT } from '@/i18n/ns/profile'
 import { useEnumsT } from '@/i18n/ns/enums'
 import { intlLocale, isEnglish } from '@/i18n/format'
 import { countryLabel } from '@/i18n/countryNames'
+import { languageLabel, umpireLevelLabel } from '@/lib/umpireLabels'
+import { rememberOpenedPost } from '@/lib/openedPost'
 
 /**
  * Profile v2 — umpire, phone (Figma PR23 137:1000 · PR25 empty 141:1056).
@@ -55,6 +63,10 @@ export interface UmpireProfileV2Props {
   readOnly: boolean
   isOwnProfile: boolean
   onEdit: () => void
+  /** Phones: open the About sheet in place instead of the full editor. */
+  onEditAbout?: () => void
+  /** Opens the edit form at the level or the federation. */
+  onEditLevel?: (field: 'level' | 'federation') => void
   onMessage: () => void
   sendingMessage: boolean
   onViewPublic: () => void
@@ -82,7 +94,7 @@ function monthYear(date: string | null): string | null {
 function AppointmentRow({ a, flag }: { a: UmpireAppointment; flag: string | null }) {
   const where = [flag, a.location_city?.trim() || countryLabel(a.location_country?.trim()) || null].filter(Boolean).join(' ')
   const sub = [a.organizer?.trim() || null, where || null].filter(Boolean).join(', ')
-  const tags = [a.match_level ? humanizeToken(a.match_level) : null, a.match_format ? humanizeToken(a.match_format) : null].filter(Boolean).join(', ')
+  const tags = [a.match_level ? humanizeToken(a.match_level) : null, matchFormatText(a.match_format)].filter(Boolean).join(', ')
   return (
     <div className="flex items-start gap-3 py-2.5" data-testid="appointment-row">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-soft text-[#b45309]"><Trophy className="h-5 w-5" strokeWidth={1.8} /></span>
@@ -108,10 +120,11 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   const owner = !readOnly
   const visitor = readOnly && !isOwnProfile
   const profileId = profile.id
-  const { countries } = useCountries()
+  const { countries, loading: countriesLoading } = useCountries()
   const data = useProfileScrollData(profileId)
   const appts = useUmpireAppointments({ userId: profileId })
   const { acceptedReferences, loading: refsLoading } = useTrustedReferences(profileId)
+  const comments = useCommentsPreview(profileId)
   const friendship = useFriendship(profileId)
   const inCommon = useFriendsInCommonSummary(visitor ? profileId : null)
   const heroRef = useRef<HTMLDivElement>(null)
@@ -123,7 +136,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   // ── Identity ────────────────────────────────────────────────────────────
   const name = profile.full_name?.trim() || t('umpireProfileV2.nameFallback')
   const age = (profile as { server_age?: number | null }).server_age ?? (profile.date_of_birth ? calculateAge(profile.date_of_birth) : null)
-  const level = profile.umpire_level?.trim() || null
+  const level = umpireLevelLabel(profile.umpire_level)
   const spec = specializationLabel(profile.officiating_specialization, t)
   // Same lead as the Community card and preview ("Umpire · Regional"), then the format.
   const roleLine = [tEnum('role.umpire'), level, spec].filter(Boolean).join(', ')
@@ -131,15 +144,25 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   const nationalities = useMemo(() => nationalityCountries([profile.nationality_country_id, profile.nationality2_country_id], countries), [profile.nationality_country_id, profile.nationality2_country_id, countries])
   const photos = useMemo(() => {
     const urls = data.photos.map((p) => p.url).filter(Boolean)
-    if (urls.length === 0 && profile.avatar_url) urls.push(profile.avatar_url)
+    // The avatar stands in only once the gallery is known to be empty: shown
+    // before that, the cover swapped photos while opening.
+    if (urls.length === 0 && !data.loading && profile.avatar_url) urls.push(profile.avatar_url)
     return urls.slice(0, 4)
-  }, [data.photos, profile.avatar_url])
+  }, [data.photos, data.loading, profile.avatar_url])
+  usePreloadCover(data.loading ? profile.avatar_url : null)
   const federation = profile.federation?.trim() || null
   const since = profile.umpire_since ?? null
   // available_for_appointments is the umpire's own flag (open_to_opportunities is the player/coach one).
   const available = Boolean((profile as { available_for_appointments?: boolean | null }).available_for_appointments)
   const languages = (profile.languages ?? []).filter(Boolean)
   const bio = profile.bio?.trim() || null
+  // A first bio fades in where the empty card was (200 ms); a replaced bio
+  // just swaps its text (UX lead, 2026-12-13).
+  const firstBio = useRef(bio)
+  // The first bio written in this visit; later edits of it just swap.
+  const [fadeBio] = useState<{ text: string | null }>({ text: null })
+  if (!firstBio.current && bio && fadeBio.text === null) fadeBio.text = bio
+  const bioIsNew = bio !== null && bio === fadeBio.text
   const apptCount = profile.umpire_appointment_count ?? appts.appointments.length
   const referenceCount = profile.accepted_reference_count ?? acceptedReferences.length
   const friendCount = profile.accepted_friend_count ?? 0
@@ -169,10 +192,10 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
     },
   })
   const step = owner ? nextStepPart(completeness.data?.parts) : null
-  const goal = useMyGoal()
+  const goalPending = useGoalPending()
   // The owner's cards (next step, goal) each load on their own: hold their
   // place until both are in, so nothing pushes the page down on open.
-  const ownerSettling = Boolean(owner) && (completeness.isLoading || goal.isLoading)
+  const ownerSettling = Boolean(owner) && (completeness.isLoading || goalPending)
   const stepCopy = step ? NEXT_STEP_COPY[step.key] : null
   const runStep = () => {
     if (!stepCopy) return
@@ -182,6 +205,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   }
   const vis = useWeeklyVisibility(owner, false)
   const searches = useSearchAppearances({ profileId: owner ? profileId : null })
+  const sectionsReady = useSectionsReady(profileId, data.loading || countriesLoading || comments.loading || appts.loading || (referenceCount > 0 && refsLoading) || ownerSettling || (owner && (vis.loading || searches.loading)))
   const stats = owner ? [
     { value: vis.visibility?.views_7d ?? 0, label: t('umpireProfileV2.stats.views', { count: vis.visibility?.views_7d ?? 0 }) },
     { value: vis.visibility?.viewers_by_role?.club ?? 0, label: t('umpireProfileV2.stats.clubs', { count: vis.visibility?.viewers_by_role?.club ?? 0 }) },
@@ -196,7 +220,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
       const media = (post.images ?? []).filter((m) => m.url || m.thumb_url || m.video_id)
       const first = media[0]
       const url = first ? (first.media_type === 'video' ? first.thumb_url ?? null : first.url ?? null) : null
-      out.push({ kind: 'post', id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => navigate(`/post/${post.post_id}`) })
+      out.push({ kind: 'post', id: post.post_id, url, text: post.content, multi: media.length > 1, video: media.some((m) => m.media_type === 'video'), at: post.created_at, onOpen: () => { rememberOpenedPost(post); navigate(`/post/${post.post_id}`) } })
     }
     return out.sort((a, b) => (b.at || '').localeCompare(a.at || ''))
   }, [data.photos, data.posts, navigate])
@@ -228,8 +252,8 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
   const friendButton: ActionBarButton = friendship.isFriend
     ? { key: 'friend', label: t('umpireProfileV2.action.friends'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'done', disabled: true }
     : friendship.isOutgoingRequest
-      ? { key: 'friend', label: t('umpireProfileV2.action.requested'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
-      : { key: 'friend', label: friendship.isIncomingRequest ? t('umpireProfileV2.action.accept') : t('umpireProfileV2.action.addFriend'), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
+      ? { key: 'friend', label: t('umpireProfileV2.action.requested'), shortLabel: t('umpireProfileV2.action.requestedShort'), icon: <Check className="h-5 w-5" strokeWidth={2.4} />, tone: 'secondary', disabled: true }
+      : { key: 'friend', label: friendship.isIncomingRequest ? t('umpireProfileV2.action.accept') : t('umpireProfileV2.action.addFriend'), shortLabel: friendship.isIncomingRequest ? undefined : t('umpireProfileV2.action.addFriendShort'), accessibleName: friendship.isIncomingRequest ? undefined : t('umpireProfileV2.action.addFriendNamed', { name }), icon: <UserPlus className="h-5 w-5" strokeWidth={2} />, tone: 'primary', onClick: addFriend, disabled: friendship.mutating, testId: 'profile-add-friend' }
   const messageButton: ActionBarButton = { key: 'message', label: props.sendingMessage ? t('umpireProfileV2.action.opening') : t('umpireProfileV2.action.message'), icon: <MessageCircle className="h-5 w-5" strokeWidth={1.8} />, tone: 'secondary', onClick: signedIn ? props.onMessage : () => setSignIn(true), disabled: props.sendingMessage, testId: 'profile-message' }
   const buttons: ActionBarButton[] = !visitor ? [] : viewerIsBrand ? [{ ...messageButton, tone: 'primary' }] : [friendButton, messageButton]
 
@@ -252,12 +276,14 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
       <ProfileLayout actions={buttons} hero={<div ref={heroRef}>
         <ProfileHero
           photos={photos}
+          photosPending={data.loading}
           name={name}
           age={age}
           roleLine={owner && !level ? t('umpireProfileV2.addLevelLine') : roleLine}
-          roleLineAction={owner && !level ? props.onEdit : null}
+          roleLineAction={owner && !level ? () => (props.onEditLevel ? props.onEditLevel('level') : props.onEdit()) : null}
           place={place}
           nationalities={nationalities}
+          nationalitiesPending={countriesLoading && profile.nationality_country_id != null}
           role="umpire"
           owner={owner}
           onBack={back}
@@ -271,7 +297,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
       {owner && (
         <>
           <OwnerButtons onEdit={props.onEdit} previews={[{ key: 'public', label: t('umpireProfileV2.previewPublic'), detail: t('umpireProfileV2.previewPublicDetail'), onSelect: props.onViewPublic }]} />
-          {ownerSettling ? <OwnerCardsSkeleton /> : <>
+          {ownerSettling || !sectionsReady ? <OwnerCardsSkeleton /> : <>
           {stepCopy && step && <PrimaryCard role="umpire" stepKey={step?.key ?? null} title={stepCopy.title} subtitle={stepCopy.subtitle} cta={stepCopy.cta} onAction={runStep} />}
           <PrivateStats stats={stats} emptyText={t('umpireProfileV2.statsEmpty')} />
           {/* Only you see it. Lives here since Home became a feed of posts (founder 2026-11-24). */}
@@ -280,6 +306,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
         </>
       )}
 
+      {!sectionsReady ? <ProfileSectionsSkeleton /> : <>
       <SectionAnchors items={anchors} refreshKey={data.loading || appts.loading} />
 
       {/* Overview */}
@@ -292,7 +319,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
             detail={federation ? t('umpireProfileV2.federation.detail') : null}
             tone={federation ? undefined : 'muted'}
             leading={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-hockia-soft text-hockia-primary"><Shield className="h-5 w-5" strokeWidth={1.8} /></span>}
-            onClick={!federation && owner ? props.onEdit : undefined}
+            onClick={!federation && owner ? () => (props.onEditLevel ? props.onEditLevel('federation') : props.onEdit()) : undefined}
           />
         )}
         <div className="flex gap-2.5">
@@ -304,7 +331,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
 
       {/* Matches officiated (the record; never "appointments", founder 2026-10-03) */}
       {(owner || apptCount > 0) && (
-        <Section id="appointments" title={t('umpireProfileV2.matches.title')} count={apptCount > 0 ? apptCount : null} action={owner ? t('umpireProfileV2.matches.add') : apptCount > 3 ? t('umpireProfileV2.matches.seeAll') : null} onAction={() => props.onOpenSection('officiating')}>
+        <Section id="appointments" title={t('umpireProfileV2.matches.title')} count={apptCount > 0 ? apptCount : null} action={owner ? t('umpireProfileV2.matches.add') : apptCount > 3 ? t('umpireProfileV2.matches.seeAll') : null} onAction={() => { if (owner) navigate(ADD_MATCH_ROUTE); else props.onOpenSection('officiating') }}>
           <div className="flex flex-col px-4">
             {appts.appointments.slice(0, 3).map((a) => <AppointmentRow key={a.id} a={a} flag={flagForCountryName(countries, a.location_country)} />)}
             {apptCount === 0 && !appts.loading && <p className="text-body text-ink-3">{t('umpireProfileV2.matches.empty')}</p>}
@@ -319,7 +346,7 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
         <div className="flex flex-col gap-3 px-4">
           {acceptedReferences.slice(0, 1).map((r) => {
             const p = r.profile
-            const who = [p?.fullName?.trim() || t('umpireProfileV2.references.memberFallback'), humanizeToken(r.relationshipType)].filter(Boolean).join(', ')
+            const who = [p?.fullName?.trim() || t('umpireProfileV2.references.memberFallback'), relationshipText(r.relationshipType)].filter(Boolean).join(', ')
             return (
               <button key={r.id} type="button" onClick={() => props.onOpenSection('references')} className="w-full text-left" data-testid="profile-reference">
                 <SquircleBox className="flex flex-col gap-3 bg-gold-soft px-[18px] py-4 shadow-[inset_0_0_0_0.5px_rgba(15,15,20,0.06)]">
@@ -347,27 +374,28 @@ export default function UmpireProfileV2(props: UmpireProfileV2Props) {
         </Section>
       )}
 
-      <CommentsPreview profileId={profileId} profileRole="umpire" owner={owner} />
+      <CommentsPreview comments={comments} profileId={profileId} profileRole="umpire" owner={owner} />
 
       {/* About */}
       {(owner || bio || languages.length > 0) && (
-        <Section id="about" title={t('umpireProfileV2.about.title')} action={owner ? t('umpireProfileV2.about.edit') : null} onAction={props.onEdit}>
+        <Section id="about" title={t('umpireProfileV2.about.title')} action={owner ? t('umpireProfileV2.about.edit') : null} onAction={props.onEditAbout ?? props.onEdit}>
           <div className="px-4">
             {bio ? (
               <>
-                <p className={cn('whitespace-pre-line text-body text-ink-1', !bioOpen && 'line-clamp-3')}>{bio}</p>
+                <p key={bio} className={cn('whitespace-pre-line text-body text-ink-1', !bioOpen && 'line-clamp-3', bioIsNew && 'animate-fade-in')} style={bioIsNew ? { animationDuration: '200ms' } : undefined}>{bio}</p>
                 {!bioOpen && bio.length > 140 && <button type="button" onClick={() => setBioOpen(true)} className="min-h-[32px] text-secondary font-semibold text-hockia-primary">{t('umpireProfileV2.about.more')}</button>}
               </>
             ) : owner ? <p className="text-body text-ink-3">{t('umpireProfileV2.about.noBio')}</p> : null}
             {languages.length > 0 && (
               <div className="mt-2 flex items-center justify-between gap-3 border-b border-line py-3">
                 <span className="text-[14px] text-ink-2">{t('umpireProfileV2.about.languages')}</span>
-                <span className="min-w-0 truncate text-right text-[14px] font-semibold text-ink-1">{languages.join(', ')}</span>
+                <span className="min-w-0 text-right text-[14px] font-semibold text-ink-1">{languages.map(languageLabel).join(', ')}</span>
               </div>
             )}
           </div>
         </Section>
       )}
+      </>}
 
       </ProfileLayout>
       <SignInPromptModal isOpen={signIn} onClose={() => setSignIn(false)} title={t('umpireProfileV2.signInTitle')} action="connect" />

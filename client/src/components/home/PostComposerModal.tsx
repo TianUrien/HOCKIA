@@ -27,6 +27,7 @@ import { seasonLabel } from '@/lib/signing'
 import type { HomeFeedItem, UserPostFeedItem, TransferMetadata, SigningMetadata } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
 import { countryLabel, placeText } from '@/i18n/countryNames'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
 interface PostComposerModalProps {
   isOpen: boolean
@@ -38,6 +39,9 @@ interface PostComposerModalProps {
   initialImageFiles?: File[]
   /** "Share on Home?" for a profile video: uploaded as a Home video post on open. */
   initialVideoFile?: File | null
+  /** A post Hockia AI wrote ("Write a post with me"): the composer opens with it
+   *  instead of the saved draft. New posts only; nothing is posted until Post. */
+  initialText?: string | null
 }
 
 interface ClubSearchResult {
@@ -76,6 +80,7 @@ export function PostComposerModal({
   editingPost,
   initialImageFiles,
   initialVideoFile,
+  initialText,
 }: PostComposerModalProps) {
   const t = useHomeT()
   const { user, profile } = useAuthStore()
@@ -225,8 +230,9 @@ export function PostComposerModal({
       // up whatever the user left the modal in last session — e.g.
       // 'transfer' — and load the wrong slot for a flash before the
       // mode-change effect corrects it.
-      const restored = getDraft(user?.id, 'post')
-      setContent(restored)
+      const written = initialText?.trim() ? initialText.trim().slice(0, MAX_CONTENT_LENGTH) : ''
+      const restored = written ? '' : getDraft(user?.id, 'post')
+      setContent(written || restored)
       setDraftRestored(restored.length > 0)
       setMedia([])
     }
@@ -915,7 +921,7 @@ export function PostComposerModal({
     // and other always-on-top UI. Before the portal, the modal was trapped
     // in the sticky parent's stacking context (z-40) and z-50 was relative
     // to that — irrelevant once we render at the root.
-    <div className="fixed inset-0 z-[10000] overflow-y-auto">
+    <div className="fixed inset-0 z-[10000] overflow-y-auto pb-[var(--app-keyboard-inset,0px)]">
       <div className="flex min-h-full items-center justify-center p-0 sm:p-4">
         <div className="fixed inset-0 bg-black/50" onClick={handleClose} />
         <div
@@ -928,7 +934,8 @@ export function PostComposerModal({
         >
           {/* Nav (Figma Compose): Cancel on the left, the one primary pill on
               the right — Post / Ask / Save / Announce. */}
-          <div className="sticky top-0 z-10 flex h-11 items-center justify-between bg-white px-5 pt-[env(safe-area-inset-top)]">
+          {/* box-content: the inset adds to the 44 pt bar instead of eating it. */}
+          <div className="sticky top-0 z-10 box-content flex h-11 items-center justify-between bg-white px-5 pt-[env(safe-area-inset-top)]">
             <h2 id="post-composer-title" className="sr-only">
               {isEdit ? t('composer.title.edit') : mode === 'transfer' ? (isClubRole ? t('composer.title.signing') : t('composer.title.transfer')) : kind === 'question' ? t('composer.title.question') : t('composer.title.post')}
             </h2>
@@ -1065,13 +1072,14 @@ export function PostComposerModal({
                           value={personSearch}
                           onChange={(e) => handlePersonSearch(e.target.value)}
                           placeholder={t('composer.signing.personSearch')}
-                          className="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]/30 focus:border-[#EA580C]"
+                          className="w-full pl-9 pr-11 placeholder-shown:pr-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30 focus:border-hockia-primary"
                           autoComplete="off"
                           enterKeyHint="search"
                           autoCapitalize="none"
                           autoCorrect="off"
                           spellCheck={false}
                         />
+                        <SearchClearButton value={isSearchingPeople ? '' : personSearch} onClear={() => handlePersonSearch('')} />
                         {isSearchingPeople && (
                           <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 animate-spin" />
                         )}
@@ -1144,7 +1152,7 @@ export function PostComposerModal({
                         value={signingRole}
                         onChange={(e) => setSigningRole(e.target.value.slice(0, 60))}
                         placeholder={[positionLabel(selectedPerson.position), t('composer.signing.rolePlaceholder')].filter(Boolean).join(', ')}
-                        className="w-full bg-transparent text-body text-ink-1 placeholder:text-ink-4 focus:outline-none"
+                        className="w-full bg-transparent text-body text-ink-1 placeholder:text-ink-3 focus:outline-none"
                       />
                     </label>
                     <label className="block rounded-2xl bg-surface-muted px-3.5 py-2.5">
@@ -1153,7 +1161,7 @@ export function PostComposerModal({
                         value={signingSeason}
                         onChange={(e) => setSigningSeason(e.target.value.slice(0, 20))}
                         placeholder={seasonLabel(null)}
-                        className="w-full bg-transparent text-body text-ink-1 placeholder:text-ink-4 focus:outline-none"
+                        className="w-full bg-transparent text-body text-ink-1 placeholder:text-ink-3 focus:outline-none"
                       />
                     </label>
                     <p className="pt-1.5 text-micro font-semibold uppercase text-ink-3">{t('composer.signing.preview')}</p>
@@ -1183,13 +1191,14 @@ export function PostComposerModal({
                           value={clubSearch}
                           onChange={(e) => handleClubSearch(e.target.value)}
                           placeholder={t('composer.transfer.clubSearch')}
-                          className="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30 focus:border-hockia-primary"
+                          className="w-full pl-9 pr-11 placeholder-shown:pr-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30 focus:border-hockia-primary"
                           autoComplete="off"
                           enterKeyHint="search"
                           autoCapitalize="none"
                           autoCorrect="off"
                           spellCheck={false}
                         />
+                        <SearchClearButton value={isSearching ? '' : clubSearch} onClear={() => handleClubSearch('')} />
                         {isSearching && (
                           <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 animate-spin" />
                         )}
@@ -1420,8 +1429,8 @@ export function PostComposerModal({
             )}
 
             {/* Submit — the nav pill is the primary control on the phone; this
-                full-width button stays for announcements and wide screens. */}
-            {((mode === 'transfer' && !(isClubRole && isPhone)) || isEdit) && (
+                full-width button stays for announcements, and for an edit on wide screens. */}
+            {((mode === 'transfer' && !(isClubRole && isPhone)) || (isEdit && !isPhone)) && (
             <button
               type="button"
               onClick={handleSubmit}

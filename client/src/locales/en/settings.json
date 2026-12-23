@@ -97,7 +97,6 @@
     "saving": "Saving…"
   },
   "hub": {
-    "parent": "Profile",
     "title": "Settings",
     "fallbackName": "Your profile",
     "signedInWith": "Signed in with {{provider}}",
@@ -170,7 +169,8 @@
     "label": "Terms and privacy policy",
     "title": "Terms & privacy policy",
     "terms": "Terms of service",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "cookies": "Cookies"
   },
   "notifications": {
     "parent": "Settings",
@@ -232,7 +232,7 @@
     "version": "Version",
     "platform": "Platform",
     "environment": "Environment",
-    "webLatest": "Web — always latest",
+    "webLatest": "Web: always the latest",
     "envProduction": "Production",
     "envStaging": "Staging",
     "envDevelopment": "Development"
@@ -314,8 +314,6 @@
     "urgentLabel": "This is urgent (affecting my work)",
     "urgentHint": "Use sparingly so the urgent label keeps its signal.",
     "disclosure": "We'll include with your message: your role, the page you're on, and the time. We will <strong>not</strong> capture a screenshot or your console.",
-    "cancel": "Cancel",
-    "sending": "Sending…",
     "send": "Send feedback",
     "rateLimited": "You’ve submitted a lot recently. Try again in an hour.",
     "sendFailed": "Couldn’t send feedback. Please try again."
@@ -406,5 +404,25 @@
       "title": "This link isn't valid",
       "body": "It may have been truncated by your email client. You can respond from your dashboard instead."
     }
+  },
+  "assistantConsent": {
+    "title": "Allow the Hockia connector?",
+    "intro": "An AI assistant you are connecting asks to read your Hockia account through the Hockia connector.",
+    "canRead": "It will be able to read, on your behalf:",
+    "readOwn": "your own profile and applications",
+    "readOpportunities": "open opportunities on Hockia",
+    "readProfiles": "public profiles of other members",
+    "readRecruiting": "for clubs and recruiting coaches: your opportunities and their applicants",
+    "cannot": "It cannot apply, send messages, post or change anything.",
+    "signedInAs": "Signed in as {{name}}",
+    "allow": "Allow",
+    "deny": "Don't allow",
+    "working": "One moment",
+    "signInTitle": "Sign in to continue",
+    "signInBody": "Sign in to Hockia to connect your account to your AI assistant.",
+    "signIn": "Sign in",
+    "invalidTitle": "This link has expired",
+    "invalidBody": "Go back to your AI assistant and start connecting Hockia again.",
+    "failed": "Hockia could not finish connecting. Try again from your AI assistant."
   }
 }

@@ -127,9 +127,9 @@ export function CommentsSheet({ request, onClose, onCount, onEnabled }: {
 
   return (
     <>
-      <BottomSheet open onClose={onClose} ariaLabel={t('commentsSheet.ariaLabel')} className="min-h-[55dvh]">
+      <BottomSheet open onClose={onClose} ariaLabel={t('commentsSheet.ariaLabel')} className="min-h-[calc(var(--sheet-vh,1dvh)*55)]">
         {/* Fills the sheet (≥ 55 % on open, grows with the thread) so the composer sits at the bottom. */}
-        <div className="flex h-full min-h-[calc(55dvh-24px)] flex-col">
+        <div className="flex h-full min-h-[calc(var(--sheet-vh,1dvh)*55-24px)] flex-col">
           <h2 className="px-4 pb-2 pt-1 text-body font-semibold tabular-nums text-ink-1">
             {t('commentsSheet.count', { count: total })}
           </h2>
@@ -183,7 +183,7 @@ export function CommentsSheet({ request, onClose, onCount, onEnabled }: {
                   rows={1}
                   placeholder={t('commentsSheet.placeholder')}
                   aria-label={t('commentsSheet.inputAria')}
-                  className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent py-3 text-[15px] leading-5 text-ink-1 placeholder:text-ink-4 focus:outline-none"
+                  className="max-h-28 min-h-[44px] flex-1 resize-none bg-transparent py-3 text-[15px] leading-5 text-ink-1 placeholder:text-ink-3 focus:outline-none"
                 />
                 {text.trim() && (
                   <button type="button" onClick={() => void send()} disabled={sending} aria-label={t('commentsSheet.send')} className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-hockia-primary text-white disabled:opacity-50">

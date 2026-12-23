@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Header from '@/components/Header'
@@ -75,9 +76,10 @@ export default function CampaignReportPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-subtle pt-[env(safe-area-inset-top)]" data-testid="campaign-report">
+    <div className="min-h-screen bg-surface-subtle" data-testid="campaign-report">
+      <PageSurface tone="subtle" />
       <Header mobileHidden />
-      <DetailNavBar parent={t('offersPage.title')} title={t('campaignReport.title')} fallbackPath="/dashboard/offers" />
+      <DetailNavBar pinned="subtle" parent={t('offersPage.title')} title={t('campaignReport.title')} fallbackPath="/dashboard/offers" />
       <main className="mx-auto max-w-[720px] space-y-3 px-4 pb-28 pt-3 lg:pt-under-header-lg">
         <h1 className="hidden font-display text-[40px] font-bold leading-[1.1] tracking-[-0.035em] text-ink-1 lg:block">{t('campaignReport.title')}</h1>
         {isError && !offer ? (

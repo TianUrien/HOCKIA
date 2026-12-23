@@ -680,6 +680,7 @@ export type Database = {
           club_reminders_enabled: boolean
           digest_enabled: boolean
           expiry_days: number
+          freshness_enabled: boolean
           hygiene_enabled: boolean
           id: boolean
           launch_date: string | null
@@ -693,6 +694,7 @@ export type Database = {
           club_reminders_enabled?: boolean
           digest_enabled?: boolean
           expiry_days?: number
+          freshness_enabled?: boolean
           hygiene_enabled?: boolean
           id?: boolean
           launch_date?: string | null
@@ -706,6 +708,7 @@ export type Database = {
           club_reminders_enabled?: boolean
           digest_enabled?: boolean
           expiry_days?: number
+          freshness_enabled?: boolean
           hygiene_enabled?: boolean
           id?: boolean
           launch_date?: string | null
@@ -3194,6 +3197,7 @@ export type Database = {
           specialists_required: boolean
           start_date: string | null
           status: Database["public"]["Enums"]["opportunity_status"]
+          still_open_confirmed_at: string | null
           title: string
           updated_at: string
           version: number
@@ -3238,6 +3242,7 @@ export type Database = {
           specialists_required?: boolean
           start_date?: string | null
           status?: Database["public"]["Enums"]["opportunity_status"]
+          still_open_confirmed_at?: string | null
           title: string
           updated_at?: string
           version?: number
@@ -3282,6 +3287,7 @@ export type Database = {
           specialists_required?: boolean
           start_date?: string | null
           status?: Database["public"]["Enums"]["opportunity_status"]
+          still_open_confirmed_at?: string | null
           title?: string
           updated_at?: string
           version?: number
@@ -10485,6 +10491,9 @@ export type Database = {
         | "recruiting_update"
         | "applicants_closing_soon"
         | "applicant_last_call"
+        | "opportunity_still_open_prompt"
+        | "opportunity_still_open_last_call"
+        | "opportunity_closed_unconfirmed"
         | "signing_tagged"
         | "content_removed"
         | "feed_item_comment_received"
@@ -10712,6 +10721,9 @@ export const Constants = {
         "recruiting_update",
         "applicants_closing_soon",
         "applicant_last_call",
+        "opportunity_still_open_prompt",
+        "opportunity_still_open_last_call",
+        "opportunity_closed_unconfirmed",
         "signing_tagged",
         "content_removed",
         "feed_item_comment_received",

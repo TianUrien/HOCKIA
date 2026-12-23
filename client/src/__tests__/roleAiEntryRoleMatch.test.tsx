@@ -24,9 +24,11 @@ describe('Ask Hockia AI about this opportunity · role match (Sentry JAVASCRIPT-
     expect(useHockiaAiSheet.getState().roleContext?.opportunityType).toBe('player')
   })
 
-  it('a player on a player opportunity still is', () => {
+  it('the card names one action, so nothing is cut (fault 60)', () => {
     viewerRole = 'player'
     render(<RoleAiEntry vacancy={vacancy('player')} clubName="Club" clubLogo={null} />)
-    expect(screen.getByTestId('role-ask-ai').textContent).toContain('Prepare my application')
+    expect(screen.getByTestId('role-ask-ai-action').textContent).toBeTruthy()
+    expect(screen.getByTestId('role-ask-ai').textContent).not.toContain('Prepare my application')
+    expect(screen.getByTestId('role-ask-ai').textContent).not.toContain('Life in')
   })
 })

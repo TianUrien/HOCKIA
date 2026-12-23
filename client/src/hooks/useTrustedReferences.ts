@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Json } from '@/lib/database.types'
 import type { Database } from '@/lib/database.types'
 import { supabase } from '@/lib/supabase'
@@ -136,6 +136,10 @@ const mapGivenReference = (row: GivenReferenceRow): GivenReference => ({
   requesterProfile: parseProfile((row.requester_profile ?? null) as Json | null),
 })
 
+// Every mounted copy of this hook. A change made in one (the References screen)
+// must reach the others (the profile that stays mounted under it on the phone).
+const copies = new Set<() => void>()
+
 export function useTrustedReferences(profileId: string) {
   const { profile: authProfile } = useAuthStore()
   const { addToast } = useToastStore()
@@ -155,14 +159,14 @@ export function useTrustedReferences(profileId: string) {
     setGivenReferences([])
   }, [])
 
-  const fetchReferences = useCallback(async (signal?: AbortSignal) => {
+  const fetchReferences = useCallback(async (signal?: AbortSignal, quiet = false) => {
     if (!profileId) {
       resetState()
       setLoading(false)
       return
     }
 
-    setLoading(true)
+    if (!quiet) setLoading(true)
     try {
       if (isOwner) {
         const [myRefsRes, incomingRes, givenRes] = await Promise.all([
@@ -200,6 +204,8 @@ export function useTrustedReferences(profileId: string) {
       // Don't show error toast if cancelled
       if (signal?.aborted) return
       logger.error('Failed to load references', error)
+      // A failed quiet re-read keeps what is on screen.
+      if (quiet) return
       addToast(tMedia('references.toasts.loadFailed'), 'error')
       resetState()
     } finally {
@@ -216,6 +222,20 @@ export function useTrustedReferences(profileId: string) {
     return () => {
       abortController.abort()
     }
+  }, [fetchReferences])
+
+  // Another copy changed a reference: re-read without placeholders.
+  const quietRead = useRef<() => void>(() => {})
+  useEffect(() => {
+    let current: AbortController | null = null
+    const read = () => { current?.abort(); current = new AbortController(); void fetchReferences(current.signal, true) }
+    quietRead.current = read
+    copies.add(read)
+    return () => { copies.delete(read); current?.abort() }
+  }, [fetchReferences])
+  const refetchAfterChange = useCallback(async () => {
+    copies.forEach((read) => { if (read !== quietRead.current) read() })
+    await fetchReferences()
   }, [fetchReferences])
 
   const acceptedReferences = useMemo(() => {
@@ -263,7 +283,7 @@ export function useTrustedReferences(profileId: string) {
         trackDbEvent('reference_request', 'reference', params.referenceId, { relationship_type: params.relationshipType })
         trackReferenceRequestSent(authProfile?.role ?? 'unknown', params.relationshipType)
         addToast(tMedia('references.toasts.requestSent'), 'success')
-        await fetchReferences()
+        await refetchAfterChange()
         return true
       } catch (error) {
         logger.error('Failed to send reference request', error)
@@ -273,7 +293,7 @@ export function useTrustedReferences(profileId: string) {
         setMutating(null)
       }
     },
-    [isOwner, canAddMore, addToast, fetchReferences, authProfile?.role]
+    [isOwner, canAddMore, addToast, refetchAfterChange, authProfile?.role]
   )
 
   const respondToRequest = useCallback(
@@ -290,7 +310,7 @@ export function useTrustedReferences(profileId: string) {
         trackDbEvent('reference_respond', 'reference', params.referenceId, { accepted: params.accept })
         trackReferenceRequestResponded(params.accept ? 'accept' : 'decline')
         addToast(params.accept ? tMedia('references.toasts.accepted') : tMedia('references.toasts.declined'), 'success')
-        await fetchReferences()
+        await refetchAfterChange()
         return true
       } catch (error) {
         logger.error('Failed to respond to reference request', error)
@@ -301,7 +321,7 @@ export function useTrustedReferences(profileId: string) {
         // sits in the UI as a ghost the user can never resolve. Reload the
         // truth from the server on every error path.
         try {
-          await fetchReferences()
+          await refetchAfterChange()
         } catch (refetchError) {
           logger.error('Refetch after respond_reference error also failed', refetchError)
         }
@@ -310,7 +330,7 @@ export function useTrustedReferences(profileId: string) {
         setMutating(null)
       }
     },
-    [addToast, fetchReferences]
+    [addToast, refetchAfterChange]
   )
 
   const removeReference = useCallback(
@@ -322,7 +342,7 @@ export function useTrustedReferences(profileId: string) {
         if (error) throw error
         trackDbEvent('reference_remove', 'reference', referenceId)
         addToast(tMedia('references.toasts.removed'), 'success')
-        await fetchReferences()
+        await refetchAfterChange()
         return true
       } catch (error) {
         logger.error('Failed to remove reference', error)
@@ -332,7 +352,7 @@ export function useTrustedReferences(profileId: string) {
         setMutating(null)
       }
     },
-    [isOwner, addToast, fetchReferences]
+    [isOwner, addToast, refetchAfterChange]
   )
 
   const withdrawReference = useCallback(
@@ -343,7 +363,7 @@ export function useTrustedReferences(profileId: string) {
         if (error) throw error
         trackDbEvent('reference_withdraw', 'reference', referenceId)
         addToast(tMedia('references.toasts.withdrawn'), 'success')
-        await fetchReferences()
+        await refetchAfterChange()
         return true
       } catch (error) {
         logger.error('Failed to withdraw reference', error)
@@ -353,7 +373,7 @@ export function useTrustedReferences(profileId: string) {
         setMutating(null)
       }
     },
-    [addToast, fetchReferences]
+    [addToast, refetchAfterChange]
   )
 
   const editEndorsement = useCallback(
@@ -368,7 +388,7 @@ export function useTrustedReferences(profileId: string) {
         if (error) throw error
         trackDbEvent('reference_edit', 'reference', referenceId)
         addToast(tMedia('references.toasts.endorsementUpdated'), 'success')
-        await fetchReferences()
+        await refetchAfterChange()
         return true
       } catch (error) {
         logger.error('Failed to edit endorsement', error)
@@ -378,7 +398,7 @@ export function useTrustedReferences(profileId: string) {
         setMutating(null)
       }
     },
-    [addToast, fetchReferences]
+    [addToast, refetchAfterChange]
   )
 
   const isMutating = useCallback(

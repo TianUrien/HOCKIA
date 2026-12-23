@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, Plus, Search, X } from 'lucide-react'
-import { isIOSUserAgent } from '@/lib/shortLinks'
 import { cn } from '@/lib/utils'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
@@ -11,6 +10,7 @@ import { useCountries } from '@/hooks/useCountries'
 import { Button } from '@/components/ui/Button'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { chipTone } from '@/components/ui/chipClasses'
+import { DateInput } from '@/components/ui/DateInput'
 import { fieldInput, fieldLabel, fieldLabelRow, fieldOptionalTag } from '@/components/ui/fieldClasses'
 import {
   CAMPAIGN_DEFAULT_DAYS,
@@ -35,6 +35,7 @@ import {
   type OfferObjective,
   type OfferRole,
   startFromDay,
+  campaignSubmitCopy,
 } from '@/lib/brandOffers'
 import { OfferThumb, OfferPill } from './OfferParts'
 import { CampaignPreview } from './CampaignPreview'
@@ -46,16 +47,6 @@ import { useBrandsT } from '@/i18n/ns/brands'
 import { countryLabel } from '@/i18n/countryNames'
 
 const BUCKET = 'brand-products'
-/**
- * iOS WebKit sizes a date field by its own content and ignores width: 100%,
- * so it ran 14 px past the screen on an iPhone (device lab, 2026-11-22).
- * Without the native appearance and its minimum width it obeys the column.
- * WebKit then centres the date and pins it to the top of the field, so the
- * value is put back on the left and in the middle, like every other input.
- */
-const IOS_DATE_FIELD = 'flex min-w-0 max-w-full appearance-none items-center [-webkit-min-logical-width:0] [&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left'
-/** iOS only: on Android the same classes took away the field's own chevron and fixed nothing (it never overflowed there). */
-const DATE_FIELD = typeof navigator !== 'undefined' && isIOSUserAgent(navigator.userAgent, navigator.maxTouchPoints) ? IOS_DATE_FIELD : ''
 const MAX_COUNTRIES = 30
 
 interface OfferEditorProps {
@@ -94,6 +85,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
   const countryNames = names(f.country_ids)
 
   const isChange = offer?.status === 'live' || offer?.status === 'paused'
+  const submitCopy = campaignSubmitCopy(offer?.status)
   const objective = f.objective ?? null
   const needsOpen = objective === 'ambassador' && !openToPartners
   // Same rule as the server: only a running campaign that already has an end
@@ -127,13 +119,13 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
     <div className="space-y-2">
       {tried && missing ? <p className="text-secondary text-status-danger" role="alert">{missing}</p> : null}
       <Button block onClick={submit} loading={saving === 'submit'} disabled={busy} data-testid="offer-send">
-        {isChange ? t('offerEditor.publishChanges') : t('offerEditor.publish')}
+        {submitCopy.button}
       </Button>
       {layout === 'desktop' && !isChange ? (
         <Button block variant="tonal" onClick={() => onSave(f, false)} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
       ) : null}
       <p className="text-secondary text-ink-2">
-        {isChange ? t('offerEditor.noteChangesPhone') : t('offerEditor.noteNew')}
+        {submitCopy.notePhone}
       </p>
     </div>
   )
@@ -288,19 +280,18 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
       <div className="space-y-4">
         <div>
           <div className={fieldLabelRow}><label htmlFor="offer-start">{t('offerEditor.startsLabel')}</label><span className={fieldOptionalTag}>{t('offerEditor.optional')}</span></div>
-          <input id="offer-start" type="date" value={toDateInput(f.starts_at)} onChange={(e) => set('starts_at', startFromDay(e.target.value))} className={cn(fieldInput, DATE_FIELD)} />
+          <DateInput id="offer-start" value={toDateInput(f.starts_at)} onChange={(e) => set('starts_at', startFromDay(e.target.value))} className={fieldInput} />
           <p className="mt-1.5 text-caption text-ink-3">{f.starts_at ? '' : t('offerEditor.startsHint')}</p>
         </div>
         <div>
           <label htmlFor="offer-end" className={fieldLabel}>{t('offerEditor.endsLabel')}</label>
-          <input
+          <DateInput
             id="offer-end"
-            type="date"
             value={toDateInput(f.ends_at)}
             min={toDateInput(campaignEnd(start, CAMPAIGN_MIN_DAYS))}
             max={toDateInput(campaignEnd(start, CAMPAIGN_MAX_DAYS))}
             onChange={(e) => set('ends_at', fromDateInput(e.target.value, true))}
-            className={cn(fieldInput, DATE_FIELD)}
+            className={fieldInput}
             data-testid="offer-end-input"
           />
           <p className="mt-1.5 text-caption text-ink-3">{t('offerEditor.endsHint', { min: CAMPAIGN_MIN_DAYS, max: CAMPAIGN_MAX_DAYS, days: CAMPAIGN_DEFAULT_DAYS })}</p>
@@ -333,14 +324,14 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
           <div className="min-w-0 flex-1">
             {tried && missing ? <p className="text-secondary text-status-danger" role="alert">{missing}</p> : null}
             <p className="text-secondary text-ink-2">
-              {isChange ? t('offerEditor.noteChangesDesktop') : t('offerEditor.noteNew')}
+              {submitCopy.noteDesktop ?? t('offerEditor.noteNew')}
             </p>
           </div>
           {!isChange ? (
             <Button variant="secondary" className="rounded-full" onClick={() => onSave(f, false)} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
           ) : null}
           <Button className="rounded-full" onClick={submit} loading={saving === 'submit'} disabled={busy} data-testid="offer-send">
-            {isChange ? t('offerEditor.publishChanges') : t('offerEditor.publish')}
+            {submitCopy.button}
           </Button>
         </div>
       </div>
@@ -382,7 +373,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
           {preview}
         </div>
       </div>
-      <div ref={bottomBar} className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 px-5 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
+      <div ref={bottomBar} className="fixed inset-x-0 bottom-[var(--app-keyboard-inset,0px)] z-20 border-t border-line bg-white/95 px-5 pb-[max(calc(env(safe-area-inset-bottom)_-_var(--app-keyboard-inset,0px)),12px)] pt-3 backdrop-blur">
         {actions}
       </div>
     </div>
@@ -393,7 +384,7 @@ const toDateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : '')
 /** A day picked in the date field: starts at 00:00, ends at 23:59 (UTC). */
 const fromDateInput = (day: string, end: boolean) => (day ? `${day}T${end ? '23:59:59' : '00:00:00'}Z` : null)
 
-function PhotoField({ url, userId, onChange }: { url: string | null; userId: string; onChange: (url: string | null) => void }) {
+export function PhotoField({ url, userId, onChange }: { url: string | null; userId: string; onChange: (url: string | null) => void }) {
   const t = useBrandsT()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -429,7 +420,8 @@ function PhotoField({ url, userId, onChange }: { url: string | null; userId: str
           type="button"
           onClick={() => input.current?.click()}
           disabled={busy}
-          className="absolute bottom-3 left-3 inline-flex h-9 items-center gap-2 rounded-full bg-black/40 px-4 text-row font-semibold text-white backdrop-blur-sm"
+          // 36 pt to look at, 44 pt to tap (design review 2026-12-12): the ::before reaches 4 pt past each edge.
+          className="absolute bottom-3 left-3 inline-flex h-9 items-center gap-2 rounded-full bg-black/40 px-4 text-row font-semibold text-white backdrop-blur-sm before:absolute before:-inset-1 before:content-['']"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
           {url ? t('offerEditor.changePhoto') : t('offerEditor.addPhoto')}
@@ -442,7 +434,7 @@ function PhotoField({ url, userId, onChange }: { url: string | null; userId: str
 }
 
 /** "Where members live" (2026-11-07): Everywhere, whole regions, or countries. */
-function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRegions, onCountries }: {
+export function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRegions, onCountries, hideEverywhere = false, hint }: {
   everywhere: boolean
   regions: string[]
   countryIds: number[]
@@ -450,6 +442,10 @@ function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRe
   onEverywhere: (on: boolean) => void
   onRegions: (regions: string[]) => void
   onCountries: (ids: number[]) => void
+  /** The three-step editor picks Everywhere in its own segments (export 39). */
+  hideEverywhere?: boolean
+  /** A hint in place of the default one. */
+  hint?: string
 }) {
   const t = useBrandsT()
   const { countries } = useCountries()
@@ -462,11 +458,11 @@ function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRe
 
   return (
     <div>
-      <p className={fieldLabel}>{t('offerEditor.placeLabel')}</p>
+      {hideEverywhere ? null : <p className={fieldLabel}>{t('offerEditor.placeLabel')}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={everywhere} onClick={() => onEverywhere(!everywhere)} className={cn('h-9 rounded-full px-4 text-row font-semibold', chipTone(everywhere))} data-testid="offer-everywhere">
+        {hideEverywhere ? null : <button type="button" aria-pressed={everywhere} onClick={() => onEverywhere(!everywhere)} className={cn('h-9 rounded-full px-4 text-row font-semibold', chipTone(everywhere))} data-testid="offer-everywhere">
           {t('offerEditor.everywhere')}
-        </button>
+        </button>}
         {everywhere ? null : (
           <>
             {regions.map((r) => (
@@ -499,14 +495,14 @@ function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRe
         )}
       </div>
       <p className="mt-1.5 text-caption text-ink-3">
-        {everywhere
+        {hint ?? (everywhere
           ? t('offerEditor.placeHintEverywhere')
-          : t('offerEditor.placeHint')}
+          : t('offerEditor.placeHint'))}
       </p>
 
       <BottomSheet open={open === 'region'} onClose={close} ariaLabel={t('offerEditor.addRegion')}>
         <div className="px-5 pb-3 pt-1"><h2 className="text-title text-ink-1">{t('offerEditor.addRegion')}</h2></div>
-        <ul className="max-h-[50dvh] overflow-y-auto px-2 pb-3">
+        <ul className="max-h-[calc(var(--sheet-vh,1dvh)*50)] overflow-y-auto px-2 pb-3">
           {OFFER_REGIONS.filter((r) => !regions.includes(r)).map((r) => (
             <li key={r}>
               <button type="button" onClick={() => { onRegions([...regions, r]); close() }} className="flex h-12 w-full items-center rounded-[12px] px-3 text-left text-body text-ink-1 active:bg-surface-muted">
@@ -525,7 +521,7 @@ function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRe
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('offerEditor.searchCountries')} aria-label={t('offerEditor.searchCountriesLabel')} className={cn(fieldInput, 'pl-10')} />
           </div>
         </div>
-        <ul className="max-h-[50dvh] overflow-y-auto px-2 pb-3">
+        <ul className="max-h-[calc(var(--sheet-vh,1dvh)*50)] overflow-y-auto px-2 pb-3">
           {results.map((c) => (
             <li key={c.id}>
               <button
@@ -544,7 +540,7 @@ function PlaceField({ everywhere, regions, countryIds, names, onEverywhere, onRe
 }
 
 /** How many members the offer reaches today, before publishing (counts under 5 hidden). */
-function ReachLine({ fields }: { fields: OfferFields }) {
+export function ReachLine({ fields, className }: { fields: OfferFields; className?: string }) {
   const t = useBrandsT()
   const key = {
     everywhere: fields.everywhere ?? false,
@@ -570,7 +566,7 @@ function ReachLine({ fields }: { fields: OfferFields }) {
   if (!ready) return null
   const text = q.isError ? null : reachLine(q.data ?? null, debounced.roles as OfferRole[])
   return (
-    <p className="-mt-2 rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-row text-ink-1" aria-live="polite" data-testid="offer-reach">
+    <p className={cn('-mt-2 rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-row text-ink-1', className)} aria-live="polite" data-testid="offer-reach">
       {q.isLoading ? t('offerEditor.counting') : text ?? t('offerEditor.reachUnavailable')}
     </p>
   )

@@ -3,8 +3,9 @@ import { personActionGate, useAmbassadorInvite } from '@/lib/ambassadorInvite'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
 import RolePlaceholder from '@/components/RolePlaceholder'
 import { NationalityLine } from '@/components/ui/NationalityBadges'
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LogoTile } from './LogoTile'
+import { rememberPreview } from '@/lib/previewReturn'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MessageSquare, Play, Star, UserPlus, Users, X } from 'lucide-react'
@@ -28,7 +29,7 @@ import { useClubViewOfPlayer } from '@/hooks/useClubViewOfPlayer'
 import { useCountries, isEuCountryCode, type Country } from '@/hooks/useCountries'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
-import { getPlayerLeagueName } from '@/hooks/useWorldClubLogo'
+import { getClubLeagues, getPlayerLeagueName } from '@/hooks/useWorldClubLogo'
 import { prefetchAvatarFull, useAvatarFull } from '@/hooks/useAvatarFull'
 import { loadedVariant, preloadPhoto } from '@/lib/imageWarm'
 import { getImageUrl } from '@/lib/imageUrl'
@@ -57,6 +58,7 @@ const RecruiterFitExplain = lazyWithRetry(() => import('@/components/recruiting/
 import { FitBadge } from '@/components/ui/FitBadge'
 import { countryLabel } from '@/i18n/countryNames'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 /**
  * Member preview, full screen (Figma Community P7–P12, P16, P22–P24). Opens
@@ -134,6 +136,9 @@ interface MemberPreviewBodyProps extends MemberFullPreviewProps {
   desktop?: boolean
 }
 
+/** The deck around the member, for coming back to it from a chat. */
+const DeckContext = createContext<MemberPreviewDeck | undefined>(undefined)
+
 /** The preview's content — photo area, summary panel and action bar — for one member. */
 function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, crestColor: crestProp = null, onBlocked, framed = false, onNestedModal, active = true, immersive = false, contextLabel, onDetailsChange, desktop = false }: MemberPreviewBodyProps) {
   const t = useCommunityT()
@@ -141,6 +146,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
   const { user, profile: viewer } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
+  const deck = useContext(DeckContext)
   const addToast = useToastStore((s) => s.addToast)
   // Brands have followers, not friends (audit A7): Message + Invite as ambassador.
   const personGate = personActionGate(viewer?.role, member.role)
@@ -248,6 +254,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
     try {
       const route = await resolveConversationRoute(user.id, member.id)
       trackEvent({ action: 'community_preview_message', category: 'community', label: member.role })
+      rememberPreview({ key: location.key, memberId: member.id, ids: deck?.members.map((m) => m.id) ?? [member.id], label: deck?.contextLabel ?? '' })
       onClose()
       navigate(route, { state: { returnTo: location.pathname + location.search, messageOrigin: 'Community' } })
     } catch (err) {
@@ -288,12 +295,15 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
   const place = isPerson ? [where.city, where.country].filter(Boolean).join(', ') || null : placeLabel(where, true)
   const nationalities = isPerson ? nationalityCountries([member.nationality_country_id, member.nationality2_country_id], countries) : []
   const league = isClub ? (member as { competition_name?: string | null }).competition_name?.trim() || getPlayerLeagueName(member.current_world_club_id, null) : null
+  // Two different leagues: both, each with its team, never one alone.
+  const clubLeagues = isClub && !league ? getClubLeagues(member.current_world_club_id) : null
+  const leagueFact = league ?? (clubLeagues?.women && clubLeagues.men ? t('fullPreview.facts.twoLeagues', { women: clubLeagues.women, men: clubLeagues.men }) : null)
   const coachTeam = member.coaching_categories?.length === 1 ? teamLabel(member.coaching_categories[0]) : null
   const subParts = (() => {
     switch (member.role) {
       case 'player': return [positionLabel(member.position) ?? tEnums('role.player'), teamLabel(member.playing_category)]
       case 'coach': return [coachSpecialtyLabel(member.coach_specialization, member.coach_specialization_custom) ?? tEnums('role.coach'), coachTeam]
-      case 'umpire': return [tEnums('role.umpire'), member.umpire_level]
+      case 'umpire': return [tEnums('role.umpire'), umpireLevelLabel(member.umpire_level)]
       case 'club': return [tEnums('role.club'), league]
       default: return [tEnums('role.brand'), brandCategoryLabel(member.brand_category)]
     }
@@ -317,14 +327,15 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
         list.push({ label: t('fullPreview.facts.available'), value: availableLabel(member) })
         break
       case 'umpire':
-        list.push({ label: t('fullPreview.facts.level'), value: member.umpire_level?.trim() || null })
+        list.push({ label: t('fullPreview.facts.level'), value: umpireLevelLabel(member.umpire_level) })
         list.push({ label: t('fullPreview.facts.passport'), value: passportText(passports) })
         list.push({ label: t('fullPreview.facts.basedIn'), value: city })
         break
       case 'club':
-        list.push(league ? { label: t('fullPreview.facts.league'), value: league } : { label: t('fullPreview.facts.founded'), value: member.year_founded ? String(member.year_founded) : null })
+        list.push(leagueFact ? { label: t('fullPreview.facts.league'), value: leagueFact } : { label: t('fullPreview.facts.founded'), value: member.year_founded ? String(member.year_founded) : null })
         list.push({ label: t('fullPreview.facts.basedIn'), value: city })
-        if (atClub.linked && user) list.push({ label: t('fullPreview.facts.friendsHere'), value: atClub.loading ? null : String(atClub.people.length) })
+        // Only with someone to show: "0" says nothing (founder 2026-12-19).
+        if (atClub.linked && user && !atClub.loading && atClub.people.length > 0) list.push({ label: t('fullPreview.facts.friendsHere'), value: String(atClub.people.length) })
         break
       default:
         list.push({ label: t('fullPreview.facts.category'), value: brandCategoryLabel(member.brand_category) })
@@ -380,13 +391,13 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
     ? `flex shrink-0 items-center justify-center rounded-full border border-white/[0.28] bg-white/[0.18] h-12 w-12 text-white ${GLASS} disabled:text-white/50`
     : `flex shrink-0 items-center justify-center rounded-full border-[1.5px] ${surface !== 'card' || framed ? 'h-12 w-12' : 'h-[52px] w-[52px]'} border-line bg-white text-ink-1 disabled:text-ink-4`
 
-  const messageButton = (variant: 'primary' | 'secondary') => (
+  const messageButton = (variant: 'primary' | 'secondary', fit = false) => (
     <button
       type="button"
       onClick={() => void message()}
       disabled={sending || Boolean(messageBlockedReason)}
       aria-describedby={messageBlockedReason ? 'member-preview-message-note' : undefined}
-      className={variant === 'primary' && !messageBlockedReason ? primary : secondary}
+      className={variant === 'primary' && !messageBlockedReason ? primary : fit ? secondary.replace('min-w-0 flex-1', 'min-w-fit flex-[1_1_auto]') : secondary}
       data-testid="member-preview-message"
     >
       <MessageSquare className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" /> {t('fullPreview.actions.message')}
@@ -396,11 +407,14 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
   return (() => {
     if (friendship.isOwnProfile) return null
     if (isClub) {
+      // The long label keeps its text and 16 pt on each side; Message gives way,
+      // and on a narrow card it goes to its own line.
+      const roomy = primary.replace('min-w-0 flex-1', 'min-w-fit flex-[1_0_auto]').replace('px-2.5', 'px-4')
       return (member.open_role_count ?? 0) > 0 ? (
-        <>
-          <button type="button" onClick={openRoles} className={primary} data-testid="member-preview-open-roles">{t('fullPreview.actions.seeOpenOpportunities')}</button>
-          {messageButton('secondary')}
-        </>
+        <div className="flex min-w-0 flex-1 flex-wrap gap-2 [&>*]:grow">
+          <button type="button" onClick={openRoles} className={roomy} data-testid="member-preview-open-roles">{t('fullPreview.actions.seeOpenOpportunities')}</button>
+          {messageButton('secondary', true)}
+        </div>
       ) : messageButton('primary')
     }
     if (isBrand) return messageButton('primary')
@@ -551,7 +565,9 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
           const club = member.current_club?.trim() || null
           if (!club) return null
           const team = member.role === 'player' ? teamLabel(member.playing_category) : coachTeam
-          return { label: member.role === 'coach' ? t('fullPreview.facts.coachesAt') : t('fullPreview.facts.playsAt'), value: [club, team].filter(Boolean).join(', '), detail: getPlayerLeagueName(member.current_world_club_id, null) }
+          // Their own team's league, as on the full profile.
+          const category = member.role === 'player' ? member.playing_category : member.coaching_categories?.length === 1 ? member.coaching_categories[0] : null
+          return { label: member.role === 'coach' ? t('fullPreview.facts.coachesAt') : t('fullPreview.facts.playsAt'), value: [club, team].filter(Boolean).join(', '), detail: getPlayerLeagueName(member.current_world_club_id, category) }
         })(),
       references: isPerson ? member.accepted_reference_count ?? 0 : 0,
       hasHighlights: isPerson && Boolean(member.highlight_video_url),
@@ -681,8 +697,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
             )}
             {fitPillText && fitState && <FitBadge state={fitState} surface="photo" suffix={fitSuffix} />}
             {!fitPillText && friendship.isIncomingRequest && !recruiterActions && (
-              <span className={`inline-flex items-center gap-1.5 rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
-                <span className="h-[7px] w-[7px] rounded-full bg-[#b79cff]" aria-hidden="true" />
+              <span className={`inline-flex items-center rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
                 <span className="text-[12px] font-semibold leading-4 text-white">{t('fullPreview.sentFriendRequest')}</span>
               </span>
             )}
@@ -704,7 +719,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
               {facts.map((f, i) => (
                 <div key={f.label} className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-[12px] bg-surface-muted px-3 py-2.5 ${framed && facts.length === 3 && i === 0 ? 'col-span-2' : ''}`}>
                   <span className="line-clamp-2 break-words text-[11px] font-semibold uppercase leading-[14px] text-ink-3">{f.label}</span>
-                  <span className="line-clamp-2 break-words text-[14px] font-semibold leading-[19px] text-ink-1">{f.value}</span>
+                  <span className={`break-words text-[14px] font-semibold leading-[19px] text-ink-1 ${f.value.includes('\n') ? 'whitespace-pre-line' : 'line-clamp-2'}`}>{f.value}</span>
                 </div>
               ))}
             </div>
@@ -799,9 +814,13 @@ const prefersReducedMotion = () =>
 const PHONE_QUERY = '(max-width: 1023px)'
 export function MemberFullPreview(props: MemberFullPreviewProps & { deck?: MemberPreviewDeck }) {
   const isPhone = useMediaQuery(PHONE_QUERY)
-  if (!isPhone) return <DesktopMemberDeck {...props} />
-  if (props.deck) return <VerticalMemberDeck {...props} deck={props.deck} />
-  return <ClassicMemberPreview {...props} />
+  return (
+    <DeckContext.Provider value={props.deck}>
+      {!isPhone ? <DesktopMemberDeck {...props} />
+        : props.deck ? <VerticalMemberDeck {...props} deck={props.deck} />
+          : <ClassicMemberPreview {...props} />}
+    </DeckContext.Provider>
+  )
 }
 
 function ClassicMemberPreview(props: MemberFullPreviewProps & { deck?: MemberPreviewDeck }) {
@@ -1319,8 +1338,7 @@ function ImmersivePage(p: ImmersivePageProps) {
           )}
           {p.fitPill}
           {p.incomingRequest && (
-            <span className={`inline-flex items-center gap-1.5 rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
-              <span className="h-[7px] w-[7px] rounded-full bg-[#b79cff]" aria-hidden="true" />
+            <span className={`inline-flex items-center rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
               <span className="text-[12px] font-semibold leading-4 text-white">{t('fullPreview.sentFriendRequest')}</span>
             </span>
           )}
@@ -1443,7 +1461,7 @@ function DetailTile({ label, value, detail = null }: { label: string; value: str
   return (
     <div className="flex flex-col gap-[3px] rounded-[14px] bg-surface-muted px-3.5 py-2.5">
       <span className="text-[12px] font-semibold uppercase leading-4 tracking-[0.04em] text-ink-2">{label}</span>
-      <span className="text-[16px] leading-[22px] text-ink-1">{value}</span>
+      <span className="whitespace-pre-line break-words text-[16px] leading-[22px] text-ink-1">{value}</span>
       {detail && <span className="text-[13px] leading-[18px] text-ink-2">{detail}</span>}
     </div>
   )
@@ -1511,8 +1529,7 @@ function DesktopPage(p: ImmersivePageProps) {
           <div className="pointer-events-none absolute inset-x-4 bottom-4 flex flex-col items-start gap-1.5">
             {p.fitPill}
             {p.incomingRequest && (
-              <span className={`inline-flex items-center gap-1.5 rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
-                <span className="h-[7px] w-[7px] rounded-full bg-brand-soft" aria-hidden="true" />
+              <span className={`inline-flex items-center rounded-full bg-[rgba(15,15,20,0.55)] px-2.5 py-[5px] ${GLASS}`}>
                 <span className="text-[12px] font-semibold leading-4 text-white">{t('fullPreview.sentFriendRequest')}</span>
               </span>
             )}
@@ -1757,10 +1774,10 @@ function VerticalMemberDeck(props: MemberFullPreviewProps & { deck: MemberPrevie
   const member = atEnd ? null : members[index]
   const [height, setHeight] = useState(() => (typeof window !== 'undefined' ? window.innerHeight : 852))
 
-  useEffect(() => {
-    void setStatusBarForBackground('dark-bg')
-    return () => { void setStatusBarForBackground('light-bg') }
-  }, [])
+  // Light status-bar icons over the photos; dark on the white end screen, or
+  // the clock is white on white (founder's iPhone, 18 Dec). Dark again on close.
+  useEffect(() => { void setStatusBarForBackground(atEnd ? 'light-bg' : 'dark-bg') }, [atEnd])
+  useEffect(() => () => { void setStatusBarForBackground('light-bg') }, [])
   useBodyScrollLock(true)
   useFocusTrap({ containerRef, isActive: !nested })
   useLayoutEffect(() => {

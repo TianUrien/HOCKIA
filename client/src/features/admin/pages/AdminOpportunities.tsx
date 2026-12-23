@@ -24,8 +24,9 @@ import { pct } from '../utils/percent'
 import { DataTable } from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import { AdminMarketTab } from '../components/AdminMarketTab'
-import { getVacancies, getExtendedDashboardStats } from '../api/adminApi'
-import type { VacancyListItem, ExtendedDashboardStats, VacancySearchParams } from '../types'
+import { ApplicationOutcomesCard } from '../components/ApplicationOutcomesCard'
+import { getVacancies, getExtendedDashboardStats, getApplicationStatusBreakdown } from '../api/adminApi'
+import type { VacancyListItem, ExtendedDashboardStats, VacancySearchParams, ApplicationStatusCount } from '../types'
 import { logger } from '@/lib/logger'
 
 type OpportunitiesView = 'operations' | 'market'
@@ -58,6 +59,33 @@ export function AdminOpportunities() {
   const [hasAppsFilter, setHasAppsFilter] = useState<HasAppsFilter>('all')
   const [page, setPage] = useState(0)
   const pageSize = 20
+
+  // Applications by outcome, across every opportunity matching the filters
+  // (not just this page), so it reloads on filter changes only.
+  const [outcomes, setOutcomes] = useState<ApplicationStatusCount[]>([])
+  const [outcomesLoading, setOutcomesLoading] = useState(true)
+  const [outcomesError, setOutcomesError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setOutcomesLoading(true)
+    setOutcomesError(null)
+    getApplicationStatusBreakdown({
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      days: daysFilter ?? undefined,
+      country: countryFilter === 'all' ? undefined : countryFilter,
+      opportunity_type: roleFilter === 'all' ? undefined : roleFilter,
+      gender: genderFilter === 'all' ? undefined : genderFilter,
+      has_apps: hasAppsFilter === 'yes' ? true : hasAppsFilter === 'no' ? false : undefined,
+    })
+      .then((rows) => { if (!cancelled) setOutcomes(rows) })
+      .catch((err) => {
+        logger.error('[AdminVacancies] Failed to fetch application breakdown:', err)
+        if (!cancelled) { setOutcomes([]); setOutcomesError(err instanceof Error ? err.message : 'Failed') }
+      })
+      .finally(() => { if (!cancelled) setOutcomesLoading(false) })
+    return () => { cancelled = true }
+  }, [statusFilter, daysFilter, countryFilter, roleFilter, genderFilter, hasAppsFilter])
 
   const fetchData = useCallback(async () => {
     setIsLoading(true)
@@ -455,6 +483,8 @@ export function AdminOpportunities() {
           </button>
         )}
       </div>
+
+      <ApplicationOutcomesCard rows={outcomes} loading={outcomesLoading} error={outcomesError} />
 
       {/* Vacancies Table */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">

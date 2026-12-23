@@ -132,11 +132,11 @@ describe('ClubViewPlayersHeader', () => {
     render(<ClubViewPlayersHeader sort="newest" onSort={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Players' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Best fit' })).toBeInTheDocument()
-    expect(screen.getByTestId('ranked-for-pill')).toHaveTextContent("Midfielder, Men's")
+    expect(screen.getByTestId('ranked-for-pill')).toHaveTextContent('Men’s 1st')
   })
-  it('reads "No context" and "Newest" without a context, and the pill opens Ranked for', () => {
+  it('reads "Not set" and "Newest" without a context, and the pill opens Ranked for', () => {
     render(<ClubViewPlayersHeader sort="newest" onSort={() => {}} />)
-    expect(screen.getByTestId('ranked-for-pill')).toHaveTextContent('No context')
+    expect(screen.getByTestId('ranked-for-pill')).toHaveTextContent('Not set')
     expect(screen.getByRole('option', { name: 'Newest' })).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('ranked-for-pill'))
     expect(screen.getByRole('radiogroup', { name: 'Ranked for' })).toBeInTheDocument()

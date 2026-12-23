@@ -64,7 +64,7 @@ export const PROFILE_DRAFT_SYSTEM = [
   'Use ONLY what they wrote. Never invent clubs, seasons, leagues, dates, passports or positions.',
   'If a detail is missing or unclear, leave it null. A missing field is fine; a guessed one is not.',
   '"2 seasons at X" after a club ending in 2022 means X from 2022 to 2024. "Since 2023" or "now" means current.',
-  'Passports: country names only. Ignore any ID or passport numbers.',
+  'Passports: country names only, one entry per country, and every country they list ("Nationalities: Argentina and Italy" is two entries). Ignore any ID or passport numbers.',
   'A CV or a club page may list many things: keep only this member\'s own clubs, seasons, leagues and roles.',
   'Photos: for each one, say whether it shows an identity document. Do not describe people.',
   'Never use em dashes (—) in your answers; use a period, a colon, a comma or parentheses.',

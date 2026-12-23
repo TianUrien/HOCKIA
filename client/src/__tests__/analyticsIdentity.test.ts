@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Consent status is mocked per-test so we can assert durable vs. per-tab storage.
-const consent = vi.hoisted(() => ({ status: 'accepted' as 'accepted' | 'declined' | null }))
+const consent = vi.hoisted(() => ({ status: 'accepted' as 'accepted' | 'declined' | null, changed: () => {} }))
 vi.mock('@/lib/cookieConsent', () => ({
   getConsentStatus: () => consent.status,
+  onConsentChange: (run: () => void) => { consent.changed = run; return () => {} },
 }))
 
 import {
@@ -21,6 +22,8 @@ function setUA(ua: string) {
 }
 
 beforeEach(() => {
+  consent.status = null
+  consent.changed() // a new page: nothing left in memory
   consent.status = 'accepted'
   localStorage.clear()
   sessionStorage.clear()
@@ -38,10 +41,14 @@ describe('analyticsIdentity — visitor id', () => {
     expect(localStorage.getItem('hockia_anon_id')).toBe(a)
   })
 
-  it('falls back to sessionStorage (no cross-session cookie) before consent', () => {
+  it('stores nothing in the browser before consent: the id lives in this page only', () => {
     consent.status = null
     const a = getAnonymousId()
-    expect(sessionStorage.getItem('hockia_anon_id')).toBe(a)
+    expect(getAnonymousId()).toBe(a)
+    getSessionId()
+    captureFirstTouch()
+    expect(sessionStorage).toHaveLength(0)
+    expect(localStorage).toHaveLength(0)
     expect(localStorage.getItem('hockia_anon_id')).toBeNull()
   })
 

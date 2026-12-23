@@ -26,6 +26,36 @@ const FAILSAFE_MS = 4000
 /** The in-app splash artwork — same file NativeLaunchSplash renders. */
 export const LAUNCH_ARTWORK_URL = '/native/launch-editorial.webp'
 
+/** Android: the system icon's own drawing, shown at the same size and place. */
+export const LAUNCH_MARK_URL = '/native/launch-mark.webp'
+export const LAUNCH_MARK_BOX = { left: 'calc(50% - 144px)', top: 'calc(50% + var(--launch-shift, 0px) - 144px)', width: 288, height: 288 }
+
+export const isAndroidApp = (): boolean => Capacitor.getPlatform() === 'android'
+
+/**
+ * Android's launch is one mark that stays put: the system icon, then the same
+ * mark in the app, where the name and the line join it (UX lead, 2026-12-17).
+ * They wait this long after the hand-over, so a normal start goes from the mark
+ * straight to the first screen; the name is only for slow ones.
+ */
+export const LAUNCH_NAME_WAIT_MS = 500
+export const LAUNCH_NAME_FADE_MS = 200
+
+/** When the name starts to fade in; null while the system icon is still up. */
+let nameStartsAt: number | null = null
+const nameListeners = new Set<() => void>()
+
+function setNameStart(at: number): void {
+  nameStartsAt = at
+  nameListeners.forEach((l) => l())
+}
+
+export const getLaunchNameStart = (): number | null => nameStartsAt
+export function onLaunchNameStart(listener: () => void): () => void {
+  nameListeners.add(listener)
+  return () => { nameListeners.delete(listener) }
+}
+
 let warmed: HTMLImageElement | null = null
 
 /**
@@ -41,7 +71,7 @@ export function warmLaunchArtwork(): void {
   if (warmed || !Capacitor.isNativePlatform() || typeof Image === 'undefined') return
   const img = new Image()
   img.decoding = 'sync'
-  img.src = LAUNCH_ARTWORK_URL
+  img.src = isAndroidApp() ? LAUNCH_MARK_URL : LAUNCH_ARTWORK_URL
   if (typeof img.decode === 'function') img.decode().catch(() => { /* handled by the splash itself */ })
   warmed = img // keep a reference so the cache entry is not evicted before use
 }
@@ -84,6 +114,8 @@ function applyLaunchCanvas(on: boolean): void {
     if (on) el.style.setProperty('background-color', LAUNCH_CANVAS_COLOR)
     else el.style.removeProperty('background-color')
   }
+  // Tablets: the sides around the phone-width page follow.
+  if (isAndroidApp()) void LaunchIcon.canvas({ on }).catch(() => { /* older build */ })
 }
 
 /** Take a hold on the violet launch canvas. Returns the matching release. */
@@ -114,8 +146,78 @@ export function releaseBootLaunchCanvas(): void {
   releaseBootCanvas = null
 }
 
+/** Android: LaunchIntro says whether it plays before anything shows under the icon. */
+let introDecided: () => void = () => {}
+let introDecision = new Promise<void>((resolve) => { introDecided = resolve })
+const INTRO_DECISION_MAX_MS = 500
+
+export function reportIntroDecided(): void {
+  introDecided()
+}
+
+/**
+ * iOS: the launch artwork stays until the intro has its first frame on screen
+ * (or knows it will not play). Measured 2026-12-18 on a fresh install: the
+ * artwork went at 0.7 s and the clip's first frame came at 1.2 s, so the eye
+ * saw half a second of empty canvas between the logo and the streak.
+ */
+const INTRO_READY_MAX_MS = 1500
+/**
+ * The build the intro last ran its decision on. Launches of that same build
+ * have seen the intro, so the artwork goes without waiting for the decision
+ * (getAppVersion takes 30 to 170 ms): only a new install or a new build holds.
+ */
+export const INTRO_BUILD_KEY = 'hockia-splash-intro-build'
+// Per-commit id: a native-only rebuild of the same commit keeps it, so its first launch may show the old blank once (accepted, UX lead 2026-12-18).
+const currentBuild = (): string => import.meta.env.VITE_SENTRY_RELEASE ?? ''
+export function rememberIntroBuild(): void {
+  const build = currentBuild()
+  if (!build || build === 'dev') return
+  try { localStorage.setItem(INTRO_BUILD_KEY, build) } catch { /* private mode */ }
+}
+function introMayPlay(): boolean {
+  try {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  } catch { /* no matchMedia: assume motion */ }
+  const build = currentBuild()
+  if (!build || build === 'dev') return true
+  try { return localStorage.getItem(INTRO_BUILD_KEY) !== build } catch { return true }
+}
+let introIsReady = false
+let onIntroReady: (() => void) | null = null
+export function reportIntroReady(): void {
+  introIsReady = true
+  const go = onIntroReady
+  onIntroReady = null
+  go?.()
+}
+/** Runs `go` once the intro is ready, or after INTRO_READY_MAX_MS at most. */
+function whenIntroReady(go: () => void): void {
+  if (introIsReady || !introMayPlay()) { go(); return }
+  let done = false
+  const once = () => {
+    if (done) return
+    done = true
+    clearTimeout(cap)
+    onIntroReady = null
+    go()
+  }
+  const cap = setTimeout(once, INTRO_READY_MAX_MS)
+  onIntroReady = once
+}
+
+/** Android: the system icon is off the screen; the intro starts from there. */
+let iconGone: () => void = () => {}
+let iconGoneSignal = new Promise<void>((resolve) => { iconGone = resolve })
+export const whenLaunchIconGone = (): Promise<void> => iconGoneSignal
+
 let hidden = false
 let failsafe: ReturnType<typeof setTimeout> | null = null
+
+/** The launch went straight to a screen: a later loader shows the whole lockup. */
+export function skipLaunchName(): void {
+  setNameStart(-LAUNCH_NAME_FADE_MS)
+}
 
 export function hideNativeSplash(): void {
   if (hidden) return
@@ -125,9 +227,22 @@ export function hideNativeSplash(): void {
     failsafe = null
   }
   if (!Capacitor.isNativePlatform()) return
+  if (isAndroidApp()) {
+    // Native side: LaunchIcon.java. It waits for the web view's own word that
+    // the page is drawn, so no frames are counted here.
+    void Promise.race([introDecision, new Promise((r) => setTimeout(r, INTRO_DECISION_MAX_MS))])
+      .then(() => LaunchIcon.release())
+      .catch(() => { /* never leave the name waiting */ })
+      .finally(() => {
+        iconGone()
+        if (nameStartsAt === null) setNameStart(performance.now() + LAUNCH_NAME_WAIT_MS)
+        switchToLightNativeSurface()
+      })
+    return
+  }
   // Two frames: the DOM the caller saw committed must actually be on screen
   // before the native layer above it goes away.
-  requestAnimationFrame(() => {
+  whenIntroReady(() => requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       void SplashScreen.hide({ fadeOutDuration: 0 })
         .catch(() => {
@@ -135,7 +250,7 @@ export function hideNativeSplash(): void {
         })
         .finally(switchToLightNativeSurface)
     })
-  })
+  }))
 }
 
 /**
@@ -147,6 +262,7 @@ export function hideNativeSplash(): void {
  * ios/App/App/MainViewController.swift. Older store builds lack the plugin;
  * the call then fails quietly.
  */
+const LaunchIcon = registerPlugin<{ release(): Promise<void>; canvas(o: { on: boolean }): Promise<void> }>('LaunchIcon')
 const AppSurface = registerPlugin<{ applyLightSurface(): Promise<void> }>('AppSurface')
 
 function switchToLightNativeSurface(): void {
@@ -176,6 +292,12 @@ export function armLaunchSplashFailsafe(): void {
 export function __resetLaunchSplashForTests(): void {
   hidden = false
   warmed = null
+  nameStartsAt = null
+  nameListeners.clear()
+  introDecision = new Promise<void>((resolve) => { introDecided = resolve })
+  introIsReady = false
+  onIntroReady = null
+  iconGoneSignal = new Promise<void>((resolve) => { iconGone = resolve })
   canvasHolders = 0
   releaseBootCanvas = null
   applyLaunchCanvas(false)

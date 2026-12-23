@@ -44,7 +44,6 @@
     "newMessagesToast_other": "{{label}} new messages",
     "empty": "No messages yet. Say hello.",
     "header": {
-      "backDefault": "Inbox",
       "memberFallback": "Hockia Member",
       "viewProfile": "View profile",
       "markUnread": "Mark as unread",
@@ -181,7 +180,10 @@
         "shortlistedToday": "Shortlisted today",
         "shortlistedYesterday": "Shortlisted yesterday",
         "shortlistedOn": "Shortlisted {{day}}",
-        "applied": "applied {{day}}"
+        "applied": "applied {{day}}",
+        "sinceToday": "Since today",
+        "sinceYesterday": "Since yesterday",
+        "sinceOn": "Since {{day}}"
       },
       "waitingLine": "Waiting for {{name}} to confirm",
       "signedLine": "Signed through Hockia"
@@ -337,7 +339,7 @@
   "invites": {
     "limitReason_one": "You’ve sent {{count}} invite today, the daily limit. You can invite again tomorrow.",
     "limitReason_other": "You’ve sent {{count}} invites today, the daily limit. You can invite again tomorrow.",
-    "sheetFooter": "{{name}} sees the opportunity and your note in Inbox. If they apply, they go straight to To review, marked Invited.",
+    "sheetFooter": "{{name}} sees the opportunity and your note in Messages. If they apply, they go straight to To review, marked Invited.",
     "thisPlayer": "this player",
     "roleFallback": "Role",
     "offerLine": {
@@ -446,6 +448,7 @@
     "label": "Activity",
     "markAllRead": "Mark all as read",
     "empty": "Nothing new yet. Profile views, club replies and references land here.",
+    "emptyBrand": "Nothing new yet. Campaign replies, followers and references land here.",
     "memberFallback": "Hockia member",
     "requestFailed": "Could not update the request. Please try again.",
     "accept": "Accept",
@@ -454,7 +457,8 @@
       "today": "Today",
       "thisWeek": "This week",
       "earlier": "Earlier"
-    }
+    },
+    "seeAllRequests": "See all"
   },
   "messages": {
     "label": "Messages",
@@ -501,7 +505,8 @@
   },
   "messagesPage": {
     "back": {
-      "inbox": "Inbox",
+      "inbox": "Messages",
+      "activity": "Activity",
       "profile": "Profile",
       "opportunity": "Opportunity",
       "opportunities": "Opportunities",
@@ -538,7 +543,10 @@
   "page": {
     "documentTitle": "Inbox",
     "newMessage": "New message",
-    "title": "Inbox"
+    "title": "Inbox",
+    "messagesTitle": "Messages",
+    "activityTitle": "Activity",
+    "requestsTitle": "Requests"
   },
   "newMessage": {
     "recentFailed": "Could not load recent contacts. You can still search by name.",
@@ -636,11 +644,11 @@
   "contact": {
     "title": "Contact us",
     "close": "Close",
-    "body": "Questions before joining Hockia? We're happy to help — reach the team at:",
+    "body": "Questions before joining Hockia? We're happy to help. Reach the team at:",
     "copyLabel": "Copy email address",
     "copy": "Copy",
     "copied": "Copied",
-    "copyFailed": "Couldn't copy automatically — tap the address above to select it.",
+    "copyFailed": "Couldn't copy automatically. Tap the address above to select it.",
     "openEmailApp": "Open email app"
   },
   "newConversationLimit": {

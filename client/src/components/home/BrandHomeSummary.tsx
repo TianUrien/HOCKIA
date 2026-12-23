@@ -5,6 +5,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { agoLine, fetchBrandResults, nextStep } from '@/lib/brandResults'
 import { useHomeT } from '@/i18n/ns/home'
+import { goOrStartCreate } from '@/components/create/createStartStore'
 
 /**
  * A brand opens Home on its own business first (founder ruling 2026-11-07):
@@ -22,7 +23,7 @@ export function BrandHomeSummary() {
   const step = nextStep(r, (id) => names([id])[0] ?? null)
 
   return (
-    <section className="mx-4 mt-3 space-y-2" aria-label={t('brandSummary.ariaLabel')} data-testid="brand-home-summary">
+    <section className="mx-4 space-y-2" aria-label={t('brandSummary.ariaLabel')} data-testid="brand-home-summary">
       {r.waiting.count > 0 ? (
         <button type="button" onClick={() => navigate('/messages')} className="flex w-full items-center gap-3 rounded-[20px] bg-status-warning-soft p-4 text-left">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-status-warning" aria-hidden="true" />
@@ -34,7 +35,8 @@ export function BrandHomeSummary() {
         </button>
       ) : null}
       <div className="rounded-[20px] border border-line bg-white p-4">
-        <button type="button" onClick={() => navigate('/dashboard/results')} className="flex w-full items-center justify-between text-left" data-testid="brand-home-results">
+        {/* 44 pt hit areas, same look (UX 2026-12-12): the header row is 42 tall, the next-step link 20. */}
+        <button type="button" onClick={() => navigate('/dashboard/results')} className="relative flex w-full items-center justify-between text-left after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']" data-testid="brand-home-results">
           <span>
             <span className="block text-body font-semibold text-ink-1">{t('brandSummary.offersTitle')}</span>
             <span className="block text-row text-ink-2">
@@ -58,7 +60,7 @@ export function BrandHomeSummary() {
         {step ? (
           <div className="mt-3 rounded-[14px] bg-brand-soft p-3">
             <p className="text-row text-brand-primary">{step.text}</p>
-            <button type="button" onClick={() => navigate(step.to)} className="mt-2 text-row font-semibold text-brand-primary">{step.action} ›</button>
+            <button type="button" onClick={() => goOrStartCreate(step.to, navigate)} className="relative mt-2 text-row font-semibold text-brand-primary after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']" data-testid="brand-home-next-step">{step.action} ›</button>
           </div>
         ) : null}
       </div>

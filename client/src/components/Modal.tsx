@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
+import { useKeepFocusedFieldInside } from '@/hooks/useKeyboardInset'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence'
 import { useCommonT } from '@/i18n/ns/common'
@@ -21,6 +22,7 @@ export default function Modal({ isOpen, onClose, children, className, showClose 
   const closing = status === 'closing'
 
   useFocusTrap({ containerRef: dialogRef, isActive: isOpen })
+  useKeepFocusedFieldInside(dialogRef, isOpen)
 
   // Scroll lock pins scrollY so closing a modal nested inside a scrolled
   // page (e.g. SignInPrompt over the Community list) doesn't dump the
@@ -45,7 +47,7 @@ export default function Modal({ isOpen, onClose, children, className, showClose 
   if (!mounted) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation">
+    <div className="fixed inset-0 z-50 flex items-center justify-center dialog-clear-of-keyboard" role="presentation">
       {/* Backdrop */}
       <div
         className={cn(
@@ -62,7 +64,7 @@ export default function Modal({ isOpen, onClose, children, className, showClose 
         aria-modal="true"
         tabIndex={-1}
         className={cn(
-          "relative bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto focus:outline-none",
+          "relative bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[min(90vh,100%)] overflow-y-auto focus:outline-none",
           closing ? "animate-scale-out" : "animate-scale-in",
           className
         )}

@@ -1,0 +1,93 @@
+{
+  "back": "Back",
+  "about": {
+    "title": "The field\nhockey network.",
+    "photo": "A player at full speed on a blue pitch, stick down, taking the ball forward.",
+    "roles": {
+      "player": {
+        "name": "Players",
+        "text": "Show your position, passports and availability, and apply to clubs at home or abroad."
+      },
+      "coach": {
+        "name": "Coaches",
+        "text": "Apply to coaching opportunities, or recruit players if you run a team."
+      },
+      "club": {
+        "name": "Clubs",
+        "text": "Post an opportunity and read every applicant's full profile in one place."
+      },
+      "umpire": {
+        "name": "Umpires",
+        "text": "Keep your appointments and references in one profile."
+      },
+      "brand": {
+        "name": "Brands",
+        "text": "Show your products and invite players as ambassadors."
+      }
+    },
+    "more": "Read all the questions"
+  },
+  "faq": {
+    "title": "Frequently\nasked questions",
+    "writeTitle": "Another question?",
+    "writeLead": "Write to us at team@inhockia.com.",
+    "write": "Write to us"
+  },
+  "dev": {
+    "title": "Field hockey opportunities in your product.",
+    "lead": "A read-only API with every open opportunity on Hockia: the club, the place, the dates and what is offered. For job sites, apps and AI assistants.",
+    "key": "Ask for a key",
+    "spec": "OpenAPI file",
+    "copy": "Copy",
+    "copied": "Copied",
+    "response": "Response",
+    "getTitle": "What you get",
+    "getLead": "What a club has published, and nothing else.",
+    "get": {
+      "title": "Title and type: player or coach",
+      "team": "Position and team",
+      "place": "City and country",
+      "terms": "Requirements and benefits",
+      "dates": "Start date and deadline",
+      "club": "Club name and logo",
+      "link": "A link to apply on Hockia"
+    },
+    "neverTitle": "What you never get",
+    "never": "Player profiles, applications, messages and contact details are not in this API. They stay inside Hockia.",
+    "startTitle": "Three requests",
+    "startLead": "Every request needs a key. Write to us, tell us what you are building and we will send you one.",
+    "all": "Every open opportunity",
+    "filtered": "Goalkeepers in the Netherlands",
+    "one": "One opportunity",
+    "filterTitle": "Filters",
+    "param": "Parameter",
+    "values": "Values",
+    "values_country": "A country name in English, such as Netherlands",
+    "values_limit": "1 to 100. Without it, 20",
+    "values_offset": "How many to skip",
+    "responseLead": "The answer is JSON. Send people to <code>apply_url</code>: they apply on Hockia.",
+    "limitsTitle": "Limits",
+    "limits": {
+      "minute": {
+        "n": "60",
+        "text": "requests a minute from one address"
+      },
+      "hour": {
+        "n": "500",
+        "text": "requests an hour from one address"
+      },
+      "keep": {
+        "n": "5 min",
+        "text": "an answer can be kept before asking again"
+      }
+    },
+    "terms": "The API is offered as it is and can change. Its use follows the <terms>Terms</terms>.",
+    "gptTitle": "Use it in a custom GPT",
+    "gpt": {
+      "key": "Ask us for a key.",
+      "action": "In the GPT editor, add an action and import it from the address below.",
+      "auth": "Choose API key, Bearer, and paste your key.",
+      "link": "Tell the GPT to always show <code>apply_url</code>, then try: “Find defender opportunities in Italy.”"
+    }
+  }
+}

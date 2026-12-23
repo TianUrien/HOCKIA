@@ -204,6 +204,7 @@ redeployed.
 | Browser smoke on production | `.github/workflows/synthetic.yml` (manual) | Playwright `@smoke`, opens a GitHub issue on failure |
 | Client errors, traces, replays | Sentry (`@sentry/react`), release tagged with the Vercel SHA or the native version; traces 30 % in production | `isNetworkFailureMessage` and auth-lifecycle filters keep noise down |
 | Edge function errors | Sentry via `_shared/sentry.ts` | fire-and-forget envelope |
+| Android push taps | By hand, with the app closed: `send-push/fcm-message.ts` must not name a `click_action` | With one the app does not declare, the tap removes the notice and opens nothing (2026-03-23 to the fix of 2026-12-17). `am start` with push extras does not catch this; send a real push. Production has run the fix since 2026-12-17 (`send-push` version 63, ahead of `main`): do not redeploy `send-push` from `main` until a release brings PR 867 there, or the fault returns |
 | Database and function logs | Supabase dashboard logs (also via the Supabase MCP) | first stop after a deploy |
 | Product funnels | PostHog (consent-gated), GA4, first-party `events` table, founder dashboard at `/admin` | |
 | AI spend | Founder alert threshold USD 50 (ruling) | **assumption**: alert configured at the provider; verify |
@@ -222,8 +223,23 @@ reminders are dispatched through database webhooks to the `notify-*`
 functions. A cron that invokes an HTTP function must use a cooldown shorter
 than its cadence or it will skip runs (2026-07 recap fix).
 
+`opportunity_freshness_daily` (07:45 UTC, added 2026-12-11) runs
+`run_opportunity_freshness()`. It does nothing until
+`application_response_settings.freshness_enabled` is true (ships false).
+When on: a publisher is asked "is this one still open?" about one open
+opportunity at a time, the oldest first, when its start date has passed or
+60 days have gone by since it was published or last confirmed; a reminder
+goes on day 6 and the opportunity closes by itself on day 7
+(`closed_reason = 'expired'`, `auto_closed_at` set). In-app and push only,
+no email. Arming it is a founder decision per project: on the first run
+every publisher with a due opportunity gets one question (7 publishers in
+production when measured 2026-12-11). Turn off by setting the switch back
+to false; pending questions then stay as they are and nothing closes.
+Push texts live in `send-push`, which must be deployed with the migration.
+
 ## 7. Known traps
 
+- **A Vercel build that stands still** (2026-12-20): the browser that prerenders the home page started and never answered, and the build held the queue for 25 minutes. `prerender-landing.mjs` now limits each attempt and tries once more, then ships the plain shell. If a build passes 5 minutes, read its last log line and cancel it: a normal one takes about 40 seconds.
 - **Wrong project linked**: check `supabase/.temp/project-ref` before every
   `db push` or `functions deploy`.
 - **verify_jwt drift**: see 2.3.
@@ -248,6 +264,19 @@ than its cadence or it will skip runs (2026-07 recap fix).
   reason.
 - **Supabase CLI version**: CI pins 2.67.1; keep local in step when migration
   behaviour matters.
+- **Disk IO Budget warning and `pg_stat_statements`** (2026-12-01, source:
+  production diagnosis): the database fits in memory, so a "running out of
+  Disk IO Budget" email is almost never the app's writes. Supabase's metrics
+  exporter (`supabase_admin` / `postgres_exporter`) reads
+  `pg_stat_statements` about once a minute; when the view is near its
+  5,000-entry limit that query spills ~5 MB to temporary files each time
+  (about 11 GB a day, and 11 to 17 s per run under load). Ad hoc diagnostic
+  queries on production add entries. Check with
+  `select count(*) from extensions.pg_stat_statements` and the growth of
+  `pg_stat_database.temp_bytes`; `pg_ls_tmpdir()` joined to
+  `pg_stat_activity` names the query. Fix:
+  `select extensions.pg_stat_statements_reset()` (clears query statistics
+  only; needs the founder's OK on production).
 
 ## 8. Access and accounts (names only)
 
@@ -342,4 +371,20 @@ Reading a refused or thinned draft (added 2026-11-22, source: pre-production tes
 Testing it from a browser (2026-11-22): `_shared/cors.ts` allows `localhost:5173`, `localhost:3000` and `127.0.0.1:5173` for local work. A local app on any other port gets every function response blocked by the browser, the composer shows "I couldn't write a draft" although the function answered 200, and each such call still bills the model and uses one of the brand's 15 daily drafts. Serve the local app on an allowed origin before sending a real sentence. The 15 are a rolling 24 hours (`rate_limits`, action `campaign_draft_text`).
 
 First real run (2026-11-22, source: staging test with the E2E brand, four model calls, 0.0094 USD in `ai_usage_log`): the function is deployed on staging only. Two defects found and fixed the same day: a perk over 24 characters was cut in the middle of the code ("20% off with code HOCKIA"), and a country named in the sentence became the brand's own country. Since then the code has its own field (`promo_code`, kept only when it is in the sentence character for character and in the editor's format) and leaves the perk; a perk over the limit is cut at a word; and `my_country` is kept only when the sentence says it is the brand's own country in words (English and Spanish word list), because the request never knows which country the brand is in. A brand that names its own country by name gets "everywhere" and narrows it in the editor.
+
+## Photo speed: the wait is the cold CDN fetch, not the resize (2026-12-02, source: staging and production measurements)
+
+Founder request 2026-12-01: opening a member in Community must not wait for the photo. In the live app a photo opened for the first time took 1.9 to 3.0 s; one already seen took 2 to 4 ms.
+
+Storing each photo at the sizes the app shows was built, tested on staging and removed the same day (TianUrien/HOCKIA#748, reverted), because it does not help. Measured first-request times, file not yet cached at the caller's CDN location:
+
+| First request | Staging (eu-west-3) | Production (eu-north-1) |
+|---|---|---|
+| Resized on demand (`/render/image/`) | 1.4 to 1.7 s | 1.7 to 2.0 s |
+| Plain stored file (`/object/public/`) | 1.3 to 1.7 s | 1.7 to 3.0 s |
+| Either one, second request | 0.1 to 0.2 s | 0.1 to 0.2 s |
+
+Measured from Argentina. The cost is the first trip from the CDN location to Supabase Storage, whatever the file is. When checking a "cold" request, read `cf-cache-status`: `HIT` means it was not cold (a first test on 2026-12-01 compared a cached file with an uncached resize and drew the wrong conclusion).
+
+What works is having the photo in the browser before the tap: the Community grid downloads the full-screen photo of each card on screen (`lib/imageWarm.ts` `preloadAhead`, `lib/memberAhead.ts`). The next step, if the first photo of a session still matters, is serving photos from storage that is distributed worldwide instead of one European region; that has a monthly cost and needs the founder's decision.
 

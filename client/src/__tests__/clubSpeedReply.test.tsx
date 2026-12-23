@@ -40,7 +40,7 @@ describe('Club speed · fixed decline notes (ruling 2026-10-17: no AI draft)', (
   it('names up to three people, then a count', () => {
     expect(namesLine(['Ana Costa', 'Mia Keller'])).toBe('Ana Costa, Mia Keller')
     expect(namesLine(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 more')
-    expect(bulkDecisionToast(2, 'rejected')).toBe('2 applicants declined')
+    expect(bulkDecisionToast(2, 'rejected')).toBe('2 applicants marked not a fit')
     expect(bulkDecisionToast(1, 'maybe')).toBe('1 applicant marked maybe')
   })
   it('never calls a model: the bulk sheet and the close sheet use the template only', () => {
@@ -77,9 +77,9 @@ describe('Club speed CS4/CS5 · one Undo for several decisions', () => {
     holdDecision({ kind: 'decline', applicationId: 'x1', reason: 'other', message: 'Hi A, b' })
     holdDecision({ kind: 'decline', applicationId: 'x2', reason: 'other', message: 'Hi B, b' })
     const onUndo = vi.fn()
-    useUndoToast.getState().show({ applicationId: 'x1', applicationIds: ['x1', 'x2', 'gone'], text: '2 applicants declined', onUndo })
+    useUndoToast.getState().show({ applicationId: 'x1', applicationIds: ['x1', 'x2', 'gone'], text: '2 applicants marked not a fit', onUndo })
     render(<UndoToast />)
-    expect(screen.getByText('2 applicants declined')).toBeTruthy()
+    expect(screen.getByText('2 applicants marked not a fit')).toBeTruthy()
     fireEvent.click(screen.getByText('Undo'))
     expect(onUndo).toHaveBeenCalledWith(['x1', 'x2'])
     expect(useUndoToast.getState().toast).toBeNull()

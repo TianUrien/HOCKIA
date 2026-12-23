@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Check, Clock, X } from 'lucide-react'
+import { ScreenLoader } from '@/components/PageLoader'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { logger } from '@/lib/logger'
@@ -101,7 +102,7 @@ export default function RolePostedScreen({ roleId }: Props) {
     return () => { cancelled = true }
   }, [])
 
-  const showPush = role !== null && push.isSupported && !push.isSubscribed && !turnedOn && push.permission !== 'denied' && push.permission !== 'granted' && dismissals < PUSH_DISMISS_MAX
+  const showPush = role !== null && push.isSupported && push.isChecked && !push.isSubscribed && !turnedOn && push.permission !== 'denied' && push.permission !== 'granted' && dismissals < PUSH_DISMISS_MAX
   // Holds the push slot so the global PushPrompt doesn't stack on this card.
   useBottomPrompt(INLINE_PUSH_ASK, showPush)
   // Leaving with the card still up counts as one dismissal.
@@ -134,7 +135,7 @@ export default function RolePostedScreen({ roleId }: Props) {
     }
   }
 
-  if (!role) return <div className="min-h-screen bg-white" />
+  if (!role) return <ScreenLoader />
   const copy = rolePostedCopy(role)
 
   return (

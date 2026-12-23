@@ -17,6 +17,7 @@ import { useToastStore } from '@/lib/toast'
 import { logger } from '@/lib/logger'
 import { cn } from '@/lib/utils'
 import { useInboxT } from '@/i18n/ns/inbox'
+import { SearchClearButton } from '@/components/ui/SearchClearButton'
 
 interface SearchResult {
   id: string
@@ -169,7 +170,7 @@ export default function NewMessageModal({ isOpen, onClose }: NewMessageModalProp
           <input
             type="search"
             placeholder={t('newMessage.searchPlaceholder')}
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-4 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/20"
+            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-11 placeholder-shown:pr-3 text-sm placeholder:text-gray-400 focus:border-hockia-primary focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/20"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             autoFocus
@@ -179,6 +180,7 @@ export default function NewMessageModal({ isOpen, onClose }: NewMessageModalProp
             autoCorrect="off"
             spellCheck={false}
           />
+          <SearchClearButton value={isSearching ? '' : searchTerm} onClear={() => setSearchTerm('')} />
           {isSearching && (
             <div className="absolute right-3 top-1/2 -translate-y-1/2">
               <div className="w-4 h-4 border-2 border-hockia-primary border-t-transparent rounded-full animate-spin" />

@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { chipTone } from '@/components/ui/chipClasses'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, Info, Plus, Star } from 'lucide-react'
+import { Info, Star } from 'lucide-react'
+import { IconButton } from '@/components/ui/IconButton'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { ScoutPlayerRow } from './ScoutPlayerRow'
 import { RankedForSheet } from './RankedForSheet'
@@ -121,8 +122,9 @@ export default function FindPlayersScreen() {
   const limitReason = allowance.reached ? inviteLimitReason(allowance.limit) : null
 
   return (
-    <div className="min-h-screen bg-white pt-[env(safe-area-inset-top)] pb-28 lg:hidden" data-testid="find-players-screen">
+    <div className="min-h-screen bg-white pb-28 lg:hidden" data-testid="find-players-screen">
       <DetailNavBar
+        pinned="white"
         parent={t('findPlayersScreen.backOpportunities')}
         fallbackPath="/opportunities"
         trailing={(
@@ -135,7 +137,7 @@ export default function FindPlayersScreen() {
       <div className="px-5 pb-3 pt-0.5">
         <h1 className="text-[30px] font-bold leading-9 tracking-[-0.36px] text-ink-1">{t('findPlayersScreen.title')}</h1>
         <div className="flex items-center gap-2 pt-1">
-          <RankedForPill label={contextPillLabel(ctx)} onClick={() => setSheet(true)} />
+          <RankedForPill pending={scouting.pending} label={contextPillLabel(ctx, ctx?.opportunity_id ? scouting.roles.get(ctx.opportunity_id)?.title : null)} onClick={() => setSheet(true)} />
         </div>
       </div>
 
@@ -174,17 +176,15 @@ export default function FindPlayersScreen() {
         {rows.map((r, i) => {
           const ev = evidenceLine({ fullMatches: rowFullMatches(r), highlights: r.highlights, career: r.career_entry_count ?? 0, lastActiveAt: r.last_active_at })
           const saved = writes.inList(r.id)
-          const shortlistToggle = saved
-            ? (
-              <button type="button" onClick={() => void writes.remove(r.id)} aria-label={r.full_name != null ? t('findPlayersScreen.removeNamed', { name: r.full_name }) : t('findPlayersScreen.removePlayer')} aria-pressed="true" className="relative before:absolute before:-inset-1 before:content-[''] flex h-9 w-9 items-center justify-center rounded-full bg-hockia-soft text-hockia-primary">
-                <Check className="h-[18px] w-[18px]" strokeWidth={2.4} />
-              </button>
-            )
-            : (
-              <button type="button" onClick={() => void writes.add(r.id)} aria-label={r.full_name != null ? t('findPlayersScreen.shortlistNamed', { name: r.full_name }) : t('findPlayersScreen.shortlistPlayer')} aria-pressed="false" className="relative before:absolute before:-inset-1 before:content-[''] flex h-9 w-9 items-center justify-center rounded-full bg-surface-grouped text-ink-1">
-                <Plus className="h-[18px] w-[18px]" strokeWidth={2.2} />
-              </button>
-            )
+          const shortlistLabel = saved
+            ? r.full_name != null ? t('findPlayersScreen.removeNamed', { name: r.full_name }) : t('findPlayersScreen.removePlayer')
+            : r.full_name != null ? t('findPlayersScreen.shortlistNamed', { name: r.full_name }) : t('findPlayersScreen.shortlistPlayer')
+          // The star is Shortlist everywhere: outline = not yet, filled = on the list (as on Hockia suggests).
+          const shortlistToggle = (
+            <IconButton variant={saved ? 'tonal' : 'muted'} label={shortlistLabel} aria-pressed={saved} onClick={() => void (saved ? writes.remove(r.id) : writes.add(r.id))} data-testid="find-player-shortlist">
+              <Star className="h-[18px] w-[18px]" strokeWidth={2} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
+            </IconButton>
+          )
           const trailing = r.applicationId
             ? <button type="button" onClick={() => openApplied(r)} className="relative rounded-full bg-surface-grouped px-3 py-1.5 text-secondary font-semibold text-ink-2 before:absolute before:-inset-2 before:content-['']">{t('findPlayersScreen.applied')}</button>
             : (

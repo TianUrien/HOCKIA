@@ -292,7 +292,7 @@ describe('player bits', () => {
   })
 
   it('My applications: one card per application (rebrand page 20), no list dividers', () => {
-    const src = read('../pages/MyApplicationsPage.tsx')
+    const src = read('../components/opportunities/MyApplicationsList.tsx')
     expect(src).toContain('rounded-[20px] border border-line bg-white p-4')
     expect(src).not.toContain('divide-y')
   })

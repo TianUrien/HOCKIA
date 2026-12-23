@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLeaveForScreen } from '@/components/hockiaAi/useLeaveForScreen'
 import { ChevronDown, Globe2, Check } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 import RoleBadge from '@/components/RoleBadge'
@@ -12,9 +12,16 @@ import { isRecruitingViewer } from '@/lib/recruiterAccess'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { hasEnumsKey, useEnumsT } from '@/i18n/ns/enums'
 import { countryLabel, nationalityLabel, placeText } from '@/i18n/countryNames'
+import { EuBadge } from '@/components/ui/NationalityBadges'
+import { useCountries } from '@/hooks/useCountries'
+import { hasEuPassport, nationalityCountries } from '@/lib/nationality'
 
 interface DiscoverResultCardProps {
   result: DiscoverResult
+  /** The search asked for this one role: every row has it, so no row says it. */
+  roleAsked?: boolean
+  /** The search asked for people who are open: same. */
+  openAsked?: boolean
 }
 
 // Phase 4 MVP-A — fit-level visual treatment. emerald = positive accent,
@@ -77,8 +84,8 @@ function KeyInfoRow({ label, value }: { label: string; value: string }) {
  * World-directory club rows carry no profile-shaped detail, so they render
  * as a plain navigation row with no expander.
  */
-export default function DiscoverResultCard({ result }: DiscoverResultCardProps) {
-  const navigate = useNavigate()
+export default function DiscoverResultCard({ result, roleAsked = false, openAsked = false }: DiscoverResultCardProps) {
+  const leaveFor = useLeaveForScreen()
   const t = useHockiaAiT()
   const te = useEnumsT()
   const [expanded, setExpanded] = useState(false)
@@ -87,23 +94,25 @@ export default function DiscoverResultCard({ result }: DiscoverResultCardProps) 
   const showFit = useAuthStore((s) => isRecruitingViewer(s.profile))
 
   const isWorldClub = result.result_type === 'world_club'
+  const { countries } = useCountries()
+  const euPassport = !isWorldClub && hasEuPassport(nationalityCountries([result.nationality_country_id, result.nationality2_country_id], countries))
 
   const handleNavigate = () => {
     if (isWorldClub) {
       if (result.claimed && result.claimed_profile_id) {
-        navigate(`/clubs/id/${result.claimed_profile_id}?ref=discover`)
+        leaveFor(`/clubs/id/${result.claimed_profile_id}?ref=discover`)
       } else if (result.country_code) {
-        navigate(`/world/${result.country_code.toLowerCase()}?ref=discover`)
+        leaveFor(`/world/${result.country_code.toLowerCase()}?ref=discover`)
       } else {
-        navigate('/world?ref=discover')
+        leaveFor('/world?ref=discover')
       }
       return
     }
-    if (result.role === 'brand') navigate('/community/brands')
-    else if (result.role === 'club') navigate(`/clubs/id/${result.id}?ref=discover`)
-    else if (result.role === 'umpire') navigate(`/umpires/id/${result.id}?ref=discover`)
-    else if (result.role === 'coach') navigate(`/coaches/id/${result.id}?ref=discover`)
-    else navigate(`/players/id/${result.id}?ref=discover`)
+    if (result.role === 'brand') leaveFor('/community/brands')
+    else if (result.role === 'club') leaveFor(`/clubs/id/${result.id}?ref=discover`)
+    else if (result.role === 'umpire') leaveFor(`/umpires/id/${result.id}?ref=discover`)
+    else if (result.role === 'coach') leaveFor(`/coaches/id/${result.id}?ref=discover`)
+    else leaveFor(`/players/id/${result.id}?ref=discover`)
   }
 
   const specializationLabel = !isWorldClub && result.role === 'coach' && result.coach_specialization
@@ -125,7 +134,7 @@ export default function DiscoverResultCard({ result }: DiscoverResultCardProps) 
 
   const fitPreset = showFit && result.fit_level ? FIT_LEVEL_PRESET[result.fit_level] : null
 
-  const availabilityPill = !isWorldClub && isOpenToAvailability(result.role, result) ? (
+  const availabilityPill = !openAsked && !isWorldClub && isOpenToAvailability(result.role, result) ? (
     <ConditionalAvailabilityPill
       role={result.role}
       open_to_play={result.open_to_play}
@@ -181,23 +190,18 @@ export default function DiscoverResultCard({ result }: DiscoverResultCardProps) 
             role={isWorldClub ? 'club' : result.role}
           />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-sm font-semibold text-gray-900 truncate">
-                {result.full_name ?? t('discover.unknown')}
-              </span>
-              {isWorldClub ? (
-                <WorldClubPill claimed={!!(result.claimed && result.claimed_profile_id)} />
-              ) : (
-                <RoleBadge role={result.role} className="flex-shrink-0" />
-              )}
-            </div>
+            {/* The name has the first line to itself and is never cut; what
+                describes the row goes under it (iPhone review 2026-12-20). */}
+            <p className="break-words text-[15px] font-semibold leading-5 text-ink-1" data-testid="ai-result-name">
+              {result.full_name ?? t('discover.unknown')}
+            </p>
 
             {positionLine && (
               <p className="text-xs text-gray-500 truncate mt-0.5">{positionLine}</p>
             )}
 
             {metaItems.length > 0 && (
-              <div className="flex items-center gap-x-3 mt-1 text-xs text-gray-600">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-gray-600">
                 {metaItems.map((it, i) => (
                   <Fragment key={i}>
                     {i > 0 ? ' ' : null}
@@ -207,6 +211,25 @@ export default function DiscoverResultCard({ result }: DiscoverResultCardProps) 
                     </span>
                   </Fragment>
                 ))}
+                {euPassport && <EuBadge surface="light" />}
+              </div>
+            )}
+
+            {(isWorldClub || !roleAsked || fitPreset || availabilityPill) && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5" data-testid="ai-result-tags">
+                {isWorldClub ? (
+                  <WorldClubPill claimed={!!(result.claimed && result.claimed_profile_id)} />
+                ) : !roleAsked && (
+                  <RoleBadge role={result.role} className="flex-shrink-0" />
+                )}
+                {fitPreset && (
+                  <span
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap ${fitPreset.pillBg} ${fitPreset.pillText}`}
+                  >
+                    {t(fitPreset.labelKey)}
+                  </span>
+                )}
+                {availabilityPill}
               </div>
             )}
 
@@ -232,20 +255,6 @@ export default function DiscoverResultCard({ result }: DiscoverResultCardProps) 
               </p>
             )}
           </div>
-
-          {/* Match strength + availability, stacked on the right. */}
-          {(fitPreset || availabilityPill) && (
-            <div className="flex flex-col items-end gap-1 flex-shrink-0">
-              {fitPreset && (
-                <span
-                  className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap ${fitPreset.pillBg} ${fitPreset.pillText}`}
-                >
-                  {t(fitPreset.labelKey)}
-                </span>
-              )}
-              {availabilityPill}
-            </div>
-          )}
         </button>
 
         {/* Expander — chevron on the right, Apple-list style. */}
@@ -254,7 +263,7 @@ export default function DiscoverResultCard({ result }: DiscoverResultCardProps) 
             type="button"
             onClick={() => setExpanded(e => !e)}
             aria-label={expanded ? t('discover.hideDetails') : t('discover.showDetails')}
-            className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-full border border-gray-200 text-gray-400 hover:border-hockia-primary/40 hover:text-hockia-primary transition-colors"
+            className="relative flex-shrink-0 w-9 h-9 before:absolute before:-inset-1 before:content-[''] flex items-center justify-center rounded-full border border-gray-200 text-gray-400 hover:border-hockia-primary/40 hover:text-hockia-primary transition-colors"
           >
             <ChevronDown
               className={`w-4 h-4 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}

@@ -682,7 +682,7 @@ function LightboxVideoSlide({
               className="h-full bg-white rounded-full relative transition-all"
               style={{ width: `${progress}%` }}
             >
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity" />
             </div>
           </div>
 

@@ -27,11 +27,14 @@ export function useWeekViewers(enabled: boolean) {
     queryKey: qk.weekViewers(userId),
     enabled: enabled && !!userId,
     staleTime: STALE_MS,
+    // One attempt, as before; a failed read is an error, not "nobody", so a
+    // screen can tell "no names" from "could not look".
+    retry: false,
     queryFn: async (): Promise<WeekViewerRow[]> => {
       const { data, error } = await supabase.rpc('get_my_week_viewers', { p_days: 7 })
       if (error) {
         if (!isMissingBackendError(error)) logger.debug('[week-viewers] failed', error.message)
-        return []
+        throw error
       }
       return (Array.isArray(data) ? data : []).map((r) => ({
         viewer_id: r.viewer_id ?? null,
@@ -45,7 +48,7 @@ export function useWeekViewers(enabled: boolean) {
       }))
     },
   })
-  return { viewers: query.data ?? [], loading: enabled && !!userId && query.isPending }
+  return { viewers: query.data ?? [], loading: enabled && !!userId && query.isPending, failed: query.isError }
 }
 
 export interface NewRolesThisWeek {

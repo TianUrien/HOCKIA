@@ -54,7 +54,17 @@
     "brandWriteOffer": "Escribir una campaña nueva para integrantes",
     "umpireAddMatch": "Agregar mi último partido",
     "umpireMissing": "¿Qué le falta a mi trayectoria?",
-    "umpireCountry": "¿Qué árbitros/as hay en mi país?"
+    "umpireCountry": "¿Qué árbitros/as hay en mi país?",
+    "writePost": "Escribe un post conmigo",
+    "writeBio": "Escribir mi biografía conmigo",
+    "profileMissing": "¿Qué le falta a mi perfil?",
+    "applicantsSummarise": "Resumir los postulantes por revisar",
+    "applicantsWaiting": "¿Quién espera mi respuesta?",
+    "clubOffers": "¿Qué ofrece el club?",
+    "clubOffersQuery": "¿Qué ofrece el club con esta oportunidad?",
+    "fillFromWords": "Completar esto con mis palabras",
+    "playersAskFirst": "¿Qué preguntan primero los jugadores/as?",
+    "membersSeeCampaign": "¿Cómo ven los integrantes una campaña?"
   },
   "eyebrow": {
     "find": "BUSCAR",
@@ -72,7 +82,8 @@
     "role": "Pregúntame lo que quieras sobre esta oportunidad. Ya la tengo abierta.",
     "plan": "Puedo terminar tu perfil contigo. Yo hago el trabajo; tú eliges.",
     "goalOn": "Pregúntame lo que quieras sobre tu hockey. Veo tu perfil y tu objetivo.",
-    "goalOff": "Pregúntame lo que quieras sobre tu hockey. Veo tu perfil."
+    "goalOff": "Pregúntame lo que quieras sobre tu hockey. Veo tu perfil.",
+    "home": "¿Quieres compartir algo de tu hockey? Cuéntame qué pasó y escribo el post contigo. Tú lo publicas."
   },
   "context": {
     "chipLabel": "{{topic}}: {{fact}}",
@@ -122,7 +133,7 @@
     "roleAskClub": "¿Qué debería preguntarle al club?",
     "roleAskClubQuery": "¿Qué debería preguntarle al club sobre esta oportunidad?",
     "stopAskingRole": "Dejar de preguntar por esta oportunidad",
-    "removeContext": "Quitar el contexto",
+    "removeContext": "Quitar de la conversación",
     "backToChat": "Volver al chat",
     "more": "Más",
     "close": "Cerrar",
@@ -142,9 +153,7 @@
     "newLabel": "Hockia AI, hay algo nuevo para ti"
   },
   "roleEntry": {
-    "title": "Preguntarle a Hockia AI por esta oportunidad",
-    "prepare": "Preparar mi postulación",
-    "lifeIn": "La vida en {{city}}"
+    "title": "Preguntarle a Hockia AI por esta oportunidad"
   },
   "choice": {
     "otherPlaceholder": "Escribe otra respuesta…",
@@ -272,9 +281,9 @@
     "photosLine_one": "{{count}} foto para tu galería",
     "photosLine_many": "{{count}} fotos para tu galería",
     "photosLine_other": "{{count}} fotos para tu galería",
-    "idPhotos_one": "Dejé afuera una foto que parece un documento de identidad. Para los pasaportes alcanza con el país, nunca un documento.",
-    "idPhotos_many": "Dejé afuera fotos que parecen un documento de identidad. Para los pasaportes alcanza con el país, nunca un documento.",
-    "idPhotos_other": "Dejé afuera fotos que parecen un documento de identidad. Para los pasaportes alcanza con el país, nunca un documento.",
+    "idPhotos_one": "Dejé afuera 1 foto porque parece un documento de identidad. Nunca guardo esas fotos.",
+    "idPhotos_many": "Dejé afuera {{count}} fotos porque parecen documentos de identidad. Nunca guardo esas fotos.",
+    "idPhotos_other": "Dejé afuera {{count}} fotos porque parecen documentos de identidad. Nunca guardo esas fotos.",
     "groupPassports": "Pasaportes",
     "groupPosition": "Posición",
     "mainPosition": "Posición principal",
@@ -304,7 +313,7 @@
     "composerPlaceholder": "Tus clubes, temporadas, pasaportes…",
     "send": "Enviar",
     "menuLabel": "Agregar a Hockia AI",
-    "menuTitle": "Agregar a tu mensaje",
+    "menuTitle": "Agregar un archivo, foto o enlace",
     "menuCv": "CV (PDF)",
     "menuCvSub": "Saco tus clubes y temporadas",
     "menuPhotos": "Fotos",
@@ -315,7 +324,37 @@
     "addLink": "Agregar",
     "noIdDocs": "Nunca agregues documentos de identidad ni fotos del pasaporte. Para los pasaportes, alcanza con escribir el país.",
     "remove": "Quitar {{label}}",
-    "chatTitle": "Completar mi perfil"
+    "chatTitle": "Completar mi perfil",
+    "filesTitle": "Completar mi perfil",
+    "filesPlaceholder": "O cuéntame con tus palabras: clubes, temporadas, pasaportes",
+    "filesPlaceholderCoach": "O cuéntame con tus palabras: equipos que dirigiste, temporadas, pasaportes",
+    "pdf": "PDF",
+    "link": "Enlace",
+    "addFile": "Agregar un archivo o foto",
+    "readAndFill": "Léelo y completa mi perfil",
+    "limits": "CV en PDF, hasta {{photos}} fotos, hasta {{links}} enlaces. Nunca fotos de documentos de identidad.",
+    "readingCvPhotos": "Leyendo tu CV y tus fotos. Puede tardar hasta un minuto.",
+    "readingCvOnly": "Leyendo tu CV. Puede tardar hasta un minuto.",
+    "readingPhotos": "Revisando tus fotos. Puede tardar hasta un minuto.",
+    "readingOther": "Leyendo lo que enviaste. Puede tardar hasta un minuto.",
+    "cancel": "Cancelar",
+    "checkHeader": "Tu perfil",
+    "checkTitle": "Revisa lo que encontré",
+    "fromCvPhotos": "Leído por Hockia AI de tu CV y tus fotos",
+    "fromCv": "Leído por Hockia AI de tu CV",
+    "fromPhotos": "Leído por Hockia AI de tus fotos",
+    "fromWords": "Leído por Hockia AI de lo que escribiste",
+    "fromSent": "Leído por Hockia AI de lo que enviaste",
+    "groupPhotos": "Fotos",
+    "videoTitle": "Video de jugadas",
+    "videoFromLink": "Del enlace que enviaste",
+    "euPassport": "Pasaporte de la UE",
+    "back": "Volver",
+    "bioOffer": "Tu biografía sigue vacía. Puedo escribirla contigo a partir de tu perfil.",
+    "writeBio": "Escribir mi biografía",
+    "passportsLeftOut_one": "Dejé afuera {{left}}. Tu perfil ya tiene {{owned}} y admite dos pasaportes. Puedes cambiarlos en Editar perfil.",
+    "passportsLeftOut_many": "Dejé afuera {{left}}. Tu perfil ya tiene {{owned}} y admite dos pasaportes. Puedes cambiarlos en Editar perfil.",
+    "passportsLeftOut_other": "Dejé afuera {{left}}. Tu perfil ya tiene {{owned}} y admite dos pasaportes. Puedes cambiarlos en Editar perfil."
   },
   "builderLib": {
     "cvNotPdf": "Adjunta tu CV en PDF.",
@@ -396,7 +435,7 @@
     "loadError": "No pude cargar tus chats.",
     "tryAgain": "Reintentar",
     "loading": "Cargando chats",
-    "empty": "Todavía no tienes chats. Lo que le preguntes a Hockia AI queda acá durante 90 días.",
+    "empty": "Todavía no tienes chats. Lo que le preguntes a Hockia AI queda aquí durante 90 días.",
     "noMatch": "Ningún chat coincide con “{{query}}”.",
     "groupToday": "Hoy",
     "groupWeek": "Esta semana",
@@ -431,8 +470,8 @@
   "opinion": {
     "panelLabel": "Opinión de encaje de Hockia AI",
     "eyebrow": "Opinión de encaje de Hockia AI",
-    "privateCoach": "Solo la ves tú. Compara los datos de este perfil con tu contexto de búsqueda.",
-    "privatePlayer": "Solo la ves tú. Compara los datos de este perfil con tu contexto de búsqueda.",
+    "privateCoach": "Solo la ves tú. Compara los datos de este perfil con tu búsqueda.",
+    "privatePlayer": "Solo la ves tú. Compara los datos de este perfil con tu búsqueda.",
     "loadError": "No pude cargar la opinión ahora.",
     "tryAgain": "Reintentar",
     "quota": "Llegaste al límite diario de opiniones de IA (50 por día).",
@@ -539,6 +578,7 @@
     "teamLine": "Equipo {{team}}",
     "starts": "Inicio: {{date}}",
     "fromClub": "del perfil de tu club",
+    "fromLocation": "de tu ubicación",
     "missingLevel": "nivel",
     "missingPosition": "posición",
     "missingRole": "rol",
@@ -555,7 +595,7 @@
     "title": "Hockia sugiere",
     "footnote": "Solo jugadores/as disponibles para jugar y mayores de 18. Nadie ve en qué lugar quedó.",
     "empty": "Todavía no hay perfiles que encajen con esta oportunidad. Hockia vuelve a revisar esta noche.",
-    "composerPlaceholder": "Pregúntale a Hockia: pasaporte de la UE, inicio en enero…",
+    "composerPlaceholder": "Pregunta a Hockia",
     "loadError": "No se pudieron cargar las sugerencias. Desliza hacia abajo para intentar de nuevo.",
     "refineTitle": "Hockia AI",
     "refineBack": "Sugerencias",
@@ -630,9 +670,9 @@
     "leadPaused_one": "Ahora no hay nada publicado. Tienes {{count}} campaña pausada.",
     "leadPaused_other": "Ahora no hay nada publicado. Tienes {{count}} campañas pausadas.",
     "leadPaused_many": "Ahora no hay nada publicado. Tienes {{count}} campañas pausadas.",
-    "leadSome_one": "Acá va {{count}} de tus {{total}} campañas.",
-    "leadSome_other": "Acá van {{count}} de tus {{total}} campañas.",
-    "leadSome_many": "Acá van {{count}} de tus {{total}} campañas."
+    "leadSome_one": "Aquí va {{count}} de tus {{total}} campañas.",
+    "leadSome_other": "Aquí van {{count}} de tus {{total}} campañas.",
+    "leadSome_many": "Aquí van {{count}} de tus {{total}} campañas."
   },
   "composer": {
     "ask": "Dime en una frase qué quieres que haga la comunidad, y para quién.",
@@ -657,5 +697,122 @@
     "unavailable": "No pude escribir un borrador con eso en este momento. Puedes intentar de nuevo o escribirla por tu cuenta.",
     "openEditor": "Abrir el editor",
     "tryAgain": "Intentar de nuevo"
+  },
+  "createStart": {
+    "aiTitle": "Cuéntale a Hockia AI",
+    "aiSub": "Dilo con tus palabras. Yo lo completo y tú lo revisas.",
+    "fill": "Complétalo por mí",
+    "tryAgain": "Intentar de nuevo",
+    "failed": "No pude completarlo en este momento.",
+    "limitSub": "Vuelvo mañana",
+    "scratch": "Empezar desde cero",
+    "opportunity": {
+      "title": "Publicar una oportunidad",
+      "placeholder": "Lateral izquierdo para nuestro primer equipo masculino, pago, con alojamiento, desde enero",
+      "aria": "Describe la oportunidad con tus palabras",
+      "drafting": "Redactando tu oportunidad. Tarda unos segundos.",
+      "failedNote": "Tus palabras están a salvo. Si empiezas desde cero, van en “Sobre la oportunidad”.",
+      "limitBody": "Ya usaste los borradores de hoy con Hockia AI. Puedes volver a publicar o empezar desde cero ahora, y mañana puedo redactar de nuevo por ti.",
+      "again": "Volver a publicar",
+      "againRole": "{{title}}, equipo {{team}}",
+      "againSub": "{{role}}, cerrada el {{date}}",
+      "scratchSub": "Los tres pasos, vacíos"
+    },
+    "campaign": {
+      "title": "Nueva campaña",
+      "placeholder": "15% de descuento en palos para jugadores/as en Europa, por dos semanas, código HOCKIA15",
+      "aria": "Describe la campaña con tus palabras",
+      "drafting": "Redactando tu campaña. Tarda unos segundos.",
+      "failedNote": "Tus palabras siguen aquí. Intenta de nuevo o empieza desde cero.",
+      "limitBody": "Ya usaste los borradores de hoy con Hockia AI. Puedes repetir una campaña o empezar desde cero ahora, y mañana puedo redactar de nuevo por ti.",
+      "again": "Repetir",
+      "againSub": "{{title}}, terminó el {{date}}",
+      "untitled": "Tu última campaña",
+      "againFailed": "No se pudo copiar esa campaña. Intenta de nuevo.",
+      "scratchSub": "Completa la campaña tú"
+    }
+  },
+  "postDraft": {
+    "ask": "¿Qué pasó? Cuéntamelo con tus palabras.",
+    "askNote": "Escribo el post y te lo abro en Inicio. Puedes cambiar lo que quieras antes de publicarlo.",
+    "placeholder": "Ganamos 3-1 el primer partido de la temporada, jugué todo el partido de defensa",
+    "inputLabel": "Qué pasó",
+    "send": "Escribir mi post",
+    "myself": "Lo escribo yo",
+    "writing": "Escribiendo tu post…",
+    "maxReached": "Es lo máximo que puedo leer ({{max}} caracteres).",
+    "limit": "Hoy ya escribiste muchos posts conmigo. Vuelve a intentarlo mañana o escribe este tú.",
+    "unavailable": "Esta vez no pude escribirlo. Vuelve a intentarlo o escríbelo tú."
+  },
+  "screen": {
+    "youAreOn": "Estás en: {{screen}}",
+    "home": "Inicio",
+    "ownProfile": "Tu perfil",
+    "newOpportunity": "Nueva oportunidad",
+    "newCampaign": "Nueva campaña",
+    "applicants": "Postulantes, {{label}}",
+    "applicantsPlain": "Postulantes"
+  },
+  "screenIntro": {
+    "ownProfile": "Envíame tu CV, fotos o enlaces, o cuéntame con tus palabras, y completo tu perfil. No se guarda nada hasta que lo confirmes.",
+    "applicants": "Puedo resumir lo que escribieron los postulantes y lo que muestran sus perfiles. Sin puntajes ni rankings. Tú decides.",
+    "opportunity": "Puedo comparar tu perfil con esta oportunidad o preparar tu postulación. No se envía nada hasta que toques Enviar postulación.",
+    "newOpportunity": "Cuéntame qué buscas y completo esta oportunidad. Tú revisas cada campo. No se publica nada hasta que toques Publicar oportunidad.",
+    "newCampaign": "Cuéntame qué quieres que hagan los integrantes y para quién, y completo esta campaña. Tú revisas cada campo. No se publica nada hasta que toques Publicar."
+  },
+  "screenPlaceholder": {
+    "ownProfile": "Cuéntame sobre tu hockey",
+    "applicants": "Pregunta sobre estos postulantes",
+    "opportunity": "Pregunta sobre esta oportunidad",
+    "newOpportunity": "Describe la oportunidad",
+    "newCampaign": "Describe la campaña"
+  },
+  "screenFill": {
+    "nothing": "No pude agregar nada nuevo con eso. Tus palabras siguen aquí: agrega un detalle y vuelve a intentarlo.",
+    "limit": "Ya usaste los borradores de hoy con Hockia AI. Sigue completándolo tú, y mañana puedo volver a redactar por ti.",
+    "filled_one": "Completé {{count}} campo. Revísalo antes de publicar.",
+    "filled_other": "Completé {{count}} campos. Revísalos antes de publicar.",
+    "filled_many": "Completé {{count}} campos. Revísalos antes de publicar.",
+    "kept": "Lo que elegiste tú queda como estaba."
+  },
+  "revise": {
+    "placeholder": "Dile qué cambiar",
+    "label": "Dile a Hockia AI qué cambiar",
+    "send": "Enviar",
+    "working": "Cambiándolo…",
+    "done": "Listo. Revísalo antes de seguir.",
+    "failed": "No pude cambiar eso. Prueba con otras palabras, o toca Editar y cámbialo tú.",
+    "limit": "Ya usaste los cambios de hoy con Hockia AI. Toca Editar para cambiarlo tú."
+  },
+  "filled": {
+    "mark": "Rellenado por Hockia AI",
+    "bannerHere_one": "Rellené {{count}} campo. Revísalo antes de publicar.",
+    "bannerHere_many": "Rellené {{count}} campos. Revísalos antes de publicar.",
+    "bannerHere_other": "Rellené {{count}} campos. Revísalos antes de publicar.",
+    "bannerAcross_one": "Rellené {{count}} campo en los pasos. Revísalo a medida que avanzas.",
+    "bannerAcross_many": "Rellené {{count}} campos en los pasos. Revísalos a medida que avanzas.",
+    "bannerAcross_other": "Rellené {{count}} campos en los pasos. Revísalos a medida que avanzas."
+  },
+  "questions": {
+    "asks": "Hockia AI pregunta, {{n}} de {{total}}",
+    "skip": "Saltar",
+    "typePlaceholder": "O escribe tu respuesta",
+    "position": "¿Qué posición?",
+    "coachRole": "¿Qué rol de entrenador?",
+    "team": "¿Qué equipo?",
+    "pay": "¿Es remunerado?",
+    "length": "¿Cuánto dura?",
+    "travel": "¿Ofrecen vivienda o vuelos?",
+    "housing": "Vivienda",
+    "flights": "Vuelos",
+    "both": "Ambos",
+    "neither": "Ninguno",
+    "who": "¿Para quién es?",
+    "everyone": "Para todos",
+    "where": "¿Dónde viven?",
+    "everywhere": "En todas partes",
+    "myCountry": "Mi país",
+    "chooseCountries": "Elegir países",
+    "unusable": "No pude usar eso. Elige una opción o prueba con otras palabras."
   }
 }

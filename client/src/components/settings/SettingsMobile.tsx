@@ -1,9 +1,16 @@
-import { Suspense, useMemo, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { openCookieChoice } from '@/lib/cookieConsent'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { cn } from '@/lib/utils'
+import { useHideTabBar } from '@/lib/navChrome'
+import { PageSurface } from '@/components/nav/PageSurface'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Check, ChevronRight, FileText, HelpCircle, Lock, MessageSquare } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
+import type { BackTarget } from '@/lib/edgeBack'
+import { IN_SETTINGS, settingsBackDelta, settingsOpened } from '@/lib/settingsReturn'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { buttonClassName } from '@/components/ui/buttonClasses'
@@ -15,6 +22,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useToastStore } from '@/lib/toast'
 import { logger } from '@/lib/logger'
 import { usePushSubscription } from '@/hooks/usePushSubscription'
+import { usePushStatePending } from '@/hooks/usePushStatePending'
 import { useProfileWriter, type ProfileBoolColumn as BoolColumn } from '@/hooks/useProfileWriter'
 import { useFullMatchPrivacyNotice } from '@/hooks/useFullMatchPrivacyNotice'
 import { useBlockedUsers } from '@/hooks/useBlockedUsers'
@@ -118,19 +126,43 @@ function dobFooter(isPlayer: boolean): string {
 const PROVIDER: Record<string, string> = { google: 'Google', apple: 'Apple' }
 
 /** `id` names the screen in its test id; it stays the same in every language. */
-function Screen({ id, parent, title, onBack, children }: { id: string; parent: string; title: string; onBack: () => void; children: React.ReactNode }) {
+function Screen({ id, parent, title, onBack, backTo, children }: { id: string; /** The screen Back names, for the iPhone swipe. */ backTo: BackTarget | (() => BackTarget); /** Omitted on the hub: Back returns to wherever the member was. */ parent?: string; title: string; onBack: () => void; children: React.ReactNode }) {
+  // No tab bar in Settings, so no room is left for one: the last row ends
+  // above the home indicator. Gone in the same frame the screen first paints.
+  useHideTabBar(true)
+  // The screen keeps its name: once the large title is under the top bar,
+  // the same title shows in the bar, with a hairline. No movement.
+  const largeTitle = useRef<HTMLHeadingElement>(null)
+  const [compact, setCompact] = useState(false)
+  useEffect(() => {
+    const el = largeTitle.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    // 52 px of bar plus the safe area cover the top of the screen.
+    const bar = el.previousElementSibling?.getBoundingClientRect().height ?? 52
+    const seen = new IntersectionObserver(([entry]) => setCompact(!entry.isIntersecting), { rootMargin: `-${Math.round(bar)}px 0px 0px 0px` })
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [])
   return (
-    <div className="min-h-screen bg-surface-grouped pb-28 lg:hidden" data-testid={`settings-${id}`}>
-      <div className="sticky top-0 z-20 bg-surface-grouped pt-[env(safe-area-inset-top)]">
-        <DetailNavBar parent={parent} onBack={onBack} />
+    <div className="min-h-screen bg-surface-grouped pb-[calc(env(safe-area-inset-bottom)+1.5rem)] lg:hidden" data-testid={`settings-${id}`}>
+      <PageSurface tone="muted" />
+      <div className={cn('sticky top-0 z-20 border-b bg-surface-grouped pt-[env(safe-area-inset-top)]', compact ? 'border-line' : 'border-transparent')} data-compact={compact}>
+        <DetailNavBar parent={parent} title={compact ? title : undefined} showParent onBack={onBack} backTo={backTo} />
       </div>
-      <h1 className="px-5 pb-1 text-large-title text-ink-1">{title}</h1>
+      <h1 ref={largeTitle} className="px-5 pb-1 text-large-title text-ink-1" aria-hidden={compact || undefined}>{title}</h1>
       <div className="px-4">{children}</div>
     </div>
   )
 }
 
-function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
+function Hub({ go, back }: { go: (s: SettingsSection | 'account') => void; back: () => void }) {
+  // The phone drawer links to a group (#availability, #support): open the hub scrolled to it.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!hash) return
+    const id = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }), 50)
+    return () => window.clearTimeout(id)
+  }, [hash])
   const navigate = useNavigate()
   const t = useSettingsT()
   const tc = useCommonT()
@@ -157,7 +189,7 @@ function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
   const isClub = profile?.role === 'club'
 
   return (
-    <Screen id="settings" parent={t('hub.parent')} title={t('hub.title')} onBack={() => navigate('/dashboard/profile')}>
+    <Screen id="settings" title={t('hub.title')} onBack={back} backTo={settingsBackDelta}>
       <SettingsGroup>
         <button type="button" onClick={() => navigate(isClub ? `${CLUB_EDIT_PATH}?from=settings` : '/dashboard/profile?action=edit')} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left" data-testid="settings-identity">
           <EntityAvatar src={profile?.avatar_url ? getImageUrl(profile.avatar_url, 'avatar-md') ?? profile.avatar_url : null} name={name} role={profile?.role} size={64} />
@@ -188,7 +220,7 @@ function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
       )}
 
       {recruitable && (
-      <SettingsGroup label={t('availability.label')} footer={t('availability.footer')}>
+      <SettingsGroup id="availability" label={t('availability.label')} footer={t('availability.footer')}>
         {isPlayer ? (
           // D2.4: players set Open to play on its own screen (switch + when + consent).
           <SettingsRow title={t('availability.openToPlay')} subtitle={t('availability.openToPlayBody')} value={read('open_to_play', false) ? t('availability.on') : t('availability.off')} onClick={() => navigate('/dashboard/profile/open-to-play')} />
@@ -214,13 +246,14 @@ function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
         </div>
       </SettingsGroup>
 
-      <SettingsGroup label={t('accountGroup.label')} footer={isClub ? undefined : dobFooter(isPlayer)}>
+      <SettingsGroup label={t('accountGroup.label')} footer={!isClub && dob ? dobFooter(isPlayer) : undefined}>
         <SettingsRow title={t('accountGroup.emailSignIn')} value={providerName ?? t('accountGroup.emailValue')} onClick={() => go('account')} />
-        {!isClub && dob && <SettingsRow title={t('accountGroup.dob')} value={dob} />}
         {!isClub && languages.length > 0 && <SettingsRow title={t('accountGroup.languages')} subtitle={languageList} />}
+        {/* Last: the group's note is about it. */}
+        {!isClub && dob && <SettingsRow title={t('accountGroup.dob')} value={dob} />}
       </SettingsGroup>
 
-      <SettingsGroup label={t('support.label')}>
+      <SettingsGroup id="support" label={t('support.label')}>
         <SettingsRow title={t('support.help')} icon={<HelpCircle className="h-4 w-4" strokeWidth={2} />} onClick={() => { window.location.href = 'mailto:team@inhockia.com' }} />
         <SettingsRow title={t('support.feedback')} icon={<MessageSquare className="h-4 w-4" strokeWidth={2} />} onClick={() => setFeedback(true)} />
         <SettingsRow title={t('support.legal')} icon={<FileText className="h-4 w-4" strokeWidth={2} />} onClick={() => setLegal(true)} />
@@ -269,6 +302,8 @@ function Hub({ go }: { go: (s: SettingsSection | 'account') => void }) {
           <div className="mt-3 divide-y divide-line overflow-hidden rounded-card bg-surface-grouped">
             <SettingsRow title={t('legal.terms')} onClick={() => navigate('/terms')} />
             <SettingsRow title={t('legal.privacy')} onClick={() => navigate('/privacy-policy')} />
+            {/* Web only: the apps have no cookie question. */}
+            {!Capacitor.isNativePlatform() && <SettingsRow title={t('legal.cookies')} onClick={() => { setLegal(false); openCookieChoice() }} />}
           </div>
         </div>
       </BottomSheet>
@@ -304,6 +339,7 @@ function Notifications({ back }: { back: () => void }) {
 
   // Push is on when the account allows it (notify_push, the master) AND this
   // device is subscribed.
+  const pushPending = usePushStatePending(push)
   const pushOn = read('notify_push', true) && push.isSubscribed
   const togglePush = async () => {
     try {
@@ -322,7 +358,7 @@ function Notifications({ back }: { back: () => void }) {
   }
 
   return (
-    <Screen id="notifications" parent={t('notifications.parent')} title={t('notifications.title')} onBack={back}>
+    <Screen id="notifications" parent={t('notifications.parent')} title={t('notifications.title')} onBack={back} backTo="/settings">
       {/* Push is the only channel that can be switched as a whole. Email has no
           master flag, so it is not a row — a row that looks like a setting but
           can't be changed teaches people to distrust the screen. */}
@@ -333,7 +369,7 @@ function Notifications({ back }: { back: () => void }) {
         <SettingsRow
           title={t('notifications.pushTitle')}
           subtitle={!push.isSupported ? t('notifications.pushUnsupported') : push.permission === 'denied' ? t('notifications.pushBlocked') : t('notifications.pushOnDevice')}
-          trailing={<SettingsSwitch label={t('notifications.pushTitle')} checked={pushOn} disabled={!push.isSupported || push.loading || busy === 'notify_push'} onChange={() => void togglePush()} />}
+          trailing={<SettingsSwitch label={t('notifications.pushTitle')} checked={pushOn} disabled={!push.isSupported || pushPending || push.loading || busy === 'notify_push'} onChange={() => void togglePush()} />}
         />
       </SettingsGroup>
 
@@ -378,7 +414,7 @@ function Privacy({ back, go }: { back: () => void; go: (s: SettingsSection) => v
   }
 
   return (
-    <Screen id="privacy" parent={t('mobilePrivacy.parent')} title={t('mobilePrivacy.title')} onBack={back}>
+    <Screen id="privacy" parent={t('mobilePrivacy.parent')} title={t('mobilePrivacy.title')} onBack={back} backTo="/settings">
       {profile?.role === 'player' && (
         <SettingsGroup label={t('mobilePrivacy.fullMatchLabel')} footer={t('mobilePrivacy.fullMatchFooter')}>
           {options.map((o) => (
@@ -412,15 +448,23 @@ function Privacy({ back, go }: { back: () => void; go: (s: SettingsSection) => v
 export default function SettingsMobile({ section }: { section: SettingsSection }) {
   const navigate = useNavigate()
   const t = useSettingsT()
-  const go = (s: SettingsSection | 'account') => navigate(s === 'hub' ? '/settings' : `/settings/${s}`)
+  const go = (s: SettingsSection | 'account') => navigate(s === 'hub' ? '/settings' : `/settings/${s}`, { state: IN_SETTINGS })
+  const { key, state } = useLocation()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per history entry
+  useEffect(() => settingsOpened(state), [key])
+  const leave = () => {
+    const delta = settingsBackDelta()
+    if (delta === null) navigate('/dashboard/profile')
+    else navigate(delta)
+  }
   if (section === 'notifications') return <Notifications back={() => go('hub')} />
   if (section === 'privacy') return <Privacy back={() => go('hub')} go={go} />
   if (section === 'blocked') {
     return (
-      <Screen id="blocked-members" parent={t('blocked.parent')} title={t('blocked.title')} onBack={() => go('privacy')}>
+      <Screen id="blocked-members" parent={t('blocked.parent')} title={t('blocked.title')} onBack={() => go('privacy')} backTo="/settings/privacy">
         <div className="mt-2 overflow-hidden rounded-card bg-white p-4"><BlockedAccountsList /></div>
       </Screen>
     )
   }
-  return <Hub go={go} />
+  return <Hub go={go} back={leave} />
 }

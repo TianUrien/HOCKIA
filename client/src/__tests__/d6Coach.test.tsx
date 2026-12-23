@@ -19,7 +19,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
 // ── mocks ───────────────────────────────────────────────────────────────────
@@ -62,7 +62,7 @@ vi.mock('@/hooks/useOpportunityNotifications', () => {
   const stable = { count: 0, markSeen: async () => undefined, refresh: async () => undefined }
   return { useOpportunityNotifications: () => stable }
 })
-vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined }))
+vi.mock('@/hooks/useScrollRestore', () => ({ useScrollRestore: () => undefined, savedScroll: () => 0 }))
 vi.mock('@/hooks/useDocumentTitle', () => ({ useDocumentTitle: () => undefined }))
 vi.mock('@/hooks/useClubRoles', () => ({ useClubRoles: () => myRoles }))
 vi.mock('@/hooks/useCoachingRolesHistory', () => ({ useCoachingRolesHistory: () => history }))
@@ -95,6 +95,8 @@ vi.mock('@/hooks/useRolesHealth', () => ({ useRolesHealth: (enabled: boolean) =>
 vi.mock('@/hooks/useScopedMatches', () => ({ useScopedMatches: () => ({ loading: false, fitCount: 0 }) }))
 
 import OpportunitiesPage from '@/pages/OpportunitiesPage'
+import { supabase } from '@/lib/supabase'
+import { roleFiltersFromState } from '@/lib/opportunityFilters'
 import CoachMyRoles from '@/components/opportunities/CoachMyRoles'
 import { CoachRolesEmptyState } from '@/components/opportunities/CoachRolesEmptyState'
 import { queryClient } from '@/lib/queryClient'
@@ -103,7 +105,8 @@ import {
   closedRoleDate, closedRoleMeta, closedRoleOwnStatus, coachingRolesPostedLine, isCandidateCoach,
   isRecruitingCoach, recruitingForLine, startOfYearIso,
 } from '@/lib/coachRoles'
-import { pipelineOf } from '@/lib/clubRecruiting'
+import { oldestWaitingRoleId, pipelineOf } from '@/lib/clubRecruiting'
+import { useCreateStart } from '@/components/create/createStartStore'
 
 const NOW = new Date('2026-10-04T12:00:00Z')
 
@@ -123,7 +126,7 @@ const coachProfile = (over: Record<string, unknown> = {}) => ({
   career_entry_count: 0, accepted_reference_count: 0, current_club: 'Barnes HC', current_world_club_id: null, ...over,
 })
 
-function wrap(node: ReactNode, path = '/opportunities') {
+function wrap(node: ReactNode, path: string | { pathname: string; search: string; state: unknown } = '/opportunities') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>{node}</MemoryRouter></QueryClientProvider>)
 }
@@ -138,6 +141,86 @@ beforeEach(() => {
   myRoles = { loading: false, open: [], closed: [], expiryDays: 14, refresh: () => undefined }
   history = { postedThisYear: null, recentlyClosed: [], loading: false }
   authState = { user: { id: 'coach-1' }, profile: coachProfile() }
+})
+
+// ── A count opens what it counted (iPhone check of 1.3.30, fault 22) ─────────
+describe('Opportunities · a counted set', () => {
+  const mens = role('r-men', 'player', 'Striker wanted')
+  const mixed = { ...role('r-mixed', 'player', 'Mixed side forward'), gender: 'Mixed' }
+  const other = role('r-other', 'player', 'Second striker')
+  const goalActions = (data: unknown) => vi.mocked(supabase.rpc).mockImplementation(((name: string) => Promise.resolve({ data: name === 'get_my_goal_actions' ? data : [], error: null })) as never)
+  const tabs = () => screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label') ?? t.textContent)
+
+  beforeEach(() => {
+    authState = { user: { id: 'p1' }, profile: { id: 'p1', role: 'player', gender: 'Men' } }
+    tables = { opportunities: [mens, mixed, other] }
+  })
+  afterEach(() => { vi.mocked(supabase.rpc).mockImplementation((() => Promise.resolve({ data: [], error: null })) as never) })
+
+  it('shows exactly the counted opportunities, the same number on the tab, and a chip that removes it', async () => {
+    goalActions({ roles_abroad: 2, roles_home: 0, position: 'forward', abroad_ids: ['r-mixed', 'r-men'], home_ids: [] })
+    wrap(<OpportunitiesPage />, '/opportunities?set=abroad')
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
+    // The Mixed opportunity is in: the member's team is not preselected on top of a set.
+    expect(screen.getByText('Mixed side forward')).toBeInTheDocument()
+    expect(screen.queryByText('Second striker')).toBeNull()
+    expect(tabs()).toEqual(['Open opportunities (2)', 'Applied'])
+    const chip = screen.getByTestId('list-set-chip')
+    expect(chip).toHaveAccessibleName('Remove filter: Abroad')
+    expect(chip.textContent).toBe('Abroad')
+    expect(screen.getByTestId('opportunity-quick-chips').firstElementChild).toBe(chip)
+
+    fireEvent.click(chip)
+    // Back to the usual list: the member's own team, preselected, and Mixed with it (fault 55).
+    await waitFor(() => expect(screen.queryByTestId('list-set-chip')).toBeNull())
+    expect(screen.getAllByTestId('role-card')).toHaveLength(3)
+    expect(screen.getByText('Second striker')).toBeInTheDocument()
+    expect(screen.getByText('Mixed side forward')).toBeInTheDocument()
+  })
+
+  it('an older server function (no ids): the usual list, no chip and no error', async () => {
+    goalActions({ roles_abroad: 2, roles_home: 0, position: 'forward' })
+    wrap(<OpportunitiesPage />, '/opportunities?set=abroad')
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(3))
+    expect(screen.queryByTestId('list-set-chip')).toBeNull()
+    expect(screen.getByText('Second striker')).toBeInTheDocument()
+    expect(tabs()).toEqual(['Open opportunities (3)', 'Applied'])
+  })
+
+  it('everything counted has closed since: the empty state offers to remove the chip', async () => {
+    goalActions({ roles_abroad: 1, roles_home: 0, position: 'forward', abroad_ids: ['r-gone'], home_ids: [] })
+    wrap(<OpportunitiesPage />, '/opportunities?set=abroad')
+    const out = await screen.findByTestId('no-match-way-out')
+    expect(out.textContent).toBe('Remove filter: Abroad')
+    fireEvent.click(out)
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(3))
+  })
+
+  // Fault 27: the list forgot its filters after opening an opportunity and going Back.
+  it('Back restores the filters the list had: they ride on its history entry', async () => {
+    const kept = { type: 'all', position: '', gender: '', package: [], eligibleOnly: false, noEuPassport: false, country: '' }
+    // The member had cleared their team: all three show, and the team is not preselected again.
+    wrap(<OpportunitiesPage />, { pathname: '/opportunities', search: '', state: { listFilters: kept } })
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(3))
+    expect(tabs()).toEqual(['Open opportunities (3)', 'Applied'])
+  })
+
+  it('a fresh visit, or a state that is not the list\'s, starts from the member\'s team', async () => {
+    wrap(<OpportunitiesPage />, { pathname: '/opportunities', search: '', state: { listFilters: { gender: 7 } } })
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(3))
+    expect(roleFiltersFromState(null)).toBeNull()
+    expect(roleFiltersFromState({ ownRoles: true })).toBeNull()
+    expect(roleFiltersFromState({ listFilters: { type: 'all', position: 'forward', gender: 'Men', package: ['paid'], eligibleOnly: true } }))
+      .toEqual({ type: 'all', position: 'forward', gender: 'Men', package: ['paid'], eligibleOnly: true, noEuPassport: false, country: '' })
+  })
+
+  it('desktop keeps the list it had: the set is a phone chip', async () => {
+    phone = false
+    goalActions({ roles_abroad: 1, roles_home: 0, position: 'forward', abroad_ids: ['r-mixed'], home_ids: [] })
+    wrap(<OpportunitiesPage />, '/opportunities?set=abroad')
+    await waitFor(() => expect(screen.getAllByTestId('role-card').length).toBeGreaterThan(1))
+    expect(screen.queryByTestId('list-set-chip')).toBeNull()
+  })
 })
 
 // ── Opportunities · Roles ───────────────────────────────────────────────────
@@ -155,7 +238,7 @@ describe('Opportunities · Roles by viewer', () => {
     expect(card.textContent).not.toMatch(/fit|match|applicant|save/i)
     expect(within(card).getAllByRole('button')).toHaveLength(1)
     // Roles · Applied — and no My roles for a coach who does not recruit.
-    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label') ?? t.textContent)).toEqual(['Opportunities', 'Applied'])
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label') ?? t.textContent)).toEqual(['Open opportunities (1)', 'Applied'])
   })
 
   it('a player keeps the whole list and the Open opportunities | Applied control', async () => {
@@ -172,7 +255,7 @@ describe('Opportunities · Roles by viewer', () => {
     tables = { opportunities: both }
     wrap(<OpportunitiesPage />)
     await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(2))
-    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label') ?? t.textContent)).toEqual(['Opportunities', 'Applied', 'My opportunities'])
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label') ?? t.textContent)).toEqual(['Open opportunities (2)', 'Applied', 'Mine, my opportunities'])
     expect(screen.queryByTestId('coach-roles-open-line')).toBeNull()
   })
 
@@ -203,11 +286,13 @@ describe('Opportunities · no coaching role open', () => {
     wrap(<OpportunitiesPage />)
     await waitFor(() => expect(screen.getByTestId('coach-roles-empty')).toBeInTheDocument())
     expect(screen.queryByTestId('role-card')).toBeNull()
-    expect(screen.getByText('No coaching opportunities open right now')).toBeInTheDocument()
+    // The alert reads the existing setting, on by default: the card says so (founder 2026-12-11).
+    expect(screen.getByTestId('coach-alert-on').textContent).toBe('Alert on')
+    expect(screen.getByText('We will tell you about the next one')).toBeInTheDocument()
+    expect(screen.getByText('You get a notification when a club posts a coaching opportunity.')).toBeInTheDocument()
     expect(screen.getByTestId('coach-roles-posted-line').textContent).toBe('4 coaching opportunities were posted on Hockia this year')
     expect(screen.getByTestId('coach-roles-open-line').textContent).toBe('Coaching opportunities: 0 open')
-    const alerts = screen.getByRole('switch', { name: 'Coaching opportunity alerts' })
-    expect(alerts).toHaveAttribute('aria-checked', 'true')
+    const alerts = screen.getByRole('button', { name: 'Turn off alert' })
     fireEvent.click(alerts)
     expect(toggleSpy).toHaveBeenCalledWith('notify_opportunities', true)
     fireEvent.click(screen.getByTestId('coach-ready-career'))
@@ -220,6 +305,26 @@ describe('Opportunities · no coaching role open', () => {
     postedThisYear: 4, recentlyClosed: closed, ownStatuses: {}, careerEntryCount: 0, acceptedReferenceCount: 0,
     alertsOn: false, onToggleAlerts: vi.fn(), onAddCareer: vi.fn(), onAskReference: vi.fn(), onOpenRole: vi.fn(), now: NOW,
   }
+
+  it('alert off: says nothing is open and offers "Notify me"; alert on: "Alert on" and "Turn off alert"', () => {
+    const onToggleAlerts = vi.fn()
+    const { rerender } = render(<CoachRolesEmptyState {...base} onToggleAlerts={onToggleAlerts} />)
+    expect(screen.getByText('No coaching opportunities right now')).toBeInTheDocument()
+    expect(screen.getByText('Clubs post them through the year. Get a notification when the next one is posted.')).toBeInTheDocument()
+    expect(screen.queryByTestId('coach-alert-on')).toBeNull()
+    const notify = screen.getByRole('button', { name: 'Notify me' })
+    expect(notify.className).toContain('h-[52px]')
+    fireEvent.click(notify)
+    expect(onToggleAlerts).toHaveBeenCalledTimes(1)
+    rerender(<CoachRolesEmptyState {...base} alertsOn onToggleAlerts={onToggleAlerts} />)
+    expect(screen.getByTestId('coach-alert-on').textContent).toBe('Alert on')
+    expect(screen.queryByText('No coaching opportunities right now')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off alert' }))
+    expect(onToggleAlerts).toHaveBeenCalledTimes(2)
+    // While the write is in flight the button cannot be tapped twice.
+    rerender(<CoachRolesEmptyState {...base} alertsOn alertsBusy onToggleAlerts={onToggleAlerts} />)
+    expect(screen.getByRole('button', { name: 'Turn off alert' })).toBeDisabled()
+  })
 
   it('the year line hides when the count is unreadable or 0', () => {
     const { rerender } = render(<CoachRolesEmptyState {...base} postedThisYear={null} />)
@@ -260,10 +365,11 @@ describe('Opportunities · no coaching role open', () => {
     expect(base.onOpenRole).toHaveBeenCalledWith('c1')
   })
 
-  it('no pill on a closed role the coach did not apply to; no switch state leak', () => {
+  it('no pill on a closed role the coach did not apply to; no alert state leak', () => {
     render(<CoachRolesEmptyState {...base} />)
     expect(screen.queryByTestId('coach-closed-role-status')).toBeNull()
-    expect(screen.getByRole('switch', { name: 'Coaching opportunity alerts' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByTestId('coach-alert-on')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Notify me' })).toBeInTheDocument()
   })
 
   it('helpers', () => {
@@ -334,14 +440,92 @@ describe('Opportunities · My opportunities (coach who recruits)', () => {
     myRoles = { ...myRoles, open: [ownRole(['pending'])] }
     wrap(<OpportunitiesPage />)
     await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(1))
-    fireEvent.click(screen.getByRole('tab', { name: 'My opportunities (1)' }))
+    // A reply is owed: the segment says so (fault 56).
+    fireEvent.click(screen.getByRole('tab', { name: 'Mine, my opportunities (1), applicants waiting for a reply' }))
     await waitFor(() => expect(screen.getByTestId('coach-my-roles')).toBeInTheDocument())
     expect(screen.queryByTestId('role-card')).toBeNull()
     expect(screen.getByTestId('coach-recruiting-for').textContent).toBe('Recruiting for Barnes HC')
     expect(screen.getByText('Review 1 applicant')).toBeInTheDocument()
     // Coaches post in the three-step flow, as clubs do (no more create modal here).
     fireEvent.click(screen.getByRole('button', { name: 'Post an opportunity' }))
-    expect(navigateSpy).toHaveBeenCalledWith('/dashboard/opportunities/new')
+    // The one start sheet opens over the page (Create with Hockia AI, slice 1).
+    expect(useCreateStart.getState().kind).toBe('opportunity')
+    useCreateStart.getState().close()
+  })
+
+  // ── Fault 56: a recruiting coach lands on Open and sees that replies are owed ──
+  it('Mine carries an amber dot while a reply is owed, none otherwise, and it goes away once the last one is answered', async () => {
+    authState = { user: { id: 'coach-1' }, profile: coachProfile({ coach_recruits_for_team: true }) }
+    tables = { opportunities: [role('r-coach', 'coach', 'Head Coach, Men 1st XI')] }
+    myRoles = { ...myRoles, open: [ownRole(['pending', 'shortlisted'])] }
+    const view = wrap(<OpportunitiesPage />)
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(1))
+    const dot = screen.getByTestId('segment-dot-mine')
+    expect(dot.dataset.tone).toBe('warning')
+    expect(dot.className).toContain('bg-status-warning')
+    expect(dot.className).not.toContain('bg-brand-primary')
+    expect(dot).toHaveAttribute('aria-hidden', 'true')
+    // The coach still lands on Open.
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain('Open')
+    expect(screen.getByRole('tab', { name: 'Mine, my opportunities (1), applicants waiting for a reply' })).toBeInTheDocument()
+
+    // The last one is answered: the same screen, no dot, the plain name again.
+    myRoles = { ...myRoles, open: [ownRole(['rejected', 'shortlisted'])] }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    view.rerender(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/opportunities']}><OpportunitiesPage /></MemoryRouter></QueryClientProvider>)
+    await waitFor(() => expect(screen.queryByTestId('segment-dot-mine')).toBeNull())
+    expect(screen.getByRole('tab', { name: 'Mine, my opportunities (1)' })).toBeInTheDocument()
+  })
+
+  it('a draft or a closed opportunity with nobody to review shows no dot', async () => {
+    authState = { user: { id: 'coach-1' }, profile: coachProfile({ coach_recruits_for_team: true }) }
+    tables = { opportunities: [role('r-coach', 'coach', 'Head Coach, Men 1st XI')] }
+    myRoles = { ...myRoles, open: [ownRole(['shortlisted'])] }
+    wrap(<OpportunitiesPage />)
+    await waitFor(() => expect(screen.getAllByTestId('role-card')).toHaveLength(1))
+    expect(screen.queryByTestId('segment-dot-mine')).toBeNull()
+  })
+
+  // ── Fault 56: the waiting notice always goes somewhere ──
+  describe('the waiting notice', () => {
+    const waiting = (id: string, dates: string[], over: Record<string, unknown> = {}) => ({
+      ...role(id, 'player', `Opportunity ${id}`), club_id: 'coach-1',
+      pipeline: pipelineOf(dates.map(() => 'pending') as never), pendingAppliedAt: dates, ...over,
+    })
+    const tap = (open: unknown[]) => {
+      myRoles = { ...myRoles, open: open as never }
+      wrap(<CoachMyRoles {...props} data={myRoles as never} />)
+      fireEvent.click(screen.getByTestId('club-waiting-notice'))
+    }
+    const from = { state: { from: '/opportunities?view=mine' } }
+
+    it('one opportunity waiting: opens its applicants', () => {
+      tap([waiting('a', ['2026-09-25T10:00:00Z'])])
+      expect(navigateSpy).toHaveBeenCalledWith('/dashboard/opportunities/a/applicants', from)
+    })
+
+    it('several waiting: opens the one with the oldest application, not the first in the list', () => {
+      tap([waiting('newer', ['2026-10-02T10:00:00Z', '2026-10-03T10:00:00Z']), waiting('oldest', ['2026-10-05T10:00:00Z', '2026-09-20T10:00:00Z']), waiting('mid', ['2026-09-28T10:00:00Z'])])
+      expect(navigateSpy).toHaveBeenCalledTimes(1)
+      expect(navigateSpy).toHaveBeenCalledWith('/dashboard/opportunities/oldest/applicants', from)
+    })
+
+    it('a card with nobody waiting on top (a highlighted one) is never the target', () => {
+      tap([waiting('top', []), waiting('b', ['2026-10-02T10:00:00Z']), waiting('c', ['2026-09-30T10:00:00Z'])])
+      expect(navigateSpy).toHaveBeenCalledWith('/dashboard/opportunities/c/applicants', from)
+    })
+
+    it('the rule itself: dates decide, bad or missing dates are ignored, nobody waiting gives nothing', () => {
+      expect(oldestWaitingRoleId([{ id: 'x', pendingAppliedAt: ['2026-10-02T10:00:00Z'] }, { id: 'y', pendingAppliedAt: [null, 'not a date', '2026-10-01T10:00:00Z'] }])).toBe('y')
+      expect(oldestWaitingRoleId([{ id: 'x', pendingAppliedAt: [] }])).toBeNull()
+      expect(oldestWaitingRoleId([])).toBeNull()
+    })
+  })
+
+  it('a coach with opportunities and recruiting off reaches them from See all on the profile', async () => {
+    myRoles = { ...myRoles, open: [ownRole(['pending'])] }
+    wrap(<OpportunitiesPage />, { pathname: '/opportunities', search: '?view=mine', state: { ownRoles: true } })
+    await waitFor(() => expect(screen.getByTestId('coach-my-roles')).toBeInTheDocument())
   })
 
   it('a candidate coach cannot reach My opportunities by URL', async () => {

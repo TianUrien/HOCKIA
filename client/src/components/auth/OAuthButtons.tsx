@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { oauthErrorMessage } from '@/lib/oauthErrorMessage'
 import { startOAuthSignIn, type OAuthProvider } from '@/lib/oauthSignIn'
 import { detectInAppBrowser, supportsOAuthProvider } from '@/lib/inAppBrowser'
@@ -11,6 +11,15 @@ import { SocialButton } from '@/components/ui/SocialButton'
 import { ContinueInBrowser } from './ContinueInBrowser'
 import { getRuntimePlatform } from '@/lib/appVersion'
 import { useAuthT } from '@/i18n/ns/auth'
+
+/**
+ * A second tap on a social button this soon after the first is the same
+ * intent, not a new sign-in. Starting again while the first sheet is still
+ * opening made iOS refuse the second browser ("Unable to display URL", Sentry
+ * JAVASCRIPT-REACT-F3) and showed a sign-in error over a sign-in that was
+ * working. Short on purpose: a member who closes the sheet can try again.
+ */
+export const OAUTH_RETAP_WINDOW_MS = 2500
 
 /** Rebrand page 26: Apple first in the iOS app (HIG); Google first on Android and the web. */
 const providerOrder: Array<'apple' | 'google'> = getRuntimePlatform() === 'ios-native' ? ['apple', 'google'] : ['google', 'apple']
@@ -47,12 +56,16 @@ export function OAuthButtons({ intent, next, onError, className, appearance = 'a
   const t = useAuthT()
   const showFacebook = useFacebookLoginEnabled()
   const [handoff, setHandoff] = useState<{ browserName: string | null; provider: 'Google' | 'Facebook' } | null>(null)
+  const lastStart = useRef(0)
 
   const start = (provider: OAuthProvider) => {
+    const now = Date.now()
+    if (now - lastStart.current < OAUTH_RETAP_WINDOW_MS) return
     if (!supportsOAuthProvider(provider)) {
       setHandoff({ browserName: detectInAppBrowser().browserName, provider: provider === 'facebook' ? 'Facebook' : 'Google' })
       return
     }
+    lastStart.current = now
     setHandoff(null)
     stashRedirectIntent(next)
     if (intent === 'signin') trackLogin(provider)
