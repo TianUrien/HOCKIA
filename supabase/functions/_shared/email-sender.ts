@@ -20,6 +20,7 @@ declare const Deno: { env: { get(key: string): string | undefined } }
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { captureException } from './sentry.ts'
 import { getSuppressedSet, isSuppressed } from './suppression.ts'
+import { isHeldByQuota } from './email-quota.ts'
 
 // ============================================================================
 // Constants
@@ -77,6 +78,8 @@ export interface SendResult {
   success: boolean
   resendEmailId?: string
   error?: string
+  /** True when the email was dropped by the quota guard (see ./email-quota.ts). */
+  held?: boolean
 }
 
 export interface BatchSendResult {
@@ -91,6 +94,8 @@ export interface BatchSendResult {
     durationMs: number
     batchApiCalls: number
   }
+  /** True when the whole batch was dropped by the quota guard (see ./email-quota.ts). */
+  held?: boolean
 }
 
 export interface RecipientInfo {
@@ -223,6 +228,12 @@ export async function sendTrackedEmail(params: {
 
   if (!isRecipientAllowed(to, logger)) {
     return { success: true }
+  }
+
+  // Near the monthly allowance, bulk email gives way to sign-in email. Not an
+  // error and not retried: the email is dropped.
+  if (await isHeldByQuota(supabase, templateKey, false, logger)) {
+    return { success: false, held: true, error: 'quota_hold' }
   }
 
   if (await isSuppressed(supabase, to, logger)) {
@@ -485,6 +496,19 @@ export async function sendTrackedBatch(params: {
   const allSent: string[] = []
   const allFailed: string[] = []
   const allResendIds: string[] = []
+
+  // A batch is always bulk (openings, campaigns). Near the monthly allowance
+  // it is dropped whole, before any lookup, so sign-in email keeps its room.
+  if (await isHeldByQuota(supabase, templateKey, true, logger)) {
+    return {
+      success: false,
+      held: true,
+      sent: [],
+      failed: recipients.map(r => r.email),
+      resendEmailIds: [],
+      stats: { totalRecipients: recipients.length, sent: 0, failed: recipients.length, durationMs: Date.now() - startTime, batchApiCalls: 0 },
+    }
+  }
 
   // Filter through whitelist, then drop suppressed recipients
   // (bounced/complained/unsubscribed) so we never re-mail addresses that
