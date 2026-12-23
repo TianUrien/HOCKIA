@@ -5,7 +5,7 @@
  * An answer without the new keys keeps today's words and Messages.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18n from '@/i18n'
@@ -18,8 +18,9 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 const h = vi.hoisted(() => ({ role: 'brand', waiting: { count: 0, oldest_at: null } as Record<string, unknown> }))
 vi.mock('@/lib/auth', () => {
   const state = () => ({ profile: { id: 'b1', role: h.role } })
-  return { useAuthStore: Object.assign((sel: (s: unknown) => unknown) => sel(state()), { getState: state }) }
+  return { useAuthStore: Object.assign((sel?: (s: unknown) => unknown) => (sel ? sel(state()) : state()), { getState: state }) }
 })
+vi.mock('@/components/Header', () => ({ default: () => null }))
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => (ids: number[]) => ids.map(() => 'Argentina') }))
 const funnel = { shown: 0, opened: 0, store_visits: 0, code_copies: 0, contacted: 0, not_useful: 0 }
 const results = () => ({
@@ -30,6 +31,7 @@ vi.mock('@/lib/brandResults', async (orig) => ({ ...(await orig<typeof import('@
 
 import { BrandHomeSummary } from '@/components/home/BrandHomeSummary'
 import { CampaignsAndResults } from '@/components/brands/offers/CampaignsAndResults'
+import BrandResultsPage from '@/pages/BrandResultsPage'
 import { refreshBrandWaiting, waitingCard, withoutConversation } from '@/lib/brandWaiting'
 import { queryClient } from '@/lib/queryClient'
 import type { BrandResults } from '@/lib/brandResults'
@@ -149,6 +151,31 @@ describe('the row in Campaigns and results', () => {
     h.waiting = three
     hub()
     expect(await screen.findByTestId('campaigns-hub-waiting')).toHaveTextContent('Lucía Fernández y 2 más esperan tu respuesta')
+  })
+})
+
+describe('the card on the Results screen', () => {
+  it('one person: names them, and Reply opens that chat with the way back', async () => {
+    h.waiting = one
+    wrap(<BrandResultsPage />, '/dashboard/results')
+    const card = await screen.findByTestId('results-waiting')
+    expect(card).toHaveTextContent('Lucía Fernández is waiting for your reply')
+    expect(card).toHaveTextContent('Wrote 3 days ago')
+    fireEvent.click(within(card).getByRole('button', { name: 'Reply' }))
+    expect(navigateMock).toHaveBeenCalledWith('/messages?conversation=c-1', { state: { returnTo: '/dashboard/results' } })
+  })
+  it('two or more: the name and the rest, and Reply opens Messages; an older server keeps the count', async () => {
+    h.waiting = three
+    const first = wrap(<BrandResultsPage />, '/dashboard/results')
+    const card = await screen.findByTestId('results-waiting')
+    expect(card).toHaveTextContent('Lucía Fernández and 2 more are waiting for your reply')
+    expect(card).toHaveTextContent('The oldest wrote 3 days ago')
+    fireEvent.click(within(card).getByRole('button', { name: 'Reply' }))
+    expect(navigateMock).toHaveBeenCalledWith('/messages', { state: { returnTo: '/dashboard/results' } })
+    first.unmount()
+    h.waiting = { count: 2, oldest_at: THREE_DAYS }
+    wrap(<BrandResultsPage />, '/dashboard/results')
+    expect(await screen.findByTestId('results-waiting')).toHaveTextContent('2 people are waiting')
   })
 })
 

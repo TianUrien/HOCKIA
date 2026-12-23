@@ -199,6 +199,9 @@
       "title_one": "{{n}} person is waiting",
       "title_other": "{{n}} people are waiting",
       "oldest": "The oldest wrote {{ago}}",
+      "titleNamed": "{{name}} is waiting for your reply",
+      "titleNamedMore": "{{name}} and {{more}} more are waiting for your reply",
+      "wrote": "Wrote {{ago}}",
       "reply": "Reply"
     },
     "contacted": {
