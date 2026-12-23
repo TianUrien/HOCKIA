@@ -7,6 +7,7 @@ import { logger } from '@/lib/logger'
 import { withRetry } from '@/lib/retry'
 import { queryClient } from '@/lib/queryClient'
 import { qk } from '@/lib/queryKeys'
+import { refreshBrandWaiting } from '@/lib/brandWaiting'
 import { useToastStore } from '@/lib/toast'
 import { useUnreadStore } from '@/lib/unread'
 import { loadMessageDraft, saveMessageDraft, clearMessageDraft } from '@/lib/messageDrafts'
@@ -406,6 +407,8 @@ export function useChat({
         // Mark the unread-count cache stale so the store's next fetch
         // (below and on any later mount burst) hits the network.
         void queryClient.invalidateQueries({ queryKey: qk.unreadCount(currentUserId) })
+        // A brand's "waiting for your reply" card must be gone when it goes back (fault 69).
+        if (pendingIds.length > 0 && conversation.id) refreshBrandWaiting(conversation.id)
         if (onMessageSent && pendingIds.length > 0 && conversation.id) {
           onMessageSent({
             type: 'read',
