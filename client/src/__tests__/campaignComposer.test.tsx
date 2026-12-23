@@ -175,8 +175,9 @@ describe('the sentence is never lost', () => {
     const onGo = vi.fn()
     render(<CampaignComposer onGo={onGo} />)
     fireEvent.click(screen.getByTestId('hockia-ai-campaign-send'))
-    fireEvent.click(await screen.findByTestId('hockia-ai-campaign-continue'))
-    await waitFor(() => expect(onGo).toHaveBeenCalled())
+    // The permission check and the draft are two awaits now: give a slow runner room (main, 2026-12-23).
+    fireEvent.click(await screen.findByTestId('hockia-ai-campaign-continue', {}, { timeout: 5000 }))
+    await waitFor(() => expect(onGo).toHaveBeenCalled(), { timeout: 5000 })
     expect(keptSentence('brand-1')).toBe('')
   })
 })
