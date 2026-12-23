@@ -49,7 +49,7 @@ describe('ListingTakedownPanel', () => {
     await screen.findByTestId('listing-takedown-undo')
     expect(rpc).toHaveBeenCalledWith('admin_takedown_content', {
       p_content_type: 'opportunity_listing', p_content_id: 'opp-1', p_report_id: null,
-      p_admin_note: 'Fake club', p_notify_author: false,
+      p_admin_note: 'Fake club', p_notify_author: false, p_author_message: null,
     })
     expect(screen.getByText(/The publisher was not told/)).toBeInTheDocument()
     expect(onChanged).toHaveBeenCalledTimes(1)
@@ -71,14 +71,43 @@ describe('ListingTakedownPanel', () => {
   it('undo gives the role back as closed and says only the publisher can reopen it', async () => {
     answer({
       admin_listing_takedown_state: [down, live],
-      admin_restore_content: [{ success: true, was_open: true }],
+      admin_restore_content: [{ success: true, was_open: true, told_publisher: true }],
     })
     render(<ListingTakedownPanel opportunityId="opp-1" />)
     fireEvent.click(await screen.findByTestId('listing-takedown-undo'))
     const note = await screen.findByTestId('listing-takedown-undone')
     expect(note).toHaveTextContent('back with its publisher as a closed role')
     expect(note).toHaveTextContent('only they can reopen it')
-    expect(rpc).toHaveBeenCalledWith('admin_restore_content', { p_takedown_id: 'td-1' })
+    expect(note).toHaveTextContent('They were told')
+    expect(rpc).toHaveBeenCalledWith('admin_restore_content', { p_takedown_id: 'td-1', p_notify_publisher: true })
+  })
+
+  it('telling the publisher needs the words they will read, kept apart from the internal reason', async () => {
+    answer({
+      admin_listing_takedown_state: [live, down],
+      admin_takedown_content: [{ success: true, taken_down: true, takedown_id: 'td-1', reports_resolved: 0 }],
+    })
+    render(<ListingTakedownPanel opportunityId="opp-1" />)
+    fireEvent.click(await screen.findByTestId('listing-takedown-open'))
+    fireEvent.change(screen.getByTestId('listing-takedown-reason'), { target: { value: 'Reported by three players' } })
+    fireEvent.click(screen.getByTestId('listing-takedown-notify'))
+    expect(screen.getByTestId('listing-takedown-confirm')).toBeDisabled()
+    fireEvent.change(screen.getByTestId('listing-takedown-publisher-reason'), { target: { value: 'It asks players to pay a fee' } })
+    fireEvent.click(screen.getByTestId('listing-takedown-confirm'))
+    await screen.findByTestId('listing-takedown-undo')
+    expect(rpc).toHaveBeenCalledWith('admin_takedown_content', {
+      p_content_type: 'opportunity_listing', p_content_id: 'opp-1', p_report_id: null,
+      p_admin_note: 'Reported by three players', p_notify_author: true, p_author_message: 'It asks players to pay a fee',
+    })
+  })
+
+  it('undo can be silent when the admin unticks the box', async () => {
+    answer({ admin_listing_takedown_state: [down, live], admin_restore_content: [{ success: true, was_open: true, told_publisher: false }] })
+    render(<ListingTakedownPanel opportunityId="opp-1" />)
+    fireEvent.click(await screen.findByTestId('listing-takedown-undo-notify'))
+    fireEvent.click(screen.getByTestId('listing-takedown-undo'))
+    expect(await screen.findByTestId('listing-takedown-undone')).toHaveTextContent('They were not told')
+    expect(rpc).toHaveBeenCalledWith('admin_restore_content', { p_takedown_id: 'td-1', p_notify_publisher: false })
   })
 
   it('past 30 days there is no undo button', async () => {

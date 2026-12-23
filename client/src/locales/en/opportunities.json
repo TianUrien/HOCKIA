@@ -49,6 +49,7 @@
     "closedAllTold_one": "Opportunity closed. {{count}} player told.",
     "closedAllTold_other": "Opportunity closed. {{count}} players told.",
     "reopened": "Opportunity reopened.",
+    "reopenTakenDown": "This opportunity can't be reopened. Questions? Write to team@inhockia.com",
     "closeNotFilled": "Not filled / no longer needed",
     "hasSigning": "This opportunity has a confirmed signing, so it can’t be deleted. Close it instead.",
     "deadlineInvalid": "Enter a valid date.",

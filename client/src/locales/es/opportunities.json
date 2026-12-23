@@ -205,6 +205,7 @@
     "closedAllTold_other": "Oportunidad cerrada. Se avisó a {{count}} personas.",
     "closedAllTold_many": "Oportunidad cerrada. Se avisó a {{count}} personas.",
     "reopened": "Oportunidad reabierta.",
+    "reopenTakenDown": "Esta oportunidad no se puede reabrir. ¿Tienes preguntas? Escribe a team@inhockia.com",
     "closeNotFilled": "No se cubrió / ya no hace falta",
     "hasSigning": "Esta oportunidad tiene una incorporación confirmada, así que no se puede eliminar. Puedes cerrarla.",
     "deadlineInvalid": "La fecha no es válida.",

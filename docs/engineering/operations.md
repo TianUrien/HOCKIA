@@ -311,6 +311,14 @@ Push texts live in `send-push`, which must be deployed with the migration.
   the publisher reopens it. Sent invites that expired are not brought back.
   The publisher's notice is a `system_announcement` with its own words
   (installed apps would show `content_removed` as "your comment was removed").
+  When the publisher is told, the admin writes a second text, the reason the
+  publisher reads; the internal reason stays in the audit log. Undoing a
+  takedown of a role that was open can tell its publisher it is theirs to
+  reopen (ticked by default). The takedown record keeps a copy of what the
+  listing said (`content_takedowns.prior.snapshot`), because the publisher can
+  still edit or delete the row; how long that copy is kept is legal's call,
+  planned as 12 months, and no purge exists yet. A publisher who tries to
+  reopen reads a clear line (web now, phones from the next build).
   The older `opportunity` takedown type still removes only the cover photo.
   A takedown that hides nothing no longer resolves the reports on it.
   Trap found while building it: recreating an RLS policy with DROP and CREATE
