@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   isPhone: true,
   trackDbEvent: vi.fn(),
   statusBar: vi.fn(),
+  navigate: vi.fn(),
 }))
 
 // No real client: CI has no Supabase env vars, and the module throws without them.
@@ -53,7 +54,7 @@ vi.mock('@/lib/squircle', () => ({ useSquircle: vi.fn() }))
 vi.mock('@/components/ProfileActionMenu', () => ({ default: () => <button type="button" aria-label="More options" /> }))
 vi.mock('@/components/SignInPromptModal', () => ({ default: () => null }))
 vi.mock('@/components/profile/ClubViewCards', () => ({ ShortlistRoleSheet: () => null }))
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useLocation: () => ({ pathname: '/community', search: '' }) }))
+vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate, useLocation: () => ({ pathname: '/community', search: '', key: 'k1' }) }))
 
 import { MemberFullPreview } from '@/components/community/photo/MemberFullPreview'
 import type { Profile } from '@/components/community/PeopleListView'
@@ -154,5 +155,56 @@ describe('Community preview: vertical deck on phones', () => {
     renderDeck()
     expect(screen.getByTestId('member-preview')).toHaveAttribute('data-deck', 'desktop')
     expect(screen.getByTestId('member-deck-pager')).toHaveTextContent('1 of 3')
+  })
+
+  describe('the name opens the profile (fault 72)', () => {
+    beforeEach(() => { mocks.isPhone = true; mocks.navigate.mockClear() })
+
+    it('phone: the name and its line are one tap area with a named button and a chevron; the name stays a heading', () => {
+      const onClose = vi.fn()
+      renderDeck(onClose)
+      const page = within(screen.getAllByTestId('member-vdeck-page')[0])
+      const area = page.getByTestId('member-preview-name')
+      const heading = within(area).getByRole('heading', { level: 2 })
+      const button = within(heading).getByRole('button', { name: "See Ana Ruiz's profile" })
+      expect(button).toHaveTextContent('Ana Ruiz')
+      expect(area.querySelector('svg')).not.toBeNull()
+      // Only as wide as its text, and tall enough to hit.
+      expect(area.className).toContain('w-fit')
+      expect(area.className).toContain('min-h-[44px]')
+      // Nationality chips and "Based in" are outside it: they stay plain.
+      expect(within(area).queryByText(/Based in/)).toBeNull()
+      expect(area.contains(page.getByTestId('member-vdeck-nationalities'))).toBe(false)
+
+      fireEvent.click(button)
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(mocks.navigate).toHaveBeenCalledTimes(1)
+      expect(mocks.navigate.mock.calls[0][0]).toContain('m1')
+      expect(mocks.navigate.mock.calls[0][1]).toEqual({ state: { from: '/community' } })
+    })
+
+    it('phone: the line under the name opens it too, once', () => {
+      renderDeck()
+      const area = within(screen.getAllByTestId('member-vdeck-page')[0]).getByTestId('member-preview-name')
+      const line = area.querySelector('p')
+      expect(line).not.toBeNull()
+      fireEvent.click(line as Element)
+      expect(mocks.navigate).toHaveBeenCalledTimes(1)
+    })
+
+    it('the arrow and its panel stay: "See full profile" is still there', () => {
+      renderDeck()
+      fireEvent.click(screen.getAllByTestId('member-vdeck-more')[0])
+      expect(screen.getAllByTestId('member-preview-full-profile').length).toBeGreaterThan(0)
+    })
+
+    it('desktop: the name opens the profile, with no chevron of its own', () => {
+      mocks.isPhone = false
+      renderDeck()
+      const area = screen.getAllByTestId('member-preview-name')[0]
+      expect(area.querySelector('svg')).toBeNull()
+      fireEvent.click(within(area).getByRole('button', { name: "See Ana Ruiz's profile" }))
+      expect(mocks.navigate).toHaveBeenCalledTimes(1)
+    })
   })
 })

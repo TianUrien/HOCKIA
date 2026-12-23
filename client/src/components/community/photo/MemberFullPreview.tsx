@@ -236,6 +236,8 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
     if (!requireMember('view')) return
     trackAction('full_profile')
     trackEvent({ action: 'community_preview_view_profile', category: 'community', label: member.role })
+    // Back from the profile returns to this member in the card (fault 72).
+    rememberPreview({ key: location.key, memberId: member.id, ids: deck?.members.map((m) => m.id) ?? [member.id], label: deck?.contextLabel ?? '' })
     onClose()
     navigate(profilePath(member), { state: { from: location.pathname + location.search } })
   }
@@ -701,8 +703,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
                 <span className="text-[12px] font-semibold leading-4 text-white">{t('fullPreview.sentFriendRequest')}</span>
               </span>
             )}
-            <h2 className="line-clamp-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em] text-white">{title}</h2>
-            {subLine && <p className="line-clamp-2 text-[15px] leading-5 text-white/[0.88]">{subLine}</p>}
+            <ProfileNameLink title={title} line={subLine} label={t('fullPreview.seeProfileOf', { name })} onOpen={viewProfile} titleClassName="text-[28px] leading-[34px] tracking-[-0.01em] text-white" lineClassName="text-[15px] leading-5 text-white/[0.88]" />
             {nationalities.length > 0 && <NationalityLine nationalities={nationalities} className="pt-1" />}
           </div>
         </div>
@@ -1233,6 +1234,34 @@ interface ImmersivePageProps {
  * nationalities with EU, Based in, references (gold) and highlights, bio, the
  * same actions and See full profile. Tap the photo or drag the panel down to close it.
  */
+/**
+ * The name and the line under it open the profile (fault 72, founder
+ * 2026-12-23): one tap instead of the arrow and then "See full profile".
+ * Only as wide as its text, so the photo taps beside it keep working. The
+ * name stays a heading and holds the one real button; the line under it is
+ * part of the same tap area. A swipe that starts here still changes member:
+ * the deck swallows the click after a drag.
+ */
+function ProfileNameLink({ title, line, label, onOpen, chevron = false, gap = 'gap-1.5', titleClassName, lineClassName }: { title: string; line?: string | null; label: string; onOpen: () => void; chevron?: boolean; gap?: string; titleClassName: string; lineClassName: string }) {
+  const cut = title.lastIndexOf(' ')
+  const head = cut > 0 ? title.slice(0, cut + 1) : ''
+  const last = cut > 0 ? title.slice(cut + 1) : title
+  return (
+    <div onClick={onOpen} className={`pointer-events-auto flex min-h-[44px] w-fit min-w-0 max-w-full cursor-pointer flex-col justify-center pr-2 active:opacity-70 ${gap}`} data-testid="member-preview-name">
+      <h2 className={`line-clamp-2 font-bold ${titleClassName}`}>
+        <button type="button" aria-label={label} className="inline text-left [font:inherit] focus:outline-none focus-visible:underline">
+          {head}
+          <span className="whitespace-nowrap">
+            {last}
+            {chevron && <ChevronRight className="ml-1 inline-block h-[22px] w-[22px] align-[-2px] text-white/80" strokeWidth={2.2} aria-hidden="true" />}
+          </span>
+        </button>
+      </h2>
+      {line && <p className={`line-clamp-2 ${lineClassName}`}>{line}</p>}
+    </div>
+  )
+}
+
 function ImmersivePage(p: ImmersivePageProps) {
   const t = useCommunityT()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -1342,8 +1371,7 @@ function ImmersivePage(p: ImmersivePageProps) {
               <span className="text-[12px] font-semibold leading-4 text-white">{t('fullPreview.sentFriendRequest')}</span>
             </span>
           )}
-          <h2 className="line-clamp-2 text-[30px] font-bold leading-9 tracking-[-0.015em] text-white">{p.title}</h2>
-          {p.idLine && <p className="line-clamp-2 text-[16px] leading-[22px] text-white/[0.92]">{p.idLine}</p>}
+          <ProfileNameLink title={p.title} line={p.idLine} label={t('fullPreview.seeProfileOf', { name: p.name })} onOpen={p.onViewProfile} chevron titleClassName="text-[30px] leading-9 tracking-[-0.015em] text-white" lineClassName="text-[16px] leading-[22px] text-white/[0.92]" />
           {p.nationalities.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5" data-testid="member-vdeck-nationalities">
               {p.nationalities.map((c) => (
@@ -1544,10 +1572,7 @@ function DesktopPage(p: ImmersivePageProps) {
             {p.isClub && p.current && p.crest && (
               <LogoTile src={p.crest} name={p.name} eager className="h-14 w-14 shrink-0 border border-line" />
             )}
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <h2 className="line-clamp-2 text-[28px] font-bold leading-[34px] tracking-[-0.01em] text-ink-1">{p.title}</h2>
-              {p.idLine && <p className="line-clamp-2 text-[16px] leading-[22px] text-ink-2">{p.idLine}</p>}
-            </div>
+            <ProfileNameLink title={p.title} line={p.idLine} label={t('fullPreview.seeProfileOf', { name: p.name })} onOpen={p.onViewProfile} gap="gap-0.5" titleClassName="text-[28px] leading-[34px] tracking-[-0.01em] text-ink-1" lineClassName="text-[16px] leading-[22px] text-ink-2" />
           </div>
           {p.fitExplain && (
             <div className="flex flex-col gap-3" data-testid="member-desktop-why">
