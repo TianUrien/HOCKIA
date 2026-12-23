@@ -257,9 +257,12 @@ Push texts live in `send-push`, which must be deployed with the migration.
   `email_sends`, `email_events` and function logs, read only). The batch
   suppression lookup put every address in one URL; with a full audience the
   request failed and the code allowed everyone, so 2,176 opportunity emails
-  went out after a first bounce. `getSuppressedSet` (`_shared/email-sender.ts`)
-  now reads in chunks and pages, and a failed chunk reaches Sentry. It is used
-  by `notify-vacancy` and `admin-send-campaign`: deploy both.
+  went out after a first bounce. `getSuppressedSet` (now in
+  `_shared/suppression.ts`) reads in chunks and pages, and a failed chunk
+  reaches Sentry. It is used by `notify-vacancy` and `admin-send-campaign`.
+  Measured the same day: production's API answers that lookup for 400
+  addresses and refuses it for 600, so it failed for the old audiences of
+  about 640 and works for the audiences of slice 1.
 - **Apple private relay needs the sender registered** (2026-12-23, same
   source). Mail to `@privaterelay.appleid.com` bounced with `550 5.1.1
   unauthorized sender`, on days with one send as on days with hundreds, so
@@ -268,17 +271,39 @@ Push texts live in `send-push`, which must be deployed with the migration.
   listed in the Apple Developer account under Certificates, Identifiers &
   Profiles, Services, Sign in with Apple for Email Communication. Resend calls
   this bounce transient, but it repeats until Apple accepts the sender. The SPF, DKIM and
-  DMARC records were present in DNS that day; whether the domain is listed at
-  Apple was not visible from here. One
-  relay email was delivered on 2026-12-23 at 17:47 UTC, after all 294 bounces
-  of that day (12:41 the latest); check the Apple page before
-  concluding it is fixed.
+  DMARC records were present in DNS that day. The founder's account registered
+  the domains and the address at Apple on 2026-12-23 at about 16:02 UTC. One
+  relay email was delivered at 17:47 UTC and none bounced after the
+  registration; that is one email, so read the next sends before calling it
+  fixed.
 - **A bounce suppresses an address for good, transient ones included**: any
   `email_sends` row with status `bounced` stops every later Hockia email to
-  that address, whatever the bounce type. On 2026-12-23 that was 83 Apple
-  relay addresses refused as `unauthorized sender` and 21 full mailboxes. Once
-  Apple delivers, those 83 need releasing (a one-off data change on
-  production, with the founder's OK) or they stay without email.
+  that address, whatever the bounce type, single sends (messages, references)
+  as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
+  as `unauthorized sender` and 21 full mailboxes.
+- **Releasing an address from a bounce** (2026-12-23): insert one row in
+  `email_suppression_releases` (lowercased address, the member's profile,
+  `released_at`, reason), service role only, with the founder's OK.
+  `released_at` has no default: set it to the moment the cause was fixed (for
+  the Apple relay addresses, 2026-12-23 16:02 UTC), never to the time of the
+  insert, or a bounce that proves the fix failed would be forgiven too. Only a
+  member's address can be released, and the row is deleted with the account.
+  Bounces of sends made up to `released_at` stop
+  counting; `email_sends` is not changed, so the admin's bounce numbers stay
+  exact. A send after the release that bounces suppresses the address again by
+  itself, and there is no second release: one row per address, no update, no
+  delete. Complaints and unsubscribes are never released. The rule is
+  `countsAsSuppressed` in `_shared/suppression.ts`, used by both paths. Every
+  function that sends tracked email reads it, so all of these are deployed
+  together: admin-market-digest, admin-send-campaign, club-reminders,
+  notify-age-gate, notify-application, notify-application-digest,
+  notify-application-expiry, notify-application-status, notify-friend-request,
+  notify-message-digest, notify-onboarding-reminder,
+  notify-opportunity-renewal, notify-profile-views, notify-reference-reminder,
+  notify-reference-request, notify-reference-response, notify-vacancy. Deploy
+  the functions before the table has rows; without the table they keep every
+  bounced address suppressed. After a release, read the first single email and
+  the first batch to a released address.
 - **Cloudflare delivery host**: signed Stream URLs must use the customer
   subdomain, never `videodelivery.net` (ISP blocking; ADR-0005).
 - **Stream signing secrets**: a trailing newline in the JWK secret makes

@@ -19,6 +19,7 @@ declare const Deno: { env: { get(key: string): string | undefined } }
 // @ts-ignore: Deno URL imports are resolved at runtime in Supabase Edge Functions.
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { captureException } from './sentry.ts'
+import { getSuppressedSet, isSuppressed } from './suppression.ts'
 
 // ============================================================================
 // Constants
@@ -131,67 +132,8 @@ function isRecipientAllowed(to: string, logger: Logger): boolean {
 // spam-complainers tanks sender reputation (and deliverability for ALL mail,
 // including auth/magic-link) and is a CAN-SPAM/GDPR problem. resend-webhook
 // already records these statuses onto email_sends.status.
-const SUPPRESSED_STATUSES = ['bounced', 'complained', 'unsubscribed']
-
-// Match on exact + lowercased address (emails are normally stored lowercase;
-// we avoid ILIKE because an underscore in a local-part would act as a wildcard).
-function recipientVariants(email: string): string[] {
-  return Array.from(new Set([email, email.toLowerCase()]))
-}
-
-async function isSuppressed(supabase: SupabaseClient, to: string, logger: Logger): Promise<boolean> {
-  const { data, error } = await supabase
-    .from('email_sends')
-    .select('id')
-    .in('status', SUPPRESSED_STATUSES)
-    .in('recipient_email', recipientVariants(to))
-    .limit(1)
-  if (error) {
-    // Fail OPEN: a suppression-lookup failure must not silently drop
-    // transactional mail (incl. auth). The whitelist guard still applies.
-    logger.warn('Suppression check failed; allowing send', { error: error.message, recipient: to })
-    return false
-  }
-  return (data?.length ?? 0) > 0
-}
-
-// PostgREST filters travel in the URL. Every address in one `.in()` made a
-// request of tens of KB that failed, and the check then allowed everyone: that
-// is how bounced addresses kept getting the opening email (measured
-// 2026-12-23: 2,176 sends after a first bounce). So the lookup goes in chunks.
-const SUPPRESSION_LOOKUP_CHUNK = 50
-// PostgREST returns at most 1,000 rows; an address can have many bounced sends.
-const SUPPRESSION_LOOKUP_PAGE = 1000
-
-async function getSuppressedSet(supabase: SupabaseClient, emails: string[], logger: Logger): Promise<Set<string>> {
-  const suppressed = new Set<string>()
-  const variants = Array.from(new Set(emails.flatMap(recipientVariants)))
-  for (let i = 0; i < variants.length; i += SUPPRESSION_LOOKUP_CHUNK) {
-    const chunk = variants.slice(i, i + SUPPRESSION_LOOKUP_CHUNK)
-    for (let from = 0; ; from += SUPPRESSION_LOOKUP_PAGE) {
-      const { data, error } = await supabase
-        .from('email_sends')
-        .select('recipient_email')
-        .in('status', SUPPRESSED_STATUSES)
-        .in('recipient_email', chunk)
-        .order('id', { ascending: true })
-        .range(from, from + SUPPRESSION_LOOKUP_PAGE - 1)
-      if (error) {
-        // Still fails open, for this chunk only, and no longer in silence.
-        logger.warn('Batch suppression check failed; allowing this chunk', { error: error.message, chunkSize: chunk.length })
-        captureException(new Error('Batch suppression check failed; bounced addresses may be mailed'), {
-          functionName: 'email-sender/getSuppressedSet',
-          extra: { chunkSize: chunk.length },
-        })
-        break
-      }
-      const rows = (data ?? []) as Array<{ recipient_email: string }>
-      for (const row of rows) suppressed.add(row.recipient_email.toLowerCase())
-      if (rows.length < SUPPRESSION_LOOKUP_PAGE) break
-    }
-  }
-  return suppressed
-}
+// The rule, its lookups and the one-time release of a bounce live in
+// ./suppression.ts, shared by single sends and batches.
 
 // ============================================================================
 // Record send to database
