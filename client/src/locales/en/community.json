@@ -406,6 +406,7 @@
     "closeDetails": "Close details",
     "sentFriendRequest": "Sent you a friend request",
     "seeFullProfile": "See full profile",
+    "seeProfileOf": "See {{name}}'s profile",
     "basedInPlace": "Based in {{place}}",
     "moreAbout": "More about {{name}}",
     "aboutLabel": "About {{name}}",

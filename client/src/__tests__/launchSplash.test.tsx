@@ -18,10 +18,11 @@ const m = vi.hoisted(() => ({
   lightSurface: vi.fn(() => Promise.resolve()),
   release: vi.fn(() => Promise.resolve()),
   canvas: vi.fn(() => Promise.resolve()),
+  iosSides: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => m.native, getPlatform: () => m.platform },
-  registerPlugin: (name: string) => (name === 'LaunchIcon' ? { release: m.release, canvas: m.canvas } : { applyLightSurface: m.lightSurface }),
+  registerPlugin: (name: string) => (name === 'LaunchIcon' ? { release: m.release, canvas: m.canvas } : { applyLightSurface: m.lightSurface, canvas: m.iosSides }),
 }))
 vi.mock('@capacitor/splash-screen', () => ({ SplashScreen: { hide: m.hide } }))
 
@@ -302,6 +303,25 @@ describe('launch splash hand-off', () => {
       expect(canvas()).toEqual([CANVAS, CANVAS])
       unmount()
       expect(canvas()).toEqual(['', ''])
+    })
+
+    // Fault 70: on an iPad the sides around the 640 pt page follow the canvas,
+    // through the app's own native plugin, never through Android's.
+    it('iOS tells the native side when the canvas is held and when it is let go', () => {
+      m.iosSides.mockClear(); m.canvas.mockClear()
+      const { unmount } = render(<NativeLaunchSplash />)
+      expect(m.iosSides).toHaveBeenLastCalledWith({ on: true })
+      unmount()
+      expect(m.iosSides).toHaveBeenLastCalledWith({ on: false })
+      expect(m.canvas).not.toHaveBeenCalled()
+    })
+
+    it('Android keeps its own canvas call and never uses the iOS one', () => {
+      m.platform = 'android'
+      m.iosSides.mockClear()
+      const { unmount } = render(<NativeLaunchSplash />)
+      unmount()
+      expect(m.iosSides).not.toHaveBeenCalled()
     })
 
     it('web: never touches the page canvas', () => {

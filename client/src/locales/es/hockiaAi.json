@@ -814,5 +814,20 @@
     "myCountry": "Mi país",
     "chooseCountries": "Elegir países",
     "unusable": "No pude usar eso. Elige una opción o prueba con otras palabras."
+  },
+  "consent": {
+    "title": "Antes de que Hockia AI responda",
+    "body": "Hockia AI usa tecnología de {{providers}}. Para responderte, le enviamos lo que escribes o adjuntas, como tu CV o tus fotos, y los datos de perfiles y oportunidades necesarios.",
+    "check": "Tú revisas todo antes de que se guarde en tu perfil.",
+    "privacy": "Política de privacidad",
+    "allow": "Permitir y continuar",
+    "notNow": "Ahora no",
+    "settingsRow": "Hockia AI",
+    "allowed": "Permitido",
+    "notAllowed": "No permitido",
+    "settingsFooter": "Hockia AI envía lo que escribes o adjuntas a {{providers}} para responderte. Si no está permitido, Hockia AI pregunta antes de enviar algo.",
+    "show": "Ver con Hockia AI",
+    "write": "Escribir con Hockia AI",
+    "explain": "Explicar con Hockia AI"
   }
 }

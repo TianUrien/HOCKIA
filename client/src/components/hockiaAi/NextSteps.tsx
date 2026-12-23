@@ -1,3 +1,4 @@
+import { ensureAiConsent } from '@/lib/aiConsent'
 import { useEffect, useRef, useState } from 'react'
 import { Check, ImagePlus, Loader2 } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
@@ -205,6 +206,7 @@ function BioStep({ facts, onDone }: { facts: ProfileFacts | null; onDone: () => 
   useEffect(() => { if (drafts || reason) draftsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [drafts, reason, chosen])
 
   const write = async (f: BioFocus, note?: string) => {
+    if (!(await ensureAiConsent())) return
     setFocus(f === 'custom' ? 'other' : f); setDrafts(null); setReason(null); setChosen(null)
     const r = await draftBio(f, note)
     if (r.drafts.length) { setDrafts(r.drafts); return }

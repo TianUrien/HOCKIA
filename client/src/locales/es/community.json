@@ -417,6 +417,7 @@
     "closeDetails": "Cerrar detalles",
     "sentFriendRequest": "Te envió una solicitud de conexión",
     "seeFullProfile": "Ver perfil completo",
+    "seeProfileOf": "Ver el perfil de {{name}}",
     "basedInPlace": "Ubicación: {{place}}",
     "moreAbout": "Más sobre {{name}}",
     "aboutLabel": "Sobre {{name}}",

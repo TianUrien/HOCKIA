@@ -1,3 +1,4 @@
+import { ensureAiConsent } from '@/lib/aiConsent'
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -35,6 +36,7 @@ export function PostDraftComposer({ onWritten, onWriteMyself }: { onWritten: (po
 
   const send = async () => {
     if (note.length < POST_NOTE_MIN || phase.step === 'drafting') return
+    if (!(await ensureAiConsent())) return
     setPhase({ step: 'drafting' })
     try {
       const res = await draftPost(note)

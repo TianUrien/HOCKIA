@@ -116,6 +116,7 @@ function applyLaunchCanvas(on: boolean): void {
   }
   // Tablets: the sides around the phone-width page follow.
   if (isAndroidApp()) void LaunchIcon.canvas({ on }).catch(() => { /* older build */ })
+  else if (Capacitor.getPlatform() === 'ios') void AppSurface.canvas({ on }).catch(() => { /* older build */ })
 }
 
 /** Take a hold on the violet launch canvas. Returns the matching release. */
@@ -263,7 +264,7 @@ export function hideNativeSplash(): void {
  * the call then fails quietly.
  */
 const LaunchIcon = registerPlugin<{ release(): Promise<void>; canvas(o: { on: boolean }): Promise<void> }>('LaunchIcon')
-const AppSurface = registerPlugin<{ applyLightSurface(): Promise<void> }>('AppSurface')
+const AppSurface = registerPlugin<{ applyLightSurface(): Promise<void>; canvas(o: { on: boolean }): Promise<void> }>('AppSurface')
 
 function switchToLightNativeSurface(): void {
   // The app below the splash is white: dark status-bar icons (Info.plist

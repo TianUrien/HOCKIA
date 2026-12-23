@@ -1,3 +1,6 @@
+import { useAiConsent } from '@/hooks/useAiConsent'
+import { AI_PROVIDERS, ensureAiConsent, setAiConsent } from '@/lib/aiConsent'
+import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { Capacitor } from '@capacitor/core'
 import { openCookieChoice } from '@/lib/cookieConsent'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -402,6 +405,8 @@ function Privacy({ back, go }: { back: () => void; go: (s: SettingsSection) => v
   const { blockedIds } = useBlockedUsers()
   const { profile } = useAuthStore()
   const { resolveNotice } = useFullMatchPrivacyNotice()
+  const tAi = useHockiaAiT()
+  const aiAllowed = useAiConsent()
   const visibility = read<string>('full_match_visibility', 'recruiters')
   const options = useMemo(() => [
     { value: 'recruiters', title: t('mobilePrivacy.recruitersTitle'), subtitle: t('mobilePrivacy.recruitersBody') },
@@ -436,6 +441,12 @@ function Privacy({ back, go }: { back: () => void; go: (s: SettingsSection) => v
         {profile?.role !== 'club' && (
           <SettingsRow title={t('mobilePrivacy.contactEmail')} subtitle={t('mobilePrivacy.contactEmailBody')} trailing={<SettingsSwitch label={t('mobilePrivacy.contactEmail')} checked={read('contact_email_public', false)} disabled={busy === 'contact_email_public'} onChange={() => void toggle('contact_email_public', false)} />} />
         )}
+      </SettingsGroup>
+
+      {/* Fault 71: the answer to "Before Hockia AI answers", kept on this device.
+          Off is immediate; on opens the same sheet, and only Allow turns it on. */}
+      <SettingsGroup label={tAi('consent.settingsRow')} footer={tAi('consent.settingsFooter', { providers: AI_PROVIDERS })}>
+        <SettingsRow title={tAi('consent.settingsRow')} trailing={<SettingsSwitch label={tAi('consent.settingsRow')} checked={aiAllowed} onChange={() => { if (aiAllowed) setAiConsent(false); else void ensureAiConsent() }} />} />
       </SettingsGroup>
 
       <SettingsGroup label={t('mobilePrivacy.safety')} footer={t('mobilePrivacy.safetyFooter')}>

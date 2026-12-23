@@ -24,6 +24,7 @@
  * env mocks). The consuming component checks the flag.
  */
 
+import { hasAiConsent } from '@/lib/aiConsent'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isRecruitingViewer } from '@/lib/recruiterAccess'
 import { supabase } from '@/lib/supabase'
@@ -48,6 +49,8 @@ export interface AIOpinionResult {
 export type AIOpinionStatus =
   | { kind: 'idle' }
   | { kind: 'loading' }
+  /** Hockia AI is not allowed on this device yet: nothing is sent; the panel offers to ask (fault 71). */
+  | { kind: 'needs_consent' }
   | {
       kind: 'ready'
       data: AIOpinionResult
@@ -95,6 +98,8 @@ export function useAIOpinion(
    *  server-side cache (so cheap if context_hash hasn't changed) AND
    *  the 50/day quota. */
   regenerate: () => Promise<void>
+  /** Run it now, from the cache when there is one (after permission was given). */
+  load: () => Promise<void>
   /** Phase 2 Slice A: write thumbs-up/down feedback against the current
    *  ready opinion. UPSERT keyed on (opinion_id, viewer_id) so calling
    *  this multiple times replaces the prior rating instead of stacking.
@@ -147,6 +152,11 @@ export function useAIOpinion(
       }
       if (!fit.isApplicable) {
         setStatus({ kind: 'not_applicable', reason: 'fit_not_applicable' })
+        return
+      }
+
+      if (!hasAiConsent()) {
+        setStatus({ kind: 'needs_consent' })
         return
       }
 
@@ -251,5 +261,5 @@ export function useAIOpinion(
     [status, viewerId],
   )
 
-  return { status, regenerate, submitFeedback }
+  return { status, regenerate, load: fetchOpinion, submitFeedback }
 }
