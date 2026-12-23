@@ -32,6 +32,7 @@ import {
 import { renderTemplate } from '../_shared/email-renderer.ts'
 import { type MemberLanguage, readMemberLanguages } from '../_shared/member-language.ts'
 import { sendTrackedBatch, RecipientInfo } from '../_shared/email-sender.ts'
+import { fetchEmailAudience } from '../_shared/opportunity-audience.ts'
 import { pingIndexNow, roleVisibilityChange } from '../_shared/indexnow.ts'
 
 /**
@@ -369,7 +370,17 @@ Deno.serve(async (req: Request) => {
     claimedVacancy = vacancy
 
     // Fetch eligible recipients based on vacancy type
-    const { recipients, error: recipientsError } = await fetchEligibleRecipients(supabase, vacancy, logger)
+    const { recipients: optedIn, error: fetchRecipientsError } = await fetchEligibleRecipients(supabase, vacancy, logger)
+
+    // Slice 1: the email goes only to members the opening fits (main or second
+    // position, team, passport), by the same SQL rule the Activity row uses.
+    // If that rule cannot be read, nobody is mailed: never "everyone".
+    const audience = await fetchEmailAudience(supabase, vacancy.id)
+    const recipients = audience.ids
+      ? optedIn.filter(r => !!r.recipientId && audience.ids.has(r.recipientId))
+      : []
+    const recipientsError = audience.error ?? fetchRecipientsError
+    logger.info('Audience applied', { optedIn: optedIn.length, fits: recipients.length, audienceError: audience.error })
 
     if (recipients.length === 0 && recipientsError) {
       reportAnnouncementFailure(captureException, {
