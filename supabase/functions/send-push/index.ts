@@ -6,6 +6,7 @@ import { assertServiceRole } from '../_shared/webhook-auth.ts'
 import { captureException, captureMessage } from '../_shared/sentry.ts'
 import { buildPushPayload, PUSH_PREFERENCE_COLUMNS, pushAllowed, pushLanguageOf, shouldPushWebhookEvent, unnamedActor } from './push-payload.ts'
 import { NEW_APPLICATIONS_PUSH_KIND, pushStandsDownForBatch } from '../_shared/club-reminders.ts'
+import { isInAppOnly } from '../_shared/opportunity-audience.ts'
 import { sendFcmNotification, isFcmConfigured } from './fcm.ts'
 import { sendApnsNotification, isApnsConfigured } from './apns.ts'
 import { type DeliveryRow, type PushOutcome, failureSummary, notificationIdOf, platformOf, providerDetail } from './delivery-log.ts'
@@ -105,6 +106,15 @@ Deno.serve(async (req: Request) => {
       return new Response(
         JSON.stringify({ error: 'Missing recipient_profile_id or kind' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Activity only: an opening for the member's team in another outfield
+    // position shows in the app and sends no push (slice 1, 2026-12-23).
+    if (isInAppOnly(metadata)) {
+      return new Response(
+        JSON.stringify({ skipped: true, reason: 'in_app_only' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
