@@ -3,7 +3,7 @@
  * The setup file runs every other test as a member who already allowed it;
  * this file uses the real rule.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import i18n from '@/i18n'
 import es from '@/locales/es/hockiaAi.json'
@@ -41,6 +41,14 @@ afterEach(async () => {
   // run while the DOM still exists; after the last test it would otherwise
   // fire once jsdom is gone ("window is not defined", seen on CI 2026-12-23).
   await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+})
+
+// The sheet and its bottom sheet keep short timers of their own (slide out,
+// focus return). On a slow CI runner 30 ms after each test was not always
+// enough for the last of them: wait once more, generously, before the file's
+// DOM is torn down. Seen twice on main, 2026-12-23, with every test green.
+afterAll(async () => {
+  await act(async () => { await new Promise((r) => setTimeout(r, 1200)) })
 })
 
 describe('the rule', () => {
