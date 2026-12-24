@@ -45,3 +45,19 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.track_user_device(TEXT, TEXT, BOOLEAN) TO authenticated;
+
+-- "Multi-platform" back to counting rows (equal to distinct platforms once
+-- the rows are one per platform again).
+DO $multi$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.proname IN ('admin_get_dashboard_stats', 'admin_get_device_users')
+              AND p.prosrc LIKE '%platform) > 1%'
+  LOOP
+    EXECUTE replace(replace(pg_get_functiondef(r.oid),
+      'HAVING COUNT(DISTINCT ud.platform) > 1', 'HAVING COUNT(*) > 1'),
+      'HAVING COUNT(DISTINCT platform) > 1', 'HAVING COUNT(*) > 1');
+  END LOOP;
+END
+$multi$;

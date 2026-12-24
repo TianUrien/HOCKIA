@@ -92,3 +92,52 @@ BEGIN
     RAISE EXCEPTION 'authenticated cannot execute track_user_device';
   END IF;
 END $$;
+
+-- "Multi-platform" in the admin counted ROWS per person. With one row per
+-- surface, app plus browser on one phone would read as two platforms and the
+-- number would jump the day this goes live. It now counts distinct platforms,
+-- in the three places that compute it. Rewritten in place from the live
+-- definitions (definer, search_path and grants are kept).
+DO $multi$
+DECLARE
+  r record;
+  v_def text;
+  v_new text;
+  v_expected int;
+  v_found int;
+BEGIN
+  FOR r IN
+    SELECT p.oid, p.proname, p.prosrc
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname IN ('admin_get_dashboard_stats', 'admin_get_device_users')
+  LOOP
+    v_expected := CASE r.proname WHEN 'admin_get_dashboard_stats' THEN 1 ELSE 2 END;
+    v_found := (length(r.prosrc) - length(replace(r.prosrc, 'HAVING COUNT(*) > 1', ''))) / length('HAVING COUNT(*) > 1');
+
+    IF v_found = 0 AND r.prosrc LIKE '%platform) > 1%' THEN
+      CONTINUE;  -- already done
+    END IF;
+    IF v_found <> v_expected THEN
+      RAISE EXCEPTION '%: expected % "HAVING COUNT(*) > 1", found %', r.proname, v_expected, v_found;
+    END IF;
+
+    v_def := pg_get_functiondef(r.oid);
+    v_new := replace(v_def, 'GROUP BY ud.profile_id HAVING COUNT(*) > 1',
+                            'GROUP BY ud.profile_id HAVING COUNT(DISTINCT ud.platform) > 1');
+    v_new := replace(v_new, 'FROM user_devices GROUP BY profile_id HAVING COUNT(*) > 1',
+                            'FROM user_devices GROUP BY profile_id HAVING COUNT(DISTINCT platform) > 1');
+    IF v_new LIKE '%HAVING COUNT(*) > 1%' THEN
+      RAISE EXCEPTION '%: a multi-platform count does not have the expected shape', r.proname;
+    END IF;
+    EXECUTE v_new;
+  END LOOP;
+
+  IF (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+         AND p.proname IN ('admin_get_dashboard_stats', 'admin_get_device_users')
+         AND p.prosrc LIKE '%platform) > 1%') <> 2 THEN
+    RAISE EXCEPTION 'multi-platform counts were not updated in both functions';
+  END IF;
+END
+$multi$;
