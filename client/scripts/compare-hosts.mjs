@@ -21,6 +21,8 @@ const PATHS = [
   // Painted public pages
   '/about', '/faq', '/developers', '/es/about', '/es/faq', '/es/developers',
   '/site/about.html',
+  // Public page linked from a store listing: must open without a sign-in
+  '/delete-account',
   // App routes that fall through to the shell
   '/dashboard', '/messages', '/settings', '/login', '/signup', '/community',
   '/a/deep/unknown/route',

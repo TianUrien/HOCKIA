@@ -1,8 +1,10 @@
 # Moving the web from Vercel to Cloudflare: plan and risks
 
-Written 2026-12-24. Status: **plan only**. Nothing described here has been
-built, configured or created anywhere. Each stage starts only after the
-founder's own yes in the session that does the work.
+Written 2026-12-24. Status: **stage 1 in progress**. The founder approved
+stage 1 on 2026-12-24 and its repository part is written (see "Status" under
+stage 1). No DNS record, hostname or member-facing answer has changed, and
+nothing else described here has been built or configured. Each stage starts
+only after the founder's own yes in the session that does the work.
 
 Sources: the design brief of 2026-12-24 (shared notes, not in the repository),
 the repository at `origin/staging` commit `5fe922b3`, the public DNS and HTTP
@@ -449,7 +451,27 @@ nameserver change both DNS providers answer for up to two days, and going
 back takes up to two days too. During that window the two zones must be
 identical and nobody edits either.
 
+If the registrar's export shows no Google mail signing key at all, that is
+told to the founder and the engineering lead before stage 4 and fixed as its
+own piece of work. Otherwise the "DKIM passes" check for team mail in stage
+4 fails for a reason that has nothing to do with the move (design review,
+2026-12-24).
+
 ## 9. Stages
+
+**Calendar rule (design review, 2026-12-24).** No nameserver change (4b) and
+no production cut-over (5) between 24 December and 2 January, nor on a
+Friday, Saturday or Sunday: going back can take two days and the founder has
+to be reachable throughout. If the current host stops the site before then,
+that is a separate emergency and the founder's decision, not a reason to
+bring these steps forward on their own.
+
+**Pages added while the move is in progress.** A public page that lands on
+the current host during the move (first known case: `/delete-account`, linked
+from a store listing, so it must open without a sign-in and with its own page
+title on both hosts) gets a row in `client/scripts/compare-hosts.mjs` and in
+the brief list in the same change. Its routing needs nothing extra on the new
+host, because the Worker reads the same `vercel.json`.
 
 Stage 0 is the engineering lead's and is not planned here. Its `/assets/*`
 cache rule is carried into the new host's header table (section 4.3).
