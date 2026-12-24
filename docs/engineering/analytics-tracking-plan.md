@@ -331,3 +331,24 @@ Founder ruling 2026-11-21: count the members who reach Hockia AI at all, and let
 Reads: unique openers = distinct `user_id` on `hockia_ai_open`; by entry point = the same split by `entry`; dot effect = opens with a non-null `suggestion` over `hockia_ai_suggestion_shown`; follow-through = `hockia_ai_suggestion_click` over those opens.
 
 The dot's rules live in `client/src/lib/hockiaAiSuggestion.ts`: recruiters, pending applications on their open roles (a new applicant is news; an answered one is not); players and coaches, a profile without a photo or a bio, then opportunities for their role published since they last looked (seven days for a first look). Opening Hockia AI marks the fact seen on that device, so the same fact never lights the dot twice. No timer, no invented reason.
+
+## Device recording (`user_devices`), 2026-12-24
+
+Source: design's audit of the admin portal the same day, confirmed in code;
+125 of 685 members active in 30 days had no device row in production.
+
+- One row per member, platform (`ios`, `android`, `desktop`) and surface
+  (`app`, `browser`, `installed_web`; NULL = an older client that does not
+  say). Migration `20261224150000_device_recording_by_surface`.
+- The client (`lib/trackUserDevice.ts`) names the surface from
+  `getRuntimePlatform()`, never from the user agent: in-app browsers look like
+  the native shell. It is called from `runSessionEffects` only once the
+  profile row exists (the table references `profiles`), and it marks the
+  session as recorded only when the call returned no error. supabase-js
+  resolves with `{ error }`; it does not throw.
+- Installed apps keep calling with three arguments; the fourth has a default.
+  Web gets the fix at release, phones with the next store build.
+- Do not use `profiles.last_platform` for retention: members with one visit
+  often have no device, which inflates the result.
+- Probe: `supabase/tests/security/device_recording_by_surface.probe.sql`.
+
