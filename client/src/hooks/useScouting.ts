@@ -305,7 +305,7 @@ export function useShortlistWrites(roleTitle: string | null) {
       reportSupabaseError('useShortlistWrites.ensureList', error)
       return null
     }
-    trackDbEvent('shortlist.created', 'shortlist', (data as { id: string }).id, { name, source: 'find_players' })
+    trackDbEvent('shortlist.created', 'shortlist', (data as { id: string }).id, { source: 'find_players' })
     void refresh()
     return data as { id: string; name: string }
   }, [list, viewerId, roleTitle, refresh])

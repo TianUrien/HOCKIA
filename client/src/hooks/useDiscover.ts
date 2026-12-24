@@ -540,7 +540,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'Unknown error'
       logger.error('[useDiscoverChat] Error:', errMsg)
-      reportSupabaseError('discovery', err, { query: trimmed })
+      reportSupabaseError('discovery', err, { query_length: trimmed.length })
       set(s => ({
         messages: s.messages.map(m =>
           m.id === assistantId
@@ -655,7 +655,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'Unknown error'
       logger.error('[useDiscoverChat] loadMore error:', errMsg)
-      reportSupabaseError('discovery', err, { query: msg.search_query })
+      reportSupabaseError('discovery', err, { query_length: msg.search_query?.length ?? 0 })
       set(s => ({
         messages: s.messages.map(m =>
           m.id === messageId ? { ...m, loading_more: false } : m,

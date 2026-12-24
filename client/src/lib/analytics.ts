@@ -305,13 +305,12 @@ export async function trackProfileView(profileRole: string, profileId: string): 
   })
 }
 
-/** Track search */
-export function trackSearch(searchType: string, searchTerm?: string): void {
+/** Track search: the kind of search only. What was typed is never sent to the analytics provider. */
+export function trackSearch(searchType: string): void {
   trackEvent({
     action: 'search',
     category: 'discovery',
     label: searchType,
-    search_term: searchTerm,
   })
 }
 
