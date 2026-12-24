@@ -1,0 +1,11 @@
+-- Remove admin_get_search_quality (fault 77 follow-up, 2026-12-24).
+--
+-- No admin page calls it, and the approved admin portal has no search figures.
+-- It returns what members typed in Search (its "top_queries" list, mostly
+-- people's names), and its click figures are counted from that text, so they
+-- move once the text is cleared at 89 days
+-- (20261224210000_ai_question_text_cleared.sql). Search figures, if wanted
+-- later, are designed without the text.
+--
+-- Admin-only and web-only: no installed app calls it.
+DROP FUNCTION IF EXISTS public.admin_get_search_quality(integer, boolean);

@@ -61,12 +61,6 @@ export async function getOnboardingFunnelDetail(days = 30, role?: string): Promi
   return data
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function getSearchQuality(days = 30): Promise<any> {
-  const { data, error } = await adminRpc('admin_get_search_quality', { p_days: days })
-  if (error) throw new Error(`Failed to get search quality: ${error.message}`)
-  return data
-}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function getMessagingHealth(days = 30): Promise<any> {
