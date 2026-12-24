@@ -57,10 +57,10 @@ const pathsArg = args.find((a) => a.startsWith('--paths='))
 const paths = pathsArg ? pathsArg.slice('--paths='.length).split(',') : PATHS
 const compareBody = flags.has('--body')
 
-/** Content types differ in spelling between hosts; compare the meaning. */
+/** Only case and spacing are ignored. A missing charset is a real difference. */
 function normaliseType(value) {
   if (!value) return ''
-  return value.toLowerCase().replace(/\s+/g, '').replace(';charset=utf-8', '')
+  return value.toLowerCase().replace(/\s+/g, '')
 }
 
 /** A redirect to the host itself should compare equal on both hosts. */

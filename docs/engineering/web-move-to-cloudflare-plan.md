@@ -664,6 +664,20 @@ address against the staging hostname:
 Cloudflare's own build of the Worker is turned off in its settings, so only
 CI publishes.
 
+**Design review, 2026-12-24: passes signed out** (16 pages, phone and
+desktop, English and Spanish, Chrome only), with one fix: Cloudflare sent
+HTML, `robots.txt`, the manifest and `assetlinks.json` without
+`; charset=utf-8`, and the painted home page declares its charset after the
+first 1024 bytes. The Worker and `_headers` now name it, the service worker
+files get the current host's type, and `compare-hosts.mjs`, which used to
+ignore the charset, reports it. [V] in a local run of Cloudflare's runtime:
+15 file and page types equal to staging. To confirm on the test address
+after the next publish.
+
+Still open before stage 2: Safari and Firefox, `/delete-account` and the new
+policy on the test address (they need the `main` to `staging` sync and a new
+publish), and everything signed in.
+
 ### Stage 4. The DNS zone moves to Cloudflare, still pointing at the current host
 
 Listed here because it runs before 2b.

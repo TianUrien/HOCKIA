@@ -36,7 +36,7 @@ const env: WorkerEnv = {
       const body = FILES[p]
       return body === undefined
         ? new Response('missing', { status: 404 })
-        : new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' } })
+        : new Response(body, { status: 200, headers: { 'content-type': 'text/html', 'cache-control': 'public, max-age=0, must-revalidate' } }) // no charset, as Cloudflare answers
     },
   },
 }
@@ -272,6 +272,12 @@ describe('headers on the Worker\'s answers', () => {
     expect((await get('https://app.inhockia.com/about')).headers.get('x-robots-tag')).toBeNull()
   })
 
+  it('every page names its charset, painted or shell', async () => {
+    for (const p of ['/', '/es', '/home', '/settings/account', '/clubs/some-club', '/about', '/terms']) {
+      expect((await get(p)).headers.get('content-type')?.toLowerCase(), p).toBe('text/html; charset=utf-8')
+    }
+  })
+
   it('a function keeps its own content type', async () => {
     expect((await get('/api/geo')).headers.get('content-type')).toBe('application/json')
   })
@@ -343,7 +349,11 @@ describe('public/_headers, for the files Cloudflare serves without the Worker', 
   it('carries each header rule of vercel.json that is about a file', () => {
     for (const source of ['/robots.txt', '/llms.txt', '/.well-known/apple-app-site-association', '/.well-known/assetlinks.json']) {
       const rule = vercel.headers.find((h) => h.source === source)!
-      for (const h of rule.headers) expect(blocks.get(source)?.get(h.key), source).toBe(h.value)
+      // The current host adds the charset on its own; this file has to say it.
+      for (const h of rule.headers) expect(blocks.get(source)?.get(h.key)?.replace('; charset=utf-8', ''), source).toBe(h.value.replace('; charset=utf-8', ''))
+    }
+    for (const page of ['/*.html', '/manifest.json', '/robots.txt', '/.well-known/assetlinks.json']) {
+      expect(blocks.get(page)?.get('Content-Type'), page).toContain('; charset=utf-8')
     }
     expect(blocks.get('/site/*')?.get('X-Robots-Tag')).toBe('noindex, nofollow')
     expect(blocks.get('https://staging.inhockia.com/*')?.get('X-Robots-Tag')).toBe('noindex, nofollow')

@@ -87,6 +87,9 @@ async function serveFile(request: Request, env: WorkerEnv, path: string): Promis
   // nothing that fetches one from another origin (the native apps) changes.
   const open = new Response(res.body, res)
   if (!open.headers.has('access-control-allow-origin')) open.headers.set('Access-Control-Allow-Origin', '*')
+  // Cloudflare names a page's type without its charset. The painted home page
+  // declares it too late in the file for readers that scan only the start.
+  if (open.headers.get('content-type')?.trim().toLowerCase() === 'text/html') open.headers.set('Content-Type', 'text/html; charset=utf-8')
   return open
 }
 
