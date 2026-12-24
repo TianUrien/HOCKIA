@@ -665,7 +665,12 @@ const runSessionEffects = async (session: Session | null) => {
     }
     const role = resolvedRole ?? (typeof user.user_metadata?.role === 'string' ? (user.user_metadata.role as string) : null)
     Sentry.setUser({ id: user.id, role: role ?? undefined })
-    trackUserDevice()
+    // Only once the profile row exists: user_devices references it, and a
+    // call made earlier fails (a brand-new account has no row until
+    // fetchProfile has created its placeholder).
+    if (useAuthStore.getState().profile) {
+      trackUserDevice(user.id)
+    }
   } else {
     useAuthStore.setState({ profile: null, profileStatus: 'idle', profileFetchedAt: null })
     Sentry.setUser(null)
@@ -772,7 +777,8 @@ export const initializeAuth = () => {
         lastLoginTrackedUserId = session.user.id
         trackLogin(method)
         trackDbEvent('login', undefined, undefined, { method, platform: detectPlatform() })
-        trackUserDevice()
+        // The device is recorded in runSessionEffects, after the profile has
+        // loaded: here the profile row may not exist yet.
       }
     }
 
