@@ -1,5 +1,5 @@
 -- ============================================================================
--- Spam signals: the sample text is cleared 90 days after it was stored
+-- Spam signals: the sample text is cleared before it is 90 days old
 -- ============================================================================
 -- spam_signals.sample_text holds up to 300 characters of a first message that
 -- was sent to many people. The Privacy Policy (section 3.5) says the sample is
@@ -9,6 +9,9 @@
 -- only raise the counts and last_seen_at. So first_seen_at is the day the
 -- sample was stored, and the clock does not restart when the member repeats
 -- the message.
+--
+-- The job runs once a day, so it clears at 89 days: a sample cleared "at 90"
+-- could live up to 24 hours longer than the policy's "up to 90 days".
 --
 -- Only the text is cleared. The row, its counts and its dates stay, so the
 -- signal is still listed in the admin portal.
@@ -36,7 +39,7 @@ BEGIN
   UPDATE spam_signals
      SET sample_text = NULL
    WHERE sample_text IS NOT NULL
-     AND first_seen_at <= timezone('utc', now()) - interval '90 days';
+     AND first_seen_at <= timezone('utc', now()) - interval '89 days';
   GET DIAGNOSTICS v_cleared = ROW_COUNT;
 
   RETURN v_cleared;
@@ -44,7 +47,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.clear_expired_spam_samples() IS
-  'Clears spam_signals.sample_text 90 days after the signal was first seen (when the sample was stored). Keeps the row and its counts. Run daily by cron; an admin may run it too. Returns how many samples were cleared.';
+  'Clears spam_signals.sample_text once the signal is 89 days old (the sample is stored when the signal is first seen), so that with a daily run no sample is ever kept past the 90 days the Privacy Policy states. Keeps the row and its counts. Run daily by cron; an admin may run it too. Returns how many samples were cleared.';
 
 REVOKE ALL ON FUNCTION public.clear_expired_spam_samples() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.clear_expired_spam_samples() TO authenticated, service_role;

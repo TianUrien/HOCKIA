@@ -5,7 +5,7 @@
 -- Expected:
 --   cleared=1
 --   old sample gone, its row and counts kept (people=5)
---   89-day sample kept        daily_limit row untouched
+--   88-day sample kept        daily_limit row untouched
 --   second run cleared=0
 --   member refused            signed-out cannot execute
 --   cron job scheduled=1
@@ -18,8 +18,8 @@ DECLARE
 BEGIN
   DELETE FROM public.spam_signals WHERE user_id = u;
   INSERT INTO public.spam_signals (user_id, kind, signal_key, people_count, identical_count, sample_text, first_seen_at, last_seen_at) VALUES
-    (u, 'repeated_first_message', 'probe-old',  5, 5, 'old sample',  now() - interval '91 days', now() - interval '1 day'),
-    (u, 'repeated_first_message', 'probe-new',  4, 4, 'new sample',  now() - interval '89 days', now()),
+    (u, 'repeated_first_message', 'probe-old',  5, 5, 'old sample',  now() - interval '89 days' - interval '1 hour', now() - interval '1 day'),
+    (u, 'repeated_first_message', 'probe-new',  4, 4, 'new sample',  now() - interval '88 days', now()),
     (u, 'daily_limit',            '2026-09-01', 9, NULL, NULL,       now() - interval '120 days', now() - interval '120 days');
 
   -- As cron runs it: no claims.
@@ -30,7 +30,7 @@ BEGIN
   SELECT sample_text, people_count INTO t, p FROM public.spam_signals WHERE user_id = u AND signal_key = 'probe-old';
   r := r || format('old sample %s, row kept people=%s | ', CASE WHEN t IS NULL THEN 'gone' ELSE 'STILL THERE' END, p);
   SELECT sample_text INTO t FROM public.spam_signals WHERE user_id = u AND signal_key = 'probe-new';
-  r := r || format('89-day sample %s | ', CASE WHEN t = 'new sample' THEN 'kept' ELSE 'LOST' END);
+  r := r || format('88-day sample %s | ', CASE WHEN t = 'new sample' THEN 'kept' ELSE 'LOST' END);
   SELECT count(*) INTO n FROM public.spam_signals WHERE user_id = u AND kind = 'daily_limit' AND people_count = 9;
   r := r || format('daily_limit rows=%s | ', n);
 
