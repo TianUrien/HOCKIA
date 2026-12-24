@@ -41,6 +41,7 @@ const REASON_LABELS: Record<string, string> = {
   wrong: 'Wrong information',
   not_asked: 'Not what I asked',
   vague: 'Too vague',
+  offensive: 'Offensive or harmful',
   other: 'Something else',
   none: 'No reason given',
 }
