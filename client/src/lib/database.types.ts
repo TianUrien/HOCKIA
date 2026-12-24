@@ -8849,10 +8849,6 @@ export type Database = {
           total_role_users: number
         }[]
       }
-      admin_get_search_quality: {
-        Args: { p_days?: number; p_exclude_test?: boolean }
-        Returns: Json
-      }
       admin_get_signup_cohort_retention: {
         Args: { p_weeks?: number }
         Returns: {
