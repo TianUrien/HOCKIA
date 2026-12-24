@@ -2733,7 +2733,7 @@ export interface SpamSignalRow {
   identical_count: number | null
   /** daily_limit only: refused attempts reported by the app after the allowance was used. */
   refusal_count: number
-  /** repeated_first_message only: one sample of the text. */
+  /** Always null since 2026-12-24: the server no longer returns the member's text, and the page must not show it. */
   sample_text: string | null
   first_seen_at: string
   last_seen_at: string
