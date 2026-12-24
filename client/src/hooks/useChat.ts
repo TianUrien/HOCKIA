@@ -145,14 +145,51 @@ export function useChat({
   }, [conversation.id])
 
   // Draft management
+  //
+  // What is in the field right now, for the effect below: it must read the
+  // latest text without re-running on every keystroke.
+  const newMessageRef = useRef(newMessage)
+  newMessageRef.current = newMessage
+  /** The key and member the field's text belongs to. */
+  const draftOwnerRef = useRef<{ key: string; userId: string } | null>(null)
+
   useEffect(() => {
+    const previous = draftOwnerRef.current
+    draftOwnerRef.current = conversationDraftKey && currentUserId ? { key: conversationDraftKey, userId: currentUserId } : null
+
     if (!conversationDraftKey || !currentUserId) {
       setNewMessage('')
       return
     }
 
+    // Fault 81: a pending chat ("pending-<person>") becomes the real chat with
+    // the SAME person while the member types: the list of chats arrived, or
+    // their first message created the chat. The text follows them. Loading the
+    // real chat's (empty) draft over it lost what they were writing, silently.
+    // Any other change of key is another person's chat: nothing is carried.
+    const counterpartId = otherParticipantId ?? (participantOneId === currentUserId ? participantTwoId : participantOneId) ?? null
+    const samePerson =
+      previous !== null &&
+      previous.userId === currentUserId &&
+      counterpartId !== null &&
+      previous.key === `pending-${counterpartId}` &&
+      conversationDraftKey !== previous.key
+    if (samePerson) {
+      const typed = newMessageRef.current
+      // What is being typed wins; else what was saved under the pending chat.
+      const carried = typed.trim() ? typed : loadMessageDraft(currentUserId, previous.key)
+      clearMessageDraft(currentUserId, previous.key)
+      if (carried.trim()) {
+        saveMessageDraft(currentUserId, conversationDraftKey, carried)
+        setNewMessage(carried)
+        return
+      }
+    }
+
     const draft = loadMessageDraft(currentUserId, conversationDraftKey)
     setNewMessage(draft)
+    // The participants change together with the key; reading them here needs no re-run of its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationDraftKey, currentUserId])
 
   useEffect(() => {
