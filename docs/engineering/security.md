@@ -246,8 +246,12 @@ people uses `profile_is_uncontactable`**; `profile_is_hidden` is for the few
 places listed in that migration's header (the "removed for spam" notice, an
 invoker-rights function, narrow row variables). When you replace one of the
 58 from an older migration's text, re-apply the swap: the older text carries
-the looser predicate. Probe:
-`supabase/tests/security/hide_content_past_birth_date_deadline.probe.sql`.
+the looser predicate. Probes:
+`supabase/tests/security/hide_content_past_birth_date_deadline.probe.sql` and
+`message_guards_past_birth_date_deadline.probe.sql` (the three triggers on
+messages and conversations: past the deadline a chat is refused in both
+directions with the neutral sentences; inside the 14 days an existing chat
+keeps working).
 
 **Known gap, older than this work: stored counters ignore every hidden
 rule.** The unread badge, friend count, comment count and like count are kept
