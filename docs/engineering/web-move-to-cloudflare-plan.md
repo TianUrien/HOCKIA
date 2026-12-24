@@ -68,7 +68,7 @@ new host.
 | Builds publish on push to `main` and `staging`, one project | [V console] one project, production from `main`, `staging` as a branch domain |
 | Nameservers at the registrar's DNS | [V outside] |
 | Mail records seen from outside | [V outside] and incomplete: one more record exists that the brief does not list (section 8) |
-| Stage 0: a 404 under `/assets/` must not be cached | [V outside] a missing asset answers 404 `text/plain` with `max-age=0`; the catch-all rewrite excludes `assets/`. The new host must keep both |
+| Stage 0: a 404 under `/assets/` must not be cached | [V outside] a missing asset answers 404 `text/plain` with `max-age=0`; the catch-all rewrite excludes `assets/`. The new host must keep both. **Since the rule reached `staging` this no longer holds: its 404 answers `max-age=3600` [V measured 2026-12-24].** The Worker does the same, because it reads the same rule. Open for engineering: whether a missing file should stay uncached |
 
 ## 3. Findings the brief does not have
 
@@ -655,8 +655,8 @@ address against the staging hostname:
   hosts.
 - [V] Remaining header differences: the service worker files'
   `text/javascript` type, the headers on the `/sitemap.xml` redirect, a
-  missing `/assets/` file is not cached (the current host caches that 404
-  for an hour), and `/site/*` carries its noindex twice. None changes what
+  missing `/assets/` file (the current host caches that 404 for an hour, and
+  so does the Worker once it is built with the rule), and `/site/*` carries its noindex twice. None changes what
   a visitor or a crawler gets.
 - Not checked: anything signed in (the test address is not in staging's
   allow-lists), email links, an installed app updating, and speed.

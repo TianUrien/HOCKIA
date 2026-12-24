@@ -148,11 +148,13 @@ describe('what the Worker answers', () => {
     expect(outside).toEqual([])
   })
 
-  it('a missing file under /assets/ is a 404 that is not kept, never the shell', async () => {
+  it('a missing file under /assets/ is a 404 with the cache rule of vercel.json, never the shell', async () => {
     const res = await get('/assets/gone-123.js')
     expect(res.status).toBe(404)
     expect(res.headers.get('content-type')).toContain('text/plain')
-    expect(res.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate')
+    // The current host puts the /assets/ rule on its 404 too (measured 2026-12-24).
+    const rule = vercel.headers.find((h) => h.source === '/assets/(.*)')!
+    expect(res.headers.get('cache-control')).toBe(rule.headers.find((h) => h.key === 'Cache-Control')!.value)
     expect(await res.text()).not.toContain('<html')
   })
 
@@ -357,13 +359,12 @@ describe('public/_headers, for the files Cloudflare serves without the Worker', 
     }
     expect(blocks.get('/site/*')?.get('X-Robots-Tag')).toBe('noindex, nofollow')
     expect(blocks.get('https://staging.inhockia.com/*')?.get('X-Robots-Tag')).toBe('noindex, nofollow')
-    // The long cache for built files: the same value once vercel.json has the rule.
-    const assets = vercel.headers.find((h) => h.source.startsWith('/assets/'))
-    if (assets) for (const h of assets.headers) expect(blocks.get('/assets/*')?.get(h.key)).toBe(h.value)
+    const assets = vercel.headers.find((h) => h.source.startsWith('/assets/'))!
+    for (const h of assets.headers) expect(blocks.get('/assets/*')?.get(h.key)).toBe(h.value)
   })
 
   it('knows every header rule of vercel.json: a new one is placed here or in the Worker on purpose', () => {
-    // 13 today, plus the browser cache for /assets/ when it lands (one hour, release v2026.12.24).
+    // 13, plus the browser cache for /assets/ (one hour).
     const known = vercel.headers.filter((h) => !h.source.startsWith('/assets/'))
     expect(known).toHaveLength(13)
   })
