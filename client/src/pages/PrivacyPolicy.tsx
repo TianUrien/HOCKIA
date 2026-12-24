@@ -102,7 +102,7 @@ export default function PrivacyPolicy() {
                 <li>Device type and platform (iOS, Android, desktop)</li>
                 <li>Browser type and version</li>
                 <li>Pages visited and features used</li>
-                <li>Search queries and filters applied. We delete the text of your searches within 90 days, or sooner if you delete your account.</li>
+                <li>Search queries and filters applied</li>
                 <li>Session duration and interaction patterns</li>
                 <li>PWA installation status</li>
                 <li>Push notification subscription status</li>

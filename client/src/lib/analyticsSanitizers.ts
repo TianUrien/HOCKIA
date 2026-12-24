@@ -68,7 +68,9 @@ export function sanitizeUrl(url: string): string {
 
 /** Event properties that are typed text (the database keeps them, on its own clock; a provider never gets them). */
 const TYPED_TEXT_PROPERTIES = ['search_term', 'query'] as const
-const ADDRESS_PROPERTY = /(current_url|referrer|pathname)$/
+// Every address the provider's library adds by itself: $current_url, $referrer,
+// $pathname, $session_entry_url, $initial_* copies, and any other *_url.
+const ADDRESS_PROPERTY = /(url|referrer|pathname)$/i
 
 /**
  * What an analytics provider may receive from an event's properties: no typed
@@ -80,7 +82,7 @@ export function providerSafeProperties<T extends Record<string, unknown>>(proper
   for (const key of TYPED_TEXT_PROPERTIES) delete out[key]
   for (const [key, value] of Object.entries(out)) {
     if (typeof value === 'string' && ADDRESS_PROPERTY.test(key)) {
-      out[key] = key.endsWith('pathname') ? sanitizePath(value) : sanitizeUrl(value)
+      out[key] = /pathname$/i.test(key) ? sanitizePath(value) : sanitizeUrl(value)
     } else if ((key === '$set' || key === '$set_once') && value && typeof value === 'object' && !Array.isArray(value)) {
       out[key] = providerSafeProperties(value as Record<string, unknown>)
     }

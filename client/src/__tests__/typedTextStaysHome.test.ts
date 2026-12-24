@@ -8,6 +8,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { providerSafeProperties, sanitizePath, sanitizeUrl } from '@/lib/analyticsSanitizers'
+import { scrubEvent, scrubUrl } from '@/lib/sentryScrub'
+import shortlistsSource from '@/hooks/useShortlists.ts?raw'
+import scoutingSource from '@/hooks/useScouting.ts?raw'
 
 const UUID = '9a34cbdf-10f9-48f5-89d6-fc071db95c60'
 
@@ -38,6 +41,28 @@ describe('addresses lose typed text', () => {
   })
 })
 
+describe('addresses in error reports', () => {
+  it('drop what was typed and keep the rest', () => {
+    expect(scrubUrl('https://inhockia.com/search?q=maria%20lopez')).toBe('https://inhockia.com/search')
+    expect(scrubUrl('https://inhockia.com/community?tab=people&Query=juan')).toBe('https://inhockia.com/community?tab=people')
+    expect(scrubUrl('/discover?q=hello&from=home#q=hello')).toBe('/discover?from=home')
+  })
+})
+
+describe('what our own code attaches to an error report', () => {
+  it('loses email addresses, at any depth we use, and keeps the rest', () => {
+    const event = scrubEvent({
+      type: undefined,
+      extra: { email: 'jane@example.com', attempt: 2, detail: { to: ['a@b.co', 'x'], note: 'sent to jane@example.com' } },
+    } as never) as { extra: Record<string, unknown> }
+    expect(event.extra).toEqual({
+      email: '[REDACTED_EMAIL]',
+      attempt: 2,
+      detail: { to: ['[REDACTED_EMAIL]', 'x'], note: 'sent to [REDACTED_EMAIL]' },
+    })
+  })
+})
+
 describe('event properties for a provider', () => {
   it('removes the typed text and keeps the numbers', () => {
     expect(providerSafeProperties({ search_type: 'members', search_term: 'maria', result_count: 3 }))
@@ -51,11 +76,15 @@ describe('event properties for a provider', () => {
       $current_url: 'https://inhockia.com/search?q=maria',
       $pathname: '/search',
       $referrer: 'https://inhockia.com/community?q=juan&tab=people',
+      $session_entry_url: 'https://inhockia.com/search?q=maria',
+      $session_entry_pathname: '/search',
       $set_once: { $initial_current_url: 'https://inhockia.com/discover?q=hello', $initial_referrer: '$direct' },
     })).toEqual({
       $current_url: 'https://inhockia.com/search',
       $pathname: '/search',
       $referrer: 'https://inhockia.com/community?tab=people',
+      $session_entry_url: 'https://inhockia.com/search',
+      $session_entry_pathname: '/search',
       $set_once: { $initial_current_url: 'https://inhockia.com/discover', $initial_referrer: '$direct' },
     })
   })
@@ -146,5 +175,15 @@ describe('what PostHog is given', () => {
       properties: { $current_url: 'https://inhockia.com/search', button: 'x' },
       $set_once: { $initial_current_url: 'https://inhockia.com/search' },
     })
+  })
+})
+
+describe('the event for a new list', () => {
+  // The name of a list is the club's own words (or a role title). The event
+  // says a list was made, with its id; it never carries the name.
+  it.each([['useShortlists', shortlistsSource], ['useScouting', scoutingSource]])('%s sends no name', (_file, source) => {
+    const calls = (source as string).split('\n').filter((line) => line.includes("trackDbEvent('shortlist.created'"))
+    expect(calls.length).toBe(1)
+    expect(calls[0]).not.toMatch(/\bname\b/)
   })
 })

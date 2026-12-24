@@ -293,6 +293,14 @@ Push texts live in `send-push`, which must be deployed with the migration.
   Policy says up to 90 days from the last message. `prune_hockia_ai_chats`
   runs once a day (04:05 UTC), so its schedule passes 89: deleting at 90 let a
   conversation live up to a day past the promise.
+- **Typed text never goes to an outside provider** (2026-12-24, fault 78).
+  What a member types in Search or asks Hockia AI stays in our database, on
+  its own clock. `trackSearch` sends the kind of search only; `sanitizePath`
+  drops `q`, `query`, `search`, `search_term` and `term` from addresses;
+  `phCapture` and PostHog's `before_send` clean every event
+  (`providerSafeProperties`); Sentry's `scrubUrl` drops the same parameters
+  and error reports carry no question text. A new event property or error
+  extra that holds typed text must be added to those lists, not sent.
 - **The stored text of Hockia AI questions is cleared, the rows stay** (2026-12-24,
   fault 77). `discovery_events` keeps each question for the admin quality
   reports. Its free text (`query_text`, `parsed_filters.text_query` and
@@ -310,11 +318,6 @@ Push texts live in `send-push`, which must be deployed with the migration.
   `(cleared)` stand in for `text_query` and `error_message` so the admin
   counts do not move. A new free-text field logged by nl-search must be added
   to `discovery_filters_without_text` or to the three UPDATEs.
-  Typed text never goes to an analytics provider: `trackSearch` sends the kind
-  of search only, `sanitizePath` drops `q`, `query`, `search`, `search_term`
-  and `term` from addresses, and PostHog's `before_send` cleans every event
-  (`providerSafeProperties`). A new event property that holds typed text
-  must be added to that list.
 - **Reports kept after an account is deleted** (2026-12-23; founder decisions
   of that day, recorded in `docs/design-handoff/decisions.md`). A report
   survives the deletion of either account for 12 months from the first of the
