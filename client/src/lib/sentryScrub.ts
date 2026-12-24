@@ -113,5 +113,17 @@ export function scrubEvent<E extends ErrorEvent | TransactionEvent>(event: E): E
     if (typeof ex.value === 'string') ex.value = scrubEmails(ex.value)
   }
   if (event.breadcrumbs) event.breadcrumbs = event.breadcrumbs.map(scrubBreadcrumb)
+  // What our own code attaches to a report (reportSupabaseError's extras):
+  // some callers pass the address a member typed. Emails never leave.
+  if (event.extra) event.extra = scrubExtra(event.extra, 0) as typeof event.extra
   return event
+}
+
+function scrubExtra(value: unknown, depth: number): unknown {
+  if (typeof value === 'string') return scrubEmails(value)
+  if (depth >= 3 || value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return value.map((item) => scrubExtra(item, depth + 1))
+  const out: Record<string, unknown> = {}
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = scrubExtra(item, depth + 1)
+  return out
 }

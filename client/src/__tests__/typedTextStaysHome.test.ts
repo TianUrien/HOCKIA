@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { providerSafeProperties, sanitizePath, sanitizeUrl } from '@/lib/analyticsSanitizers'
-import { scrubUrl } from '@/lib/sentryScrub'
+import { scrubEvent, scrubUrl } from '@/lib/sentryScrub'
 import shortlistsSource from '@/hooks/useShortlists.ts?raw'
 import scoutingSource from '@/hooks/useScouting.ts?raw'
 
@@ -46,6 +46,20 @@ describe('addresses in error reports', () => {
     expect(scrubUrl('https://inhockia.com/search?q=maria%20lopez')).toBe('https://inhockia.com/search')
     expect(scrubUrl('https://inhockia.com/community?tab=people&Query=juan')).toBe('https://inhockia.com/community?tab=people')
     expect(scrubUrl('/discover?q=hello&from=home#q=hello')).toBe('/discover?from=home')
+  })
+})
+
+describe('what our own code attaches to an error report', () => {
+  it('loses email addresses, at any depth we use, and keeps the rest', () => {
+    const event = scrubEvent({
+      type: undefined,
+      extra: { email: 'jane@example.com', attempt: 2, detail: { to: ['a@b.co', 'x'], note: 'sent to jane@example.com' } },
+    } as never) as { extra: Record<string, unknown> }
+    expect(event.extra).toEqual({
+      email: '[REDACTED_EMAIL]',
+      attempt: 2,
+      detail: { to: ['[REDACTED_EMAIL]', 'x'], note: 'sent to [REDACTED_EMAIL]' },
+    })
   })
 })
 
