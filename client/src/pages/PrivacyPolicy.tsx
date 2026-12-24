@@ -1,5 +1,5 @@
 import { Shield, ArrowLeft } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import CookieChoiceButton from '@/components/CookieChoiceButton'
 
 export default function PrivacyPolicy() {
@@ -90,7 +90,7 @@ export default function PrivacyPolicy() {
                 <li>Messages sent to other users</li>
                 <li>Profile comments</li>
                 <li>References and endorsements</li>
-                <li>Opportunity listings</li>
+                <li>Opportunity listings. If you add an email address or a phone number to an opportunity, anyone can see it, including people without an account.</li>
                 <li>Applications to opportunities (including cover letters)</li>
                 <li>Community questions and answers</li>
                 <li>Brand posts and product listings</li>
@@ -164,6 +164,12 @@ export default function PrivacyPolicy() {
                 <li>Enforce our community standards and content policies.</li>
                 <li>Comply with legal obligations and respond to lawful requests.</li>
               </ul>
+              <p>
+                Authorised Hockia staff can see activity counts for each member, such as how often they use Hockia or how many people they contact, to run the service and keep it safe. These lists do not show message text.
+              </p>
+              <p>
+                To stop spam, we automatically detect when the same first message is sent to many people. We keep a sample of that text for up to 90 days, and an authorised person at Hockia can review it.
+              </p>
             </div>
           </section>
 
@@ -271,7 +277,7 @@ export default function PrivacyPolicy() {
               <ul className="list-disc space-y-3 pl-5 ml-4">
                 <li><strong>Access:</strong> You can view and access all your personal data through your profile and Settings page at any time.</li>
                 <li><strong>Correction:</strong> You can edit and update your profile information, career history, and other personal data directly on the Platform.</li>
-                <li><strong>Deletion:</strong> You can permanently delete your account and all associated data through the Settings page. Upon deletion, we remove your profile, messages, applications, media files, career history, notifications, connections, references, push subscriptions, and stored files.</li>
+                <li><strong>Deletion:</strong> You can permanently delete your account and all associated data through the Settings page. Upon deletion, we remove your profile, messages, applications, media files, career history, notifications, connections, references, push subscriptions, and stored files. <Link to="/delete-account" className="font-medium text-brand-text underline underline-offset-2">How to delete your account</Link>.</li>
                 <li><strong>Notification preferences:</strong> You can control which notifications you receive (opportunities, applications, friend requests, references, messages, profile views) and how you receive them (email, push) through the Settings page.</li>
                 <li><strong>Withdrawing permission:</strong> You can change your cookie answer at any time, as described in section 6.</li>
                 <li><strong>Browse anonymously:</strong> You can enable anonymous browsing in Settings to hide your profile visits from other users' analytics.</li>
@@ -297,13 +303,17 @@ export default function PrivacyPolicy() {
                 Some data may be retained beyond account deletion in the following cases:
               </p>
               <ul className="list-disc space-y-2 pl-5 ml-4">
-                <li>Messages already delivered to other users may remain in their conversation history.</li>
-                <li>References and endorsements you provided to other users may persist on their profiles.</li>
+                <li>Our record of the emails we sent you, with your address.</li>
                 <li>Anonymized, aggregated data that cannot identify you may be retained for analytics purposes.</li>
                 <li>If an account that was reported is deleted, we keep the report and the minimum information needed to identify that account for up to 12 months, to protect members and to handle complaints. After that we delete it, unless the law requires us to keep it longer.</li>
                 <li>If the person who made a report deletes their account, we keep the report for the same period without their name or account details.</li>
+                <li>If we review an opportunity before it is published, or remove one that is already published, we keep a copy, our decision and the reason for up to 12 months, even if you delete your account, to handle complaints and prevent abuse.</li>
+                <li>If we block an account for breaking our rules, we keep its email address for as long as it stays blocked, even if the account is deleted, to stop that person from opening another one. We also keep the reason for the block for up to 12 months after the account is deleted or the block is lifted, to handle complaints.</li>
                 <li>Data required to be retained by law or for legal proceedings.</li>
               </ul>
+              <p>
+                Copies kept by our database and email providers, such as backups and sending logs, are deleted on their own schedule, normally within 40 days.
+              </p>
             </div>
           </section>
 
@@ -315,6 +325,9 @@ export default function PrivacyPolicy() {
             <div className="max-w-[70ch] space-y-4 text-[16px] leading-[1.6] text-ink-2">
               <p>
                 Hockia is for adults and is not directed at anyone under 18. If we learn that a member is under 18, we freeze the account so that it is hidden from other members and cannot be contacted, and we contact the member about closing the account.
+              </p>
+              <p>
+                If we ask you to confirm your date of birth and you do not, we hide your profile. We may then delete your account, after warning you by email.
               </p>
               <p>
                 If you are a parent or guardian and believe your child has provided personal data to Hockia without your consent, please contact us at team@inhockia.com.
@@ -373,7 +386,7 @@ export default function PrivacyPolicy() {
 
           {/* Last Updated */}
           <div className="pt-8 border-t border-gray-200">
-            <p className="text-sm text-gray-500 text-center">Last updated: December 23, 2026</p>
+            <p className="text-sm text-gray-500 text-center">Last updated: December 24, 2026</p>
           </div>
         </div>
       </div>

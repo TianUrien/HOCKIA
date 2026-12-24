@@ -101,11 +101,11 @@ export function AdminSpamSignals() {
       key: 'kind',
       label: 'Signal',
       render: (_, row) => (
+        // Signals and numbers only, never the member's message text: the
+        // stored sample stays hidden until the Privacy Policy explains it
+        // (Legal, 2026-12-24). The server no longer returns it either.
         <div className="max-w-md">
           <div className="font-medium text-gray-900">{signalLabel(row)}</div>
-          {row.kind === 'repeated_first_message' && row.sample_text && (
-            <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-xs text-gray-500">“{row.sample_text}”</p>
-          )}
         </div>
       ),
     },
