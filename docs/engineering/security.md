@@ -232,10 +232,30 @@ other tables use `profile_id_is_uncontactable(uuid)` (definer): members hold no
 column grant on `date_of_birth`, so a policy sub-select naming it cannot run
 as the member, and neither can an invoker-rights function
 (`fetch_club_opportunities_with_counts` stays on `profile_is_hidden` in its
-body and gets the stricter rule through RLS). Still on the looser predicate:
-the definer functions that show a person's content elsewhere (feed, posts,
-comments, references, connections, viewers, conversation list). Probe:
+body and gets the stricter rule through RLS). Probe:
 `supabase/tests/security/hide_profiles_past_birth_date_deadline.probe.sql`.
+
+**Definer functions follow (migration
+`20261224120000_hide_content_past_birth_date_deadline`).** 58 functions that
+show or count people elsewhere (feed, comments, posts, references,
+connections, viewers, conversation list, brand followers, search, the digests
+and reminders sent to clubs, admin application numbers) were rewritten in
+place from `profile_is_hidden(a.is_blocked, a.frozen_minor_at)` to
+`profile_is_uncontactable(a...)`. **A new function that returns or counts
+people uses `profile_is_uncontactable`**; `profile_is_hidden` is for the few
+places listed in that migration's header (the "removed for spam" notice, an
+invoker-rights function, narrow row variables). When you replace one of the
+58 from an older migration's text, re-apply the swap: the older text carries
+the looser predicate. Probe:
+`supabase/tests/security/hide_content_past_birth_date_deadline.probe.sql`.
+
+**Known gap, older than this work: stored counters ignore every hidden
+rule.** The unread badge, friend count, comment count and like count are kept
+by triggers and never test a predicate, so an account that is blocked, frozen
+or past the deadline still counts in them while it is gone from the lists.
+Production on 2026-12-24: 68 unread messages and 18 friendships from blocked
+or frozen accounts; 0 unread messages and 7 friendships from the 14 accounts
+past the deadline. Not fixed here.
 
 **Member blocks and applicants (2026-11-27, founder decision "hide them in
 both", migration `20261127120000_applicants_hide_blocked_pairs`).** A club
