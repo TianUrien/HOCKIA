@@ -873,7 +873,9 @@ export function useChat({
         // meanwhile stays (fault 81).
         setNewMessage(current => {
           const typed = current.trimStart()
-          return typed.startsWith(content) ? typed.slice(content.length).trimStart() : current
+          // Against the trimmed text that is sent: a field that begins with a
+          // space (dictation, a paste) was sent but stayed in the field.
+          return typed.startsWith(messageContent) ? typed.slice(messageContent.length).trimStart() : current
         })
         clearMessageDraft(currentUserId, conversationDraftKey)
       } else {
