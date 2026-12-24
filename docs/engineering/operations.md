@@ -281,6 +281,10 @@ Push texts live in `send-push`, which must be deployed with the migration.
   that address, whatever the bounce type, single sends (messages, references)
   as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
   as `unauthorized sender` and 21 full mailboxes.
+- **Hockia AI conversations are deleted at 89 days** (2026-12-24). The Privacy
+  Policy says up to 90 days from the last message. `prune_hockia_ai_chats`
+  runs once a day (04:05 UTC), so its schedule passes 89: deleting at 90 let a
+  conversation live up to a day past the promise.
 - **Reports kept after an account is deleted** (2026-12-23; founder decisions
   of that day, recorded in `docs/design-handoff/decisions.md`). A report
   survives the deletion of either account for 12 months from the first of the
