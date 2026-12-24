@@ -18,4 +18,4 @@ SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'get_home_fee
 UNION ALL
 SELECT CASE WHEN NOT has_function_privilege('anon', 'public.get_home_posts_new_count(timestamptz)', 'EXECUTE') AND has_function_privilege('authenticated', 'public.get_home_posts_new_count(timestamptz)', 'EXECUTE') THEN 'PASS' ELSE 'FAIL' END, 'new posts count: members only'
 UNION ALL
-SELECT CASE WHEN position('profile_is_hidden' in pg_get_functiondef('public.get_home_posts_new_count(timestamptz)'::regprocedure)) > 0 THEN 'PASS' ELSE 'FAIL' END, 'new posts count applies the hidden-profile fence';
+SELECT CASE WHEN position('profile_is_uncontactable' in pg_get_functiondef('public.get_home_posts_new_count(timestamptz)'::regprocedure)) > 0 THEN 'PASS' ELSE 'FAIL' END, 'new posts count applies the hidden-profile fence';
