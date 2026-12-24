@@ -131,6 +131,23 @@ describe('fault 81: typed text survives the pending chat becoming the real one',
     expect(typing.result.current.newMessage).toBe('Typing right now')
   })
 
+  it('(e) the chat window is taken down and put back for the real chat, before the draft was saved: the text is back', () => {
+    // What the messages page did for one render when the list arrived: no chat
+    // selected, so the window unmounted with the text only in memory.
+    const first = open(pendingWith('brand-9'))
+    act(() => { first.result.current.setNewMessage('Typed a moment ago') })
+    first.unmount()
+
+    const second = open(realWith('conv-9', 'brand-9'))
+    expect(second.result.current.newMessage).toBe('Typed a moment ago')
+    expect(loadMessageDraft(ME, 'pending-brand-9')).toBe('')
+    second.unmount()
+
+    // Another person's chat does not get it.
+    const other = open(realWith('conv-4', 'player-4'))
+    expect(other.result.current.newMessage).toBe('')
+  })
+
   it('a draft saved under the pending chat moves to the real one', () => {
     saveMessageDraft(ME, 'pending-brand-9', 'Written before the reload')
     const { result, rerender } = open(pendingWith('brand-9'))

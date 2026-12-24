@@ -186,7 +186,19 @@ export function useChat({
       }
     }
 
-    const draft = loadMessageDraft(currentUserId, conversationDraftKey)
+    let draft = loadMessageDraft(currentUserId, conversationDraftKey)
+    // The same change can arrive as a fresh mount: the window was taken down
+    // for a moment and put back for the real chat. A draft left under this
+    // person's pending chat is theirs, so it moves here when this one is empty.
+    const pendingKey = counterpartId ? `pending-${counterpartId}` : null
+    if (!draft.trim() && pendingKey && pendingKey !== conversationDraftKey) {
+      const left = loadMessageDraft(currentUserId, pendingKey)
+      if (left.trim()) {
+        clearMessageDraft(currentUserId, pendingKey)
+        saveMessageDraft(currentUserId, conversationDraftKey, left)
+        draft = left
+      }
+    }
     setNewMessage(draft)
     // The participants change together with the key; reading them here needs no re-run of its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,6 +221,15 @@ export function useChat({
       window.clearTimeout(handle)
     }
   }, [conversationDraftKey, currentUserId, newMessage])
+
+  // The draft is saved 400 ms after the last keystroke. A window that closes
+  // sooner (leaving the chat, or the page re-mounting it) saves it on the way
+  // out, so text typed a moment ago is never only in memory.
+  useEffect(() => () => {
+    const owner = draftOwnerRef.current
+    const typed = newMessageRef.current
+    if (owner && typed.trim()) saveMessageDraft(owner.userId, owner.key, typed)
+  }, [])
 
   const syncMessagesState = useCallback(
     (next: ChatMessage[] | ((prev: ChatMessage[]) => ChatMessage[])) => {
