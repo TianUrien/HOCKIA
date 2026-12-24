@@ -31,7 +31,7 @@ import { Capacitor } from '@capacitor/core'
 import { isNetworkFailureMessage } from '@/lib/sentryHelpers'
 import { EXPECTED_SAMPLE_RATE, expectedErrorKey, isStaleChunkMessage, isUnsampledMeasure } from '@/lib/sentryFilters'
 import { isStaleChunkRecoveryRunning } from '@/lib/swUpdate'
-import { scrubBreadcrumb, scrubEvent } from '@/lib/sentryScrub'
+import { scrubBreadcrumb, scrubEvent, scrubReplayEvent } from '@/lib/sentryScrub'
 import { getAppVersion } from '@/lib/appVersion'
 
 /** Events from an iOS simulator or Android emulator (Sentry's native device context). */
@@ -211,6 +211,9 @@ export function initSentry(): SentryShell {
   // Which shell is running, plus (native) the store version and build — one
   // web bundle serves both native apps, so these can only be known at runtime.
   // On native the scope is synced to the native SDK, so crashes carry them too.
+  // Replay events skip beforeSend; this is the one hook they do pass through.
+  SentryReact.addEventProcessor((event) => scrubReplayEvent(event))
+
   SentryReact.setTag('platform', isNative ? Capacitor.getPlatform() : 'web')
   if (isNative) {
     void getAppVersion().then((info) => {

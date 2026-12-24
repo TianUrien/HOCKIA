@@ -120,8 +120,11 @@ export async function setUserProperties(userId: string, role: string): Promise<v
     logged_in: 'true',
   })
 
+  // send_page_view: false, as in the first config (cookieConsent.ts): a
+  // config call otherwise sends a page view with the raw address.
   window.gtag?.('config', GA_MEASUREMENT_ID, {
     user_id: hashedId,
+    send_page_view: false,
   })
 }
 
@@ -305,13 +308,12 @@ export async function trackProfileView(profileRole: string, profileId: string): 
   })
 }
 
-/** Track search */
-export function trackSearch(searchType: string, searchTerm?: string): void {
+/** Track search: the kind of search only. What was typed is never sent to the analytics provider. */
+export function trackSearch(searchType: string): void {
   trackEvent({
     action: 'search',
     category: 'discovery',
     label: searchType,
-    search_term: searchTerm,
   })
 }
 
