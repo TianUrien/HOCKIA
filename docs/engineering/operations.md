@@ -293,6 +293,19 @@ Push texts live in `send-push`, which must be deployed with the migration.
   Policy says up to 90 days from the last message. `prune_hockia_ai_chats`
   runs once a day (04:05 UTC), so its schedule passes 89: deleting at 90 let a
   conversation live up to a day past the promise.
+- **Typed text never sits in the page address** (2026-12-24, fault 78).
+  Google Analytics builds its own events from the address and Sentry's visit
+  recordings store it, with no hook for either. So what is typed in Search,
+  Community, the old `/discover?q=` link and the admin directory travels in
+  the history entry's state (`lib/typedText`): back, forward and reload keep
+  it, a copied address does not carry it. Tabs, filters and sort stay in the
+  address. `lib/typedTextBoot` (first import of `main.tsx`) moves an incoming
+  `?q=` or `?query=` before anything reads it; `TypedTextOutOfAddress` does
+  the same for navigations inside the app. A screen with a search box uses
+  `useSearchParamsWithTypedText`, never `useSearchParams`, and opens another
+  screen with `navigate(...toWithTypedText(path, text))`. A test fails if any
+  file builds `?q=<value>` again. Screen-only helpers live in
+  `lib/typedTextParams` so they stay out of the first-load file.
 - **No admin report returns what members typed in Search** (2026-12-24).
   `admin_get_search_quality` was removed: no page called it, it listed the
   typed search terms, and its click figures were counted from that text, so

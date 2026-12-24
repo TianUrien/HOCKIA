@@ -198,7 +198,9 @@ export function AdminEngagement() {
       label: '',
       render: (_value, row) => (
         <Link
-          to={`/admin/directory?query=${encodeURIComponent(row.email)}`}
+          // The member's id, not their email: no personal data in the address,
+          // and the link still works when opened in a new tab.
+          to={`/admin/directory?profile=${row.user_id}`}
           className="text-purple-600 hover:text-purple-800"
           title="View user details"
         >

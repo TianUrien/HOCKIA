@@ -1,6 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { SearchClearButton } from '@/components/ui/SearchClearButton'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useSearchParamsWithTypedText } from '@/hooks/useSearchParamsWithTypedText'
+import { toWithTypedText } from '@/lib/typedTextParams'
 import { Search } from 'lucide-react'
 import { useWorldT } from '@/i18n/ns/world'
 
@@ -13,7 +15,7 @@ interface SearchBarProps {
 export function SearchBar({ autoFocus = false, initialQuery = '', onQueryChange }: SearchBarProps) {
   const navigate = useNavigate()
   const t = useWorldT()
-  const [searchParams] = useSearchParams()
+  const [searchParams] = useSearchParamsWithTypedText()
   const [query, setQuery] = useState(initialQuery || searchParams.get('q') || '')
   const inputRef = useRef<HTMLInputElement>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -41,7 +43,7 @@ export function SearchBar({ autoFocus = false, initialQuery = '', onQueryChange 
     if (trimmed.length < 2) return
 
     // Navigate to search page with query
-    navigate(`/search?q=${encodeURIComponent(trimmed)}`)
+    navigate(...toWithTypedText('/search', trimmed))
   }, [query, navigate])
 
   const handleClear = useCallback(() => {

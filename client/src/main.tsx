@@ -1,3 +1,4 @@
+import './lib/typedTextBoot'
 import { StrictMode } from 'react'
 import { IS_NATIVE } from '@/lib/isNative'
 import { createRoot } from 'react-dom/client'

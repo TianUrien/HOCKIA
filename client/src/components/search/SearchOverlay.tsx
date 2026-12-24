@@ -13,6 +13,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { chipTone } from '@/components/ui/chipClasses'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
+import { toWithTypedText } from '@/lib/typedTextParams'
 import { onOpenSearchOverlay } from '@/lib/searchOverlayBus'
 import { Search, ArrowLeft, Clock, Loader2, SearchX, Shield, ChevronRight, Briefcase, MapPin } from 'lucide-react'
 import { Avatar, RoleBadge } from '@/components'
@@ -313,7 +314,7 @@ export function SearchOverlay({ triggerClassName }: { triggerClassName?: string 
       addSearch(query.trim())
     }
     handleClose()
-    navigate(`/search?q=${encodeURIComponent(query.trim())}`)
+    navigate(...toWithTypedText('/search', query))
   }, [query, addSearch, handleClose, navigate])
 
   const renderResult = (result: SearchResult, index: number) => {

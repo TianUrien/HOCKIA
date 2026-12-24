@@ -1,14 +1,17 @@
 import { useEffect, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParamsWithTypedText } from '@/hooks/useSearchParamsWithTypedText'
+import { liveParamsWithTypedText } from '@/lib/typedTextParams'
 
 /** How many of our own writes to remember while their echoes are still on the way. */
 const MAX_PENDING = 50
 
 /**
- * Keeps a search box and the address's `?q=` in step, both ways.
+ * Keeps a search box and the history entry's typed text in step, both ways.
+ * The text lives in the entry's state, never in the address (lib/typedText);
+ * here it reads and writes as the `q` parameter.
  *
- * Typing writes the text to the address; an address change made elsewhere
- * (back, forward, a link) is read into the box.
+ * Typing writes the text to the entry; a change made elsewhere (back,
+ * forward, a link) is read into the box.
  *
  * The address we write comes back to us a moment later as new search params.
  * That echo is not somebody else's navigation. When two writes are still on
@@ -19,7 +22,7 @@ const MAX_PENDING = 50
  * So every write is remembered until its echo arrives, and echoes are ignored.
  */
 export function useSearchTextInUrl(searchQuery: string, setSearchQuery: (value: string) => void): void {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParamsWithTypedText()
   const ownWrites = useRef<string[]>([])
   // The router hands out a new setter whenever the params change. Kept in a
   // ref so the write below runs when the box changes and never because the
@@ -32,7 +35,7 @@ export function useSearchTextInUrl(searchQuery: string, setSearchQuery: (value: 
   // on mount the two already agree, so this is a no-op (StrictMode safe).
   useEffect(() => {
     const trimmed = searchQuery.trim()
-    const liveParams = new URLSearchParams(window.location.search)
+    const liveParams = liveParamsWithTypedText()
     const current = liveParams.get('q') ?? ''
     if (trimmed === current) return
     if (trimmed) liveParams.set('q', trimmed)

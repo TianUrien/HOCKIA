@@ -65,7 +65,3 @@ export function memberProfilePath(role: RoleLike, id: string): string {
   const base = profilePath(role, null, id) ?? `/players/id/${id}`
   return `${base}?ref=search`
 }
-
-export function communityPathFor(query: string): string {
-  return `/community?q=${encodeURIComponent(query.trim())}`
-}
