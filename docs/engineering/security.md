@@ -221,6 +221,22 @@ that returns or counts people must apply it explicitly** (46 migration files
 do). A 2026-07 audit found eight surfaces that leaked by omission; the
 invariant is restated in the root `CLAUDE.md`.
 
+**Base RLS uses the stricter predicate since 2026-12-24 (founder decision
+2026-12-23, migration `20261224090000_hide_profiles_past_birth_date_deadline`).**
+The three SELECT policies on `profiles` (signed-out, signed-in, publisher
+reading an applicant) and the publisher's policy on `opportunity_applications`
+now test `profile_is_uncontactable`, so a person account past its 14 days
+without a birth date cannot be read by visitors; the owner and admins still
+read it, and saving the date makes it readable again at once. Policies on
+other tables use `profile_id_is_uncontactable(uuid)` (definer): members hold no
+column grant on `date_of_birth`, so a policy sub-select naming it cannot run
+as the member, and neither can an invoker-rights function
+(`fetch_club_opportunities_with_counts` stays on `profile_is_hidden` in its
+body and gets the stricter rule through RLS). Still on the looser predicate:
+the definer functions that show a person's content elsewhere (feed, posts,
+comments, references, connections, viewers, conversation list). Probe:
+`supabase/tests/security/hide_profiles_past_birth_date_deadline.probe.sql`.
+
 **Member blocks and applicants (2026-11-27, founder decision "hide them in
 both", migration `20261127120000_applicants_hide_blocked_pairs`).** A club
 does not see, or count, an applicant in a block pair with it, whichever side
