@@ -311,6 +311,9 @@ export default function PrivacyPolicy() {
                 <li>If we review an opportunity before it is published, or remove one that is already published, we keep a copy, our decision and the reason for up to 12 months, even if you delete your account, to handle complaints and prevent abuse.</li>
                 <li>Data required to be retained by law or for legal proceedings.</li>
               </ul>
+              <p>
+                Copies kept by our database and email providers, such as backups and sending logs, are deleted on their own schedule, normally within 40 days.
+              </p>
             </div>
           </section>
 
