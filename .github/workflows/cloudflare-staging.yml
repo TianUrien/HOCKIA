@@ -83,6 +83,15 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
           VITE_ENVIRONMENT: staging
+          # Public values the staging build on the current host carries
+          # (measured in its published scripts, 2026-12-24). They ship in the
+          # bundle, so they are repository variables, not secrets. An unset
+          # one is an empty string, which the code treats as not set.
+          VITE_SENTRY_DSN: ${{ vars.STAGING_VITE_SENTRY_DSN }}
+          VITE_GOOGLE_PLACES_API_KEY: ${{ vars.STAGING_VITE_GOOGLE_PLACES_API_KEY }}
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.STAGING_VITE_VAPID_PUBLIC_KEY }}
+          VITE_ENABLE_FACEBOOK_LOGIN: ${{ vars.STAGING_VITE_ENABLE_FACEBOOK_LOGIN }}
+          VITE_ENABLE_AI_OPINION: ${{ vars.STAGING_VITE_ENABLE_AI_OPINION }}
           # Licensed fonts live in a private repository (scripts/fetch-fonts.mjs).
           HOCKIA_ASSETS_TOKEN: ${{ secrets.HOCKIA_ASSETS_TOKEN }}
         run: npm run build
@@ -93,6 +102,11 @@ jobs:
       - name: Refuse to publish an unpainted or fontless build
         if: steps.ready.outputs.go == 'true'
         working-directory: ./client
+        env:
+          HAS_SENTRY: ${{ vars.STAGING_VITE_SENTRY_DSN != '' }}
+          HAS_PLACES: ${{ vars.STAGING_VITE_GOOGLE_PLACES_API_KEY != '' }}
+          HAS_VAPID: ${{ vars.STAGING_VITE_VAPID_PUBLIC_KEY != '' }}
+          HAS_FACEBOOK: ${{ vars.STAGING_VITE_ENABLE_FACEBOOK_LOGIN != '' }}
         run: |
           fail=0
           size=$(wc -c < dist/index.html)
@@ -107,6 +121,16 @@ jobs:
           for f in Satoshi-Bold.woff2 Satoshi-Medium.woff2 Satoshi-Black.woff2; do
             if [ ! -s "dist/fonts/$f" ]; then
               echo "::error::dist/fonts/$f is missing: HOCKIA_ASSETS_TOKEN is not set or cannot read the fonts."
+              fail=1
+            fi
+          done
+          # Each public value the current host's build carries must be in this
+          # one too. A missing one fails silently for members (no address
+          # search, no error reports, no push), so it stops the publish here.
+          for pair in "STAGING_VITE_SENTRY_DSN:$HAS_SENTRY" "STAGING_VITE_GOOGLE_PLACES_API_KEY:$HAS_PLACES" \
+                      "STAGING_VITE_VAPID_PUBLIC_KEY:$HAS_VAPID" "STAGING_VITE_ENABLE_FACEBOOK_LOGIN:$HAS_FACEBOOK"; do
+            if [ "${pair##*:}" != "true" ]; then
+              echo "::error::repository variable ${pair%%:*} is not set."
               fail=1
             fi
           done

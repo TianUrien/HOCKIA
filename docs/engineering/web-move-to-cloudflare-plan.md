@@ -596,6 +596,30 @@ exist. They are the founder's to create and type:
 - `HOCKIA_ASSETS_TOKEN`: the read-only token for the private fonts
   repository, the same kind the current host already holds.
 
+**Build variables, compared 2026-12-24 (design's finding: the Facebook
+button was missing on the test address).** The current host's list of
+variable names could not be read (the connector is refused, and no command
+line is signed in), so the comparison was made on what each build actually
+published: every script chunk of staging, production and the test address
+was downloaded and searched for the shape of each public value.
+
+| Variable | In the current host's build | In the first test build | Without it |
+|---|---|---|---|
+| `VITE_SENTRY_DSN` | yes [V] | no | no error reports |
+| `VITE_GOOGLE_PLACES_API_KEY` | yes [V] | no | address search does not load |
+| `VITE_VAPID_PUBLIC_KEY` | yes [V] | no | web push cannot subscribe |
+| `VITE_ENABLE_FACEBOOK_LOGIN` | staging: yes [V, button shown] | no | no Facebook button on staging |
+| `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST`, `VITE_GA_MEASUREMENT_ID`, `VITE_TURNSTILE_SITE_KEY` | present | present | the code has a default, so nothing breaks |
+| `VITE_ENABLE_APP_RATING` | cannot be told from a build [U] | not set | on unless set to `false` |
+| `VITE_ENABLE_AI_OPINION` | cannot be told from a build [U] | not set | AI opinion panel hidden |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | not visible in a build [U] | not set | no source maps uploaded |
+
+The workflow now reads the first four from repository variables named
+`STAGING_VITE_…` and refuses to publish while one is missing. The three
+rows marked [U] need the names read on the current host's settings page,
+which is the founder's (names only, and for the two switches their value).
+Before stage 2 the same table is repeated for production.
+
 Once the first CI publish is verified, Cloudflare's own build of the Worker
 is disconnected in the dashboard, so two builders never publish the same
 push. Production (stage 2 onward) gets the same workflow with its own
