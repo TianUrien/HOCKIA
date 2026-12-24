@@ -1,0 +1,28 @@
+// Cloudflare Worker for the web. Plan: docs/engineering/web-move-to-cloudflare-plan.md
+// The default configuration is STAGING; production is `--env production`.
+// Variables and secrets are set in Cloudflare, never here (keep_vars keeps them on deploy).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hockia-web-staging",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "keep_vars": true,
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // "/app.html" must answer at exactly that address: the installed web app reads it.
+    "html_handling": "none",
+    // Every miss goes to the Worker, which knows the app shell from the painted home page.
+    "not_found_handling": "none"
+  },
+  "env": {
+    "production": {
+      "name": "hockia-web",
+      "workers_dev": true,
+      "preview_urls": false
+    }
+  }
+}

@@ -125,11 +125,18 @@ in the build output is served directly and costs nothing; (2) anything else
 goes to the Worker's router; (3) the router's last rule serves `/app.html`
 for any path not under `/assets/`, and 404 for a missing asset.
 
-"Automatic" means rule (1) already does it. "Router" means one line in the
-Worker's routing table. Cloudflare's `_redirects` file cannot express these
-rules (no patterns with character classes, and it does not apply to Worker
-answers) [V docs], so all pattern rules live in the router, with unit tests
-that replay every row of this section.
+"Automatic" means rule (1) already does it. "Router" means the Worker
+answers it. Cloudflare's `_redirects` file cannot express these rules (no
+patterns with character classes, and it does not apply to Worker answers)
+[V docs], so all pattern rules are applied by the Worker.
+
+As built (2026-12-24): the Worker does not carry a second, hand-written copy
+of the rules. `client/worker/index.ts` imports `client/vercel.json` and
+`client/worker/vercelRules.ts` turns its redirects, rewrites and header rules
+into matchers, so both hosts read one file while both exist and a rule added
+for one cannot be forgotten on the other. `client/src/__tests__/cloudflareWorker.test.ts`
+replays every row of this section and fails when a rule uses a pattern the
+Worker cannot read.
 
 ### 4.1 Rewrites (27)
 
@@ -181,12 +188,20 @@ optional and the plan keeps them so that nothing observable changes.
 ### 4.3 Headers (13)
 
 Cloudflare's `_headers` file applies only to files served directly, not to
-the Worker's answers [V docs]. So the header rules live once, in a shared
-table used by the router for its own answers, and the `_headers` file for
-direct files is generated from the same table at build time. The file allows
-100 rules and 2,000 characters per line [V docs]; the longest line today, the
-content security policy, is 1,691 characters [V code], so it fits with little
-room to grow.
+the Worker's answers [V docs]. So the Worker reads the header rules from
+`vercel.json` for its own answers, and `client/public/_headers` (committed,
+copied into the build) carries the rules that are about files. A unit test
+fails when the two disagree or when a new header rule in `vercel.json` is in
+neither place. The file allows 100 rules and 2,000 characters per line
+[V docs]; the longest line today, the content security policy, is 1,693
+characters with its header name [V code], so it fits with little room to
+grow.
+
+One header is not in `vercel.json` because the current host adds it by
+itself: `Access-Control-Allow-Origin: *` on every file it serves (not on
+function answers, redirects or a missing file) [V measured 2026-12-24]. The
+Worker and `_headers` reproduce it, so nothing that reads a file from another
+origin changes.
 
 | # | Today | On Cloudflare |
 |---|---|---|
@@ -493,6 +508,22 @@ the Worker (one minute) and close the pull request.
 
 **Effort.** Two to three working days for this session, about half a day of
 review by the engineering lead and design, 20 to 30 minutes for the founder.
+
+**Status, 2026-12-24.** The repository part is written and runs on a
+developer machine (`npx wrangler dev`, nothing published): Worker and rule
+reader, the function adapter, `_headers`, `client/wrangler.jsonc`, the unit
+tests and `client/scripts/compare-hosts.mjs`. Measured locally against the
+staging hostname over 42 addresses: same status, redirect target and headers
+everywhere, except (a) the noindex header, which depends on the hostname and
+is covered by unit tests, (b) `sw.js` and `push-sw.js` answer
+`text/javascript` where the current host says `application/javascript`
+(both are valid for a service worker), (c) the `/sitemap.xml` redirect now
+carries the security headers and no body. Locally `/app.html`, `/` and the
+`.well-known` files answer 200 with the right type and no redirect, and the
+headless browser paints the pages; the same three checks still have to pass
+on Cloudflare's own build machine and network [U]. Not done yet: the two
+host-neutral build changes (7.4), which touch files of the engineering lead,
+and everything in a console.
 
 ### Stage 4. The DNS zone moves to Cloudflare, still pointing at the current host
 

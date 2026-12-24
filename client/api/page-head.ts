@@ -20,7 +20,7 @@ import { renderStaticHtml } from '../src/lib/seo/opportunityHead'
 import { ROUTE_META, resolveRouteMeta } from '../src/lib/seo/routeMeta'
 import { communityBody, injectServerBody, opportunitiesBody, worldBody } from '../src/lib/seo/serverBody'
 import { aboutBody, aboutJsonLd, faqBody, faqJsonLd, fillCountries, injectJsonLd } from '../src/lib/seo/aboutFaq'
-import { fetchDirectoryFacts, fetchOpenRoles, restAnon } from './_publicData'
+import { fetchDirectoryFacts, fetchOpenRoles, fetchSiteFile, restAnon } from './_publicData'
 
 export const config = { runtime: 'edge' }
 
@@ -54,7 +54,7 @@ export default async function handler(req: Request): Promise<Response> {
   let shell: string
   try {
     // A missing /site file is answered with app.html (the last rewrite in vercel.json).
-    const res = await fetch(`${origin}${translated ? `/site${path}.html` : '/app.html'}`, { headers: { accept: 'text/html' } })
+    const res = await fetchSiteFile(origin, translated ? `/site${path}.html` : '/app.html')
     if (!res.ok) throw new Error(`shell ${res.status}`)
     shell = await res.text()
   } catch {

@@ -26,7 +26,7 @@ import { renderNoindexHtml } from '../src/lib/seo/opportunityHead'
 import { clubDescription, countryDescription, renderClubHtml, renderCountryHtml, type WorldClubHead, type WorldCountryHead } from '../src/lib/seo/worldHead'
 import { clubBody, countryBody, injectServerBody, rolesForClub } from '../src/lib/seo/serverBody'
 import { countriesWithRoles } from '../src/lib/seo/opportunitiesCountry'
-import { fetchOpenRoles } from './_publicData'
+import { fetchOpenRoles, fetchSiteFile } from './_publicData'
 
 export const config = { runtime: 'edge' }
 
@@ -40,7 +40,7 @@ function siteUrlFor(host: string): string {
 }
 
 async function fetchShell(origin: string): Promise<string> {
-  const res = await fetch(`${origin}/app.html`, { headers: { accept: 'text/html' } })
+  const res = await fetchSiteFile(origin, '/app.html')
   if (!res.ok) throw new Error(`shell ${res.status}`)
   return res.text()
 }
