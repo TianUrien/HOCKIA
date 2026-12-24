@@ -366,16 +366,20 @@ jobs:
           # Budget bumped 6700KB → 6800KB on 2026-12-19 (founder-approved): staging
           # was at 6699KB raw and the Home post field, compact bars and Back fixes
           # add about 7KB. First-load gate is unchanged (555KB of 560KB).
+          # Budget bumped 6800KB → 6950KB on 2026-12-24 (founder-approved, the raise
+          # agreed for the new admin portal, brought forward): staging was 86 bytes
+          # under with the Sentry scrubbing of fault 78. First-load gate is unchanged
+          # (559KB of 560KB).
           # TODO(bundle): retire the v1 club desktop screens once desktop adopts
           # Club v2 (they are still reachable at >=1024px), then lower this gate.
           echo "RAW_TOTAL_BYTES=${TOTAL_JS}" >> "$GITHUB_ENV"
-          if [ "$TOTAL_JS" -gt 6758400 ]; then
-            echo "::warning::Bundle nearing raw budget: ${TOTAL_KB}KB / 6800KB ($(( TOTAL_KB * 100 / 6800 ))%)"
+          if [ "$TOTAL_JS" -gt 6963200 ]; then
+            echo "::warning::Bundle nearing raw budget: ${TOTAL_KB}KB / 6950KB ($(( TOTAL_KB * 100 / 6950 ))%)"
           fi
 
-          # Secondary gate: raw total must stay under 6.8MB
-          if [ "$TOTAL_JS" -gt 6963200 ]; then
-            echo "::error::Raw bundle budget exceeded! ${TOTAL_KB}KB > 6800KB"
+          # Secondary gate: raw total must stay under 6950KB
+          if [ "$TOTAL_JS" -gt 7116800 ]; then
+            echo "::error::Raw bundle budget exceeded! ${TOTAL_KB}KB > 6950KB"
             exit 1
           fi
 
