@@ -82,7 +82,7 @@ export function SearchV2Screen() {
     if (!data?.pages[0] || !hasQuery || lastTracked.current === settled) return
     lastTracked.current = settled
     trackDbEvent('search', undefined, undefined, { search_type: 'members', search_term: settled, result_count: total })
-    trackSearch('members', settled)
+    trackSearch('members')
   }, [data?.pages, hasQuery, settled, total])
 
   const remember = useCallback(() => {

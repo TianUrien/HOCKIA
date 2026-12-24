@@ -32,14 +32,60 @@ const UUID_PATTERN = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
  */
 export function sanitizePath(path: string): string {
   if (!path) return path
-  const [pathOnly, query] = path.split('?')
+  const hashAt = path.indexOf('#')
+  const [pathOnly, query] = (hashAt === -1 ? path : path.slice(0, hashAt)).split('?')
   // Reset global flag state by using fresh RegExp each call (the
   // .replace path doesn't carry state, but being explicit avoids
   // surprises if someone refactors to .exec later).
   const cleanPath = pathOnly.replace(UUID_PATTERN, ':id')
   if (!query) return cleanPath
-  const cleanQuery = query.replace(UUID_PATTERN, ':id')
-  return `${cleanPath}?${cleanQuery}`
+  // What a member typed never leaves for an analytics provider: the Privacy
+  // Policy says the text of searches is deleted within 90 days, and a copy at
+  // a third party would outlive that. The parameter goes, name and value.
+  const kept = query.split('&').filter((pair) => !TYPED_TEXT_PARAMS.has(decodeParamName(pair)))
+  if (kept.length === 0) return cleanPath
+  return `${cleanPath}?${kept.join('&').replace(UUID_PATTERN, ':id')}`
+}
+
+/** Address parameters that carry what a member typed (Search, Community, a Hockia AI prompt). */
+const TYPED_TEXT_PARAMS = new Set(['q', 'query', 'search', 'search_term', 'term'])
+
+function decodeParamName(pair: string): string {
+  const name = pair.split('=')[0] ?? ''
+  try {
+    return decodeURIComponent(name).toLowerCase()
+  } catch {
+    return name.toLowerCase()
+  }
+}
+
+/** sanitizePath for a full address: the origin stays, path and query are cleaned. Not an address: returned as it is. */
+export function sanitizeUrl(url: string): string {
+  const m = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)(.*)$/i.exec(url)
+  if (!m) return url
+  return `${m[1]}${sanitizePath(m[2] ?? '')}`
+}
+
+/** Event properties that are typed text (the database keeps them, on its own clock; a provider never gets them). */
+const TYPED_TEXT_PROPERTIES = ['search_term', 'query'] as const
+const ADDRESS_PROPERTY = /(current_url|referrer|pathname)$/
+
+/**
+ * What an analytics provider may receive from an event's properties: no typed
+ * text, and every address cleaned like a page path. One level into `$set` and
+ * `$set_once`, where the provider's library copies the first address it saw.
+ */
+export function providerSafeProperties<T extends Record<string, unknown>>(properties: T): T {
+  const out: Record<string, unknown> = { ...properties }
+  for (const key of TYPED_TEXT_PROPERTIES) delete out[key]
+  for (const [key, value] of Object.entries(out)) {
+    if (typeof value === 'string' && ADDRESS_PROPERTY.test(key)) {
+      out[key] = key.endsWith('pathname') ? sanitizePath(value) : sanitizeUrl(value)
+    } else if ((key === '$set' || key === '$set_once') && value && typeof value === 'object' && !Array.isArray(value)) {
+      out[key] = providerSafeProperties(value as Record<string, unknown>)
+    }
+  }
+  return out as T
 }
 
 // Routes where document.title pattern includes identifying info
