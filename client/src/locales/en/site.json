@@ -89,5 +89,43 @@
       "auth": "Choose API key, Bearer, and paste your key.",
       "link": "Tell the GPT to always show <code>apply_url</code>, then try: “Find defender opportunities in Italy.”"
     }
+  },
+  "deleteAccount": {
+    "title": "Delete your Hockia account",
+    "intro": "You can do it yourself at any time. It can't be undone.",
+    "inApp": {
+      "title": "In Hockia",
+      "step1": "Sign in to the app or at inhockia.com.",
+      "step2": "Open the menu and go to <strong>Settings</strong>.",
+      "step3": "Choose <strong>Delete account</strong> and type DELETE to confirm.",
+      "button": "Go to Settings"
+    },
+    "email": {
+      "title": "Can't sign in?",
+      "text": "Write to <mail>team@inhockia.com</mail> from the email address of your account and ask us to delete it. We reply within 30 days.",
+      "confirm": "We may ask you to confirm that the account is yours. We never ask for a copy of an identity document.",
+      "button": "Write an email",
+      "subject": "Delete my account"
+    },
+    "deleted": {
+      "title": "What we delete",
+      "item1": "Your profile, photos and videos",
+      "item2": "Your messages and conversations, for the other person too",
+      "item3": "Your applications and the opportunities you posted",
+      "item4": "Your posts, comments, journey and references"
+    },
+    "kept": {
+      "title": "What may stay",
+      "item1": "Our record of the emails we sent you, with your address",
+      "item2": "If we blocked your account: your email address while it stays blocked, and the reason for up to 12 months",
+      "item3": "Backups and sending logs at our providers, normally for up to 40 days",
+      "item4": "Usage data, and your answer if you told us why you left, without your name or account",
+      "item5": "Anything the law requires us to keep"
+    },
+    "some": {
+      "title": "Only want to delete some of it?",
+      "text": "You can delete photos, videos, posts, comments and Hockia AI conversations in the app, without deleting your account."
+    },
+    "policy": "Privacy Policy"
   }
 }
