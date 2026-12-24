@@ -610,15 +610,32 @@ was downloaded and searched for the shape of each public value.
 | `VITE_VAPID_PUBLIC_KEY` | yes [V] | no | web push cannot subscribe |
 | `VITE_ENABLE_FACEBOOK_LOGIN` | staging: yes [V, button shown] | no | no Facebook button on staging |
 | `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST`, `VITE_GA_MEASUREMENT_ID`, `VITE_TURNSTILE_SITE_KEY` | present | present | the code has a default, so nothing breaks |
-| `VITE_ENABLE_APP_RATING` | cannot be told from a build [U] | not set | on unless set to `false` |
-| `VITE_ENABLE_AI_OPINION` | cannot be told from a build [U] | not set | AI opinion panel hidden |
+| `VITE_ENABLE_APP_RATING` | not set [V] | not set | on unless set to `false` |
+| `VITE_ENABLE_AI_OPINION` | `true` [V] | not set | AI opinion panel hidden |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | not visible in a build [U] | not set | no source maps uploaded |
 
-The workflow now reads the first four from repository variables named
-`STAGING_VITE_…` and refuses to publish while one is missing. The three
-rows marked [U] need the names read on the current host's settings page,
-which is the founder's (names only, and for the two switches their value).
-Before stage 2 the same table is repeated for production.
+**Correction, same day.** The published scripts embed the build's whole list
+of public variables, so the names can be read exactly [V], for staging and
+production alike. Besides the host's own `VITE_VERCEL_*` names, both carry
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SENTRY_DSN`,
+`VITE_SENTRY_RELEASE`, `VITE_GOOGLE_PLACES_API_KEY`, `VITE_VAPID_PUBLIC_KEY`,
+`VITE_GA_MEASUREMENT_ID`, `VITE_PUBLIC_SITE_URL` and
+`VITE_ENABLE_AI_OPINION` (`true`); staging adds
+`VITE_ENABLE_FACEBOOK_LOGIN` (`true`). Neither sets `VITE_ENVIRONMENT`,
+`VITE_ENABLE_APP_RATING`, `VITE_POSTHOG_*` or `VITE_TURNSTILE_SITE_KEY`, so
+the list in 7.2 was wider than what is really set, and the first test build
+was wrong to set `VITE_ENVIRONMENT` (it would show the staging QA reset
+card, which staging itself does not show).
+
+With the founder's yes, the staging values were copied from staging's own
+published scripts into repository variables named `STAGING_VITE_…` (they
+are public by nature; none is a secret). The workflow passes them to the
+build, does not set `VITE_ENVIRONMENT`, and refuses to publish while one of
+the four whose absence is silent is missing. Still not visible from a
+build [U]: `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (source map
+upload) and the `VITE_SENTRY_RELEASE` naming, which belongs to the
+host-neutral build change in 7.4. Before stage 2 the same reading is
+repeated for production.
 
 Once the first CI publish is verified, Cloudflare's own build of the Worker
 is disconnected in the dashboard, so two builders never publish the same

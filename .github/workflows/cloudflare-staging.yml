@@ -82,9 +82,10 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
-          VITE_ENVIRONMENT: staging
+          # VITE_ENVIRONMENT is deliberately not set: the current host's staging
+          # build does not set it, and setting it would show the QA reset card.
           # Public values the staging build on the current host carries
-          # (measured in its published scripts, 2026-12-24). They ship in the
+          # (read from the variable list its published scripts embed, 2026-12-24). They ship in the
           # bundle, so they are repository variables, not secrets. An unset
           # one is an empty string, which the code treats as not set.
           VITE_SENTRY_DSN: ${{ vars.STAGING_VITE_SENTRY_DSN }}
@@ -92,6 +93,8 @@ jobs:
           VITE_VAPID_PUBLIC_KEY: ${{ vars.STAGING_VITE_VAPID_PUBLIC_KEY }}
           VITE_ENABLE_FACEBOOK_LOGIN: ${{ vars.STAGING_VITE_ENABLE_FACEBOOK_LOGIN }}
           VITE_ENABLE_AI_OPINION: ${{ vars.STAGING_VITE_ENABLE_AI_OPINION }}
+          VITE_PUBLIC_SITE_URL: ${{ vars.STAGING_VITE_PUBLIC_SITE_URL }}
+          VITE_GA_MEASUREMENT_ID: ${{ vars.STAGING_VITE_GA_MEASUREMENT_ID }}
           # Licensed fonts live in a private repository (scripts/fetch-fonts.mjs).
           HOCKIA_ASSETS_TOKEN: ${{ secrets.HOCKIA_ASSETS_TOKEN }}
         run: npm run build
