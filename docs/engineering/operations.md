@@ -281,6 +281,13 @@ Push texts live in `send-push`, which must be deployed with the migration.
   that address, whatever the bounce type, single sends (messages, references)
   as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
   as `unauthorized sender` and 21 full mailboxes.
+- **Spam samples are cleared at 90 days** (2026-12-24). `spam_signals.sample_text`
+  holds up to 300 characters of a first message sent to many people. The
+  Privacy Policy says it is kept for up to 90 days: `clear_expired_spam_samples()`
+  (daily, 03:29 UTC) sets it to NULL 90 days after `first_seen_at`, the day the
+  sample was stored (repeats do not rewrite it), and keeps the row and its
+  counts. Cron or an admin may run it. Deleting a sample sooner when a signal
+  turns out not to be spam does not exist yet, and the policy does not promise it.
 - **Reports kept after an account is deleted** (2026-12-23; founder decisions
   of that day, recorded in `docs/design-handoff/decisions.md`). A report
   survives the deletion of either account for 12 months from the first of the
