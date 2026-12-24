@@ -13,9 +13,6 @@ on:
   push:
     branches:
       - staging
-      # The stage 1 branch, so the workflow can be proven before it merges.
-      # Remove this line in the same change that merges it.
-      - docs/web-move-to-cloudflare-plan
     paths:
       - 'client/**'
       - '.github/workflows/cloudflare-staging.yml'
