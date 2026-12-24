@@ -6,7 +6,7 @@
 -- number is the same wherever it shows:
 --
 --   admin_base_members()       finished sign-up, not blocked, not a frozen
---                              minor, not a test account
+--                              minor, not under 18, not a test account
 --   admin_base_applications()  applicant and publisher not test; publisher is
 --                              a club or a coach; with the time of the first
 --                              ANSWER: a decision made by a person (never
@@ -39,6 +39,8 @@ AS $$
     AND NOT coalesce(p.is_blocked, false)
     AND p.frozen_minor_at IS NULL
     AND NOT coalesce(p.is_test_account, false)
+    -- Under 18 by their birth date. No birth date: counted (clubs and brands have none).
+    AND (p.date_of_birth IS NULL OR p.date_of_birth <= (timezone('utc', now()))::date - interval '18 years')
 $$;
 
 REVOKE ALL ON FUNCTION public.admin_base_members() FROM PUBLIC, anon, authenticated;

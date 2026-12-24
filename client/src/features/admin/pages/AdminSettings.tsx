@@ -1,83 +1,64 @@
 /**
- * AdminSettings Page
- * 
- * Admin-specific settings and configuration.
+ * Herramientas: where the founder searches, fixes and sends. Links only, no
+ * numbers (new admin portal, founder approved 2026-12-24).
+ *
+ * With ?seccion=<key> it lists the pages of the old portal that belong to a
+ * section whose new page is not built yet, so nothing becomes unreachable
+ * while the portal is rebuilt slice by slice.
  */
-
 import { useEffect } from 'react'
-import { Settings, Info } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
+import { SECTIONS, TOOL_GROUPS, type OldPage } from '../lib/portal'
+
+function Rows({ items }: { items: OldPage[] }) {
+  return (
+    <div className="rounded-[20px] border border-[#E6E6EB] bg-white px-5 py-2.5 sm:px-6">
+      {items.map((item, i) => (
+        <Link key={item.path} to={item.path} className={`flex min-h-11 items-center gap-4 py-[15px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] ${i > 0 ? 'border-t border-[#ECECF1]' : ''}`}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[17px] font-bold text-[#17171C]">{item.label}</span>
+            <span className="mt-[3px] block text-[15.5px] text-[#5B5B66]">{item.detail}</span>
+          </span>
+          <ChevronRight className="h-5 w-5 flex-none text-[#8A8A96]" aria-hidden="true" />
+        </Link>
+      ))}
+    </div>
+  )
+}
 
 export function AdminSettings() {
-  useEffect(() => {
-    document.title = 'Settings | Hockia Admin'
-  }, [])
+  const [params] = useSearchParams()
+  // Only sections whose menu entry points here: their new page is not built yet.
+  const section = SECTIONS.find((s) => s.key === params.get('seccion') && s.to.includes('seccion='))
+  const title = section ? section.label : 'Herramientas'
+
+  useEffect(() => { document.title = `${title} | Hockia Admin` }, [title])
+
+  if (section) {
+    return (
+      <div className="text-[#17171C]" data-testid="admin-section-waiting">
+        <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">{section.label}</h1>
+        <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">
+          {section.old.length > 0
+            ? 'La página nueva todavía no está lista. Mientras tanto, estas son las páginas de antes.'
+            : 'La página nueva todavía no está lista.'}
+        </p>
+        {section.old.length > 0 && <Rows items={section.old} />}
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Admin Settings</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Configure admin portal preferences
-        </p>
-      </div>
-
-      {/* Info Card */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-6">
-        <div className="flex items-start gap-4">
-          <div className="p-2 rounded-lg bg-blue-100">
-            <Info className="w-5 h-5 text-blue-600" />
-          </div>
-          <div>
-            <h3 className="font-medium text-blue-900">Admin Access</h3>
-            <p className="text-sm text-blue-700 mt-1">
-              Admin access is controlled via <code className="bg-blue-100 px-1 rounded">app_metadata.is_admin</code> in Supabase.
-              This must be set directly in the Supabase dashboard or via the Admin Actions Edge Function.
-            </p>
-          </div>
+    <div className="text-[#17171C]" data-testid="admin-tools">
+      <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">Herramientas</h1>
+      <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">Para buscar, corregir y enviar. Acá no hay métricas.</p>
+      {TOOL_GROUPS.map((group, i) => (
+        <div key={group.title}>
+          <h2 className={`mb-3.5 text-xl font-bold tracking-[-0.01em] ${i === 0 ? '' : 'mt-7'}`}>{group.title}</h2>
+          <Rows items={group.items} />
         </div>
-      </div>
-
-      {/* Settings sections */}
-      <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
-        <div className="p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <Settings className="w-5 h-5 text-gray-600" />
-            <h2 className="text-lg font-semibold text-gray-900">General</h2>
-          </div>
-          <div className="space-y-4">
-            <p className="text-sm text-gray-500">
-              No configurable settings at this time. Admin portal settings will be added as needed.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Reference */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Quick Reference</h2>
-        <div className="space-y-4">
-          <div>
-            <h3 className="text-sm font-medium text-gray-700">Grant Admin Access</h3>
-            <p className="text-sm text-gray-500 mt-1">
-              Use the Supabase Dashboard → Authentication → Users → Select User → Edit User → Add{' '}
-              <code className="bg-gray-100 px-1 rounded">{`{"is_admin": true}`}</code> to app_metadata.
-            </p>
-          </div>
-          <div>
-            <h3 className="text-sm font-medium text-gray-700">Environment</h3>
-            <p className="text-sm text-gray-500 mt-1">
-              Current environment: <code className="bg-gray-100 px-1 rounded">{import.meta.env.MODE}</code>
-            </p>
-          </div>
-          <div>
-            <h3 className="text-sm font-medium text-gray-700">Admin Portal Version</h3>
-            <p className="text-sm text-gray-500 mt-1">
-              <code className="bg-gray-100 px-1 rounded">v1.0.0</code> - Initial release
-            </p>
-          </div>
-        </div>
-      </div>
+      ))}
     </div>
   )
 }

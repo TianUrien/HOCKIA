@@ -7,218 +7,39 @@
  * - Global user search in header
  */
 
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
-import type { ComponentType } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useState, useCallback, useEffect, useRef } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { toWithTypedText } from '@/lib/typedTextParams'
-import {
-  LayoutDashboard,
-  Users,
-  AlertTriangle,
-  ScrollText,
-  Settings,
-  ArrowLeft,
-  Briefcase,
-  UserCheck,
-  Activity,
-  Globe2,
-  Radar,
-  Mail,
-  Megaphone,
-  BarChart3,
-  ToggleRight,
-  Sparkles,
-  FileText,
-  Heart,
-  GitBranch,
-  HelpCircle,
-  Menu,
-  X,
-  Search,
-  Loader2,
-  MessageSquare,
-  MessageSquarePlus,
-  Star,
-  UserMinus,
-  Share2,
-  Flag,
-  ShieldAlert,
-  ShieldCheck,
-  UserX,
-  ChevronRight,
-  Tag,
-  ThumbsUp,
-} from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Menu, X, Search, Loader2 } from 'lucide-react'
 import { searchProfiles } from '../api/adminApi'
+import { getToday } from '../api/portalApi'
+import { SECTIONS, sectionOf } from '../lib/portal'
 import type { AdminProfileListItem } from '../types'
 import RolePlaceholder from '@/components/RolePlaceholder'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
 
-interface NavItem {
-  path: string
-  icon: ComponentType<{ className?: string }>
-  label: string
-  exact?: boolean
-}
-
-interface NavSection {
-  /** Display label for the collapsible group header. Set to null for the
-   *  single-item Overview row which renders without a section heading. */
-  label: string | null
-  /** Stable key for localStorage persistence of collapsed state. */
-  key: string
-  items: NavItem[]
-}
-
-// Phase 2B (admin IA audit, 2026-05-25): 25 items grouped into 6 sections
-// so the sidebar is scannable instead of an alphabet soup. Section order
-// is the audit's "Six Loops" lens — Overview → Users → Opportunities →
-// Product Health → Engagement+Comms → System.
-//
-// Page mergers (Player/Club/Brand → Users & Roles tabs; Funnels/Onboarding/
-// Churn → Product Health tabs) are Phase 2C/2D — separate slices because
-// they touch page state, not just nav.
-const NAV_SECTIONS: NavSection[] = [
-  {
-    label: null,
-    key: 'overview',
-    items: [
-      { path: '/admin/overview', icon: LayoutDashboard, label: 'Overview', exact: true },
-    ],
-  },
-  {
-    // Phase 2C — Player / Club / Brand Analytics consolidated into a
-    // single tabbed page (/admin/users). The single sidebar entry
-    // points at the default tab (players); switching tabs is in-page.
-    label: 'Users & Roles',
-    key: 'users',
-    items: [
-      { path: '/admin/users', icon: UserCheck, label: 'Opportunity Analytics' },
-      { path: '/admin/countries', icon: Globe2, label: 'Countries' },
-      { path: '/admin/directory', icon: Users, label: 'User Directory' },
-    ],
-  },
-  {
-    label: 'Opportunities',
-    key: 'opportunities',
-    items: [
-      { path: '/admin/opportunities', icon: Briefcase, label: 'Opportunities' },
-    ],
-  },
-  {
-    // Phase 2D — Funnels & Health / Onboarding / Churn consolidated
-    // into a tabbed Product Health page. User Engagement, Feature
-    // Usage, and Attribution stay separate because they cover
-    // different aspects (raw usage, feature adoption, cross-feature
-    // attribution) — they don't share a "funnel" lens that would
-    // make tabs meaningful.
-    label: 'Product Health',
-    key: 'health',
-    items: [
-      { path: '/admin/engagement', icon: Activity, label: 'User Engagement' },
-      { path: '/admin/feature-usage', icon: BarChart3, label: 'Feature Usage' },
-      { path: '/admin/ai-opinions', icon: Sparkles, label: 'AI Opinions' },
-      { path: '/admin/hockia-ai-feedback', icon: ThumbsUp, label: 'Hockia AI Feedback' },
-      { path: '/admin/feedback', icon: MessageSquarePlus, label: 'User Feedback' },
-      { path: '/admin/app-ratings', icon: Star, label: 'App Ratings' },
-      { path: '/admin/account-deletions', icon: UserMinus, label: 'Account Deletions' },
-      { path: '/admin/product-health', icon: GitBranch, label: 'Funnels & Retention' },
-      { path: '/admin/attribution', icon: Share2, label: 'Attribution' },
-      { path: '/admin/ecosystem', icon: Radar, label: 'Ecosystem reach' },
-    ],
-  },
-  {
-    label: 'Engagement & Comms',
-    key: 'comms',
-    items: [
-      { path: '/admin/messaging-health', icon: MessageSquare, label: 'Messaging Health' },
-      { path: '/admin/community', icon: HelpCircle, label: 'Community' },
-      { path: '/admin/feed', icon: Heart, label: 'Feed & Content' },
-      { path: '/admin/reports', icon: Flag, label: 'Content Reports' },
-      { path: '/admin/offers', icon: Tag, label: 'Brand offers' },
-      { path: '/admin/spam-signals', icon: ShieldAlert, label: 'Spam signals' },
-      { path: '/admin/member-blocks', icon: UserX, label: 'Member blocks' },
-      { path: '/admin/sign-in-traffic', icon: ShieldCheck, label: 'Sign-in traffic' },
-      { path: '/admin/discovery', icon: Sparkles, label: 'Discovery' },
-      { path: '/admin/email', icon: Mail, label: 'Email' },
-      { path: '/admin/outreach', icon: Megaphone, label: 'Outreach' },
-      { path: '/admin/monthly-report', icon: FileText, label: 'Monthly Report' },
-    ],
-  },
-  {
-    label: 'System',
-    key: 'system',
-    items: [
-      { path: '/admin/world', icon: Globe2, label: 'Clubs Directory (World)' },
-      { path: '/admin/data-issues', icon: AlertTriangle, label: 'Data Integrity' },
-      { path: '/admin/preferences', icon: ToggleRight, label: 'User Preferences' },
-      { path: '/admin/audit-log', icon: ScrollText, label: 'Audit Log' },
-      { path: '/admin/settings', icon: Settings, label: 'Settings' },
-    ],
-  },
-]
-
-const COLLAPSED_STORAGE_KEY = 'admin.sidebar.collapsed.v1'
-
-function loadCollapsedSections(): Set<string> {
-  try {
-    const raw = localStorage.getItem(COLLAPSED_STORAGE_KEY)
-    if (!raw) return new Set()
-    const parsed = JSON.parse(raw)
-    return new Set(Array.isArray(parsed) ? parsed : [])
-  } catch {
-    return new Set()
-  }
-}
-
-function saveCollapsedSections(collapsed: Set<string>): void {
-  try {
-    localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify([...collapsed]))
-  } catch {
-    // localStorage full or disabled — silently skip; collapse state just
-    // doesn't persist across reloads. Not worth surfacing to the user.
-  }
-}
-
+// New admin portal (founder approved 2026-12-24): nine sections replace the
+// 32 entries of the old sidebar. Where each old page lives until its new page
+// ships is in lib/portal.ts.
 export function AdminLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
-  // Collapsible section state. Persisted to localStorage so the founder's chosen
-  // collapse layout sticks across reloads. The section containing the
-  // active route is force-expanded below so a collapsed section never
-  // hides where you currently are.
-  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() =>
-    loadCollapsedSections(),
-  )
+  const activeSection = sectionOf(location.pathname, location.search)
 
-  // Resolve which section owns the active route — that section is always
-  // expanded regardless of saved collapse state. Otherwise navigating
-  // into a collapsed section would hide the current page in the sidebar.
-  const activeSectionKey = useMemo(() => {
-    for (const section of NAV_SECTIONS) {
-      const match = section.items.some((item) =>
-        item.exact
-          ? location.pathname === item.path
-          : location.pathname.startsWith(item.path),
-      )
-      if (match) return section.key
-    }
-    return null
+  // Reports waiting for review, for the badge on Seguridad. Read again on each
+  // page change (one shared answer per minute); a failed read shows no badge.
+  const [reportsPending, setReportsPending] = useState(0)
+  useEffect(() => {
+    let live = true
+    getToday().then(
+      (today) => { if (live) setReportsPending(today.attention?.reports_pending ?? 0) },
+      () => { if (live) setReportsPending(0) },
+    )
+    return () => { live = false }
   }, [location.pathname])
 
-  const toggleSection = useCallback((key: string) => {
-    setCollapsedSections((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      saveCollapsedSections(next)
-      return next
-    })
-  }, [])
-
-  // Global search state
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<AdminProfileListItem[]>([])
   const [isSearching, setIsSearching] = useState(false)
@@ -228,7 +49,7 @@ export function AdminLayout() {
   // Close sidebar when route changes
   useEffect(() => {
     setIsSidebarOpen(false)
-  }, [location.pathname])
+  }, [location.pathname, location.search])
 
   // Close search results when clicking outside
   useEffect(() => {
@@ -425,87 +246,27 @@ export function AdminLayout() {
           transform transition-transform duration-200 ease-in-out
           ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         `}>
-          <nav className="p-4 space-y-4 overflow-y-auto h-full">
-            {NAV_SECTIONS.map((section) => {
-              // Single-item sections (Overview) render the item flat,
-              // no section header or chevron — would be visual noise.
-              if (section.label === null) {
-                return (
-                  <div key={section.key} className="space-y-1">
-                    {section.items.map((item) => {
-                      const isActive = item.exact
-                        ? location.pathname === item.path
-                        : location.pathname.startsWith(item.path)
-                      return (
-                        <NavLink
-                          key={item.path}
-                          to={item.path}
-                          onClick={() => setIsSidebarOpen(false)}
-                          className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                            isActive
-                              ? 'bg-purple-50 text-purple-700'
-                              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                          }`}
-                        >
-                          <item.icon className="w-5 h-5" />
-                          {item.label}
-                        </NavLink>
-                      )
-                    })}
-                  </div>
-                )
-              }
-
-              // Force-expand the section containing the active route so a
-              // collapsed-by-default section never hides where you are.
-              const isCollapsed =
-                collapsedSections.has(section.key) && activeSectionKey !== section.key
-              // Extracted as an explicitly-typed boolean so the jsx-a11y
-              // lint rule can statically verify the aria-expanded value.
-              // The inline expression form trips the rule even though
-              // the runtime value is valid.
-              const ariaExpanded: boolean = !isCollapsed
-
+          <nav className="h-full space-y-1 overflow-y-auto p-4" aria-label="Secciones del portal">
+            {SECTIONS.map((section) => {
+              const isActive = section.key === activeSection
               return (
-                <div key={section.key} className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => toggleSection(section.key)}
-                    className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:text-gray-600 transition-colors"
-                    aria-expanded={ariaExpanded}
-                    aria-controls={`nav-section-${section.key}`}
-                  >
-                    <span>{section.label}</span>
-                    <ChevronRight
-                      className={`w-3.5 h-3.5 transition-transform ${isCollapsed ? '' : 'rotate-90'}`}
-                    />
-                  </button>
-                  {!isCollapsed && (
-                    <div id={`nav-section-${section.key}`} className="space-y-1">
-                      {section.items.map((item) => {
-                        const isActive = item.exact
-                          ? location.pathname === item.path
-                          : location.pathname.startsWith(item.path)
-                        return (
-                          <NavLink
-                            key={item.path}
-                            to={item.path}
-                            onClick={() => setIsSidebarOpen(false)}
-                            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                              isActive
-                                ? 'bg-purple-50 text-purple-700'
-                                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                            }`}
-                          >
-                            <item.icon className="w-5 h-5" />
-                            {item.label}
-                          </NavLink>
-                        )
-                      })}
-                    </div>
-                  )
-                  }
-                </div>
+                <Link
+                  key={section.key}
+                  to={section.to}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => setIsSidebarOpen(false)}
+                  className={`flex h-11 items-center justify-between rounded-xl px-3 text-base transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] ${
+                    isActive ? 'bg-[#F1EAFD] font-bold text-[#6C2BD9]' : 'font-semibold text-[#3F3F49] hover:bg-gray-50'
+                  }`}
+                >
+                  {section.label}
+                  {section.key === 'seguridad' && reportsPending > 0 && (
+                    <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#DC2626] px-1.5 text-[13px] font-bold text-white">
+                      {reportsPending}
+                      <span className="sr-only">{reportsPending === 1 ? ' denuncia sin revisar' : ' denuncias sin revisar'}</span>
+                    </span>
+                  )}
+                </Link>
               )
             })}
           </nav>
