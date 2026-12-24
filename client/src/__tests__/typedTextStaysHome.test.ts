@@ -226,6 +226,8 @@ describe('Sentry: every place an address travels', () => {
     expect(scrubText('?full_name=ilike.*maria*&limit=20')).toBe('?full_name&limit')
     expect(scrubText('?q=maria')).toBe('')
     expect(scrubText('route./search')).toBe('route./search')
+    expect(scrubText('see /search?q=maria and (/community?q=maria now')).toBe('see /search and (/community now')
+    expect(scrubText('a.b/c?q=1')).toBe('a.b/c?q=1')
     expect(scrubText('Loading chunk 12 failed (3/4)')).toBe('Loading chunk 12 failed (3/4)')
   })
 
@@ -240,7 +242,7 @@ describe('Sentry: every place an address travels', () => {
       contexts: { trace: { data: { 'url.full': PAGE, 'url.path': '/search', 'sentry.op': 'pageload' } } },
       spans: [
         { description: PAGE, op: 'browser.request', data: { 'sentry.op': 'browser.request' } },
-        { description: 'GET https://x.supabase.co/rest/v1/profiles?full_name=ilike.*maria*', op: 'http.client', data: { 'http.url': 'https://x.supabase.co/rest/v1/profiles?full_name=ilike.*maria*', 'http.query': '?full_name=ilike.*maria*', 'http.response.status_code': 200 } },
+        { description: 'GET https://x.supabase.co/rest/v1/profiles?full_name=ilike.*maria*', op: 'http.client', data: { 'http.url': 'https://x.supabase.co/rest/v1/profiles?full_name=ilike.*maria*', 'http.query': '?full_name=ilike.*maria*', 'url.query': 'full_name=ilike.*maria*&limit=20', 'http.response.status_code': 200 } },
       ],
     } as never) as unknown as { contexts: { trace: { data: Record<string, unknown> } }; spans: Array<{ description: string; data: Record<string, unknown> }> }
     expect(JSON.stringify(event)).not.toContain('maria')
@@ -248,6 +250,7 @@ describe('Sentry: every place an address travels', () => {
     expect(event.spans[0].description).toBe(CLEAN)
     expect(event.spans[1].description).toBe('GET https://x.supabase.co/rest/v1/profiles?full_name')
     expect(event.spans[1].data['http.response.status_code']).toBe(200)
+    expect(event.spans[1].data['url.query']).toBe('full_name&limit')
   })
 
   it('a replay event: the addresses it lists', () => {

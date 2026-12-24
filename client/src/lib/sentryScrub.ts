@@ -71,7 +71,11 @@ export function scrubUrl(url: string): string {
 const DATABASE_ADDRESS = /\/(rest|functions|storage|auth)\/v1\//
 
 /** An address, or a path with a query: the only strings scrubUrl is meant for. */
-const ADDRESS_WITH_QUERY = /(?:[a-z][a-z0-9+.-]*:\/\/|(?<![\w.])\/)[^\s"'<>]*[?#][^\s"'<>]*/gi
+// No lookbehind: Safari and the iPhone web view only parse it from 16.4, and
+// this file loads before everything else (the app's minimum is iOS 15).
+// Group 1: an address with a scheme. Groups 2 and 3: the character before a
+// path (kept) and the path.
+const ADDRESS_WITH_QUERY = /([a-z][a-z0-9+.-]*:\/\/[^\s"'<>]*[?#][^\s"'<>]*)|(^|[^\w.])(\/[^\s"'<>]*[?#][^\s"'<>]*)/gi
 
 /**
  * Cleans every address inside a string, wherever it sits: a bare address, a
@@ -85,8 +89,11 @@ export function scrubText(text: string): string {
     const cleaned = scrubUrl(`/${text}`).slice(1)
     return cleaned ? `?${cleaned.slice(1).split('&').map((seg) => seg.split('=')[0]).join('&')}` : ''
   }
-  return scrubEmails(text.replace(ADDRESS_WITH_QUERY, (address) => scrubUrl(address)))
+  return scrubEmails(text.replace(ADDRESS_WITH_QUERY, (_match, full: string | undefined, before: string | undefined, path: string | undefined) =>
+    full !== undefined ? scrubUrl(full) : `${before ?? ''}${scrubUrl(path ?? '')}`))
 }
+
+const QUERY_KEY = /(^|[._])query$/i
 
 /** scrubText over every string of a value, a few levels deep. Returns a copy. */
 function scrubDeep(value: unknown, depth = 0): unknown {
@@ -94,7 +101,12 @@ function scrubDeep(value: unknown, depth = 0): unknown {
   if (depth >= 4 || value === null || typeof value !== 'object') return value
   if (Array.isArray(value)) return value.map((item) => scrubDeep(item, depth + 1))
   const out: Record<string, unknown> = {}
-  for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = scrubDeep(item, depth + 1)
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    // A query sent without its question mark (`url.query`, `http.query`).
+    out[key] = QUERY_KEY.test(key) && typeof item === 'string' && item && !item.startsWith('?')
+      ? scrubText(`?${item}`).slice(1)
+      : scrubDeep(item, depth + 1)
+  }
   return out
 }
 
