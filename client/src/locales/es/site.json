@@ -89,5 +89,43 @@
       "auth": "Elige API key, Bearer, y pega tu clave.",
       "link": "Dile al GPT que siempre muestre <code>apply_url</code> y prueba: “Busca oportunidades para defensores en Italia”."
     }
+  },
+  "deleteAccount": {
+    "title": "Eliminar tu cuenta de Hockia",
+    "intro": "Puedes hacerlo tú en cualquier momento. No se puede deshacer.",
+    "inApp": {
+      "title": "Desde Hockia",
+      "step1": "Inicia sesión en la app o en inhockia.com.",
+      "step2": "Abre el menú y entra en <strong>Ajustes</strong>.",
+      "step3": "Elige <strong>Eliminar cuenta</strong> y escribe ELIMINAR para confirmar.",
+      "button": "Ir a Ajustes"
+    },
+    "email": {
+      "title": "¿No puedes entrar?",
+      "text": "Escribe a <mail>team@inhockia.com</mail> desde el email de tu cuenta y pide que la eliminemos. Te respondemos en un plazo de 30 días.",
+      "confirm": "Quizá te pidamos confirmar que la cuenta es tuya. Nunca te pediremos una copia de un documento de identidad.",
+      "button": "Escribir un email",
+      "subject": "Eliminar mi cuenta"
+    },
+    "deleted": {
+      "title": "Qué se elimina",
+      "item1": "Tu perfil, tus fotos y tus videos",
+      "item2": "Tus mensajes y conversaciones, también para la otra persona",
+      "item3": "Tus postulaciones y las oportunidades que publicaste",
+      "item4": "Tus publicaciones, comentarios, trayectoria y referencias"
+    },
+    "kept": {
+      "title": "Qué puede quedar",
+      "item1": "El registro de los emails que te enviamos, con tu dirección",
+      "item2": "Si bloqueamos tu cuenta: tu email mientras siga bloqueada, y el motivo hasta 12 meses",
+      "item3": "Copias de seguridad y registros de envío de nuestros proveedores, normalmente hasta 40 días",
+      "item4": "Datos de uso, y tu respuesta si nos contaste por qué te fuiste, sin tu nombre ni tu cuenta",
+      "item5": "Lo que la ley nos obligue a guardar"
+    },
+    "some": {
+      "title": "¿Solo quieres borrar una parte?",
+      "text": "Puedes borrar fotos, videos, publicaciones, comentarios y conversaciones con Hockia AI desde la app, sin eliminar tu cuenta."
+    },
+    "policy": "Política de privacidad"
   }
 }

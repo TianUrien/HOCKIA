@@ -11,7 +11,7 @@ interface ProtectedRouteProps {
   children: React.ReactNode
 }
 
-const PUBLIC_ROUTES = ['/', '/es', '/signup', '/signin', '/verify-email', '/auth/callback', '/forgot-password', '/reset-password', '/privacy-policy', '/terms', '/developers', '/about', '/faq', '/offline', '/opportunities', '/community', '/world', '/investors', '/invite', '/brands', '/marketplace', '/post', '/players', '/coaches', '/clubs', '/umpires', '/members', '/email-action', '/juniors-waitlist']
+const PUBLIC_ROUTES = ['/', '/es', '/signup', '/signin', '/verify-email', '/auth/callback', '/forgot-password', '/reset-password', '/privacy-policy', '/terms', '/delete-account', '/developers', '/about', '/faq', '/offline', '/opportunities', '/community', '/world', '/investors', '/invite', '/brands', '/marketplace', '/post', '/players', '/coaches', '/clubs', '/umpires', '/members', '/email-action', '/juniors-waitlist']
 
 /**
  * ProtectedRoute - Centralized auth guard
@@ -91,7 +91,7 @@ const ONBOARDING_EXEMPT_ROUTES = [
   // below bounces the un-onboarded brand to /complete-profile, which bounces
   // it right back — an infinite loop that made brand signup impossible.
   '/complete-profile', '/brands/onboarding', '/auth/callback', '/verify-email',
-  '/terms', '/privacy-policy', '/offline', '/email-action', '/juniors-waitlist',
+  '/terms', '/privacy-policy', '/delete-account', '/offline', '/email-action', '/juniors-waitlist',
   // A recovery link signs the account in and lands on /reset-password; an
   // un-onboarded account was bounced to set-up before it could set the new
   // password (release audit 2026-10-05, finding 17).

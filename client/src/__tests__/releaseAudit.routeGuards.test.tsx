@@ -56,7 +56,7 @@ const sample = (pattern: string) => pattern.replace(/:[A-Za-z]+/g, 'x')
  */
 const MEANT_TO_BE_PUBLIC = [
   '/', '/es', '/signup', '/signin', '/auth/callback', '/verify-email', '/forgot-password', '/reset-password',
-  '/privacy-policy', '/terms', '/developers', '/about', '/faq', '/offline',
+  '/privacy-policy', '/terms', '/delete-account', '/developers', '/about', '/faq', '/offline',
   '/world', '/post', '/marketplace', '/brands', '/investors', '/invite', '/email-action', '/juniors-waitlist',
   '/community', '/opportunities',
   '/members', '/players', '/coaches', '/clubs', '/umpires',
@@ -154,7 +154,7 @@ describe('signed-out visitor × every route in App.tsx', () => {
 })
 
 describe('signed in but onboarding not finished × every route in App.tsx', () => {
-  const EXEMPT = ['/complete-profile', '/brands/onboarding', '/auth/callback', '/verify-email', '/terms', '/privacy-policy', '/offline', '/email-action', '/juniors-waitlist', '/reset-password']
+  const EXEMPT = ['/complete-profile', '/brands/onboarding', '/auth/callback', '/verify-email', '/terms', '/privacy-policy', '/delete-account', '/offline', '/email-action', '/juniors-waitlist', '/reset-password']
   const exempt = (pattern: string) => EXEMPT.some((p) => pattern === p || pattern.startsWith(`${p}/`))
 
   beforeEach(() => {
@@ -185,7 +185,7 @@ describe('signed in but onboarding not finished × every route in App.tsx', () =
 // profile row yet (brand-new, role not chosen → profileStatus 'missing')
 // could open /home, /search, /messages, /settings before choosing a role.
 describe('signed in with no profile row yet (role not chosen) × every route in App.tsx', () => {
-  const EXEMPT = ['/complete-profile', '/brands/onboarding', '/auth/callback', '/verify-email', '/terms', '/privacy-policy', '/offline', '/email-action', '/juniors-waitlist', '/reset-password']
+  const EXEMPT = ['/complete-profile', '/brands/onboarding', '/auth/callback', '/verify-email', '/terms', '/privacy-policy', '/delete-account', '/offline', '/email-action', '/juniors-waitlist', '/reset-password']
   const exempt = (pattern: string) => EXEMPT.some((p) => pattern === p || pattern.startsWith(`${p}/`))
 
   beforeEach(() => {
