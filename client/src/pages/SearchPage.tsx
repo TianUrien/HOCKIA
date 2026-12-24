@@ -77,7 +77,7 @@ function DesktopSearchPage() {
       search_term: query,
       result_count: data.pages[0].total,
     })
-    trackSearch(activeTab, query)
+    trackSearch(activeTab)
   }, [data?.pages, query, activeTab])
 
   // Flatten all pages' results

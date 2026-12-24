@@ -253,6 +253,14 @@ Push texts live in `send-push`, which must be deployed with the migration.
 - **Migration history drift**: `migration repair` before `db push`.
 - **Deleted storage objects** can keep serving from CDN cache for a long
   time; swap the DB reference before deleting the old object.
+- **Typed text never goes to an outside provider** (2026-12-24, fault 78).
+  What a member types in Search or asks Hockia AI stays in our database, on
+  its own clock. `trackSearch` sends the kind of search only; `sanitizePath`
+  drops `q`, `query`, `search`, `search_term` and `term` from addresses;
+  `phCapture` and PostHog's `before_send` clean every event
+  (`providerSafeProperties`); Sentry's `scrubUrl` drops the same parameters
+  and error reports carry no question text. A new event property or error
+  extra that holds typed text must be added to those lists, not sent.
 - **Cloudflare delivery host**: signed Stream URLs must use the customer
   subdomain, never `videodelivery.net` (ISP blocking; ADR-0005).
 - **Stream signing secrets**: a trailing newline in the JWK secret makes
