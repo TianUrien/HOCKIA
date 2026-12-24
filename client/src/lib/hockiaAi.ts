@@ -271,13 +271,28 @@ export function fromOpenRolesCaption(total: number | null | undefined): string |
 const RANKING_PATTERN =
   /\b(rank(?:ed|ing|s)?|outrank\w*|ahead of (?:other|most|the)|behind (?:other|most)|better than (?:other|most)|top \d+ ?%|percentile|compared (?:to|with) other|stronger than other|more competitive than|your (?:fit|match) (?:score|level)|fit score|match score|(?:strong|possible|good) match)\b/i
 
+/** A line cut after each `.`, `!` or `?` that is followed by white space,
+ *  the white space dropped. Written without lookbehind, which iPhones before
+ *  iOS 16.4 cannot parse (fault 79); the same pieces as the split it replaces
+ *  (oldIphones.test.ts compares the two on 20,000 texts). */
+function sentencesOf(line: string): string[] {
+  const pieces: string[] = []
+  const end = /[.!?]\s+/g
+  let start = 0
+  for (let m = end.exec(line); m; m = end.exec(line)) {
+    pieces.push(line.slice(start, m.index + 1))
+    start = m.index + m[0].length
+  }
+  pieces.push(line.slice(start))
+  return pieces
+}
+
 export function stripRankingLines(text: string | null | undefined): string {
   if (!text) return ''
   const kept = text
     .split('\n')
     .map(line =>
-      line
-        .split(/(?<=[.!?])\s+/)
+      sentencesOf(line)
         .filter(sentence => !RANKING_PATTERN.test(sentence))
         .join(' '),
     )

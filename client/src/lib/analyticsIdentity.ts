@@ -15,6 +15,7 @@
 import { Capacitor } from '@capacitor/core'
 import { hostnameOf, normalizeAttribution } from '@/lib/attributionRules'
 import { getConsentStatus, onConsentChange } from '@/lib/cookieConsent'
+import { uuid } from '@/lib/uuid'
 
 const ANON_KEY = 'hockia_anon_id'
 const SESSION_KEY = 'hockia_session'
@@ -61,21 +62,6 @@ export function isAutomated(): boolean {
   } catch {
     return false
   }
-}
-
-function uuid(): string {
-  try {
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
-  } catch {
-    /* fall through */
-  }
-  // RFC4122-ish fallback (Date.now avoided intentionally is not needed here —
-  // this only runs in the browser where Date is safe).
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
 }
 
 const pageValues = new Map<string, string>()
