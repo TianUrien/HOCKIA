@@ -3198,6 +3198,8 @@ export type Database = {
           start_date: string | null
           status: Database["public"]["Enums"]["opportunity_status"]
           still_open_confirmed_at: string | null
+          taken_down_at: string | null
+          taken_down_by: string | null
           title: string
           updated_at: string
           version: number
@@ -3243,6 +3245,8 @@ export type Database = {
           start_date?: string | null
           status?: Database["public"]["Enums"]["opportunity_status"]
           still_open_confirmed_at?: string | null
+          taken_down_at?: string | null
+          taken_down_by?: string | null
           title: string
           updated_at?: string
           version?: number
@@ -3288,6 +3292,8 @@ export type Database = {
           start_date?: string | null
           status?: Database["public"]["Enums"]["opportunity_status"]
           still_open_confirmed_at?: string | null
+          taken_down_at?: string | null
+          taken_down_by?: string | null
           title?: string
           updated_at?: string
           version?: number

@@ -281,6 +281,49 @@ Push texts live in `send-push`, which must be deployed with the migration.
   that address, whatever the bounce type, single sends (messages, references)
   as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
   as `unauthorized sender` and 21 full mailboxes.
+- **Reports kept after an account is deleted** (2026-12-23; founder decisions
+  of that day, recorded in `docs/design-handoff/decisions.md`). A report
+  survives the deletion of either account for 12 months from the first of the
+  two deletions, then `purge_expired_reports()` (daily, 03:17 UTC) deletes it.
+  A deleted reporter leaves no name or id. A deleted reported account leaves
+  display name, role and a keyed hash of its email in
+  `deleted_reported_accounts`, which nothing can read through the API. The
+  hash is computed by `delete-account` and `admin-actions` with the secret
+  `HOCKIA_IDENTITY_HMAC_KEY` (32 characters or more, set per project in the
+  functions' secrets, never in the database or the repository). Without the
+  secret the deletion still goes through and Sentry gets an error for each
+  reported account deleted without a hash. Never rotate the secret while
+  kept hashes exist: old hashes would stop matching. An account removed from
+  the Supabase dashboard by hand, or with `admin_delete_orphan_profile`,
+  keeps its reports but gets no hash.
+  **Production order, each step with its own yes:** 1) the Privacy Policy
+  sentences live on the web, 2) the notice to members, 3) the secret, the
+  migration, then `delete-account` and `admin-actions`. Not before 1 and 2.
+- **Taking a whole opportunity down** (2026-12-23; founder decisions of that
+  day). Admin, on the opportunity's page: a reason is required, telling the
+  publisher is a tick box, applicants are never told. The role becomes closed
+  and is marked (`taken_down_at`): only its publisher, its applicants and
+  admins can read it, and its publisher cannot reopen it. Closing has its
+  usual effects (feed item removed, sent invites expired, no new
+  applications); applications are untouched. Undo is possible for 30 days and
+  gives the role back as closed (or as a draft if it was one); it is never
+  reopened by the undo, because reopening announces it to members again, so
+  the publisher reopens it. Sent invites that expired are not brought back.
+  The publisher's notice is a `system_announcement` with its own words
+  (installed apps would show `content_removed` as "your comment was removed").
+  When the publisher is told, the admin writes a second text, the reason the
+  publisher reads; the internal reason stays in the audit log. Undoing a
+  takedown of a role that was open can tell its publisher it is theirs to
+  reopen (ticked by default). The takedown record keeps a copy of what the
+  listing said (`content_takedowns.prior.snapshot`), because the publisher can
+  still edit or delete the row; how long that copy is kept is legal's call,
+  planned as 12 months, and no purge exists yet. A publisher who tries to
+  reopen reads a clear line (web now, phones from the next build).
+  The older `opportunity` takedown type still removes only the cover photo.
+  A takedown that hides nothing no longer resolves the reports on it.
+  Trap found while building it: recreating an RLS policy with DROP and CREATE
+  loses its `TO authenticated`; signed-out reads then evaluate a function they
+  may not execute and every public read of the table fails. Use ALTER POLICY.
 - **Email quota guard** (2026-12-23; source: the sending account's usage page
   read that day, 15,872 of 50,000 with the cycle resetting on the 16th at
   15:21 UTC). One account sends everything, sign-in, confirmation and password
