@@ -460,6 +460,7 @@
       "wrong": "Información incorrecta",
       "not_asked": "No es lo que pregunté",
       "vague": "Muy general",
+      "offensive": "Ofensiva o dañina",
       "other": "Otra cosa"
     },
     "commentPlaceholder": "Agrega una nota (opcional)",
