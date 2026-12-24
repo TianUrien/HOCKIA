@@ -446,6 +446,7 @@
       "wrong": "Wrong information",
       "not_asked": "Not what I asked",
       "vague": "Too vague",
+      "offensive": "Offensive or harmful",
       "other": "Something else"
     },
     "commentPlaceholder": "Add a note (optional)",
