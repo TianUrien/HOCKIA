@@ -281,6 +281,23 @@ Push texts live in `send-push`, which must be deployed with the migration.
   that address, whatever the bounce type, single sends (messages, references)
   as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
   as `unauthorized sender` and 21 full mailboxes.
+- **The stored text of Hockia AI questions is cleared, the rows stay** (2026-12-24,
+  fault 77). `discovery_events` keeps each question for the admin quality
+  reports. Its free text (`query_text`, `parsed_filters.text_query` and
+  `.summary`, the router's matched words in `_meta`, `error_message`) is
+  cleared by `clear_expired_ai_question_text()` (daily, 03:41 UTC) once the row
+  is 89 days old, or at any age when it has no member (the same run clears
+  what members typed in Search, `search_term` and `query`, at 89 days, while
+  `prune_old_logs` still deletes the events at 90); by a trigger when the
+  account is deleted, before `user_id` is emptied, together with the typed
+  text of that member's `search` and `search_result_click` events; and by a
+  trigger when a chat is deleted, matched by member and the chat's time span
+  (it can clear another chat's copy inside that span: sooner, never later).
+  `hockia_ai_feedback` loses question, answer and comment the same way.
+  Cleared rows keep `query_text = ''` and `text_cleared_at`; markers
+  `(cleared)` stand in for `text_query` and `error_message` so the admin
+  counts do not move. A new free-text field logged by nl-search must be added
+  to `discovery_filters_without_text` or to the three UPDATEs.
 - **Reports kept after an account is deleted** (2026-12-23; founder decisions
   of that day, recorded in `docs/design-handoff/decisions.md`). A report
   survives the deletion of either account for 12 months from the first of the

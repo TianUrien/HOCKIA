@@ -102,7 +102,7 @@ export default function PrivacyPolicy() {
                 <li>Device type and platform (iOS, Android, desktop)</li>
                 <li>Browser type and version</li>
                 <li>Pages visited and features used</li>
-                <li>Search queries and filters applied</li>
+                <li>Search queries and filters applied. We delete the text of your searches within 90 days, or sooner if you delete your account.</li>
                 <li>Session duration and interaction patterns</li>
                 <li>PWA installation status</li>
                 <li>Push notification subscription status</li>
@@ -156,6 +156,7 @@ export default function PrivacyPolicy() {
               <ul className="list-disc space-y-2 pl-5 ml-4">
                 <li>When you use Hockia AI, what you send and the profile and opportunity information it needs to answer are processed by our AI model provider to generate the reply.</li>
                 <li>Hockia AI uses what you send it, including text, links, photos and a CV if you attach one, together with information already on the Platform. Current versions of the Hockia app and website ask for your permission before anything is sent. Hockia does not keep your CV file: it is used to prepare a draft of your profile, and only what you confirm is saved. Hockia AI does not use data received from sign-in providers.</li>
+                <li>We keep a separate copy of what you ask Hockia AI, to check and improve its answers. An authorised person at Hockia can read it. We delete it within 90 days, or sooner if you delete the chat or your account.</li>
               </ul>
 
               <h3 className="text-lg font-semibold text-gray-800 mt-4">3.5 Safety and Compliance</h3>

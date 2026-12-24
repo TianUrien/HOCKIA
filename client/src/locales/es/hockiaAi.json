@@ -435,7 +435,7 @@
     "loadError": "No pude cargar tus chats.",
     "tryAgain": "Reintentar",
     "loading": "Cargando chats",
-    "empty": "Todavía no tienes chats. Lo que le preguntes a Hockia AI queda aquí durante 90 días.",
+    "empty": "Todavía no tienes chats. Lo que le preguntes a Hockia AI queda aquí hasta 90 días.",
     "noMatch": "Ningún chat coincide con “{{query}}”.",
     "groupToday": "Hoy",
     "groupWeek": "Esta semana",

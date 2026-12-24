@@ -636,7 +636,7 @@ export function AdminDiscovery() {
         <p className="text-sm text-blue-700">
           Every AI Discovery query is logged server-side in the edge function, capturing the query text,
           parsed intent (search, conversation, knowledge), extracted filters, result count, and response time.
-          Data shown excludes test accounts. Zero-result queries help identify gaps in the platform's data coverage.
+          Data shown excludes test accounts. Zero-result queries help identify gaps in the platform's data coverage. The text of each question is cleared before 90 days, or sooner when the member deletes the chat or their account: those questions leave the two lists and stay in every count.
         </p>
       </div>
     </div>
