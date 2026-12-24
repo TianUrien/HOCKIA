@@ -60,15 +60,20 @@ export function scrubUrl(url: string): string {
   let kept = q === -1
     ? []
     : withoutHash.slice(q + 1).split('&').filter((seg) => seg && !SENSITIVE_PARAMS.has(paramKey(seg)))
-  // A read of our database carries its filters in the address, and a filter
-  // can be what a member typed (Community search: name=ilike.*maria*). The
-  // parameter names say which read it was; the values never leave.
-  if (DATABASE_ADDRESS.test(base)) kept = kept.map((seg) => seg.split('=')[0])
+  // Only a page of our own app keeps its parameter values. Everywhere else
+  // the names say which request it was and the values never leave:
+  // - a read of our database carries its filters in the address, and a filter
+  //   can be what a member typed (Community search: name=ilike.*maria*);
+  // - another service's request can repeat the page address and the search
+  //   inside its own (Google Analytics: dl=…&ep.search_term=…).
+  if (DATABASE_ADDRESS.test(base) || !OWN_PAGE.test(base)) kept = kept.map((seg) => seg.split('=')[0])
   const out = kept.length ? `${base}?${kept.join('&')}` : base
   return out.replace(URL_EMAIL_RE, '[REDACTED_EMAIL]')
 }
 
 const DATABASE_ADDRESS = /\/(rest|functions|storage|auth)\/v1\//
+/** A path, or an address on the site, the native shells or a local server. */
+const OWN_PAGE = /^(?:\/(?!\/)|(?:https?|capacitor):\/\/(?:[a-z0-9-]+\.)*(?:inhockia\.com|localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$))/i
 
 /** An address, or a path with a query: the only strings scrubUrl is meant for. */
 // No lookbehind: Safari and the iPhone web view only parse it from 16.4, and

@@ -220,6 +220,20 @@ describe('Sentry: every place an address travels', () => {
     expect(scrubUrl('https://x.supabase.co/functions/v1/nl-search')).toBe('https://x.supabase.co/functions/v1/nl-search')
   })
 
+  it("another service's request keeps parameter names only", () => {
+    // Google's own request repeats the page address and the search term.
+    expect(scrubUrl('https://region1.google-analytics.com/g/collect?v=2&en=view_search_results&dl=https%3A%2F%2Finhockia.com%2Fsearch%3Fq%3Dmaria&ep.search_term=maria'))
+      .toBe('https://region1.google-analytics.com/g/collect?v&en&dl&ep.search_term')
+    expect(scrubUrl('//cdn.example.com/a.js?x=maria')).toBe('//cdn.example.com/a.js?x')
+    // Pages of our own app keep theirs.
+    expect(scrubUrl('https://www.inhockia.com/opportunities?tab=open')).toBe('https://www.inhockia.com/opportunities?tab=open')
+    expect(scrubUrl('https://staging.inhockia.com/opportunities?tab=open')).toBe('https://staging.inhockia.com/opportunities?tab=open')
+    expect(scrubUrl('capacitor://localhost/opportunities?tab=open')).toBe('capacitor://localhost/opportunities?tab=open')
+    expect(scrubUrl('http://localhost:5173/opportunities?tab=open')).toBe('http://localhost:5173/opportunities?tab=open')
+    expect(scrubUrl('/opportunities?tab=open')).toBe('/opportunities?tab=open')
+    expect(scrubUrl('https://inhockia.com.evil.example/x?tab=open')).toBe('https://inhockia.com.evil.example/x?tab')
+  })
+
   it('text with an address inside is cleaned, and a bare query too', () => {
     expect(scrubText(`GET ${PAGE}`)).toBe(`GET ${CLEAN}`)
     expect(scrubText('?q=maria&tab=people')).toBe('?tab')
