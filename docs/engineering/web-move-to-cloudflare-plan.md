@@ -547,6 +547,42 @@ on Cloudflare's own build machine and network [U]. Not done yet: the two
 host-neutral build changes (7.4), which touch files of the engineering lead,
 and everything in a console.
 
+**First build on Cloudflare, 2026-12-24.** With the founder's yes, a staging
+test Worker was created from the dashboard, connected to this repository
+only, building this branch (to be switched to `staging` after the merge),
+with three public build variables and two public runtime variables, no
+secret. Previews for other branches are off. Measured on the `workers.dev`
+address against the staging hostname over 43 addresses:
+
+- [V] Status, redirect target and every compared header are the same on all
+  addresses, apart from the three known differences above. The test address
+  answers noindex everywhere.
+- [V] `/app.html`, `/` and the three `.well-known` files answer 200 with the
+  right type and no redirect. The dot folder is uploaded.
+- [V] The page functions reach the database (`/opportunities`, `/world`,
+  `/world/argentina` redirecting to `/world/ar`), `/api/geo` returns the
+  visitor's country, and function answers are stored (second request is a
+  cache hit).
+- [V] **The headless browser does not start on Cloudflare's build machine.**
+  Both ways the script knows (Playwright's browser and the bundled fallback)
+  close at launch, so the build keeps the plain shell: the home page is 8 KB
+  instead of 36 KB and the painted `/site/*.html` pages are missing. The
+  build still succeeds, which is why this must be checked by size, not by the
+  build's colour. This settles the unknown in 7.3: the painted pages cannot
+  be built there as the script stands.
+- [V] Without the fonts token the build has no licensed fonts, and a font
+  address answers the app shell. Expected for a build with no secret; the
+  token is the founder's to type.
+- [V] The build machine used Node 24, not the 22 the current host uses. Pin
+  it (a `.node-version` file or a build variable) before stage 2.
+
+What follows from the browser finding, to decide before stage 2: build where
+a browser already runs (the repository's own CI, which then publishes the
+finished folder to Cloudflare with a scoped token kept as a CI secret), or
+paint the pages another way. Building in CI is the smaller change and keeps
+one build for both hosts, but it needs a Cloudflare token stored in GitHub,
+which is the founder's decision.
+
 ### Stage 4. The DNS zone moves to Cloudflare, still pointing at the current host
 
 Listed here because it runs before 2b.
