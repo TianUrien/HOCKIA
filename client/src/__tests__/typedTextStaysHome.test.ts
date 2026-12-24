@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { providerSafeProperties, sanitizePath, sanitizeUrl } from '@/lib/analyticsSanitizers'
-import { scrubEvent, scrubUrl } from '@/lib/sentryScrub'
+import { scrubBreadcrumb, scrubEvent, scrubReplayEvent, scrubReplayRecordingEvent, scrubText, scrubUrl } from '@/lib/sentryScrub'
 import shortlistsSource from '@/hooks/useShortlists.ts?raw'
 import scoutingSource from '@/hooks/useScouting.ts?raw'
 
@@ -121,6 +121,7 @@ describe('what PostHog is given', () => {
   const state = vi.hoisted(() => ({
     captures: [] as Array<{ event: string; props?: Record<string, unknown> }>,
     beforeSend: null as null | ((e: Record<string, unknown>) => Record<string, unknown> | null),
+    initOptions: null as null | Record<string, unknown>,
   }))
 
   beforeEach(() => {
@@ -135,6 +136,7 @@ describe('what PostHog is given', () => {
       const fake = {
         init: (_key: string, opts: { loaded?: (ph: unknown) => void; before_send?: typeof state.beforeSend }) => {
           state.beforeSend = opts.before_send ?? null
+          state.initOptions = opts as Record<string, unknown>
           opts.loaded?.(fake)
           return fake
         },
@@ -176,6 +178,23 @@ describe('what PostHog is given', () => {
       $set_once: { $initial_current_url: 'https://inhockia.com/search' },
     })
   })
+
+  it('the flags request is off: it skips the hook and carries the first address', async () => {
+    const ph = await import('@/lib/posthog')
+    ph.initPostHog()
+    await vi.waitFor(() => expect(state.initOptions).not.toBeNull())
+    expect(state.initOptions!.advanced_disable_flags).toBe(true)
+  })
+
+  it("Google's second config sends no page view of its own", async () => {
+    const gtag = vi.fn()
+    ;(window as unknown as { gtag: typeof gtag }).gtag = gtag
+    const { setUserProperties } = await import('@/lib/analytics')
+    await setUserProperties('00000000-0000-4000-8000-000000000001', 'club')
+    const config = gtag.mock.calls.find((call) => call[0] === 'config')
+    expect(config?.[2]).toMatchObject({ send_page_view: false })
+    delete (window as unknown as { gtag?: unknown }).gtag
+  })
 })
 
 describe('the event for a new list', () => {
@@ -185,5 +204,68 @@ describe('the event for a new list', () => {
     const calls = (source as string).split('\n').filter((line) => line.includes("trackDbEvent('shortlist.created'"))
     expect(calls.length).toBe(1)
     expect(calls[0]).not.toMatch(/\bname\b/)
+  })
+})
+
+describe('Sentry: every place an address travels', () => {
+  // Found by the real-browser proof on staging (2026-12-24): the first fix
+  // cleaned `url`, `to` and `from` only, and the made-up word still reached
+  // Sentry through the four doors below.
+  const PAGE = 'https://inhockia.com/search?q=maria%20lopez'
+  const CLEAN = 'https://inhockia.com/search'
+
+  it('a database read loses its filter values and keeps their names', () => {
+    expect(scrubUrl('https://x.supabase.co/rest/v1/profiles?select=id%2Cname&full_name=ilike.*maria*&limit=20'))
+      .toBe('https://x.supabase.co/rest/v1/profiles?select&full_name&limit')
+    expect(scrubUrl('https://x.supabase.co/functions/v1/nl-search')).toBe('https://x.supabase.co/functions/v1/nl-search')
+  })
+
+  it('text with an address inside is cleaned, and a bare query too', () => {
+    expect(scrubText(`GET ${PAGE}`)).toBe(`GET ${CLEAN}`)
+    expect(scrubText('?q=maria&tab=people')).toBe('?tab')
+    expect(scrubText('?full_name=ilike.*maria*&limit=20')).toBe('?full_name&limit')
+    expect(scrubText('?q=maria')).toBe('')
+    expect(scrubText('route./search')).toBe('route./search')
+    expect(scrubText('see /search?q=maria and (/community?q=maria now')).toBe('see /search and (/community now')
+    expect(scrubText('a.b/c?q=1')).toBe('a.b/c?q=1')
+    expect(scrubText('Loading chunk 12 failed (3/4)')).toBe('Loading chunk 12 failed (3/4)')
+  })
+
+  it('our navigation breadcrumb: the search field', () => {
+    const crumb = scrubBreadcrumb({ category: 'navigation', message: 'route./search', data: { pathname: '/search', search: '?q=maria' } })
+    expect(crumb.data).toEqual({ pathname: '/search', search: '' })
+  })
+
+  it('a performance report: page address, span descriptions and span data', () => {
+    const event = scrubEvent({
+      type: 'transaction',
+      contexts: { trace: { data: { 'url.full': PAGE, 'url.path': '/search', 'sentry.op': 'pageload' } } },
+      spans: [
+        { description: PAGE, op: 'browser.request', data: { 'sentry.op': 'browser.request' } },
+        { description: 'GET https://x.supabase.co/rest/v1/profiles?full_name=ilike.*maria*', op: 'http.client', data: { 'http.url': 'https://x.supabase.co/rest/v1/profiles?full_name=ilike.*maria*', 'http.query': '?full_name=ilike.*maria*', 'url.query': 'full_name=ilike.*maria*&limit=20', 'http.response.status_code': 200 } },
+      ],
+    } as never) as unknown as { contexts: { trace: { data: Record<string, unknown> } }; spans: Array<{ description: string; data: Record<string, unknown> }> }
+    expect(JSON.stringify(event)).not.toContain('maria')
+    expect(event.contexts.trace.data).toEqual({ 'url.full': CLEAN, 'url.path': '/search', 'sentry.op': 'pageload' })
+    expect(event.spans[0].description).toBe(CLEAN)
+    expect(event.spans[1].description).toBe('GET https://x.supabase.co/rest/v1/profiles?full_name')
+    expect(event.spans[1].data['http.response.status_code']).toBe(200)
+    expect(event.spans[1].data['url.query']).toBe('full_name&limit')
+  })
+
+  it('a replay event: the addresses it lists', () => {
+    const event = scrubReplayEvent({ type: 'replay_event', urls: [PAGE, 'https://inhockia.com/home'], request: { url: PAGE } })
+    expect(event).toEqual({ type: 'replay_event', urls: [CLEAN, 'https://inhockia.com/home'], request: { url: CLEAN } })
+    const other = { type: 'transaction', urls: [PAGE] }
+    expect(scrubReplayEvent(other)).toBe(other)
+  })
+
+  it('a replay recording: the page address and custom events, snapshots untouched', () => {
+    expect(scrubReplayRecordingEvent({ type: 4, data: { href: PAGE, width: 390 } })).toEqual({ type: 4, data: { href: CLEAN, width: 390 } })
+    expect(scrubReplayRecordingEvent({ type: 5, data: { tag: 'performanceSpan', payload: { op: 'navigation.push', description: PAGE } } }))
+      .toEqual({ type: 5, data: { tag: 'performanceSpan', payload: { op: 'navigation.push', description: CLEAN } } })
+    const snapshot = { type: 2, data: { node: { id: 1 } } }
+    expect(scrubReplayRecordingEvent(snapshot)).toBe(snapshot)
+    expect(snapshot.data).toEqual({ node: { id: 1 } })
   })
 })

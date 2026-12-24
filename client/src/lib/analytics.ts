@@ -120,8 +120,11 @@ export async function setUserProperties(userId: string, role: string): Promise<v
     logged_in: 'true',
   })
 
+  // send_page_view: false, as in the first config (cookieConsent.ts): a
+  // config call otherwise sends a page view with the raw address.
   window.gtag?.('config', GA_MEASUREMENT_ID, {
     user_id: hashedId,
+    send_page_view: false,
   })
 }
 
