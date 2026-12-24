@@ -85,6 +85,16 @@ html[data-native='1'] {
    `overflow-x: clip` (vs hidden) is preferred — it clips overflow without
    establishing a scroll context, so child sticky/scroll behaviour is
    unchanged. */
+/* `clip` needs iOS 16; before that the rule is ignored and a page could
+   move sideways, so those phones get `hidden` (fault 79). Newer ones are
+   unchanged. `.overflow-x-clip` is Tailwind's class, used on public pages. */
+@supports not (overflow-x: clip) {
+  html,
+  .overflow-x-clip {
+    overflow-x: hidden;
+  }
+}
+
 html {
   overflow-x: clip;
   /* No double-tap zoom (two quick taps zoomed the whole native app to ~2×,

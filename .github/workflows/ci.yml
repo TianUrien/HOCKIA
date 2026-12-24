@@ -208,6 +208,13 @@ jobs:
           VITE_SUPABASE_ANON_KEY: placeholder-key-for-build-verification
         run: npm run build
 
+      # Fault 79: one regular expression with lookbehind left the app blank on
+      # every iPhone before iOS 16.4. Nothing newer than the oldest supported
+      # iPhone may reach the built files.
+      - name: Old iPhone check
+        working-directory: ./client
+        run: node scripts/check-old-safari.mjs
+
       - name: Bundle size budget
         working-directory: ./client
         run: |

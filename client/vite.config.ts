@@ -250,6 +250,10 @@ export default defineConfig(({ mode, command }) => {
       strictPort: true,
     },
     build: {
+      // The oldest iPhone the app supports is iOS 15.4 (fault 79). Named here so
+      // a tool upgrade cannot raise the floor without anyone deciding it; the
+      // other three are Vite 7's own defaults.
+      target: ['chrome107', 'edge107', 'firefox104', 'safari15.4'],
       // 'hidden' = maps written for the Sentry upload but no sourceMappingURL
       // comment in the shipped JS; the plugin deletes them after upload. No
       // maps at all when uploads are off (CI, local, native without a token).

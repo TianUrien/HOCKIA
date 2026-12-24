@@ -293,6 +293,26 @@ Push texts live in `send-push`, which must be deployed with the migration.
   Policy says up to 90 days from the last message. `prune_hockia_ai_chats`
   runs once a day (04:05 UTC), so its schedule passes 89: deleting at 90 let a
   conversation live up to a day past the promise.
+- **Old iPhones: nothing newer than iOS 15.4 in the shipped files** (2026-12-24,
+  fault 79). A regular expression with lookbehind (iOS 16.4) sat in the first
+  file the app opens from 1.3.24 to 1.3.30: on older iPhones the whole file
+  failed to parse, the screen stayed blank and no error was reported, because
+  the reporter is in that file. Rules now: no lookbehind, no class static
+  block, no `Object.hasOwn` (use `Object.prototype.hasOwnProperty.call`), ids
+  only through `lib/uuid` (never a bare `crypto.randomUUID()`).
+  `oldIphones.test.ts` scans `client/src`; `scripts/check-old-safari.mjs` scans
+  the built files in CI and in `npm run cap:build`. `build.target` in
+  `vite.config.ts` names Safari 15.4 so a tool upgrade cannot raise the floor
+  unnoticed. `overflow-x: clip` (iOS 16) falls back to `hidden` in
+  `globals.css`. Not covered: `inert` (15.5) and `:has()`, which fail softly.
+  No simulator below iOS 26 exists on the build Mac and Playwright's old
+  WebKit builds do not start on it, so this was proven from the files only.
+- **Sentry removes typed text on arrival** (2026-12-24, design, founder's yes).
+  Four Advanced Data Scrubbing rules in the `javascript-react` project drop
+  `extra.query`, `extra.email` and everything after `?` in addresses
+  (breadcrumbs, the event's own address, requests, navigation spans). When a
+  report lacks a request's parameters, this is why. The client already sends
+  none of it (fault 78); the rules cover app builds from before that.
 - **Typed text never sits in the page address** (2026-12-24, fault 78).
   Google Analytics builds its own events from the address and Sentry's visit
   recordings store it, with no hook for either. So what is typed in Search,
