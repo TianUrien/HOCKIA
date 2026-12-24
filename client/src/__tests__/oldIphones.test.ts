@@ -12,6 +12,10 @@ import { stripRankingLines } from '@/lib/hockiaAi'
 import { uuid } from '@/lib/uuid'
 import type { DiscoverChatMessage } from '@/hooks/useDiscover'
 
+// The two libraries only import the database client; nothing here calls it.
+// Without this the file needs the database settings, which CI's unit job lacks.
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
 // The old expressions, built from strings so this file itself holds no
 // lookbehind literal. Node runs them; they are only the reference here.
 const AFTER_END = '(?<=[.!?])'
