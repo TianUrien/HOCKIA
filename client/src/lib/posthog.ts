@@ -33,6 +33,7 @@
  * filter is what keeps our E2E suite out of the analytics, and bot traffic
  * was historically the single biggest distortion in our GA data.
  */
+import { providerSafeProperties } from '@/lib/analyticsSanitizers'
 import { Capacitor } from '@capacitor/core'
 import { hasAnalyticsConsent } from '@/lib/cookieConsent'
 import { getAnonymousId } from '@/lib/analyticsIdentity'
@@ -152,6 +153,14 @@ export function initPostHog(): void {
         request_batching: false,
         // Quota + privacy: don't mint a person record for every drive-by.
         person_profiles: 'identified_only',
+        // The library adds the page address to every event by itself. Clean it
+        // like our own page paths, and never let typed text through.
+        before_send: (event) => {
+          if (event?.properties) event.properties = providerSafeProperties(event.properties)
+          if (event?.$set) event.$set = providerSafeProperties(event.$set)
+          if (event?.$set_once) event.$set_once = providerSafeProperties(event.$set_once)
+          return event
+        },
         loaded: (ph) => {
           client = ph
           flush()
@@ -186,10 +195,10 @@ export function phCapture(event: string, properties?: Record<string, unknown>): 
   if (blocked()) return
   try {
     if (!client) {
-      if (queue.length < MAX_QUEUE) queue.push({ event, properties })
+      if (queue.length < MAX_QUEUE) queue.push({ event, properties: properties ? providerSafeProperties(properties) : properties })
       return
     }
-    client.capture(event, properties)
+    client.capture(event, properties ? providerSafeProperties(properties) : properties)
   } catch {
     /* analytics must never break the app */
   }

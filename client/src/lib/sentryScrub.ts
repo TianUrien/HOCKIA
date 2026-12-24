@@ -15,6 +15,12 @@ type TransactionEvent = Parameters<NonNullable<BrowserOptions['beforeSendTransac
  * there) and the sensitive query params are removed.
  */
 const SENSITIVE_PARAMS = new Set([
+  // What a member typed (Search, Community, a Hockia AI prompt): never sent.
+  'q',
+  'query',
+  'search',
+  'search_term',
+  'term',
   'access_token',
   'refresh_token',
   'provider_token',
