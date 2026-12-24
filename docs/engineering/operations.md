@@ -281,6 +281,18 @@ Push texts live in `send-push`, which must be deployed with the migration.
   that address, whatever the bounce type, single sends (messages, references)
   as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
   as `unauthorized sender` and 21 full mailboxes.
+- **Spam samples are cleared at 90 days** (2026-12-24). `spam_signals.sample_text`
+  holds up to 300 characters of a first message sent to many people. The
+  Privacy Policy says it is kept for up to 90 days: `clear_expired_spam_samples()`
+  (daily, 03:29 UTC) sets it to NULL once `first_seen_at`, the day the sample
+  was stored (repeats do not rewrite it), is 89 days old, and keeps the row and
+  its counts. It is 89 and not 90 because the job runs once a day: clearing at
+  90 would let a sample live up to a day past the promise. Cron or an admin may run it. Deleting a sample sooner when a signal
+  turns out not to be spam does not exist yet, and the policy does not promise it.
+- **Hockia AI conversations are deleted at 89 days** (2026-12-24). The Privacy
+  Policy says up to 90 days from the last message. `prune_hockia_ai_chats`
+  runs once a day (04:05 UTC), so its schedule passes 89: deleting at 90 let a
+  conversation live up to a day past the promise.
 - **The stored text of Hockia AI questions is cleared, the rows stay** (2026-12-24,
   fault 77). `discovery_events` keeps each question for the admin quality
   reports. Its free text (`query_text`, `parsed_filters.text_query` and
