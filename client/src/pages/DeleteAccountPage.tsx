@@ -7,6 +7,8 @@ import { useCommonT } from '@/i18n/ns/common'
 import { useSiteT } from '@/i18n/ns/site'
 import { chooseLanguage } from '@/i18n/saveLanguage'
 import type { UiLanguage } from '@/i18n/languages'
+import { useAuthStore } from '@/lib/auth'
+import { signInPath } from '@/lib/redirectIntent'
 
 const SUPPORT_EMAIL = 'team@inhockia.com'
 const CARD = 'rounded-card border border-line bg-white p-5 sm:p-6'
@@ -17,8 +19,8 @@ const LINK = 'font-semibold text-brand-text underline-offset-2 hover:underline f
 /**
  * /delete-account: how to delete a Hockia account, readable without signing
  * in (Google Play asks for such an address; founder approved 2026-12-24).
- * Never behind the sign-in gate. The one Primary goes to Settings, where the
- * gate brings a signed-out visitor back after signing in. The tab title
+ * Never behind the sign-in gate. The one Primary goes to Settings; a
+ * signed-out visitor goes to sign in first and comes back to Settings, not Home. The tab title
  * comes from lib/seo/routeMeta, like every public page.
  *
  * The lists must stay true to what delete-account really does and to the
@@ -29,6 +31,7 @@ export default function DeleteAccountPage() {
   const tc = useCommonT()
   const [language, setLanguage] = useState<UiLanguage>(currentLanguage())
   const other: UiLanguage = language === 'en' ? 'es' : 'en'
+  const signedIn = useAuthStore((s) => !!s.user)
 
   const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('deleteAccount.email.subject'))}`
   const ITEMS = ['item1', 'item2', 'item3', 'item4'] as const
@@ -68,7 +71,7 @@ export default function DeleteAccountPage() {
               </li>
             ))}
           </ol>
-          <Link to="/settings" data-testid="delete-account-settings" className={buttonClassName({ variant: 'primary', size: 'large', block: true, className: 'mt-5' })}>
+          <Link to={signedIn ? '/settings' : signInPath('/settings')} data-testid="delete-account-settings" className={buttonClassName({ variant: 'primary', size: 'large', block: true, className: 'mt-5' })}>
             {t('deleteAccount.inApp.button')}
           </Link>
         </section>

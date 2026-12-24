@@ -9,6 +9,7 @@ const chooseLanguage = vi.fn<(language: string) => Promise<void>>(async () => {}
 vi.mock('@/i18n/saveLanguage', () => ({ chooseLanguage: (l: string) => chooseLanguage(l) }))
 
 import DeleteAccountPage from '@/pages/DeleteAccountPage'
+import { useAuthStore } from '@/lib/auth'
 
 const renderPage = () => render(<MemoryRouter initialEntries={['/delete-account']}><DeleteAccountPage /></MemoryRouter>)
 
@@ -16,12 +17,20 @@ describe('/delete-account, the public page Google Play links to', () => {
   it('shows both ways to delete, with one Primary to Settings and an email with the subject filled in', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Delete your Hockia account' })).toBeInTheDocument()
-    expect(screen.getByTestId('delete-account-settings')).toHaveAttribute('href', '/settings')
+    // Signed out: sign in first, then back to Settings, not Home.
+    expect(screen.getByTestId('delete-account-settings')).toHaveAttribute('href', '/signin?next=%2Fsettings')
     expect(screen.getByTestId('delete-account-email')).toHaveAttribute('href', 'mailto:team@inhockia.com?subject=Delete%20my%20account')
     // The address in the text is a link too, so it can be copied or tapped.
     expect(screen.getByRole('link', { name: 'team@inhockia.com' })).toHaveAttribute('href', expect.stringContaining('mailto:team@inhockia.com'))
     expect(screen.getByText(/We never ask for a copy of an identity document/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy-policy')
+  })
+
+  it('sends a signed-in member straight to Settings', () => {
+    useAuthStore.setState({ user: { id: 'u1' } as never })
+    renderPage()
+    expect(screen.getByTestId('delete-account-settings')).toHaveAttribute('href', '/settings')
+    useAuthStore.setState({ user: null })
   })
 
   it('lists what is deleted and what may stay', () => {
