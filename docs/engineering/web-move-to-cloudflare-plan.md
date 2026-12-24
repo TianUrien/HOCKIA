@@ -576,12 +576,30 @@ address against the staging hostname over 43 addresses:
 - [V] The build machine used Node 24, not the 22 the current host uses. Pin
   it (a `.node-version` file or a build variable) before stage 2.
 
-What follows from the browser finding, to decide before stage 2: build where
-a browser already runs (the repository's own CI, which then publishes the
-finished folder to Cloudflare with a scoped token kept as a CI secret), or
-paint the pages another way. Building in CI is the smaller change and keeps
-one build for both hosts, but it needs a Cloudflare token stored in GitHub,
-which is the founder's decision.
+**Decision, 2026-12-24 (founder): build in the repository's CI and publish
+the finished folder to Cloudflare.** `.github/workflows/cloudflare-staging.yml`
+does it for the staging Worker: Node 22 (the version the current host uses),
+the same browser install the E2E jobs use, the staging build variables, then
+a check that refuses to publish when the home page or a painted page is
+missing, when the licensed fonts are missing, or when `app.html`, `_headers`
+or a `.well-known` file is missing, and only then `wrangler deploy`. The
+build never fails on its own when painting fails, so this check is what
+keeps an unpainted site from going out.
+
+The workflow does nothing, and stays green, until three repository secrets
+exist. They are the founder's to create and type:
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare token limited to editing Workers
+  scripts on the one account. It cannot touch DNS, domains or billing.
+- `CLOUDFLARE_ACCOUNT_ID`: the account's id. Not a secret by nature, kept as
+  one because this repository is public.
+- `HOCKIA_ASSETS_TOKEN`: the read-only token for the private fonts
+  repository, the same kind the current host already holds.
+
+Once the first CI publish is verified, Cloudflare's own build of the Worker
+is disconnected in the dashboard, so two builders never publish the same
+push. Production (stage 2 onward) gets the same workflow with its own
+trigger and `--env production`; it is not written yet.
 
 ### Stage 4. The DNS zone moves to Cloudflare, still pointing at the current host
 

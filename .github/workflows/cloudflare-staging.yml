@@ -1,0 +1,126 @@
+name: Cloudflare staging copy
+
+# Builds the web here, where the headless browser that paints the public
+# pages runs, and publishes the finished folder to the staging Worker on
+# Cloudflare (docs/engineering/web-move-to-cloudflare-plan.md, stage 1).
+# Cloudflare's own build machine cannot start that browser (measured
+# 2026-12-24), so it must not be the one that builds.
+#
+# It publishes to a workers.dev test address only. No hostname of the site
+# points at it.
+
+on:
+  push:
+    branches:
+      - staging
+      # The stage 1 branch, so the workflow can be proven before it merges.
+      # Remove this line in the same change that merges it.
+      - docs/web-move-to-cloudflare-plan
+    paths:
+      - 'client/**'
+      - '.github/workflows/cloudflare-staging.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time; a newer push replaces one still waiting.
+concurrency:
+  group: cloudflare-staging
+  cancel-in-progress: false
+
+env:
+  # The version the current host builds with.
+  NODE_VERSION: '22'
+
+jobs:
+  publish:
+    name: Build and publish to the staging Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Until the founder stores the Cloudflare token, this workflow does
+      # nothing and stays green, so it can merge before the secrets exist.
+      - name: Check the publish secrets exist
+        id: ready
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; nothing was built or published."
+          fi
+
+      - name: Checkout code
+        if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install dependencies
+        if: steps.ready.outputs.go == 'true'
+        working-directory: ./client
+        run: npm ci
+
+      - name: Install the browser that paints the public pages
+        if: steps.ready.outputs.go == 'true'
+        working-directory: ./client
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        if: steps.ready.outputs.go == 'true'
+        working-directory: ./client
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          VITE_ENVIRONMENT: staging
+          # Licensed fonts live in a private repository (scripts/fetch-fonts.mjs).
+          HOCKIA_ASSETS_TOKEN: ${{ secrets.HOCKIA_ASSETS_TOKEN }}
+        run: npm run build
+
+      # The build never fails when the painting step fails (it keeps the plain
+      # shell), and it only warns when the fonts are missing. Publishing either
+      # of those would look fine in every check except a person's eyes.
+      - name: Refuse to publish an unpainted or fontless build
+        if: steps.ready.outputs.go == 'true'
+        working-directory: ./client
+        run: |
+          fail=0
+          size=$(wc -c < dist/index.html)
+          if [ "$size" -lt 20000 ]; then
+            echo "::error::dist/index.html is $size bytes: the home page was not painted."
+            fail=1
+          fi
+          for f in dist/es/index.html dist/site/about.html dist/site/faq.html dist/site/developers.html \
+                   dist/site/es/about.html dist/site/es/faq.html dist/site/es/developers.html; do
+            if [ ! -s "$f" ]; then echo "::error::$f is missing: a public page was not painted."; fail=1; fi
+          done
+          for f in Satoshi-Bold.woff2 Satoshi-Medium.woff2 Satoshi-Black.woff2; do
+            if [ ! -s "dist/fonts/$f" ]; then
+              echo "::error::dist/fonts/$f is missing: HOCKIA_ASSETS_TOKEN is not set or cannot read the fonts."
+              fail=1
+            fi
+          done
+          for f in dist/app.html dist/_headers dist/.well-known/apple-app-site-association dist/.well-known/assetlinks.json; do
+            if [ ! -s "$f" ]; then echo "::error::$f is missing from the build."; fail=1; fi
+          done
+          exit $fail
+
+      - name: Publish to the staging Worker
+        if: steps.ready.outputs.go == 'true'
+        working-directory: ./client
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # The top-level environment of wrangler.jsonc is staging. The version
+        # is pinned so a new major of the tool never publishes unreviewed.
+        run: npx --yes wrangler@4 deploy --env=""
