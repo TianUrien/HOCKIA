@@ -353,7 +353,7 @@ describe('public/_headers, for the files Cloudflare serves without the Worker', 
   })
 
   it('knows every header rule of vercel.json: a new one is placed here or in the Worker on purpose', () => {
-    // 13 today, plus the long cache for /assets/ when it lands.
+    // 13 today, plus the browser cache for /assets/ when it lands (one hour, release v2026.12.24).
     const known = vercel.headers.filter((h) => !h.source.startsWith('/assets/'))
     expect(known).toHaveLength(13)
   })

@@ -218,7 +218,7 @@ origin changes.
 | 11 | `/opportunities/:id/applicants`: noindex | Router |
 | 12 | `/signup/email`: noindex | Router |
 | 13 | Every path: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` | `_headers` for `/*` and the router for its own answers, same values. The policy text does not change |
-| stage 0 | `/assets/*`: one-year immutable cache (the engineering lead's rule, not yet on `main` on 2026-12-24) | `_headers` for `/assets/*`. Not applied to the 404 |
+| stage 0 | `/assets/*`: browser cache, released by the engineering lead as one hour (`public, max-age=3600`, release v2026.12.24, in review on 2026-12-24); `_headers` carries the same value and a test keeps them equal | `_headers` for `/assets/*`. Not applied to the 404 |
 | host | `Strict-Transport-Security: max-age=63072000` (added by the current host) | `_headers` and router, same value. Not the zone-level switch, which would also cover other subdomains |
 | host | Files: `Cache-Control: public, max-age=0, must-revalidate` | Same default on Cloudflare [V docs], so `sw.js`, `app.html` and `index.html` keep being revalidated |
 
