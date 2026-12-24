@@ -1,8 +1,11 @@
 /**
- * The Community search box and ?q= (Sentry JAVASCRIPT-REACT-FV, 2026-12-22):
- * two writes still on the way made the box and the address swap two values
- * until React stopped the screen. The address we write comes back later as
- * new search params; here the test decides when each echo arrives.
+ * The Community search box and its typed text (Sentry JAVASCRIPT-REACT-FV,
+ * 2026-12-22): two writes still on the way made the box and the history entry
+ * swap two values until React stopped the screen. What we write comes back
+ * later as new params; here the test decides when each echo arrives.
+ *
+ * Since fault 78 the text lives in the entry's state, never in the address;
+ * the hook still reads and writes it as the `q` parameter.
  */
 import { act, renderHook } from '@testing-library/react'
 import { useState } from 'react'
@@ -10,12 +13,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({ params: new URLSearchParams(), writes: [] as string[] }))
 
-vi.mock('react-router-dom', () => ({
-  useSearchParams: () => [h.params, (next: URLSearchParams) => {
+/** The live history entry, as the router leaves it: text in the state. */
+const setLive = (q: string) => window.history.replaceState(q ? { usr: { typedText: { q } } } : null, '', '/community')
+
+vi.mock('@/hooks/useSearchParamsWithTypedText', () => ({
+  useSearchParamsWithTypedText: () => [h.params, (next: URLSearchParams) => {
     const q = next.get('q') ?? ''
     h.writes.push(q)
-    // The address itself changes at once; the params the hook reads lag behind.
-    window.history.replaceState(null, '', q ? `/community?q=${encodeURIComponent(q)}` : '/community')
+    // The entry itself changes at once; the params the hook reads lag behind.
+    setLive(q)
   }],
 }))
 
@@ -33,11 +39,11 @@ const deliver = (q: string, rerender: () => void) => {
   act(() => { rerender() })
 }
 
-describe('search box and ?q=', () => {
+describe('search box and its typed text', () => {
   beforeEach(() => {
     h.params = new URLSearchParams()
     h.writes = []
-    window.history.replaceState(null, '', '/community')
+    setLive('')
   })
 
   it('two writes on the way: the older echo does not put the old text back', () => {
@@ -67,7 +73,7 @@ describe('search box and ?q=', () => {
     const { result, rerender } = renderHook(() => useBox(''))
     act(() => { result.current.setText('spain') })
     deliver('spain', rerender)
-    window.history.replaceState(null, '', '/community?q=ana')
+    setLive('ana')
     deliver('ana', rerender)
     expect(result.current.text).toBe('ana')
     expect(h.writes).toEqual(['spain'])
@@ -81,13 +87,13 @@ describe('search box and ?q=', () => {
     deliver('ab', rerender)
     act(() => { result.current.setText('abc') })
     deliver('abc', rerender)
-    window.history.replaceState(null, '', '/community?q=a')
+    setLive('a')
     deliver('a', rerender)
     expect(result.current.text).toBe('a')
   })
 
-  it('clearing the box removes ?q=', () => {
-    window.history.replaceState(null, '', '/community?q=ana')
+  it('clearing the box removes the typed text', () => {
+    setLive('ana')
     h.params = new URLSearchParams({ q: 'ana' })
     const { result, rerender } = renderHook(() => useBox('ana'))
     expect(h.writes).toEqual([])

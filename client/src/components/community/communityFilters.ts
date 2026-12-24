@@ -1,3 +1,5 @@
+import { splitTypedText, typedTextOfState } from '@/lib/typedText'
+import { toWithTypedText } from '@/lib/typedTextParams'
 import { useCallback, useMemo, useState } from 'react'
 import { usePageState } from '@/hooks/usePageState'
 import type { PlayingCategory } from '@/lib/hockeyCategories'
@@ -33,17 +35,17 @@ export function roleToPath(role: RoleFilter): string {
 }
 
 /**
- * A member-type path with the typed search kept as ?q= (QA 2 Oct: Players →
- * All emptied the box, because the URL → input sync read an empty ?q=).
+ * `navigate(...)` arguments for a member-type path that keeps the typed
+ * search (QA 2 Oct: Players → All emptied the box). The text travels in the
+ * history entry's state, never in the address (lib/typedText).
  */
-export function pathWithSearch(path: string, query: string | null | undefined): string {
-  const q = query?.trim()
-  return q ? `${path}?q=${encodeURIComponent(q)}` : path
+export function pathWithSearch(path: string, query: string | null | undefined): ReturnType<typeof toWithTypedText> {
+  return toWithTypedText(path, query)
 }
 
-/** The ?q= in a location search string ("?q=ana&x=1" → "ana"). */
-export function searchQueryOf(search: string | null | undefined): string {
-  return search ? new URLSearchParams(search).get('q') ?? '' : ''
+/** The typed search of a location: its state, or a `?q=` not yet moved there. */
+export function searchQueryOf(location: { search?: string | null; state?: unknown }): string {
+  return typedTextOfState(location.state).q ?? splitTypedText(location.search ?? '').typed.q ?? ''
 }
 
 /** "Open to" reads the member's OWN column (founder 2026-09-20): play →

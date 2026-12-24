@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SearchClearButton } from '@/components/ui/SearchClearButton'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useSearchParamsWithTypedText } from '@/hooks/useSearchParamsWithTypedText'
+import { toWithTypedText } from '@/lib/typedTextParams'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { ChevronRight, Clock, Search } from 'lucide-react'
 import Flag from '@/components/Flag'
@@ -21,7 +23,6 @@ import {
   searchPlaceholder,
   searchScopeLine,
   askAiLabel,
-  communityPathFor,
   memberMetaLine,
   memberProfilePath,
   noMembersLabel,
@@ -45,13 +46,14 @@ export function SearchV2Screen() {
   useDocumentTitle(t('searchV2.documentTitle'))
   const navigate = useNavigate()
   const showAi = useHockiaAiSheet((s) => s.show)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParamsWithTypedText()
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [debounced, setDebounced] = useState(query)
   const inputRef = useRef<HTMLInputElement>(null)
   const { recentSearches, addSearch, clearAll } = useRecentSearches()
 
-  // Typing → results after 300 ms; the URL mirrors the settled query so back
+  // Typing → results after 300 ms; the history entry keeps the settled query
+  // (in its state, never in the address: lib/typedText) so back
   // from a profile, Community or Hockia AI lands on the same list.
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query), 300)
@@ -102,7 +104,7 @@ export function SearchV2Screen() {
 
   const seeAll = useCallback(() => {
     remember()
-    navigate(communityPathFor(settled), { state: { from: '/search' } })
+    navigate(...toWithTypedText('/community', settled, { state: { from: '/search' } }))
   }, [navigate, settled, remember])
 
   const openMember = useCallback((row: SearchPersonResult, index: number) => {
