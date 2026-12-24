@@ -1,32 +1,86 @@
 /**
- * Fire-and-forget device tracking.
+ * Device tracking, fire and forget.
  *
- * Upserts the user's platform into `user_devices` and updates
- * `profiles.last_platform`. Called once per browser session.
+ * Records where the member runs HOCKIA (platform plus surface: native app,
+ * browser tab or installed web app) in `user_devices`, and keeps
+ * `profiles.last_platform` current. At most once per browser session and
+ * member.
+ *
+ * Call it only once the member's profile row is known to exist:
+ * `user_devices.profile_id` references `profiles`, so an earlier call fails.
  */
 
 import { supabase } from '@/lib/supabase'
 import { detectPlatform } from '@/lib/detectPlatform'
+import { getRuntimePlatform } from '@/lib/appVersion'
 
 const DEVICE_TRACKED_KEY = 'hockia-device-tracked'
 
-export function trackUserDevice(): void {
-  if (typeof window === 'undefined') return
-  if (sessionStorage.getItem(DEVICE_TRACKED_KEY)) return
+export type DeviceSurface = 'app' | 'browser' | 'installed_web'
 
-  const platform = detectPlatform()
-  const isPwa =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+/** The surface, from what the runtime knows for certain (never the user agent). */
+export function deviceSurface(): DeviceSurface {
+  const runtime = getRuntimePlatform()
+  if (runtime === 'ios-native' || runtime === 'android-native') return 'app'
+  return runtime === 'pwa' ? 'installed_web' : 'browser'
+}
 
-  void Promise.resolve(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RPC not in generated types
-    (supabase.rpc as any)('track_user_device', {
-      p_platform: platform,
-      p_user_agent: navigator.userAgent,
-      p_is_pwa: isPwa,
-    })
-  ).then(() => {
-    sessionStorage.setItem(DEVICE_TRACKED_KEY, '1')
-  }).catch(() => {})
+interface RpcResult { error: { code?: string } | null }
+type TrackRpc = (fn: 'track_user_device', args: Record<string, unknown>) => PromiseLike<RpcResult>
+
+/** In flight, so two auth events in the same tick make one call. */
+let inFlightFor: string | null = null
+
+/** Test seam: forget what this page load has tracked. */
+export function resetDeviceTrackingForTests(): void {
+  inFlightFor = null
+}
+
+export function trackUserDevice(userId: string): void {
+  if (typeof window === 'undefined' || !userId) return
+  if (inFlightFor === userId) return
+  try {
+    if (sessionStorage.getItem(DEVICE_TRACKED_KEY) === userId) return
+  } catch {
+    // Storage unavailable (private mode): track anyway, once per page load.
+  }
+
+  const surface = deviceSurface()
+  const base = {
+    p_platform: detectPlatform(),
+    p_user_agent: navigator.userAgent,
+    p_is_pwa: surface === 'installed_web',
+  }
+  // RPC not in the generated types.
+  const rpc = supabase.rpc.bind(supabase) as unknown as TrackRpc
+
+  inFlightFor = userId
+  void (async () => {
+    let done = false
+    try {
+      let { error } = await rpc('track_user_device', { ...base, p_surface: surface })
+      // A database that does not know the fourth argument yet (the web can be
+      // released a moment before the migration): record without the surface.
+      if (error?.code === 'PGRST202') {
+        ;({ error } = await rpc('track_user_device', base))
+      }
+      // supabase-js resolves with `{ error }`, it does not throw. Only a call
+      // that worked counts as done; a failed one is retried on the next
+      // session start.
+      if (!error) {
+        done = true
+        try {
+          sessionStorage.setItem(DEVICE_TRACKED_KEY, userId)
+        } catch {
+          // Nothing to remember it in; the in-flight guard is enough.
+        }
+      }
+    } catch {
+      // Network failure: retried on the next session start.
+    } finally {
+      // After a success the guard stays set, so a page with no storage still
+      // tracks once; after a failure it is cleared so a later call can retry.
+      if (!done) inFlightFor = null
+    }
+  })()
 }
