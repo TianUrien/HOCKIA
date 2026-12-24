@@ -31,6 +31,16 @@ export function AdminLayout() {
 
   const activeSection = sectionOf(location.pathname, location.search)
 
+  // The phone has no room for the long hint; the field's name stays complete.
+  const [wide, setWide] = useState(() => window.matchMedia?.('(min-width: 640px)').matches ?? true)
+  useEffect(() => {
+    const query = window.matchMedia?.('(min-width: 640px)')
+    if (!query) return
+    const onChange = () => setWide(query.matches)
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+
   // Reports waiting for review, for the badge on Seguridad. Read again on each
   // page change (one shared answer per minute); a failed read shows no badge.
   const [reportsPending, setReportsPending] = useState(0)
@@ -142,7 +152,7 @@ export function AdminLayout() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="search"
-                  placeholder="Buscar por nombre o email"
+                  placeholder={wide ? 'Buscar por nombre o email' : 'Buscar'}
                   aria-label="Buscar por nombre o email"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}

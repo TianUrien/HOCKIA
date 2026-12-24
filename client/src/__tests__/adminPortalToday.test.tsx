@@ -64,6 +64,9 @@ describe('Hoy sentences', () => {
     expect(card.value).toBeNull()
     expect(card.verdict).toBeNull()
     expect(card.note).toBeNull()
+    const none = answersCard({ ...READY.answers!, sent: 0, answered: 0, top_publishers: null })
+    expect(none.title).toBe('Todavía no hay postulaciones para medir')
+    expect(none.verdict).toBeNull()
   })
   it('signings: the next step shows only while an accepted offer is unconfirmed', () => {
     expect(signingsCard(READY.signings!).note?.text).toBe('preguntarles a esos 3 jugadores y a sus clubes.')

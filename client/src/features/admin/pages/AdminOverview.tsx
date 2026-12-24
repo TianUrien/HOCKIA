@@ -86,7 +86,7 @@ function Ready({ data }: { data: TodayData }) {
         {data.return
           ? <GoalCard label="Vuelven después de un mes" text={returnCard(data.return)} goal={data.return.goal} explanation={EXPLAIN.back(data)} empty="Aún no se mide" />
           : <Unread label="Vuelven después de un mes" />}
-        {data.growth ? <GrowthCard growth={data.growth} /> : <Unread label="Crecimiento" />}
+        {data.growth ? <GrowthCard growth={data.growth} explanation={EXPLAIN.growth(data)} /> : <Unread label="Crecimiento" />}
       </div>
 
       <h2 className="mb-3.5 mt-8 text-xl font-bold tracking-[-0.01em]">Los números de siempre</h2>
@@ -159,11 +159,11 @@ function GoalCard({ label, text, goal, explanation, empty }: { label: string; te
   )
 }
 
-function GrowthCard({ growth }: { growth: NonNullable<TodayData['growth']> }) {
+function GrowthCard({ growth, explanation }: { growth: NonNullable<TodayData['growth']>; explanation: Explanation }) {
   const text = growthCard(growth)
   return (
     <Card>
-      <CardHead label="Crecimiento" explanation={EXPLAIN.growth}><Chip tone={text.verdict} against="before" /></CardHead>
+      <CardHead label="Crecimiento" explanation={explanation}><Chip tone={text.verdict} against="before" /></CardHead>
       <p className="my-2 text-[21px] font-bold leading-[1.28] tracking-[-0.015em]">{text.title}</p>
       <BlockBars blocks={growth.blocks} />
       {text.detail && <p className="mt-2 text-[15.5px] leading-[1.45] text-[#5B5B66]">{text.detail}</p>}
@@ -176,8 +176,8 @@ function Plain({ label, value, detail, before, unit = '', explanation }: { label
   const compared = before !== undefined
   return (
     <Card>
-      {/* Room for two lines, so the four numbers line up when one label wraps. */}
-      <div className="flex min-h-[2.9rem] items-start justify-between gap-2 text-[15px] font-semibold leading-snug text-[#5B5B66]">
+      {/* Four in a row: room for two lines, so the numbers line up when one label wraps. */}
+      <div className="flex items-start xl:min-h-[2.9rem] justify-between gap-2 text-[15px] font-semibold leading-snug text-[#5B5B66]">
         <span>{label}</span>
         {explanation && <span className="mt-[11px] flex"><InfoButton explanation={explanation} /></span>}
       </div>
@@ -189,8 +189,12 @@ function Plain({ label, value, detail, before, unit = '', explanation }: { label
 }
 
 /** The colour rule said with the goal's own numbers. */
-function colourRule(goal: number): string {
-  return `Verde: llega a ${n(goal)}. Amarillo: le falta hasta un cuarto, desde ${n(goal * 0.75)}. Rojo: menos de ${n(goal * 0.75)}.`
+function colourRule(goal: number, counted = false): string {
+  if (!counted) return `Verde: llega a ${n(goal)}. Amarillo: le falta hasta un cuarto, desde ${n(goal * 0.75)}. Rojo: menos de ${n(goal * 0.75)}.`
+  // Things that are counted one by one: whole numbers only.
+  const from = Math.ceil(goal * 0.75)
+  const yellow = from >= goal - 1 ? n(from) : from === goal - 2 ? `${n(from)} o ${n(goal - 1)}` : `de ${n(from)} a ${n(goal - 1)}`
+  return `Verde: llega a ${n(goal)}. Amarillo: ${yellow}. Rojo: menos de ${n(from)}.`
 }
 
 // The explanations. The three goals use the panels approved for Objetivos,
@@ -216,7 +220,7 @@ const EXPLAIN = {
       ['Qué valida', 'Que Hockia logra fichajes reales, y no solo visitas o mensajes.'],
       ['Qué no demuestra', 'Que sea fácil de repetir a gran escala. Y si alguien ficha y no lo confirma, no se cuenta.'],
       ['Por qué 10', 'Uno puede ser casualidad. Diez, en 3 países o más, muestran que funciona en lugares distintos.'],
-      ['Cuándo cambia de color', colourRule(10)],
+      ['Cuándo cambia de color', colourRule(10, true)],
       ['Cómo se calcula', `Total de fichajes confirmados por las dos partes desde el inicio.${d.signings ? ` Hoy: ${n(d.signings.confirmed)}.` : ''}`],
     ],
   }),
@@ -232,14 +236,15 @@ const EXPLAIN = {
       ['Cómo se calcula', `Por mes de registro.${d.return?.month && d.return.measurable != null && d.return.returned != null ? ` Hoy: ${n(d.return.returned)} de ${n(d.return.measurable)} personas de ${monthName(d.return.month)}${d.return.month_complete ? '' : ', un mes que todavía no está completo'}.` : ''}`],
     ],
   }),
-  growth: {
+  growth: (d: TodayData): Explanation => ({
     title: 'Crecimiento',
     parts: [
       ['Qué mide', 'Personas y clubes que terminaron su registro en los últimos 7 días.'],
       ['Cómo se calcula', 'No cuenta cuentas de prueba, bloqueadas ni de menores de 18.'],
-      ['Cuándo cambia de color', 'Se compara con el promedio de las 4 semanas anteriores. Diciembre fue excepcional: en enero puede ponerse en rojo aunque entre mucha gente.'],
+      // The note about December stops once December has left the 4 weeks before.
+      ['Cuándo cambia de color', `Se compara con el promedio de las 4 semanas anteriores.${d.today < '2027-02-05' ? ' Diciembre fue excepcional: en enero puede ponerse en rojo aunque entre mucha gente.' : ''}`],
     ],
-  } satisfies Explanation,
+  }),
   opened: {
     title: 'Abrieron Hockia',
     parts: [

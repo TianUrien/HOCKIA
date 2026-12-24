@@ -134,9 +134,11 @@ export interface CardText {
 export function answersCard(a: NonNullable<TodayData['answers']>): CardText {
   const rate = per100(a.answered, a.sent)
   return {
-    title: rate == null
-      ? `Los clubes respondieron ${n(a.answered)} de ${n(a.sent)} postulaciones`
-      : `Los clubes responden ${rate} de cada 100 postulaciones`,
+    title: a.sent === 0
+      ? 'Todavía no hay postulaciones para medir'
+      : rate == null
+        ? `Los clubes respondieron ${n(a.answered)} de ${n(a.sent)} postulaciones`
+        : `Los clubes responden ${rate} de cada 100 postulaciones`,
     value: rate,
     verdict: rate == null ? null : verdict(rate, a.goal),
     detail: a.applicants_30d > 0
@@ -222,7 +224,7 @@ export const SECTIONS: PortalSection[] = [
     { path: '/admin/users', label: 'Análisis de oportunidades', detail: 'Jugadores, clubes y marcas' },
     { path: '/admin/countries', label: 'Países', detail: 'Miembros por país' },
     { path: '/admin/attribution', label: 'Origen', detail: 'De dónde llegan' },
-    { path: '/admin/ecosystem', label: 'Alcance', detail: 'Alcance fuera de Hockia' },
+    { path: '/admin/ecosystem', label: 'Alcance', detail: 'Cuánto del hockey del mundo está en Hockia' },
   ] },
   // Clubes opens today's clubs directory until its own page is built.
   { key: 'clubes', label: 'Clubes', detail: 'Clubes, ligas y regiones del mundo', to: '/admin/world', old: [] },
@@ -232,10 +234,10 @@ export const SECTIONS: PortalSection[] = [
     { path: '/admin/feature-usage', label: 'Uso por función', detail: 'Qué partes se usan' },
     { path: '/admin/product-health', label: 'Embudos y regreso', detail: 'Pasos y regreso' },
     { path: '/admin/messaging-health', label: 'Mensajes', detail: 'Chats y respuestas' },
-    { path: '/admin/feed', label: 'Publicaciones', detail: 'Publicaciones' },
+    { path: '/admin/feed', label: 'Publicaciones', detail: 'Publicaciones, me gusta y comentarios' },
     { path: '/admin/community', label: 'Preguntas y respuestas', detail: 'Lo que se pregunta en Community' },
     { path: '/admin/discovery', label: 'Búsquedas', detail: 'Búsquedas y Hockia AI' },
-    { path: '/admin/ai-opinions', label: 'Opiniones de Hockia AI', detail: 'Opiniones de Hockia AI' },
+    { path: '/admin/ai-opinions', label: 'Opiniones de Hockia AI', detail: 'Cuántas se generan y qué dicen los clubes' },
     { path: '/admin/hockia-ai-feedback', label: 'Respuestas de Hockia AI', detail: 'Lo que dicen de las respuestas' },
     { path: '/admin/feedback', label: 'Comentarios', detail: 'Mensajes de los miembros' },
     { path: '/admin/app-ratings', label: 'Calificaciones', detail: 'Calificaciones de la app' },
@@ -245,8 +247,8 @@ export const SECTIONS: PortalSection[] = [
   { key: 'seguridad', label: 'Seguridad', detail: 'Denuncias, spam y bloqueos', to: waiting('seguridad'), old: [
     { path: '/admin/reports', label: 'Denuncias', detail: 'Denuncias para revisar' },
     { path: '/admin/spam-signals', label: 'Señales de spam', detail: 'Cuentas con señales de spam' },
-    { path: '/admin/member-blocks', label: 'Bloqueos entre miembros', detail: 'Bloqueos entre miembros' },
-    { path: '/admin/sign-in-traffic', label: 'Intentos de ingreso', detail: 'Intentos de ingreso' },
+    { path: '/admin/member-blocks', label: 'Bloqueos entre miembros', detail: 'Cuentas que otros miembros bloquearon' },
+    { path: '/admin/sign-in-traffic', label: 'Intentos de ingreso', detail: 'Ingresos y registros por red y dispositivo' },
   ] },
   { key: 'gastos', label: 'Gastos', detail: 'Lo que cuesta mantener Hockia', to: waiting('gastos'), old: [] },
   { key: 'herramientas', label: 'Herramientas', detail: 'Buscar, corregir, enviar', to: '/admin/settings', old: [] },

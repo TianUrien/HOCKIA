@@ -35,8 +35,8 @@ export function Chip({ tone, against, empty = 'Sin veredicto' }: { tone: Verdict
       <StatusIcon tone={tone} />
       <span>
         {words.short}
-        {/* The phone keeps the short word; the full phrase stays for screen readers. */}
-        {rest && <><span className="hidden sm:inline">{rest}</span><span className="sr-only sm:hidden">{rest}</span></>}
+        {/* Under 1280 the short word; the full phrase stays for screen readers. */}
+        {rest && <><span className="hidden xl:inline">{rest}</span><span className="sr-only xl:hidden">{rest}</span></>}
       </span>
     </span>
   )
