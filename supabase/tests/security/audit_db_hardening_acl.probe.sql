@@ -94,7 +94,7 @@ markers(sig, marker, present) AS (
          ('public._guard_client_conversation_start()', 'This member can''t be contacted by clubs or coaches.', true),
          ('public._guard_client_conversation_start()', 'is_recruiter', true),
          ('public._guard_client_conversation_start()', 'is_minor', true),
-         ('public._guard_client_message_sender()', 'profile_is_hidden', true),
+         ('public._guard_client_message_sender()', 'profile_is_uncontactable', true),
          ('public._guard_world_club_client_update()', 'is_platform_admin', true),
          ('public._guard_world_club_client_update()', 'verified_at', true),
          ('public.link_signup_attribution(text, text, text, jsonb, text, timestamp with time zone)', '(?:[^@/]+@)?', true),

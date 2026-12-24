@@ -74,9 +74,13 @@ found 8 surfaces that leaked this way.
 
 Standing invariant: **every new RPC, view, or service-role/edge-fn read
 that returns people or their content must apply the hidden predicate
-itself** (`AND NOT public.profile_is_hidden(p.is_blocked,
-p.frozen_minor_at)`; use `profile_is_uncontactable(...)` for
-discovery/contact surfaces). When fencing a surface that also COUNTS
+itself**: `AND NOT public.profile_is_uncontactable(p.is_blocked,
+p.frozen_minor_at, p.role, p.date_of_birth, p.dob_required_since)`. Since
+2026-12-24 that is the default everywhere (it adds person accounts past the
+birth date deadline; founder decision 2026-12-23). `profile_is_hidden` alone
+is only for the few exceptions listed in `docs/engineering/security.md` §3.4.
+An invoker-rights function cannot name `date_of_birth`; make it definer or
+rely on RLS. When fencing a surface that also COUNTS
 people (digests, "N viewed you"), exclude hidden rows from the count
 too — never a list/count mismatch.
 
