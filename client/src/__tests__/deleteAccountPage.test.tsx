@@ -7,9 +7,12 @@ import es from '@/locales/es/site.json'
 
 const chooseLanguage = vi.fn<(language: string) => Promise<void>>(async () => {})
 vi.mock('@/i18n/saveLanguage', () => ({ chooseLanguage: (l: string) => chooseLanguage(l) }))
+// The real auth store builds the database client at import, which needs the
+// environment that CI's unit job does not have. The page only asks "signed in?".
+const auth = vi.hoisted(() => ({ user: null as { id: string } | null }))
+vi.mock('@/lib/auth', () => ({ useAuthStore: (pick: (s: { user: { id: string } | null }) => unknown) => pick(auth) }))
 
 import DeleteAccountPage from '@/pages/DeleteAccountPage'
-import { useAuthStore } from '@/lib/auth'
 
 const renderPage = () => render(<MemoryRouter initialEntries={['/delete-account']}><DeleteAccountPage /></MemoryRouter>)
 
@@ -27,10 +30,10 @@ describe('/delete-account, the public page Google Play links to', () => {
   })
 
   it('sends a signed-in member straight to Settings', () => {
-    useAuthStore.setState({ user: { id: 'u1' } as never })
+    auth.user = { id: 'u1' }
     renderPage()
     expect(screen.getByTestId('delete-account-settings')).toHaveAttribute('href', '/settings')
-    useAuthStore.setState({ user: null })
+    auth.user = null
   })
 
   it('lists what is deleted and what may stay', () => {
