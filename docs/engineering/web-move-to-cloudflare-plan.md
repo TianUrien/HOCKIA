@@ -642,6 +642,28 @@ is disconnected in the dashboard, so two builders never publish the same
 push. Production (stage 2 onward) gets the same workflow with its own
 trigger and `--env production`; it is not written yet.
 
+**First publish from CI, verified 2026-12-24.** The three secrets are stored
+and the workflow built and published the staging Worker. Measured on the test
+address against the staging hostname:
+
+- [V] The home page (English and Spanish), `/about`, `/faq` and
+  `/developers` arrive painted, at staging's size give or take the build
+  names. The licensed fonts are served as `font/woff2`.
+- [V] Both builds embed the same public variable names (the current host's
+  own `VITE_VERCEL_*` aside). The Facebook button shows on `/signin`.
+- [V] In a clean Chromium the service worker reaches `activated` on both
+  hosts.
+- [V] Remaining header differences: the service worker files'
+  `text/javascript` type, the headers on the `/sitemap.xml` redirect, a
+  missing `/assets/` file is not cached (the current host caches that 404
+  for an hour), and `/site/*` carries its noindex twice. None changes what
+  a visitor or a crawler gets.
+- Not checked: anything signed in (the test address is not in staging's
+  allow-lists), email links, an installed app updating, and speed.
+
+Cloudflare's own build of the Worker is turned off in its settings, so only
+CI publishes.
+
 ### Stage 4. The DNS zone moves to Cloudflare, still pointing at the current host
 
 Listed here because it runs before 2b.
