@@ -303,7 +303,10 @@ Push texts live in `send-push`, which must be deployed with the migration.
   through performance reports, spans, breadcrumbs and replay events: all are
   cleaned (`scrubText`, `scrubReplayEvent`, `scrubReplayRecordingEvent`), and
   an address of our database keeps its parameter names and loses every value,
-  because a filter can be what a member typed. A new event property or error
+  because a filter can be what a member typed. PostHog's flags request is
+  off (`advanced_disable_flags`; no flag is in use, and that request skips
+  `before_send` and carries the first address of the visit). Every
+  `gtag('config')` passes `send_page_view: false`. A new event property or error
   extra that holds typed text must be added to those lists, not sent.
 - **Reports kept after an account is deleted** (2026-12-23; founder decisions
   of that day, recorded in `docs/design-handoff/decisions.md`). A report

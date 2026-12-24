@@ -121,6 +121,7 @@ describe('what PostHog is given', () => {
   const state = vi.hoisted(() => ({
     captures: [] as Array<{ event: string; props?: Record<string, unknown> }>,
     beforeSend: null as null | ((e: Record<string, unknown>) => Record<string, unknown> | null),
+    initOptions: null as null | Record<string, unknown>,
   }))
 
   beforeEach(() => {
@@ -135,6 +136,7 @@ describe('what PostHog is given', () => {
       const fake = {
         init: (_key: string, opts: { loaded?: (ph: unknown) => void; before_send?: typeof state.beforeSend }) => {
           state.beforeSend = opts.before_send ?? null
+          state.initOptions = opts as Record<string, unknown>
           opts.loaded?.(fake)
           return fake
         },
@@ -175,6 +177,23 @@ describe('what PostHog is given', () => {
       properties: { $current_url: 'https://inhockia.com/search', button: 'x' },
       $set_once: { $initial_current_url: 'https://inhockia.com/search' },
     })
+  })
+
+  it('the flags request is off: it skips the hook and carries the first address', async () => {
+    const ph = await import('@/lib/posthog')
+    ph.initPostHog()
+    await vi.waitFor(() => expect(state.initOptions).not.toBeNull())
+    expect(state.initOptions!.advanced_disable_flags).toBe(true)
+  })
+
+  it("Google's second config sends no page view of its own", async () => {
+    const gtag = vi.fn()
+    ;(window as unknown as { gtag: typeof gtag }).gtag = gtag
+    const { setUserProperties } = await import('@/lib/analytics')
+    await setUserProperties('00000000-0000-4000-8000-000000000001', 'club')
+    const config = gtag.mock.calls.find((call) => call[0] === 'config')
+    expect(config?.[2]).toMatchObject({ send_page_view: false })
+    delete (window as unknown as { gtag?: unknown }).gtag
   })
 })
 
