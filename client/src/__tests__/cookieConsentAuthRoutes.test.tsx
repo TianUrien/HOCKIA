@@ -71,7 +71,7 @@ describe('CookieConsent — never on auth or onboarding routes', () => {
     expect(localStorage.getItem('hockia-cookie-consent')).toBe('declined')
   })
 
-  it.each(['/privacy-policy', '/terms'])('leaves %s readable, so people can decide', (path) => {
+  it.each(['/privacy-policy', '/terms', '/delete-account'])('leaves %s readable, so people can decide', (path) => {
     renderAt(path)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: /cookie consent/i })).toBeInTheDocument()

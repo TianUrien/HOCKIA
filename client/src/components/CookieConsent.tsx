@@ -36,7 +36,7 @@ import { Trans } from 'react-i18next'
 const AUTH_FLOW_PREFIXES = ['/signup', '/signin', '/auth', '/verify-email', '/complete-profile', '/brands/onboarding', '/forgot-password', '/reset-password', '/email-action', '/juniors-waitlist']
 
 /** Pages people read to decide: here it stays a small card at the bottom, over nothing. */
-const LEGAL_PAGES = ['/privacy-policy', '/terms']
+const LEGAL_PAGES = ['/privacy-policy', '/terms', '/delete-account']
 
 export default function CookieConsent() {
   const t = useCommonT()
