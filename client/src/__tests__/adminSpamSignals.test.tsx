@@ -96,7 +96,8 @@ describe('AdminSpamSignals', () => {
 
     const first = who.closest('tr') as HTMLElement
     expect(within(first).getByText('Same first message to many people')).toBeInTheDocument()
-    expect(within(first).getByText(/Hello, I can offer you a contract/)).toBeInTheDocument()
+    // The member's message text is never shown, even if an older server still sends it.
+    expect(screen.queryByText(/Hello, I can offer you a contract/)).not.toBeInTheDocument()
     expect(within(first).getByText('7 people')).toBeInTheDocument()
     expect(within(first).getByText('5 identical')).toBeInTheDocument()
     expect(within(first).getByText('Not sent')).toBeInTheDocument()

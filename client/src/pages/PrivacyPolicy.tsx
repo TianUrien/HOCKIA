@@ -90,7 +90,7 @@ export default function PrivacyPolicy() {
                 <li>Messages sent to other users</li>
                 <li>Profile comments</li>
                 <li>References and endorsements</li>
-                <li>Opportunity listings</li>
+                <li>Opportunity listings. If you add an email address or a phone number to an opportunity, anyone can see it, including people without an account.</li>
                 <li>Applications to opportunities (including cover letters)</li>
                 <li>Community questions and answers</li>
                 <li>Brand posts and product listings</li>
@@ -309,6 +309,7 @@ export default function PrivacyPolicy() {
                 <li>If an account that was reported is deleted, we keep the report and the minimum information needed to identify that account for up to 12 months, to protect members and to handle complaints. After that we delete it, unless the law requires us to keep it longer.</li>
                 <li>If the person who made a report deletes their account, we keep the report for the same period without their name or account details.</li>
                 <li>If we review an opportunity before it is published, or remove one that is already published, we keep a copy, our decision and the reason for up to 12 months, even if you delete your account, to handle complaints and prevent abuse.</li>
+                <li>If we block an account for breaking our rules, we keep its email address for as long as it stays blocked, even if the account is deleted, to stop that person from opening another one. We also keep the reason for the block for up to 12 months after the account is deleted or the block is lifted, to handle complaints.</li>
                 <li>Data required to be retained by law or for legal proceedings.</li>
               </ul>
               <p>
