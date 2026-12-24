@@ -217,7 +217,8 @@ export function useShortlists(): UseShortlistsResult {
       addToast(tCommon('savedLists.shortlistCreateFailed'), 'error')
       return null
     }
-    trackDbEvent('shortlist.created', 'shortlist', (data as ShortlistRow).id, { name: trimmed })
+    // The list's name is the club's own words: it is not part of the event.
+    trackDbEvent('shortlist.created', 'shortlist', (data as ShortlistRow).id)
     await refresh()
     return data as ShortlistRow
   }, [viewerId, refresh, addToast])
