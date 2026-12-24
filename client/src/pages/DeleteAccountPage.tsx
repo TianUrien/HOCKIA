@@ -39,7 +39,10 @@ export default function DeleteAccountPage() {
   useEffect(() => onConsentChange(() => setCookieAsked(getConsentStatus() === null)), [])
 
   const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('deleteAccount.email.subject'))}`
-  const ITEMS = ['item1', 'item2', 'item3', 'item4'] as const
+  const lists = [
+    { key: 'deleted', title: t('deleteAccount.deleted.title'), items: [t('deleteAccount.deleted.item1'), t('deleteAccount.deleted.item2'), t('deleteAccount.deleted.item3'), t('deleteAccount.deleted.item4')] },
+    { key: 'kept', title: t('deleteAccount.kept.title'), items: [t('deleteAccount.kept.item1'), t('deleteAccount.kept.item2'), t('deleteAccount.kept.item3'), t('deleteAccount.kept.item4'), t('deleteAccount.kept.item5')] },
+  ]
 
   return (
     <div className="min-h-screen bg-white text-ink-1" data-testid="delete-account-page">
@@ -92,11 +95,11 @@ export default function DeleteAccountPage() {
           </a>
         </section>
 
-        {(['deleted', 'kept'] as const).map((key) => (
+        {lists.map(({ key, title, items }) => (
           <section key={key} aria-labelledby={`delete-${key}`} className="mt-8">
-            <h2 id={`delete-${key}`} className={H2}>{t(`deleteAccount.${key}.title`)}</h2>
+            <h2 id={`delete-${key}`} className={H2}>{title}</h2>
             <ul className={`mt-3 list-disc space-y-2 pl-6 ${BODY}`}>
-              {ITEMS.map((item) => <li key={item}>{t(`deleteAccount.${key}.${item}`)}</li>)}
+              {items.map((item) => <li key={item}>{item}</li>)}
             </ul>
           </section>
         ))}

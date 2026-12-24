@@ -39,7 +39,7 @@ describe('/delete-account, the public page Google Play links to', () => {
     const deleted = items(en.deleteAccount.deleted)
     const kept = items(en.deleteAccount.kept)
     expect(deleted).toHaveLength(4)
-    expect(kept).toHaveLength(4)
+    expect(kept).toHaveLength(5)
     for (const item of [...deleted, ...kept]) expect(screen.getByText(item)).toBeInTheDocument()
   })
 

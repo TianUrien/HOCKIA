@@ -168,7 +168,7 @@ export default function PrivacyPolicy() {
                 Authorised Hockia staff can see activity counts for each member, such as how often they use Hockia or how many people they contact, to run the service and keep it safe. These lists do not show message text.
               </p>
               <p>
-                To stop spam, we automatically detect when the same first message is sent to many people. We keep a sample of that text for up to 90 days, and an authorised person at Hockia can review it. If it was not spam, we delete it sooner.
+                To stop spam, we automatically detect when the same first message is sent to many people. We keep a sample of that text for up to 90 days, and an authorised person at Hockia can review it.
               </p>
             </div>
           </section>
@@ -303,8 +303,7 @@ export default function PrivacyPolicy() {
                 Some data may be retained beyond account deletion in the following cases:
               </p>
               <ul className="list-disc space-y-2 pl-5 ml-4">
-                <li>Messages already delivered to other users may remain in their conversation history.</li>
-                <li>References and endorsements you provided to other users may persist on their profiles.</li>
+                <li>Our record of the emails we sent you, with your address.</li>
                 <li>Anonymized, aggregated data that cannot identify you may be retained for analytics purposes.</li>
                 <li>If an account that was reported is deleted, we keep the report and the minimum information needed to identify that account for up to 12 months, to protect members and to handle complaints. After that we delete it, unless the law requires us to keep it longer.</li>
                 <li>If the person who made a report deletes their account, we keep the report for the same period without their name or account details.</li>
