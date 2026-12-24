@@ -68,6 +68,7 @@ export const ROUTE_META: RouteMetaEntry[] = [
   { match: '/faq', title: 'Hockia FAQ – Frequently Asked Questions', description: 'Answers to common questions about Hockia, the field hockey network for players, coaches, clubs, umpires and brands.' },
   { match: '/terms', title: 'Terms & Conditions | Hockia', description: 'The terms that apply when you use Hockia.' },
   { match: '/privacy-policy', title: 'Privacy Policy | Hockia', description: 'How Hockia collects, uses and protects your data.' },
+  { match: '/delete-account', title: 'Delete your account | Hockia', description: 'How to delete your Hockia account, in the app or by email, and what is deleted.' },
   { match: '/signup', title: 'Join Hockia – Create your field hockey profile', description: 'Create a free Hockia profile as a player, coach, club, umpire or brand and get found by the field hockey world.' },
   { match: '/signup/email', title: 'Create your Hockia account with email', description: 'Sign up to Hockia with your email address.', index: false },
   { match: '/signin', title: 'Sign in | Hockia', description: 'Sign in to your Hockia account.', index: false },
