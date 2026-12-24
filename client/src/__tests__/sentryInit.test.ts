@@ -11,6 +11,7 @@ const sentryReact = vi.hoisted(() => ({
   init: vi.fn(),
   setTag: vi.fn(),
   setTags: vi.fn(),
+  addEventProcessor: vi.fn(),
 }))
 const sentryCapacitor = vi.hoisted(() => ({
   init: vi.fn(),

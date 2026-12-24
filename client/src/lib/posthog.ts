@@ -128,6 +128,11 @@ export function initPostHog(): void {
         // We fire page_view ourselves (sanitized paths — raw URLs can carry
         // profile UUIDs/usernames), and our own SPA router owns navigation.
         capture_pageview: false,
+        // No flag is in use. The flags request travels apart from events,
+        // skips before_send and carries the visit's first address; this is
+        // the option that stops it before it is built (the older
+        // advanced_disable_feature_flags still sends it).
+        advanced_disable_flags: true,
         capture_pageleave: true,
         // Every passive capture surface off: we send an explicit taxonomy, and
         // each of these would otherwise ship element text / page content to a
