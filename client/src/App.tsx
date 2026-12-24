@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { takeStackNavigation } from '@/lib/navChrome'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType, useParams } from 'react-router-dom'
+import { TypedTextOutOfAddress } from '@/components/TypedTextOutOfAddress'
 import { initializeAuth } from '@/lib/auth'
 import { logger } from '@/lib/logger'
 import { initGA, trackPageView } from '@/lib/analytics'
@@ -423,6 +424,7 @@ function App() {
       <BrowserRouter>
         <ProfileImagePreviewProvider>
         <ImageCropProvider>
+          <TypedTextOutOfAddress />
           <RouteMeta />
           <ToastContainer />
           <BlockReasonSheet />
