@@ -299,7 +299,16 @@ Push texts live in `send-push`, which must be deployed with the migration.
   drops `q`, `query`, `search`, `search_term` and `term` from addresses;
   `phCapture` and PostHog's `before_send` clean every event
   (`providerSafeProperties`); Sentry's `scrubUrl` drops the same parameters
-  and error reports carry no question text. A new event property or error
+  and error reports carry no question text. Sentry also gets addresses
+  through performance reports, spans, breadcrumbs and replay events: all are
+  cleaned (`scrubText`, `scrubReplayEvent`, `scrubReplayRecordingEvent`), and
+  only a page of our own app keeps parameter values: an address of our
+  database or of any other service keeps the names and loses every value (a
+  database filter can be what a member typed, and Google's own request repeats
+  the page address and the search term). PostHog's flags request is
+  off (`advanced_disable_flags`; no flag is in use, and that request skips
+  `before_send` and carries the first address of the visit). Every
+  `gtag('config')` passes `send_page_view: false`. A new event property or error
   extra that holds typed text must be added to those lists, not sent.
 - **The stored text of Hockia AI questions is cleared, the rows stay** (2026-12-24,
   fault 77). `discovery_events` keeps each question for the admin quality
