@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
 import { chipTone } from '@/components/ui/chipClasses'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParamsWithTypedText } from '@/hooks/useSearchParamsWithTypedText'
 import { Loader2, SearchX } from 'lucide-react'
 import { Header } from '@/components'
 import { SearchBar } from '@/components/search/SearchBar'
@@ -35,7 +35,7 @@ export default function SearchPage() {
 
 function DesktopSearchPage() {
   const t = useWorldT()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParamsWithTypedText()
   const initialQuery = searchParams.get('q') || ''
   const initialType = (searchParams.get('type') as TabType) || 'all'
 

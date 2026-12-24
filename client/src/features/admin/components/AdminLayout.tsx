@@ -10,6 +10,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { ComponentType } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { toWithTypedText } from '@/lib/typedTextParams'
 import {
   LayoutDashboard,
   Users,
@@ -369,7 +370,7 @@ export function AdminLayout() {
                   <button
                     type="button"
                     onClick={() => {
-                      navigate(`/admin/directory?query=${encodeURIComponent(searchQuery)}`)
+                      navigate(...toWithTypedText('/admin/directory', searchQuery, { param: 'query' }))
                       setShowSearchResults(false)
                       setSearchQuery('')
                     }}

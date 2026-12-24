@@ -31,7 +31,7 @@ export function CommunitySegments({ activeTab }: { activeTab: CommunityTab }) {
   const navigate = useNavigate()
   const location = useLocation()
   // The typed search rides along: each chip is a route, but not a new search.
-  const query = searchQueryOf(location.search)
+  const query = searchQueryOf(location)
   const activeRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export function CommunitySegments({ activeTab }: { activeTab: CommunityTab }) {
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => navigate(pathWithSearch(s.path, query))}
+              onClick={() => navigate(...pathWithSearch(s.path, query))}
               className={`relative flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold transition-colors after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] ${
                 chipTone(active)
               }`}

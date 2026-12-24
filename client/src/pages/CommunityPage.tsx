@@ -17,7 +17,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SearchClearButton } from '@/components/ui/SearchClearButton'
-import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useSearchParamsWithTypedText } from '@/hooks/useSearchParamsWithTypedText'
 import { Search, SlidersHorizontal, Loader2, X, ChevronDown } from 'lucide-react'
 import { Header } from '@/components'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
@@ -76,7 +77,7 @@ export default function CommunityPage() {
   const { tab } = useParams<{ tab?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const [searchParams] = useSearchParams()
+  const [searchParams] = useSearchParamsWithTypedText()
   const [refreshKey, setRefreshKey] = useState(0)
   // Viewer role drives the lane order on the All tab (Slice B+):
   // a player wants to see "Featured clubs" first because that's
@@ -225,7 +226,7 @@ export default function CommunityPage() {
   const layoutUnknown = isPhone && scopePending && scopeHint === null && activeTab === 'all'
   const clubLayout = clubView || layoutUnknown
 
-  // Lifted filter state. searchQuery is seeded from the URL ?q= param
+  // Lifted filter state. searchQuery is seeded from the entry's typed text
   // on first mount via the hook's initial value; the sync effects
   // below keep them aligned afterwards.
   const filtersState = useCommunityFiltersState(memberRoleFilter, searchParams.get('q') ?? '')
@@ -257,7 +258,7 @@ export default function CommunityPage() {
   // words and drops the picked filters. A role tab is a filter picked by hand too.
   const searchEveryone = activeTab !== 'all' || filtersState.hasActiveFilters ? () => {
     filtersState.clearFiltersKeepSearch()
-    if (activeTab !== 'all') navigate(pathWithSearch(roleToPath('all'), searchQuery))
+    if (activeTab !== 'all') navigate(...pathWithSearch(roleToPath('all'), searchQuery))
   } : undefined
   // Removable active-filter chips shown below the search bar; its length is also
   // the "Filters · N" badge count. Role is intentionally excluded (the chip row
@@ -490,7 +491,7 @@ export default function CommunityPage() {
                 resultCount={isNarrowed || scopeNarrows ? filteredCount : totalCount}
                 videoCount={videoCount}
                 euCount={euCount}
-                onSelectRole={(role) => navigate(pathWithSearch(roleToPath(role), searchQuery))}
+                onSelectRole={(role) => navigate(...pathWithSearch(roleToPath(role), searchQuery))}
               />
 
               {/* All · Players · Coaches · Clubs · Brands · Umpires */}
@@ -599,7 +600,7 @@ export default function CommunityPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => (tabEscapesScope ? navigate(pathWithSearch(roleToPath(scopedRole), searchQuery)) : setShowEveryone((v) => !v))}
+                    onClick={() => (tabEscapesScope ? navigate(...pathWithSearch(roleToPath(scopedRole), searchQuery)) : setShowEveryone((v) => !v))}
                     className="-my-3.5 flex min-h-[44px] flex-shrink-0 items-center whitespace-nowrap pl-2 text-xs font-semibold text-hockia-primary transition active:scale-95 hover:underline"
                   >
                     {scopeReshaping ? t('page.showEveryone') : scopedRole === 'coach' ? t('page.showCoachesOnly') : t('page.showPlayersOnly')}

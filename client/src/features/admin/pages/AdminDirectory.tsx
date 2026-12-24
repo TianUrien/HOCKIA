@@ -6,7 +6,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { formatAdminDate, formatAdminDateTime } from '../utils/formatDate'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParamsWithTypedText } from '@/hooks/useSearchParamsWithTypedText'
 import {
   Search,
   RefreshCw,
@@ -42,7 +42,7 @@ import {
 const PAGE_SIZE = 50
 
 export function AdminDirectory() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParamsWithTypedText()
   const [profiles, setProfiles] = useState<AdminProfileListItem[]>([])
   const [totalCount, setTotalCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
