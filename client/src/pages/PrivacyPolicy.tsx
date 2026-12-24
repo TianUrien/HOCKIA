@@ -1,5 +1,5 @@
 import { Shield, ArrowLeft } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import CookieChoiceButton from '@/components/CookieChoiceButton'
 
 export default function PrivacyPolicy() {
@@ -277,7 +277,7 @@ export default function PrivacyPolicy() {
               <ul className="list-disc space-y-3 pl-5 ml-4">
                 <li><strong>Access:</strong> You can view and access all your personal data through your profile and Settings page at any time.</li>
                 <li><strong>Correction:</strong> You can edit and update your profile information, career history, and other personal data directly on the Platform.</li>
-                <li><strong>Deletion:</strong> You can permanently delete your account and all associated data through the Settings page. Upon deletion, we remove your profile, messages, applications, media files, career history, notifications, connections, references, push subscriptions, and stored files.</li>
+                <li><strong>Deletion:</strong> You can permanently delete your account and all associated data through the Settings page. Upon deletion, we remove your profile, messages, applications, media files, career history, notifications, connections, references, push subscriptions, and stored files. <Link to="/delete-account" className="font-medium text-brand-text underline underline-offset-2">How to delete your account</Link>.</li>
                 <li><strong>Notification preferences:</strong> You can control which notifications you receive (opportunities, applications, friend requests, references, messages, profile views) and how you receive them (email, push) through the Settings page.</li>
                 <li><strong>Withdrawing permission:</strong> You can change your cookie answer at any time, as described in section 6.</li>
                 <li><strong>Browse anonymously:</strong> You can enable anonymous browsing in Settings to hide your profile visits from other users' analytics.</li>

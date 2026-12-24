@@ -64,6 +64,7 @@ import { CreateStartHost } from '@/components/create/CreateStartHost'
 // Developers behind a footer link. Kept out of the eager shell so the
 // initial-load gzip budget keeps headroom (2026-09-21: 477KB / 480KB).
 const SettingsPage = lazyWithRetry(() => import('@/pages/SettingsPage'))
+const DeleteAccountPage = lazyWithRetry(() => import('@/pages/DeleteAccountPage'))
 const ContactModal = lazyWithRetry(() => import('@/components/ContactModal'))
 const KeyboardShortcutsModal = lazyWithRetry(() => import('@/components/KeyboardShortcutsModal'))
 const GetReadySheet = lazyWithRetry(() => import('@/components/marketplace/GetReadySheet').then((m) => ({ default: m.GetReadySheet })))
@@ -469,6 +470,7 @@ function App() {
                 <Route path="/reset-password" element={<ErrorBoundary fallback={<RouteErrorFallback />}><ResetPassword /></ErrorBoundary>} />
                 <Route path="/privacy-policy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<Terms />} />
+                <Route path="/delete-account" element={<DeleteAccountPage />} />
                 <Route path="/oauth/consent" element={<ErrorBoundary fallback={<RouteErrorFallback />}><OAuthConsentPage /></ErrorBoundary>} />
                 <Route path="/es" element={IS_NATIVE ? <Navigate to="/" replace /> : <ErrorBoundary fallback={<RouteErrorFallback />}><LandingRoute /></ErrorBoundary>} />
                 <Route path="/about" element={<AboutRoute />} />
