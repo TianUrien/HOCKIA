@@ -69,7 +69,7 @@ export interface TodayData {
   read_at: string
   today: string
   attention: { reports_pending: number; reports_oldest_at: string | null; expiring: number; expiring_publishers: number } | null
-  answers: { goal: number; sent: number; answered: number; applicants_30d: number; applicants_30d_unanswered: number; waiting: number; top_publishers: { publishers: number; waiting: number } | null } | null
+  answers: { goal: number; sent: number; answered: number; applicants_30d: number; applicants_30d_unanswered: number; applicants_30d_unanswered_recent?: number; waiting: number; top_publishers: { publishers: number; waiting: number } | null } | null
   signings: { goal: number; confirmed: number; accepted_unconfirmed: number } | null
   return: { goal: number; month: string | null; measurable: number | null; returned: number | null; month_complete: boolean | null; pending_month: string | null; pending_joined: number | null; pending_from: string | null; members: number } | null
   growth: { blocks: { starts: string; n: number }[]; latest: number; before: number | null; unknown_origin: number; unknown_origin_ios: number } | null
@@ -113,7 +113,8 @@ export function attentionRows(a: NonNullable<TodayData['attention']>, readAt: st
       detail: a.expiring_publishers === 1
         ? 'Es de 1 club o entrenador que todavía no respondió.'
         : `Son de ${n(a.expiring_publishers)} clubes y entrenadores que todavía no respondieron.`,
-      action: 'Ver quiénes son',
+      // The list of who they are comes with Oportunidades (slice C).
+      action: 'Ver oportunidades',
       to: '/admin/opportunities',
     })
   }
@@ -140,6 +141,8 @@ export function answersCard(a: NonNullable<TodayData['answers']>): CardText {
     verdict: rate == null ? null : verdict(rate, a.goal),
     detail: a.applicants_30d > 0
       ? `De las ${n(a.applicants_30d)} personas que se postularon en 30 días, ${n(a.applicants_30d_unanswered)} siguen sin respuesta.`
+        // Many of them only just applied: said so the number does not read worse than it is.
+        + ((a.applicants_30d_unanswered_recent ?? 0) > 0 ? ` De esas, ${n(a.applicants_30d_unanswered_recent ?? 0)} se postularon en los últimos 3 días.` : '')
       : null,
     note: a.top_publishers
       ? {
@@ -211,39 +214,39 @@ export interface PortalSection {
 const waiting = (key: string) => `/admin/settings?seccion=${key}`
 
 export const SECTIONS: PortalSection[] = [
-  { key: 'hoy', label: 'Hoy', detail: 'Lo que tenés que mirar primero', to: '/admin/overview', old: [
+  { key: 'hoy', label: 'Hoy', detail: 'Lo que tienes que mirar primero', to: '/admin/overview', old: [
     { path: '/admin/monthly-report', label: 'Informe mensual', detail: 'El resumen de cada mes' },
   ] },
   { key: 'objetivos', label: 'Objetivos', detail: 'Las metas al 31 de marzo', to: waiting('objetivos'), old: [] },
   { key: 'usuarios', label: 'Usuarios', detail: 'Quiénes son, de dónde vienen, dónde se traban', to: waiting('usuarios'), old: [
-    { path: '/admin/users', label: 'Opportunity Analytics', detail: 'Jugadores, clubes y marcas' },
-    { path: '/admin/countries', label: 'Countries', detail: 'Miembros por país' },
-    { path: '/admin/attribution', label: 'Attribution', detail: 'De dónde llegan' },
-    { path: '/admin/ecosystem', label: 'Ecosystem reach', detail: 'Alcance fuera de Hockia' },
+    { path: '/admin/users', label: 'Análisis de oportunidades', detail: 'Jugadores, clubes y marcas' },
+    { path: '/admin/countries', label: 'Países', detail: 'Miembros por país' },
+    { path: '/admin/attribution', label: 'Origen', detail: 'De dónde llegan' },
+    { path: '/admin/ecosystem', label: 'Alcance', detail: 'Alcance fuera de Hockia' },
   ] },
   // Clubes opens today's clubs directory until its own page is built.
   { key: 'clubes', label: 'Clubes', detail: 'Clubes, ligas y regiones del mundo', to: '/admin/world', old: [] },
   { key: 'oportunidades', label: 'Oportunidades', detail: 'Del interés al fichaje', to: '/admin/opportunities', old: [] },
   { key: 'uso', label: 'Uso', detail: 'Qué hacen y si vuelven', to: waiting('uso'), old: [
-    { path: '/admin/engagement', label: 'User Engagement', detail: 'Tiempo y visitas' },
-    { path: '/admin/feature-usage', label: 'Feature Usage', detail: 'Qué partes se usan' },
-    { path: '/admin/product-health', label: 'Funnels & Retention', detail: 'Pasos y regreso' },
-    { path: '/admin/messaging-health', label: 'Messaging Health', detail: 'Chats y respuestas' },
-    { path: '/admin/feed', label: 'Feed & Content', detail: 'Publicaciones' },
-    { path: '/admin/community', label: 'Community', detail: 'Preguntas y respuestas' },
-    { path: '/admin/discovery', label: 'Discovery', detail: 'Búsquedas y Hockia AI' },
-    { path: '/admin/ai-opinions', label: 'AI Opinions', detail: 'Opiniones de Hockia AI' },
-    { path: '/admin/hockia-ai-feedback', label: 'Hockia AI Feedback', detail: 'Lo que dicen de las respuestas' },
-    { path: '/admin/feedback', label: 'User Feedback', detail: 'Mensajes de los miembros' },
-    { path: '/admin/app-ratings', label: 'App Ratings', detail: 'Calificaciones de la app' },
-    { path: '/admin/account-deletions', label: 'Account Deletions', detail: 'Por qué se van' },
-    { path: '/admin/preferences', label: 'User Preferences', detail: 'Ajustes elegidos' },
+    { path: '/admin/engagement', label: 'Uso por miembro', detail: 'Tiempo y visitas' },
+    { path: '/admin/feature-usage', label: 'Uso por función', detail: 'Qué partes se usan' },
+    { path: '/admin/product-health', label: 'Embudos y regreso', detail: 'Pasos y regreso' },
+    { path: '/admin/messaging-health', label: 'Mensajes', detail: 'Chats y respuestas' },
+    { path: '/admin/feed', label: 'Publicaciones', detail: 'Publicaciones' },
+    { path: '/admin/community', label: 'Preguntas y respuestas', detail: 'Lo que se pregunta en Community' },
+    { path: '/admin/discovery', label: 'Búsquedas', detail: 'Búsquedas y Hockia AI' },
+    { path: '/admin/ai-opinions', label: 'Opiniones de Hockia AI', detail: 'Opiniones de Hockia AI' },
+    { path: '/admin/hockia-ai-feedback', label: 'Respuestas de Hockia AI', detail: 'Lo que dicen de las respuestas' },
+    { path: '/admin/feedback', label: 'Comentarios', detail: 'Mensajes de los miembros' },
+    { path: '/admin/app-ratings', label: 'Calificaciones', detail: 'Calificaciones de la app' },
+    { path: '/admin/account-deletions', label: 'Cuentas eliminadas', detail: 'Por qué se van' },
+    { path: '/admin/preferences', label: 'Preferencias', detail: 'Ajustes elegidos' },
   ] },
   { key: 'seguridad', label: 'Seguridad', detail: 'Denuncias, spam y bloqueos', to: waiting('seguridad'), old: [
-    { path: '/admin/reports', label: 'Content Reports', detail: 'Denuncias para revisar' },
-    { path: '/admin/spam-signals', label: 'Spam signals', detail: 'Cuentas con señales de spam' },
-    { path: '/admin/member-blocks', label: 'Member blocks', detail: 'Bloqueos entre miembros' },
-    { path: '/admin/sign-in-traffic', label: 'Sign-in traffic', detail: 'Intentos de ingreso' },
+    { path: '/admin/reports', label: 'Denuncias', detail: 'Denuncias para revisar' },
+    { path: '/admin/spam-signals', label: 'Señales de spam', detail: 'Cuentas con señales de spam' },
+    { path: '/admin/member-blocks', label: 'Bloqueos entre miembros', detail: 'Bloqueos entre miembros' },
+    { path: '/admin/sign-in-traffic', label: 'Intentos de ingreso', detail: 'Intentos de ingreso' },
   ] },
   { key: 'gastos', label: 'Gastos', detail: 'Lo que cuesta mantener Hockia', to: waiting('gastos'), old: [] },
   { key: 'herramientas', label: 'Herramientas', detail: 'Buscar, corregir, enviar', to: '/admin/settings', old: [] },

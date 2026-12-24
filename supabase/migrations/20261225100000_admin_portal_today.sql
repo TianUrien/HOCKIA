@@ -21,6 +21,9 @@
 -- calculated on its own, and a block that fails is returned as null, so the
 -- page says "No se pudo calcular" on that card and the rest still works.
 -- No names, no birth dates, no message text.
+--
+-- Needs opportunities.taken_down_at (20261223230000, the takedown change):
+-- on production this goes after or together with that release.
 
 CREATE OR REPLACE FUNCTION public.admin_base_members()
 RETURNS TABLE (id uuid, role text, joined_at timestamptz, origin text, signup_platform text)
@@ -99,7 +102,7 @@ SET search_path = public
 AS $$
 DECLARE
   v_now timestamptz := timezone('utc', now());
-  v_today date := (timezone('utc', now()))::date;      -- the open day; blocks end yesterday
+  v_today date := (timezone('utc', now()))::date;      -- the open day (UTC); blocks and windows end yesterday
   v_attention jsonb; v_answers jsonb; v_signings jsonb; v_return jsonb; v_growth jsonb; v_numbers jsonb;
 BEGIN
   IF NOT public.is_platform_admin() THEN
@@ -130,25 +133,33 @@ BEGIN
       WHERE a.status = 'pending' AND a.answered_at IS NULL AND a.opportunity_open
       GROUP BY a.publisher_id
     ),
+    -- Who to write to: never a blocked or frozen account. The total they are
+    -- measured against is still everything that waits.
     ranked AS (
       SELECT w.n, row_number() OVER (ORDER BY w.n DESC, w.publisher_id) AS pos,
              sum(w.n) OVER (ORDER BY w.n DESC, w.publisher_id) AS running,
-             sum(w.n) OVER () AS total
+             (SELECT sum(w2.n) FROM waiting w2) AS total
       FROM waiting w
+      JOIN profiles p ON p.id = w.publisher_id
+      WHERE NOT coalesce(p.is_blocked, false) AND p.frozen_minor_at IS NULL
     ),
+    -- Complete days only, ending yesterday, like the rest of the page: the
+    -- day in progress would add people who applied minutes ago.
     recent AS (
-      SELECT a.applicant_id, bool_or(a.answered_at IS NOT NULL) AS any_answer
+      SELECT a.applicant_id, bool_or(a.answered_at IS NOT NULL) AS any_answer, min(a.applied_at) AS first_applied
       FROM apps a
-      WHERE a.applied_at >= v_now - interval '30 days'
+      WHERE a.applied_at >= v_today - 30 AND a.applied_at < v_today
       GROUP BY a.applicant_id
     )
     SELECT jsonb_build_object(
       'goal', 60,
-      'sent', (SELECT count(*) FROM apps a WHERE a.applied_at >= v_now - interval '44 days' AND a.applied_at < v_now - interval '14 days'),
-      'answered', (SELECT count(*) FROM apps a WHERE a.applied_at >= v_now - interval '44 days' AND a.applied_at < v_now - interval '14 days'
+      'sent', (SELECT count(*) FROM apps a WHERE a.applied_at >= v_today - 44 AND a.applied_at < v_today - 14),
+      'answered', (SELECT count(*) FROM apps a WHERE a.applied_at >= v_today - 44 AND a.applied_at < v_today - 14
                      AND a.answered_at IS NOT NULL AND a.answered_at <= a.applied_at + interval '14 days'),
       'applicants_30d', (SELECT count(*) FROM recent),
       'applicants_30d_unanswered', (SELECT count(*) FROM recent r WHERE NOT r.any_answer),
+      -- Of those, the ones whose first application is from the last 3 days.
+      'applicants_30d_unanswered_recent', (SELECT count(*) FROM recent r WHERE NOT r.any_answer AND r.first_applied >= v_today - 3),
       'waiting', coalesce((SELECT sum(w.n) FROM waiting w), 0),
       -- The smallest group of publishers, ten at most, that holds two thirds
       -- or more of what is waiting. Absent when there is no such group.

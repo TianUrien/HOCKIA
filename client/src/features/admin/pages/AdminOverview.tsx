@@ -45,7 +45,7 @@ function Today() {
     <div className="text-[#17171C]" data-testid="admin-today">
       <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">Hoy</h1>
       <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">
-        {state.status === 'ready' ? `${longDay(state.data.today)}. Los datos llegan hasta ayer.` : 'Los datos llegan hasta ayer.'}
+        {state.status === 'ready' ? `${longDay(state.data.today)}. ` : ''}Lo pendiente es de ahora. Los demás datos llegan hasta ayer.
       </p>
 
       {state.status === 'loading' && <Card><p className="text-[15.5px] text-[#5B5B66]" role="status">Cargando los números de hoy.</p></Card>}
@@ -176,15 +176,21 @@ function Plain({ label, value, detail, before, unit = '', explanation }: { label
   const compared = before !== undefined
   return (
     <Card>
-      <div className="flex min-h-6 items-center justify-between text-[15px] font-semibold text-[#5B5B66]">
+      {/* Room for two lines, so the four numbers line up when one label wraps. */}
+      <div className="flex min-h-[2.9rem] items-start justify-between gap-2 text-[15px] font-semibold leading-snug text-[#5B5B66]">
         <span>{label}</span>
-        {explanation && <InfoButton explanation={explanation} />}
+        {explanation && <span className="mt-[11px] flex"><InfoButton explanation={explanation} /></span>}
       </div>
-      <p className="mb-1.5 mt-2 text-[42px] font-extrabold leading-[1.05] tracking-[-0.03em]">{n(value)}</p>
+      <p className="mb-1.5 mt-1 text-[42px] font-extrabold leading-[1.05] tracking-[-0.03em]">{n(value)}</p>
       <p className="mb-3 text-[15.5px] text-[#5B5B66]">{compared ? (before == null ? 'Sin semanas anteriores para comparar' : `Antes: ${n(before)}${unit}`) : detail}</p>
       {compared && <Chip tone={verdict(value, before)} against="before" />}
     </Card>
   )
+}
+
+/** The colour rule said with the goal's own numbers. */
+function colourRule(goal: number): string {
+  return `Verde: llega a ${n(goal)}. Amarillo: le falta hasta un cuarto, desde ${n(goal * 0.75)}. Rojo: menos de ${n(goal * 0.75)}.`
 }
 
 // The explanations. The three goals use the panels approved for Objetivos,
@@ -198,6 +204,7 @@ const EXPLAIN = {
       ['Qué valida', 'Que los clubes participan, y no solo publican.'],
       ['Qué no demuestra', 'Que la respuesta sea positiva. Un “esta vez no” también cuenta. Además, pocos clubes mueven mucho este número.'],
       ['Por qué 60', 'Para que recibir respuesta sea lo normal.'],
+      ['Cuándo cambia de color', colourRule(60)],
       ['Cómo se calcula', `Postulaciones enviadas hace 14 a 44 días.${d.answers ? ` Hoy: ${n(d.answers.answered)} respondidas de ${n(d.answers.sent)}.` : ''} Los cierres automáticos no cuentan.`],
     ],
   }),
@@ -209,6 +216,7 @@ const EXPLAIN = {
       ['Qué valida', 'Que Hockia logra fichajes reales, y no solo visitas o mensajes.'],
       ['Qué no demuestra', 'Que sea fácil de repetir a gran escala. Y si alguien ficha y no lo confirma, no se cuenta.'],
       ['Por qué 10', 'Uno puede ser casualidad. Diez, en 3 países o más, muestran que funciona en lugares distintos.'],
+      ['Cuándo cambia de color', colourRule(10)],
       ['Cómo se calcula', `Total de fichajes confirmados por las dos partes desde el inicio.${d.signings ? ` Hoy: ${n(d.signings.confirmed)}.` : ''}`],
     ],
   }),
@@ -220,6 +228,7 @@ const EXPLAIN = {
       ['Qué valida', 'Que Hockia mantiene el interés. Si la gente no vuelve, sumar usuarios no alcanza.'],
       ['Qué no demuestra', 'Por qué vuelven, ni si seguirán dentro de seis meses.'],
       ['Por qué 40', 'La meta es sostener 40 aunque entre mucha más gente.'],
+      ['Cuándo cambia de color', colourRule(40)],
       ['Cómo se calcula', `Por mes de registro.${d.return?.month && d.return.measurable != null && d.return.returned != null ? ` Hoy: ${n(d.return.returned)} de ${n(d.return.measurable)} personas de ${monthName(d.return.month)}${d.return.month_complete ? '' : ', un mes que todavía no está completo'}.` : ''}`],
     ],
   }),

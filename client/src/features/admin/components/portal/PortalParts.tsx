@@ -55,7 +55,7 @@ export function Meter({ value, goal }: { value: number; goal: number }) {
   const at = Math.min(100, Math.max(0.5, (value / goal) * 60))
   const label = Math.min(96, Math.max(2, at))
   return (
-    <div className="relative mb-1.5 mt-3.5 h-[74px]" role="img" aria-label={`${n(value)}. Meta ${n(goal)}.`}>
+    <div className="relative mb-3 mt-3.5 h-[74px]" role="img" aria-label={`${n(value)}. Meta ${n(goal)}.`}>
       <div className="absolute left-0 top-[34px] h-3.5 rounded-l-[7px] bg-[#F6B5B5]" style={{ width: 'calc(45% - 2px)' }} />
       <div className="absolute top-[34px] h-3.5 bg-[#FADB74]" style={{ left: '45%', width: 'calc(15% - 2px)' }} />
       <div className="absolute right-0 top-[34px] h-3.5 rounded-r-[7px] bg-[#96D3AB]" style={{ left: '60%' }} />
@@ -128,7 +128,7 @@ export function Unread({ label }: { label: string }) {
     <Card>
       <div className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</div>
       <p className="mt-2 text-[21px] font-bold leading-snug tracking-[-0.015em] text-[#17171C]">No se pudo calcular</p>
-      <p className="mt-1 text-[15.5px] text-[#5B5B66]">Probá de nuevo en unos minutos.</p>
+      <p className="mt-1 text-[15.5px] text-[#5B5B66]">Vuelve a intentar en unos minutos.</p>
     </Card>
   )
 }

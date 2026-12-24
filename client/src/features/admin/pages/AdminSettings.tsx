@@ -52,7 +52,7 @@ export function AdminSettings() {
   return (
     <div className="text-[#17171C]" data-testid="admin-tools">
       <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">Herramientas</h1>
-      <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">Para buscar, corregir y enviar. Acá no hay métricas.</p>
+      <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">Para buscar, corregir y enviar. Aquí no hay métricas.</p>
       {TOOL_GROUPS.map((group, i) => (
         <div key={group.title}>
           <h2 className={`mb-3.5 text-xl font-bold tracking-[-0.01em] ${i === 0 ? '' : 'mt-7'}`}>{group.title}</h2>

@@ -10,7 +10,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { toWithTypedText } from '@/lib/typedTextParams'
-import { AlertTriangle, ArrowLeft, Menu, X, Search, Loader2 } from 'lucide-react'
+import { ArrowLeft, Menu, X, Search, Loader2 } from 'lucide-react'
 import { searchProfiles } from '../api/adminApi'
 import { getToday } from '../api/portalApi'
 import { SECTIONS, sectionOf } from '../lib/portal'
@@ -21,6 +21,9 @@ import { isRoleAvatarRole } from '@/lib/roleAvatar'
 // New admin portal (founder approved 2026-12-24): nine sections replace the
 // 32 entries of the old sidebar. Where each old page lives until its new page
 // ships is in lib/portal.ts.
+/** Production's database, by its address: anything else is test data. */
+const REAL_DATA = String(import.meta.env.VITE_SUPABASE_URL ?? '').includes('xtertgftujnebubxgqit')
+
 export function AdminLayout() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -114,7 +117,8 @@ export function AdminLayout() {
                 type="button"
                 onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                 className="lg:hidden p-2 rounded-lg text-gray-600 hover:text-gray-700 hover:bg-gray-100 transition-colors"
-                aria-label="Toggle menu"
+                aria-label={isSidebarOpen ? 'Cerrar el menú' : 'Abrir el menú'}
+                aria-expanded={isSidebarOpen}
               >
                 {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
@@ -124,7 +128,7 @@ export function AdminLayout() {
                 className="hidden sm:flex items-center gap-2 text-gray-500 hover:text-gray-700 transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
-                <span className="text-sm">Back to App</span>
+                <span className="text-sm">Volver a la app</span>
               </a>
               <div className="hidden sm:block h-6 w-px bg-gray-200" />
               <h1 className="text-lg font-semibold text-gray-900">
@@ -138,7 +142,8 @@ export function AdminLayout() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="search"
-                  placeholder="Search users by email or name..."
+                  placeholder="Buscar por nombre o email"
+                  aria-label="Buscar por nombre o email"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onFocus={() => searchResults.length > 0 && setShowSearchResults(true)}
@@ -197,7 +202,7 @@ export function AdminLayout() {
                     }}
                     className="w-full px-4 py-2 text-sm text-purple-600 hover:bg-purple-50 transition-colors text-center font-medium"
                   >
-                    View all results in Directory →
+                    Ver todos los resultados
                   </button>
                 </div>
               )}
@@ -205,7 +210,7 @@ export function AdminLayout() {
               {/* No results message */}
               {showSearchResults && searchQuery.length >= 2 && !isSearching && searchResults.length === 0 && (
                 <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-4 text-center z-50">
-                  <p className="text-sm text-gray-500">No users found for "{searchQuery}"</p>
+                  <p className="text-sm text-gray-500">No se encontró a nadie con “{searchQuery}”.</p>
                 </div>
               )}
             </div>
@@ -215,15 +220,9 @@ export function AdminLayout() {
                 every page and got ignored after the first session. Moved
                 here as a small pill so it stays visible but unobtrusive. */}
             <div className="flex items-center gap-2 flex-shrink-0">
-              <span
-                className="hidden sm:inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-amber-50 text-amber-700 rounded-full border border-amber-200"
-                title="Actions in this portal affect real user data."
-              >
-                <AlertTriangle className="w-3 h-3" />
-                Live data
-              </span>
-              <span className="hidden sm:inline-flex px-2 py-1 text-xs font-medium bg-purple-100 text-purple-700 rounded-full">
-                Admin Portal
+              {/* Grey, no icon: amber now means "regular" on these pages. */}
+              <span className="hidden sm:inline-flex h-[30px] items-center rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">
+                {REAL_DATA ? 'Datos reales' : 'Datos de prueba'}
               </span>
             </div>
           </div>
@@ -255,7 +254,7 @@ export function AdminLayout() {
                   to={section.to}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => setIsSidebarOpen(false)}
-                  className={`flex h-11 items-center justify-between rounded-xl px-3 text-base transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] ${
+                  className={`flex h-11 items-center justify-between rounded-xl px-3 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] ${
                     isActive ? 'bg-[#F1EAFD] font-bold text-[#6C2BD9]' : 'font-semibold text-[#3F3F49] hover:bg-gray-50'
                   }`}
                 >
