@@ -21,6 +21,8 @@ import { getServiceClient } from '../_shared/supabase-client.ts'
 import { corsHeaders } from '../_shared/cors.ts'
 import { assertServiceRole } from '../_shared/webhook-auth.ts'
 import { captureException, captureMessage } from '../_shared/sentry.ts'
+import { escapeHtml } from '../_shared/html-escape.ts'
+import { emailQuotaAlertLines, type EmailQuotaAlertPayload } from '../_shared/email-quota-alert.ts'
 import { sendTrackedEmail, createLogger } from '../_shared/email-sender.ts'
 import { evaluateMarketRules, type MarketRecommendation } from '../_shared/market-rules.ts'
 
@@ -152,6 +154,23 @@ function isAiSpendAlert(payload: any): payload is AiSpendAlertPayload {
   return !!payload && payload.kind === 'ai_spend_alert'
 }
 
+/**
+ * Email quota alert (migration 20261223210000): check_email_quota_alert()
+ * queues a row with payload.kind = 'email_quota_alert', once per cycle at the
+ * warning level and once at the hold level. Same queue, same recipient.
+ */
+// deno-lint-ignore no-explicit-any
+function isEmailQuotaAlert(payload: any): payload is EmailQuotaAlertPayload {
+  return !!payload && payload.kind === 'email_quota_alert'
+}
+
+function buildEmailQuotaAlertHtml(lines: string[]): string {
+  return `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1C1830;">
+    ${lines.map((l) => `<p style="font-size: 15px; line-height: 1.5; margin: 0 0 14px;">${escapeHtml(l)}</p>`).join('\n    ')}
+    <p style="font-size: 13px; color: #6B7280; margin: 18px 0 0;">Recibes un solo aviso por nivel cada mes.</p>
+  </div>`
+}
+
 function buildAiSpendAlertHtml(p: AiSpendAlertPayload): string {
   return `
   <div style="max-width:600px;margin:0 auto;font-family:-apple-system,Segoe UI,Roboto,sans-serif;padding:24px;">
@@ -233,7 +252,18 @@ Deno.serve(async (req: Request) => {
     const record = fresh as unknown as QueueRow
 
     let email: { subject: string; html: string; text: string; templateKey: string; digest: string }
-    if (isAiSpendAlert(record.payload)) {
+    if (isEmailQuotaAlert(record.payload)) {
+      const p = record.payload
+      const { subject, lines } = emailQuotaAlertLines(p)
+      logger.info(`Email quota alert (${p.level}): ${p.used} of ${p.limit}`)
+      email = {
+        subject,
+        html: buildEmailQuotaAlertHtml(lines),
+        text: [...lines, 'Recibes un solo aviso por nivel cada mes.'].join('\n\n'),
+        templateKey: 'admin_email_quota_alert',
+        digest: 'email_quota_alert',
+      }
+    } else if (isAiSpendAlert(record.payload)) {
       const p = record.payload
       logger.info(`AI spend alert for ${p.month}: USD ${p.spend_usd} > ${p.threshold_usd}`)
       email = {
@@ -269,14 +299,15 @@ Deno.serve(async (req: Request) => {
       metadata: { digest: email.digest, queue_id: record.id },
     })
 
-    if (!result.success) {
+    // A digest held by the quota guard is dropped on purpose: no error report.
+    if (!result.success && !result.held) {
       captureMessage(`admin-market-digest send failed: ${result.error ?? 'unknown'}`, 'error', { functionName: 'admin-market-digest' })
     }
     await supabase
       .from('admin_digest_queue')
       .update(result.success
         ? { sent_at: new Date().toISOString() }
-        : { error: result.error ?? 'send failed' })
+        : { error: result.held ? 'held: monthly email allowance nearly used' : (result.error ?? 'send failed') })
       .eq('id', record.id)
 
     return new Response(JSON.stringify({ sent: result.success }), {

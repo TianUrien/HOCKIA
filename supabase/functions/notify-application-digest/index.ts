@@ -392,6 +392,13 @@ Deno.serve(async (req: Request) => {
       metadata: { digest: 'pending_applications', week_start: queueRecord.week_start },
     })
 
+    // Dropped on purpose by the quota guard (_shared/email-quota.ts): not a
+    // failure, nothing to retry, and no send is recorded.
+    if (result.held) {
+      await markProcessed()
+      return json(200, { success: true, held: true })
+    }
+
     if (!result.success) {
       await recordFailure(result.error ?? 'send failed')
       return json(500, { error: 'Failed to send digest email', details: result.error })

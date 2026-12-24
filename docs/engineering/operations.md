@@ -281,6 +281,32 @@ Push texts live in `send-push`, which must be deployed with the migration.
   that address, whatever the bounce type, single sends (messages, references)
   as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
   as `unauthorized sender` and 21 full mailboxes.
+- **Email quota guard** (2026-12-23; source: the sending account's usage page
+  read that day, 15,872 of 50,000 with the cycle resetting on the 16th at
+  15:21 UTC). One account sends everything, sign-in, confirmation and password
+  emails included, so bulk email can lock members out by using the allowance.
+  `email_quota_status()` counts the current cycle (our sends plus the sign-in
+  emails we only see as provider events). At 80% the founder gets one email;
+  at 95% a second one, and from then until the reset the senders drop bulk
+  email: opening emails, campaigns (every batch), `profile_view_digest`,
+  `application_digest`, `admin_market_digest`, `onboarding_reminder`,
+  `reference_reminder`, `club_reminder`. Everything else goes, and so do
+  in-app notices and pushes. Dropped email is not queued. The lists are in
+  `_shared/email-quota.ts`; an unplaced template is treated as essential, and
+  a status that cannot be read holds nothing. Limit, reset moment and levels
+  are `app_settings` keys starting with `email_quota_`; when the plan changes,
+  update `email_quota_monthly_limit`. To lift a hold early, raise
+  `email_quota_hold_pct`; the senders pick it up within a minute. Not known on
+  that date: whether the provider refuses or bills sends above the allowance.
+  A held email returns `held: true` from the sender: callers answer 200,
+  report nothing to Sentry and record no send, so it is never counted as
+  delivered (club reminders release their claim and look again next hour).
+  **The count reads `email_sends` rows and `email_events.resend_email_id` of
+  the current cycle. Any clean-up of those tables (account deletion, the
+  90-day and 12-month periods) must not remove or blank rows of the open
+  cycle, or the guard reads too low:** keep the row or an anonymous count
+  until the cycle closes. New templates: block email, opportunity review
+  emails and birth date emails are essential; sign-up reminders are bulk.
 - **Releasing an address from a bounce** (2026-12-23): insert one row in
   `email_suppression_releases` (lowercased address, the member's profile,
   `released_at`, reason), service role only, with the founder's OK.

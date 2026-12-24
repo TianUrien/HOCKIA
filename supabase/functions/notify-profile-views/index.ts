@@ -274,6 +274,17 @@ Deno.serve(async (req: Request) => {
     // send leaves processed_at NULL so the failure stays visible in the
     // queue (founder ruling 2026-09-24: no resend of missed digests —
     // next week's covers them — but never mark a miss as done).
+    // Dropped on purpose by the quota guard (_shared/email-quota.ts): not a
+    // failure, nothing to retry, and no send is recorded.
+    // The row stays unprocessed, like any digest that did not go out; next
+    // week's digest covers it.
+    if (result.held) {
+      logger.info('Profile view digest not sent: bulk email is on hold')
+      return new Response(JSON.stringify({ success: true, held: true }), {
+        status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     if (!result.success) {
       logger.error('Failed to send profile view digest email', { error: result.error })
       return new Response(

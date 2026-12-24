@@ -317,6 +317,15 @@ Deno.serve(async (req: Request) => {
     // by sendTrackedEmail itself; we don't retry here (one-time email).
     await markProcessed(supabase, queueRecord.id, logger)
 
+    // Dropped on purpose by the quota guard (_shared/email-quota.ts): not a
+    // failure, nothing to retry, and no send is recorded.
+    if (result.held) {
+      logger.info('Reference reminder not sent: bulk email is on hold')
+      return new Response(JSON.stringify({ success: true, held: true }), {
+        status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     if (!result.success) {
       logger.error('Failed to send reference reminder email', { error: result.error })
       return new Response(
