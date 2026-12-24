@@ -306,6 +306,17 @@ Push texts live in `send-push`, which must be deployed with the migration.
   screen with `navigate(...toWithTypedText(path, text))`. A test fails if any
   file builds `?q=<value>` again. Screen-only helpers live in
   `lib/typedTextParams` so they stay out of the first-load file.
+- **No admin report returns what members typed in Search** (2026-12-24).
+  `admin_get_search_quality` was removed: no page called it, it listed the
+  typed search terms, and its click figures were counted from that text, so
+  they moved when the text is cleared at 89 days. Search figures, if wanted,
+  are designed without the text.
+- **Deleting an account empties `user_id` on all its events** (2026-12-24,
+  read on staging and production). The foreign key does it row by row: a
+  staging test account with 537,491 events could not be deleted inside the
+  120 s statement limit. Production's largest member had 8,110 events that
+  day (99th percentile 2,278, median 128), so real deletions are far from
+  it. Look again if events per member grow by an order of magnitude.
 - **Typed text never goes to an outside provider** (2026-12-24, fault 78).
   What a member types in Search or asks Hockia AI stays in our database, on
   its own clock. `trackSearch` sends the kind of search only; `sanitizePath`

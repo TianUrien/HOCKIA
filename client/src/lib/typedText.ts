@@ -14,7 +14,7 @@
 
 /** Address parameters that hold typed text: `q` (Search, Community, Hockia AI)
  *  and `query` (the admin directory, where it can be a member's email). */
-export const TYPED_PARAMS = ['q', 'query'] as const
+const TYPED_PARAMS = ['q', 'query'] as const
 export type TypedParam = (typeof TYPED_PARAMS)[number]
 export type TypedText = Partial<Record<TypedParam, string>>
 

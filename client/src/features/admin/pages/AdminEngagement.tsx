@@ -7,7 +7,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { formatAdminDate } from '../utils/formatDate'
 import { Link } from 'react-router-dom'
-import { stateWithTypedText } from '@/lib/typedText'
 import {
   Clock,
   RefreshCw,
@@ -199,8 +198,9 @@ export function AdminEngagement() {
       label: '',
       render: (_value, row) => (
         <Link
-          to="/admin/directory"
-          state={stateWithTypedText(null, { query: row.email })}
+          // The member's id, not their email: no personal data in the address,
+          // and the link still works when opened in a new tab.
+          to={`/admin/directory?profile=${row.user_id}`}
           className="text-purple-600 hover:text-purple-800"
           title="View user details"
         >
