@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Trans } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { buttonClassName } from '@/components/ui/buttonClasses'
@@ -8,6 +8,7 @@ import { useSiteT } from '@/i18n/ns/site'
 import { chooseLanguage } from '@/i18n/saveLanguage'
 import type { UiLanguage } from '@/i18n/languages'
 import { useAuthStore } from '@/lib/auth'
+import { getConsentStatus, onConsentChange } from '@/lib/cookieConsent'
 import { signInPath } from '@/lib/redirectIntent'
 
 const SUPPORT_EMAIL = 'team@inhockia.com'
@@ -32,6 +33,10 @@ export default function DeleteAccountPage() {
   const [language, setLanguage] = useState<UiLanguage>(currentLanguage())
   const other: UiLanguage = language === 'en' ? 'es' : 'en'
   const signedIn = useAuthStore((s) => !!s.user)
+  // Until the cookie question is answered its card sits over the bottom of
+  // the screen: leave room so the last lines can be scrolled clear of it.
+  const [cookieAsked, setCookieAsked] = useState(() => getConsentStatus() === null)
+  useEffect(() => onConsentChange(() => setCookieAsked(getConsentStatus() === null)), [])
 
   const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('deleteAccount.email.subject'))}`
   const ITEMS = ['item1', 'item2', 'item3', 'item4'] as const
@@ -55,7 +60,7 @@ export default function DeleteAccountPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[640px] px-5 pb-16 pt-8">
+      <main className={`mx-auto max-w-[640px] px-5 pt-8 ${cookieAsked ? 'pb-[420px] lg:pb-16' : 'pb-16'}`}>
         <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.03em] [text-wrap:balance]">{t('deleteAccount.title')}</h1>
         <p className={`mt-3 ${BODY}`}>{t('deleteAccount.intro')}</p>
 
