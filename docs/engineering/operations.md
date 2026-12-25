@@ -281,6 +281,11 @@ Push texts live in `send-push`, which must be deployed with the migration.
   covers real addresses only, so any number of such members can exist. They get
   no email at all: every sender must skip an empty address, and the shared
   sender does. In a batch, one empty recipient would make Resend refuse all.
+- **`profiles.email` follows the account's email** (2026-12-25). A trigger on
+  `auth.users`, `trg_sync_profile_email_from_auth`, copies a confirmed change to
+  the profile, which is what every sender reads. It never blocks the change; if
+  it cannot copy, Postgres logs a warning that starts with
+  `sync_profile_email_from_auth`. It is our only trigger on `auth.users`.
 - **Apple private relay needs the sender registered** (2026-12-23, same
   source). Mail to `@privaterelay.appleid.com` bounced with `550 5.1.1
   unauthorized sender`, on days with one send as on days with hundreds, so
