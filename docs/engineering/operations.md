@@ -654,6 +654,29 @@ Measured from Argentina. The cost is the first trip from the CDN location to Sup
 
 What works is having the photo in the browser before the tap: the Community grid downloads the full-screen photo of each card on screen (`lib/imageWarm.ts` `preloadAhead`, `lib/memberAhead.ts`). The next step, if the first photo of a session still matters, is serving photos from storage that is distributed worldwide instead of one European region; that has a monthly cost and needs the founder's decision.
 
+## Reported files, and videos that must go (2026-12-25, source: migration 20261228120000)
+
+What was reported stays while the report is open and 7 days after it closes;
+nothing else a person has is frozen by a report. "Open" is `report_still_open()`.
+
+| What | Kept by | Goes |
+|---|---|---|
+| Photos of a reported post | the post itself | `storage-cleanup`, by night |
+| Profile photo of a report about a member, even if changed since | `reported_profile_photos`, written when the report is made | same |
+| Reported video its owner deletes | `kept_videos`; the video's own row goes at once, so no list and no new link | same job, from Cloudflare |
+| Video we took down, alone or in a post | its takedown | 30 days after it |
+| Video of a post its owner deleted | nothing | the next night |
+
+`storage-cleanup` answers with `videos: { eligible, removed, failed, skipped }`.
+`failed` is tried again the next night (`kept_videos.attempts`, `last_error`);
+`skipped` means held, or no Cloudflare keys in that environment. Deleting an
+account waits for nothing except a hold. A permit already given plays for up to
+an hour. A held file is never deleted from here.
+
+**Release order: the migration before `video-delete`, `storage-cleanup`,
+`delete-account` and `admin-actions`.** Before it, `video-delete` refuses every
+deletion, on purpose.
+
 ## Hold one file (2026-12-25, source: migrations 20261227100000 and 20261228100000)
 
 Hides what was reported without deleting it, for a serious case. First
@@ -748,9 +771,7 @@ file, from the decision; an attempt that held nothing, from the attempt), then
 as its record, except for a wrong file, where it keeps its own date.
 
 **Not built yet:** content that is not illegal but breaks our rules stays held.
-Its own ending (30 days to undo, then deleted), the deletion of videos we took
-down, and keeping a reported photo or video its owner removes are the next
-change.
+Its own ending (30 days to undo, then deleted) is the next change.
 
 No date ends a hold. The founder gets an email after 30 days and every 30 days
 (`admin_digest_email`), which says how many days, and whose button opens the report. Seguridad says how many
