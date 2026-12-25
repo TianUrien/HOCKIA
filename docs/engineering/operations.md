@@ -548,7 +548,7 @@ security.md section 6.
 
 Never run `supabase config push` against a hosted project: `config.toml` holds local-development values, and the push would replace the hosted auth settings with them (site URL, redirect URLs, password rules, email confirmation, MFA, Apple sign-in). Source: its own diff against staging, 2026-11-18, declined before anything changed.
 
-`email_change.html` is not applied to any hosted project yet (2026-12-25). Its two logos (`hockia-lockup-ink-outline-96h.png`, `hockia-lockup-white-96h.png`) were not on inhockia.com that day, only on staging: publish the web first, check both answer `image/png`, then apply the template; until it is, the member gets the provider's own mail, in English and without a logo. Its text "Open the link in both emails" depends on "Secure email change", which was on in production on 2026-12-25.
+`email_change.html` is on staging since 2026-12-25 and not on production yet. Its two logos (`hockia-lockup-ink-outline-96h.png`, `hockia-lockup-white-96h.png`) were not on inhockia.com that day, only on staging: publish the web first, check both answer `image/png`, then apply the template; the template asks for them on the project's own Site URL, so staging shows staging's. Until production has it, the member gets the provider's own mail, in English and without a logo. Its text "Open the link in both emails" depends on "Secure email change", which was on in production on 2026-12-25.
 
 Asking again, or for another address, cancels the link sent before, but only once a minute has passed: before that the server answers `over_email_send_rate_limit` and the first link keeps working (staging, 2026-12-25).
 

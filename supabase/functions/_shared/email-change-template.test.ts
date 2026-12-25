@@ -9,9 +9,10 @@ function render(source: string, v: { es: boolean; email: string; newEmail: strin
   let s = source.replace(/{{-? \/\*[\s\S]*?\*\/ -?}}\s*/g, '').replace(/{{-? \$\w+ := [^}]*}}\s*/g, '')
   const block = /{{ if \$(es|first) }}((?:(?!{{ (?:if|end))[\s\S])*?){{ else }}((?:(?!{{ (?:if|end))[\s\S])*?){{ end }}/
   while (block.test(s)) s = s.replace(block, (_m, k, yes, no) => ((k === 'es' ? v.es : v.email === '') ? yes : no))
-  return s.replaceAll('{{ .Email }}', v.email).replaceAll('{{ .NewEmail }}', v.newEmail).replaceAll('{{ .ConfirmationURL }}', 'https://x.test/verify')
+  return s.replaceAll('{{ .Email }}', v.email).replaceAll('{{ .NewEmail }}', v.newEmail).replaceAll('{{ .ConfirmationURL }}', 'https://x.test/verify').replaceAll('{{ .SiteURL }}', 'https://x.test')
 }
-const text = (html: string) => html.replace(/<(style|head)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
+/** What a person reads: the body, without its tags. */
+const text = (html: string) => html.slice(html.indexOf('<body')).split('<').map((p) => p.slice(p.indexOf('>') + 1)).join('').replace(/\s+/g, ' ')
 const cases = [
   [false, '', 'Confirm your email', 'news about your account at sofia@email.com.'],
   [true, '', 'Confirma tu email', 'novedades de tu cuenta en sofia@email.com.'],
@@ -31,7 +32,8 @@ Deno.test('email change: a first email and a change, in both languages, with not
   }
 })
 
-Deno.test('email change: the same colours as the shared shell, light and dark', () => {
+Deno.test('email change: the same colours as the shared shell, light and dark, and logos that exist', async () => {
   for (const c of [EMAIL_LIGHT.bg, EMAIL_LIGHT.ink, EMAIL_LIGHT.mut, EMAIL_DARK.bg, EMAIL_DARK.ink, EMAIL_DARK.mut, EMAIL_BUTTON]) assertStringIncludes(file, c)
   assertStringIncludes(file, 'prefers-color-scheme: dark')
+  for (const logo of file.match(/brand\/email\/[a-z0-9-]+\.png/g) ?? []) await Deno.stat(new URL(`../../../client/public/${logo}`, import.meta.url))
 })
