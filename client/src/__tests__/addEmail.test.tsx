@@ -3,7 +3,6 @@
  * email add one from Home or Settings, and it is confirmed from their inbox.
  */
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type FakeUser = { id: string; email?: string; new_email?: string }
@@ -29,7 +28,7 @@ vi.mock('@/hooks/useCoachPulseMode', () => ({ useCoachPulseMode: () => ['talent'
 vi.mock('@/hooks/useSearchAppearances', () => ({ useSearchAppearances: () => ({ summary: null }) }))
 
 import { useNextStep } from '@/components/home/v1/useNextStep'
-import { NextStepCard } from '@/components/home/v1/NextStepCard'
+import AddEmailCard from '@/components/home/v1/AddEmailCard'
 import AddEmailSheet from '@/components/settings/AddEmailSheet'
 import { checkPendingEmail, sendEmailLink } from '@/lib/accountEmail'
 
@@ -45,8 +44,8 @@ beforeEach(() => {
   state.store.profile = { id: 'u1', role: 'player', avatar_url: null, career_entry_count: 0, profile_completeness_pct: 100 }
 })
 
-describe('Home card', () => {
-  it('leads for every role without an email, and never shows with one', () => {
+describe('the card', () => {
+  it('leads Activity for every role without an email, and never shows with one', () => {
     for (const role of ['player', 'coach', 'club', 'brand', 'umpire']) {
       state.store.profile = { id: 'u1', role, avatar_url: null }
       state.store.user = user()
@@ -56,10 +55,19 @@ describe('Home card', () => {
     }
   })
 
-  it('"Not now" sends it to the end, also on the next visit', async () => {
-    render(<MemoryRouter><NextStepCard onCompose={vi.fn()} /></MemoryRouter>)
-    fireEvent.click(screen.getAllByRole('button', { name: /Add your email/ })[0])
+  it('is on Home only for a member without an email', () => {
+    state.store.user = user({ email: 'a@b.co' })
+    const { container } = render(<AddEmailCard />)
+    expect(container.innerHTML).toBe('')
+  })
+
+  it('"Not now" takes it off Home and puts it last in Activity, also on the next visit', async () => {
+    const { unmount } = render(<AddEmailCard />)
+    fireEvent.click(screen.getByRole('button', { name: /Add your email/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Not now' }))
+    expect(screen.queryByTestId('home-add-email')).toBeNull()
+    unmount(); render(<AddEmailCard />)
+    expect(screen.queryByTestId('home-add-email')).toBeNull()
     const k = keys()
     expect(k[0]).toBe('photo')
     expect(k[k.length - 1]).toBe('email')

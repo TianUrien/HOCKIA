@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Camera, Check, FileText, LineChart, Mail, User } from 'lucide-react'
 import { getImageUrl } from '@/lib/imageUrl'
@@ -13,9 +13,6 @@ import { HOME_V1_MODULES, recordModuleImpression, recordNextStepImpression, trac
 import { navState } from '@/lib/navSource'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useHomeT } from '@/i18n/ns/home'
-import { lazyWithRetry } from '@/lib/lazyWithRetry'
-
-const AddEmailSheet = lazyWithRetry(() => import('@/components/settings/AddEmailSheet'))
 
 /**
  * Next step (Figma 60:140 / H5 64:326): ONE purple card, the highest-priority
@@ -25,12 +22,11 @@ const AddEmailSheet = lazyWithRetry(() => import('@/components/settings/AddEmail
  */
 export function NextStepCard({ onCompose }: { onCompose: () => void }) {
   const t = useHomeT()
-  const { steps, loading, run, markDone, emailNotNow } = useNextStep()
+  const { steps, loading, run, markDone } = useNextStep()
   const navigate = useNavigate()
   const showAi = useHockiaAiSheet((st) => st.show)
   const trackRef = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
-  const [addingEmail, setAddingEmail] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   // Motion 95:1012 §3: the resolved card leaves (−24 pt, 150 ms), the next enters (+24 pt, 250 ms).
   const [leaving, setLeaving] = useState<string | null>(null)
@@ -58,12 +54,6 @@ export function NextStepCard({ onCompose }: { onCompose: () => void }) {
       trackNextStepAction(step.key, 'open', 'home_v1')
       trackModuleClick(HOME_V1_MODULES.nextStep.id, HOME_V1_MODULES.nextStep.position, 'hockia_ai_builder')
       showAi('home', 'builder')
-      return
-    }
-    if (step.action === 'add_email') {
-      trackNextStepAction(step.key, 'open', 'home_v1')
-      trackModuleClick(HOME_V1_MODULES.nextStep.id, HOME_V1_MODULES.nextStep.position, 'add_email')
-      setAddingEmail(true)
       return
     }
     if (step.action === 'confirm_availability') {
@@ -133,7 +123,6 @@ export function NextStepCard({ onCompose }: { onCompose: () => void }) {
           ))}
         </div>
       )}
-      {addingEmail && <Suspense fallback={null}><AddEmailSheet open surface="home" onClose={() => setAddingEmail(false)} onNotNow={emailNotNow} /></Suspense>}
     </section>
   )
 }

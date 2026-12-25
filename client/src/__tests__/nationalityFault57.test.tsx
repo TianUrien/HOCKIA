@@ -138,7 +138,7 @@ describe('Home › nationality card', () => {
   it('one card at a time on Home: nationality first, the country card on a later visit', () => {
     const home = src('pages/HomePage.tsx')
     expect(home).toContain('const askNationality = useAskNationalityOnce()')
-    expect(home).toContain('{askNationality === null ? null : askNationality ? <NationalityCard /> : <CountryConfirmCard />}')
+    expect(home).toContain('const question = askNationality === null ? null : askNationality ? <NationalityCard /> : <CountryConfirmCard />')
   })
 
   it('a profile that arrives after Home is drawn still gets the card, and the choice holds for the visit', () => {
