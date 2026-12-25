@@ -670,6 +670,19 @@ export interface OpportunitySearchOutcome {
   appliedInAsked: number
 }
 
+const OWN_POSITION = /\b(?:my (?:position|role)s?|mi posici[oó]n)\b/i
+/**
+ * "Find opportunities that fit me" and close wording (fault 75): a goalkeeper
+ * who asks for what fits wants goalkeeper roles. "For me" alone is not here:
+ * "Show me all open roles for me" is the way back to every role.
+ */
+const FITS_ME = new RegExp([
+  String.raw`\b(?:fit(?:s|ting)?|suit(?:s|ed|able)?|match(?:es|ing)?|right|good|ideal|perfect)(?: (?:for|to|with))? (?:me|my profile)\b`,
+  String.raw`\b(?:encaj|coincid|compatib)\p{L}*(?: bien| mejor)? con(?:migo| mi perfil)(?!\p{L})`,
+  String.raw`\bme (?:encaj|convien|conveng)\p{L}*`,
+  String.raw`\b(?:para|seg[uú]n) mi perfil(?!\p{L})`,
+].join('|'), 'iu')
+
 /**
  * Parse → filter → widen empty geography (country → its region →
  * worldwide; a region asked directly → worldwide). Only geography is ever
@@ -686,8 +699,8 @@ export function runOpportunitySearch(
   appliedRows: OpportunityRow[] = [],
 ): OpportunitySearchOutcome {
   const criteria = parseOpportunityQuery(query, viewer, countries)
-  // "for my position" → the viewer's own position(s).
-  if (!criteria.positions.length && /\b(?:my (?:position|role)s?|mi posici[oó]n)\b/i.test(query) && viewer.position) {
+  // "for my position" and, for a player, "that fit me" → their own position(s).
+  if (!criteria.positions.length && (OWN_POSITION.test(query) || (viewer.role === 'player' && FITS_ME.test(query))) && viewer.position) {
     criteria.positions = [viewer.position, viewer.secondaryPosition].filter((p): p is string => !!p)
   }
 
