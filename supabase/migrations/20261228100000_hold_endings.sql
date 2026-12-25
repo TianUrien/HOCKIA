@@ -290,7 +290,8 @@ BEGIN
   SELECT array_agg(h.id) INTO v_ids FROM file_holds h
    WHERE h.state IN ('returned', 'deleted', 'failed')
      AND (CASE WHEN h.state = 'failed' THEN (h.held_at AT TIME ZONE 'utc')::date
-               ELSE coalesce(h.answer_date, (h.released_at AT TIME ZONE 'utc')::date) END + interval '12 months')::date <= v_today
+               WHEN h.release_reason = 'wrong_file' THEN (h.released_at AT TIME ZONE 'utc')::date
+               ELSE h.answer_date END + interval '12 months')::date <= v_today
      AND NOT EXISTS (SELECT 1 FROM file_hold_files f WHERE f.hold_id = h.id AND f.active)
      AND NOT EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'held-files' AND split_part(o.name, '/', 1) = h.id::text);
   IF v_ids IS NULL THEN RETURN 0; END IF;
