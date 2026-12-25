@@ -51,7 +51,7 @@ export interface AccountMailRefusal { cause: 'bounced' | 'complained'; at: strin
 
 /**
  * The rule for a message about the person's own account (it was closed, it is
- * open again). Stricter evidence than the rule above: only a permanent bounce
+ * open again): only a permanent bounce
  * or a spam complaint stops it. A temporary bounce or leaving the news does
  * not (Legal, 2026-12-25; most bounces on record are temporary).
  * A failed lookup lets the send go ahead, like isSuppressed.
