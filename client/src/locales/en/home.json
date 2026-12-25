@@ -451,8 +451,9 @@
       "addLogo": "Add club logo (optional)"
     },
     "draft": {
-      "restored": "Draft restored from your last session.",
-      "discard": "Discard"
+      "restored": "Draft restored",
+      "discard": "Discard",
+      "saved": "Draft saved"
     },
     "placeholder": {
       "signing": "Share something about this signing... (optional)",

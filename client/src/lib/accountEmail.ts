@@ -61,6 +61,6 @@ const laterKey = (userId: string) => `hockia-add-email-later:${userId}`
 export function postponeEmail(userId: string): void {
   try { localStorage.setItem(laterKey(userId), '1') } catch { /* the card stays first */ }
 }
-function isEmailPostponed(userId: string): boolean {
+export function isEmailPostponed(userId: string): boolean {
   try { return localStorage.getItem(laterKey(userId)) === '1' } catch { return false }
 }

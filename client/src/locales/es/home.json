@@ -487,8 +487,9 @@
       "addLogo": "Agregar logo del club (opcional)"
     },
     "draft": {
-      "restored": "Se recuperó el borrador de la última sesión.",
-      "discard": "Descartar"
+      "restored": "Borrador recuperado",
+      "discard": "Descartar",
+      "saved": "Borrador guardado"
     },
     "placeholder": {
       "signing": "Algo para contar sobre esta incorporación... (opcional)",
