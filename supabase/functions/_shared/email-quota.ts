@@ -60,6 +60,7 @@ export const ESSENTIAL_TEMPLATES: ReadonlySet<string> = new Set([
   'account_reopened',
   'admin_ai_spend_alert',
   'admin_email_quota_alert',
+  'admin_file_hold_reminder',
 ])
 
 export function emailClass(templateKey: string, isBatch: boolean): EmailClass {

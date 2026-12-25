@@ -14,12 +14,12 @@ import { Link, useNavigationType, useSearchParams } from 'react-router-dom'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { getWaitingEmails } from '../api/blockApi'
-import { getSafety, getSharedDevices, logSafetyCopy } from '../api/portalApi'
+import { getFileHolds, getSafety, getSharedDevices, logSafetyCopy } from '../api/portalApi'
 import type { WaitingEmail } from '../lib/blockReasons'
 import { n } from '../lib/portal'
 import {
-  PLACE_LABEL, UNREAD, blockReasons, legalTotals, reportRow, reportsTitle, spamTitle, waitingEmailRows, watchRows,
-  type SafetyData, type SharedDevices,
+  PLACE_LABEL, UNREAD, blockReasons, heldFilesLine, legalTotals, reportRow, reportsTitle, spamTitle, waitingEmailRows, watchRows,
+  type FileHolds, type SafetyData, type SharedDevices,
 } from '../lib/safety'
 import { BlockBars, Card, InfoButton, StatusIcon, type Explanation } from '../components/portal/PortalParts'
 import { ReportReview } from '../components/portal/ReportReview'
@@ -47,12 +47,19 @@ const SOLID = 'inline-flex h-11 flex-none items-center justify-center rounded-fu
 function Safety() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [reviewing, setReviewing] = useState<string | null>(null)
+  // ?reporte=<id> (the reminder email about held files) opens that report.
+  const [params, setParams] = useSearchParams()
+  const [reviewing, setReviewing] = useState<string | null>(() => params.get('reporte'))
+  const closeReview = () => {
+    setReviewing(null)
+    if (params.has('reporte')) setParams((p) => { p.delete('reporte'); return p }, { replace: true })
+  }
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle')
   // Read apart from the page: it scans the events table. undefined = reading, null = failed.
   /** Emails that did not go out yet. null = could not be read. */
   const [waiting, setWaiting] = useState<WaitingEmail[] | null>([])
   const [shared, setShared] = useState<SharedDevices | null | undefined>(undefined)
+  const [holds, setHolds] = useState<FileHolds | null | undefined>(undefined)
 
   useScrollRestore(state.status !== 'loading')
   useEffect(() => { document.title = 'Seguridad | Hockia Admin' }, [])
@@ -65,6 +72,10 @@ function Safety() {
     getWaitingEmails().then(
       (rows) => { if (live) setWaiting(rows) },
       () => { if (live) setWaiting(null) },
+    )
+    getFileHolds().then(
+      (value) => { if (live) setHolds(value) },
+      () => { if (live) setHolds(null) },
     )
     getSharedDevices().then(
       (value) => { if (live) setShared(value) },
@@ -117,7 +128,7 @@ function Safety() {
       {state.status === 'ready' && (
         <>
           <Reports data={state.data} onReview={setReviewing} />
-          <Watch data={state.data} waiting={waiting} />
+          <Watch data={state.data} waiting={waiting} holds={holds} onReview={setReviewing} />
           <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:items-start">
             <div className="grid gap-4">
               <Spam data={state.data} />
@@ -138,7 +149,7 @@ function Safety() {
         </>
       )}
 
-      <ReportReview reportId={reviewing} onClose={() => setReviewing(null)} onDone={() => { setReviewing(null); reload() }} />
+      <ReportReview reportId={reviewing} onClose={closeReview} onDone={() => { closeReview(); reload() }} />
     </div>
   )
 }
@@ -191,9 +202,11 @@ function Reports({ data, onReview }: { data: SafetyData; onReview: (id: string) 
   )
 }
 
-function Watch({ data, waiting }: { data: SafetyData; waiting: WaitingEmail[] | null }) {
+function Watch({ data, waiting, holds, onReview }: { data: SafetyData; waiting: WaitingEmail[] | null; holds: FileHolds | null | undefined; onReview: (id: string) => void }) {
   if (!data.watch) return <div className="mt-4"><Unreadable label="Conviene mirar" /></div>
   const rows = [...waitingEmailRows(waiting ?? []), ...watchRows(data.watch)]
+  const held = holds === undefined ? null : heldFilesLine(holds)
+  const heldReport = holds?.report_id ?? null
   return (
     <Card className="mt-4">
       <h2 className="text-[19px] font-bold tracking-[-0.01em]">Conviene mirar</h2>
@@ -218,6 +231,12 @@ function Watch({ data, waiting }: { data: SafetyData; waiting: WaitingEmail[] | 
         <p className="mt-3 text-[15.5px] leading-[1.4] text-[#5B5B66]">
           Además, {data.watch.grey === 1 ? '1 cuenta nueva llegó' : `${n(data.watch.grey)} cuentas nuevas llegaron`} al límite de su primera semana. No parece spam.
         </p>
+      )}
+      {held && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
+          <p className="min-w-0 flex-1 basis-[240px] text-[15.5px] leading-[1.4] text-[#5B5B66]">{held}</p>
+          {heldReport && <button type="button" onClick={() => onReview(heldReport)} className={TONAL} aria-label="Ver el reporte con archivos retenidos">Ver</button>}
+        </div>
       )}
     </Card>
   )
