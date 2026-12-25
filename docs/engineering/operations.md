@@ -79,6 +79,12 @@ with a dashboard editor and not with an MCP `apply_migration` tool
 
 ### 2.3 Edge functions
 
+**Email images: the web goes first.** Emails load their logos from the website
+(`/brand/email/`). An address that does not exist there yet answers 200 with the
+web page, so the image is broken in every email already sent. When a function
+uses a new image, publish the web first, open the image's address, then deploy
+the function. Staging and production alike (2026-12-25, block emails).
+
 Deploy only the functions whose source changed, with the correct gateway
 flag:
 

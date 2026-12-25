@@ -8,7 +8,7 @@ import {
 
 const api = vi.hoisted(() => ({
   getSafety: vi.fn(), getSharedDevices: vi.fn(), getReportDetail: vi.fn(), actOnReport: vi.fn(), getWatchAccounts: vi.fn(), markWatchAccount: vi.fn(), logSafetyCopy: vi.fn(),
-  blockUser: vi.fn(),
+  getBlockState: vi.fn(), blockAccount: vi.fn(), sendAccountEmail: vi.fn(), getWaitingEmails: vi.fn(),
 }))
 vi.mock('@/features/admin/api/portalApi', () => ({
   getSafety: () => api.getSafety(),
@@ -19,7 +19,13 @@ vi.mock('@/features/admin/api/portalApi', () => ({
   markWatchAccount: (...a: unknown[]) => api.markWatchAccount(...a),
   logSafetyCopy: () => api.logSafetyCopy(),
 }))
-vi.mock('@/features/admin/api/adminApi', () => ({ blockUser: (...a: unknown[]) => api.blockUser(...a) }))
+vi.mock('@/features/admin/api/blockApi', () => ({
+  getBlockState: (id: string) => api.getBlockState(id),
+  blockAccount: (input: unknown) => api.blockAccount(input),
+  sendAccountEmail: (...a: unknown[]) => api.sendAccountEmail(...a),
+  getWaitingEmails: () => api.getWaitingEmails(),
+  setBlockEmail: vi.fn(),
+}))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 import { AdminReports } from '@/features/admin/pages/AdminReports'
@@ -66,7 +72,10 @@ beforeEach(() => {
   api.getWatchAccounts.mockResolvedValue({ read_at: READ_AT, rows: [ACCOUNT] })
   api.markWatchAccount.mockResolvedValue(undefined)
   api.logSafetyCopy.mockResolvedValue(undefined)
-  api.blockUser.mockResolvedValue(undefined)
+  api.getBlockState.mockImplementation((id: string) => Promise.resolve({ id, name: 'Cuenta Reportada', role: 'player', language: 'es', blocked: false, frozen: false, is_self: false, notice: null }))
+  api.blockAccount.mockResolvedValue({ already_blocked: false })
+  api.sendAccountEmail.mockResolvedValue({ state: 'sent', at: READ_AT })
+  api.getWaitingEmails.mockResolvedValue([])
 })
 
 describe('a waiting report, in words', () => {
@@ -162,7 +171,7 @@ describe('Seguridad page', () => {
     expect(buttons).toHaveLength(3)
     expect(buttons[0].className).toContain('bg-[#6C2BD9]')
     expect(buttons[1].className).not.toContain('bg-[#6C2BD9] ')
-    expect(screen.getByText('10 cuentas más con señales de spam en 7 días')).toBeInTheDocument()
+    expect(screen.getByText('10 cuentas nuevas con señales de spam en 7 días')).toBeInTheDocument()
     expect(screen.getByText('Pocos casos')).toBeInTheDocument()
     expect(screen.getByText('36 de 36')).toBeInTheDocument()
     expect(await screen.findByText('Otras 2 comparten solo la red, una señal débil')).toBeInTheDocument()
@@ -222,12 +231,17 @@ describe('reviewing a report', () => {
     expect(sheet.queryByRole('radio', { name: /Bajar el contenido/ })).not.toBeInTheDocument()
 
     fireEvent.click(sheet.getByRole('radio', { name: /Bloquear la cuenta/ }))
-    expect(sheet.getByRole('button', { name: 'Bloquear la cuenta' })).toBeDisabled()
+    // Blocking asks for its reason on its own screen.
+    expect(sheet.queryByLabelText('Motivo')).not.toBeInTheDocument()
+    expect(sheet.getByRole('button', { name: 'Seguir' })).toBeEnabled()
+
+    fireEvent.click(sheet.getByRole('radio', { name: /Cerrar sin hacer nada/ }))
+    expect(sheet.getByRole('button', { name: 'Cerrar el reporte' })).toBeDisabled()
     fireEvent.change(sheet.getByLabelText('Motivo'), { target: { value: '  ab ' } })
-    expect(sheet.getByRole('button', { name: 'Bloquear la cuenta' })).toBeDisabled()
-    fireEvent.change(sheet.getByLabelText('Motivo'), { target: { value: '  Se hace pasar por otra jugadora.  ' } })
-    fireEvent.click(sheet.getByRole('button', { name: 'Bloquear la cuenta' }))
-    await waitFor(() => expect(api.actOnReport).toHaveBeenCalledWith('r1', 'block', 'Se hace pasar por otra jugadora.'))
+    expect(sheet.getByRole('button', { name: 'Cerrar el reporte' })).toBeDisabled()
+    fireEvent.change(sheet.getByLabelText('Motivo'), { target: { value: '  Ya lo hablamos.  ' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Cerrar el reporte' }))
+    await waitFor(() => expect(api.actOnReport).toHaveBeenCalledWith('r1', 'close', 'Ya lo hablamos.'))
     await waitFor(() => expect(api.getSafety).toHaveBeenCalledTimes(2))
   })
 
@@ -256,14 +270,14 @@ describe('reviewing a report', () => {
 
   it('a reported post shows its text and a link, never the media, before offering to hide it', async () => {
     api.getReportDetail.mockResolvedValue({ ...DETAIL, place: 'post', category: 'inappropriate_content', content_type: 'post', content_id: 'c1', can_takedown: true,
-      content: { found: true, excerpt: 'Texto de la publicación', post_id: 'c1', profile_id: null, profile_role: null, hidden: false } })
+      content: { found: true, excerpt: 'Texto de la publicación', post_id: 'c1', profile_id: null, profile_role: null, hidden: false, has_photos: true } })
     const sheet = await open()
     expect(await sheet.findByText('Texto de la publicación')).toBeInTheDocument()
     expect(sheet.getByText('Las fotos y los videos no se muestran aquí.')).toBeInTheDocument()
     expect(sheet.getByRole('link', { name: 'Abrir la publicación' })).toHaveAttribute('href', '/post/c1')
     expect(sheet.queryByRole('img')).not.toBeInTheDocument()
     expect(sheet.getByRole('radio', { name: /Bajar el contenido/ })).toBeInTheDocument()
-    expect(sheet.getByText('Deja de verse en Hockia. Se puede deshacer durante 30 días.')).toBeInTheDocument()
+    expect(sheet.getByText('Deja de verse en Hockia y sus fotos se borran a los 30 días. Si puede ser un delito, no lo bajes: bloquea la cuenta y sigue la guía.')).toBeInTheDocument()
   })
 
   it('content that is gone or already hidden cannot be taken down', async () => {
@@ -314,7 +328,7 @@ describe('accounts to look at', () => {
     fireEvent.change(sheet.getByLabelText('Motivo'), { target: { value: 'Es una marca conocida' } })
     fireEvent.click(sheet.getByRole('button', { name: 'Marcar que no es spam' }))
     await waitFor(() => expect(api.markWatchAccount).toHaveBeenCalledWith('p9', 'not_spam', 'Es una marca conocida'))
-    expect(api.blockUser).not.toHaveBeenCalled()
+    expect(api.blockAccount).not.toHaveBeenCalled()
     await waitFor(() => expect(api.getWatchAccounts).toHaveBeenCalledTimes(2))
   })
 
@@ -330,14 +344,16 @@ describe('accounts to look at', () => {
     await waitFor(() => expect(api.markWatchAccount).toHaveBeenCalledWith('p9', 'looked', 'Dos jugadores no querían contacto'))
   })
 
-  it('blocks through the same block the directory uses, with the reason', async () => {
+  it('blocks through the block screen, not with a free text', async () => {
     show('/admin/reports?ver=cuentas')
     fireEvent.click(await screen.findByRole('button', { name: 'Revisar a Marca A' }))
     const sheet = within(await screen.findByRole('dialog'))
     fireEvent.click(sheet.getByRole('radio', { name: /Bloquear la cuenta/ }))
-    fireEvent.change(sheet.getByLabelText('Motivo'), { target: { value: 'Escribe a todos lo mismo' } })
-    fireEvent.click(sheet.getByRole('button', { name: 'Bloquear la cuenta' }))
-    await waitFor(() => expect(api.blockUser).toHaveBeenCalledWith('p9', 'Escribe a todos lo mismo'))
+    fireEvent.click(sheet.getByRole('button', { name: 'Seguir' }))
+    const block = within(await screen.findByRole('dialog', { name: 'Bloquear cuenta' }))
+    fireEvent.click(await block.findByRole('radio', { name: /Spam o publicidad/ }))
+    fireEvent.click(block.getByRole('button', { name: 'Bloquear y avisar' }))
+    await waitFor(() => expect(api.blockAccount).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'p9', reasonKey: 'spam', section: 5, notify: true })))
     expect(api.markWatchAccount).not.toHaveBeenCalled()
   })
 })

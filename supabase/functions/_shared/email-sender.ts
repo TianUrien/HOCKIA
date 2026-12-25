@@ -19,7 +19,7 @@ declare const Deno: { env: { get(key: string): string | undefined } }
 // @ts-ignore: Deno URL imports are resolved at runtime in Supabase Edge Functions.
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { captureException } from './sentry.ts'
-import { getSuppressedSet, isSuppressed } from './suppression.ts'
+import { accountMailRefusal, getSuppressedSet, isSuppressed, type AccountMailRefusal } from './suppression.ts'
 import { isHeldByQuota } from './email-quota.ts'
 
 // ============================================================================
@@ -80,6 +80,13 @@ export interface SendResult {
   error?: string
   /** True when the email was dropped by the quota guard (see ./email-quota.ts). */
   held?: boolean
+  /** Set when nothing was sent on purpose, so a caller that must know can tell
+   *  "sent" from "skipped": not on the test whitelist, or a suppressed address. */
+  skipped?: 'whitelist' | 'suppressed'
+  /** With accountNotice and 'suppressed': the cause and its date. */
+  refusal?: AccountMailRefusal
+  /** The mail service never gave a clear answer: the email may have left. */
+  uncertain?: boolean
 }
 
 export interface BatchSendResult {
@@ -222,12 +229,17 @@ export async function sendTrackedEmail(params: {
    *  { digest, publisher_id, week_start }) instead of fuzzy subject matching.
    *  Omitted → {} (unchanged for existing callers). */
   metadata?: Record<string, unknown>
+  /** About the person's own account (closed, open again): only a permanent
+   *  bounce or a spam complaint stops it, and it carries no unsubscribe link. */
+  accountNotice?: boolean
+  /** The mail service sends one email per key in 24 hours, whatever is retried. */
+  idempotencyKey?: string
 }): Promise<SendResult> {
   const { supabase, resendApiKey, to, subject, html, text, templateKey,
-    campaignId, recipientId, recipientRole, recipientCountry, logger, isTest, metadata } = params
+    campaignId, recipientId, recipientRole, recipientCountry, logger, isTest, metadata, accountNotice = false, idempotencyKey } = params
 
   if (!isRecipientAllowed(to, logger)) {
-    return { success: true }
+    return { success: true, skipped: 'whitelist' }
   }
 
   // Near the monthly allowance, bulk email gives way to sign-in email. Not an
@@ -236,12 +248,15 @@ export async function sendTrackedEmail(params: {
     return { success: false, held: true, error: 'quota_hold' }
   }
 
-  if (await isSuppressed(supabase, to, logger)) {
+  if (accountNotice) {
+    const refusal = await accountMailRefusal(supabase, to, logger)
+    if (refusal) return { success: true, skipped: 'suppressed', refusal }
+  } else if (await isSuppressed(supabase, to, logger)) {
     logger.info('Recipient suppressed (bounced/complained/unsubscribed), skipping email', {
       recipient: to,
       templateKey,
     })
-    return { success: true }
+    return { success: true, skipped: 'suppressed' }
   }
 
   const tags = [
@@ -262,6 +277,7 @@ export async function sendTrackedEmail(params: {
         headers: {
           'Authorization': `Bearer ${resendApiKey}`,
           'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         },
         body: JSON.stringify({
           from: SENDER_EMAIL,
@@ -271,10 +287,12 @@ export async function sendTrackedEmail(params: {
           html,
           text,
           tags,
-          headers: {
-            'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>, <${UNSUBSCRIBE_MAILTO}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          },
+          ...(accountNotice ? {} : {
+            headers: {
+              'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>, <${UNSUBSCRIBE_MAILTO}>`,
+              'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+            },
+          }),
         }),
       })
 
@@ -308,7 +326,8 @@ export async function sendTrackedEmail(params: {
           recipientEmail: to, recipientId, recipientRole, recipientCountry,
           subject, status: 'failed', metadata: { error: lastError },
         }, logger)
-        return { success: false, error: lastError }
+        // 409: this key is already in use, so an email may be on its way.
+        return { success: false, error: lastError, ...(response.status >= 500 || response.status === 409 ? { uncertain: true } : {}) }
       }
 
       const result = await response.json()
@@ -348,7 +367,7 @@ export async function sendTrackedEmail(params: {
     recipientEmail: to, recipientId, recipientRole, recipientCountry,
     subject, status: 'failed', metadata: { error: lastError },
   }, logger)
-  return { success: false, error: lastError }
+  return { success: false, error: lastError, uncertain: true }
 }
 
 // ============================================================================

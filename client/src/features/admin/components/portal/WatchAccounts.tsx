@@ -5,17 +5,17 @@
  * server. Nothing here is automatic.
  */
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { blockUser } from '../../api/adminApi'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getWatchAccounts, markWatchAccount } from '../../api/portalApi'
 import { n } from '../../lib/portal'
 import { UNREAD, roleLabel, watchSentence, watchVerdict, type WatchAccount } from '../../lib/safety'
 import { Card, StatusIcon } from './PortalParts'
+import { BlockSheet, type BlockTarget } from './BlockSheet'
 import { DecisionSheet, type Choice } from './DecisionSheet'
 
 type State = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; rows: WatchAccount[] }
 
-const BLOCK: Choice = { key: 'block', label: 'Bloquear la cuenta', detail: 'No puede entrar más y sus sesiones se cierran.', confirm: 'Bloquear la cuenta', danger: true }
+const BLOCK: Choice = { key: 'block', label: 'Bloquear la cuenta', detail: 'Ya no puede entrar y sus sesiones se cierran.', confirm: 'Seguir', opensScreen: true }
 
 /** Two choices. Not sure? Close the sheet: the account stays on the list. */
 function choicesFor(account: WatchAccount): Choice[] {
@@ -28,6 +28,10 @@ export function WatchAccounts() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [reviewing, setReviewing] = useState<WatchAccount | null>(null)
+  const [blocking, setBlocking] = useState<BlockTarget | null>(null)
+  const navigate = useNavigate()
+  // Opened from Seguridad: the arrow goes back to the same place on it.
+  const fromSafety = (useLocation().state as { from?: string } | null)?.from === 'seguridad'
 
   useEffect(() => { document.title = 'Cuentas para mirar | Hockia Admin' }, [])
   useEffect(() => {
@@ -47,7 +51,7 @@ export function WatchAccounts() {
 
   return (
     <div className="text-[#17171C]" data-testid="admin-watch-accounts">
-      <p className="text-[15.5px]"><Link to="/admin/reports" className="font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">‹ Seguridad</Link></p>
+      <p className="text-[15.5px]"><Link to="/admin/reports" onClick={(e) => { if (fromSafety && !e.metaKey && !e.ctrlKey) { e.preventDefault(); navigate(-1) } }} className="font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">‹ Seguridad</Link></p>
       <h1 className="mt-2 text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">Cuentas para mirar</h1>
       <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">Miembros que escriben demasiado o repiten mensajes en 30 días, o que otros miembros bloquearon.</p>
 
@@ -116,8 +120,8 @@ export function WatchAccounts() {
         onClose={(afterFailure) => { setReviewing(null); if (afterFailure) setAttempt((a) => a + 1) }}
         onConfirm={async (choice, reason) => {
           if (!reviewing) return
-          if (choice === 'block') await blockUser(reviewing.profile_id, reason)
-          else await markWatchAccount(reviewing.profile_id, choice as 'not_spam' | 'looked', reason)
+          if (choice === 'block') { setBlocking({ profileId: reviewing.profile_id }); setReviewing(null); return }
+          await markWatchAccount(reviewing.profile_id, choice as 'not_spam' | 'looked', reason)
           setReviewing(null)
           setAttempt((a) => a + 1)
         }}
@@ -133,6 +137,7 @@ export function WatchAccounts() {
           </div>
         )}
       </DecisionSheet>
+      <BlockSheet target={blocking} onClose={(changed) => { setBlocking(null); if (changed) setAttempt((a) => a + 1) }} />
     </div>
   )
 }

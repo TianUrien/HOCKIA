@@ -248,6 +248,7 @@
     "loseMedia": "All uploaded photos and media",
     "loseApplications": "Applications and opportunities",
     "loseCareer": "Career history and records",
+    "keepsRecords": "We keep some records for a limited time, as explained in our Privacy Policy.",
     "typeToConfirm": "Type <word>{{word}}</word> to confirm:",
     "placeholder": "Type {{word}}",
     "cancel": "Cancel",
