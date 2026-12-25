@@ -5,7 +5,7 @@
  * (founder 2026-11-23) opens the members who blocked one account; the server
  * writes every such view to the admin audit log. Each row links to the member
  * in the User Directory and offers the existing admin block action.
- * Data: admin_get_member_blocks / admin_get_member_blockers / blockUser.
+ * Data: admin_get_member_blocks / admin_get_member_blockers.
  *
  * Below it (founder 2026-11-10): accounts that are not blocked but used the
  * same device or network as an account an admin blocked — someone coming
@@ -15,9 +15,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Ban, Eye, RefreshCw, UserX, X } from 'lucide-react'
-import { ConfirmDialog, DataTable } from '../components'
+import { DataTable } from '../components'
 import type { Action, Column } from '../components'
-import { blockUser, getBanEvasionSuspects, getMemberBlockers, getMemberBlocks } from '../api/adminApi'
+import { BlockSheet, type BlockTarget } from '../components/portal/BlockSheet'
+import { getBanEvasionSuspects, getMemberBlockers, getMemberBlocks } from '../api/adminApi'
 import type { BanEvasionSuspect, MemberBlockerRow, MemberBlockRow } from '../api/adminApi'
 import { formatAdminDate, formatAdminDateTime } from '../utils/formatDate'
 import { getRoleBadgeClasses } from '@/lib/roleColors'
@@ -41,7 +42,7 @@ export function AdminMemberBlocks() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
-  const [confirm, setConfirm] = useState<{ profile_id: string; full_name: string | null; reason: string } | null>(null)
+  const [blocking, setBlocking] = useState<BlockTarget | null>(null)
   const [who, setWho] = useState<{ profile_id: string; full_name: string | null; loading: boolean; rows: MemberBlockerRow[]; error: string | null } | null>(null)
   const [suspects, setSuspects] = useState<BanEvasionSuspect[]>([])
   const [suspectsLoading, setSuspectsLoading] = useState(true)
@@ -86,17 +87,6 @@ export function AdminMemberBlocks() {
     } catch (err) {
       logger.error('[AdminMemberBlocks] who blocked fetch failed', err)
       setWho((w) => (w && w.profile_id === row.profile_id ? { ...w, loading: false, error: err instanceof Error ? err.message : 'Failed to load who blocked this member' } : w))
-    }
-  }
-
-  const handleBlock = async () => {
-    if (!confirm) return
-    try {
-      await blockUser(confirm.profile_id, confirm.reason)
-      await Promise.all([fetchBlocks(), fetchSuspects()])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to block this account')
-      throw err
     }
   }
 
@@ -161,7 +151,7 @@ export function AdminMemberBlocks() {
       icon: <Ban className="h-4 w-4" />,
       variant: 'danger',
       disabled: (row) => row.is_blocked,
-      onClick: (row) => setConfirm({ profile_id: row.profile_id, full_name: row.full_name, reason: `Blocked by ${members(row.block_count)}` }),
+      onClick: (row) => setBlocking({ profileId: row.profile_id }),
     },
   ]
 
@@ -215,11 +205,7 @@ export function AdminMemberBlocks() {
       label: 'Block user',
       icon: <Ban className="h-4 w-4" />,
       variant: 'danger',
-      onClick: (row) => setConfirm({
-        profile_id: row.profile_id,
-        full_name: row.full_name,
-        reason: `Same ${row.match} as blocked account ${row.blocked_full_name || row.blocked_profile_id}`,
-      }),
+      onClick: (row) => setBlocking({ profileId: row.profile_id }),
     },
   ]
 
@@ -328,15 +314,7 @@ export function AdminMemberBlocks() {
         </div>
       )}
 
-      <ConfirmDialog
-        isOpen={confirm !== null}
-        onClose={() => setConfirm(null)}
-        onConfirm={handleBlock}
-        title="Block User"
-        message={`Are you sure you want to block "${confirm?.full_name || 'this account'}"? They will not be able to access the platform.`}
-        confirmLabel="Block User"
-        variant="danger"
-      />
+      <BlockSheet target={blocking} onClose={(changed) => { setBlocking(null); if (changed) void Promise.all([fetchBlocks(), fetchSuspects()]) }} />
     </div>
   )
 }

@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { profilePathForRole } from '@/lib/feedPaths'
 import { actOnReport, getReportDetail } from '../../api/portalApi'
-import { categoryLabel, placeSentence, roleLabel, type ReportAction, type ReportDetail, type ReportedContent } from '../../lib/safety'
+import { categoryLabel, placeSentence, takedownDetail, roleLabel, type ReportAction, type ReportDetail, type ReportedContent } from '../../lib/safety'
+import { BlockSheet, type BlockTarget } from './BlockSheet'
 import { DecisionSheet, type Choice } from './DecisionSheet'
 
 type State = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; detail: ReportDetail }
@@ -21,6 +22,7 @@ function contentLink(detail: ReportDetail, content: ReportedContent): { to: stri
 
 export function ReportReview({ reportId, onClose, onDone }: { reportId: string | null; onClose: () => void; onDone: () => void }) {
   const [state, setState] = useState<State>({ status: 'loading' })
+  const [blocking, setBlocking] = useState<BlockTarget | null>(null)
 
   useEffect(() => {
     if (!reportId) return
@@ -36,19 +38,24 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
   const detail = state.status === 'ready' ? state.detail : null
   const choices: Choice[] = []
   if (detail && detail.status === 'pending') {
-    if (detail.can_block) choices.push({ key: 'block', label: 'Bloquear la cuenta', detail: 'No puede entrar más y sus sesiones se cierran.', confirm: 'Bloquear la cuenta', danger: true })
-    if (detail.can_takedown) choices.push({ key: 'takedown', label: 'Bajar el contenido', detail: 'Deja de verse en Hockia. Se puede deshacer durante 30 días.', confirm: 'Bajar el contenido' })
+    if (detail.can_block) choices.push({ key: 'block', label: 'Bloquear la cuenta', detail: 'Ya no puede entrar y sus sesiones se cierran.', confirm: 'Seguir', opensScreen: true })
+    if (detail.can_takedown) choices.push({ key: 'takedown', label: 'Bajar el contenido', detail: takedownDetail(detail.category, detail.content, detail.content_type), confirm: 'Bajar el contenido' })
     choices.push({ key: 'close', label: 'Cerrar sin hacer nada', detail: 'El reporte queda revisado, sin cambios para nadie.', confirm: 'Cerrar el reporte' })
   }
 
   return (
+    <>
     <DecisionSheet
-      open={reportId !== null}
+      open={reportId !== null && blocking === null}
       title={detail ? categoryLabel(detail.category) : 'Reporte'}
       choices={choices}
       onClose={(afterFailure) => (afterFailure ? onDone() : onClose())}
       onConfirm={async (choice, reason) => {
         if (!reportId) return
+        if (choice === 'block') {
+          if (detail?.target) setBlocking({ profileId: detail.target.id, reportId })
+          return
+        }
         await actOnReport(reportId, choice as ReportAction, reason)
         onDone()
       }}
@@ -114,5 +121,7 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
         </div>
       )}
     </DecisionSheet>
+    <BlockSheet target={blocking} onClose={(changed) => { setBlocking(null); if (changed) onDone() }} />
+    </>
   )
 }

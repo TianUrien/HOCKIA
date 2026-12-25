@@ -248,6 +248,7 @@
     "loseMedia": "Todas las fotos y archivos subidos",
     "loseApplications": "Postulaciones y oportunidades",
     "loseCareer": "Trayectoria y registros",
+    "keepsRecords": "Guardamos algunos registros por un tiempo limitado, como explica nuestra Política de privacidad.",
     "typeToConfirm": "Escribe <word>{{word}}</word> para confirmar:",
     "placeholder": "Escribe {{word}}",
     "cancel": "Cancelar",

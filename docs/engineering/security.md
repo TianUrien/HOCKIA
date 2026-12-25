@@ -304,6 +304,38 @@ unless the account is a frozen minor, whose ban belongs to the age gate. The
 migration backfilled members blocked before it. Probe:
 `supabase/tests/security/admin_block_ends_sessions.probe.sql`.
 
+### 3.4b The reason for a block, and its email (2026-12-26 migration)
+
+`admin_block_account` is the way in: reason, Terms section, text for the person,
+internal note, email on or off, and the report it came from. Everything goes to
+`account_block_notices` (server only). Do not put a reason anywhere else:
+
+- `profiles.blocked_reason` is readable through the API, so it only says
+  `recorded`; `admin_audit_logs` has who and when, never the reason.
+- `admin_block_user(uuid, text)` stays for older admin pages: its text becomes
+  the internal note and the email waits.
+- The email is sent by `admin-actions` (`send_block_email`,
+  `send_reopen_email`), which takes the row with `claim_block_email` first, so
+  two clicks never send two. It uses `accountNotice` in `sendTrackedEmail`: an
+  unsubscribe does not stop it, a bounce or a complaint does. A skipped send is
+  written down as failed, never as sent.
+  Each send carries an idempotency key (notice and text): the mail service
+  delivers it once in 24 hours, however often it is retried. When there was no
+  clear answer the state is `unknown` and the text can no longer change.
+- Only a permanent bounce or a spam complaint stops an email about the person's
+  own account (`account_mail_refusal`); a temporary bounce does not. If the email
+  bounces after it left, `resend-webhook` puts it back as failed
+  (`record_block_email_bounce`).
+- The Terms section must fit the reason (`block_reason_fits_section`); section 9
+  only goes with a risk to a minor. Keep it in step with `blockReasons.ts`.
+- Frozen under-18 accounts never get it.
+- Kept while the block is in force, then 12 months after it is lifted or the
+  account is deleted (`purge_expired_block_records()`, daily, 03:29 UTC).
+  `banned_emails` keeps the address and the date after that, nothing else.
+- Client: a 403 `account_blocked` signs the person out (`lib/accountBlocked.ts`).
+
+Probe: `supabase/tests/security/block_reason_and_email.probe.sql`.
+
 ### 3.4a A blocked account cannot write (2026-12-25)
 
 An admin block bans the account and ends its sessions, but an access token

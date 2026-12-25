@@ -12,7 +12,8 @@ import { Link } from 'react-router-dom'
 import { Ban, RefreshCw, Send, ShieldAlert } from 'lucide-react'
 import { ConfirmDialog, DataTable } from '../components'
 import type { Action, Column } from '../components'
-import { blockUser, getSpamSignals, sendRemovedAccountNotice } from '../api/adminApi'
+import { getSpamSignals, sendRemovedAccountNotice } from '../api/adminApi'
+import { BlockSheet, type BlockTarget } from '../components/portal/BlockSheet'
 import type { SpamSignalRow } from '../api/adminApi'
 import { formatAdminDate, formatAdminDateTime } from '../utils/formatDate'
 import { getRoleBadgeClasses } from '@/lib/roleColors'
@@ -34,7 +35,8 @@ export function AdminSpamSignals() {
   const [error, setError] = useState<string | null>(null)
   const [daysFilter, setDaysFilter] = useState<DaysFilter>(30)
   const [page, setPage] = useState(1)
-  const [confirm, setConfirm] = useState<{ type: 'block' | 'notice'; row: SpamSignalRow } | null>(null)
+  const [confirm, setConfirm] = useState<{ type: 'notice'; row: SpamSignalRow } | null>(null)
+  const [blocking, setBlocking] = useState<BlockTarget | null>(null)
   /** profile id → how many people the notice just reached. */
   const [sent, setSent] = useState<Record<string, number>>({})
 
@@ -55,17 +57,6 @@ export function AdminSpamSignals() {
 
   useEffect(() => { document.title = 'Spam signals | Hockia Admin' }, [])
   useEffect(() => { void fetchSignals() }, [fetchSignals])
-
-  const handleBlock = async () => {
-    if (!confirm) return
-    try {
-      await blockUser(confirm.row.profile_id, `Spam signal: ${signalLabel(confirm.row).toLowerCase()}`)
-      await fetchSignals()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to block this account')
-      throw err
-    }
-  }
 
   const handleSendNotice = async () => {
     if (!confirm) return
@@ -158,7 +149,7 @@ export function AdminSpamSignals() {
       icon: <Ban className="h-4 w-4" />,
       variant: 'danger',
       disabled: (row) => row.is_blocked,
-      onClick: (row) => setConfirm({ type: 'block', row }),
+      onClick: (row) => setBlocking({ profileId: row.profile_id }),
     },
     {
       label: 'Send safety notice',
@@ -171,7 +162,6 @@ export function AdminSpamSignals() {
     },
   ]
 
-  const name = confirm?.row.full_name || 'this account'
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
@@ -225,15 +215,7 @@ export function AdminSpamSignals() {
         pagination={total > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, totalCount: total, onPageChange: setPage } : undefined}
       />
 
-      <ConfirmDialog
-        isOpen={confirm?.type === 'block'}
-        onClose={() => setConfirm(null)}
-        onConfirm={handleBlock}
-        title="Block User"
-        message={`Are you sure you want to block "${name}"? They will not be able to access the platform.`}
-        confirmLabel="Block User"
-        variant="danger"
-      />
+      <BlockSheet target={blocking} onClose={(changed) => { setBlocking(null); if (changed) void fetchSignals() }} />
 
       <ConfirmDialog
         isOpen={confirm?.type === 'notice'}

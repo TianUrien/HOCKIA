@@ -26,13 +26,17 @@ import {
   Pencil,
 } from 'lucide-react'
 import { DataTable, ConfirmDialog, EditUserModal, VerifyProfileDialog, type VerifyMetadata } from '../components'
+import { sendAccountEmail } from '../api/blockApi'
+import { BlockRecord } from '../components/portal/BlockRecord'
+import { BlockSheet, type BlockTarget } from '../components/portal/BlockSheet'
+import { EmailStatus } from '../components/portal/EmailStatus'
+import type { EmailOutcome } from '../lib/blockReasons'
 import { logger } from '@/lib/logger'
 import type { Column, Action } from '../components'
 import type { AdminProfileListItem, AdminProfileDetails, ProfileSearchParams } from '../types'
 import {
   searchProfiles,
   getProfileDetails,
-  blockUser,
   unblockUser,
   setTestAccount,
   setProfileVerified,
@@ -68,10 +72,13 @@ export function AdminDirectory() {
   // Confirm dialogs
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean
-    type: 'block' | 'unblock' | 'mark-test' | 'unmark-test' | 'verify' | 'unverify'
+    type: 'unblock' | 'mark-test' | 'unmark-test' | 'verify' | 'unverify'
     profile: AdminProfileListItem | null
-  }>({ isOpen: false, type: 'block', profile: null })
-  const [blockReason, setBlockReason] = useState('')
+  }>({ isOpen: false, type: 'unblock', profile: null })
+  const [blocking, setBlocking] = useState<BlockTarget | null>(null)
+  /** What happened to the email after an unblock. */
+  const [reopened, setReopened] = useState<{ profile: AdminProfileListItem; email: EmailOutcome } | null>(null)
+  const [recordKey, setRecordKey] = useState(0)
 
   const fetchProfiles = useCallback(async () => {
     setIsLoading(true)
@@ -158,17 +165,20 @@ export function AdminDirectory() {
     }
   }
 
-  const handleBlockUser = async () => {
-    if (!confirmDialog.profile) return
-    await blockUser(confirmDialog.profile.id, blockReason || undefined)
-    setBlockReason('')
-    await fetchProfiles()
+  // The account is already open: the email says so, and never undoes it.
+  const sendReopened = async (profile: AdminProfileListItem) => {
+    setReopened({ profile, email: { state: 'sending' } })
+    const email = await sendAccountEmail(profile.id, 'reopened')
+    setReopened((r) => (r?.profile.id === profile.id ? { profile, email } : r))
+    setRecordKey((k) => k + 1)
   }
 
   const handleUnblockUser = async () => {
     if (!confirmDialog.profile) return
-    await unblockUser(confirmDialog.profile.id)
+    const profile = confirmDialog.profile
+    await unblockUser(profile.id)
     await fetchProfiles()
+    await sendReopened(profile)
   }
 
   const handleToggleTestAccount = async () => {
@@ -343,7 +353,7 @@ export function AdminDirectory() {
       label: 'Block User',
       icon: <Ban className="w-4 h-4" />,
       variant: 'danger',
-      onClick: (row) => setConfirmDialog({ isOpen: true, type: 'block', profile: row }),
+      onClick: (row) => setBlocking({ profileId: row.id }),
       disabled: (row) => row.is_blocked,
     },
     {
@@ -397,6 +407,16 @@ export function AdminDirectory() {
           Refresh
         </button>
       </div>
+
+      {reopened && (
+        <div className="rounded-2xl border border-[#E6E6EB] bg-white p-4 text-[16px] text-[#17171C]" data-testid="reopened-email">
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-bold">{reopened.profile.full_name || 'La cuenta'} está activa otra vez</p>
+            <button type="button" onClick={() => setReopened(null)} className="-my-2 min-h-[44px] px-2 text-[15px] font-semibold text-[#6C2BD9]">Cerrar</button>
+          </div>
+          <EmailStatus outcome={reopened.email} onSend={() => void sendReopened(reopened.profile)} />
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="bg-white rounded-xl border border-gray-200 p-4">
@@ -683,24 +703,8 @@ export function AdminDirectory() {
                   </div>
                 </div>
 
-                {/* Blocked Info */}
-                {selectedProfile.profile.is_blocked && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                    <h4 className="text-sm font-semibold text-red-800 mb-2">
-                      Account Blocked
-                    </h4>
-                    {selectedProfile.profile.blocked_at && (
-                      <p className="text-sm text-red-600">
-                        Blocked on: {formatAdminDateTime(selectedProfile.profile.blocked_at)}
-                      </p>
-                    )}
-                    {selectedProfile.profile.blocked_reason && (
-                      <p className="text-sm text-red-600 mt-1">
-                        Reason: {selectedProfile.profile.blocked_reason}
-                      </p>
-                    )}
-                  </div>
-                )}
+                {/* The block, its email, or the email after an unblock */}
+                <BlockRecord profileId={selectedProfile.profile.id} reloadKey={recordKey} />
 
                 {/* ID for reference */}
                 <div className="pt-4 border-t border-gray-200">
@@ -715,17 +719,12 @@ export function AdminDirectory() {
       )}
 
       {/* Confirm Dialogs */}
-      <ConfirmDialog
-        isOpen={confirmDialog.isOpen && confirmDialog.type === 'block'}
-        onClose={() => {
-          setConfirmDialog({ ...confirmDialog, isOpen: false })
-          setBlockReason('')
+      <BlockSheet
+        target={blocking}
+        onClose={(changed) => {
+          setBlocking(null)
+          if (changed) { setRecordKey((k) => k + 1); void fetchProfiles() }
         }}
-        onConfirm={handleBlockUser}
-        title="Block User"
-        message={`Are you sure you want to block "${confirmDialog.profile?.full_name || confirmDialog.profile?.email}"? They will not be able to access the platform.`}
-        confirmLabel="Block User"
-        variant="danger"
       />
 
       <ConfirmDialog
@@ -733,7 +732,7 @@ export function AdminDirectory() {
         onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
         onConfirm={handleUnblockUser}
         title="Unblock User"
-        message={`Are you sure you want to unblock "${confirmDialog.profile?.full_name || confirmDialog.profile?.email}"? They will regain access to the platform.`}
+        message={`Are you sure you want to unblock "${confirmDialog.profile?.full_name || confirmDialog.profile?.email}"? They will regain access to the platform and get an email that says so.`}
         confirmLabel="Unblock User"
         variant="warning"
       />

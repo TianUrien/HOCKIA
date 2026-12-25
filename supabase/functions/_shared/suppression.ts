@@ -134,6 +134,25 @@ export async function isSuppressed(supabase: SupabaseClient, to: string, logger:
   return rows.some((row) => countsAsSuppressed(row, releasedAt))
 }
 
+/** Why an address can take no email about its own account, and since when. */
+export interface AccountMailRefusal { cause: 'bounced' | 'complained'; at: string | null }
+
+/**
+ * The rule for a message about the person's own account (it was closed, it is
+ * open again). Stricter evidence than the rule above: only a permanent bounce
+ * or a spam complaint stops it. A temporary bounce or leaving the news does
+ * not (Legal, 2026-12-25; most bounces on record are temporary).
+ * A failed lookup lets the send go ahead, like isSuppressed.
+ */
+export async function accountMailRefusal(supabase: SupabaseClient, to: string, logger: Logger): Promise<AccountMailRefusal | null> {
+  const { data, error } = await supabase.rpc('account_mail_refusal', { p_email: to })
+  if (error) {
+    logger.warn('Account mail refusal check failed; allowing send', { error: error.message })
+    return null
+  }
+  return (data as AccountMailRefusal | null) ?? null
+}
+
 /** Batch. Returns the lowercased addresses to leave out. */
 export async function getSuppressedSet(supabase: SupabaseClient, emails: string[], logger: Logger): Promise<Set<string>> {
   // Per address: a row no release forgives, and the newest bounce seen.

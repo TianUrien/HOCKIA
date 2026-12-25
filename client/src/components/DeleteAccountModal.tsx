@@ -218,6 +218,7 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
             <li>{t('deleteAccount.loseApplications')}</li>
             <li>{t('deleteAccount.loseCareer')}</li>
           </ul>
+          <p className="mt-3 text-sm text-gray-600">{t('deleteAccount.keepsRecords')}</p>
         </div>
 
         {/* Optional reason */}

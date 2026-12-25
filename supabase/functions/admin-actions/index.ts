@@ -5,12 +5,14 @@ import { getCorsHeaders } from '../_shared/cors.ts'
 import { captureException, captureMessage } from '../_shared/sentry.ts'
 import { stageDeletedAccountIdentity } from '../_shared/identity-hash.ts'
 import { deleteStreamAssets } from '../_shared/cloudflare-stream.ts'
+import { sendTrackedEmail } from '../_shared/email-sender.ts'
+import { sendBlockEmail } from '../_shared/block-email.ts'
 
 // UUID format validation
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 interface AdminActionRequest {
-  action: 'delete_auth_user' | 'set_admin_status'
+  action: 'delete_auth_user' | 'set_admin_status' | 'send_block_email' | 'send_reopen_email'
   target_id: string
   params?: Record<string, any>
 }
@@ -258,6 +260,34 @@ Deno.serve(async (req) => {
             email: updatedUser.user.email
           } 
         }
+        break
+      }
+
+      // The account was closed, or is open again. The block or unblock already
+      // happened in the database; this only tells the person, and answers with
+      // what really happened to the email.
+      case 'send_block_email':
+      case 'send_reopen_email': {
+        const resendApiKey = Deno.env.get('RESEND_API_KEY')
+        if (!resendApiKey) {
+          logger.error('RESEND_API_KEY not configured')
+          result = { success: false, error: 'Email is not configured' }
+          break
+        }
+        const outcome = await sendBlockEmail({
+          client: adminClient,
+          profileId: target_id,
+          kind: action === 'send_block_email' ? 'closed' : 'reopened',
+          send: (mail) => sendTrackedEmail({ supabase: adminClient, resendApiKey, logger, accountNotice: true, ...mail }),
+        })
+        logger.info('Block email', { targetId: target_id, action, state: outcome.state, reason: outcome.error })
+        if (outcome.state !== 'nothing_to_send') {
+          await userClient.rpc('admin_log_action', {
+            p_action: action, p_target_type: 'profile', p_target_id: target_id,
+            p_old_data: null, p_new_data: null, p_metadata: { state: outcome.state },
+          })
+        }
+        result = { success: true, data: outcome }
         break
       }
 

@@ -480,16 +480,16 @@ export default function AuthCallback() {
           <p className="text-gray-600 mb-6">{error}</p>
           <div className="space-y-3">
             <button
-              onClick={() => navigate('/juniors-waitlist')}
+              onClick={() => navigate('/')}
               className="w-full px-6 py-3 bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white rounded-lg hover:opacity-90 transition-opacity font-medium"
             >
-              {t('callback.unavailableWaitlist')}
+              {t('callback.noEmailBack')}
             </button>
             <button
-              onClick={() => navigate('/')}
-              className="w-full px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+              onClick={() => navigate('/juniors-waitlist')}
+              className="w-full px-6 py-3 text-hockia-primary font-medium"
             >
-              {t('callback.noEmailBack')}
+              {t('callback.unavailableWaitlist')}
             </button>
           </div>
         </div>
