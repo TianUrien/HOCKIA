@@ -2093,6 +2093,7 @@ export type Database = {
           result_count: number
           retry_count: number
           role: string | null
+          text_cleared_at: string | null
           user_id: string | null
         }
         Insert: {
@@ -2113,6 +2114,7 @@ export type Database = {
           result_count?: number
           retry_count?: number
           role?: string | null
+          text_cleared_at?: string | null
           user_id?: string | null
         }
         Update: {
@@ -2133,6 +2135,7 @@ export type Database = {
           result_count?: number
           retry_count?: number
           role?: string | null
+          text_cleared_at?: string | null
           user_id?: string | null
         }
         Relationships: [
@@ -7954,6 +7957,15 @@ export type Database = {
         Args: { p_brand_id: string }
         Returns: undefined
       }
+      storage_cleanup_eligible: {
+        Args: { p_grace?: unknown; p_limit?: number; p_max_attempts?: number }
+        Returns: {
+          attempts: number
+          bucket_id: string
+          id: string
+          object_path: string
+        }[]
+      }
       undo_dismiss_brand_offer: {
         Args: { p_offer_id: string }
         Returns: undefined
@@ -8845,10 +8857,6 @@ export type Database = {
           null_pct: number
           total_role_users: number
         }[]
-      }
-      admin_get_search_quality: {
-        Args: { p_days?: number; p_exclude_test?: boolean }
-        Returns: Json
       }
       admin_get_signup_cohort_retention: {
         Args: { p_weeks?: number }

@@ -7,6 +7,7 @@ import { currentLanguage } from '@/i18n'
 import { aiAllowed, allDone, applyStep, streamNlSearch, type AiStep } from '@/lib/aiStream'
 import { useHockiaAiSheet, type AiScreen, type AiScreenKind } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { chatKind, chatSummary, chatTitle, forStorage, loadChat, saveChat } from '@/lib/aiChats'
+import { uuid } from '@/lib/uuid'
 
 /** Invoke nl-search, refreshing the session ONCE on a 401 then retrying. A native
  *  Capacitor session can go stale after the app is backgrounded (the refresh
@@ -435,7 +436,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
     if (meta?.roleLabel && !get().messages.length) set({ chatRoleLabel: meta.roleLabel })
 
     const userMsg: DiscoverChatMessage = {
-      id: crypto.randomUUID(),
+      id: uuid(),
       role: 'user',
       content: trimmed,
       ...(meta?.shown && meta.shown.trim() !== trimmed ? { shown: meta.shown.trim() } : {}),
@@ -443,7 +444,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
       status: 'complete',
     }
 
-    const assistantId = crypto.randomUUID()
+    const assistantId = uuid()
     const assistantPlaceholder: DiscoverChatMessage = {
       id: assistantId,
       role: 'assistant',
@@ -540,7 +541,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'Unknown error'
       logger.error('[useDiscoverChat] Error:', errMsg)
-      reportSupabaseError('discovery', err, { query: trimmed })
+      reportSupabaseError('discovery', err, { query_length: trimmed.length })
       set(s => ({
         messages: s.messages.map(m =>
           m.id === assistantId
@@ -655,7 +656,7 @@ export const useDiscoverChat = create<DiscoverChatStore>((set, get) => ({
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'Unknown error'
       logger.error('[useDiscoverChat] loadMore error:', errMsg)
-      reportSupabaseError('discovery', err, { query: msg.search_query })
+      reportSupabaseError('discovery', err, { query_length: msg.search_query?.length ?? 0 })
       set(s => ({
         messages: s.messages.map(m =>
           m.id === messageId ? { ...m, loading_more: false } : m,

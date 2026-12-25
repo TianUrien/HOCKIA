@@ -487,8 +487,9 @@
       "addLogo": "Agregar logo del club (opcional)"
     },
     "draft": {
-      "restored": "Se recuperó el borrador de la última sesión.",
-      "discard": "Descartar"
+      "restored": "Borrador recuperado",
+      "discard": "Descartar",
+      "saved": "Borrador guardado"
     },
     "placeholder": {
       "signing": "Algo para contar sobre esta incorporación... (opcional)",
@@ -747,6 +748,16 @@
     "stepAria": "{{title}}. {{cta}}",
     "stepAriaWithSubtitle": "{{title}}, {{subtitle}}. {{cta}}",
     "position": "{{current}} de {{total}}",
+    "email": {
+      "title": "Agrega tu email",
+      "subtitle": "Para no perderte un mensaje.",
+      "cta": "Agregar"
+    },
+    "emailPending": {
+      "title": "Confirma tu email",
+      "subtitle": "Abre el enlace que enviamos a {{email}}.",
+      "cta": "Ver"
+    },
     "photo": {
       "title": "Agregar una foto",
       "subtitle": "Para que clubes y jugadores/as te reconozcan.",

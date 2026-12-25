@@ -8240,10 +8240,6 @@ export type Database = {
           total_role_users: number
         }[]
       }
-      admin_get_search_quality: {
-        Args: { p_days?: number; p_exclude_test?: boolean }
-        Returns: Json
-      }
       admin_get_signup_cohort_retention: {
         Args: { p_weeks?: number }
         Returns: {
@@ -10012,6 +10008,15 @@ export type Database = {
           total_signups: number
         }[]
       }
+      record_block_email_bounce: {
+        Args: {
+          p_at: string
+          p_kind: string
+          p_permanent: boolean
+          p_profile_id: string
+        }
+        Returns: undefined
+      }
       record_app_rating_prompt_dismissed: { Args: never; Returns: undefined }
       record_app_rating_prompt_shown: { Args: never; Returns: undefined }
       record_application_view: {
@@ -10300,6 +10305,15 @@ export type Database = {
       snapshot_product_health_score: { Args: never; Returns: undefined }
       snapshot_publisher_responsiveness: { Args: never; Returns: undefined }
       staging_reset_onboarding: { Args: never; Returns: undefined }
+      storage_cleanup_eligible: {
+        Args: { p_grace?: unknown; p_limit?: number; p_max_attempts?: number }
+        Returns: {
+          attempts: number
+          bucket_id: string
+          id: string
+          object_path: string
+        }[]
+      }
       submit_app_rating: {
         Args: {
           p_app_version?: string

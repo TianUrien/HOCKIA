@@ -37,7 +37,7 @@ const TEMPLATES_IN_USE = [
   'vacancy_notification', 'application_notification', 'reference_request', 'reference_reminder',
   'reference_accepted', 'profile_view_digest', 'opportunity_renewal', 'onboarding_reminder',
   'message_digest', 'friend_request', 'club_reminder', 'club_new_applications', 'application_status',
-  'application_expiry', 'application_digest', 'admin_market_digest', 'admin_ai_spend_alert',
+  'account_closed', 'account_reopened', 'application_expiry', 'application_digest', 'admin_market_digest', 'admin_ai_spend_alert',
   'admin_email_quota_alert',
 ]
 

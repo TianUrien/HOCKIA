@@ -1,0 +1,70 @@
+/**
+ * New admin portal: one server function per page (admin_get_today for Hoy),
+ * all built on the same base sets so a number is the same everywhere.
+ */
+import { supabase } from '@/lib/supabase'
+import { reportSupabaseError } from '@/lib/sentryHelpers'
+import type { TodayData } from '../lib/portal'
+import type { ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
+
+/** A decision changed what the menu badge counts. */
+export function clearTodayCache(): void { cached = null }
+
+let cached: { at: number; value: Promise<TodayData> } | null = null
+
+/**
+ * Hoy's numbers. The menu badge and the page ask in the same second, so one
+ * answer serves both for a minute; a failure is never kept.
+ */
+export function getToday(fresh = false): Promise<TodayData> {
+  if (!fresh && cached && Date.now() - cached.at < 60_000) return cached.value
+  const value = fetchToday()
+  cached = { at: Date.now(), value }
+  value.catch(() => { if (cached?.value === value) cached = null })
+  return value
+}
+
+async function fetchToday(): Promise<TodayData> {
+  // The generated types do not list this function until they are regenerated.
+  const { data, error } = await (supabase.rpc as unknown as (fn: string) => Promise<{ data: unknown; error: unknown }>)('admin_get_today')
+  if (error || !data) {
+    reportSupabaseError('admin.today.fetch', error ?? new Error('Empty response from admin_get_today'), {}, { feature: 'admin_portal', rpc: 'admin_get_today' })
+    throw new Error('admin_get_today failed')
+  }
+  return data as TodayData
+}
+
+type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>
+
+/** One call to a portal function; a failure is reported once and thrown. */
+export async function call<T>(fn: string, args?: Record<string, unknown>, allowEmpty = false): Promise<T> {
+  const rpc = supabase.rpc.bind(supabase) as unknown as Rpc
+  const { data, error } = await rpc(fn, args)
+  if (error || (!allowEmpty && !data)) {
+    reportSupabaseError(`admin.${fn}`, error ?? new Error(`Empty response from ${fn}`), {}, { feature: 'admin_portal', rpc: fn })
+    throw new Error(`${fn} failed`)
+  }
+  return data as T
+}
+
+/** Seguridad. Always read fresh: a decision changes it. */
+export const getSafety = () => call<SafetyData>('admin_get_safety')
+
+/** Accounts sharing a device or a network with a blocked one. Its own call: it reads the events table. */
+export const getSharedDevices = () => call<SharedDevices>('admin_get_shared_devices')
+
+/** The accounts behind "Conviene mirar". Each opening is logged by the server. */
+export const getWatchAccounts = () => call<{ read_at: string; rows: WatchAccount[] }>('admin_get_watch_accounts')
+
+/** One report. Each opening is logged by the server. */
+export const getReportDetail = (reportId: string) => call<ReportDetail>('admin_get_report_detail', { p_report_id: reportId })
+
+export async function actOnReport(reportId: string, action: ReportAction, reason: string): Promise<void> {
+  await call('admin_act_on_report', { p_report_id: reportId, p_action: action, p_reason: reason })
+  cached = null // the menu badge counts waiting reports
+}
+
+export const markWatchAccount = (profileId: string, verdict: 'not_spam' | 'looked', note: string) =>
+  call('admin_mark_watch_account', { p_user_id: profileId, p_verdict: verdict, p_note: note })
+
+export const logSafetyCopy = () => call('admin_log_safety_copy', undefined, true)

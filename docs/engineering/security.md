@@ -173,6 +173,31 @@ hold **column-level** SELECT grants on `public.profiles`
   REVOKE UPDATE (date_of_birth) ON public.profiles FROM authenticated;
   ```
 
+  **Measured 2026-12-25 on production's request log** (members' own requests
+  only; our functions read as `service_role` and are not affected). Which
+  requests would the revoke break? None from the iOS or Android apps, with
+  about 250 members a day in them. On 20, 22 and 23 December, two members in
+  all, each in a browser that still runs the old PLAYR website from its cache
+  (`referer` `https://www.oplayr.com/`, `select=*` on `profiles`); none on the
+  24th. `min_version` does not reach them and is not needed for this. The
+  rehearsal below passed 8 of 8 on staging the same day. The founder closes it
+  at the beginning of January 2027: repeat the count first, on normal days (a
+  holiday says less). How to count: the project's unified logs,
+  `source='edge_logs'`, JWT role `authenticated`, path `/rest/v1/profiles`,
+  query with `select=*`, `email` or `date_of_birth`, grouped by
+  `request.headers.referer`; one day per query.
+
+  **Old domain, 2026-12-25:** `oplayr.com` expired in October 2026 and will be
+  free to buy. Production's sign-in still accepted `oplayr.com/auth/callback`
+  (with and without `www`) as a return address, so a new owner could have
+  received a member's session. Both were removed the same day. Sessions have
+  no end date, so the 256 still open from that address (all those started
+  before the move of 19 March 2026, when no app existed yet, plus one later
+  one seen in the request log) were ended too, with the founder's yes. A session
+  started later on a cached copy and not used in the week of 18 to 25 December
+  would have been missed. Rule: when a domain is given up, take it out of
+  Supabase's redirect list and end its sessions first.
+
   **Found 2026-12-09 (staging trial of the revoke):** with those two
   statements alone every signed-in member loses their own profile (42501),
   because `profiles_self` had been `security_invoker` since `20260827093000`
@@ -209,6 +234,16 @@ hold **column-level** SELECT grants on `public.profiles`
 - Functions that must not be callable by clients revoke EXECUTE from `anon`
   and `authenticated` and grant it to `service_role` only (example:
   `is_minor`).
+
+- Admin portal safety reads (2026-12-25, `20261225120000_admin_portal_safety.sql`):
+  `admin_get_safety` returns counts only (no names, no message text, never
+  `spam_signals.sample_text`). Reads that show a person or a report's text are
+  separate functions that write to `admin_audit_logs` on every call
+  (`admin_get_report_detail`, `admin_get_watch_accounts`), so they are not
+  `STABLE`. A decision on a report goes through `admin_act_on_report`, which
+  requires a reason and refuses a second decision. A chat report never returns
+  chat messages: only the reporter's own words. Probe:
+  `supabase/tests/security/admin_portal_safety.probe.sql`.
 
 ### 3.4 Hidden, blocked and frozen profiles
 
@@ -293,6 +328,61 @@ lives until it expires (at most an hour). `admin_unblock_user` lifts the ban
 unless the account is a frozen minor, whose ban belongs to the age gate. The
 migration backfilled members blocked before it. Probe:
 `supabase/tests/security/admin_block_ends_sessions.probe.sql`.
+
+### 3.4b The reason for a block, and its email (2026-12-26 migration)
+
+`admin_block_account` is the way in: reason, Terms section, text for the person,
+internal note, email on or off, and the report it came from. Everything goes to
+`account_block_notices` (server only). Do not put a reason anywhere else:
+
+- `profiles.blocked_reason` is readable through the API, so it only says
+  `recorded`; `admin_audit_logs` has who and when, never the reason.
+- `admin_block_user(uuid, text)` stays for older admin pages: its text becomes
+  the internal note and the email waits.
+- The email is sent by `admin-actions` (`send_block_email`,
+  `send_reopen_email`), which takes the row with `claim_block_email` first, so
+  two clicks never send two. It uses `accountNotice` in `sendTrackedEmail`: an
+  unsubscribe does not stop it, a bounce or a complaint does. A skipped send is
+  written down as failed, never as sent.
+  Each send carries an idempotency key (notice and text): the mail service
+  delivers it once in 24 hours, however often it is retried. When there was no
+  clear answer the state is `unknown` and the text can no longer change.
+- Only a permanent bounce or a spam complaint stops an email about the person's
+  own account (`account_mail_refusal`); a temporary bounce does not. If the email
+  bounces after it left, `resend-webhook` puts it back as failed
+  (`record_block_email_bounce`).
+- The Terms section must fit the reason (`block_reason_fits_section`); section 9
+  only goes with a risk to a minor. Keep it in step with `blockReasons.ts`.
+- Frozen under-18 accounts never get it.
+- Kept while the block is in force, then 12 months after it is lifted or the
+  account is deleted (`purge_expired_block_records()`, daily, 03:29 UTC).
+  `banned_emails` keeps the address and the date after that, nothing else.
+- Client: a 403 `account_blocked` signs the person out (`lib/accountBlocked.ts`).
+
+Probe: `supabase/tests/security/block_reason_and_email.probe.sql`.
+
+### 3.4a A blocked account cannot write (2026-12-25)
+
+An admin block bans the account and ends its sessions, but an access token
+already issued stays valid for up to an hour. Two fences close that hour:
+
+- **Data API:** `public.refuse_blocked_account_writes()` is the project's
+  pre-request function (`pgrst.db_pre_request` on the `authenticator` role).
+  It lets reads through and refuses every POST, PATCH, PUT and DELETE, which
+  includes every function call, from a blocked account with HTTP 403 and code
+  `account_blocked`. Requests with no signed-in member pass. PostgREST runs
+  **one** pre-request function: a new check is called from inside this one,
+  never set in its place.
+- **Storage:** the pre-request function does not run there, so three
+  restrictive policies on `storage.objects` refuse upload, change and delete
+  when `public.current_account_is_blocked()` is true.
+
+The error must carry `headers` in its detail or PostgREST answers PGRST121
+instead of the 403 (found with real requests on staging; a proof run in SQL
+cannot see it, so a change to this function is checked with a real request).
+
+Edge functions that verify the session with the auth server already refuse an
+ended session. Probe: `supabase/tests/security/evidence_not_deleted.probe.sql`.
 
 ### 3.5 Age gate and 18+ rules
 

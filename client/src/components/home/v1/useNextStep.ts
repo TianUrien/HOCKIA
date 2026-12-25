@@ -15,6 +15,8 @@ import { useSearchAppearances } from '@/hooks/useSearchAppearances'
 import { positionLabel } from '@/lib/identity'
 import { OWN_PROFILE_EDIT_PATH } from '@/lib/profileNavigation'
 import { useHomeT } from '@/i18n/ns/home'
+import { useAccountEmail } from '@/hooks/useAccountEmail'
+import { isEmailPostponed, postponeEmail } from '@/lib/accountEmail'
 
 /** Who viewed you: Your activity with the viewer list open (players, coaches). */
 export const VIEWERS_PATH = '/inbox/activity?viewers=1'
@@ -24,6 +26,7 @@ export const BRAND_VIEWERS_PATH = '/dashboard/profile?viewers=1'
 /**
  * Next step (Figma H5 64:326; spec 65:329): the viewer's Pulse actions in
  * priority order, one card at a time. Agreed order (Home v1 review):
+ *   everyone without an email : add it, first ("Not now": last, 2026-12-25)
  *   player / open coach : profile photo (new user, H12a) > availability
  *                         check-in > clubs replied > roles match > who viewed >
  *                         clubs from a CV (no career yet, 2026-11-15) > tip
@@ -36,7 +39,7 @@ export const BRAND_VIEWERS_PATH = '/dashboard/profile?viewers=1'
 export type NextStepVisual =
   | { kind: 'crests'; urls: Array<string | null> }
   | { kind: 'faces'; people: Array<{ url: string | null; name: string | null; role: string | null }> }
-  | { kind: 'icon'; icon: 'camera' | 'check' | 'chart' | 'stick' | 'user' | 'file' }
+  | { kind: 'icon'; icon: 'camera' | 'check' | 'chart' | 'stick' | 'user' | 'file' | 'mail' }
   /** No photo yet: the owner's Avatar / Placeholder (founder 2026-10-26). */
   | { kind: 'placeholder'; role: string }
 
@@ -49,7 +52,7 @@ export interface NextStep {
   /** Navigate here on the CTA… */
   to?: string
   /** …or run this (check-in "Yes", brand "Post", Hockia AI's "Fill my profile"). */
-  action?: 'confirm_availability' | 'compose' | 'fill_profile'
+  action?: 'confirm_availability' | 'compose' | 'fill_profile' | 'add_email'
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -71,6 +74,8 @@ export function useNextStep() {
   const scoped = useScopedMatches(isClubSide)
   const pulse = useMyPulse()
   const search = useSearchAppearances({ profileId: role === 'brand' ? profile?.id : null })
+  const { missing: noEmail, pending: pendingEmail } = useAccountEmail()
+  const [emailLater, setEmailLater] = useState(false)
   const [done, setDone] = useState<ReadonlySet<string>>(new Set())
 
   const loading = vis.loading || pulse.isLoading
@@ -191,6 +196,15 @@ export function useNextStep() {
       out.push({ key: 'umpire', title: t('nextStep.umpire.title'), subtitle: t('nextStep.umpire.subtitle'), cta: t('nextStep.umpire.cta'), visual: { kind: 'icon', icon: 'stick' }, to: OWN_PROFILE_EDIT_PATH })
     }
 
+    // Apple can sign a member in without an email: nothing we send reaches them.
+    if (noEmail) {
+      const email: NextStep = { key: 'email', ...(pendingEmail
+        ? { title: t('nextStep.emailPending.title'), subtitle: t('nextStep.emailPending.subtitle', { email: pendingEmail }), cta: t('nextStep.emailPending.cta') }
+        : { title: t('nextStep.email.title'), subtitle: t('nextStep.email.subtitle'), cta: t('nextStep.email.cta') }), visual: { kind: 'icon', icon: 'mail' }, action: 'add_email' }
+      if (emailLater || isEmailPostponed(profile.id)) out.push(email)
+      else out.unshift(email)
+    }
+
     const open = out.filter((s) => !done.has(s.key))
     if (open.length === 0) {
       // H5 "Everyone · nothing pending → your week".
@@ -204,7 +218,7 @@ export function useNextStep() {
       })
     }
     return open
-  }, [profile, role, isTalent, isClubSide, recruitingCoach, vis.visibility, pulse.items, apps.applications, opps.mode, opps.items, roles.roles, roles.totals.pending, scoped.matches, search.summary, done, t])
+  }, [profile, role, isTalent, isClubSide, recruitingCoach, vis.visibility, pulse.items, apps.applications, opps.mode, opps.items, roles.roles, roles.totals.pending, scoped.matches, search.summary, noEmail, pendingEmail, emailLater, done, t])
 
   /** Resolving a card shows the next (spec): the check-in "Yes". */
   const run = useCallback(async (step: NextStep): Promise<boolean> => {
@@ -234,8 +248,15 @@ export function useNextStep() {
     setDone((prev) => new Set(prev).add(step.key))
   }, [pulse])
 
+  /** "Not now" on the email sheet: its card goes to the end, and stays there. */
+  const emailNotNow = useCallback(() => {
+    trackNextStepAction('email', 'dismiss')
+    if (profile) postponeEmail(profile.id)
+    setEmailLater(true)
+  }, [profile])
+
   /** Take a resolved card out (after its exit animation). */
   const markDone = useCallback((key: string) => setDone((prev) => new Set(prev).add(key)), [])
 
-  return { steps, loading, run, dismiss, markDone }
+  return { steps, loading, run, dismiss, markDone, emailNotNow }
 }

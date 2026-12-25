@@ -56,6 +56,7 @@ import { buttonClassName } from '@/components/ui/buttonClasses'
 import { currentLanguage } from '@/i18n'
 import { useClubT } from '@/i18n/ns/club'
 import { warmUploadedPhoto } from '@/lib/imageWarm'
+import { uuid } from '@/lib/uuid'
 
 /**
  * Post a role (Figma 04 Club 330:318 The role → 330:431 The offer →
@@ -123,7 +124,7 @@ export default function PostRoleScreen({ draftId }: Props) {
     try {
       const optimized = await optimizeImage(file, { maxWidth: 1600, maxHeight: 1200, quality: 0.82 })
       const ext = (optimized.type === 'image/png' ? 'png' : optimized.type === 'image/webp' ? 'webp' : 'jpg')
-      const path = `${profile.id}/${crypto.randomUUID()}.${ext}`
+      const path = `${profile.id}/${uuid()}.${ext}`
       const { error } = await supabase.storage.from('role-covers').upload(path, optimized, { upsert: false, cacheControl: '31536000' })
       if (error) throw error
       const publicUrl = supabase.storage.from('role-covers').getPublicUrl(path).data.publicUrl

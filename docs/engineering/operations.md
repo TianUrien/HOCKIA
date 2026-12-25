@@ -79,6 +79,12 @@ with a dashboard editor and not with an MCP `apply_migration` tool
 
 ### 2.3 Edge functions
 
+**Email images: the web goes first.** Emails load their logos from the website
+(`/brand/email/`). An address that does not exist there yet answers 200 with the
+web page, so the image is broken in every email already sent. When a function
+uses a new image, publish the web first, open the image's address, then deploy
+the function. Staging and production alike (2026-12-25, block emails).
+
 Deploy only the functions whose source changed, with the correct gateway
 flag:
 
@@ -193,7 +199,14 @@ redeployed.
   before destructive migrations.
 - Storage objects are not covered by database backups; the
   `storage-cleanup` queue deletes orphaned objects after a 7-day grace
-  measured from first sighting.
+  measured from first sighting. Since 2026-12-25 the database decides which
+  queued files may go (`storage_cleanup_eligible`): a post's photo is kept
+  while the post is live, while an admin takedown of it can still be undone
+  (30 days) and while a report about it is open or closed less than 7 days
+  ago. A restored post drops its
+  queue rows. If that function cannot be read the run deletes nothing, so
+  deploy the migration before the function, and on rollback the function
+  before the migration.
 
 ## 5. Monitoring
 
@@ -263,6 +276,16 @@ Push texts live in `send-push`, which must be deployed with the migration.
   Measured the same day: production's API answers that lookup for 400
   addresses and refuses it for 600, so it failed for the old audiences of
   about 640 and works for the audiences of slice 1.
+- **A member may have no email** (2026-12-25). Apple can sign a person in without
+  giving one; the profile then holds `''`, never NULL. `profiles_email_unique`
+  covers real addresses only, so any number of such members can exist. They get
+  no email at all: every sender must skip an empty address, and the shared
+  sender does. In a batch, one empty recipient would make Resend refuse all.
+- **`profiles.email` follows the account's email** (2026-12-25). A trigger on
+  `auth.users`, `trg_sync_profile_email_from_auth`, copies a confirmed change to
+  the profile, which is what every sender reads. It never blocks the change; if
+  it cannot copy, Postgres logs a warning that starts with
+  `sync_profile_email_from_auth`. It is our only trigger on `auth.users`.
 - **Apple private relay needs the sender registered** (2026-12-23, same
   source). Mail to `@privaterelay.appleid.com` bounced with `550 5.1.1
   unauthorized sender`, on days with one send as on days with hundreds, so
@@ -276,11 +299,107 @@ Push texts live in `send-push`, which must be deployed with the migration.
   relay email was delivered at 17:47 UTC and none bounced after the
   registration; that is one email, so read the next sends before calling it
   fixed.
-- **A bounce suppresses an address for good, transient ones included**: any
-  `email_sends` row with status `bounced` stops every later Hockia email to
-  that address, whatever the bounce type, single sends (messages, references)
-  as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
-  as `unauthorized sender` and 21 full mailboxes.
+  Two days later, production showed 20 relay emails delivered after the
+  registration and none bounced (counts only, 2026-12-25).
+- **Which bounces stop an address** (founder, 2026-12-25). A spam complaint, an
+  unsubscribe or a permanent bounce stops it at once. 3 temporary bounces in a
+  row, by send date, pause it for 30 days from the last one; then it is tried
+  again, and one more bounce pauses it again. An email that arrives starts the
+  count again. The rule is one database function, `email_stopped_addresses`, asked by
+  `_shared/suppression.ts` for single sends and batches; addresses travel in the
+  request body. No answer after a second try: the email goes and Sentry hears.
+  Before this, any bounce stopped an address for good. On that day 134 of 136
+  bounced addresses on production had only temporary bounces.
+- **Spam samples are cleared at 90 days** (2026-12-24). `spam_signals.sample_text`
+  holds up to 300 characters of a first message sent to many people. The
+  Privacy Policy says it is kept for up to 90 days: `clear_expired_spam_samples()`
+  (daily, 03:29 UTC) sets it to NULL once `first_seen_at`, the day the sample
+  was stored (repeats do not rewrite it), is 89 days old, and keeps the row and
+  its counts. It is 89 and not 90 because the job runs once a day: clearing at
+  90 would let a sample live up to a day past the promise. Cron or an admin may run it. Deleting a sample sooner when a signal
+  turns out not to be spam does not exist yet, and the policy does not promise it.
+- **Hockia AI conversations are deleted at 89 days** (2026-12-24). The Privacy
+  Policy says up to 90 days from the last message. `prune_hockia_ai_chats`
+  runs once a day (04:05 UTC), so its schedule passes 89: deleting at 90 let a
+  conversation live up to a day past the promise.
+- **Old iPhones: nothing newer than iOS 15.4 in the shipped files** (2026-12-24,
+  fault 79). A regular expression with lookbehind (iOS 16.4) sat in the first
+  file the app opens from 1.3.24 to 1.3.30: on older iPhones the whole file
+  failed to parse, the screen stayed blank and no error was reported, because
+  the reporter is in that file. Rules now: no lookbehind, no class static
+  block, no `Object.hasOwn` (use `Object.prototype.hasOwnProperty.call`), ids
+  only through `lib/uuid` (never a bare `crypto.randomUUID()`).
+  `oldIphones.test.ts` scans `client/src`; `scripts/check-old-safari.mjs` scans
+  the built files in CI and in `npm run cap:build`. `build.target` in
+  `vite.config.ts` names Safari 15.4 so a tool upgrade cannot raise the floor
+  unnoticed. `overflow-x: clip` (iOS 16) falls back to `hidden` in
+  `globals.css`. Not covered: `inert` (15.5) and `:has()`, which fail softly.
+  No simulator below iOS 26 exists on the build Mac and Playwright's old
+  WebKit builds do not start on it, so this was proven from the files only.
+- **Sentry removes typed text on arrival** (2026-12-24, design, founder's yes).
+  Four Advanced Data Scrubbing rules in the `javascript-react` project drop
+  `extra.query`, `extra.email` and everything after `?` in addresses
+  (breadcrumbs, the event's own address, requests, navigation spans). When a
+  report lacks a request's parameters, this is why. The client already sends
+  none of it (fault 78); the rules cover app builds from before that.
+- **Typed text never sits in the page address** (2026-12-24, fault 78).
+  Google Analytics builds its own events from the address and Sentry's visit
+  recordings store it, with no hook for either. So what is typed in Search,
+  Community, the old `/discover?q=` link and the admin directory travels in
+  the history entry's state (`lib/typedText`): back, forward and reload keep
+  it, a copied address does not carry it. Tabs, filters and sort stay in the
+  address. `lib/typedTextBoot` (first import of `main.tsx`) moves an incoming
+  `?q=` or `?query=` before anything reads it; `TypedTextOutOfAddress` does
+  the same for navigations inside the app. A screen with a search box uses
+  `useSearchParamsWithTypedText`, never `useSearchParams`, and opens another
+  screen with `navigate(...toWithTypedText(path, text))`. A test fails if any
+  file builds `?q=<value>` again. Screen-only helpers live in
+  `lib/typedTextParams` so they stay out of the first-load file.
+- **No admin report returns what members typed in Search** (2026-12-24).
+  `admin_get_search_quality` was removed: no page called it, it listed the
+  typed search terms, and its click figures were counted from that text, so
+  they moved when the text is cleared at 89 days. Search figures, if wanted,
+  are designed without the text.
+- **Deleting an account empties `user_id` on all its events** (2026-12-24,
+  read on staging and production). The foreign key does it row by row: a
+  staging test account with 537,491 events could not be deleted inside the
+  120 s statement limit. Production's largest member had 8,110 events that
+  day (99th percentile 2,278, median 128), so real deletions are far from
+  it. Look again if events per member grow by an order of magnitude.
+- **Typed text never goes to an outside provider** (2026-12-24, fault 78).
+  What a member types in Search or asks Hockia AI stays in our database, on
+  its own clock. `trackSearch` sends the kind of search only; `sanitizePath`
+  drops `q`, `query`, `search`, `search_term` and `term` from addresses;
+  `phCapture` and PostHog's `before_send` clean every event
+  (`providerSafeProperties`); Sentry's `scrubUrl` drops the same parameters
+  and error reports carry no question text. Sentry also gets addresses
+  through performance reports, spans, breadcrumbs and replay events: all are
+  cleaned (`scrubText`, `scrubReplayEvent`, `scrubReplayRecordingEvent`), and
+  only a page of our own app keeps parameter values: an address of our
+  database or of any other service keeps the names and loses every value (a
+  database filter can be what a member typed, and Google's own request repeats
+  the page address and the search term). PostHog's flags request is
+  off (`advanced_disable_flags`; no flag is in use, and that request skips
+  `before_send` and carries the first address of the visit). Every
+  `gtag('config')` passes `send_page_view: false`. A new event property or error
+  extra that holds typed text must be added to those lists, not sent.
+- **The stored text of Hockia AI questions is cleared, the rows stay** (2026-12-24,
+  fault 77). `discovery_events` keeps each question for the admin quality
+  reports. Its free text (`query_text`, `parsed_filters.text_query` and
+  `.summary`, the router's matched words in `_meta`, `error_message`) is
+  cleared by `clear_expired_ai_question_text()` (daily, 03:41 UTC) once the row
+  is 89 days old, or at any age when it has no member (the same run clears
+  what members typed in Search, `search_term` and `query`, at 89 days, while
+  `prune_old_logs` still deletes the events at 90); by a trigger when the
+  account is deleted, before `user_id` is emptied, together with the typed
+  text of that member's `search` and `search_result_click` events; and by a
+  trigger when a chat is deleted, matched by member and the chat's time span
+  (it can clear another chat's copy inside that span: sooner, never later).
+  `hockia_ai_feedback` loses question, answer and comment the same way.
+  Cleared rows keep `query_text = ''` and `text_cleared_at`; markers
+  `(cleared)` stand in for `text_query` and `error_message` so the admin
+  counts do not move. A new free-text field logged by nl-search must be added
+  to `discovery_filters_without_text` or to the three UPDATEs.
 - **Reports kept after an account is deleted** (2026-12-23; founder decisions
   of that day, recorded in `docs/design-handoff/decisions.md`). A report
   survives the deletion of either account for 12 months from the first of the
@@ -362,17 +481,34 @@ Push texts live in `send-push`, which must be deployed with the migration.
   exact. A send after the release that bounces suppresses the address again by
   itself, and there is no second release: one row per address, no update, no
   delete. Complaints and unsubscribes are never released. The rule is
-  `countsAsSuppressed` in `_shared/suppression.ts`, used by both paths. Every
+  `email_stopped_addresses` (see "Which bounces stop an address"). Every
   function that sends tracked email reads it, so all of these are deployed
   together: admin-market-digest, admin-send-campaign, club-reminders,
   notify-age-gate, notify-application, notify-application-digest,
   notify-application-expiry, notify-application-status, notify-friend-request,
   notify-message-digest, notify-onboarding-reminder,
   notify-opportunity-renewal, notify-profile-views, notify-reference-reminder,
-  notify-reference-request, notify-reference-response, notify-vacancy. Deploy
-  the functions before the table has rows; without the table they keep every
-  bounced address suppressed. After a release, read the first single email and
-  the first batch to a released address.
+  notify-reference-request, notify-reference-response, notify-vacancy (and admin-send-test-email,
+  notify-feedback-submitted, notify-test-application, notify-test-vacancy).
+  Production order, all in one release: 1) the migrations
+  `20261223200000_email_suppression_releases` and
+  `20261226130000_email_stopped_addresses`; 2) these functions, because without
+  the migration their check gets no answer and lets every email go; 3) the
+  Apple release below. Never the batch fix alone: it would also stop members who
+  do receive our email today. Then read the first single email and the first
+  batch to a released address. The Apple release (83 members counted on
+  2026-12-25; run it once, with the founder's OK, and compare the count first):
+
+  ```sql
+  INSERT INTO email_suppression_releases (email, profile_id, released_at, reason)
+  SELECT lower(p.email), p.id, '2026-12-23T16:02:00Z', 'Apple relay: our sender was not registered'
+    FROM profiles p
+   WHERE lower(p.email) LIKE '%@privaterelay.appleid.com'
+     AND EXISTS (SELECT 1 FROM email_sends s
+                  WHERE lower(s.recipient_email) = lower(p.email)
+                    AND s.status = 'bounced' AND s.created_at <= '2026-12-23T16:02:00Z')
+  ON CONFLICT (email) DO NOTHING;
+  ```
 - **Cloudflare delivery host**: signed Stream URLs must use the customer
   subdomain, never `videodelivery.net` (ISP blocking; ADR-0005).
 - **Stream signing secrets**: a trailing newline in the JWK secret makes
@@ -408,11 +544,21 @@ security.md section 6.
 
 ## Auth email templates are applied by hand (2026-11-18)
 
-`supabase/templates/confirmation.html`, `recovery.html` and their subjects in `supabase/config.toml` are the source of truth for the sign-up confirmation and password reset emails, but no deploy applies them to a hosted project. After changing them, copy the subject and body into the project's Authentication, Emails settings (dashboard, or the Management API's `mailer_subjects_*` and `mailer_templates_*_content` fields only). Staging was updated on 2026-11-18 and verified with a real reset email read in Resend; check production before a release.
+`supabase/templates/confirmation.html`, `recovery.html`, `email_change.html` (since 2026-12-25: adding a first email, or changing it) and their subjects in `supabase/config.toml` are the source of truth for the sign-up confirmation, password reset and email change emails, but no deploy applies them to a hosted project. After changing them, copy the subject and body into the project's Authentication, Emails settings (dashboard, or the Management API's `mailer_subjects_*` and `mailer_templates_*_content` fields only). Staging was updated on 2026-11-18 and verified with a real reset email read in Resend; check production before a release.
 
 Never run `supabase config push` against a hosted project: `config.toml` holds local-development values, and the push would replace the hosted auth settings with them (site URL, redirect URLs, password rules, email confirmation, MFA, Apple sign-in). Source: its own diff against staging, 2026-11-18, declined before anything changed.
 
-The link in both emails lasts as long as the project's email OTP expiry (3600 seconds on staging), so the templates say one hour.
+`email_change.html` is on staging since 2026-12-25 and not on production yet. Its two logos (`hockia-lockup-ink-outline-96h.png`, `hockia-lockup-white-96h.png`) were not on inhockia.com that day, only on staging: publish the web first, check both answer `image/png`, then apply the template; the template asks for them on the project's own Site URL, so staging shows staging's. Until production has it, the member gets the provider's own mail, in English and without a logo. Its text "Open the link in both emails" depends on "Secure email change", which was on in production on 2026-12-25.
+
+A saved template takes minutes to be used: the auth server kept sending the previous one for at least a minute after the save and its own reload (staging, 2026-12-25). Check a real email about ten minutes later, in Resend, before calling it done.
+
+Gmail joins emails with the same subject and hides the end of a message when it repeats the one before. An auth email that can be asked for twice needs something unique in its last lines, hidden or not: `email_change.html` ends with a hidden piece of the token, `confirmation.html` shows its link (both seen in Gmail, 2026-12-25). `recovery.html` was not tested.
+
+The sender name of these emails is in the project's SMTP settings, not in the repo: "Hockia" on staging and production since 2026-12-25.
+
+Asking again, or for another address, cancels the link sent before, but only once a minute has passed: before that the server answers `over_email_send_rate_limit` and the first link keeps working (staging, 2026-12-25).
+
+The link in these emails lasts as long as the project's email OTP expiry (3600 seconds on staging), so the templates say one hour.
 
 ## IndexNow pings for role pages (2026-11-18)
 

@@ -35,12 +35,14 @@ vi.mock('@/lib/analytics', () => ({ trackSearch: vi.fn() }))
 import { SearchV2Screen } from '@/components/search/SearchV2Screen'
 import { memberMetaLine, memberProfilePath, seeAllMembersLabel } from '@/lib/searchV2'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
+import { typedTextOfState } from '@/lib/typedText'
 
 const RECENT_KEY = 'hockia_recent_searches'
 
 function LocationProbe() {
   const loc = useLocation()
-  return <div data-testid="location">{loc.pathname + loc.search}</div>
+  // The typed text is shown apart: it travels in the entry's state, never in the address.
+  return <><div data-testid="location">{loc.pathname + loc.search}</div><div data-testid="typed">{typedTextOfState(loc.state).q ?? ''}</div></>
 }
 
 function renderSearch(initial = '/search') {
@@ -107,7 +109,8 @@ describe('Search v2 — results', () => {
     const seeAll = await screen.findByTestId('search-v2-see-all')
     expect(seeAll).toHaveTextContent('See all 9 members')
     fireEvent.click(seeAll)
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/community?q=Lazio'))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/community'))
+    expect(screen.getByTestId('typed')).toHaveTextContent('Lazio')
     expect(JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')).toEqual(['Lazio'])
   })
 

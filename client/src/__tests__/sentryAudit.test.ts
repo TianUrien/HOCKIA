@@ -134,7 +134,9 @@ describe('invite refusal reporting', () => {
 
 describe('scrubUrl encoding', () => {
   it('keeps other params byte-for-byte and catches percent-encoded emails', () => {
-    expect(scrubUrl('/s?q=a+b%20c&x=1&code=2')).toBe('/s?q=a+b%20c&x=1')
+    // `q` is typed text and is dropped since fault 78 (typedTextStaysHome.test.ts); any other name is kept as written.
+    expect(scrubUrl('/s?tab=a+b%20c&x=1&code=2')).toBe('/s?tab=a+b%20c&x=1')
+    expect(scrubUrl('/s?q=a+b%20c&x=1&code=2')).toBe('/s?x=1')
     expect(scrubUrl('/signin?email=jane%40example.com&code=1')).toBe('/signin?email=[REDACTED_EMAIL]')
     expect(scrubUrl('/a?access%5Ftoken=t&b=1')).toBe('/a?b=1')
   })

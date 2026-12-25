@@ -1,9 +1,11 @@
+import './lib/typedTextBoot'
 import { StrictMode } from 'react'
 import { IS_NATIVE } from '@/lib/isNative'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import * as Sentry from '@sentry/react'
 import { initSentry } from '@/lib/sentryInit'
+import { scrubReplayRecordingEvent } from '@/lib/sentryScrub'
 import './globals.css'
 import App from './App.tsx'
 import LaunchSplashController from './components/LaunchSplashController'
@@ -84,7 +86,7 @@ const followConsentWithReplay = () => {
   const replay = Sentry.getReplay()
   if (!hasAnalyticsConsent()) {
     replayStopped = replay?.stop()
-  } else if (!replay) Sentry.addIntegration(Sentry.replayIntegration())
+  } else if (!replay) Sentry.addIntegration(Sentry.replayIntegration({ beforeAddRecordingEvent: scrubReplayRecordingEvent }))
   else if (replayStopped) {
     // Accepted again in the same visit: from here on, kept only if an error happens.
     const stopped = replayStopped

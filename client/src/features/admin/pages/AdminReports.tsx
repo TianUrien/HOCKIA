@@ -1,522 +1,420 @@
 /**
- * AdminReports Page
+ * Seguridad: the safety page of the new admin portal (founder approved
+ * 2026-12-24). What needs a decision first (reports, then accounts worth a
+ * look), then the totals. One server call (admin_get_safety).
  *
- * Review and manage user-submitted content reports.
- * Required for Apple Guideline 1.2 compliance.
+ * No names, no message text and no birth dates on this page. A report's
+ * detail and the list of accounts are opened on purpose, and each opening is
+ * written to the audit log by the server.
+ *
+ * The page it replaces stays reachable at ?vista=anterior until slice D.
  */
-
-import { useEffect, useState, useCallback } from 'react'
-import { formatAdminDate, formatAdminDateTime } from '../utils/formatDate'
-import { reportParties } from '../utils/reportParties'
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Link, useNavigationType, useSearchParams } from 'react-router-dom'
+import { useScrollRestore } from '@/hooks/useScrollRestore'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { getWaitingEmails } from '../api/blockApi'
+import { getSafety, getSharedDevices, logSafetyCopy } from '../api/portalApi'
+import type { WaitingEmail } from '../lib/blockReasons'
+import { n } from '../lib/portal'
 import {
-  Ban,
-  RefreshCw,
-  AlertTriangle,
-  Flag,
-  CheckCircle,
-  XCircle,
-  Eye,
-  User,
-  MessageSquare,
-  FileText,
-  Clock,
-} from 'lucide-react'
-import { supabase } from '@/lib/supabase'
-import { logger } from '@/lib/logger'
-import { ContentPreviewLine, TakedownConfirm, type ContentPreview } from '../components/ReportTakedown'
+  PLACE_LABEL, UNREAD, blockReasons, legalTotals, reportRow, reportsTitle, spamTitle, waitingEmailRows, watchRows,
+  type SafetyData, type SharedDevices,
+} from '../lib/safety'
+import { BlockBars, Card, InfoButton, StatusIcon, type Explanation } from '../components/portal/PortalParts'
+import { ReportReview } from '../components/portal/ReportReview'
 
-const PAGE_SIZE = 25
-
-interface Report {
-  id: string
-  reporter_id: string | null
-  reporter_name: string | null
-  reporter_avatar: string | null
-  target_id: string | null
-  target_name: string | null
-  target_avatar: string | null
-  target_role: string | null
-  content_type: string | null
-  content_id: string | null
-  reason: string
-  category: string
-  status: string
-  reviewed_by: string | null
-  reviewer_name: string | null
-  reviewed_at: string | null
-  created_at: string
-  total_count: number
-  /** Set when the account was deleted; the report is kept until purge_after. */
-  target_deleted_at?: string | null
-  reporter_deleted_at?: string | null
-  purge_after?: string | null
-}
-
-const CATEGORY_LABELS: Record<string, string> = {
-  harassment: 'Harassment',
-  spam: 'Spam',
-  inappropriate_content: 'Inappropriate Content',
-  impersonation: 'Impersonation',
-  hate_speech: 'Hate Speech',
-  violence: 'Violence',
-  misinformation: 'Misinformation',
-  other: 'Other',
-}
-
-const CATEGORY_COLORS: Record<string, string> = {
-  harassment: 'bg-red-100 text-red-700',
-  spam: 'bg-yellow-100 text-yellow-700',
-  inappropriate_content: 'bg-orange-100 text-orange-700',
-  impersonation: 'bg-purple-100 text-purple-700',
-  hate_speech: 'bg-red-100 text-red-800',
-  violence: 'bg-red-100 text-red-700',
-  misinformation: 'bg-blue-100 text-blue-700',
-  other: 'bg-gray-100 text-gray-700',
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending',
-  reviewed: 'Reviewed',
-  resolved: 'Resolved',
-  dismissed: 'Dismissed',
-}
-
-const STATUS_COLORS: Record<string, string> = {
-  pending: 'bg-amber-100 text-amber-700',
-  reviewed: 'bg-blue-100 text-blue-700',
-  resolved: 'bg-green-100 text-green-700',
-  dismissed: 'bg-gray-100 text-gray-600',
-}
-
-const CONTENT_TYPE_ICONS: Record<string, React.ReactNode> = {
-  user: <User className="w-3.5 h-3.5" />,
-  post: <FileText className="w-3.5 h-3.5" />,
-  comment: <MessageSquare className="w-3.5 h-3.5" />,
-  profile_comment: <MessageSquare className="w-3.5 h-3.5" />,
-  feed_item: <FileText className="w-3.5 h-3.5" />,
-  feed_item_comment: <MessageSquare className="w-3.5 h-3.5" />,
-  video: <FileText className="w-3.5 h-3.5" />,
-  opportunity: <FileText className="w-3.5 h-3.5" />,
-}
-
-/** Content admin_takedown_content can remove (20261011150700). */
-const TAKEDOWN_TYPES = new Set(['post', 'comment', 'profile_comment', 'feed_item', 'feed_item_comment', 'video', 'opportunity'])
-const previewKey = (r: { content_type: string | null; content_id: string | null }) => `${r.content_type}:${r.content_id}`
+const Legacy = lazyWithRetry(() => import('./AdminReportsLegacy').then((m) => ({ default: m.AdminReportsLegacy })))
+const WatchAccounts = lazyWithRetry(() => import('../components/portal/WatchAccounts').then((m) => ({ default: m.WatchAccounts })))
 
 export function AdminReports() {
-  const [reports, setReports] = useState<Report[]>([])
-  const [totalCount, setTotalCount] = useState(0)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [page, setPage] = useState(1)
-  const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  const view = params.get('vista') === 'anterior' ? 'anterior' : params.get('ver') === 'cuentas' ? 'cuentas' : 'seguridad'
+  // The links between these views sit far down the page: open each from its top.
+  // Going back is not a new opening: useScrollRestore returns to the same place.
+  const back = useNavigationType() === 'POP'
+  useEffect(() => { if (!back) window.scrollTo(0, 0) }, [view, back])
+  if (view === 'anterior') return <Suspense fallback={null}><Legacy /></Suspense>
+  if (view === 'cuentas') return <Suspense fallback={null}><WatchAccounts /></Suspense>
+  return <Safety />
+}
 
-  // Filters
-  const [statusFilter, setStatusFilter] = useState<string>('pending')
-  const [categoryFilter, setCategoryFilter] = useState<string>('')
+type State = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; data: SafetyData }
 
-  const fetchReports = useCallback(async () => {
-    setIsLoading(true)
-    setError(null)
+const TONAL = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]'
+const SOLID = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#6C2BD9] px-5 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] focus-visible:ring-offset-2'
 
-    try {
-      // 30s timeout — Supabase JS has no built-in abort for RPCs, so we race
-      // the call against a timer. Without this, a hung network or stalled
-      // PostgREST request leaves the skeleton on screen indefinitely (audit
-      // Bug 9 observation pre-202604111200 migration).
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const rpcPromise = (supabase as any).rpc('admin_get_reports', {
-        p_status: statusFilter || null,
-        p_category: categoryFilter || null,
-        p_limit: PAGE_SIZE,
-        p_offset: (page - 1) * PAGE_SIZE,
-      })
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Request timed out after 30s')), 30000),
-      )
-      const { data, error: rpcError } = await Promise.race([rpcPromise, timeoutPromise])
+function Safety() {
+  const [state, setState] = useState<State>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [reviewing, setReviewing] = useState<string | null>(null)
+  const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle')
+  // Read apart from the page: it scans the events table. undefined = reading, null = failed.
+  /** Emails that did not go out yet. null = could not be read. */
+  const [waiting, setWaiting] = useState<WaitingEmail[] | null>([])
+  const [shared, setShared] = useState<SharedDevices | null | undefined>(undefined)
 
-      if (rpcError) throw rpcError
-
-      const rows = (data || []) as Report[]
-      setReports(rows)
-      setTotalCount(rows[0]?.total_count ?? 0)
-    } catch (err) {
-      logger.error('[AdminReports] Failed to fetch reports:', err)
-      setError(err instanceof Error ? err.message : 'Failed to fetch reports')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [statusFilter, categoryFilter, page])
-
+  useScrollRestore(state.status !== 'loading')
+  useEffect(() => { document.title = 'Seguridad | Hockia Admin' }, [])
   useEffect(() => {
-    document.title = 'Content Reports | Hockia Admin'
-    fetchReports()
-  }, [fetchReports])
+    let live = true
+    getSafety().then(
+      (data) => { if (live) setState({ status: 'ready', data }) },
+      () => { if (live) setState({ status: 'failed' }) },
+    )
+    getWaitingEmails().then(
+      (rows) => { if (live) setWaiting(rows) },
+      () => { if (live) setWaiting(null) },
+    )
+    getSharedDevices().then(
+      (value) => { if (live) setShared(value) },
+      () => { if (live) setShared(null) },
+    )
+    return () => { live = false }
+  }, [attempt])
 
-  const handleResolve = async (reportId: string, newStatus: string) => {
-    setActionLoading(reportId)
+  const reload = useCallback(() => setAttempt((a) => a + 1), [])
+
+  const copyTotals = async (data: SafetyData) => {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error: rpcError } = await (supabase as any).rpc('admin_resolve_report', {
-        p_report_id: reportId,
-        p_new_status: newStatus,
-      })
-      if (rpcError) throw rpcError
-      await fetchReports()
-    } catch (err) {
-      logger.error('[AdminReports] Failed to resolve report:', err)
-      setError(err instanceof Error ? err.message : 'Failed to update report')
-    } finally {
-      setActionLoading(null)
+      await navigator.clipboard.writeText(legalTotals(data, shared ?? null))
+      setCopied('done')
+      void logSafetyCopy().catch(() => {})
+    } catch {
+      setCopied('failed')
     }
   }
-
-  // Figma A1: the preview line + removed state for every row with content.
-  const [previews, setPreviews] = useState<Map<string, ContentPreview>>(new Map())
-  const [confirming, setConfirming] = useState<Report | null>(null)
-  const loadPreviews = useCallback(async (rows: Report[]) => {
-    const targets = [...new Map(rows.filter((r) => r.content_type && r.content_id && TAKEDOWN_TYPES.has(r.content_type)).map((r) => [previewKey(r), r])).values()]
-    const results = await Promise.all(targets.map(async (r) => {
-      const { data } = await supabase.rpc('admin_content_preview', { p_content_type: r.content_type as string, p_content_id: r.content_id as string })
-      return [previewKey(r), data as unknown as ContentPreview] as const
-    }))
-    setPreviews(new Map(results.filter(([, p]) => p?.found)))
-  }, [])
-  useEffect(() => { void loadPreviews(reports) }, [reports, loadPreviews])
-
-  // Hides the content for everyone, resolves every report on it (30-day restore).
-  const handleTakedown = async (report: Report, notifyAuthor: boolean) => {
-    if (!report.content_type || !report.content_id) return
-    setActionLoading(report.id)
-    try {
-      const { data, error: rpcError } = await supabase.rpc('admin_takedown_content', {
-        p_content_type: report.content_type,
-        p_content_id: report.content_id,
-        p_report_id: report.id,
-        p_notify_author: notifyAuthor,
-      })
-      if (rpcError) throw rpcError
-      // Reports are settled only by a takedown that really hid something.
-      if (!(data as { taken_down?: boolean } | null)?.taken_down) {
-        setConfirming(null)
-        throw new Error('Nothing was removed: the content is already hidden or gone. The report is still open.')
-      }
-      setConfirming(null)
-      await fetchReports()
-    } catch (err) {
-      logger.error('[AdminReports] Takedown failed:', err)
-      setError(err instanceof Error ? err.message : 'Failed to remove the content')
-    } finally {
-      setActionLoading(null)
-    }
-  }
-
-  const handleRestore = async (report: Report, takedownId: string) => {
-    setActionLoading(report.id)
-    try {
-      const { data, error: rpcError } = await supabase.rpc('admin_restore_content', { p_takedown_id: takedownId })
-      if (rpcError) throw rpcError
-      const res = data as { success?: boolean; error?: string } | null
-      if (!res?.success) throw new Error(res?.error ?? 'Failed to restore')
-      await loadPreviews(reports)
-    } catch (err) {
-      logger.error('[AdminReports] Restore failed:', err)
-      setError(err instanceof Error ? err.message : 'Failed to restore the content')
-    } finally {
-      setActionLoading(null)
-    }
-  }
-
-  const totalPages = Math.ceil(totalCount / PAGE_SIZE)
-  const pendingCount = statusFilter === 'pending' ? totalCount : null
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="text-[#17171C]" data-testid="admin-safety">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Content Reports</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Review and act on user-submitted reports
-            {pendingCount !== null && pendingCount > 0 && (
-              <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">
-                {pendingCount} pending
-              </span>
-            )}
-          </p>
+          <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">Seguridad</h1>
+          <p className="mt-1.5 text-[16.5px] text-[#5B5B66]">Lo que necesita tu atención, primero.</p>
         </div>
-        <button
-          onClick={fetchReports}
-          disabled={isLoading}
-          className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
-        >
-          <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
-
-      {/* Filters */}
-      <div className="flex gap-4">
-        <select
-          value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }}
-          className="px-3 py-2 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-transparent"
-          aria-label="Filter by status"
-          title="Filter by status"
-        >
-          <option value="">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="reviewed">Reviewed</option>
-          <option value="resolved">Resolved</option>
-          <option value="dismissed">Dismissed</option>
-        </select>
-
-        <select
-          value={categoryFilter}
-          onChange={(e) => { setCategoryFilter(e.target.value); setPage(1) }}
-          className="px-3 py-2 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-transparent"
-          aria-label="Filter by category"
-          title="Filter by category"
-        >
-          <option value="">All Categories</option>
-          {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-      </div>
-
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-red-800">Error loading reports</p>
-            <p className="text-sm text-red-600 mt-1">{error}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Reports list */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-        {isLoading ? (
-          <div className="animate-pulse p-4 space-y-4">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-center gap-4">
-                <div className="w-8 h-8 bg-gray-200 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 w-48 bg-gray-200 rounded" />
-                  <div className="h-3 w-32 bg-gray-100 rounded" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : reports.length === 0 ? (
-          <div className="p-12 text-center">
-            <Flag className="w-10 h-10 text-gray-500 mx-auto mb-3" />
-            <p className="text-gray-500 font-medium">No reports found</p>
-            <p className="text-sm text-gray-400 mt-1">
-              {statusFilter === 'pending' ? 'All clear, no pending reports' : 'Try changing the filters'}
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-100">
-            {reports.map((report) => {
-              const parties = reportParties(report)
-              return (
-              <div key={report.id} className="p-4 hover:bg-gray-50 transition-colors">
-                <div className="flex items-start gap-4">
-                  {/* Reporter avatar */}
-                  <div className="flex-shrink-0">
-                    {report.reporter_avatar ? (
-                      <img src={report.reporter_avatar} alt="" className="w-9 h-9 rounded-full object-cover" />
-                    ) : (
-                      <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center">
-                        <User className="w-4 h-4 text-gray-500" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    {/* Top row: reporter → target */}
-                    <div className="flex items-center gap-1.5 flex-wrap text-sm">
-                      <span className={parties.reporterDeleted ? 'text-gray-500' : 'font-medium text-gray-900'}>
-                        {parties.reporterLabel}
-                      </span>
-                      <span className="text-gray-400">{parties.reporterDeleted ? 'They reported' : 'reported'}</span>
-                      <span className="font-medium text-gray-900">
-                        {parties.targetLabel}
-                      </span>
-                      {report.target_role && (
-                        <span className="text-xs text-gray-400">({report.target_role})</span>
-                      )}
-                      {parties.targetDeleted && (
-                        <span
-                          className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700"
-                          data-testid="report-target-deleted"
-                        >
-                          Deleted account
-                        </span>
-                      )}
-                    </div>
-                    {parties.keptUntil && (
-                      <p className="mt-1 text-xs text-gray-500" data-testid="report-kept-until">
-                        Kept until {formatAdminDate(parties.keptUntil)}, then deleted
-                      </p>
-                    )}
-
-                    {/* Badges row */}
-                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                      {/* Content type */}
-                      {report.content_type && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">
-                          {CONTENT_TYPE_ICONS[report.content_type]}
-                          {report.content_type}
-                        </span>
-                      )}
-                      {/* Category */}
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${CATEGORY_COLORS[report.category] || CATEGORY_COLORS.other}`}>
-                        {CATEGORY_LABELS[report.category] || report.category}
-                      </span>
-                      {/* Status */}
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${STATUS_COLORS[report.status] || STATUS_COLORS.pending}`}>
-                        {STATUS_LABELS[report.status] || report.status}
-                      </span>
-                      {/* Time */}
-                      <span className="inline-flex items-center gap-1 text-xs text-gray-400">
-                        <Clock className="w-3 h-3" />
-                        {formatAdminDateTime(report.created_at)}
-                        {(previews.get(previewKey(report))?.report_count ?? 0) > 1 && (
-                          <>{' '}<span className="text-gray-500">{previews.get(previewKey(report))?.report_count} reports</span></>
-                        )}
-                      </span>
-                    </div>
-
-                    {/* Reason */}
-                    <p className="mt-2 text-sm text-gray-700 bg-gray-50 rounded-lg p-3">
-                      {report.reason}
-                    </p>
-
-                    {previews.get(previewKey(report)) && (
-                      <ContentPreviewLine preview={previews.get(previewKey(report)) as ContentPreview} contentType={report.content_type} />
-                    )}
-
-                    {/* Reviewer info */}
-                    {report.reviewed_at && (
-                      <p className="mt-1.5 text-xs text-gray-400">
-                        Reviewed by {report.reviewer_name || 'admin'} on {formatAdminDateTime(report.reviewed_at)}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Actions (Figma A1): Remove content first; removed → Restore. */}
-                  {(() => {
-                    const p = previews.get(previewKey(report))
-                    if (!p?.takedown_id) return null
-                    return (
-                      <div className="flex-shrink-0 flex flex-col items-stretch gap-1.5 w-[150px]">
-                        <span className="text-xs font-semibold text-red-600">Removed for everyone</span>
-                        {p.restorable && (
-                          <button
-                            onClick={() => void handleRestore(report, p.takedown_id as string)}
-                            disabled={actionLoading === report.id}
-                            className="px-3 py-1.5 text-xs font-medium text-gray-800 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-                            data-testid="admin-report-restore"
-                          >
-                            Restore content
-                          </button>
-                        )}
-                      </div>
-                    )
-                  })()}
-                  {!previews.get(previewKey(report))?.takedown_id && (report.status === 'pending' || previews.has(previewKey(report))) && (
-                    <div className="flex-shrink-0 flex flex-col gap-1.5">
-                      {previews.has(previewKey(report)) && (
-                        <button
-                          onClick={() => setConfirming(report)}
-                          disabled={actionLoading === report.id}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
-                          data-testid="admin-report-takedown"
-                        >
-                          <Ban className="w-3.5 h-3.5" />
-                          Remove content
-                        </button>
-                      )}
-                      {report.status === 'pending' && (<>
-                      <button
-                        onClick={() => handleResolve(report.id, 'resolved')}
-                        disabled={actionLoading === report.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-green-700 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 disabled:opacity-50 transition-colors"
-                        title="Mark as resolved"
-                      >
-                        <CheckCircle className="w-3.5 h-3.5" />
-                        Resolve
-                      </button>
-                      <button
-                        onClick={() => handleResolve(report.id, 'reviewed')}
-                        disabled={actionLoading === report.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-50 transition-colors"
-                        title="Mark as reviewed"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        Review
-                      </button>
-                      <button
-                        onClick={() => handleResolve(report.id, 'dismissed')}
-                        disabled={actionLoading === report.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 disabled:opacity-50 transition-colors"
-                        title="Dismiss report"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        Dismiss
-                      </button>
-                      </>)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )})}
+        {state.status === 'ready' && (
+          <div className="flex flex-col items-start gap-1 sm:items-end">
+            <button type="button" onClick={() => void copyTotals(state.data)} className="inline-flex h-11 items-center rounded-full border border-[#E6E6EB] bg-white px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">
+              Copiar totales para Legal
+            </button>
+            <span className="text-[14.5px] text-[#5B5B66]" role="status">
+              {copied === 'done' ? 'Totales copiados. Sin nombres.' : copied === 'failed' ? 'No se pudo copiar. Vuelve a intentar.' : ''}
+            </span>
           </div>
         )}
+      </div>
 
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="border-t border-gray-200 px-4 py-3 flex items-center justify-between bg-gray-50">
-            <p className="text-sm text-gray-500">
-              Showing {(page - 1) * PAGE_SIZE + 1} to{' '}
-              {Math.min(page * PAGE_SIZE, totalCount)} of {totalCount} reports
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-                className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                Previous
-              </button>
-              <span className="text-sm text-gray-600">
-                Page {page} of {totalPages}
-              </span>
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages}
-                className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                Next
-              </button>
+      {state.status === 'loading' && <Card><p className="text-[15.5px] text-[#5B5B66]" role="status">Cargando Seguridad.</p></Card>}
+
+      {state.status === 'failed' && (
+        <Card>
+          <p className="text-[21px] font-bold tracking-[-0.015em]">{UNREAD}</p>
+          <p className="mt-1 text-[15.5px] text-[#5B5B66]">No se pudieron leer los datos de Seguridad. Nada se perdió.</p>
+          <button type="button" onClick={reload} className={`mt-4 ${TONAL}`}>Volver a intentar</button>
+        </Card>
+      )}
+
+      {state.status === 'ready' && (
+        <>
+          <Reports data={state.data} onReview={setReviewing} />
+          <Watch data={state.data} waiting={waiting} />
+          <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:items-start">
+            <div className="grid gap-4">
+              <Spam data={state.data} />
+              <OtherTotals data={state.data} />
+            </div>
+            <div className="grid gap-4">
+              <Places data={state.data} />
+              <Blocks data={state.data} />
+              <Controls data={state.data} shared={shared} />
             </div>
           </div>
-        )}
-      </div>
-      {confirming && (
-        <TakedownConfirm
-          contentType={confirming.content_type}
-          reportCount={previews.get(previewKey(confirming))?.report_count ?? 1}
-          busy={actionLoading === confirming.id}
-          onCancel={() => setConfirming(null)}
-          onConfirm={(notify) => void handleTakedown(confirming, notify)}
-        />
+          <p className="mt-[18px] text-[15.5px] leading-[1.45] text-[#5B5B66]">
+            Los plazos de 24 horas y 3 días son metas internas del equipo. Hockia no bloquea a nadie sola: cada decisión la tomas tú, con un motivo que queda guardado.
+          </p>
+          <p className="mt-3 text-[15.5px] text-[#5B5B66]">
+            <Link to="/admin/settings?seccion=seguridad" className="font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">Ver las páginas anteriores de Seguridad</Link>
+          </p>
+        </>
       )}
+
+      <ReportReview reportId={reviewing} onClose={() => setReviewing(null)} onDone={() => { setReviewing(null); reload() }} />
     </div>
+  )
+}
+
+function Unreadable({ label }: { label: string }) {
+  return (
+    <Card>
+      <div className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</div>
+      <p className="mt-2 text-[19px] font-bold tracking-[-0.01em]">{UNREAD}</p>
+      <p className="mt-1 text-[15.5px] text-[#5B5B66]">Vuelve a intentar en unos minutos.</p>
+    </Card>
+  )
+}
+
+function Reports({ data, onReview }: { data: SafetyData; onReview: (id: string) => void }) {
+  if (!data.reports) return <Unreadable label="Reportes sin revisar" />
+  const { pending, rows } = data.reports
+  return (
+    <Card>
+      <h2 className="text-[19px] font-bold tracking-[-0.01em]">{reportsTitle(pending)}</h2>
+      {pending === 0 ? (
+        <p className="mt-1.5 text-[15.5px] text-[#5B5B66]">Cuando llegue uno, aparece aquí con su plazo.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-[#ECECF1] border-t border-[#ECECF1]">
+          {rows.map((row, index) => {
+            const text = reportRow(row, data.read_at)
+            return (
+              <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
+                <div className="min-w-0 flex-1 basis-[260px]">
+                  <div className="text-[17px] font-bold leading-snug">{text.title}</div>
+                  <div className="mt-0.5 text-[15.5px] leading-[1.4] text-[#5B5B66]">{text.detail}</div>
+                </div>
+                {text.late ? (
+                  <span className="inline-flex h-[30px] flex-none items-center gap-[7px] whitespace-nowrap rounded-full bg-[#FDE4E4] pl-[9px] pr-[13px] text-[14.5px] font-semibold text-[#B01818]">
+                    <StatusIcon tone="red" />Fuera de plazo
+                  </span>
+                ) : (
+                  <span className="inline-flex h-[30px] flex-none items-center whitespace-nowrap rounded-full bg-[#DCFCE7] px-[13px] text-[14.5px] font-semibold text-[#14693A]">A tiempo</span>
+                )}
+                <button type="button" onClick={() => onReview(row.id)} className={index === 0 ? SOLID : TONAL} aria-label={`Revisar el reporte: ${text.title}`}>Revisar</button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {pending > rows.length && (
+        <p className="mt-3 text-[15.5px] text-[#5B5B66]">Se muestran los {n(rows.length)} primeros. Al revisarlos aparecen los demás.</p>
+      )}
+    </Card>
+  )
+}
+
+function Watch({ data, waiting }: { data: SafetyData; waiting: WaitingEmail[] | null }) {
+  if (!data.watch) return <div className="mt-4"><Unreadable label="Conviene mirar" /></div>
+  const rows = [...waitingEmailRows(waiting ?? []), ...watchRows(data.watch)]
+  return (
+    <Card className="mt-4">
+      <h2 className="text-[19px] font-bold tracking-[-0.01em]">Conviene mirar</h2>
+      {waiting === null && <p className="mt-1.5 text-[15.5px] text-[#5B5B66]">No se pudo leer si falta avisar a alguna cuenta bloqueada.</p>}
+      {rows.length === 0 ? waiting !== null && (
+        <p className="mt-1.5 text-[15.5px] text-[#5B5B66]">No hay nada para mirar ahora.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-[#ECECF1] border-t border-[#ECECF1]">
+          {rows.map((row) => (
+            <li key={row.key} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 py-3.5">
+              <StatusIcon tone={row.tone} size={26} />
+              <div className="min-w-0 flex-1 basis-[240px]">
+                <div className="text-[17px] font-bold leading-snug">{row.title}</div>
+                <div className="mt-0.5 text-[15.5px] leading-[1.4] text-[#5B5B66]">{row.detail}</div>
+              </div>
+              {row.to && <Link to={row.to} state={{ from: 'seguridad' }} className={TONAL} aria-label={`Ver: ${row.title}`}>Ver</Link>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.watch.grey > 0 && (
+        <p className="mt-3 text-[15.5px] leading-[1.4] text-[#5B5B66]">
+          Además, {data.watch.grey === 1 ? '1 cuenta nueva llegó' : `${n(data.watch.grey)} cuentas nuevas llegaron`} al límite de su primera semana. No parece spam.
+        </p>
+      )}
+    </Card>
+  )
+}
+
+function CardHead({ label, explanation, chip }: { label: string; explanation: Explanation; chip?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</div>
+      <div className="flex items-center gap-3">{chip}<InfoButton explanation={explanation} /></div>
+    </div>
+  )
+}
+
+/** A label, a bar scaled to the biggest value of its group, and the number. */
+function Bars({ rows }: { rows: { key: string; label: string; n: number; grey?: boolean }[] }) {
+  const max = Math.max(1, ...rows.map((r) => r.n))
+  return (
+    <ul className="mt-2">
+      {rows.map((row) => (
+        <li key={row.key} className="flex items-center gap-3 py-[7px] text-[16.5px]">
+          <span className="min-w-0 flex-1">{row.label}</span>
+          <span className="h-[14px] w-[36%] flex-none" aria-hidden="true">
+            {row.n > 0 && <span className={`block h-full rounded-[5px] ${row.grey ? 'bg-[#B9B9C4]' : 'bg-[#6C2BD9]'}`} style={{ width: `${Math.max(6, (row.n / max) * 100)}%` }} />}
+          </span>
+          <span className="w-10 flex-none text-right font-bold tabular-nums">{n(row.n)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Spam({ data }: { data: SafetyData }) {
+  if (!data.spam) return <Unreadable label="Spam" />
+  const s = data.spam
+  const latest = s.blocks[s.blocks.length - 1]?.n ?? 0
+  return (
+    <Card>
+      <CardHead
+        label="Spam"
+        chip={<span className="inline-flex h-[30px] items-center whitespace-nowrap rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">{latest < 30 ? 'Pocos casos' : 'Sin veredicto'}</span>}
+        explanation={{
+          title: 'Señales de spam',
+          now: `${n(s.accounts_30d)} cuentas con alguna señal en 30 días`,
+          parts: [
+            ['Qué cuenta', 'Cuentas que llegaron al límite diario de chats nuevos, o que mandaron el mismo primer mensaje a muchas personas. Cada cuenta aparece una vez, en la semana de su primera señal.'],
+            ['Qué no dice', 'Una señal no es una prueba. Con menos de 30 casos por semana no hay veredicto de color.'],
+            ['Qué puedes hacer', 'En “Conviene mirar” están las cuentas que vale la pena revisar. Las demás son, casi siempre, miembros nuevos con ganas de usar Hockia.'],
+          ],
+        }}
+      />
+      <p className="mt-2 text-[21px] font-bold leading-snug tracking-[-0.015em]">
+        {spamTitle(latest)}
+      </p>
+      <BlockBars blocks={s.blocks} />
+      <p className="mt-3 text-[15.5px] text-[#5B5B66]">En esos 7 días escribieron mensajes {n(s.writers_7d)} personas.</p>
+      <div className="mt-4 border-t border-[#ECECF1] pt-3.5">
+        <div className="text-[16px] font-bold">Por qué se marcaron, en 30 días</div>
+        <Bars rows={[
+          { key: 'limit', label: 'Muchos chats nuevos en un día', n: s.daily_limit_30d },
+          { key: 'repeated', label: 'El mismo mensaje a muchos', n: s.repeated_30d },
+        ]} />
+      </div>
+      {s.first_week_only_30d > 0 && (
+        <p className="mt-3.5 border-t border-[#ECECF1] pt-3.5 text-[15.5px] leading-[1.42] text-[#3F3F49]">
+          <strong className="font-bold text-[#17171C]">Tranquilidad:</strong> {n(s.first_week_only_30d)} de esas {n(s.accounts_30d)} son cuentas nuevas que llegaron al límite de su primera semana. No parece spam.
+        </p>
+      )}
+    </Card>
+  )
+}
+
+function Places({ data }: { data: SafetyData }) {
+  if (!data.places) return <Unreadable label="Qué se reporta" />
+  const places = data.places
+  const rows = PLACE_LABEL
+    .filter(([place]) => place !== 'offer' || places.offer > 0)
+    .map(([place, label]) => ({ key: place, label, n: places[place] ?? 0 }))
+  return (
+    <Card>
+      <CardHead label="Qué se reporta" explanation={{
+        title: 'Qué se reporta',
+        parts: [
+          ['Qué cuenta', 'Todos los reportes desde el inicio, según dónde estaba la persona cuando reportó.'],
+          ['Chats', 'Cuando reportan un chat, solo ves lo que escribió quien reporta. Nunca los mensajes del chat.'],
+        ],
+      }} />
+      <Bars rows={rows} />
+      <p className="mt-2.5 text-[15.5px] leading-[1.42] text-[#5B5B66]">Desde el inicio. Si reportan un chat, solo ves lo que escribió quien reporta.</p>
+    </Card>
+  )
+}
+
+function Row({ title, detail, value, to, arrows = false }: { title: string; detail?: string; value: string; to?: string; arrows?: boolean }) {
+  // A number sits big on the right. Words ("Todavía no se mide") go under the
+  // title, so a narrow screen never squeezes the title into a column.
+  const isNumber = /^[\d.,\s]+( de [\d.,\s]+)?$/.test(value)
+  const body = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] font-bold leading-snug">{title}</span>
+        {detail && <span className="mt-0.5 block text-[15.5px] text-[#5B5B66]">{detail}</span>}
+        {!isNumber && <span className="mt-0.5 block text-[15.5px] font-semibold text-[#3F3F49]">{value}</span>}
+      </span>
+      {isNumber && <span className="flex-none text-right text-[21px] font-extrabold tabular-nums tracking-[-0.01em]">{value}</span>}
+      {to
+        ? <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#5B5B66" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="flex-none" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        : arrows ? <span className="w-5 flex-none" aria-hidden="true" /> : null}
+    </>
+  )
+  return (
+    <li className="border-t border-[#ECECF1] first:border-t-0">
+      {to
+        ? <Link to={to} className="flex min-h-[56px] items-center gap-3 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{body}</Link>
+        : <div className="flex min-h-[56px] items-center gap-3 py-3">{body}</div>}
+    </li>
+  )
+}
+
+function Blocks({ data }: { data: SafetyData }) {
+  if (!data.blocks) return <Unreadable label="Bloqueos" />
+  const b = data.blocks
+  const reasons = blockReasons(b.reasons)
+  return (
+    <Card>
+      <CardHead label="Bloqueos" explanation={{
+        title: 'Bloqueos',
+        parts: [
+          ['Cuentas que bloqueaste', 'Cuentas que el equipo bloqueó desde este portal. No pueden entrar.'],
+          ['Entre miembros', 'Un miembro puede bloquear a otro. Aquí ves cuántas cuentas fueron bloqueadas, nunca quién las bloqueó.'],
+          ['Los motivos', 'Desde el 7 de diciembre de 2026 Hockia pregunta el motivo al bloquear, y se puede saltar la pregunta.'],
+        ],
+      }} />
+      <ul className="mt-1.5">
+        <Row arrows title="Cuentas que bloqueaste" detail={b.by_admin === 0 ? undefined : `${n(b.by_admin_with_reason)} con motivo guardado`} value={n(b.by_admin)} to="/admin/directory?status=blocked" />
+        <Row arrows title="Miembros bloqueados por otros miembros" detail={`${n(b.member_blocked_accounts_30d)} en los últimos 30 días`} value={n(b.member_blocked_accounts)} to="/admin/member-blocks" />
+      </ul>
+      {reasons.length > 0 && (
+        <div className="mt-2 border-t border-[#ECECF1] pt-3.5">
+          <div className="text-[16px] font-bold">Por qué bloquearon</div>
+          <Bars rows={reasons} />
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function OtherTotals({ data }: { data: SafetyData }) {
+  if (!data.totals) return <Unreadable label="Otros totales" />
+  const t = data.totals
+  const legal = data.legal
+  return (
+    <Card>
+      <CardHead label="Otros totales" explanation={{
+        title: 'Otros totales',
+        parts: [
+          ['Menores', 'Solo el número. Sin nombres, sin lista y sin enlace.'],
+          ['Términos', `Miembros con el registro terminado que todavía no aceptaron la versión actual${t.terms_version ? ` (${t.terms_version})` : ''}. La app se lo pide al entrar.`],
+          ['Revisados a tiempo', 'Reportes que se revisaron dentro de su plazo: 24 horas los graves, 3 días el resto.'],
+        ],
+      }} />
+      <ul className="mt-1.5">
+        <Row title="Contenido que bajaste en 90 días" value={n(t.takedowns_90d)} />
+        <Row title="Menores de 18 frenados" detail="Solo el número, sin nombres" value={n(t.frozen_minors)} />
+        <Row title="Menores en lista de espera" detail="Solo el número, sin nombres" value={n(t.waitlist)} />
+        <Row title="No aceptaron los Términos actuales" value={n(t.terms_not_accepted)} />
+        <Row title="Reportes revisados a tiempo" value={!legal ? UNREAD : legal.reviewed === 0 ? 'Ninguno revisado' : `${n(legal.reviewed_in_time)} de ${n(legal.reviewed)}`} />
+        <Row title="Reportes por amenaza o violencia" detail="Los reportes sobre menores o pedidos de dinero no tienen motivo propio. Pueden estar en cualquier otro." value={legal ? n(legal.violence_reports) : UNREAD} />
+      </ul>
+    </Card>
+  )
+}
+
+function Controls({ data, shared }: { data: SafetyData; shared: SharedDevices | null | undefined }) {
+  if (!data.controls) return <Unreadable label="Otros controles" />
+  const c = data.controls
+  return (
+    <Card>
+      <CardHead label="Otros controles" explanation={{
+        title: 'Otros controles',
+        parts: [
+          ['Sin verificar', 'Clubes y entrenadores con una oportunidad abierta que el equipo todavía no verificó.'],
+          ['Mismo dispositivo', 'Cuentas sin bloquear que usaron el mismo dispositivo que una cuenta que bloqueaste. La misma red dice poco: la comparten clubes y familias.'],
+          ['Mala experiencia', 'Personas que eliminaron su cuenta y eligieron ese motivo.'],
+        ],
+      }} />
+      <ul className="mt-1.5">
+        <Row arrows title="Clubes y entrenadores sin verificar" detail="Tienen una oportunidad abierta" value={`${n(c.publishers_unverified)} de ${n(c.publishers_open)}`} />
+        <Row
+          arrows
+          title="Comparten dispositivo con una cuenta bloqueada"
+          detail={shared && shared.network_only > 0 ? (shared.network_only === 1 ? 'Otra comparte solo la red, una señal débil' : `Otras ${n(shared.network_only)} comparten solo la red, una señal débil`) : undefined}
+          value={shared === undefined ? 'Leyendo' : shared === null ? UNREAD : n(shared.same_device)}
+          to="/admin/member-blocks"
+        />
+        <Row arrows title="Se fueron por una mala experiencia con otro miembro" detail="En los últimos 90 días" value={n(c.left_bad_experience_90d)} />
+      </ul>
+    </Card>
   )
 }

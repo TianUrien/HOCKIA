@@ -181,17 +181,6 @@ export async function getProfileDetails(profileId: string): Promise<AdminProfile
 }
 
 /**
- * Block a user
- */
-export async function blockUser(profileId: string, reason?: string): Promise<void> {
-  const { error } = await adminRpc('admin_block_user', {
-    p_profile_id: profileId,
-    p_reason: reason || null,
-  })
-  if (error) throw new Error(`Failed to block user: ${error.message}`)
-}
-
-/**
  * Unblock a user
  */
 export async function unblockUser(profileId: string): Promise<void> {
@@ -289,10 +278,8 @@ export async function getAuditLogs(params: AuditLogSearchParams): Promise<{
   return { logs, totalCount }
 }
 
-/**
- * Delete auth user (requires Edge Function with service role)
- */
-export async function deleteAuthUser(userId: string, reason?: string): Promise<void> {
+/** One action of the admin-actions server function (service role). */
+export async function adminAction<T = unknown>(action: string, targetId: string, params?: Record<string, unknown>): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) throw new Error('No active session')
 
@@ -303,45 +290,20 @@ export async function deleteAuthUser(userId: string, reason?: string): Promise<v
       'Authorization': `Bearer ${session.access_token}`,
       'apikey': SUPABASE_ANON_KEY,
     },
-    body: JSON.stringify({
-      action: 'delete_auth_user',
-      target_id: userId,
-      params: { reason },
-    }),
+    body: JSON.stringify({ action, target_id: targetId, params }),
   })
 
   const result = await response.json()
-  if (!result.success) {
-    throw new Error(result.error || 'Failed to delete auth user')
-  }
+  if (!result.success) throw new Error(result.error || `${action} failed`)
+  return result.data as T
 }
 
-/**
- * Set admin status for a user (requires Edge Function with service role)
- */
-export async function setAdminStatus(userId: string, isAdmin: boolean, reason?: string): Promise<void> {
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) throw new Error('No active session')
+/** Delete auth user (requires Edge Function with service role) */
+export const deleteAuthUser = (userId: string, reason?: string): Promise<void> => adminAction('delete_auth_user', userId, { reason })
 
-  const response = await fetch(`${SUPABASE_URL}/functions/v1/admin-actions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session.access_token}`,
-      'apikey': SUPABASE_ANON_KEY,
-    },
-    body: JSON.stringify({
-      action: 'set_admin_status',
-      target_id: userId,
-      params: { is_admin: isAdmin, reason },
-    }),
-  })
-
-  const result = await response.json()
-  if (!result.success) {
-    throw new Error(result.error || 'Failed to set admin status')
-  }
-}
+/** Set admin status for a user (requires Edge Function with service role) */
+export const setAdminStatus = (userId: string, isAdmin: boolean, reason?: string): Promise<void> =>
+  adminAction('set_admin_status', userId, { is_admin: isAdmin, reason })
 
 // ============================================================================
 // VACANCY ANALYTICS

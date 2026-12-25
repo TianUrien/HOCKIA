@@ -422,7 +422,7 @@
     "loadError": "I couldn’t load your chats.",
     "tryAgain": "Try again",
     "loading": "Loading chats",
-    "empty": "No chats yet. What you ask Hockia AI shows up here for 90 days.",
+    "empty": "No chats yet. What you ask Hockia AI shows up here for up to 90 days.",
     "noMatch": "No chats match “{{query}}”.",
     "groupToday": "Today",
     "groupWeek": "This week",

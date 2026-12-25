@@ -336,15 +336,18 @@ describe('9 · the flag beside the entry comes from its own country before the l
 // ── 15 · Community keeps the typed search across member-type chips ──────────
 describe('15 · the search box survives Players → All', () => {
   it('pathWithSearch / searchQueryOf', () => {
-    expect(pathWithSearch('/community', 'ana')).toBe('/community?q=ana')
-    expect(pathWithSearch('/community', '  ')).toBe('/community')
-    expect(pathWithSearch('/community/players', 'a b&c')).toBe('/community/players?q=a%20b%26c')
-    expect(searchQueryOf('?q=ana&x=1')).toBe('ana')
-    expect(searchQueryOf('')).toBe('')
+    // The typed text travels in the history entry's state, never in the address.
+    expect(pathWithSearch('/community', 'ana')).toEqual(['/community', { state: { typedText: { q: 'ana' } } }])
+    expect(pathWithSearch('/community', '  ')).toEqual(['/community', { state: null }])
+    expect(pathWithSearch('/community/players', 'a b&c')).toEqual(['/community/players', { state: { typedText: { q: 'a b&c' } } }])
+    expect(searchQueryOf({ state: { typedText: { q: 'ana' } } })).toBe('ana')
+    // An address that still carries it (the frame before it is moved) reads the same.
+    expect(searchQueryOf({ search: '?q=ana&x=1' })).toBe('ana')
+    expect(searchQueryOf({ search: '' })).toBe('')
   })
-  it('the chips navigate with ?q= carried over', () => {
+  it('the chips navigate with the typed search carried over, out of the address', () => {
     Element.prototype.scrollIntoView = vi.fn()
-    const Probe = () => { const l = useLocation(); return <output data-testid="loc">{l.pathname}{l.search}</output> }
+    const Probe = () => { const l = useLocation(); return <output data-testid="loc">{l.pathname}{l.search} [{searchQueryOf(l)}]</output> }
     render(
       <MemoryRouter initialEntries={['/community/players?q=ana']}>
         <CommunitySegments activeTab="players" />
@@ -352,9 +355,9 @@ describe('15 · the search box survives Players → All', () => {
       </MemoryRouter>,
     )
     fireEvent.click(screen.getByRole('tab', { name: 'All' }))
-    expect(screen.getByTestId('loc').textContent).toBe('/community?q=ana')
+    expect(screen.getByTestId('loc').textContent).toBe('/community [ana]')
     fireEvent.click(screen.getByRole('tab', { name: 'Coaches' }))
-    expect(screen.getByTestId('loc').textContent).toBe('/community/coaches?q=ana')
+    expect(screen.getByTestId('loc').textContent).toBe('/community/coaches [ana]')
     expect(src('pages/CommunityPage.tsx')).toContain('pathWithSearch(roleToPath(role), searchQuery)')
   })
 })

@@ -125,8 +125,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // Native: drop this device's push row while the session can still write
     // it, so the next account on this phone never gets this account's pushes.
     // Bounded so a slow network never holds up signing out.
+    // Same window for the files of an unfinished post, when there is one.
+    const userId = get().user?.id
+    const hasDraft = localStorageAvailable() && window.localStorage.getItem(`hockia-composer-draft:${userId}:post`)
     await Promise.race([
-      removeThisDevicePushSubscription(get().user?.id),
+      Promise.allSettled([
+        removeThisDevicePushSubscription(userId),
+        hasDraft && userId ? import('@/lib/composerDraft').then((m) => m.discardDraftOnSignOut(userId)) : null,
+      ]),
       new Promise<void>((resolve) => setTimeout(resolve, 3000)),
     ])
     const { error } = await supabase.auth.signOut({ scope: 'global' })
@@ -746,7 +752,10 @@ export const initializeAuth = () => {
       return
     }
 
-    setLoading(true)
+    // Changing the account (language, email) keeps the screen: loading here
+    // replaced the whole page, and closed the sheet the change was made in.
+    const ownUpdate = event === 'USER_UPDATED' && currentUser && session?.user?.id === currentUser.id && useAuthStore.getState().profile
+    if (!ownUpdate) setLoading(true)
 
     if (!session && event === 'SIGNED_OUT') {
       clearLocalSession('onAuthStateChange-signed-out', { skipSupabaseSignOut: true })

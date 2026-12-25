@@ -253,6 +253,20 @@ The Home card ("Add your clubs", "From your CV or a few lines") shows to players
 non-recruiting coaches whose `career_entry_count` is 0, after the views card and before the
 "Complete your profile" tip. No file name, text or extracted content is ever sent as a property.
 
+### 4.10 Members without an email (added 2026-12-25)
+
+Apple can sign a person in without giving an email (2 of 1,290 accounts on 2026-12-25).
+Decision it informs: whether asking on Home is enough, or those members stay out of reach.
+
+| Step | Where | Properties |
+|---|---|---|
+| Accounts without an email | `auth.users` with no `email` (query, not an event) | |
+| Card on screen / tapped / "Not now" | `next_step_impression`, `next_step_action` | `key` = `email`, `action` ∈ `open`, `dismiss` |
+| Link sent | `account_email_link_sent` | `surface` ∈ `home`, `activity`, `settings` |
+| Confirmed | `auth.users`: members with the event above who now have an `email` | |
+
+The address is never in an event.
+
 ## 5. Conventions and QA
 - Names: `object_action`, lowercase, underscores; context in properties, not in the name.
 - Every new event lands in this file with the decision it informs; an event nobody reads is
@@ -278,7 +292,7 @@ scrolled past. Compare them by date, not across it.
 Source: production on 2026-11-18 (read-only). In the 8 days after the 2026-11-10 "facts only"
 ruling members wrote 1 post and added 18 photos and 17 videos to their profiles. The founder
 chose to offer a Home post at the moment of the upload. Opening the post composer from Home
-is still not tracked.
+is still not tracked; closing it with photos is (next section).
 
 | Step | Event | Properties |
 |---|---|---|
@@ -352,3 +366,17 @@ Source: design's audit of the admin portal the same day, confirmed in code;
   often have no device, which inflates the result.
 - Probe: `supabase/tests/security/device_recording_by_surface.probe.sql`.
 
+## Unfinished post (added 2026-12-25, fault 82)
+
+Source: production on 2026-12-25 (read-only). In 30 days 27 members picked photos in the post
+composer and published nothing in the next hour; closing it dropped the photos. Now text,
+photos and finished videos stay on the device for 7 days. These events carry no text.
+
+| Step | Event | Properties |
+|---|---|---|
+| New-post composer closed with photos or videos in it | `post_composer_close` | `has_text`, `media_count` |
+| Composer opened on a saved draft | `post_draft_restored` | `has_text`, `media_count` |
+
+Read them as: closed with photos and restored later = a pause; closed and never restored = a
+change of mind. Success is the share of accounts that pick photos and publish within a day.
+Both follow the cookie answer, so on the web they count only members who accepted.

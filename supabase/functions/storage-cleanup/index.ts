@@ -14,6 +14,11 @@
  * Contract (mirrors the SQL function it replaces):
  *  - only rows queued for at least GRACE_DAYS are eligible (time to catch a
  *    wrong enqueue before a file is gone for good);
+ *  - the database decides which rows are eligible
+ *    (public.storage_cleanup_eligible): a photo of a post is kept back while
+ *    the post is live, while an admin takedown of it can still be undone, and
+ *    while a report about it is open. If that function cannot be read, this
+ *    run deletes nothing;
  *  - rows that failed MAX_ATTEMPTS times are left alone for a human;
  *  - each object is removed via storage.from(bucket).remove([path]);
  *    "not found" counts as success (the goal is "gone", not "deleted by us");
@@ -46,16 +51,12 @@ Deno.serve(async (req: Request) => {
 
   const supabase = getServiceClient()
   const nowIso = new Date().toISOString()
-  const cutoff = new Date(Date.now() - GRACE_DAYS * 86_400_000).toISOString()
 
-  const { data: rows, error: selectError } = await supabase
-    .from('storage_cleanup_queue')
-    .select('id, bucket_id, object_path, attempts')
-    .is('processed_at', null)
-    .lt('queued_at', cutoff)
-    .lt('attempts', MAX_ATTEMPTS)
-    .order('queued_at', { ascending: true })
-    .limit(BATCH)
+  const { data: rows, error: selectError } = await supabase.rpc('storage_cleanup_eligible', {
+    p_grace: `${GRACE_DAYS} days`,
+    p_max_attempts: MAX_ATTEMPTS,
+    p_limit: BATCH,
+  })
 
   if (selectError) {
     captureException(selectError, { tags: { fn: 'storage-cleanup', step: 'select' } })
