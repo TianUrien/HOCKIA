@@ -6,7 +6,7 @@
  * would outlive that. Three doors, one test each: the search event, the page
  * address, and everything the PostHog library sends by itself.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { providerSafeProperties, sanitizePath, sanitizeUrl } from '@/lib/analyticsSanitizers'
 import { scrubBreadcrumb, scrubEvent, scrubReplayEvent, scrubReplayRecordingEvent, scrubText, scrubUrl } from '@/lib/sentryScrub'
 import shortlistsSource from '@/hooks/useShortlists.ts?raw'
@@ -117,7 +117,6 @@ describe('the search event sent to Google Analytics', () => {
   })
 })
 
-// The waits below allow 5 s each for a module load; the test needs more than that.
 // Each test loads the modules afresh, which takes seconds on a busy machine.
 describe('what PostHog is given', { timeout: 20_000 }, () => {
   const state = vi.hoisted(() => ({
@@ -151,10 +150,10 @@ describe('what PostHog is given', { timeout: 20_000 }, () => {
     })
     Object.defineProperty(window.navigator, 'webdriver', { value: false, configurable: true })
   })
-  afterEach(() => {
-    vi.doUnmock('posthog-js')
-    vi.resetModules()
-  })
+  afterEach(() => { vi.resetModules() })
+  // Only at the end: vitest resolves a pending unmock and the next test's mock
+  // side by side, so between tests the unmock could win and load the real library.
+  afterAll(() => { vi.doUnmock('posthog-js') })
 
   it('a mirrored search event arrives without the text', async () => {
     const ph = await import('@/lib/posthog')
