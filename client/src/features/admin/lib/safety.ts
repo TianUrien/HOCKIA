@@ -159,8 +159,8 @@ export function waitingEmailRows(rows: WaitingEmail[]): WatchRow[] {
     const what = w.kind === 'closed' ? 'cuenta bloqueada' : 'cuenta activa otra vez'
     return {
       key: `email-${w.kind}-${w.profile_id}`, tone: w.state === 'failed' ? 'red' : 'yellow', to: `/admin/directory?profile=${w.profile_id}`,
-      title: w.state === 'failed' ? `No se pudo avisar a una ${what}` : `Falta avisar a una ${what}`,
-      detail: `${roleLabel(w.role)}, desde el ${day}. ${w.state === 'failed' ? 'El email no salió.' : 'Todavía no recibió el email.'}`,
+      title: w.unknown ? `Revisa el email a una ${what}` : w.state === 'failed' ? `No se pudo avisar a una ${what}` : `Falta avisar a una ${what}`,
+      detail: `${roleLabel(w.role)}, desde el ${day}. ${w.unknown ? 'No sabemos si salió.' : w.state === 'failed' ? 'El email no salió.' : 'Todavía no recibió el email.'}`,
     }
   })
 }

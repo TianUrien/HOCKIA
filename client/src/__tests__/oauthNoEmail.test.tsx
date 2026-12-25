@@ -79,12 +79,12 @@ describe('closed account (User is banned)', () => {
     expect(accountUnavailableMessage()).not.toMatch(/18/)
   })
 
-  it('AuthCallback offers the juniors waitlist, not "Try Again"', async () => {
+  it('AuthCallback goes back to sign in and offers the juniors waitlist, not "Try Again"', async () => {
     window.history.replaceState({}, '', '/auth/callback?error=access_denied&error_code=user_banned&error_description=User+is+banned')
     render(<MemoryRouter initialEntries={['/auth/callback']}><AuthCallback /></MemoryRouter>)
     expect(await screen.findByTestId('auth-account-unavailable')).toBeInTheDocument()
     expect(screen.getByText(accountUnavailableMessage())).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Juniors waitlist' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Under 18? Join the Juniors waitlist' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Try Again' })).not.toBeInTheDocument()
   })
 })

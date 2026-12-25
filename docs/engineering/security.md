@@ -319,6 +319,15 @@ internal note, email on or off, and the report it came from. Everything goes to
   two clicks never send two. It uses `accountNotice` in `sendTrackedEmail`: an
   unsubscribe does not stop it, a bounce or a complaint does. A skipped send is
   written down as failed, never as sent.
+  Each send carries an idempotency key (notice and text): the mail service
+  delivers it once in 24 hours, however often it is retried. When there was no
+  clear answer the state is `unknown` and the text can no longer change.
+- Only a permanent bounce or a spam complaint stops an email about the person's
+  own account (`account_mail_refusal`); a temporary bounce does not. If the email
+  bounces after it left, `resend-webhook` puts it back as failed
+  (`record_block_email_bounce`).
+- The Terms section must fit the reason (`block_reason_fits_section`); section 9
+  only goes with a risk to a minor. Keep it in step with `blockReasons.ts`.
 - Frozen under-18 accounts never get it.
 - Kept while the block is in force, then 12 months after it is lifted or the
   account is deleted (`purge_expired_block_records()`, daily, 03:29 UTC).

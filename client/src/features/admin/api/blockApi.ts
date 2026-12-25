@@ -28,9 +28,9 @@ export const setBlockEmail = (profileId: string, reasonKey: BlockReasonKey, sect
  */
 export async function sendAccountEmail(profileId: string, kind: 'closed' | 'reopened'): Promise<EmailOutcome> {
   try {
-    const outcome = await adminAction<{ state: 'sent' | 'failed' | 'nothing_to_send'; error?: string }>(
+    const outcome = await adminAction<{ state: 'sent' | 'failed' | 'nothing_to_send'; error?: string; error_at?: string | null }>(
       kind === 'closed' ? 'send_block_email' : 'send_reopen_email', profileId)
-    if (outcome.state !== 'nothing_to_send') return { state: outcome.state, error: outcome.error, at: new Date().toISOString() }
+    if (outcome.state !== 'nothing_to_send') return { state: outcome.state, error: outcome.error, errorAt: outcome.error_at, at: new Date().toISOString(), tried: new Date().toISOString() }
   } catch {
     // Fall through: the server knows whether it left.
   }
@@ -38,11 +38,13 @@ export async function sendAccountEmail(profileId: string, kind: 'closed' | 'reop
     const { notice } = await getBlockState(profileId)
     if (!notice) return { state: 'none' }
     const state = kind === 'closed' ? notice.email_state : notice.reopen_state
-    // Asked to send and still waiting: it did not leave.
+    // Asked to send and still waiting: the request never got there.
     return {
       state: state === 'pending' ? 'failed' : state,
-      error: kind === 'closed' ? notice.email_error : notice.reopen_error,
+      error: state === 'pending' ? 'not_sent' : kind === 'closed' ? notice.email_error : notice.reopen_error,
+      errorAt: kind === 'closed' ? notice.email_error_at : notice.reopen_error_at,
       at: kind === 'closed' ? notice.email_sent_at : notice.reopen_sent_at,
+      tried: kind === 'closed' ? notice.email_attempted_at : notice.reopen_attempted_at,
     }
   } catch {
     return { state: 'failed', error: 'unknown' }

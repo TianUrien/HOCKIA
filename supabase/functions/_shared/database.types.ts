@@ -10008,6 +10008,15 @@ export type Database = {
           total_signups: number
         }[]
       }
+      record_block_email_bounce: {
+        Args: {
+          p_at: string
+          p_kind: string
+          p_permanent: boolean
+          p_profile_id: string
+        }
+        Returns: undefined
+      }
       record_app_rating_prompt_dismissed: { Args: never; Returns: undefined }
       record_app_rating_prompt_shown: { Args: never; Returns: undefined }
       record_application_view: {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { BLOCK_REASONS, readForm, rule, type BlockState } from '@/features/admin/lib/blockReasons'
+import { BLOCK_REASONS, OTHER_SECTIONS, emailFailure, readForm, rule, type BlockState } from '@/features/admin/lib/blockReasons'
 import { spamTitle, takedownDetail, waitingEmailRows } from '@/features/admin/lib/safety'
 
 const api = vi.hoisted(() => ({ getBlockState: vi.fn(), blockAccount: vi.fn(), sendAccountEmail: vi.fn(), setBlockEmail: vi.fn() }))
@@ -17,8 +17,8 @@ import { BlockRecord } from '@/features/admin/components/portal/BlockRecord'
 const ACCOUNT: BlockState = { id: 'p1', name: 'Cuenta A', role: 'player', language: 'es', blocked: false, frozen: false, is_self: false, notice: null }
 const NOTICE: NonNullable<BlockState['notice']> = {
   reason_key: 'spam', terms_section: 5, member_text: 'La cuenta envía spam o publicidad.', internal_note: 'Lo vimos ayer', language: 'es',
-  blocked_at: '2026-12-24T10:00:00Z', email_state: 'pending', email_error: null, email_sent_at: null,
-  lifted_at: null, reopen_state: 'none', reopen_error: null, reopen_sent_at: null,
+  blocked_at: '2026-12-24T10:00:00Z', email_state: 'pending', email_error: null, email_error_at: null, email_sent_at: null, email_attempted_at: null,
+  lifted_at: null, reopen_state: 'none', reopen_error: null, reopen_error_at: null, reopen_sent_at: null, reopen_attempted_at: null,
 }
 const onClose = vi.fn()
 const pick = async (name: RegExp) => fireEvent.click(await screen.findByRole('radio', { name }))
@@ -42,19 +42,60 @@ describe('block reasons', () => {
   it('"other" needs a text and a section', () => {
     expect(readForm({ key: 'other', text: 'Un motivo', section: '' }, 'es').ready).toBe(false)
     expect(readForm({ key: 'other', text: ' ', section: '5' }, 'es').ready).toBe(false)
-    expect(readForm({ key: 'other', text: 'Un motivo', section: '0' }, 'es').ready).toBe(false)
-    expect(readForm({ key: 'other', text: 'Un motivo', section: '7' }, 'es')).toEqual({ text: 'Un motivo', section: 7, ready: true })
+    expect(readForm({ key: 'other', text: 'Un motivo', section: '9' }, 'es').ready).toBe(false)
+    expect(readForm({ key: 'other', text: 'Un motivo', section: '4' }, 'es')).toEqual({ text: 'Un motivo', section: 4, ready: true })
+    expect(OTHER_SECTIONS.map(([n]) => n)).toEqual([2, 4, 5])
   })
   it('a fixed reason ignores any other text', () => {
-    expect(readForm({ key: 'minor_risk', text: 'Te reportó alguien', section: '' }, 'en').text).toBe('We found activity that puts other members at risk.')
+    expect(readForm({ key: 'minor_risk', text: 'Te reportó alguien', section: '' }, 'en').text).toBe('We found activity that puts other people at risk.')
   })
   it('uses the approved line for the Terms', () => {
-    expect(rule(5, 'es')).toBe('Eso no está permitido en nuestros Términos, sección 5.')
-    expect(rule(5, 'en')).toBe("Our Terms don't allow this (section 5).")
+    expect(rule(5, 'es')).toBe('Eso no está permitido en nuestros Términos, sección\u00A05.')
+    expect(rule(5, 'en')).toBe("Our Terms don't allow this (section\u00A05).")
+  })
+})
+
+describe('an email that did not go out, in words', () => {
+  const now = Date.parse('2026-12-25T12:00:00Z')
+  it('refused, unknown and impossible never contradict each other', () => {
+    expect(emailFailure({ state: 'failed', error: 'provider' }, now)).toMatchObject({ kind: 'refused', title: 'El email no se envió' })
+    expect(emailFailure({ state: 'failed', error: 'bounced', errorAt: '2026-12-03T12:00:00Z' }, now)).toMatchObject({ kind: 'undeliverable', title: 'No se le puede avisar por email', detail: expect.stringContaining('el 03/12/2026') })
+    expect(emailFailure({ state: 'failed', error: 'complained' }, now).detail).toBe('La persona marcó un email nuestro como spam.')
+    expect(emailFailure({ state: 'failed', error: 'temporary' }, now)).toMatchObject({ kind: 'refused', title: 'El email no llegó' })
+    for (const error of ['unknown', null, 'something new']) expect(emailFailure({ state: 'failed', error }, now)).toMatchObject({ kind: 'unknown', title: 'No sabemos si el email salió' })
+  })
+  it('warns of a double email only when the mail service no longer remembers the first', () => {
+    expect(emailFailure({ state: 'failed', error: 'unknown', tried: '2026-12-25T10:00:00Z' }, now).detail).toContain('no lo recibe dos veces')
+    expect(emailFailure({ state: 'failed', error: 'unknown', tried: '2026-12-24T10:00:00Z' }, now).detail).toContain('podría recibirlo dos veces')
   })
 })
 
 describe('BlockSheet', () => {
+  it('a tap on a reason folds the list so the text is in view; the keyboard keeps it open', async () => {
+    render(<BlockSheet target={{ profileId: 'p1' }} onClose={onClose} />)
+    const spam = await screen.findByRole('radio', { name: /Spam/ })
+    fireEvent.keyDown(spam, { key: 'ArrowDown' }); fireEvent.click(spam)
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(1)
+    const harassment = screen.getByRole('radio', { name: /Acoso/ })
+    fireEvent.pointerDown(harassment); fireEvent.click(harassment)
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.getByText('Acoso o contenido sexual, violento o de odio')).toBeInTheDocument()
+    expect(screen.getByLabelText('Lo que va a leer')).toHaveValue('La cuenta acosó a otros miembros o compartió contenido sexual, violento o de odio.')
+    const change = screen.getByRole('button', { name: 'Cambiar el motivo' })
+    expect(change).toHaveFocus()
+    fireEvent.click(change)
+    expect(screen.getByRole('radio', { name: /Acoso/ })).toBeChecked()
+  })
+  it('"other" picks its section by name', async () => {
+    render(<BlockSheet target={{ profileId: 'p1' }} onClose={onClose} />)
+    await pick(/^Otro$/)
+    fireEvent.change(screen.getByLabelText('Lo que va a leer'), { target: { value: 'Un motivo claro.' } })
+    expect(screen.getByRole('button', { name: 'Bloquear y avisar' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Sección de los Términos'), { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Bloquear y avisar' }))
+    await waitFor(() => expect(api.blockAccount).toHaveBeenCalledWith(expect.objectContaining({ reasonKey: 'other', section: 4, text: 'Un motivo claro.' })))
+  })
+
   it('needs a reason, fills the text in the account language, blocks first and then sends', async () => {
     render(<BlockSheet target={{ profileId: 'p1', reportId: 'r1' }} onClose={onClose} />)
     expect(await screen.findByRole('button', { name: 'Bloquear y avisar' })).toBeDisabled()
@@ -140,9 +181,30 @@ describe('BlockRecord', () => {
     render(<BlockRecord profileId="p1" />)
     expect(await screen.findByText('Spam o publicidad. Términos, sección 5.')).toBeInTheDocument()
     expect(screen.getByText('Lo vimos ayer')).toBeInTheDocument()
+    // Never with one tap: the text, the note and a warning are read first.
     fireEvent.click(screen.getByRole('button', { name: 'Avisarle ahora' }))
+    expect(api.sendAccountEmail).not.toHaveBeenCalled()
+    expect(await screen.findByText('Antes de enviarlo, comprueba que avisarle no ponga en riesgo a nadie ni afecte una denuncia.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Lo que va a leer')).toHaveValue('La cuenta envía spam o publicidad.')
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar el motivo' }))
+    expect(screen.getByRole('radio', { name: /Spam/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar el email' }))
+    await waitFor(() => expect(api.setBlockEmail).toHaveBeenCalledWith('p1', 'spam', 5, 'La cuenta envía spam o publicidad.'))
     expect(await screen.findByText(/^Email enviado/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cambiar el texto' })).not.toBeInTheDocument()
+  })
+  it('when it may have left, the same text is sent again without changing it', async () => {
+    api.getBlockState.mockResolvedValue({ ...ACCOUNT, blocked: true, notice: { ...NOTICE, email_state: 'failed', email_error: 'unknown', email_attempted_at: new Date().toISOString() } })
+    render(<BlockRecord profileId="p1" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Enviar otra vez' }))
+    await waitFor(() => expect(api.sendAccountEmail).toHaveBeenCalledWith('p1', 'closed'))
+    expect(api.setBlockEmail).not.toHaveBeenCalled()
+  })
+  it('an address that takes no mail offers nothing to press', async () => {
+    api.getBlockState.mockResolvedValue({ ...ACCOUNT, blocked: true, notice: { ...NOTICE, email_state: 'failed', email_error: 'bounced' } })
+    render(<BlockRecord profileId="p1" />)
+    expect(await screen.findByText('No se le puede avisar por email')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
   it('a block from before has no text: it is written, saved, then sent', async () => {
     api.getBlockState.mockResolvedValue({ ...ACCOUNT, blocked: true, notice: { ...NOTICE, reason_key: null, terms_section: null, member_text: null, email_state: 'none' } })
@@ -150,7 +212,7 @@ describe('BlockRecord', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Escribir el email' }))
     await pick(/Volvió después/)
     fireEvent.click(screen.getByRole('button', { name: 'Enviar el email' }))
-    await waitFor(() => expect(api.setBlockEmail).toHaveBeenCalledWith('p1', 'block_evasion', 8, 'Ya habíamos cerrado otra cuenta tuya.'))
+    await waitFor(() => expect(api.setBlockEmail).toHaveBeenCalledWith('p1', 'block_evasion', 8, 'Abriste otra cuenta después de que cerramos la anterior.'))
     await waitFor(() => expect(api.sendAccountEmail).toHaveBeenCalledWith('p1', 'closed'))
   })
   it('shows nothing for an account that was never blocked', async () => {
@@ -159,9 +221,9 @@ describe('BlockRecord', () => {
     expect(container).toBeEmptyDOMElement()
   })
   it('after an unblock, an email that failed can be sent again', async () => {
-    api.getBlockState.mockResolvedValue({ ...ACCOUNT, notice: { ...NOTICE, lifted_at: '2026-12-25T09:00:00Z', reopen_state: 'failed', reopen_error: 'bad_address' } })
+    api.getBlockState.mockResolvedValue({ ...ACCOUNT, notice: { ...NOTICE, lifted_at: '2026-12-25T09:00:00Z', reopen_state: 'failed', reopen_error: 'provider' } })
     render(<BlockRecord profileId="p1" />)
-    expect(await screen.findByText(/Ese correo no recibe mensajes/)).toBeInTheDocument()
+    expect(await screen.findByText(/El servicio de correo lo rechazó/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }))
     await waitFor(() => expect(api.sendAccountEmail).toHaveBeenCalledWith('p1', 'reopened'))
   })
@@ -169,10 +231,11 @@ describe('BlockRecord', () => {
 
 describe('Seguridad, in words', () => {
   it('people not told yet, without a name', () => {
-    expect(waitingEmailRows([{ profile_id: 'p1', role: 'coach', kind: 'closed', state: 'pending', since: '2026-12-24T10:00:00Z' }])[0]).toEqual({
+    expect(waitingEmailRows([{ profile_id: 'p1', role: 'coach', kind: 'closed', state: 'pending', unknown: false, since: '2026-12-24T10:00:00Z' }])[0]).toEqual({
       key: 'email-closed-p1', tone: 'yellow', to: '/admin/directory?profile=p1', title: 'Falta avisar a una cuenta bloqueada', detail: 'Entrenador, desde el 24 de diciembre. Todavía no recibió el email.',
     })
-    expect(waitingEmailRows([{ profile_id: 'p1', role: null, kind: 'reopened', state: 'failed', since: '2026-12-24T10:00:00Z' }])[0].tone).toBe('red')
+    expect(waitingEmailRows([{ profile_id: 'p1', role: null, kind: 'reopened', state: 'failed', unknown: false, since: '2026-12-24T10:00:00Z' }])[0].tone).toBe('red')
+    expect(waitingEmailRows([{ profile_id: 'p1', role: 'club', kind: 'closed', state: 'failed', unknown: true, since: '2026-12-24T10:00:00Z' }])[0]).toMatchObject({ title: 'Revisa el email a una cuenta bloqueada', detail: 'Club, desde el 24 de diciembre. No sabemos si salió.' })
   })
   it('new accounts with spam signals', () => {
     expect([0, 1, 10].map(spamTitle)).toEqual(['Ninguna cuenta nueva con señales de spam en 7 días', '1 cuenta nueva con señales de spam en 7 días', '10 cuentas nuevas con señales de spam en 7 días'])

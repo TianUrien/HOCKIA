@@ -414,7 +414,7 @@ export function AdminDirectory() {
             <p className="font-bold">{reopened.profile.full_name || 'La cuenta'} está activa otra vez</p>
             <button type="button" onClick={() => setReopened(null)} className="-my-2 min-h-[44px] px-2 text-[15px] font-semibold text-[#6C2BD9]">Cerrar</button>
           </div>
-          <EmailStatus outcome={reopened.email} onRetry={() => void sendReopened(reopened.profile)} />
+          <EmailStatus outcome={reopened.email} onSend={() => void sendReopened(reopened.profile)} />
         </div>
       )}
 

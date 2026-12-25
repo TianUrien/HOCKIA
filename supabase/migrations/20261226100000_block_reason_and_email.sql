@@ -46,6 +46,7 @@ CREATE TABLE public.account_block_notices (
   email_state         text NOT NULL DEFAULT 'pending'
                         CHECK (email_state IN ('none', 'pending', 'sending', 'sent', 'failed')),
   email_error         text,
+  email_error_at      timestamptz,
   email_attempted_at  timestamptz,
   email_sent_at       timestamptz,
   blocked_by          uuid,
@@ -54,6 +55,7 @@ CREATE TABLE public.account_block_notices (
   reopen_state        text NOT NULL DEFAULT 'none'
                         CHECK (reopen_state IN ('none', 'pending', 'sending', 'sent', 'failed')),
   reopen_error        text,
+  reopen_error_at     timestamptz,
   reopen_attempted_at timestamptz,
   reopen_sent_at      timestamptz,
   account_deleted_at  timestamptz,
@@ -134,6 +136,28 @@ REVOKE ALL ON FUNCTION public.apply_account_block(uuid, boolean) FROM PUBLIC, an
 -- ---------------------------------------------------------------------------
 -- The new way in: a reason, a Terms section, and the email on or off.
 -- ---------------------------------------------------------------------------
+-- The Terms section each reason breaks. Section 9 (child safety) only ever goes
+-- with a risk to a minor. When the Terms are renumbered, change this and
+-- features/admin/lib/blockReasons.ts together.
+CREATE OR REPLACE FUNCTION public.block_reason_fits_section(p_reason_key text, p_section integer)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT coalesce(CASE p_reason_key
+    WHEN 'impersonation'  THEN p_section = 5
+    WHEN 'spam'           THEN p_section = 5
+    WHEN 'harassment'     THEN p_section = 5
+    WHEN 'false_identity' THEN p_section = 5
+    WHEN 'fraud_danger'   THEN p_section = 5
+    WHEN 'minor_risk'     THEN p_section = 9
+    WHEN 'block_evasion'  THEN p_section = 8
+    WHEN 'other'          THEN p_section IN (2, 4, 5)
+  END, false);
+$$;
+REVOKE ALL ON FUNCTION public.block_reason_fits_section(text, integer) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.admin_block_account(
   p_profile_id    uuid,
   p_reason_key    text,
@@ -162,8 +186,8 @@ BEGIN
                                                   'fraud_danger', 'minor_risk', 'block_evasion', 'other') THEN
     RAISE EXCEPTION 'A reason is required';
   END IF;
-  IF p_terms_section IS NULL OR p_terms_section NOT BETWEEN 1 AND 40 THEN
-    RAISE EXCEPTION 'A section of the Terms is required';
+  IF NOT public.block_reason_fits_section(p_reason_key, p_terms_section) THEN
+    RAISE EXCEPTION 'That section of the Terms does not go with this reason';
   END IF;
   -- The text is always written, also when the email waits: it is what will be sent later.
   IF v_text IS NULL OR char_length(v_text) NOT BETWEEN 3 AND 400 THEN
@@ -314,6 +338,19 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.block_email_shown_state(text, timestamptz) FROM PUBLIC, anon, authenticated;
 
+-- 'unknown': the send never came back, or the mail service gave no clear answer.
+CREATE OR REPLACE FUNCTION public.block_email_shown_error(p_state text, p_attempted_at timestamptz, p_error text)
+RETURNS text
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT CASE WHEN public.block_email_shown_state(p_state, p_attempted_at) <> 'failed' THEN NULL
+              WHEN p_state = 'sending' THEN 'unknown'
+              ELSE coalesce(p_error, 'unknown') END;
+$$;
+REVOKE ALL ON FUNCTION public.block_email_shown_error(text, timestamptz, text) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.admin_get_block_state(p_profile_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -342,10 +379,12 @@ BEGIN
            'reason_key', n.reason_key, 'terms_section', n.terms_section, 'member_text', n.member_text,
            'internal_note', n.internal_note, 'language', n.language, 'blocked_at', n.blocked_at,
            'email_state', public.block_email_shown_state(n.email_state, n.email_attempted_at),
-           'email_error', n.email_error, 'email_sent_at', n.email_sent_at,
+           'email_error', public.block_email_shown_error(n.email_state, n.email_attempted_at, n.email_error),
+           'email_error_at', n.email_error_at, 'email_sent_at', n.email_sent_at, 'email_attempted_at', n.email_attempted_at,
            'lifted_at', n.lifted_at,
            'reopen_state', public.block_email_shown_state(n.reopen_state, n.reopen_attempted_at),
-           'reopen_error', n.reopen_error, 'reopen_sent_at', n.reopen_sent_at)
+           'reopen_error', public.block_email_shown_error(n.reopen_state, n.reopen_attempted_at, n.reopen_error),
+           'reopen_error_at', n.reopen_error_at, 'reopen_sent_at', n.reopen_sent_at, 'reopen_attempted_at', n.reopen_attempted_at)
     INTO v_notice
     FROM account_block_notices n
    WHERE n.profile_id = p_profile_id
@@ -376,20 +415,25 @@ BEGIN
   END IF;
   RETURN coalesce((
     SELECT jsonb_agg(jsonb_build_object('profile_id', w.profile_id, 'role', w.role,
-                                        'kind', w.kind, 'state', w.state, 'since', w.since)
+                                        'kind', w.kind, 'state', w.state,
+                                        'unknown', coalesce(w.error = 'unknown', false), 'since', w.since)
                      ORDER BY w.since, w.profile_id)
       FROM (
         SELECT n.profile_id, p.role, 'closed' AS kind,
-               public.block_email_shown_state(n.email_state, n.email_attempted_at) AS state, n.blocked_at AS since
+               public.block_email_shown_state(n.email_state, n.email_attempted_at) AS state,
+               public.block_email_shown_error(n.email_state, n.email_attempted_at, n.email_error) AS error, n.blocked_at AS since
           FROM account_block_notices n JOIN profiles p ON p.id = n.profile_id
          WHERE n.lifted_at IS NULL AND p.frozen_minor_at IS NULL
         UNION ALL
         SELECT n.profile_id, p.role, 'reopened',
-               public.block_email_shown_state(n.reopen_state, n.reopen_attempted_at), n.lifted_at
+               public.block_email_shown_state(n.reopen_state, n.reopen_attempted_at),
+               public.block_email_shown_error(n.reopen_state, n.reopen_attempted_at, n.reopen_error), n.lifted_at
           FROM account_block_notices n JOIN profiles p ON p.id = n.profile_id
          WHERE n.lifted_at IS NOT NULL AND NOT coalesce(p.is_blocked, false) AND p.frozen_minor_at IS NULL
       ) w
      WHERE w.state IN ('pending', 'failed')
+       -- Nobody can be told at an address that takes no mail: nothing to do here.
+       AND coalesce(w.error, '') NOT IN ('bounced', 'complained', 'no_address')
   ), '[]'::jsonb);
 END;
 $$;
@@ -409,15 +453,17 @@ BEGIN
   IF NOT public.is_platform_admin() THEN
     RAISE EXCEPTION 'Unauthorized: admin access required';
   END IF;
-  IF p_reason_key IS NULL OR p_terms_section IS NULL OR v_text IS NULL OR char_length(v_text) NOT BETWEEN 3 AND 400 THEN
+  IF NOT public.block_reason_fits_section(p_reason_key, p_terms_section) OR v_text IS NULL OR char_length(v_text) NOT BETWEEN 3 AND 400 THEN
     RAISE EXCEPTION 'A reason, a section and a text of 3 to 400 characters are required';
   END IF;
   UPDATE account_block_notices n
      SET reason_key = p_reason_key, terms_section = p_terms_section, member_text = v_text,
-         email_state = 'pending', email_error = NULL
+         email_state = 'pending', email_error = NULL, email_error_at = NULL
     FROM profiles p
    WHERE n.profile_id = p_profile_id AND p.id = n.profile_id AND n.lifted_at IS NULL AND p.frozen_minor_at IS NULL
-     AND public.block_email_shown_state(n.email_state, n.email_attempted_at) IN ('none', 'pending', 'failed');
+     AND public.block_email_shown_state(n.email_state, n.email_attempted_at) IN ('none', 'pending', 'failed')
+     -- It may have left: what is sent again must be the same text.
+     AND coalesce(public.block_email_shown_error(n.email_state, n.email_attempted_at, n.email_error), '') <> 'unknown';
   IF NOT FOUND THEN
     RAISE EXCEPTION 'This email was already sent or does not apply';
   END IF;
@@ -442,17 +488,17 @@ DECLARE
 BEGIN
   IF p_kind = 'closed' THEN
     UPDATE account_block_notices n
-       SET email_state = 'sending', email_attempted_at = now(), email_error = NULL
+       SET email_state = 'sending', email_attempted_at = now(), email_error = NULL, email_error_at = NULL
       FROM profiles p
      WHERE n.profile_id = p_profile_id AND p.id = n.profile_id AND n.lifted_at IS NULL
        AND p.is_blocked AND p.frozen_minor_at IS NULL
        AND n.reason_key IS NOT NULL AND n.terms_section IS NOT NULL AND n.member_text IS NOT NULL
        AND public.block_email_shown_state(n.email_state, n.email_attempted_at) IN ('pending', 'failed')
     RETURNING jsonb_build_object('notice_id', n.id, 'reason_key', n.reason_key, 'terms_section', n.terms_section,
-                                 'member_text', n.member_text, 'language', n.language, 'role', p.role) INTO v_out;
+                                 'member_text', n.member_text, 'language', n.language, 'role', p.role, 'sent_at', n.email_sent_at) INTO v_out;
   ELSIF p_kind = 'reopened' THEN
     UPDATE account_block_notices n
-       SET reopen_state = 'sending', reopen_attempted_at = now(), reopen_error = NULL
+       SET reopen_state = 'sending', reopen_attempted_at = now(), reopen_error = NULL, reopen_error_at = NULL
       FROM profiles p
      WHERE n.id = (SELECT x.id FROM account_block_notices x
                     WHERE x.profile_id = p_profile_id AND x.lifted_at IS NOT NULL
@@ -460,7 +506,7 @@ BEGIN
        AND p.id = n.profile_id AND NOT coalesce(p.is_blocked, false) AND p.frozen_minor_at IS NULL
        AND public.block_email_shown_state(n.reopen_state, n.reopen_attempted_at) IN ('pending', 'failed')
     RETURNING jsonb_build_object('notice_id', n.id, 'language', CASE WHEN p.ui_language = 'es' THEN 'es' ELSE 'en' END,
-                                 'role', p.role) INTO v_out;
+                                 'role', p.role, 'sent_at', n.reopen_sent_at) INTO v_out;
   ELSE
     RAISE EXCEPTION 'Unknown email';
   END IF;
@@ -470,7 +516,7 @@ $$;
 REVOKE ALL ON FUNCTION public.claim_block_email(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_block_email(uuid, text) TO service_role;
 
-CREATE OR REPLACE FUNCTION public.finish_block_email(p_notice_id uuid, p_kind text, p_sent boolean, p_error text DEFAULT NULL)
+CREATE OR REPLACE FUNCTION public.finish_block_email(p_notice_id uuid, p_kind text, p_sent boolean, p_error text DEFAULT NULL, p_error_at timestamptz DEFAULT NULL)
 RETURNS void
 LANGUAGE sql
 SECURITY DEFINER
@@ -480,13 +526,65 @@ AS $$
      SET email_state     = CASE WHEN p_kind = 'closed' THEN CASE WHEN p_sent THEN 'sent' ELSE 'failed' END ELSE email_state END,
          email_sent_at   = CASE WHEN p_kind = 'closed' AND p_sent THEN now() ELSE email_sent_at END,
          email_error     = CASE WHEN p_kind = 'closed' THEN CASE WHEN p_sent THEN NULL ELSE left(p_error, 40) END ELSE email_error END,
+         email_error_at  = CASE WHEN p_kind = 'closed' THEN CASE WHEN p_sent THEN NULL ELSE p_error_at END ELSE email_error_at END,
          reopen_state    = CASE WHEN p_kind = 'reopened' THEN CASE WHEN p_sent THEN 'sent' ELSE 'failed' END ELSE reopen_state END,
          reopen_sent_at  = CASE WHEN p_kind = 'reopened' AND p_sent THEN now() ELSE reopen_sent_at END,
-         reopen_error    = CASE WHEN p_kind = 'reopened' THEN CASE WHEN p_sent THEN NULL ELSE left(p_error, 40) END ELSE reopen_error END
+         reopen_error    = CASE WHEN p_kind = 'reopened' THEN CASE WHEN p_sent THEN NULL ELSE left(p_error, 40) END ELSE reopen_error END,
+         reopen_error_at = CASE WHEN p_kind = 'reopened' THEN CASE WHEN p_sent THEN NULL ELSE p_error_at END ELSE reopen_error_at END
    WHERE id = p_notice_id;
 $$;
-REVOKE ALL ON FUNCTION public.finish_block_email(uuid, text, boolean, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.finish_block_email(uuid, text, boolean, text) TO service_role;
+REVOKE ALL ON FUNCTION public.finish_block_email(uuid, text, boolean, text, timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.finish_block_email(uuid, text, boolean, text, timestamptz) TO service_role;
+
+-- Can this address take an email about its own account? Only a permanent bounce
+-- or a spam complaint says no (Legal, 2026-12-25). A temporary bounce, or one
+-- we cannot classify, does not. A release forgives the bounces before it.
+CREATE OR REPLACE FUNCTION public.account_mail_refusal(p_email text)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT jsonb_build_object('cause', x.cause, 'at', x.at) FROM (
+    SELECT 'complained' AS cause, coalesce((SELECT max(e.occurred_at) FROM email_events e
+                                             WHERE e.resend_email_id = s.resend_email_id AND e.event_type = 'complained'), s.created_at) AS at
+      FROM email_sends s
+     WHERE s.recipient_email IN (p_email, lower(p_email)) AND s.status = 'complained'
+    UNION ALL
+    SELECT 'bounced', e.occurred_at
+      FROM email_sends s JOIN email_events e ON e.resend_email_id = s.resend_email_id
+     WHERE s.recipient_email IN (p_email, lower(p_email)) AND s.status = 'bounced'
+       AND e.event_type = 'bounced' AND e.raw_payload->'data'->'bounce'->>'type' = 'Permanent'
+       AND NOT EXISTS (SELECT 1 FROM email_suppression_releases r
+                        WHERE r.email = lower(p_email) AND s.created_at <= r.released_at)
+  ) x ORDER BY x.at DESC LIMIT 1;
+$$;
+REVOKE ALL ON FUNCTION public.account_mail_refusal(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.account_mail_refusal(text) TO service_role;
+
+-- The email left and came back (resend-webhook). It stops reading as sent; a
+-- temporary failure can be retried from "Conviene mirar".
+CREATE OR REPLACE FUNCTION public.record_block_email_bounce(p_profile_id uuid, p_kind text, p_permanent boolean, p_at timestamptz)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  UPDATE account_block_notices n
+     SET email_state     = CASE WHEN p_kind = 'closed' THEN 'failed' ELSE n.email_state END,
+         email_error     = CASE WHEN p_kind = 'closed' THEN v.error ELSE n.email_error END,
+         email_error_at  = CASE WHEN p_kind = 'closed' THEN p_at ELSE n.email_error_at END,
+         reopen_state    = CASE WHEN p_kind = 'reopened' THEN 'failed' ELSE n.reopen_state END,
+         reopen_error    = CASE WHEN p_kind = 'reopened' THEN v.error ELSE n.reopen_error END,
+         reopen_error_at = CASE WHEN p_kind = 'reopened' THEN p_at ELSE n.reopen_error_at END
+    FROM (SELECT CASE WHEN p_permanent THEN 'bounced' ELSE 'temporary' END AS error) v
+   WHERE n.id = (SELECT x.id FROM account_block_notices x WHERE x.profile_id = p_profile_id
+                    AND ((p_kind = 'closed' AND x.email_state = 'sent') OR (p_kind = 'reopened' AND x.reopen_state = 'sent'))
+                  ORDER BY x.blocked_at DESC LIMIT 1);
+$$;
+REVOKE ALL ON FUNCTION public.record_block_email_bounce(uuid, text, boolean, timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_block_email_bounce(uuid, text, boolean, timestamptz) TO service_role;
 
 -- ---------------------------------------------------------------------------
 -- One report: also whether the reported post has photos.

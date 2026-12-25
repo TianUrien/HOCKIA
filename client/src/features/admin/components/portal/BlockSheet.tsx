@@ -5,8 +5,9 @@
  */
 import { useEffect, useId, useRef, useState } from 'react'
 import { blockAccount, getBlockState, sendAccountEmail } from '../../api/blockApi'
-import { BLOCK_REASONS, EMPTY_FORM, blockReason, readForm, rule, type BlockForm, type BlockState, type EmailOutcome, type MemberLanguage } from '../../lib/blockReasons'
-import { FIELD } from '../../lib/portalStyles'
+import { BLOCK_REASONS, EMPTY_FORM, OTHER_SECTIONS, blockReason, readForm, rule, type BlockForm, type BlockState, type EmailOutcome, type MemberLanguage } from '../../lib/blockReasons'
+import { ChevronDown } from 'lucide-react'
+import { FIELD, TONAL_BUTTON } from '../../lib/portalStyles'
 import { EmailStatus } from './EmailStatus'
 import { PortalSheet, SheetButton } from './PortalSheet'
 import { RadioCard } from './RadioCard'
@@ -14,19 +15,43 @@ import { RadioCard } from './RadioCard'
 export interface BlockTarget { profileId: string; reportId?: string | null }
 
 /** Reason, section and text. Also used to write an email that is still waiting. */
-export function BlockReasonFields({ form, language, onChange, textLabel }: { form: BlockForm; language: MemberLanguage; onChange: (form: BlockForm) => void; textLabel?: string }) {
+export function BlockReasonFields({ form, language, onChange, textLabel, startChosen = false }: { form: BlockForm; language: MemberLanguage; onChange: (form: BlockForm) => void; textLabel?: string; startChosen?: boolean }) {
   const name = useId()
+  // Once a reason is tapped the list folds into one row, so what the person
+  // will read is always in view. With the keyboard the list stays open: the
+  // arrows go through the choices one by one.
+  const [folded, setFolded] = useState(startChosen)
+  const pointer = useRef(false)
+  const changeRef = useRef<HTMLButtonElement>(null)
   const reason = blockReason(form.key)
   const { section } = readForm(form, language)
+  const choose = (r: (typeof BLOCK_REASONS)[number]) => {
+    onChange({ key: r.key, text: r.message?.[language] ?? '', section: '' })
+    if (pointer.current) setFolded(true)
+    pointer.current = false
+  }
+  // The tapped choice is gone from the page: keep the focus inside the sheet.
+  const wasFolded = useRef(folded)
+  useEffect(() => {
+    if (folded && !wasFolded.current) changeRef.current?.focus({ preventScroll: true })
+    wasFolded.current = folded
+  }, [folded])
   return (
     <>
       <div id={name} className="text-[16px] font-bold">¿Por qué?</div>
-      <div role="radiogroup" aria-labelledby={name} className="mt-2 grid gap-2">
+      {folded && reason ? (
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <p className="min-w-0 text-[16.5px]">{reason.label}</p>
+          <button ref={changeRef} type="button" onClick={() => setFolded(false)} aria-label="Cambiar el motivo" className={TONAL_BUTTON}>Cambiar</button>
+        </div>
+      ) : (
+      <div role="radiogroup" aria-labelledby={name} className="mt-2 grid gap-2" onPointerDown={() => { pointer.current = true }} onKeyDown={() => { pointer.current = false }}>
         {BLOCK_REASONS.map((r) => (
           <RadioCard key={r.key} name={name} value={r.key} checked={form.key === r.key} label={r.label} detail={r.hint}
-            onChange={() => onChange({ key: r.key, text: r.message?.[language] ?? '', section: '' })} />
+            onChange={() => choose(r)} />
         ))}
       </div>
+      )}
       {textLabel !== undefined && reason && <ReasonText form={form} language={language} onChange={onChange} label={textLabel} section={section} />}
     </>
   )
@@ -40,12 +65,19 @@ function ReasonText({ form, language, onChange, label, section }: { form: BlockF
       {reason.section === null && (
         <>
           <label htmlFor={`${id}-s`} className="mt-5 block text-[16px] font-bold">Sección de los Términos</label>
-          <input id={`${id}-s`} inputMode="numeric" value={form.section} onChange={(e) => onChange({ ...form, section: e.target.value.replace(/\D/g, '').slice(0, 2) })} className={`mt-2 max-w-[120px] ${FIELD}`} />
+          <div className="relative mt-2">
+            <select id={`${id}-s`} value={form.section} onChange={(e) => onChange({ ...form, section: e.target.value })} className={`min-h-[52px] appearance-none truncate !pr-11 ${FIELD}`}>
+              <option value="">Elige una</option>
+              {OTHER_SECTIONS.map(([n, label]) => <option key={n} value={n}>{label} (sección {n})</option>)}
+            </select>
+            <ChevronDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#5B5B66]" />
+          </div>
+          {form.section === '2' && <p className="mt-1.5 text-[15px] leading-[1.4] text-[#5B5B66]">No es para menores de 18: para eso está el freno por edad.</p>}
         </>
       )}
       <label htmlFor={`${id}-t`} className="mt-5 block text-[16px] font-bold">{label}</label>
       <p className="mt-0.5 text-[15px] leading-[1.4] text-[#5B5B66]">
-        Va en {language === 'es' ? 'español' : 'inglés'}, el idioma de la cuenta.{reason.fixed ? ' Este texto no se cambia.' : ' Nunca digas quién reportó ni cómo se encontró.'}
+        Va en {language === 'es' ? 'español' : 'inglés'}, el idioma de la cuenta.{reason.fixed ? ' Este texto no se cambia.' : ' Deja solo lo que pasó, sin decir quién reportó ni cómo se encontró.'}
       </p>
       <textarea id={`${id}-t`} value={reason.fixed ? reason.message![language] : form.text} readOnly={reason.fixed} onChange={(e) => onChange({ ...form, text: e.target.value })}
         maxLength={300} rows={2} lang={language} className={`mt-2 ${FIELD} ${reason.fixed ? '!bg-[#F4F4F7] text-[#3F3F49]' : ''}`} />
@@ -141,7 +173,7 @@ export function BlockSheet({ target, onClose }: { target: BlockTarget | null; on
       {account && done && (
         <div className="text-[16px] leading-[1.45]" data-testid="block-done">
           <p>{done.already ? `${account.name || 'Esta cuenta'} ya estaba bloqueada. Quedó el motivo anterior.` : `${account.name || 'Esta cuenta'} ya no puede entrar y sus sesiones se cerraron.`}</p>
-          {done.email && <EmailStatus outcome={done.email} onRetry={() => void send(account.id)} />}
+          {done.email && <EmailStatus outcome={done.email} onSend={() => void send(account.id)} />}
           {!done.already && !done.email && !account.frozen && (
             <EmailStatus outcome={{ state: 'pending' }} />
           )}

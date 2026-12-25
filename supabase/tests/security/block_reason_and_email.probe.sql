@@ -22,7 +22,9 @@ BEGIN
   END LOOP;
   SELECT has_table_privilege('authenticated', 'public.account_block_notices', 'SELECT')
       OR has_function_privilege('authenticated', 'public.claim_block_email(uuid, text)', 'EXECUTE')
-      OR has_function_privilege('authenticated', 'public.finish_block_email(uuid, text, boolean, text)', 'EXECUTE')
+      OR has_function_privilege('authenticated', 'public.finish_block_email(uuid, text, boolean, text, timestamptz)', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.account_mail_refusal(text)', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.record_block_email_bounce(uuid, text, boolean, timestamptz)', 'EXECUTE')
       OR has_function_privilege('authenticated', 'public.apply_account_block(uuid, boolean)', 'EXECUTE')
       OR has_function_privilege('authenticated', 'public.purge_expired_block_records()', 'EXECUTE')
       OR has_function_privilege('anon', 'public.admin_block_account(uuid, text, integer, text, text, boolean, uuid)', 'EXECUTE') INTO b;
@@ -34,6 +36,10 @@ BEGIN
     format('SELECT public.admin_block_account(%L, NULL, 5, ''Probe text.'')', c_player),
     format('SELECT public.admin_block_account(%L, ''made_up'', 5, ''Probe text.'')', c_player),
     format('SELECT public.admin_block_account(%L, ''other'', NULL, ''Probe text.'')', c_player),
+    format('SELECT public.admin_block_account(%L, ''other'', 9, ''Probe text.'')', c_player),
+    format('SELECT public.admin_block_account(%L, ''other'', 6, ''Probe text.'')', c_player),
+    format('SELECT public.admin_block_account(%L, ''spam'', 9, ''Probe text.'')', c_player),
+    format('SELECT public.admin_block_account(%L, ''minor_risk'', 5, ''Probe text.'')', c_player),
     format('SELECT public.admin_block_account(%L, ''spam'', 5, ''  '')', c_player),
     format('SELECT public.admin_block_account(%L, ''minor_risk'', 9, ''Probe text.'', '' '', false)', c_player),
     format('SELECT public.admin_block_account(%L, ''spam'', 5, ''Probe text.'')', c_admin)] LOOP
@@ -76,7 +82,31 @@ BEGIN
   PERFORM public.claim_block_email(c_player, 'closed');
   UPDATE account_block_notices SET email_attempted_at = now() - interval '5 minutes' WHERE id = v_notice;
   j := public.admin_get_block_state(c_player);
-  o := o || format(E'\n%s D4 a send that never came back reads as failed', CASE WHEN j->'notice'->>'email_state' = 'failed' THEN 'PASS' ELSE 'FAIL' END);
+  o := o || format(E'\n%s D4 a send that never came back reads as failed, unknown', CASE WHEN j->'notice'->>'email_state' = 'failed' AND j->'notice'->>'email_error' = 'unknown' THEN 'PASS' ELSE 'FAIL' END);
+  BEGIN PERFORM public.admin_set_block_email(c_player, 'spam', 5, 'Changed.'); o := o || E'\nFAIL D4b text changed when it may have left';
+  EXCEPTION WHEN OTHERS THEN o := o || E'\nPASS D4b when it may have left, the text cannot change'; END;
+  UPDATE account_block_notices SET email_state = 'failed', email_error = 'bounced' WHERE id = v_notice;
+  o := o || format(E'\n%s D4c an address that takes no mail is not in "Conviene mirar"', CASE WHEN NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(public.admin_get_block_emails_waiting()) w WHERE w->>'profile_id' = c_player::text) THEN 'PASS' ELSE 'FAIL' END);
+  UPDATE account_block_notices SET email_state = 'sent', email_error = NULL, email_sent_at = now() WHERE id = v_notice;
+  PERFORM public.record_block_email_bounce(c_player, 'closed', false, now());
+  o := o || format(E'\n%s D4d it left and bounced for now: back in "Conviene mirar"', CASE WHEN EXISTS (
+    SELECT 1 FROM jsonb_array_elements(public.admin_get_block_emails_waiting()) w WHERE w->>'profile_id' = c_player::text AND w->>'state' = 'failed' AND NOT (w->>'unknown')::boolean) THEN 'PASS' ELSE 'FAIL' END);
+  UPDATE account_block_notices SET email_state = 'sent' WHERE id = v_notice;
+  PERFORM public.record_block_email_bounce(c_player, 'closed', true, now());
+  o := o || format(E'\n%s D4e it bounced for good: out of the list, with its date', CASE WHEN NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(public.admin_get_block_emails_waiting()) w WHERE w->>'profile_id' = c_player::text)
+    AND public.admin_get_block_state(c_player)->'notice'->>'email_error_at' IS NOT NULL THEN 'PASS' ELSE 'FAIL' END);
+  INSERT INTO email_sends (resend_email_id, template_key, recipient_email, subject, status, created_at)
+    VALUES ('probe-t', 'probe', 'probe-refusal@example.test', 'probe', 'bounced', now() - interval '3 days'), ('probe-u', 'probe', 'probe-refusal@example.test', 'probe', 'unsubscribed', now());
+  INSERT INTO email_events (resend_email_id, event_type, raw_payload, occurred_at) VALUES ('probe-t', 'bounced', '{"data":{"bounce":{"type":"Transient"}}}', now() - interval '3 days');
+  o := o || format(E'\n%s D4f a temporary bounce or an unsubscribe does not stop an account email', CASE WHEN public.account_mail_refusal('Probe-Refusal@example.test') IS NULL THEN 'PASS' ELSE 'FAIL' END);
+  UPDATE email_events SET raw_payload = '{"data":{"bounce":{"type":"Permanent"}}}' WHERE resend_email_id = 'probe-t';
+  o := o || format(E'\n%s D4g a permanent bounce does', CASE WHEN public.account_mail_refusal('probe-refusal@example.test')->>'cause' = 'bounced' THEN 'PASS' ELSE 'FAIL' END);
+  INSERT INTO email_suppression_releases (email, profile_id, released_at, reason) VALUES ('probe-refusal@example.test', c_player, now() - interval '1 day', 'probe');
+  o := o || format(E'\n%s D4h a release forgives it', CASE WHEN public.account_mail_refusal('probe-refusal@example.test') IS NULL THEN 'PASS' ELSE 'FAIL' END);
+  UPDATE email_sends SET status = 'complained' WHERE resend_email_id = 'probe-t';
+  o := o || format(E'\n%s D4i a spam complaint is never forgiven', CASE WHEN public.account_mail_refusal('probe-refusal@example.test')->>'cause' = 'complained' THEN 'PASS' ELSE 'FAIL' END);
   PERFORM public.claim_block_email(c_player, 'closed');
   PERFORM public.finish_block_email(v_notice, 'closed', true);
   o := o || format(E'\n%s D5 sent once: no more claims, no longer waiting', CASE WHEN public.claim_block_email(c_player, 'closed') IS NULL
