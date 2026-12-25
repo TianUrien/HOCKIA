@@ -320,6 +320,10 @@ already issued stays valid for up to an hour. Two fences close that hour:
   restrictive policies on `storage.objects` refuse upload, change and delete
   when `public.current_account_is_blocked()` is true.
 
+The error must carry `headers` in its detail or PostgREST answers PGRST121
+instead of the 403 (found with real requests on staging; a proof run in SQL
+cannot see it, so a change to this function is checked with a real request).
+
 Edge functions that verify the session with the auth server already refuse an
 ended session. Probe: `supabase/tests/security/evidence_not_deleted.probe.sql`.
 
