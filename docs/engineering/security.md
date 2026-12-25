@@ -173,6 +173,20 @@ hold **column-level** SELECT grants on `public.profiles`
   REVOKE UPDATE (date_of_birth) ON public.profiles FROM authenticated;
   ```
 
+  **Measured 2026-12-25 on production's request log** (members' own requests
+  only; our functions read as `service_role` and are not affected). Which
+  requests would the revoke break? In the last 24 hours, with about 250 members
+  in the iOS and Android apps: none. On the three earlier days looked at (20, 22
+  and 23 December): 1 or 2 members a day, all `select=*` on `profiles`, from
+  clients older than the store builds of 9 December (iOS 1.3.28, Android 1.29).
+  The member would see their own profile fail to load until they update. The
+  rehearsal below passed 8 of 8 on staging the same day. The founder closes it
+  at the beginning of January 2027: repeat the count first, and raise
+  `min_version` only if it still finds members, with their yes. How to count:
+  the project's unified logs, `source='edge_logs'`, JWT role `authenticated`,
+  path `/rest/v1/profiles`, query with `select=*`, `email` or `date_of_birth`;
+  one day per query, and a holiday says less than a normal day.
+
   **Found 2026-12-09 (staging trial of the revoke):** with those two
   statements alone every signed-in member loses their own profile (42501),
   because `profiles_self` had been `security_invoker` since `20260827093000`
