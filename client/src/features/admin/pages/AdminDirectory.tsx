@@ -51,7 +51,8 @@ export function AdminDirectory() {
   // Search/filter state
   const [searchQuery, setSearchQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState<string>('')
-  const [statusFilter, setStatusFilter] = useState<string>('')
+  // Seguridad links here with the blocked accounts already filtered.
+  const [statusFilter, setStatusFilter] = useState<string>(() => (searchParams.get('status') === 'blocked' ? 'blocked' : ''))
   const [testFilter, setTestFilter] = useState<string>('')
   const [zeroActivityFilter, setZeroActivityFilter] = useState(false)
   const [page, setPage] = useState(1)
