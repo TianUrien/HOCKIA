@@ -390,7 +390,7 @@ never sign a link to it, never add it to a deletion list. `file_holds` and
 `file_hold_files` are written only by their own functions, and a return is
 refused when nothing would show the file any more; `run_file_hold` can be run only by the
 database owner. Steps: `operations.md`, "Hold one file". Probe:
-`supabase/tests/security/hold_one_file.probe.sql`.
+`supabase/tests/security/hold_one_file.probe.sql` and `hold_endings.probe.sql`.
 
 ### 3.5 Age gate and 18+ rules
 

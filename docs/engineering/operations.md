@@ -654,7 +654,7 @@ Measured from Argentina. The cost is the first trip from the CDN location to Sup
 
 What works is having the photo in the browser before the tap: the Community grid downloads the full-screen photo of each card on screen (`lib/imageWarm.ts` `preloadAhead`, `lib/memberAhead.ts`). The next step, if the first photo of a session still matters, is serving photos from storage that is distributed worldwide instead of one European region; that has a monthly cost and needs the founder's decision.
 
-## Hold one file (2026-12-25, source: migration 20261227100000)
+## Hold one file (2026-12-25, source: migrations 20261227100000 and 20261228100000)
 
 Hides what was reported without deleting it, for a serious case. First
 version: suspected sexual content of a minor only; any other use, ask the
@@ -694,12 +694,15 @@ can still delete the file. Do not take the post down.
    (`checked_from`). `copies_elsewhere` says whether that was accepted; asking
    again repeats it for whatever still opens. `still_public` names any file of
    the same content that was left out: hold it too. `copies` lists, for each file, the
-   original and the resized copies that still open (`open`), no longer open
-   (`closed`) or gave no answer (`unknown`), and `seconds` since the hold. Ask
+   original and the resized copies that still open (`open`), that our storage no
+   longer has (`not_in_our_storage`) or that gave no answer (`unknown`), and
+   `seconds` since the hold. The answer never says "closed": our storage lets go
+   of a file at once, and the provider's own copy was seen to open for about 4
+   seconds more, which HEAD does not show (measured on staging, 2026-12-25). Ask
    again with `select run_file_hold('{"action":"check","hold_id":"<hold id>"}');`
-   and give the founder that list as it is: they must tell the authority the
-   truth. A video counts as open for an hour, the life of a permit already
-   given; `note` is the sentence for the founder. The addresses are asked for
+   and give the founder `note` word for word: it is the sentence they can pass on
+   to the authority, and it says what we cannot check. A video may be open for
+   an hour, the life of a permit already given (`permits_may_be_open`). The addresses are asked for
    with HEAD, which sends no content. **Never open one in a browser and never
    GET it**: that downloads the material.
 4. Tell the founder that copies already saved in someone's phone or browser
@@ -711,26 +714,46 @@ it. The nightly clean-up, account deletion and the report's 12-month purge all
 leave held files and their reports alone. The **case** stays open, not the
 report: the hold has its own state and does not touch the report's.
 
-**Ending a hold.** Only these three, refused by the database otherwise:
+**Ending a hold.** Only these, refused by the database otherwise:
 
 | `reason` | `result` | Needs |
 |---|---|---|
 | `authority_says_delete` | `delete` | `answer_date` of the written answer |
 | `authority_says_not_illegal` | `return` | `answer_date`, and `"breaks_rules":false`: the founder's own answer |
 | `wrong_file` | `return` | ids and paths compared, never the file |
+| `authority_says_not_illegal` or `wrong_file` | `delete` | nowhere to return it (below), and the founder's yes for that case |
 
 `select run_file_hold('{"action":"release","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>","result":"return","reason":"wrong_file"}');`
 `case_number` is optional. No free text, and no document is uploaded.
 
 A return is never automatic, because it makes the file public again at its old
 address. It is refused, and the file stays held, when the content breaks our
-rules or when nothing shows every one of its files any more (post, photo, video
-or account gone, or a photo changed meanwhile). What to do
-with such a file, and how long the record is kept after a hold ends, wait for
-the founder (2026-12-25): nothing deletes a record today.
+rules or when nothing shows every one of its files any more.
+
+**Nowhere to return it.** If the owner removed the post, photo or video while it
+was held, or the account is gone, a refused return says so. Ask the founder; on
+their yes, ask again with `"result":"delete"`. The record says why
+(`original_gone`). Deleting is refused when some of its files are still shown,
+and when the database cannot tell that the owner removed it: who did is written
+at that moment (`file_hold_files.owner_removed_at`), never guessed. Our own
+takedown does not count as the owner's.
+
+A takedown cannot be undone in the portal while its files are held, and the
+report's sheet offers neither to take the content down nor to open it.
+
+**How long the record is kept:** 12 months from the authority's answer (a wrong
+file, from the decision; an attempt that held nothing, from the attempt), then
+`purge_file_hold_records()` deletes it every night with its lines in
+`admin_audit_logs`. Never while a held copy exists. The report is kept as long
+as its record, except for a wrong file, where it keeps its own date.
+
+**Not built yet:** content that is not illegal but breaks our rules stays held.
+Its own ending (30 days to undo, then deleted), the deletion of videos we took
+down, and keeping a reported photo or video its owner removes are the next
+change.
 
 No date ends a hold. The founder gets an email after 30 days and every 30 days
-(`admin_digest_email`), whose button opens the report. Seguridad says how many
+(`admin_digest_email`), which says how many days, and whose button opens the report. Seguridad says how many
 cases there are and since when.
 
 **Release order: the migration before the functions, and the web before the first
@@ -738,5 +761,7 @@ reminder (its button needs the new page).**
 `video-playback-token` reads `file_hold_files`; deployed first, it would issue
 no video link to anyone. Functions: `file-hold`, `video-playback-token`,
 `video-delete`, `delete-account`, `admin-actions`, `admin-market-digest`.
-Rollback is the reverse, and refuses to run while a file is held. Before the first real hold, the Privacy
+Rollback is the reverse, and refuses to run while a file is held or once one was deleted for having nowhere to go. Before production, on
+staging: hold and end an invented video, and a report about a test profile with
+its list; both are still to be done. Before the first real hold, the Privacy
 Policy needs its line about held files.

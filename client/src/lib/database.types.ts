@@ -7957,6 +7957,10 @@ export type Database = {
         Args: { p_brand_id: string }
         Returns: undefined
       }
+      note_owner_removed_held_video: {
+        Args: { p_video_id: string }
+        Returns: undefined
+      }
       storage_cleanup_eligible: {
         Args: { p_grace?: unknown; p_limit?: number; p_max_attempts?: number }
         Returns: {

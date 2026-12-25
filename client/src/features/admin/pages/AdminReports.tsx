@@ -205,13 +205,15 @@ function Reports({ data, onReview }: { data: SafetyData; onReview: (id: string) 
 function Watch({ data, waiting, holds, onReview }: { data: SafetyData; waiting: WaitingEmail[] | null; holds: FileHolds | null | undefined; onReview: (id: string) => void }) {
   if (!data.watch) return <div className="mt-4"><Unreadable label="Conviene mirar" /></div>
   const rows = [...waitingEmailRows(waiting ?? []), ...watchRows(data.watch)]
-  const held = holds === undefined ? null : heldFilesLine(holds)
+  // The held case is the only thing to look at: say it, not "nothing to look at".
+  const onlyHeld = rows.length === 0 && waiting !== null && data.watch.grey === 0 && Boolean(holds?.cases)
+  const held = holds === undefined ? null : heldFilesLine(holds, onlyHeld)
   const heldReport = holds?.report_id ?? null
   return (
     <Card className="mt-4">
       <h2 className="text-[19px] font-bold tracking-[-0.01em]">Conviene mirar</h2>
       {waiting === null && <p className="mt-1.5 text-[15.5px] text-[#5B5B66]">No se pudo leer si falta avisar a alguna cuenta bloqueada.</p>}
-      {rows.length === 0 ? waiting !== null && (
+      {rows.length === 0 ? waiting !== null && !onlyHeld && (
         <p className="mt-1.5 text-[15.5px] text-[#5B5B66]">No hay nada para mirar ahora.</p>
       ) : (
         <ul className="mt-3 divide-y divide-[#ECECF1] border-t border-[#ECECF1]">

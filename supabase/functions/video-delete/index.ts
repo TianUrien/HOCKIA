@@ -96,5 +96,10 @@ Deno.serve(withSentry('video-delete', async (req) => {
     .eq('user_id', userId)
   if (delErr) return json({ error: 'delete_failed', detail: delErr.message }, 500)
 
+  // A held video (open case) keeps its Cloudflare file; the row is gone. Say
+  // that its owner removed it: from the server the database cannot tell.
+  const { error: noteErr } = await supabase.rpc('note_owner_removed_held_video', { p_video_id: videoId })
+  if (noteErr) console.error('[video-delete] held video note failed', noteErr.message)
+
   return json({ success: true, cloudflare })
 }, (req) => getCorsHeaders(req.headers.get('Origin'))))

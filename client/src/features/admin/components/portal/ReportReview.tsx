@@ -39,7 +39,8 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
   const choices: Choice[] = []
   if (detail && detail.status === 'pending') {
     if (detail.can_block) choices.push({ key: 'block', label: 'Bloquear la cuenta', detail: 'Ya no puede entrar y sus sesiones se cierran.', confirm: 'Seguir', opensScreen: true })
-    if (detail.can_takedown) choices.push({ key: 'takedown', label: 'Bajar el contenido', detail: takedownDetail(detail.category, detail.content, detail.content_type), confirm: 'Bajar el contenido' })
+    // While its files are held it is not taken down and nobody opens it (operations.md, "Hold one file").
+    if (detail.can_takedown && !detail.held_since) choices.push({ key: 'takedown', label: 'Bajar el contenido', detail: takedownDetail(detail.category, detail.content, detail.content_type), confirm: 'Bajar el contenido' })
     choices.push({ key: 'close', label: 'Cerrar sin hacer nada', detail: 'El reporte queda revisado, sin cambios para nadie.', confirm: 'Cerrar el reporte' })
   }
 
@@ -73,7 +74,7 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
 
           {detail.content && (() => {
             const content = detail.content
-            const link = content.found ? contentLink(detail, content) : null
+            const link = content.found && !(detail.held_since && content.post_id) ? contentLink(detail, content) : null
             return (
               <>
                 <div className="mt-4 text-[15px] font-bold">Lo que reportaron</div>
