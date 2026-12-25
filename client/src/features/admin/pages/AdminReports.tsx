@@ -26,8 +26,11 @@ const WatchAccounts = lazyWithRetry(() => import('../components/portal/WatchAcco
 
 export function AdminReports() {
   const [params] = useSearchParams()
-  if (params.get('vista') === 'anterior') return <Suspense fallback={null}><Legacy /></Suspense>
-  if (params.get('ver') === 'cuentas') return <Suspense fallback={null}><WatchAccounts /></Suspense>
+  const view = params.get('vista') === 'anterior' ? 'anterior' : params.get('ver') === 'cuentas' ? 'cuentas' : 'seguridad'
+  // The links between these views sit far down the page: open each from its top.
+  useEffect(() => { window.scrollTo(0, 0) }, [view])
+  if (view === 'anterior') return <Suspense fallback={null}><Legacy /></Suspense>
+  if (view === 'cuentas') return <Suspense fallback={null}><WatchAccounts /></Suspense>
   return <Safety />
 }
 
@@ -290,13 +293,17 @@ function Places({ data }: { data: SafetyData }) {
 }
 
 function Row({ title, detail, value, to }: { title: string; detail?: string; value: string; to?: string }) {
+  // A number sits big on the right. Words ("Todavía no se mide") go under the
+  // title, so a narrow screen never squeezes the title into a column.
+  const isNumber = /^[\d.,\s]+( de [\d.,\s]+)?$/.test(value)
   const body = (
     <>
       <span className="min-w-0 flex-1">
         <span className="block text-[17px] font-bold leading-snug">{title}</span>
         {detail && <span className="mt-0.5 block text-[15.5px] text-[#5B5B66]">{detail}</span>}
+        {!isNumber && <span className="mt-0.5 block text-[15.5px] font-semibold text-[#3F3F49]">{value}</span>}
       </span>
-      <span className="flex-none text-right text-[21px] font-extrabold tabular-nums tracking-[-0.01em]">{value}</span>
+      {isNumber && <span className="flex-none text-right text-[21px] font-extrabold tabular-nums tracking-[-0.01em]">{value}</span>}
       {to
         ? <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#5B5B66" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="flex-none" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
         : <span className="w-5 flex-none" aria-hidden="true" />}
