@@ -60,9 +60,9 @@ BEGIN
   -- Almost always: nothing is held.
   IF auth.uid() IS NULL OR NOT EXISTS (SELECT 1 FROM file_hold_files f WHERE f.active) THEN RETURN NULL; END IF;
   o := to_jsonb(OLD);
-  IF auth.uid()::text IS DISTINCT FROM CASE TG_TABLE_NAME
+  IF auth.uid()::text IS DISTINCT FROM (CASE TG_TABLE_NAME
        WHEN 'user_posts' THEN o->>'author_id' WHEN 'profiles' THEN o->>'id'
-       WHEN 'club_media' THEN o->>'club_id' WHEN 'opportunities' THEN o->>'club_id' ELSE o->>'user_id' END THEN
+       WHEN 'club_media' THEN o->>'club_id' WHEN 'opportunities' THEN o->>'club_id' ELSE o->>'user_id' END) THEN
     RETURN NULL;
   END IF;
   CASE TG_TABLE_NAME

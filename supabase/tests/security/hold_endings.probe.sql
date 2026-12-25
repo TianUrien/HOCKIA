@@ -16,6 +16,7 @@ DECLARE
   o text := ''; v_admin uuid; v_owner uuid; v_post uuid; v_report uuid; v_hold uuid; v_hold2 uuid; v_takedown uuid; v_photos uuid[]; j jsonb; v_s text; v_n int; fn text; v_day date := (now() AT TIME ZONE 'utc')::date;
   v_url constant text := 'https://x.supabase.co/storage/v1/object/public/';
 BEGIN
+  PERFORM set_config('storage.allow_delete_query', 'true', true);
   FOR fn IN SELECT p.oid::regprocedure::text FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
              AND p.proname IN ('file_hold_original', 'held_video_in_use', 'note_owner_removed_held_file', 'note_owner_removed_held_video', 'purge_file_hold_records', 'content_has_held_files', 'file_hold_release_start', 'file_hold_release_finish') LOOP
     IF has_function_privilege('anon', fn, 'execute') OR has_function_privilege('authenticated', fn, 'execute') THEN RAISE EXCEPTION 'FAIL: % can be run by members', fn; END IF;
