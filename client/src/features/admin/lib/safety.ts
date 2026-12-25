@@ -17,7 +17,7 @@ export interface SafetyData {
   today: string
   reports: { pending: number; rows: { id: string; category: string; place: ReportPlace; serious: boolean; created_at: string }[] } | null
   watch: {
-    red: number; yellow: number; yellow_repeated: number; yellow_blocked: number; yellow_limit: number
+    red: number; yellow: number; yellow_repeated: number; yellow_blocked: number; yellow_limit: number; yellow_harsh: number
     grey: number; grey_publishers: number; missing_birth_date: number; harsh_blocks_30d: number
   } | null
   spam: {
@@ -30,15 +30,22 @@ export interface SafetyData {
     member_blocked_accounts_30d: number; member_blocks: number; reasons: Record<string, number>
   } | null
   totals: { takedowns_90d: number; frozen_minors: number; waitlist: number; terms_version: string | null; terms_not_accepted: number } | null
-  controls: { publishers_open: number; publishers_unverified: number; shared_device: number | null; left_bad_experience_90d: number } | null
+  controls: { publishers_open: number; publishers_unverified: number; left_bad_experience_90d: number } | null
   legal: { reviewed: number; reviewed_in_time: number; median_review_hours: number | null; violence_reports: number; reports_total: number } | null
 }
+
+/** Read on its own: it scans the events table and must not lose the page. */
+export interface SharedDevices { same_device: number; network_only: number }
+
+/** A reported post or comment: an excerpt and where it sits. Never the photo or video. */
+export interface ReportedContent { found: boolean; excerpt?: string | null; post_id?: string | null; profile_id?: string | null; profile_role?: string | null; hidden?: boolean }
 
 export interface ReportDetail {
   id: string; category: string; place: ReportPlace; status: string; serious: boolean
   created_at: string; reviewed_at: string | null; admin_note: string | null
   words: string; content_type: string; content_id: string | null
-  target: { id: string; name: string | null; role: string | null; blocked: boolean } | null
+  content: ReportedContent | null
+  target: { id: string; name: string | null; role: string | null; blocked: boolean; frozen?: boolean } | null
   target_deleted: boolean; reporter_deleted: boolean; can_block: boolean; can_takedown: boolean
 }
 
@@ -48,7 +55,7 @@ export interface WatchAccount {
   profile_id: string; name: string | null; role: string | null; tier: 'red' | 'yellow' | 'grey'; joined_at: string
   wrote_to: number; answered: number; same_message_to: number
   limit_refusals: number; limit_first_week: boolean; limit_later: boolean
-  blocked_by: number; block_reasons: Record<string, number>; open_opportunities: number
+  blocked_by: number; harsh_blocks: number; block_reasons: Record<string, number>; open_opportunities: number
 }
 
 export const UNREAD = 'No se pudo leer'
@@ -109,7 +116,7 @@ export function reportRow(row: { category: string; place: ReportPlace; serious: 
 export const reportsTitle = (pending: number) =>
   pending === 0 ? 'No hay reportes sin revisar' : `${plural(pending, 'reporte', 'reportes')} sin revisar`
 
-export interface WatchRow { key: string; tone: 'red' | 'yellow'; title: string; detail: string; to: string }
+export interface WatchRow { key: string; tone: 'red' | 'yellow'; title: string; detail: string; to?: string }
 
 /** "Conviene mirar": a row is hidden at zero. */
 export function watchRows(w: NonNullable<SafetyData['watch']>): WatchRow[] {
@@ -125,6 +132,7 @@ export function watchRows(w: NonNullable<SafetyData['watch']>): WatchRow[] {
     const parts: string[] = []
     if (w.yellow_repeated > 0) parts.push(w.yellow_repeated === 1 ? '1 repitió el mismo mensaje.' : `${n(w.yellow_repeated)} repitieron el mismo mensaje.`)
     if (w.yellow_blocked > 0) parts.push(w.yellow_blocked === 1 ? '1 fue bloqueada por 2 miembros o más.' : `${n(w.yellow_blocked)} fueron bloqueadas por 2 miembros o más.`)
+    if (w.yellow_harsh > 0) parts.push(w.yellow_harsh === 1 ? '1 fue bloqueada por acoso, spam o perfil falso.' : `${n(w.yellow_harsh)} fueron bloqueadas por acoso, spam o perfil falso.`)
     if (w.yellow_limit > 0) parts.push(w.yellow_limit === 1 ? '1 llegó al límite diario después de su primera semana.' : `${n(w.yellow_limit)} llegaron al límite diario después de su primera semana.`)
     rows.push({
       key: 'yellow', tone: 'yellow', to: '/admin/reports?ver=cuentas',
@@ -132,18 +140,12 @@ export function watchRows(w: NonNullable<SafetyData['watch']>): WatchRow[] {
       detail: parts.join(' '),
     })
   }
-  if (w.harsh_blocks_30d > 0) {
-    rows.push({
-      key: 'harsh', tone: 'yellow', to: '/admin/member-blocks',
-      title: `${plural(w.harsh_blocks_30d, 'bloqueo', 'bloqueos')} por acoso, spam o perfil falso`,
-      detail: 'En los últimos 30 días, aunque nadie haya reportado.',
-    })
-  }
   if (w.missing_birth_date > 0) {
+    // No button: no page lists these people, and there is nothing to do by hand.
     rows.push({
-      key: 'dob', tone: 'yellow', to: '/admin/data-issues',
+      key: 'dob', tone: 'yellow',
       title: `${plural(w.missing_birth_date, 'miembro', 'miembros')} sin fecha de nacimiento`,
-      detail: 'Ya pasó el plazo para completarla. Su perfil está oculto hasta que la den.',
+      detail: 'Ya pasó el plazo para completarla. Su perfil está oculto hasta que la den. Hockia se la pide al entrar.',
     })
   }
   return rows
@@ -178,6 +180,9 @@ export function watchSentence(a: WatchAccount): string {
     const reasons = blockReasons(a.block_reasons).map((r) => `${r.label.toLowerCase()} (${n(r.n)})`).join(', ')
     parts.push(`${n(a.blocked_by)} miembros bloquearon esta cuenta${reasons ? `: ${reasons}` : ''}.`)
   }
+  if (a.harsh_blocks > 0) {
+    parts.push(a.harsh_blocks === 1 ? 'Un miembro la bloqueó por acoso, spam o perfil falso.' : `${n(a.harsh_blocks)} bloqueos por acoso, spam o perfil falso.`)
+  }
   if (a.limit_later) {
     parts.push(a.limit_refusals > 0
       ? `Llegó al límite diario y quiso seguir ${a.limit_refusals === 1 ? '1 vez' : `${n(a.limit_refusals)} veces`}.`
@@ -189,13 +194,23 @@ export function watchSentence(a: WatchAccount): string {
   return parts.join(' ')
 }
 
+/**
+ * Two choices per account. A writing signal (many people, a repeated message,
+ * the daily limit) can be judged "not spam". When the only signal is blocks by
+ * members there is nothing to call spam: the admin marks it as looked at.
+ */
+export function watchVerdict(a: WatchAccount): 'not_spam' | 'looked' {
+  const writes = (a.wrote_to >= 10 && a.answered * 5 < a.wrote_to) || a.same_message_to >= 5 || a.limit_later || a.limit_first_week
+  return writes ? 'not_spam' : 'looked'
+}
+
 const ROLE: Record<string, string> = { player: 'Jugador', coach: 'Entrenador', club: 'Club', brand: 'Marca', umpire: 'Árbitro' }
 export const roleLabel = (role: string | null | undefined) => (role && ROLE[role]) || 'Miembro'
 
 const value = (v: number | null | undefined) => (v === null || v === undefined ? UNREAD : n(v))
 
 /** Text for Legal: every total on the page, with when it was read. No names. */
-export function legalTotals(d: SafetyData): string {
+export function legalTotals(d: SafetyData, shared: SharedDevices | null): string {
   const read = new Intl.DateTimeFormat('es', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(d.read_at))
   const lines = [`Totales de Seguridad de Hockia. Leídos el ${read} (UTC).`, '']
   lines.push(`Reportes sin revisar: ${value(d.reports?.pending)}`)
@@ -222,7 +237,8 @@ export function legalTotals(d: SafetyData): string {
   lines.push(`Menores en lista de espera: ${value(d.totals?.waitlist)}`)
   lines.push(`No aceptaron los Términos actuales: ${value(d.totals?.terms_not_accepted)}`)
   lines.push(`Clubes y entrenadores sin verificar con una oportunidad abierta: ${d.controls ? `${n(d.controls.publishers_unverified)} de ${n(d.controls.publishers_open)}` : UNREAD}`)
-  lines.push('Comparten dispositivo o red con una cuenta bloqueada: todavía no se mide')
+  lines.push(`Comparten dispositivo con una cuenta bloqueada: ${value(shared?.same_device)}`)
+  lines.push(`Comparten solo la red con una cuenta bloqueada: ${value(shared?.network_only)}`)
   lines.push(`Se fueron por una mala experiencia con otro miembro en 90 días: ${value(d.controls?.left_bad_experience_90d)}`)
   return lines.join('\n')
 }

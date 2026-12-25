@@ -5,6 +5,8 @@ DROP FUNCTION IF EXISTS public.admin_get_report_detail(uuid);
 DROP FUNCTION IF EXISTS public.admin_mark_watch_account(uuid, text, text);
 DROP FUNCTION IF EXISTS public.admin_get_watch_accounts();
 DROP FUNCTION IF EXISTS public.admin_get_safety();
+DROP FUNCTION IF EXISTS public.admin_get_shared_devices();
+DROP FUNCTION IF EXISTS public.admin_current_terms_version();
 DROP FUNCTION IF EXISTS public.admin_base_watch_accounts();
 DROP FUNCTION IF EXISTS public.admin_report_is_serious(text);
 DROP FUNCTION IF EXISTS public.admin_report_place(text, text);

@@ -12,11 +12,11 @@
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
-import { getSafety, logSafetyCopy } from '../api/portalApi'
+import { getSafety, getSharedDevices, logSafetyCopy } from '../api/portalApi'
 import { n } from '../lib/portal'
 import {
   PLACE_LABEL, UNREAD, blockReasons, legalTotals, reportRow, reportsTitle, watchRows,
-  type SafetyData,
+  type SafetyData, type SharedDevices,
 } from '../lib/safety'
 import { BlockBars, Card, InfoButton, StatusIcon, type Explanation } from '../components/portal/PortalParts'
 import { ReportReview } from '../components/portal/ReportReview'
@@ -44,6 +44,8 @@ function Safety() {
   const [attempt, setAttempt] = useState(0)
   const [reviewing, setReviewing] = useState<string | null>(null)
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle')
+  // Read apart from the page: it scans the events table. undefined = reading, null = failed.
+  const [shared, setShared] = useState<SharedDevices | null | undefined>(undefined)
 
   useEffect(() => { document.title = 'Seguridad | Hockia Admin' }, [])
   useEffect(() => {
@@ -52,6 +54,10 @@ function Safety() {
       (data) => { if (live) setState({ status: 'ready', data }) },
       () => { if (live) setState({ status: 'failed' }) },
     )
+    getSharedDevices().then(
+      (value) => { if (live) setShared(value) },
+      () => { if (live) setShared(null) },
+    )
     return () => { live = false }
   }, [attempt])
 
@@ -59,7 +65,7 @@ function Safety() {
 
   const copyTotals = async (data: SafetyData) => {
     try {
-      await navigator.clipboard.writeText(legalTotals(data))
+      await navigator.clipboard.writeText(legalTotals(data, shared ?? null))
       setCopied('done')
       void logSafetyCopy().catch(() => {})
     } catch {
@@ -108,7 +114,7 @@ function Safety() {
             <div className="grid gap-4">
               <Places data={state.data} />
               <Blocks data={state.data} />
-              <Controls data={state.data} />
+              <Controls data={state.data} shared={shared} />
             </div>
           </div>
           <p className="mt-[18px] text-[15.5px] leading-[1.45] text-[#5B5B66]">
@@ -190,7 +196,7 @@ function Watch({ data }: { data: SafetyData }) {
                 <div className="text-[17px] font-bold leading-snug">{row.title}</div>
                 <div className="mt-0.5 text-[15.5px] leading-[1.4] text-[#5B5B66]">{row.detail}</div>
               </div>
-              <Link to={row.to} className={TONAL} aria-label={`Ver: ${row.title}`}>Ver</Link>
+              {row.to && <Link to={row.to} className={TONAL} aria-label={`Ver: ${row.title}`}>Ver</Link>}
             </li>
           ))}
         </ul>
@@ -292,7 +298,7 @@ function Places({ data }: { data: SafetyData }) {
   )
 }
 
-function Row({ title, detail, value, to }: { title: string; detail?: string; value: string; to?: string }) {
+function Row({ title, detail, value, to, arrows = false }: { title: string; detail?: string; value: string; to?: string; arrows?: boolean }) {
   // A number sits big on the right. Words ("Todavía no se mide") go under the
   // title, so a narrow screen never squeezes the title into a column.
   const isNumber = /^[\d.,\s]+( de [\d.,\s]+)?$/.test(value)
@@ -306,7 +312,7 @@ function Row({ title, detail, value, to }: { title: string; detail?: string; val
       {isNumber && <span className="flex-none text-right text-[21px] font-extrabold tabular-nums tracking-[-0.01em]">{value}</span>}
       {to
         ? <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#5B5B66" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="flex-none" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-        : <span className="w-5 flex-none" aria-hidden="true" />}
+        : arrows ? <span className="w-5 flex-none" aria-hidden="true" /> : null}
     </>
   )
   return (
@@ -333,8 +339,8 @@ function Blocks({ data }: { data: SafetyData }) {
         ],
       }} />
       <ul className="mt-1.5">
-        <Row title="Cuentas que bloqueaste" detail={b.by_admin === 0 ? undefined : `${n(b.by_admin_with_reason)} con motivo guardado`} value={n(b.by_admin)} to="/admin/directory" />
-        <Row title="Miembros bloqueados por otros miembros" detail={`${n(b.member_blocked_accounts_30d)} en los últimos 30 días`} value={n(b.member_blocked_accounts)} to="/admin/member-blocks" />
+        <Row arrows title="Cuentas que bloqueaste" detail={b.by_admin === 0 ? undefined : `${n(b.by_admin_with_reason)} con motivo guardado`} value={n(b.by_admin)} to="/admin/directory?status=blocked" />
+        <Row arrows title="Miembros bloqueados por otros miembros" detail={`${n(b.member_blocked_accounts_30d)} en los últimos 30 días`} value={n(b.member_blocked_accounts)} to="/admin/member-blocks" />
       </ul>
       {reasons.length > 0 && (
         <div className="mt-2 border-t border-[#ECECF1] pt-3.5">
@@ -372,7 +378,7 @@ function OtherTotals({ data }: { data: SafetyData }) {
   )
 }
 
-function Controls({ data }: { data: SafetyData }) {
+function Controls({ data, shared }: { data: SafetyData; shared: SharedDevices | null | undefined }) {
   if (!data.controls) return <Unreadable label="Otros controles" />
   const c = data.controls
   return (
@@ -381,14 +387,20 @@ function Controls({ data }: { data: SafetyData }) {
         title: 'Otros controles',
         parts: [
           ['Sin verificar', 'Clubes y entrenadores con una oportunidad abierta que el equipo todavía no verificó.'],
-          ['Dispositivo o red', 'Hockia hoy no guarda un dato que permita saber si dos cuentas usan el mismo dispositivo o la misma red. Por eso no hay número.'],
+          ['Mismo dispositivo', 'Cuentas sin bloquear que usaron el mismo dispositivo que una cuenta que bloqueaste. La misma red dice poco: la comparten clubes y familias.'],
           ['Mala experiencia', 'Personas que eliminaron su cuenta y eligieron ese motivo.'],
         ],
       }} />
       <ul className="mt-1.5">
-        <Row title="Clubes y entrenadores sin verificar" detail="Tienen una oportunidad abierta" value={`${n(c.publishers_unverified)} de ${n(c.publishers_open)}`} to="/admin/opportunities" />
-        <Row title="Comparten dispositivo o red con una cuenta bloqueada" value={c.shared_device === null ? 'Todavía no se mide' : n(c.shared_device)} />
-        <Row title="Se fueron por una mala experiencia con otro miembro" detail="En los últimos 90 días" value={n(c.left_bad_experience_90d)} />
+        <Row arrows title="Clubes y entrenadores sin verificar" detail="Tienen una oportunidad abierta" value={`${n(c.publishers_unverified)} de ${n(c.publishers_open)}`} />
+        <Row
+          arrows
+          title="Comparten dispositivo con una cuenta bloqueada"
+          detail={shared && shared.network_only > 0 ? (shared.network_only === 1 ? 'Otra comparte solo la red, una señal débil' : `Otras ${n(shared.network_only)} comparten solo la red, una señal débil`) : undefined}
+          value={shared === undefined ? 'Leyendo' : shared === null ? UNREAD : n(shared.same_device)}
+          to="/admin/member-blocks"
+        />
+        <Row arrows title="Se fueron por una mala experiencia con otro miembro" detail="En los últimos 90 días" value={n(c.left_bad_experience_90d)} />
       </ul>
     </Card>
   )

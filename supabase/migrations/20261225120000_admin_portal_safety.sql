@@ -68,12 +68,17 @@ $$;
 REVOKE ALL ON FUNCTION public.admin_report_is_serious(text) FROM PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- Accounts to look at, last 30 days. Members not blocked, not test, and not
--- looked at since their newest signal.
---   red:    wrote first to 10 or more people and fewer than 1 in 5 answered
---   yellow: same first message to 5 or more people; or blocked by 2 or more
---           members; or reached the daily limit after their first week
+-- Accounts to look at. Members not blocked, not test, not frozen for age.
+--   red:    wrote first to 10 or more people in 30 days and fewer than 1 in 5
+--           answered
+--   yellow: same first message to 5 or more people (30 days); or blocked by 2
+--           or more members; or blocked in 30 days for harassment, spam,
+--           inappropriate content or a fake profile, even by one member; or
+--           reached the daily limit after their first week (30 days)
 --   grey:   only signal is the daily limit inside the first 7 days
+-- After an admin marks an account, only what happened later counts: people
+-- written to after the mark, a repeated message first seen after it, a block
+-- or a limit day after it. Blocks made by test accounts are ignored.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.admin_base_watch_accounts()
 RETURNS TABLE (
@@ -86,6 +91,7 @@ RETURNS TABLE (
   limit_first_week boolean,
   limit_later boolean,
   blocked_by integer,
+  harsh_blocks integer,
   last_signal_at timestamptz
 )
 LANGUAGE sql
@@ -94,6 +100,9 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   WITH since AS (SELECT timezone('utc', now()) - interval '30 days' AS t),
+  marks AS (
+    SELECT v.user_id, max(v.created_at) AS at FROM watch_account_reviews v GROUP BY v.user_id
+  ),
   wrote AS (
     SELECT l.user_id,
            count(DISTINCT l.other_user_id)::int AS wrote_to,
@@ -101,14 +110,20 @@ AS $$
              SELECT 1 FROM messages m WHERE m.conversation_id = l.conversation_id AND m.sender_id = l.other_user_id
            ))::int AS answered,
            max(l.created_at) AS last_at
-    FROM new_conversation_log l, since
+    FROM new_conversation_log l
+    CROSS JOIN since
+    LEFT JOIN marks k ON k.user_id = l.user_id
     WHERE l.created_at >= since.t AND l.other_user_id IS NOT NULL
+      AND (k.at IS NULL OR l.created_at > k.at)
     GROUP BY l.user_id
   ),
   repeated AS (
     SELECT s.user_id, max(greatest(coalesce(s.identical_count, 0), 0))::int AS same_to, max(s.last_seen_at) AS last_at
-    FROM spam_signals s, since
+    FROM spam_signals s
+    CROSS JOIN since
+    LEFT JOIN marks k ON k.user_id = s.user_id
     WHERE s.kind = 'repeated_first_message' AND s.last_seen_at >= since.t
+      AND (k.at IS NULL OR s.first_seen_at > k.at)
     GROUP BY s.user_id
   ),
   lim AS (
@@ -117,35 +132,44 @@ AS $$
            bool_or(s.last_seen_at <= p.created_at + interval '7 days') AS first_week,
            bool_or(s.last_seen_at > p.created_at + interval '7 days') AS later,
            max(s.last_seen_at) AS last_at
-    FROM spam_signals s JOIN profiles p ON p.id = s.user_id, since
+    FROM spam_signals s
+    JOIN profiles p ON p.id = s.user_id
+    CROSS JOIN since
+    LEFT JOIN marks k ON k.user_id = s.user_id
     WHERE s.kind = 'daily_limit' AND s.last_seen_at >= since.t
+      AND (k.at IS NULL OR s.last_seen_at > k.at)
     GROUP BY s.user_id
   ),
   blocked AS (
-    SELECT b.blocked_id AS user_id, count(DISTINCT b.blocker_id)::int AS by_n, max(b.created_at) AS last_at
+    SELECT b.blocked_id AS user_id,
+           count(DISTINCT b.blocker_id)::int AS by_n,
+           count(*) FILTER (WHERE b.created_at >= since.t
+                              AND b.reason IN ('harassment', 'spam', 'inappropriate', 'fake_profile')
+                              AND (k.at IS NULL OR b.created_at > k.at))::int AS harsh,
+           max(b.created_at) AS last_at,
+           bool_or(k.at IS NULL OR b.created_at > k.at) AS has_new
     FROM user_blocks b
+    JOIN profiles bp ON bp.id = b.blocker_id AND NOT coalesce(bp.is_test_account, false)
+    CROSS JOIN since
+    LEFT JOIN marks k ON k.user_id = b.blocked_id
     GROUP BY b.blocked_id
   ),
   ids AS (
     SELECT user_id FROM wrote WHERE wrote_to >= 10 AND answered * 5 < wrote_to
     UNION SELECT user_id FROM repeated WHERE same_to >= 5
     UNION SELECT user_id FROM lim
-    UNION SELECT user_id FROM blocked WHERE by_n >= 2
+    UNION SELECT user_id FROM blocked WHERE (by_n >= 2 AND has_new) OR harsh > 0
   ),
   facts AS (
     SELECT i.user_id,
            coalesce(w.wrote_to, 0) AS wrote_to, coalesce(w.answered, 0) AS answered,
            coalesce(r.same_to, 0) AS same_to,
            coalesce(l.refusals, 0) AS refusals, coalesce(l.first_week, false) AS first_week, coalesce(l.later, false) AS later,
-           coalesce(b.by_n, 0) AS by_n,
+           CASE WHEN coalesce(b.by_n, 0) >= 2 AND b.has_new THEN b.by_n ELSE 0 END AS by_n,
+           coalesce(b.harsh, 0) AS harsh,
            (coalesce(w.wrote_to, 0) >= 10 AND coalesce(w.answered, 0) * 5 < coalesce(w.wrote_to, 0)) AS is_red,
-           (coalesce(r.same_to, 0) >= 5 OR coalesce(b.by_n, 0) >= 2 OR coalesce(l.later, false)) AS is_yellow,
-           greatest(
-             CASE WHEN coalesce(w.wrote_to, 0) >= 10 AND coalesce(w.answered, 0) * 5 < coalesce(w.wrote_to, 0) THEN w.last_at END,
-             CASE WHEN coalesce(r.same_to, 0) >= 5 THEN r.last_at END,
-             l.last_at,
-             CASE WHEN coalesce(b.by_n, 0) >= 2 THEN b.last_at END
-           ) AS last_signal_at
+           (coalesce(r.same_to, 0) >= 5 OR (coalesce(b.by_n, 0) >= 2 AND b.has_new) OR coalesce(b.harsh, 0) > 0 OR coalesce(l.later, false)) AS is_yellow,
+           greatest(w.last_at, r.last_at, l.last_at, b.last_at) AS last_signal_at
     FROM ids i
     LEFT JOIN wrote w ON w.user_id = i.user_id
     LEFT JOIN repeated r ON r.user_id = i.user_id
@@ -154,17 +178,84 @@ AS $$
   )
   SELECT f.user_id,
          CASE WHEN f.is_red THEN 'red' WHEN f.is_yellow THEN 'yellow' ELSE 'grey' END,
-         f.wrote_to, f.answered, f.same_to, f.refusals, f.first_week, f.later, f.by_n, f.last_signal_at
+         f.wrote_to, f.answered, f.same_to, f.refusals, f.first_week, f.later, f.by_n, f.harsh, f.last_signal_at
   FROM facts f
   JOIN profiles p ON p.id = f.user_id
   WHERE NOT coalesce(p.is_blocked, false)
     AND NOT coalesce(p.is_test_account, false)
-    AND NOT EXISTS (
-      SELECT 1 FROM watch_account_reviews v
-      WHERE v.user_id = f.user_id AND v.created_at >= f.last_signal_at
-    )
+    AND p.frozen_minor_at IS NULL
 $$;
 REVOKE ALL ON FUNCTION public.admin_base_watch_accounts() FROM PUBLIC, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- The current Terms version is the highest one anybody accepted, compared as
+-- numbers ("1.10" is after "1.9"). The last one accepted would flip the total
+-- whenever an installed app still accepts an older version.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.admin_current_terms_version()
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT v.version
+  FROM (SELECT DISTINCT t.version FROM terms_acceptance t WHERE t.version ~ '^[0-9]+(\.[0-9]+)*$') v
+  ORDER BY string_to_array(v.version, '.')::int[] DESC
+  LIMIT 1
+$$;
+REVOKE ALL ON FUNCTION public.admin_current_terms_version() FROM PUBLIC, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Accounts, not blocked, that used the same device as an account the team
+-- blocked; and those that share only the network (a weak signal: clubs and
+-- families share one). Counts only. Same reading as
+-- admin_get_ban_evasion_suspects, which lists them on "Member blocks".
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.admin_get_shared_devices()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_device bigint; v_network bigint;
+BEGIN
+  IF NOT public.is_platform_admin() THEN
+    RAISE EXCEPTION 'Unauthorized: admin access required';
+  END IF;
+
+  WITH blocked AS (
+    SELECT p.id FROM profiles p WHERE p.is_blocked IS TRUE
+  ),
+  devices AS (
+    SELECT DISTINCT e.anonymous_id FROM events e JOIN blocked b ON b.id = e.user_id WHERE e.anonymous_id IS NOT NULL
+  ),
+  networks AS (
+    SELECT DISTINCT e.ip_hash FROM events e JOIN blocked b ON b.id = e.user_id WHERE e.ip_hash IS NOT NULL
+  ),
+  same_device AS (
+    SELECT DISTINCT e.user_id FROM events e
+    JOIN devices d ON d.anonymous_id = e.anonymous_id
+    JOIN profiles p ON p.id = e.user_id
+    WHERE p.is_blocked IS NOT TRUE AND NOT coalesce(p.is_test_account, false)
+  ),
+  same_network AS (
+    SELECT DISTINCT e.user_id FROM events e
+    JOIN networks x ON x.ip_hash = e.ip_hash
+    JOIN profiles p ON p.id = e.user_id
+    WHERE p.is_blocked IS NOT TRUE AND NOT coalesce(p.is_test_account, false)
+  )
+  SELECT (SELECT count(*) FROM same_device),
+         (SELECT count(*) FROM same_network n WHERE NOT EXISTS (SELECT 1 FROM same_device d WHERE d.user_id = n.user_id))
+    INTO v_device, v_network;
+
+  RETURN jsonb_build_object('same_device', v_device, 'network_only', v_network);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.admin_get_shared_devices() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_get_shared_devices() TO authenticated;
 
 -- ---------------------------------------------------------------------------
 -- The page.
@@ -211,6 +302,7 @@ BEGIN
       'yellow_repeated', (SELECT count(*) FROM w WHERE tier = 'yellow' AND same_message_to >= 5),
       'yellow_blocked', (SELECT count(*) FROM w WHERE tier = 'yellow' AND blocked_by >= 2),
       'yellow_limit', (SELECT count(*) FROM w WHERE tier = 'yellow' AND limit_later),
+      'yellow_harsh', (SELECT count(*) FROM w WHERE tier = 'yellow' AND harsh_blocks > 0),
       'grey', (SELECT count(*) FROM w WHERE tier = 'grey'),
       'grey_publishers', (SELECT count(*) FROM w JOIN profiles p ON p.id = w.user_id
                            WHERE w.tier = 'grey' AND p.role IN ('club', 'coach')
@@ -220,6 +312,7 @@ BEGIN
                                 AND NOT public.profile_is_hidden(p.is_blocked, p.frozen_minor_at)
                                 AND public.profile_is_uncontactable(p.is_blocked, p.frozen_minor_at, p.role, p.date_of_birth, p.dob_required_since)),
       'harsh_blocks_30d', (SELECT count(*) FROM user_blocks b
+                            JOIN profiles bp ON bp.id = b.blocker_id AND NOT coalesce(bp.is_test_account, false)
                             WHERE b.created_at >= v_now - interval '30 days'
                               AND b.reason IN ('harassment', 'spam', 'inappropriate', 'fake_profile'))
     ) INTO v_watch;
@@ -274,17 +367,21 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN v_places := NULL;
   END;
 
-  -- Blocks. Never who blocked whom on this page.
+  -- Blocks. Never who blocked whom on this page. Blocks made by test accounts
+  -- are left out.
   BEGIN
+    WITH real_blocks AS (
+      SELECT b.* FROM user_blocks b JOIN profiles bp ON bp.id = b.blocker_id AND NOT coalesce(bp.is_test_account, false)
+    )
     SELECT jsonb_build_object(
       'by_admin', (SELECT count(*) FROM profiles p WHERE coalesce(p.is_blocked, false) AND NOT coalesce(p.is_test_account, false)),
       'by_admin_with_reason', (SELECT count(*) FROM profiles p WHERE coalesce(p.is_blocked, false) AND NOT coalesce(p.is_test_account, false)
                                  AND nullif(btrim(coalesce(p.blocked_reason, '')), '') IS NOT NULL),
-      'member_blocked_accounts', (SELECT count(DISTINCT b.blocked_id) FROM user_blocks b),
-      'member_blocked_accounts_30d', (SELECT count(DISTINCT b.blocked_id) FROM user_blocks b WHERE b.created_at >= v_now - interval '30 days'),
-      'member_blocks', (SELECT count(*) FROM user_blocks b),
+      'member_blocked_accounts', (SELECT count(DISTINCT b.blocked_id) FROM real_blocks b),
+      'member_blocked_accounts_30d', (SELECT count(DISTINCT b.blocked_id) FROM real_blocks b WHERE b.created_at >= v_now - interval '30 days'),
+      'member_blocks', (SELECT count(*) FROM real_blocks b),
       'reasons', coalesce((SELECT jsonb_object_agg(x.reason, x.n) FROM (
-                    SELECT coalesce(b.reason, 'none') AS reason, count(*) AS n FROM user_blocks b GROUP BY 1) x), '{}'::jsonb)
+                    SELECT coalesce(b.reason, 'none') AS reason, count(*) AS n FROM real_blocks b GROUP BY 1) x), '{}'::jsonb)
     ) INTO v_blocks;
   EXCEPTION WHEN OTHERS THEN v_blocks := NULL;
   END;
@@ -292,21 +389,21 @@ BEGIN
   -- Other totals. Numbers only.
   BEGIN
     SELECT jsonb_build_object(
-      'takedowns_90d', (SELECT count(*) FROM content_takedowns t WHERE t.created_at >= v_now - interval '90 days'),
+      'takedowns_90d', (SELECT count(*) FROM content_takedowns t WHERE t.created_at >= v_now - interval '90 days' AND t.restored_at IS NULL),
       'frozen_minors', (SELECT count(*) FROM profiles p WHERE p.frozen_minor_at IS NOT NULL AND NOT coalesce(p.is_test_account, false)),
       'waitlist', (SELECT count(*) FROM juniors_waitlist),
-      'terms_version', (SELECT t.version FROM terms_acceptance t ORDER BY t.accepted_at DESC LIMIT 1),
+      'terms_version', admin_current_terms_version(),
       'terms_not_accepted', (SELECT count(*) FROM admin_base_members() m
                               WHERE NOT EXISTS (
                                 SELECT 1 FROM terms_acceptance t
-                                 WHERE t.user_id = m.id
-                                   AND t.version = (SELECT t2.version FROM terms_acceptance t2 ORDER BY t2.accepted_at DESC LIMIT 1)))
+                                 WHERE t.user_id = m.id AND t.version = admin_current_terms_version()))
     ) INTO v_totals;
   EXCEPTION WHEN OTHERS THEN v_totals := NULL;
   END;
 
-  -- Other controls. "Shared device or network" is null: nothing is recorded
-  -- today that would let it be computed, and a 0 would be a false comfort.
+  -- Other controls. "Shared device or network" is read by its own function
+  -- (admin_get_shared_devices): it scans the events table, and a slow read
+  -- there must not lose this page.
   BEGIN
     WITH pubs AS (
       SELECT DISTINCT p.id, coalesce(p.is_verified, false) AS verified
@@ -318,7 +415,6 @@ BEGIN
     SELECT jsonb_build_object(
       'publishers_open', (SELECT count(*) FROM pubs),
       'publishers_unverified', (SELECT count(*) FROM pubs WHERE NOT verified),
-      'shared_device', NULL,
       'left_bad_experience_90d', (SELECT count(*) FROM account_deletion_feedback f
                                    WHERE f.reason = 'bad_experience' AND f.created_at >= v_now - interval '90 days'
                                      AND NOT coalesce(f.is_test_account, false))
@@ -376,10 +472,12 @@ BEGIN
            'wrote_to', w.wrote_to, 'answered', w.answered,
            'same_message_to', w.same_message_to,
            'limit_refusals', w.limit_refusals, 'limit_first_week', w.limit_first_week, 'limit_later', w.limit_later,
-           'blocked_by', w.blocked_by,
+           'blocked_by', w.blocked_by, 'harsh_blocks', w.harsh_blocks,
            'block_reasons', (SELECT coalesce(jsonb_object_agg(x.reason, x.n), '{}'::jsonb) FROM (
                                SELECT coalesce(b.reason, 'none') AS reason, count(*) AS n
-                               FROM user_blocks b WHERE b.blocked_id = w.user_id GROUP BY 1) x),
+                               FROM user_blocks b
+                               JOIN profiles bp ON bp.id = b.blocker_id AND NOT coalesce(bp.is_test_account, false)
+                               WHERE b.blocked_id = w.user_id GROUP BY 1) x),
            'open_opportunities', (SELECT count(*) FROM opportunities o
                                    WHERE o.club_id = w.user_id AND o.status = 'open' AND o.taken_down_at IS NULL))
          ORDER BY CASE w.tier WHEN 'red' THEN 0 WHEN 'yellow' THEN 1 ELSE 2 END, w.last_signal_at DESC, w.user_id), '[]'::jsonb)
@@ -417,9 +515,17 @@ BEGIN
     RAISE EXCEPTION 'Profile not found';
   END IF;
 
+  -- The note stays with the mark. The log keeps the verdict only: no free
+  -- text about a person is copied there.
   INSERT INTO watch_account_reviews (user_id, verdict, note, admin_id) VALUES (p_user_id, p_verdict, v_note, auth.uid());
   INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, metadata)
-  VALUES (auth.uid(), 'mark_watch_account', 'profile', p_user_id, jsonb_build_object('verdict', p_verdict, 'note', v_note));
+  VALUES (auth.uid(), 'mark_watch_account', 'profile', p_user_id, jsonb_build_object('verdict', p_verdict));
+
+  -- Not spam: the stored sample of their repeated message is deleted at once
+  -- (founder's decision with Legal, 2026-12-24).
+  IF p_verdict = 'not_spam' THEN
+    UPDATE spam_signals SET sample_text = NULL WHERE user_id = p_user_id AND sample_text IS NOT NULL;
+  END IF;
 
   RETURN jsonb_build_object('success', true);
 END;
@@ -441,6 +547,8 @@ DECLARE
   v_place text;
   v_target jsonb;
   v_takedown boolean := false;
+  v_preview jsonb;
+  v_content jsonb;
 BEGIN
   IF NOT public.is_platform_admin() THEN
     RAISE EXCEPTION 'Unauthorized: admin access required';
@@ -452,13 +560,29 @@ BEGIN
   END IF;
   v_place := admin_report_place(r.content_type, r.reason);
 
-  SELECT jsonb_build_object('id', p.id, 'name', p.full_name, 'role', p.role, 'blocked', coalesce(p.is_blocked, false))
+  SELECT jsonb_build_object('id', p.id, 'name', p.full_name, 'role', p.role,
+                            'blocked', coalesce(p.is_blocked, false), 'frozen', p.frozen_minor_at IS NOT NULL)
     INTO v_target FROM profiles p WHERE p.id = r.target_id;
 
-  -- Content an admin can hide from here. An opportunity is taken down from
-  -- its own admin page, where telling the publisher is chosen case by case.
-  IF v_place = 'post' AND r.content_id IS NOT NULL THEN
-    v_takedown := r.content_type IN ('post', 'comment', 'profile_comment', 'feed_item', 'feed_item_comment', 'video');
+  -- Content an admin can hide from here: an excerpt of its text and where it
+  -- sits, never the photo or the video itself. Gone or already hidden: no
+  -- takedown. An opportunity is taken down from its own admin page, where
+  -- telling the publisher is chosen case by case.
+  IF v_place = 'post' AND r.content_id IS NOT NULL
+     AND r.content_type IN ('post', 'comment', 'profile_comment', 'feed_item', 'feed_item_comment', 'video') THEN
+    v_preview := public.admin_content_preview(r.content_type, r.content_id);
+    IF coalesce((v_preview->>'found')::boolean, false) THEN
+      v_content := jsonb_build_object(
+        'found', true,
+        'excerpt', v_preview->>'excerpt',
+        'post_id', v_preview->'post_id',
+        'profile_id', v_preview->'context_profile_id',
+        'profile_role', v_preview->'context_profile_role',
+        'hidden', (v_preview->>'takedown_id') IS NOT NULL);
+      v_takedown := (v_preview->>'takedown_id') IS NULL;
+    ELSE
+      v_content := jsonb_build_object('found', false);
+    END IF;
   END IF;
 
   INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, metadata)
@@ -471,6 +595,7 @@ BEGIN
     'words', btrim(regexp_replace(r.reason, '^\[(Chat|Offer) [0-9a-fA-F-]{8,}\]\s*', '')),
     'content_type', r.content_type,
     'content_id', CASE WHEN v_place IN ('post', 'opportunity') THEN r.content_id END,
+    'content', v_content,
     'target', v_target,
     'target_deleted', (r.target_deleted_at IS NOT NULL OR v_target IS NULL),
     'reporter_deleted', (r.reporter_deleted_at IS NOT NULL OR r.reporter_id IS NULL),
@@ -485,7 +610,7 @@ GRANT EXECUTE ON FUNCTION public.admin_get_report_detail(uuid) TO authenticated;
 -- ---------------------------------------------------------------------------
 -- Decide a report, in one transaction: block the account, hide the content,
 -- or close with no action. A reason is always required and stays with the
--- report and in the audit log.
+-- report.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.admin_act_on_report(p_report_id uuid, p_action text, p_reason text)
 RETURNS jsonb
@@ -521,20 +646,22 @@ BEGIN
       RAISE EXCEPTION 'The reported account no longer exists';
     END IF;
     PERFORM public.admin_block_user(r.target_id, v_reason);
-    PERFORM public.admin_resolve_report(p_report_id, 'resolved', v_reason);
+    PERFORM public.admin_resolve_report(p_report_id, 'resolved', NULL);
   ELSIF p_action = 'takedown' THEN
     IF r.content_id IS NULL OR r.content_type NOT IN ('post', 'comment', 'profile_comment', 'feed_item', 'feed_item_comment', 'video') THEN
       RAISE EXCEPTION 'This report has no content that can be hidden from here';
     END IF;
-    v_result := public.admin_takedown_content(r.content_type, r.content_id, p_report_id, v_reason, false, NULL);
+    v_result := public.admin_takedown_content(r.content_type, r.content_id, p_report_id, NULL, false, NULL);
     -- Already hidden before: the takedown resolves nothing, so close it here.
     IF NOT coalesce((v_result->>'taken_down')::boolean, false) THEN
-      PERFORM public.admin_resolve_report(p_report_id, 'resolved', v_reason);
+      PERFORM public.admin_resolve_report(p_report_id, 'resolved', NULL);
     END IF;
   ELSE
-    PERFORM public.admin_resolve_report(p_report_id, 'dismissed', v_reason);
+    PERFORM public.admin_resolve_report(p_report_id, 'dismissed', NULL);
   END IF;
 
+  -- The reason stays with the report. The log rows written above carry no
+  -- free text (the block's own log row is older and has its own change).
   UPDATE user_reports SET admin_note = v_reason WHERE id = p_report_id;
 
   RETURN jsonb_build_object('success', true, 'action', p_action);

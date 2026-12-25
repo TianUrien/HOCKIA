@@ -4,11 +4,20 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { profilePathForRole } from '@/lib/feedPaths'
 import { actOnReport, getReportDetail } from '../../api/portalApi'
-import { categoryLabel, placeSentence, roleLabel, type ReportAction, type ReportDetail } from '../../lib/safety'
+import { categoryLabel, placeSentence, roleLabel, type ReportAction, type ReportDetail, type ReportedContent } from '../../lib/safety'
 import { DecisionSheet, type Choice } from './DecisionSheet'
 
 type State = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; detail: ReportDetail }
+
+/** Where the reported content can be opened, in a new tab, as a member sees it. */
+function contentLink(detail: ReportDetail, content: ReportedContent): { to: string; label: string } | null {
+  const comment = detail.content_type.includes('comment')
+  if (content.post_id) return { to: `/post/${content.post_id}`, label: comment ? 'Abrir el comentario' : 'Abrir la publicación' }
+  if (content.profile_id && content.profile_role) return { to: profilePathForRole(content.profile_role as never, content.profile_id), label: 'Abrir el perfil' }
+  return null
+}
 
 export function ReportReview({ reportId, onClose, onDone }: { reportId: string | null; onClose: () => void; onDone: () => void }) {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -28,7 +37,7 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
   const choices: Choice[] = []
   if (detail && detail.status === 'pending') {
     if (detail.can_block) choices.push({ key: 'block', label: 'Bloquear la cuenta', detail: 'No puede entrar más y sus sesiones se cierran.', confirm: 'Bloquear la cuenta', danger: true })
-    if (detail.can_takedown) choices.push({ key: 'takedown', label: 'Bajar el contenido', detail: 'Deja de verse en Hockia. Se puede deshacer.', confirm: 'Bajar el contenido' })
+    if (detail.can_takedown) choices.push({ key: 'takedown', label: 'Bajar el contenido', detail: 'Deja de verse en Hockia. Se puede deshacer durante 30 días.', confirm: 'Bajar el contenido' })
     choices.push({ key: 'close', label: 'Cerrar sin hacer nada', detail: 'El reporte queda revisado, sin cambios para nadie.', confirm: 'Cerrar el reporte' })
   }
 
@@ -37,7 +46,7 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
       open={reportId !== null}
       title={detail ? categoryLabel(detail.category) : 'Reporte'}
       choices={choices}
-      onClose={onClose}
+      onClose={(afterFailure) => (afterFailure ? onDone() : onClose())}
       onConfirm={async (choice, reason) => {
         if (!reportId) return
         await actOnReport(reportId, choice as ReportAction, reason)
@@ -55,6 +64,30 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
           {detail.place === 'chat' && <p className="mt-2 text-[15px] text-[#5B5B66]">El reporte es sobre un chat. Solo ves lo que escribió quien reportó, nunca los mensajes.</p>}
           {detail.reporter_deleted && <p className="mt-2 text-[15px] text-[#5B5B66]">Quien reportó eliminó su cuenta.</p>}
 
+          {detail.content && (() => {
+            const content = detail.content
+            const link = content.found ? contentLink(detail, content) : null
+            return (
+              <>
+                <div className="mt-4 text-[15px] font-bold">Lo que reportaron</div>
+                {!content.found ? (
+                  <p className="mt-1 text-[#3F3F49]">Este contenido ya no existe.</p>
+                ) : (
+                  <>
+                    <blockquote className="mt-1.5 whitespace-pre-wrap break-words rounded-2xl bg-[#F4F4F7] px-4 py-3 text-[16px]">{content.excerpt || 'Sin texto.'}</blockquote>
+                    {content.hidden && <p className="mt-2 text-[15px] font-semibold text-[#3F3F49]">Ya está oculto.</p>}
+                    <p className="mt-2 text-[15px] text-[#5B5B66]">Las fotos y los videos no se muestran aquí.</p>
+                    {link && (
+                      <p className="mt-1">
+                        <a href={link.to} target="_blank" rel="noreferrer" className="font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">{link.label}</a>
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )
+          })()}
+
           <div className="mt-4 text-[15px] font-bold">Sobre quién</div>
           {detail.target_deleted || !detail.target ? (
             <p className="mt-1 text-[#3F3F49]">Cuenta eliminada.</p>
@@ -63,7 +96,7 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
               <Link to={`/admin/directory?profile=${detail.target.id}`} className="font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">
                 Abrir el perfil de {detail.target.name || 'esta cuenta'}
               </Link>
-              <span className="text-[#5B5B66]"> ({roleLabel(detail.target.role)}{detail.target.blocked ? ', ya bloqueada' : ''})</span>
+              <span className="text-[#5B5B66]"> ({roleLabel(detail.target.role)}{detail.target.blocked ? ', ya bloqueada' : ''}{detail.target.frozen ? ', frenada por edad' : ''})</span>
             </p>
           )}
           {detail.place === 'opportunity' && detail.content_id && (

@@ -5,7 +5,7 @@
 import { supabase } from '@/lib/supabase'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import type { TodayData } from '../lib/portal'
-import type { ReportAction, ReportDetail, SafetyData, WatchAccount } from '../lib/safety'
+import type { ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
 
 let cached: { at: number; value: Promise<TodayData> } | null = null
 
@@ -46,6 +46,9 @@ async function call<T>(fn: string, args?: Record<string, unknown>, allowEmpty = 
 
 /** Seguridad. Always read fresh: a decision changes it. */
 export const getSafety = () => call<SafetyData>('admin_get_safety')
+
+/** Accounts sharing a device or a network with a blocked one. Its own call: it reads the events table. */
+export const getSharedDevices = () => call<SharedDevices>('admin_get_shared_devices')
 
 /** The accounts behind "Conviene mirar". Each opening is logged by the server. */
 export const getWatchAccounts = () => call<{ read_at: string; rows: WatchAccount[] }>('admin_get_watch_accounts')

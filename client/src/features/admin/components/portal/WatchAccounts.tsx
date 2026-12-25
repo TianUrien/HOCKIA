@@ -9,17 +9,20 @@ import { Link } from 'react-router-dom'
 import { blockUser } from '../../api/adminApi'
 import { getWatchAccounts, markWatchAccount } from '../../api/portalApi'
 import { n } from '../../lib/portal'
-import { UNREAD, roleLabel, watchSentence, type WatchAccount } from '../../lib/safety'
+import { UNREAD, roleLabel, watchSentence, watchVerdict, type WatchAccount } from '../../lib/safety'
 import { Card, StatusIcon } from './PortalParts'
 import { DecisionSheet, type Choice } from './DecisionSheet'
 
 type State = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; rows: WatchAccount[] }
 
-const CHOICES: Choice[] = [
-  { key: 'not_spam', label: 'No es spam', detail: 'Sale de la lista. Vuelve si aparece una señal nueva.', confirm: 'Marcar que no es spam' },
-  { key: 'looked', label: 'Ya la miré', detail: 'Sale de la lista sin decir que está bien. Vuelve si aparece una señal nueva.', confirm: 'Marcar como mirada' },
-  { key: 'block', label: 'Bloquear la cuenta', detail: 'No puede entrar más y sus sesiones se cierran.', confirm: 'Bloquear la cuenta', danger: true },
-]
+const BLOCK: Choice = { key: 'block', label: 'Bloquear la cuenta', detail: 'No puede entrar más y sus sesiones se cierran.', confirm: 'Bloquear la cuenta', danger: true }
+
+/** Two choices. Not sure? Close the sheet: the account stays on the list. */
+function choicesFor(account: WatchAccount): Choice[] {
+  return watchVerdict(account) === 'not_spam'
+    ? [{ key: 'not_spam', label: 'No es spam', detail: 'Sale de la lista. Vuelve si aparece una señal nueva.', confirm: 'Marcar que no es spam' }, BLOCK]
+    : [{ key: 'looked', label: 'Ya la miré', detail: 'Sale de la lista. Vuelve si otro miembro la bloquea.', confirm: 'Marcar como mirada' }, BLOCK]
+}
 
 export function WatchAccounts() {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -46,7 +49,7 @@ export function WatchAccounts() {
     <div className="text-[#17171C]" data-testid="admin-watch-accounts">
       <p className="text-[15.5px]"><Link to="/admin/reports" className="font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">‹ Seguridad</Link></p>
       <h1 className="mt-2 text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">Cuentas para mirar</h1>
-      <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">Miembros que escriben demasiado, repiten mensajes o fueron bloqueados. Últimos 30 días.</p>
+      <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">Miembros que escriben demasiado o repiten mensajes en 30 días, o que otros miembros bloquearon.</p>
 
       {state.status === 'loading' && <Card><p className="text-[15.5px] text-[#5B5B66]" role="status">Cargando la lista.</p></Card>}
       {state.status === 'failed' && (
@@ -109,8 +112,8 @@ export function WatchAccounts() {
       <DecisionSheet
         open={reviewing !== null}
         title={reviewing ? reviewing.name || 'Cuenta sin nombre' : 'Cuenta'}
-        choices={CHOICES}
-        onClose={() => setReviewing(null)}
+        choices={reviewing ? choicesFor(reviewing) : []}
+        onClose={(afterFailure) => { setReviewing(null); if (afterFailure) setAttempt((a) => a + 1) }}
         onConfirm={async (choice, reason) => {
           if (!reviewing) return
           if (choice === 'block') await blockUser(reviewing.profile_id, reason)
