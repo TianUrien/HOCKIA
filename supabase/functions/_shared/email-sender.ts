@@ -123,6 +123,9 @@ function delay(ms: number): Promise<void> {
 }
 
 function isRecipientAllowed(to: string, logger: Logger): boolean {
+  // A member who signed in with Apple may have no address (''). In a batch, one
+  // empty recipient makes Resend refuse the whole request.
+  if (!to?.trim()) return false
   const allowedRecipients = Deno.env.get('EMAIL_ALLOWED_RECIPIENTS')
   if (!allowedRecipients || allowedRecipients.trim() === '') return true
   const allowedList = allowedRecipients.split(',').map(e => e.trim().toLowerCase())
