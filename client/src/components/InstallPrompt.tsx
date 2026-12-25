@@ -32,7 +32,7 @@ type InstallState = 'idle' | 'can-install' | 'installed'
 
 // Version key — bumped to force re-tracking for users who hit the v1 bug
 /** Routes where the install prompt must NEVER render. */
-const AUTH_FLOW_PREFIXES = ['/signup', '/signin', '/auth', '/verify-email', '/complete-profile', '/forgot-password', '/reset-password', '/email-action', '/juniors-waitlist']
+const AUTH_FLOW_PREFIXES = ['/admin', '/signup', '/signin', '/auth', '/verify-email', '/complete-profile', '/forgot-password', '/reset-password', '/email-action', '/juniors-waitlist']
 
 const TRACKED_KEY = 'pwa-install-tracked-v2'
 const DISMISSED_KEY = 'pwa-install-dismissed'

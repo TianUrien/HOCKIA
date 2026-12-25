@@ -210,6 +210,16 @@ hold **column-level** SELECT grants on `public.profiles`
   and `authenticated` and grant it to `service_role` only (example:
   `is_minor`).
 
+- Admin portal safety reads (2026-12-25, `20261225120000_admin_portal_safety.sql`):
+  `admin_get_safety` returns counts only (no names, no message text, never
+  `spam_signals.sample_text`). Reads that show a person or a report's text are
+  separate functions that write to `admin_audit_logs` on every call
+  (`admin_get_report_detail`, `admin_get_watch_accounts`), so they are not
+  `STABLE`. A decision on a report goes through `admin_act_on_report`, which
+  requires a reason and refuses a second decision. A chat report never returns
+  chat messages: only the reporter's own words. Probe:
+  `supabase/tests/security/admin_portal_safety.probe.sql`.
+
 ### 3.4 Hidden, blocked and frozen profiles
 
 `profile_is_hidden(is_blocked, frozen_minor_at)` is true for admin-banned
