@@ -166,7 +166,8 @@ REVOKE ALL ON FUNCTION public.file_hold_targets(text, uuid) FROM PUBLIC, anon, a
 
 -- What a profile shows, to say which one was reported: kind, position, upload
 -- date and id. Never an address. Position counts that kind only, in the order
--- the app shows it (useGalleryPhotos, useClubMedia, useProfileVideos).
+-- the profile shows it (useGalleryPhotos, useClubProfileScrollData,
+-- useProfileVideos). A change of order there is a change here.
 CREATE OR REPLACE FUNCTION public.file_hold_profile_items(p_profile_id uuid)
 RETURNS jsonb
 LANGUAGE sql
@@ -180,7 +181,7 @@ AS $$
     UNION ALL
     SELECT 'gallery_photo', g.id, g.created_at, row_number() OVER (ORDER BY g.order_index DESC, g.created_at DESC) FROM gallery_photos g WHERE g.user_id = p_profile_id
     UNION ALL
-    SELECT 'club_photo', m.id, m.created_at, row_number() OVER (ORDER BY m.order_index DESC, m.created_at DESC) FROM club_media m WHERE m.club_id = p_profile_id
+    SELECT 'club_photo', m.id, m.created_at, row_number() OVER (ORDER BY m.is_featured DESC, m.order_index ASC, m.created_at ASC) FROM club_media m WHERE m.club_id = p_profile_id
     UNION ALL
     SELECT 'journey_photo', x.id, x.created_at, row_number() OVER (ORDER BY x.start_date DESC NULLS LAST, x.created_at DESC)
       FROM (SELECT c.id, c.created_at, c.start_date FROM career_history c WHERE c.user_id = p_profile_id AND c.image_url IS NOT NULL

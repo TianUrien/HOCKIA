@@ -674,7 +674,10 @@ can still delete the file. Do not take the post down.
    409 and lists what the profile has: kind, position, upload date and id, never
    an address. Send the founder that list. They say which one, by kind and
    position ("la tercera foto de la galería"; each kind is counted apart, in the
-   order the app shows it). Engineering does not look.
+   order the profile shows it). Engineering does not look. The founder counts
+   from the profile's own gallery, not from a card in Home, which shows the
+   photos of one day oldest first. In doubt between two, hold both: the wrong
+   one goes back as `wrong_file`.
    Then add `"subject":"gallery_photo"` and `"subject_id":"<id>"`. Subjects:
    `post`, `profile_photo` (id of the profile), `gallery_photo`, `club_photo`,
    `journey_photo`, `video`, `opportunity_cover`.
