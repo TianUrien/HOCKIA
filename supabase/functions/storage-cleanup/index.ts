@@ -22,6 +22,8 @@
  *  - rows that failed MAX_ATTEMPTS times are left alone for a human;
  *  - each object is removed via storage.from(bucket).remove([path]);
  *    "not found" counts as success (the goal is "gone", not "deleted by us");
+ *  - videos live in Cloudflare, not in Storage: they are drained apart
+ *    (_shared/video-cleanup.ts) and counted under `videos`;
  *  - success → processed_at set, last_error cleared; failure → attempts+1,
  *    last_error set. Never throws for a single bad row.
  *
@@ -32,6 +34,7 @@ import { getServiceClient } from '../_shared/supabase-client.ts'
 import { corsHeaders } from '../_shared/cors.ts'
 import { assertServiceRole } from '../_shared/webhook-auth.ts'
 import { captureException } from '../_shared/sentry.ts'
+import { cleanUpVideos } from '../_shared/video-cleanup.ts'
 
 const GRACE_DAYS = 7
 const MAX_ATTEMPTS = 200
@@ -85,7 +88,11 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return json({ eligible: rows?.length ?? 0, removed, failed })
+  // deno-lint-ignore no-explicit-any
+  const videos = await cleanUpVideos({ rpc: (name, args) => (supabase.rpc as any)(name, args) })
+  if (videos.error) captureException(new Error(videos.error), { tags: { fn: 'storage-cleanup', step: 'videos' } })
+
+  return json({ eligible: rows?.length ?? 0, removed, failed, videos })
 })
 
 function json(body: unknown, status = 200): Response {

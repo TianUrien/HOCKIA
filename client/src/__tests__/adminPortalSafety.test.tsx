@@ -230,6 +230,14 @@ describe('Seguridad page', () => {
     api.getFileHolds.mockResolvedValue({ cases: 2, oldest_at: '2027-01-03T10:00:00Z', report_id: 'r7' })
     show()
     expect(await screen.findByText('Hay 2 casos con archivos retenidos. El más antiguo, desde el 3 de enero de 2027.')).toBeInTheDocument()
+    cleanup()
+    // New accounts at their limit come after it, and nothing says there is nothing.
+    api.getSafety.mockResolvedValue({ ...READY, watch: { ...READY.watch!, red: 0, yellow: 0, grey: 1, missing_birth_date: 0 } })
+    show()
+    const first = await screen.findByText(/^Hay 2 casos con archivos retenidos/)
+    const second = screen.getByText(/^Además, 1 cuenta nueva llegó/)
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText('No hay nada para mirar ahora.')).not.toBeInTheDocument()
   })
 
   it('says so when nothing waits', async () => {

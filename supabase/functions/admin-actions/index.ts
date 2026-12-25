@@ -4,7 +4,7 @@ import { getServiceClient } from '../_shared/supabase-client.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { captureException, captureMessage } from '../_shared/sentry.ts'
 import { stageDeletedAccountIdentity } from '../_shared/identity-hash.ts'
-import { deleteStreamAssets } from '../_shared/cloudflare-stream.ts'
+import { deleteStreamAssets, streamUidsOfAccount } from '../_shared/cloudflare-stream.ts'
 import { sendTrackedEmail } from '../_shared/email-sender.ts'
 import { sendBlockEmail } from '../_shared/block-email.ts'
 
@@ -168,13 +168,7 @@ Deno.serve(async (req) => {
         // Cloudflare Stream assets first: removing the auth user cascades the
         // player_videos rows that carry the uids. Best-effort, never blocks.
         try {
-          const { data: videos, error: videosError } = await adminClient
-            .from('player_videos')
-            .select('cf_uid')
-            .eq('user_id', target_id)
-            .not('cf_uid', 'is', null)
-          if (videosError) throw videosError
-          const uids = (videos ?? []).map((v: { cf_uid: string | null }) => v.cf_uid)
+          const uids = await streamUidsOfAccount(target_id, adminClient)
           if (uids.length > 0) {
             const counts = await deleteStreamAssets(uids, '[admin-actions]')
             logger.info('Cloudflare Stream cleanup', { targetId: target_id, ...counts })

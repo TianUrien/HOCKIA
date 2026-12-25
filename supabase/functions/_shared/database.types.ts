@@ -9813,6 +9813,10 @@ export type Database = {
       }
       is_user_blocked: { Args: { p_other_id: string }; Returns: boolean }
       join_club_via_link: { Args: { p_token: string }; Returns: Json }
+      keep_reported_video: {
+        Args: { p_video_id: string }
+        Returns: boolean
+      }
       leave_brand_ambassadorship: {
         Args: { p_brand_ambassador_id: string }
         Returns: Json

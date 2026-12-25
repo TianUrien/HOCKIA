@@ -84,11 +84,17 @@ Deno.serve(withSentry('video-delete', async (req) => {
   if (refErr) return json({ error: 'in_use_check_failed', detail: refErr.message }, 500)
   if ((count ?? 0) > 0) return json({ error: 'video_in_use' }, 409)
 
-  // 5) Cloudflare first. Best-effort: a 404 means it's already gone; a
-  //    failure is logged as an orphan and the row is still deleted.
-  const cloudflare = await deleteStreamAsset(row.cf_uid, '[video-delete]')
+  // 5) A video with an open report keeps its Cloudflare file for a while
+  //    (operations.md, "Reported files"). Fail CLOSED: not knowing must not
+  //    delete it. The member is never told which of the two happened.
+  const { data: kept, error: keepErr } = await supabase.rpc('keep_reported_video', { p_video_id: videoId })
+  if (keepErr) return json({ error: 'delete_failed' }, 500)
 
-  // 6) Row second — always, so the user's delete always takes effect.
+  // 6) Cloudflare first. Best-effort: a 404 means it's already gone; a
+  //    failure is logged as an orphan and the row is still deleted.
+  if (!kept) await deleteStreamAsset(row.cf_uid, '[video-delete]')
+
+  // 7) Row second — always, so the user's delete always takes effect.
   const { error: delErr } = await supabase
     .from('player_videos')
     .delete()
@@ -101,5 +107,5 @@ Deno.serve(withSentry('video-delete', async (req) => {
   const { error: noteErr } = await supabase.rpc('note_owner_removed_held_video', { p_video_id: videoId })
   if (noteErr) console.error('[video-delete] held video note failed', noteErr.message)
 
-  return json({ success: true, cloudflare })
+  return json({ success: true })
 }, (req) => getCorsHeaders(req.headers.get('Origin'))))
