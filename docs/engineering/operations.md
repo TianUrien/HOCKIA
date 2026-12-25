@@ -702,7 +702,8 @@ can still delete the file. Do not take the post down.
    photos of one day oldest first. In doubt between two, hold both: the wrong
    one goes back as `wrong_file`.
    Then add `"subject":"gallery_photo"` and `"subject_id":"<id>"`. Subjects:
-   `post`, `profile_photo` (id of the profile), `gallery_photo`, `club_photo`,
+   `post`, `profile_photo` (id of the profile), `reported_photo` (id of the report: the
+   photo it was about, when the list says `changed_since_the_report`), `gallery_photo`, `club_photo`,
    `journey_photo`, `video`, `opportunity_cover`.
    Last resort, exact addresses: `"files":[{"bucket":"user-posts","path":"<path>"}]`.
 2. Read the answer by the number it returned:

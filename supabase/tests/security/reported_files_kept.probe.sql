@@ -6,7 +6,7 @@ BEGIN;
 CREATE FUNCTION pg_temp.due(p_uid text) RETURNS boolean LANGUAGE sql AS $$ SELECT EXISTS (SELECT 1 FROM public.video_cleanup_eligible(p_limit => 5000) e WHERE e.stream_uid = p_uid) $$;
 DO $t$
 DECLARE
-  o text := ''; v_admin uuid; v_owner uuid; v_photo text; v_report uuid; v_post uuid; v_post2 uuid; v_v1 uuid; v_v2 uuid; v_v3 uuid; v_n int; fn text; v_t text; v_utc timestamptz := timezone('utc', now());
+  o text := ''; v_admin uuid; v_owner uuid; v_photo text; v_report uuid; v_post uuid; v_post2 uuid; v_v1 uuid; v_v2 uuid; v_v3 uuid; v_n int; fn text; v_t text; v_utc timestamptz := timezone('utc', now()); j jsonb;
   u1 constant text := repeat('a', 32); u2 constant text := repeat('b', 32); u3 constant text := repeat('c', 32);
 BEGIN
   FOR fn IN SELECT p.oid::regprocedure::text FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
@@ -26,6 +26,12 @@ BEGIN
   INSERT INTO user_reports (reporter_id, target_id, content_type, content_id, reason, category) VALUES (v_admin, v_owner, 'user', v_owner, 'probe', 'impersonation') RETURNING id INTO v_report;
   IF NOT EXISTS (SELECT 1 FROM reported_profile_photos k WHERE k.report_id = v_report AND k.object_path = v_photo) THEN RAISE EXCEPTION 'FAIL: the photo was not noted'; END IF;
   UPDATE profiles SET avatar_url = NULL, avatar_full_url = NULL WHERE id = v_owner;
+  -- Changed since: listed as its own item, and holding it takes that photo, not today's.
+  UPDATE profiles SET avatar_url = 'https://ivjkdaylalhsteyyclvl.supabase.co/storage/v1/object/public/avatars/' || v_owner || '/newer.jpg' WHERE id = v_owner;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(file_hold_profile_items(v_owner)) x WHERE x->>'subject' = 'reported_photo' AND x->>'subject_id' = v_report::text AND (x->>'changed_since_the_report')::boolean) THEN RAISE EXCEPTION 'FAIL: the reported photo is not in the list'; END IF;
+  j := file_hold_start(v_admin, v_report, 'reported_photo', v_report);
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'files') f WHERE f->>'object_path' = v_photo) OR j::text LIKE '%newer.jpg%' THEN RAISE EXCEPTION 'FAIL: it held another photo: %', j; END IF;
+  DELETE FROM file_holds WHERE id = (j->>'id')::uuid;
   DELETE FROM storage_cleanup_queue WHERE bucket_id = 'avatars' AND object_path = v_photo;
   INSERT INTO storage_cleanup_queue (bucket_id, object_path, reason, queued_at) VALUES ('avatars', v_photo, 'probe', now() - interval '40 days');
   SELECT count(*) INTO v_n FROM storage_cleanup_eligible(interval '7 days', 200, 100000) e WHERE e.bucket_id = 'avatars' AND e.object_path = v_photo;
@@ -43,6 +49,10 @@ BEGIN
   IF keep_reported_video(v_v1) OR EXISTS (SELECT 1 FROM kept_videos WHERE stream_uid = u1) THEN RAISE EXCEPTION 'FAIL: kept with no report'; END IF;
   INSERT INTO user_reports (reporter_id, target_id, content_type, content_id, reason, category) VALUES (v_admin, v_owner, 'video', v_v1, 'probe', 'inappropriate_content') RETURNING id INTO v_report;
   IF NOT keep_reported_video(v_v1) THEN RAISE EXCEPTION 'FAIL: a reported video was not kept'; END IF;
+  -- The line is written and the row could not be deleted: one file, not two.
+  IF (SELECT count(*) FROM file_hold_targets('video', v_v1)) <> 1 THEN RAISE EXCEPTION 'FAIL: the same video twice'; END IF;
+  j := file_hold_start(v_admin, v_report, 'video', v_v1);
+  DELETE FROM file_holds WHERE id = (j->>'id')::uuid;
   DELETE FROM player_videos WHERE id = v_v1;
   IF pg_temp.due(u1) THEN RAISE EXCEPTION 'FAIL: deleted with the report open'; END IF;
   IF NOT EXISTS (SELECT 1 FROM file_hold_targets('video', v_v1) t WHERE t.stream_uid = u1) THEN RAISE EXCEPTION 'FAIL: it could not be held any more'; END IF;
@@ -93,6 +103,13 @@ BEGIN
   INSERT INTO user_reports (reporter_id, target_id, content_type, content_id, reason, category) VALUES (v_admin, v_owner, 'post', v_post, 'probe', 'inappropriate_content');
   IF pg_temp.due(u3) THEN RAISE EXCEPTION 'FAIL: its post has an open report'; END IF;
   o := o || E'\nvideo of a post ok';
+
+  -- 5. club photos are counted in the order the club's gallery shows them (fault 83)
+  SELECT m.club_id INTO v_owner FROM club_media m GROUP BY m.club_id HAVING count(*) > 1 LIMIT 1;
+  IF v_owner IS NULL THEN RAISE EXCEPTION 'FAIL: no club with two photos to look at'; END IF;
+  IF (SELECT x->>'subject_id' FROM jsonb_array_elements(file_hold_profile_items(v_owner)) x WHERE x->>'subject' = 'club_photo' AND (x->>'position')::int = 1)
+     IS DISTINCT FROM (SELECT m.id::text FROM club_media m WHERE m.club_id = v_owner ORDER BY m.is_featured DESC, m.order_index DESC, m.created_at DESC LIMIT 1) THEN RAISE EXCEPTION 'FAIL: club photo order'; END IF;
+  o := o || E'\nclub photo order ok';
 
   RAISE EXCEPTION 'PROBE RESULTS: %', o;
 END $t$;
