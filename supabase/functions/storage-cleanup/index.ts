@@ -26,6 +26,8 @@
  *    (_shared/video-cleanup.ts) and counted under `videos`;
  *  - held files whose 30 days are over (not illegal, but against our rules) are
  *    deleted last and counted under `holds` (_shared/file-hold.ts);
+ *  - `{"only":"holds"}` runs just that last part and touches nothing else; any
+ *    other `only` is refused, never read as "everything";
  *  - success → processed_at set, last_error cleared; failure → attempts+1,
  *    last_error set. Never throws for a single bad row.
  *
@@ -56,7 +58,11 @@ Deno.serve(async (req: Request) => {
   const unauthorized = assertServiceRole(req)
   if (unauthorized) return unauthorized
 
+  const { only } = ((await req.json().catch(() => null)) ?? {}) as { only?: unknown }
+  if (only !== undefined && only !== 'holds') return json({ error: 'only must be "holds"' }, 400)
+
   const supabase = getServiceClient()
+  if (only === 'holds') return json({ holds: await endDueHolds(supabase) })
   const nowIso = new Date().toISOString()
 
   const { data: rows, error: selectError } = await supabase.rpc('storage_cleanup_eligible', {
@@ -96,6 +102,12 @@ Deno.serve(async (req: Request) => {
   const videos = await cleanUpVideos({ rpc: (name, args) => (supabase.rpc as any)(name, args) })
   if (videos.error) captureException(new Error(videos.error), { tags: { fn: 'storage-cleanup', step: 'videos' } })
 
+  const holds = await endDueHolds(supabase)
+
+  return json({ eligible: rows?.length ?? 0, removed, failed, videos, holds })
+})
+
+async function endDueHolds(supabase: ReturnType<typeof getServiceClient>) {
   const holds = await deleteDueHolds({
     // deno-lint-ignore no-explicit-any
     rpc: (name, args) => (supabase.rpc as any)(name, args),
@@ -103,9 +115,8 @@ Deno.serve(async (req: Request) => {
     deleteVideo: (uid) => deleteStreamAsset(uid, '[storage-cleanup]', { releasingHold: true }),
   })
   if (holds.error) captureException(new Error(holds.error), { tags: { fn: 'storage-cleanup', step: 'holds' } })
-
-  return json({ eligible: rows?.length ?? 0, removed, failed, videos, holds })
-})
+  return holds
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

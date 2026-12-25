@@ -780,6 +780,7 @@ journey photo by leaving its place. The answer says `waiting` and the day
 (`delete_on`); the report's sheet says it too. From that day `storage-cleanup`
 deletes the files, a video in Cloudflare as well, and answers with
 `holds: { due, deleted, failed }`. `failed` is tried again the next night.
+Posting `{"only":"holds"}` to it runs just this part, for a test.
 Until then: `select run_file_hold('{"action":"undo","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>"}');`
 It goes back to `held` and **publishes nothing**: the content stays down until
 the hold ends with `return`, which puts back what was taken down (not over a
