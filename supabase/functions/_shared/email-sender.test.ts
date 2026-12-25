@@ -206,6 +206,25 @@ Deno.test('sendTrackedBatch — batch API error triggers Sentry', async () => {
   console.log(`  ✓ Sentry fired for batch error (${sentryFetchCalls.length} call(s))`)
 })
 
+Deno.test('sendTrackedBatch — a recipient without an address is left out, the rest still go', async () => {
+  resetState()
+  const bodies: string[] = []
+  fetchStub = (_url, init?: RequestInit) => {
+    bodies.push(String(init?.body ?? ''))
+    return Promise.resolve(new Response(JSON.stringify({ data: [{ id: 'r1' }] }), { status: 200 }))
+  }
+  const { logger } = createMockLogger()
+  const result = await sendTrackedBatch({
+    supabase: createMockSupabase(),
+    resendApiKey: 'test-key',
+    recipients: [{ email: '', recipientRole: 'player' }, { email: 'a@test.com', recipientRole: 'player' }],
+    subject: 'Batch', html: '<p>Test</p>', text: 'Test', templateKey: 'test_batch_blank', logger,
+  })
+  if (result.stats.failed !== 0) throw new Error('Expected no failures')
+  if (!bodies.some((b) => b.includes('a@test.com'))) throw new Error('Expected the real address to be mailed')
+  if (bodies.some((b) => /"to":\s*(\[\s*)?""/.test(b))) throw new Error('An empty address reached Resend')
+})
+
 Deno.test('sendTrackedBatch — DB batch recording failure triggers Sentry', async () => {
   resetState()
   fetchStub = makeFetchStub(200, { data: [{ id: 'b-1' }, { id: 'b-2' }] })
