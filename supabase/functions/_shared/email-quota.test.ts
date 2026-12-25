@@ -38,7 +38,7 @@ const TEMPLATES_IN_USE = [
   'reference_accepted', 'profile_view_digest', 'opportunity_renewal', 'onboarding_reminder',
   'message_digest', 'friend_request', 'club_reminder', 'club_new_applications', 'application_status',
   'account_closed', 'account_reopened', 'application_expiry', 'application_digest', 'admin_market_digest', 'admin_ai_spend_alert',
-  'admin_email_quota_alert',
+  'admin_email_quota_alert', 'admin_file_hold_reminder',
 ]
 
 Deno.test('every template in use is placed, and in one list only', () => {
@@ -52,7 +52,7 @@ Deno.test('what is bulk and what always goes', () => {
   for (const t of ['vacancy_notification', 'profile_view_digest', 'application_digest', 'admin_market_digest', 'onboarding_reminder', 'reference_reminder', 'club_reminder']) {
     eq(emailClass(t, false), 'bulk', t)
   }
-  for (const t of ['message_digest', 'application_notification', 'application_status', 'application_expiry', 'club_new_applications', 'friend_request', 'reference_request', 'reference_accepted', 'opportunity_renewal', 'admin_email_quota_alert', 'age_gate_dob_request', 'age_gate_goodbye']) {
+  for (const t of ['message_digest', 'application_notification', 'application_status', 'application_expiry', 'club_new_applications', 'friend_request', 'reference_request', 'reference_accepted', 'opportunity_renewal', 'admin_email_quota_alert', 'admin_file_hold_reminder', 'age_gate_dob_request', 'age_gate_goodbye']) {
     eq(emailClass(t, false), 'essential', t)
   }
   eq(emailClass('something_new', false), 'essential', 'an unplaced template is never dropped')

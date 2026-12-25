@@ -654,3 +654,89 @@ Measured from Argentina. The cost is the first trip from the CDN location to Sup
 
 What works is having the photo in the browser before the tap: the Community grid downloads the full-screen photo of each card on screen (`lib/imageWarm.ts` `preloadAhead`, `lib/memberAhead.ts`). The next step, if the first photo of a session still matters, is serving photos from storage that is distributed worldwide instead of one European region; that has a monthly cost and needs the founder's decision.
 
+## Hold one file (2026-12-25, source: migration 20261227100000)
+
+Hides what was reported without deleting it, for a serious case. First
+version: suspected sexual content of a minor only; any other use, ask the
+founder first. The founder decides and gives the report number; engineering
+runs it. **Nobody opens, downloads, copies or sends a file**, and the steps
+below never need it. There is no button in the portal, on purpose.
+
+One hold is one case: a post, one photo, a video or an opportunity cover. One
+photo can be several files (large, small, the original of a crest), found from
+the report and held together, all or nothing.
+
+**Order: block the account first**, from Seguridad. Until the block, the person
+can still delete the file. Do not take the post down.
+
+1. Hold: `select run_file_hold('{"action":"hold","admin_id":"<founder id>","report_id":"<report id>"}');`
+   **A report about a profile does not say which photo or video.** The answer is
+   409 and lists what the profile has: kind, position, upload date and id, never
+   an address. Send the founder that list. They say which one, by kind and
+   position ("la tercera foto de la galería"; each kind is counted apart, in the
+   order the profile shows it). Engineering does not look. The founder counts
+   from the profile's own gallery, not from a card in Home, which shows the
+   photos of one day oldest first. In doubt between two, hold both: the wrong
+   one goes back as `wrong_file`.
+   Then add `"subject":"gallery_photo"` and `"subject_id":"<id>"`. Subjects:
+   `post`, `profile_photo` (id of the profile), `gallery_photo`, `club_photo`,
+   `journey_photo`, `video`, `opportunity_cover`.
+   Last resort, exact addresses: `"files":[{"bucket":"user-posts","path":"<path>"}]`.
+2. Read the answer by the number it returned:
+   `select status_code, content from net._http_response where id = <number>;`
+   - `ok: true`, state `held`: every file is in the private bucket.
+   - state `failed`: nothing is held, `error` names the file. Ask again.
+   - state `holding`: some files moved and some did not. They stay protected.
+     Ask again: it moves only what is missing.
+3. **Not finished until `complete` is true**, which takes at least two minutes.
+   Supabase keeps copies in servers around the world; the function tells them to
+   go, which takes up to 60 seconds, and asks from our server only
+   (`checked_from`). `copies_elsewhere` says whether that was accepted; asking
+   again repeats it for whatever still opens. `still_public` names any file of
+   the same content that was left out: hold it too. `copies` lists, for each file, the
+   original and the resized copies that still open (`open`), no longer open
+   (`closed`) or gave no answer (`unknown`), and `seconds` since the hold. Ask
+   again with `select run_file_hold('{"action":"check","hold_id":"<hold id>"}');`
+   and give the founder that list as it is: they must tell the authority the
+   truth. A video counts as open for an hour, the life of a permit already
+   given; `note` is the sentence for the founder. The addresses are asked for
+   with HEAD, which sends no content. **Never open one in a browser and never
+   GET it**: that downloads the material.
+4. Tell the founder that copies already saved in someone's phone or browser
+   cannot be recalled, and cannot be checked from here.
+
+A photo moves to the private bucket `held-files`, under the hold's own id. A
+video stays in Cloudflare: no new link is issued and no deletion path removes
+it. The nightly clean-up, account deletion and the report's 12-month purge all
+leave held files and their reports alone. The **case** stays open, not the
+report: the hold has its own state and does not touch the report's.
+
+**Ending a hold.** Only these three, refused by the database otherwise:
+
+| `reason` | `result` | Needs |
+|---|---|---|
+| `authority_says_delete` | `delete` | `answer_date` of the written answer |
+| `authority_says_not_illegal` | `return` | `answer_date`, and `"breaks_rules":false`: the founder's own answer |
+| `wrong_file` | `return` | ids and paths compared, never the file |
+
+`select run_file_hold('{"action":"release","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>","result":"return","reason":"wrong_file"}');`
+`case_number` is optional. No free text, and no document is uploaded.
+
+A return is never automatic, because it makes the file public again at its old
+address. It is refused, and the file stays held, when the content breaks our
+rules or when nothing shows every one of its files any more (post, photo, video
+or account gone, or a photo changed meanwhile). What to do
+with such a file, and how long the record is kept after a hold ends, wait for
+the founder (2026-12-25): nothing deletes a record today.
+
+No date ends a hold. The founder gets an email after 30 days and every 30 days
+(`admin_digest_email`), whose button opens the report. Seguridad says how many
+cases there are and since when.
+
+**Release order: the migration before the functions, and the web before the first
+reminder (its button needs the new page).**
+`video-playback-token` reads `file_hold_files`; deployed first, it would issue
+no video link to anyone. Functions: `file-hold`, `video-playback-token`,
+`video-delete`, `delete-account`, `admin-actions`, `admin-market-digest`.
+Rollback is the reverse, and refuses to run while a file is held. Before the first real hold, the Privacy
+Policy needs its line about held files.

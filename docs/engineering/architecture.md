@@ -177,7 +177,8 @@ Verified patterns:
   `application_status_emails`, `archive_messages_daily`,
   `expire_stale_open_to_play_cards`, `prune_profile_notifications_daily`,
   `publisher_responsiveness_daily`, `recruiting_expiry_daily`,
-  `storage_cleanup_enqueue`, `storage_cleanup_process`.
+  `storage_cleanup_enqueue`, `storage_cleanup_process`,
+  `file_hold_reminders_daily`.
 - `supabase_setup/` is an older consolidated bootstrap (001-008). It is not
   the source of truth; `supabase/migrations/` is.
 

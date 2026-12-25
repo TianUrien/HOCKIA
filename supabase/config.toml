@@ -516,6 +516,9 @@ verify_jwt = true
 verify_jwt = true
 [functions.storage-cleanup]
 verify_jwt = true
+# Hold one file: called from the database with the server's key (run_file_hold).
+[functions.file-hold]
+verify_jwt = true
 
 # Test-mode notifiers: gateway JWT only (see security.md "Edge functions").
 [functions.notify-test-application]

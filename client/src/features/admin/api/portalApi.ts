@@ -5,7 +5,7 @@
 import { supabase } from '@/lib/supabase'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import type { TodayData } from '../lib/portal'
-import type { ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
+import type { FileHolds, ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
 
 /** A decision changed what the menu badge counts. */
 export function clearTodayCache(): void { cached = null }
@@ -52,6 +52,9 @@ export const getSafety = () => call<SafetyData>('admin_get_safety')
 
 /** Accounts sharing a device or a network with a blocked one. Its own call: it reads the events table. */
 export const getSharedDevices = () => call<SharedDevices>('admin_get_shared_devices')
+
+/** How many cases have files held, and since when. Its own call: a failure must not hide the page. */
+export const getFileHolds = () => call<FileHolds>('admin_get_file_holds')
 
 /** The accounts behind "Conviene mirar". Each opening is logged by the server. */
 export const getWatchAccounts = () => call<{ read_at: string; rows: WatchAccount[] }>('admin_get_watch_accounts')
