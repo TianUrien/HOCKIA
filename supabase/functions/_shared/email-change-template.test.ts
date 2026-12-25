@@ -9,7 +9,7 @@ function render(source: string, v: { es: boolean; email: string; newEmail: strin
   let s = source.replace(/{{-? \/\*[\s\S]*?\*\/ -?}}\s*/g, '').replace(/{{-? \$\w+ := [^}]*}}\s*/g, '')
   const block = /{{ if \$(es|first) }}((?:(?!{{ (?:if|end))[\s\S])*?){{ else }}((?:(?!{{ (?:if|end))[\s\S])*?){{ end }}/
   while (block.test(s)) s = s.replace(block, (_m, k, yes, no) => ((k === 'es' ? v.es : v.email === '') ? yes : no))
-  return s.replaceAll('{{ .Email }}', v.email).replaceAll('{{ .NewEmail }}', v.newEmail).replaceAll('{{ .ConfirmationURL }}', 'https://x.test/verify').replaceAll('{{ .SiteURL }}', 'https://x.test')
+  return s.replaceAll('{{ .Email }}', v.email).replaceAll('{{ .NewEmail }}', v.newEmail).replaceAll('{{ .ConfirmationURL }}', 'https://x.test/verify').replaceAll('{{ .SiteURL }}', 'https://x.test').replaceAll('{{ printf "%.12s" .TokenHash }}', 'unique-piece')
 }
 /** What a person reads: the body, without its tags. */
 const text = (html: string) => html.slice(html.indexOf('<body')).split('<').map((p) => p.slice(p.indexOf('>') + 1)).join('').replace(/\s+/g, ' ')
@@ -28,6 +28,7 @@ Deno.test('email change: a first email and a change, in both languages, with not
     assertStringIncludes(text(html), title)
     assertStringIncludes(text(html), body)
     assertEquals(html.split('href="https://x.test/verify"').length, 2)
+    assert(text(html).trimEnd().endsWith('unique-piece'), 'Gmail folds a second email that ends like the first')
     assert(!/\w'\w/.test(text(html)), 'straight apostrophe')
   }
 })

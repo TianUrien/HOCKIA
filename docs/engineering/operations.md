@@ -552,6 +552,10 @@ Never run `supabase config push` against a hosted project: `config.toml` holds l
 
 A saved template takes minutes to be used: the auth server kept sending the previous one for at least a minute after the save and its own reload (staging, 2026-12-25). Check a real email about ten minutes later, in Resend, before calling it done.
 
+Gmail joins emails with the same subject and hides the end of a message when it repeats the one before. An auth email that can be asked for twice needs something unique in its last lines, hidden or not: `email_change.html` ends with a hidden piece of the token, `confirmation.html` shows its link (both seen in Gmail, 2026-12-25). `recovery.html` was not tested.
+
+The sender name of these emails is in the project's SMTP settings, not in the repo: "Hockia" on staging and production since 2026-12-25.
+
 Asking again, or for another address, cancels the link sent before, but only once a minute has passed: before that the server answers `over_email_send_rate_limit` and the first link keeps working (staging, 2026-12-25).
 
 The link in these emails lasts as long as the project's email OTP expiry (3600 seconds on staging), so the templates say one hour.
