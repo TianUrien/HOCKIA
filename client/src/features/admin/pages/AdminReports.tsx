@@ -206,9 +206,15 @@ function Watch({ data, waiting, holds, onReview }: { data: SafetyData; waiting: 
   if (!data.watch) return <div className="mt-4"><Unreadable label="Conviene mirar" /></div>
   const rows = [...waitingEmailRows(waiting ?? []), ...watchRows(data.watch)]
   // The held case is the only thing to look at: say it, not "nothing to look at".
-  const onlyHeld = rows.length === 0 && waiting !== null && data.watch.grey === 0 && Boolean(holds?.cases)
+  const onlyHeld = rows.length === 0 && waiting !== null && Boolean(holds?.cases)
   const held = holds === undefined ? null : heldFilesLine(holds, onlyHeld)
   const heldReport = holds?.report_id ?? null
+  const heldLine = held && (
+    <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
+      <p className="min-w-0 flex-1 basis-[240px] text-[15.5px] leading-[1.4] text-[#5B5B66]">{held}</p>
+      {heldReport && <button type="button" onClick={() => onReview(heldReport)} className={TONAL} aria-label="Ver el reporte con archivos retenidos">Ver</button>}
+    </div>
+  )
   return (
     <Card className="mt-4">
       <h2 className="text-[19px] font-bold tracking-[-0.01em]">Conviene mirar</h2>
@@ -229,17 +235,13 @@ function Watch({ data, waiting, holds, onReview }: { data: SafetyData; waiting: 
           ))}
         </ul>
       )}
+      {onlyHeld && heldLine}
       {data.watch.grey > 0 && (
         <p className="mt-3 text-[15.5px] leading-[1.4] text-[#5B5B66]">
           Además, {data.watch.grey === 1 ? '1 cuenta nueva llegó' : `${n(data.watch.grey)} cuentas nuevas llegaron`} al límite de su primera semana. No parece spam.
         </p>
       )}
-      {held && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
-          <p className="min-w-0 flex-1 basis-[240px] text-[15.5px] leading-[1.4] text-[#5B5B66]">{held}</p>
-          {heldReport && <button type="button" onClick={() => onReview(heldReport)} className={TONAL} aria-label="Ver el reporte con archivos retenidos">Ver</button>}
-        </div>
-      )}
+      {!onlyHeld && heldLine}
     </Card>
   )
 }

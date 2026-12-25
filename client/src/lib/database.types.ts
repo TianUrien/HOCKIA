@@ -7957,6 +7957,10 @@ export type Database = {
         Args: { p_brand_id: string }
         Returns: undefined
       }
+      keep_reported_video: {
+        Args: { p_video_id: string }
+        Returns: boolean
+      }
       note_owner_removed_held_video: {
         Args: { p_video_id: string }
         Returns: undefined

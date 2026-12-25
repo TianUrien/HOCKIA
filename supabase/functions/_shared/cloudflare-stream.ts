@@ -63,6 +63,25 @@ export async function deleteStreamAsset(
   }
 }
 
+/**
+ * Every Stream uid an account still has: its videos, and the reported ones it
+ * deleted that wait for their report (migration 20261228120000). Deleting the
+ * account does not wait for anything.
+ */
+export async function streamUidsOfAccount(userId: string, client = getServiceClient()): Promise<string[]> {
+  const [own, kept] = await Promise.all([
+    client.from('player_videos').select('cf_uid').eq('user_id', userId).not('cf_uid', 'is', null),
+    client.from('kept_videos' as never).select('stream_uid').eq('owner_id' as never, userId as never).is('deleted_at' as never, null),
+  ])
+  if (own.error) throw new Error(own.error.message)
+  // The nightly job would still delete these; do not lose the others over it.
+  if (kept.error) console.error('[cloudflare-stream] kept_videos could not be read', kept.error.message)
+  return [
+    ...(own.data as { cf_uid: string }[]).map((v) => v.cf_uid),
+    ...((kept.data ?? []) as unknown as { stream_uid: string }[]).map((v) => v.stream_uid),
+  ]
+}
+
 /** Delete many assets with a small concurrency cap; returns per-outcome counts. */
 export async function deleteStreamAssets(
   uids: Array<string | null | undefined>,
