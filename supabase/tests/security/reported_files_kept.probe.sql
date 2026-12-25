@@ -6,7 +6,7 @@ BEGIN;
 CREATE FUNCTION pg_temp.due(p_uid text) RETURNS boolean LANGUAGE sql AS $$ SELECT EXISTS (SELECT 1 FROM public.video_cleanup_eligible(p_limit => 5000) e WHERE e.stream_uid = p_uid) $$;
 DO $t$
 DECLARE
-  o text := ''; v_admin uuid; v_owner uuid; v_photo text; v_report uuid; v_post uuid; v_v1 uuid; v_v2 uuid; v_v3 uuid; v_n int; fn text; v_t text; v_utc timestamptz := timezone('utc', now());
+  o text := ''; v_admin uuid; v_owner uuid; v_photo text; v_report uuid; v_post uuid; v_post2 uuid; v_v1 uuid; v_v2 uuid; v_v3 uuid; v_n int; fn text; v_t text; v_utc timestamptz := timezone('utc', now());
   u1 constant text := repeat('a', 32); u2 constant text := repeat('b', 32); u3 constant text := repeat('c', 32);
 BEGIN
   FOR fn IN SELECT p.oid::regprocedure::text FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
@@ -46,6 +46,10 @@ BEGIN
   DELETE FROM player_videos WHERE id = v_v1;
   IF pg_temp.due(u1) THEN RAISE EXCEPTION 'FAIL: deleted with the report open'; END IF;
   IF NOT EXISTS (SELECT 1 FROM file_hold_targets('video', v_v1) t WHERE t.stream_uid = u1) THEN RAISE EXCEPTION 'FAIL: it could not be held any more'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(file_hold_profile_items(v_owner)) x WHERE x->>'subject_id' = v_v1::text AND (x->>'deleted_by_its_owner')::boolean) THEN RAISE EXCEPTION 'FAIL: not in the list of a profile report'; END IF;
+  UPDATE kept_videos SET owner_id = NULL WHERE stream_uid = u1;  -- what deleting the account leaves
+  IF NOT pg_temp.due(u1) THEN RAISE EXCEPTION 'FAIL: the account is gone and the file waits for the report'; END IF;
+  UPDATE kept_videos SET owner_id = v_owner WHERE stream_uid = u1;
   UPDATE user_reports SET status = 'dismissed', reviewed_at = now() - interval '6 days' WHERE id = v_report;
   IF pg_temp.due(u1) THEN RAISE EXCEPTION 'FAIL: deleted 6 days after'; END IF;
   UPDATE user_reports SET reviewed_at = now() - interval '8 days' WHERE id = v_report;
@@ -72,16 +76,23 @@ BEGIN
   IF pg_temp.due(u2) THEN RAISE EXCEPTION 'FAIL: a held video would be deleted'; END IF;
   o := o || E'\nvideo we took down ok';
 
-  -- 4. a video inside a post we took down; the same video in a live post stays
+  -- 4. a video inside a post: live, deleted by its owner, in another live post, taken down by us
   INSERT INTO player_videos (user_id, kind, title, visibility, provider, cf_uid, status) VALUES (v_owner, 'post', 'probe', 'public', 'cloudflare', u3, 'ready') RETURNING id INTO v_v3;
+  IF pg_temp.due(u3) THEN RAISE EXCEPTION 'FAIL: a video still in the composer'; END IF;
   INSERT INTO user_posts (author_id, content, images) VALUES (v_owner, 'probe', jsonb_build_array(jsonb_build_object('video_id', v_v3::text, 'order', 0))) RETURNING id INTO v_post;
-  INSERT INTO content_takedowns (content_type, content_id, author_id, admin_id, created_at) VALUES ('post', v_post, v_owner, NULL, v_utc - interval '31 days');
   IF pg_temp.due(u3) THEN RAISE EXCEPTION 'FAIL: the post is live'; END IF;
-  UPDATE user_posts SET deleted_at = v_utc - interval '31 days' WHERE id = v_post;
+  UPDATE user_posts SET deleted_at = v_utc WHERE id = v_post;
+  IF NOT pg_temp.due(u3) THEN RAISE EXCEPTION 'FAIL: the video of a deleted post stays'; END IF;
+  INSERT INTO user_posts (author_id, content, images) SELECT author_id, 'probe 2', images FROM user_posts WHERE id = v_post RETURNING id INTO v_post2;
+  IF pg_temp.due(u3) THEN RAISE EXCEPTION 'FAIL: another post shows it'; END IF;
+  UPDATE user_posts SET deleted_at = v_utc WHERE id = v_post2;
+  INSERT INTO content_takedowns (content_type, content_id, author_id, admin_id, created_at) VALUES ('post', v_post, v_owner, NULL, v_utc - interval '29 days');
+  IF pg_temp.due(u3) THEN RAISE EXCEPTION 'FAIL: our takedown can still be undone'; END IF;
+  UPDATE content_takedowns SET created_at = v_utc - interval '31 days' WHERE content_id = v_post;
   IF NOT pg_temp.due(u3) THEN RAISE EXCEPTION 'FAIL: the video of a post we took down stays'; END IF;
   INSERT INTO user_reports (reporter_id, target_id, content_type, content_id, reason, category) VALUES (v_admin, v_owner, 'post', v_post, 'probe', 'inappropriate_content');
   IF pg_temp.due(u3) THEN RAISE EXCEPTION 'FAIL: its post has an open report'; END IF;
-  o := o || E'\nvideo of a post we took down ok';
+  o := o || E'\nvideo of a post ok';
 
   RAISE EXCEPTION 'PROBE RESULTS: %', o;
 END $t$;

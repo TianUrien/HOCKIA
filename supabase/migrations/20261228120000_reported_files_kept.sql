@@ -10,8 +10,11 @@
 --   3. A video we took down, alone or inside a post, is deleted from Cloudflare
 --      30 days later unless it was restored, is held or has an open report.
 --      Until now nothing deleted it.
+--   4. A video whose post its owner deleted goes the next night, with the same
+--      exceptions. Until now it stayed in Cloudflare for ever.
 --
--- Deleting an account does not change: everything goes at once.
+-- Deleting an account does not change: everything goes at once, except what
+-- is held.
 
 -- Open: not closed yet, or closed less than p_grace ago.
 CREATE OR REPLACE FUNCTION public.report_still_open(p_status text, p_reviewed_at timestamptz, p_grace interval)
@@ -63,18 +66,20 @@ CREATE TRIGGER trg_note_reported_profile_photo AFTER INSERT ON public.user_repor
 -- 2 and 3. Videos: what still has to go from Cloudflare
 -- ---------------------------------------------------------------------------
 -- 'owner': its owner deleted it while a report was open; the row is gone.
--- 'taken_down': we removed it; a line appears here once the file was asked for.
+-- 'ended': its takedown or its post ended; a line appears once the job asked for the file.
 CREATE TABLE IF NOT EXISTS public.kept_videos (
   stream_uid text PRIMARY KEY,
   video_id uuid NOT NULL,
-  owner_id uuid,
-  reason text NOT NULL CHECK (reason IN ('owner', 'taken_down')),
+  -- Null once the account is gone: then nothing but a hold keeps the file.
+  owner_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  reason text NOT NULL CHECK (reason IN ('owner', 'ended')),
   created_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz,
   attempts integer NOT NULL DEFAULT 0,
   last_error text
 );
 CREATE INDEX IF NOT EXISTS kept_videos_video_idx ON public.kept_videos (video_id);
+CREATE INDEX IF NOT EXISTS kept_videos_owner_idx ON public.kept_videos (owner_id);
 ALTER TABLE public.kept_videos ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.kept_videos FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.kept_videos TO service_role;
@@ -123,29 +128,33 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  WITH down AS (  -- every video of a takedown that can no longer be undone
+  WITH ended AS (
+    -- We took the video down and it can no longer be undone.
     SELECT v.cf_uid, v.id
       FROM content_takedowns ct JOIN player_videos v ON v.id = ct.content_id
      WHERE ct.content_type = 'video' AND ct.restored_at IS NULL AND ct.created_at < timezone('utc', now()) - p_undo AND v.status = 'removed'
     UNION
+    -- Its post is gone and no other post shows it: at once if its owner deleted
+    -- the post, after p_undo if we took it down.
     SELECT v.cf_uid, v.id
-      FROM content_takedowns ct
-      JOIN user_posts up ON up.id = ct.content_id AND up.deleted_at IS NOT NULL
+      FROM user_posts up
       CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(up.images) = 'array' THEN up.images ELSE '[]'::jsonb END) i
-      JOIN player_videos v ON v.id::text = i->>'video_id'
-     WHERE ct.content_type = 'post' AND ct.restored_at IS NULL AND ct.created_at < timezone('utc', now()) - p_undo
-       AND v.kind = 'post'
+      JOIN player_videos v ON v.id::text = i->>'video_id' AND v.kind = 'post'
+     WHERE up.deleted_at IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM user_posts live WHERE live.deleted_at IS NULL AND live.images @> jsonb_build_array(jsonb_build_object('video_id', v.id::text)))
+       AND NOT EXISTS (SELECT 1 FROM content_takedowns ct JOIN user_posts d ON d.id = ct.content_id
+                        WHERE ct.content_type = 'post' AND ct.restored_at IS NULL AND ct.created_at >= timezone('utc', now()) - p_undo
+                          AND d.images @> jsonb_build_array(jsonb_build_object('video_id', v.id::text)))
   ),
   all_of_them AS (
     SELECT k.stream_uid, k.video_id FROM kept_videos k WHERE k.reason = 'owner'
     UNION
-    SELECT d.cf_uid, d.id FROM down d WHERE d.cf_uid IS NOT NULL
+    SELECT e.cf_uid, e.id FROM ended e WHERE e.cf_uid IS NOT NULL
   )
   SELECT a.stream_uid, a.video_id
     FROM all_of_them a LEFT JOIN kept_videos k ON k.stream_uid = a.stream_uid
    WHERE k.deleted_at IS NULL AND coalesce(k.attempts, 0) < p_max_attempts
-     AND NOT video_has_open_report(a.video_id, p_grace)
+     AND ((k.reason = 'owner' AND k.owner_id IS NULL) OR NOT video_has_open_report(a.video_id, p_grace))
      AND NOT EXISTS (SELECT 1 FROM file_hold_files f WHERE f.active AND f.stream_uid = a.stream_uid)
    ORDER BY coalesce(k.attempts, 0), a.stream_uid
    LIMIT greatest(p_limit, 0)
@@ -161,7 +170,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   INSERT INTO kept_videos AS k (stream_uid, video_id, owner_id, reason, deleted_at, attempts, last_error)
-  VALUES (p_stream_uid, p_video_id, (SELECT v.user_id FROM player_videos v WHERE v.id = p_video_id), 'taken_down',
+  VALUES (p_stream_uid, p_video_id, (SELECT v.user_id FROM player_videos v WHERE v.id = p_video_id), 'ended',
           CASE WHEN p_error IS NULL THEN now() END, CASE WHEN p_error IS NULL THEN 0 ELSE 1 END, left(p_error, 500))
   ON CONFLICT (stream_uid) DO UPDATE
      SET deleted_at = EXCLUDED.deleted_at, attempts = k.attempts + EXCLUDED.attempts, last_error = EXCLUDED.last_error
@@ -246,6 +255,37 @@ AS $$
      AND ((p_subject = 'video' AND k.video_id = p_subject_id) OR k.video_id::text IN (SELECT img->>'video_id' FROM images))
 $$;
 REVOKE ALL ON FUNCTION public.file_hold_targets(text, uuid) FROM PUBLIC, anon, authenticated;
+
+-- Same as 20261227100000, plus those videos, listed apart.
+CREATE OR REPLACE FUNCTION public.file_hold_profile_items(p_profile_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH items(subject, id, uploaded, pos) AS (
+    SELECT 'profile_photo', p.id, (SELECT o.created_at FROM storage.objects o WHERE o.bucket_id = 'avatars' AND o.name = extract_storage_path(p.avatar_url, 'avatars')), 1::bigint
+      FROM profiles p WHERE p.id = p_profile_id AND p.avatar_url IS NOT NULL
+    UNION ALL
+    SELECT 'gallery_photo', g.id, g.created_at, row_number() OVER (ORDER BY g.order_index DESC, g.created_at DESC) FROM gallery_photos g WHERE g.user_id = p_profile_id
+    UNION ALL
+    SELECT 'club_photo', m.id, m.created_at, row_number() OVER (ORDER BY m.is_featured DESC, m.order_index ASC, m.created_at ASC) FROM club_media m WHERE m.club_id = p_profile_id
+    UNION ALL
+    SELECT 'journey_photo', x.id, x.created_at, row_number() OVER (ORDER BY x.start_date DESC NULLS LAST, x.created_at DESC)
+      FROM (SELECT c.id, c.created_at, c.start_date FROM career_history c WHERE c.user_id = p_profile_id AND c.image_url IS NOT NULL
+            UNION ALL
+            SELECT a.id, a.created_at, a.start_date FROM umpire_appointments a WHERE a.user_id = p_profile_id AND a.image_url IS NOT NULL) x
+    UNION ALL
+    SELECT 'video', v.id, v.created_at, row_number() OVER (ORDER BY v.display_order DESC, v.created_at DESC) FROM player_videos v WHERE v.user_id = p_profile_id AND v.cf_uid IS NOT NULL
+    UNION ALL
+    -- Deleted by its owner while reported: no position, the profile does not show it.
+    SELECT 'video', k.video_id, NULL, NULL FROM kept_videos k WHERE k.owner_id = p_profile_id AND k.reason = 'owner' AND k.deleted_at IS NULL
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object('subject', subject, 'position', pos, 'uploaded', uploaded, 'subject_id', id)
+           || CASE WHEN pos IS NULL THEN jsonb_build_object('deleted_by_its_owner', true) ELSE '{}'::jsonb END ORDER BY subject, pos), '[]'::jsonb) FROM items
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_profile_items(uuid) FROM PUBLIC, anon, authenticated;
 
 -- Same as 20261227100000, plus the profile photo of an open report.
 CREATE OR REPLACE FUNCTION public.storage_cleanup_eligible(
