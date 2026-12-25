@@ -12,7 +12,7 @@ vi.mock('@/hooks/useUserPosts', () => ({ useUserPosts: () => ({ createPost: vi.f
 const media = vi.hoisted(() => ({ phone: true }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.phone }))
 vi.mock('@/components', () => ({ Avatar: () => null, RoleBadge: () => null }))
-vi.mock('@/lib/composerDraft', () => ({ getDraft: () => ({ content: 'My saved draft', media: [] }), saveDraft: vi.fn(), clearDraft: vi.fn(), deleteUnpublishedMedia: vi.fn() }))
+vi.mock('@/lib/composerDraft', () => ({ getDraft: () => ({ content: 'My saved draft', media: [] }), saveDraft: vi.fn(), clearDraft: vi.fn(), deleteUnpublishedMedia: vi.fn(), MAX_POST_MEDIA: 5 }))
 
 import { PostComposerModal } from '@/components/home/PostComposerModal'
 

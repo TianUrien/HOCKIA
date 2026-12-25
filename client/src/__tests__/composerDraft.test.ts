@@ -11,7 +11,7 @@ vi.mock('@/lib/supabase', () => ({
     } }) }) }),
   },
 }))
-import { clearDraft, deleteUnpublishedMedia, getDraft, saveDraft } from '@/lib/composerDraft'
+import { clearDraft, deleteUnpublishedMedia, discardDraftOnSignOut, getDraft, saveDraft } from '@/lib/composerDraft'
 
 const url = (user: string) => `https://x.supabase.co/storage/v1/object/public/user-posts/${user}/1_a.jpg`
 const photo = { url: url('u1'), media_type: 'image' as const, order: 0 }
@@ -78,5 +78,11 @@ describe('deleteUnpublishedMedia', () => {
     db.invoke.mockRejectedValue(new Error('offline'))
     await expect(deleteUnpublishedMedia('u1', [video])).resolves.toBeUndefined()
     expect(db.invoke).toHaveBeenCalledWith('video-delete', { body: { videoId: 'v1' } })
+  })
+  it('signing out takes the draft and its files', async () => {
+    saveDraft('u1', 'post', { content: 'Hi', media: [photo] })
+    await discardDraftOnSignOut('u1')
+    expect(localStorage.length).toBe(0)
+    expect(db.remove).toHaveBeenCalledWith('user-posts', ['u1/1_a.jpg'])
   })
 })

@@ -18,6 +18,8 @@ import { logger } from '@/lib/logger'
 const KEY_PREFIX = 'hockia-composer-draft'
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 const BUCKET = 'user-posts'
+/** What a post can hold: the server refuses more (create_user_post). */
+export const MAX_POST_MEDIA = 5
 
 export type ComposerMode = 'post' | 'transfer'
 export interface ComposerDraft { content: string; media: UploadedMedia[] }
@@ -66,6 +68,13 @@ export function clearDraft(userId: string | undefined, mode: ComposerMode): void
   } catch {
     // ignore
   }
+}
+
+/** Signing out: the draft and its files go while the session can still delete them. */
+export async function discardDraftOnSignOut(userId: string): Promise<void> {
+  const { media } = getDraft(userId, 'post')
+  clearDraft(userId, 'post')
+  await deleteUnpublishedMedia(userId, media)
 }
 
 /**

@@ -14,7 +14,8 @@ import { useUploadManager } from '@/lib/uploadManager'
 import { logger } from '@/lib/logger'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { checkContent } from '@/lib/contentFilter'
-import { getDraft, saveDraft, clearDraft, deleteUnpublishedMedia } from '@/lib/composerDraft'
+import { getDraft, saveDraft, clearDraft, deleteUnpublishedMedia, MAX_POST_MEDIA } from '@/lib/composerDraft'
+import { useToastStore } from '@/lib/toast'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { pickPlaceholder, type ComposerRole } from '@/lib/composerPlaceholders'
 import { Avatar, RoleBadge } from '@/components'
@@ -69,7 +70,7 @@ interface PersonSearchResult {
 
 const MAX_CONTENT_LENGTH = 2000
 const BUCKET = 'user-posts'
-const MAX_MEDIA = 5
+const mediaKey = (m: UploadedMedia) => m.video_id ?? m.url
 
 /** One opening of the composer. An upload belongs to the opening that started it. */
 interface ComposerSession {
@@ -80,20 +81,26 @@ interface ComposerSession {
   aside: boolean
   /** How many more photos or videos fit, after the restored draft. */
   room: number
-  append: (item: UploadedMedia) => void
+  /** What came from the saved draft: "Discard" takes these out, not today's picks. */
+  restored: Set<string | undefined>
+  /** False when the post is already full. */
+  append: (item: UploadedMedia) => boolean
 }
 /** The new-post composer on screen, if any (one at a time; several screens mount one). */
 let onScreen: ComposerSession | null = null
 
 /** Where a finished upload goes: to the composer that started it, or, if the member
- *  closed that one, to the new post on screen or the saved draft. */
+ *  closed that one, to the new post on screen or the saved draft. A post never
+ *  holds more than it can publish: what does not fit is deleted. */
 function settleUpload(session: ComposerSession, userId: string, item: UploadedMedia) {
-  if (session.open) { session.append(item); return }
-  if (session.edit || session.aside) { void deleteUnpublishedMedia(userId, [item]); return }
-  if (onScreen && !onScreen.aside) { onScreen.append(item); return }
+  const drop = () => void deleteUnpublishedMedia(userId, [item])
+  if (session.open) { if (!session.append(item)) drop(); return }
+  if (session.edit || session.aside) { drop(); return }
+  if (onScreen && !onScreen.aside) { if (!onScreen.append(item)) drop(); return }
   // Signed out meanwhile: the draft was cleared and must not come back.
   if (useAuthStore.getState().user?.id !== userId) return
   const saved = getDraft(userId, 'post')
+  if (saved.media.length >= MAX_POST_MEDIA) { drop(); return }
   saveDraft(userId, 'post', { ...saved, media: [...saved.media, { ...item, order: saved.media.length }] })
 }
 
@@ -226,14 +233,20 @@ export function PostComposerModal({
   const contentRef = useRef('')
   const mediaRef = useRef<UploadedMedia[]>([])
   const appendMedia = useCallback((item: UploadedMedia) => {
-    setMedia((prev) => [...prev, { ...item, order: prev.length }])
-  }, [])
-  const sessionRef = useRef<ComposerSession>({ open: false, edit: false, aside: false, room: MAX_MEDIA, append: appendMedia })
+    if (mediaRef.current.length >= MAX_POST_MEDIA) {
+      setError(t('mediaUploader.limitPhotoOrVideo', { max: MAX_POST_MEDIA }))
+      return false
+    }
+    mediaRef.current = [...mediaRef.current, { ...item, order: mediaRef.current.length }]
+    setMedia(mediaRef.current)
+    return true
+  }, [t])
+  const sessionRef = useRef<ComposerSession>({ open: false, edit: false, aside: false, room: MAX_POST_MEDIA, restored: new Set(), append: appendMedia })
 
   // Reset form when modal opens
   useEffect(() => {
     if (!isOpen) return
-    const session: ComposerSession = { open: true, edit: Boolean(editingPost), aside: false, room: MAX_MEDIA, append: appendMedia }
+    const session: ComposerSession = { open: true, edit: Boolean(editingPost), aside: false, room: MAX_POST_MEDIA, restored: new Set(), append: appendMedia }
     sessionRef.current = session
 
     // Reroll the placeholder on each open so users see variety. Stays
@@ -271,7 +284,8 @@ export function PostComposerModal({
       const restored = written || session.aside ? { content: '', media: [] } : saved
       setContent(written || restored.content)
       setMedia(restored.media)
-      session.room = MAX_MEDIA - restored.media.length
+      session.room = Math.max(0, MAX_POST_MEDIA - restored.media.length)
+      session.restored = new Set(restored.media.map(mediaKey))
       const isRestored = Boolean(restored.content || restored.media.length)
       setDraftRestored(isRestored)
       if (isRestored) trackDbEvent('post_draft_restored', undefined, undefined, { has_text: Boolean(restored.content), media_count: restored.media.length })
@@ -339,7 +353,7 @@ export function PostComposerModal({
     // when they opened the modal" — once they've started mode-switching
     // they're already aware of the modal's contents, and resurfacing the
     // chip on toggle-back-to-post would falsely claim that content they
-    // typed in this session was "restored from your last session."
+    // typed in this session was restored.
   }, [mode, isOpen, editingPost, user?.id, persistDraft])
 
   // Auto-save the text and photos as a draft (debounced). Skipped when
@@ -366,9 +380,11 @@ export function PostComposerModal({
       persistDraft(mode, contentRef.current, items)
       if (items.length > 0) trackDbEvent('post_composer_close', undefined, undefined, { has_text: Boolean(contentRef.current.trim()), media_count: items.length })
       if (sessionRef.current.aside) void deleteUnpublishedMedia(user.id, items)
+      // Say it is kept: without this the member thinks the photos are gone.
+      else if (items.length > 0 || contentRef.current.trim()) useToastStore.getState().addToast(t('composer.draft.saved'), 'success')
     }
     onClose()
-  }, [editingPost, user?.id, mode, onClose, isSubmitting, persistDraft])
+  }, [editingPost, user?.id, mode, onClose, isSubmitting, persistDraft, t])
 
   // Keep handleCloseRef pointed at the latest handleClose so the Escape
   // effect above can call it without re-binding every render.
@@ -376,17 +392,21 @@ export function PostComposerModal({
     handleCloseRef.current = handleClose
   }, [handleClose])
 
-  // User-initiated draft discard. Clears the slot, the textarea and the photos
-  // with their files; closes the "Draft restored" chip. Not while publishing:
-  // the post being created shows those files.
+  // User-initiated draft discard. Clears the text and the restored photos with
+  // their files, keeps the ones picked in this opening, and closes the "Draft
+  // restored" row. Not while publishing: the post being created shows those files.
   const handleDiscardDraft = useCallback(() => {
     if (isSubmitting) return
-    clearDraft(user?.id, mode)
-    if (user?.id) void deleteUnpublishedMedia(user.id, mediaRef.current)
+    const { restored } = sessionRef.current
+    const gone = mediaRef.current.filter((m) => restored.has(mediaKey(m)))
+    const kept = mediaRef.current.filter((m) => !restored.has(mediaKey(m))).map((m, i) => ({ ...m, order: i }))
+    persistDraft(mode, '', kept)
+    if (user?.id) void deleteUnpublishedMedia(user.id, gone)
     setContent('')
-    setMedia([])
+    mediaRef.current = kept
+    setMedia(kept)
     setDraftRestored(false)
-  }, [user?.id, mode, isSubmitting])
+  }, [user?.id, mode, isSubmitting, persistDraft])
 
   // Debounced club search
   const handleClubSearch = useCallback((query: string) => {
@@ -527,7 +547,7 @@ export function PostComposerModal({
     const { room } = sessionRef.current
     void (async () => {
       for (const file of initialImageFiles.slice(0, room)) await handleMediaAddImage(file)
-      if (initialImageFiles.length > room) setError(t('mediaUploader.limitPhotoOrVideo', { max: MAX_MEDIA }))
+      if (initialImageFiles.length > room) setError(t('mediaUploader.limitPhotoOrVideo', { max: MAX_POST_MEDIA }))
     })()
   }, [isOpen, editingPost, initialImageFiles, handleMediaAddImage, t])
 
@@ -590,7 +610,7 @@ export function PostComposerModal({
     if (seededVideoRef.current || editingPost || !initialVideoFile) return
     seededVideoRef.current = true
     if (sessionRef.current.room > 0) handleMediaAddVideo(initialVideoFile)
-    else setError(t('mediaUploader.limitPhotoOrVideo', { max: MAX_MEDIA }))
+    else setError(t('mediaUploader.limitPhotoOrVideo', { max: MAX_POST_MEDIA }))
   }, [isOpen, editingPost, initialVideoFile, handleMediaAddVideo, t])
 
   const handleCancelUpload = useCallback(() => {
@@ -1409,12 +1429,12 @@ export function PostComposerModal({
             {/* Draft-restored chip — only when content was loaded from a
                 saved draft, not for fresh-open or edit-existing-post. */}
             {draftRestored && !editingPost && mode === 'post' && (content.length > 0 || media.length > 0) && (
-              <div className="flex items-center justify-between gap-2 px-3 py-2 mb-2 bg-surface-grouped border border-line rounded-lg text-xs text-ink-2">
+              <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-line bg-surface-grouped pl-3 pr-1 text-[14px] leading-5 text-ink-2">
                 <span>{t('composer.draft.restored')}</span>
                 <button
                   type="button"
                   onClick={handleDiscardDraft}
-                  className="font-medium underline hover:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary rounded"
+                  className="min-h-[44px] rounded-lg px-2 font-semibold text-hockia-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary"
                 >
                   {t('composer.draft.discard')}
                 </button>
@@ -1467,7 +1487,7 @@ export function PostComposerModal({
               onCancelUpload={handleCancelUpload}
               isUploading={isUploading}
               uploadProgress={uploadProgress}
-              maxItems={MAX_MEDIA}
+              maxItems={MAX_POST_MEDIA}
               allowVideo={mode !== 'transfer' && videoPostsEnabled}
               quiet={isPhone}
             />

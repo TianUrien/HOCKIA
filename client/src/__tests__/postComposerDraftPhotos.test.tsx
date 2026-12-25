@@ -36,6 +36,7 @@ vi.mock('@/components/home/PostMediaUploader', () => ({
 }))
 import { PostComposerModal } from '@/components/home/PostComposerModal'
 import { getDraft, saveDraft } from '@/lib/composerDraft'
+import { useToastStore } from '@/lib/toast'
 
 const photo = (n: string) => ({ url: `https://x/storage/v1/object/public/user-posts/u1/${n}.jpg`, media_type: 'image' as const, order: 0 })
 type Props = Partial<Parameters<typeof PostComposerModal>[0]>
@@ -44,7 +45,10 @@ const cancel = () => fireEvent.click(screen.getByTestId('composer-cancel'))
 const items = () => screen.queryAllByTestId('item')
 const events = (name: string) => h.track.mock.calls.filter((c) => c[0] === name).map((c) => c[3])
 
+const toasts = () => useToastStore.getState().toasts.map((x) => x.message)
+
 beforeEach(() => {
+  useToastStore.getState().clearToasts()
   localStorage.clear(); h.uid = 'u1'; h.videoDone = null
   h.upload.mockReset().mockResolvedValue({ error: null }); h.del.mockReset().mockResolvedValue(undefined); h.track.mockReset()
   h.createPost.mockReset().mockResolvedValue({ success: true, post_id: 'p1' })
@@ -59,7 +63,7 @@ describe('PostComposerModal keeps the photos of an unfinished post', () => {
     expect(events('post_composer_close')).toEqual([{ has_text: false, media_count: 1 }])
     rerender(ui({ isOpen: false })); rerender(ui())
     expect(items()).toHaveLength(1)
-    expect(screen.getByText('Draft restored from your last session.')).toBeInTheDocument()
+    expect(screen.getByText('Draft restored')).toBeInTheDocument()
     expect(events('post_draft_restored')).toEqual([{ has_text: false, media_count: 1 }])
     expect(h.del).not.toHaveBeenCalled()
   })
@@ -164,5 +168,41 @@ describe('PostComposerModal keeps the photos of an unfinished post', () => {
     render(ui({ initialImageFiles: [file(), file()] }))
     await waitFor(() => expect(screen.getByText('Photo or video, up to 5')).toBeInTheDocument())
     expect(items()).toHaveLength(5)
+  })
+
+  it('closing says the draft is saved, and says nothing when nothing was written', () => {
+    const { unmount } = render(ui())
+    cancel()
+    expect(toasts()).toEqual([])
+    unmount(); render(ui())
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Hi' } })
+    cancel()
+    expect(toasts()).toEqual(['Draft saved'])
+  })
+
+  it('Discard keeps the photo picked in this opening', async () => {
+    saveDraft('u1', 'post', { content: 'Old', media: [photo('old')] })
+    render(ui({ initialImageFiles: [new File(['x'], 'n.jpg', { type: 'image/jpeg' })] }))
+    await waitFor(() => expect(items()).toHaveLength(2))
+    fireEvent.click(screen.getByText('Discard'))
+    expect(items()).toHaveLength(1)
+    expect(items()[0].textContent).not.toBe(photo('old').url)
+    expect(h.del).toHaveBeenCalledWith('u1', [expect.objectContaining({ url: photo('old').url })])
+    expect(getDraft('u1', 'post')).toEqual({ content: '', media: [expect.objectContaining({ order: 0 })] })
+  })
+
+  it('a sixth item never gets in, on screen or into the saved draft: its file is deleted', () => {
+    const first = render(ui())
+    fireEvent.click(screen.getByText('add video'))
+    first.unmount()
+    const five = ['a', 'b', 'c', 'd', 'e'].map(photo)
+    saveDraft('u1', 'post', { content: '', media: five })
+    act(() => h.videoDone?.({ videoId: 'v1' }))
+    expect(getDraft('u1', 'post').media).toHaveLength(5)
+    render(ui())
+    act(() => h.videoDone?.({ videoId: 'v2' }))
+    expect(items()).toHaveLength(5)
+    expect(screen.getByText('Photo or video, up to 5')).toBeInTheDocument()
+    expect(h.del.mock.calls.map((c) => c[1][0].video_id)).toEqual(['v1', 'v2'])
   })
 })
