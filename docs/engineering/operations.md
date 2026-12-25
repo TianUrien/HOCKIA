@@ -299,11 +299,17 @@ Push texts live in `send-push`, which must be deployed with the migration.
   relay email was delivered at 17:47 UTC and none bounced after the
   registration; that is one email, so read the next sends before calling it
   fixed.
-- **A bounce suppresses an address for good, transient ones included**: any
-  `email_sends` row with status `bounced` stops every later Hockia email to
-  that address, whatever the bounce type, single sends (messages, references)
-  as well as batches. On 2026-12-23 that was 84 Apple relay addresses refused
-  as `unauthorized sender` and 21 full mailboxes.
+  Two days later, production showed 20 relay emails delivered after the
+  registration and none bounced (counts only, 2026-12-25).
+- **Which bounces stop an address** (founder, 2026-12-25). A spam complaint, an
+  unsubscribe or a permanent bounce stops it at once. 3 temporary bounces in a
+  row, by send date, pause it for 30 days from the last one; then it is tried
+  again, and one more bounce pauses it again. An email that arrives starts the
+  count again. The rule is one database function, `email_stopped_addresses`, asked by
+  `_shared/suppression.ts` for single sends and batches; addresses travel in the
+  request body. No answer after a second try: the email goes and Sentry hears.
+  Before this, any bounce stopped an address for good. On that day 134 of 136
+  bounced addresses on production had only temporary bounces.
 - **Spam samples are cleared at 90 days** (2026-12-24). `spam_signals.sample_text`
   holds up to 300 characters of a first message sent to many people. The
   Privacy Policy says it is kept for up to 90 days: `clear_expired_spam_samples()`
@@ -475,17 +481,34 @@ Push texts live in `send-push`, which must be deployed with the migration.
   exact. A send after the release that bounces suppresses the address again by
   itself, and there is no second release: one row per address, no update, no
   delete. Complaints and unsubscribes are never released. The rule is
-  `countsAsSuppressed` in `_shared/suppression.ts`, used by both paths. Every
+  `email_stopped_addresses` (see "Which bounces stop an address"). Every
   function that sends tracked email reads it, so all of these are deployed
   together: admin-market-digest, admin-send-campaign, club-reminders,
   notify-age-gate, notify-application, notify-application-digest,
   notify-application-expiry, notify-application-status, notify-friend-request,
   notify-message-digest, notify-onboarding-reminder,
   notify-opportunity-renewal, notify-profile-views, notify-reference-reminder,
-  notify-reference-request, notify-reference-response, notify-vacancy. Deploy
-  the functions before the table has rows; without the table they keep every
-  bounced address suppressed. After a release, read the first single email and
-  the first batch to a released address.
+  notify-reference-request, notify-reference-response, notify-vacancy (and admin-send-test-email,
+  notify-feedback-submitted, notify-test-application, notify-test-vacancy).
+  Production order, all in one release: 1) the migrations
+  `20261223200000_email_suppression_releases` and
+  `20261226130000_email_stopped_addresses`; 2) these functions, because without
+  the migration their check gets no answer and lets every email go; 3) the
+  Apple release below. Never the batch fix alone: it would also stop members who
+  do receive our email today. Then read the first single email and the first
+  batch to a released address. The Apple release (83 members counted on
+  2026-12-25; run it once, with the founder's OK, and compare the count first):
+
+  ```sql
+  INSERT INTO email_suppression_releases (email, profile_id, released_at, reason)
+  SELECT lower(p.email), p.id, '2026-12-23T16:02:00Z', 'Apple relay: our sender was not registered'
+    FROM profiles p
+   WHERE lower(p.email) LIKE '%@privaterelay.appleid.com'
+     AND EXISTS (SELECT 1 FROM email_sends s
+                  WHERE lower(s.recipient_email) = lower(p.email)
+                    AND s.status = 'bounced' AND s.created_at <= '2026-12-23T16:02:00Z')
+  ON CONFLICT (email) DO NOTHING;
+  ```
 - **Cloudflare delivery host**: signed Stream URLs must use the customer
   subdomain, never `videodelivery.net` (ISP blocking; ADR-0005).
 - **Stream signing secrets**: a trailing newline in the JWK secret makes
