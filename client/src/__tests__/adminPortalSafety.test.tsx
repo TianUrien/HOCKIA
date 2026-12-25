@@ -27,7 +27,7 @@ vi.mock('@/features/admin/api/blockApi', () => ({
   getWaitingEmails: () => api.getWaitingEmails(),
   setBlockEmail: vi.fn(),
 }))
-vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/supabase', () => ({ supabase: { storage: { from: (bucket: string) => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files.test/${bucket}/${path}` } }) }) } } }))
 
 import { AdminReports } from '@/features/admin/pages/AdminReports'
 
@@ -325,6 +325,33 @@ describe('reviewing a report', () => {
     expect(held.queryByRole('link', { name: 'Abrir la publicación' })).not.toBeInTheDocument()
     expect(held.getByText('Bloquear la cuenta')).toBeInTheDocument()
     expect(held.getByText('Cerrar sin hacer nada')).toBeInTheDocument()
+  })
+
+  it('says that the profile photo changed, and loads the reported one only when asked', async () => {
+    api.getReportDetail.mockResolvedValue({ ...DETAIL, reported_photo: 'u1/old.jpg' } as never)
+    const sheet = await open()
+    expect(await sheet.findByText('La foto de perfil cambió después de este reporte.')).toBeInTheDocument()
+    expect(sheet.queryByRole('img', { name: 'Foto de perfil reportada' })).not.toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('button', { name: 'Ver la foto reportada' }))
+    const photo = sheet.getByRole('img', { name: 'Foto de perfil reportada' })
+    expect(photo.getAttribute('src')).toContain('u1/old.jpg')
+    fireEvent.error(photo)
+    expect(sheet.getByText('No se pudo cargar la foto.')).toBeInTheDocument()
+  })
+
+  it('says the day the files go instead of "held", and still offers no takedown', async () => {
+    const post = { ...DETAIL, place: 'post', content_type: 'post', can_takedown: true, held_since: '2027-01-03T10:00:00Z', files_deleted_on: '2027-02-03' }
+    api.getReportDetail.mockResolvedValue({ ...post, held_open: false } as never)
+    const waiting = await open()
+    expect(await waiting.findByText('Los archivos de este reporte se eliminarán el 3 de febrero.')).toBeInTheDocument()
+    expect(waiting.queryByText(/retenidos/)).not.toBeInTheDocument()
+    expect(waiting.queryByText('Bajar el contenido')).not.toBeInTheDocument()
+    cleanup()
+    // One photo has its date and another still waits for the authority: both are said.
+    api.getReportDetail.mockResolvedValue({ ...post, held_open: true } as never)
+    const both = await open()
+    expect(await both.findByText(/se eliminarán el 3 de febrero/)).toBeInTheDocument()
+    expect(both.getByText(/Hay archivos retenidos/)).toBeInTheDocument()
   })
 
   it('says nothing about held files when there is none', async () => {

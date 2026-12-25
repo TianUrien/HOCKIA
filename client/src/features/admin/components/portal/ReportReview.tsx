@@ -5,8 +5,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { profilePathForRole } from '@/lib/feedPaths'
+import { supabase } from '@/lib/supabase'
 import { actOnReport, getReportDetail } from '../../api/portalApi'
-import { categoryLabel, heldInReport, placeSentence, takedownDetail, roleLabel, type ReportAction, type ReportDetail, type ReportedContent } from '../../lib/safety'
+import { categoryLabel, filesDeletedOn, heldInReport, placeSentence, takedownDetail, roleLabel, type ReportAction, type ReportDetail, type ReportedContent } from '../../lib/safety'
 import { BlockSheet, type BlockTarget } from './BlockSheet'
 import { DecisionSheet, type Choice } from './DecisionSheet'
 
@@ -18,6 +19,19 @@ function contentLink(detail: ReportDetail, content: ReportedContent): { to: stri
   if (content.post_id) return { to: `/post/${content.post_id}`, label: comment ? 'Abrir el comentario' : 'Abrir la publicación' }
   if (content.profile_id && content.profile_role) return { to: profilePathForRole(content.profile_role as never, content.profile_id), label: 'Abrir el perfil' }
   return null
+}
+
+/** The photo they reported, when the profile shows another one now. It loads only when asked. */
+function ReportedPhoto({ path }: { path: string }) {
+  const [shown, setShown] = useState<'no' | 'yes' | 'failed'>('no')
+  return (
+    <div className="mt-4">
+      <p>La foto de perfil cambió después de este reporte.</p>
+      {shown === 'no' && <button type="button" onClick={() => setShown('yes')} className="min-h-[44px] font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">Ver la foto reportada</button>}
+      {shown === 'yes' && <img src={supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl} alt="Foto de perfil reportada" onError={() => setShown('failed')} className="mt-2 max-h-[280px] rounded-2xl object-contain" />}
+      {shown === 'failed' && <p className="mt-1 text-[15px] text-[#5B5B66]" role="alert">No se pudo cargar la foto.</p>}
+    </div>
+  )
 }
 
 export function ReportReview({ reportId, onClose, onDone }: { reportId: string | null; onClose: () => void; onDone: () => void }) {
@@ -107,6 +121,7 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
               <span className="text-[#5B5B66]"> ({roleLabel(detail.target.role)}{detail.target.blocked ? ', ya bloqueada' : ''}{detail.target.frozen ? ', frenada por edad' : ''})</span>
             </p>
           )}
+          {detail.reported_photo && <ReportedPhoto key={detail.id} path={detail.reported_photo} />}
           {detail.place === 'opportunity' && detail.content_id && (
             <p className="mt-2">
               <Link to={`/admin/opportunities/${detail.content_id}`} className="font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">Abrir la oportunidad</Link>
@@ -114,7 +129,8 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
             </p>
           )}
 
-          {detail.held_since && <p className="mt-4 font-semibold">{heldInReport(detail.held_since)}</p>}
+          {detail.held_since && detail.held_open !== false && <p className="mt-4 font-semibold">{heldInReport(detail.held_since)}</p>}
+          {detail.files_deleted_on && <p className="mt-4 font-semibold">{filesDeletedOn(detail.files_deleted_on)}</p>}
           {detail.status !== 'pending' && (
             <p className="mt-4 rounded-2xl bg-[#F4F4F7] px-4 py-3 text-[15.5px]">
               Este reporte ya se revisó.{detail.admin_note ? ` Motivo: ${detail.admin_note}` : ''}

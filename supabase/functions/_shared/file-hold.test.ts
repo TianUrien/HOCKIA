@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertFalse } from 'https://deno.land/std@0.208.0/assert/mod.ts'
-import { checkCopies, fileHoldReminder, handleFileHold, publicAddresses, RESIZED, VIDEO_NOTE, type Hold, type HoldDeps, type HoldFile } from './file-hold.ts'
+import { checkCopies, deleteDueHolds, fileHoldReminder, handleFileHold, publicAddresses, RESIZED, VIDEO_NOTE, type Hold, type HoldDeps, type HoldFile } from './file-hold.ts'
 import { deleteStreamAsset } from './cloudflare-stream.ts'
 
 const ADMIN = '11111111-1111-4111-8111-111111111111'
@@ -246,4 +246,58 @@ Deno.test('video-delete says that the owner removed a held video, after checking
   const src = read('../video-delete/index.ts')
   assert(src.indexOf("row.user_id !== userId") < src.indexOf("rpc('note_owner_removed_held_video'"))
   assert(src.indexOf('.delete()') < src.indexOf("rpc('note_owner_removed_held_video'"))
+})
+
+Deno.test('breaks our rules: nothing is deleted that day, and the answer says when', async () => {
+  const waiting = hold('waiting', [kept(BIG), VIDEO], { release_result: 'delete', delete_on: '2027-02-03' })
+  const body = { action: 'release', admin_id: ADMIN, hold_id: HOLD, result: 'delete', reason: 'authority_says_not_illegal', answer_date: '2027-01-04', breaks_rules: true }
+  const { calls, deps } = fake({ file_hold_release_start: waiting, file_hold_get: waiting })
+  const a = await handleFileHold(body, deps)
+  assertEquals([a.status, a.body.state, a.body.delete_on, a.body.note], [200, 'waiting', '2027-02-03', 'El contenido ya no se ve en Hockia. Sus archivos se eliminan el 3 de febrero de 2027. Hasta ese día se puede deshacer.'])
+  assertEquals((await handleFileHold({ action: 'check', hold_id: HOLD }, deps)).body.state, 'waiting')
+  assertEquals(calls, ['file_hold_release_start', 'file_hold_get'])
+})
+
+Deno.test('undo: back to held, and no file moves', async () => {
+  const { calls, deps } = fake({ file_hold_undo: hold('held', [kept(BIG)]) })
+  const a = await handleFileHold({ action: 'undo', admin_id: ADMIN, report_id: REPORT, hold_id: HOLD }, deps)
+  assertEquals([a.body.ok, a.body.state], [true, 'held'])
+  assertEquals(calls, ['file_hold_undo'])
+})
+
+Deno.test('the night: due holds are deleted, one failure does not stop the next, and a return is never acted on', async () => {
+  const due = [
+    hold('releasing', [VIDEO], { id: 'h1', release_result: 'delete' }),
+    hold('releasing', [{ ...kept(BIG), folder: 'other' }], { id: 'h2', release_result: 'delete' }),
+    hold('releasing', [kept(SMALL)], { id: 'h3', release_result: 'return' }),
+  ]
+  const { calls, deps } = fake({ file_holds_due: due }, { deleteVideo: () => Promise.resolve('failed') })
+  const rpc = deps.rpc
+  deps.rpc = (name, args) => name === 'file_hold_release_finish'
+    ? Promise.resolve({ data: args.p_hold_id === 'h1' ? { state: 'waiting', left: [] } : { state: 'deleted', left: [] }, error: null })
+    : rpc(name, args)
+  const r = await deleteDueHolds(deps)
+  assertEquals([r.due, r.deleted, r.failed, r.error], [3, 1, 2, 'h3: not a deletion'])
+  // The copy of a file that changed hold is where the first one put it.
+  assertEquals(calls, ['file_holds_due', 'remove held-files/other/f1'])
+})
+
+Deno.test('the night: a list that cannot be read deletes nothing and says so', async () => {
+  const { calls, deps } = fake({ file_holds_due: new Error('boom') })
+  assertEquals(await deleteDueHolds(deps), { due: 0, deleted: 0, failed: 0, error: 'file_holds_due: boom' })
+  assertEquals(calls, ['file_holds_due'])
+})
+
+Deno.test('release: the founder\'s word and the named files reach the database, or the call is refused', async () => {
+  let given: Record<string, unknown> = {}
+  const { deps } = fake({}, {})
+  deps.rpc = (_n, args) => { given = args; return Promise.resolve({ data: null, error: { message: 'stop' } }) }
+  const base = { action: 'release', admin_id: ADMIN, hold_id: HOLD, result: 'delete', reason: 'wrong_file' }
+  await handleFileHold({ ...base, founder_decided: true, file_ids: [ADMIN] }, deps)
+  assertEquals([given.p_founder_decided, given.p_file_ids], [true, [ADMIN]])
+  for (const bad of [{ founder_decided: 'yes' }, { file_ids: [] }, { file_ids: ['x'] }, { file_ids: ADMIN }]) {
+    given = {}
+    assertEquals((await handleFileHold({ ...base, ...bad }, deps)).status, 400)
+    assertEquals(given, {})
+  }
 })
