@@ -4,7 +4,7 @@
 BEGIN;
 DO $t$
 DECLARE
-  o text := ''; v_admin uuid; v_player uuid; h uuid; h2 uuid; v_rep uuid; v_post uuid; v_photo uuid; v_opp uuid; v_vid uuid; fn text; j jsonb; v_a uuid; v_b uuid; v_avatar text;
+  o text := ''; v_admin uuid; v_player uuid; h uuid; h2 uuid; v_rep uuid; v_post uuid; v_photo uuid; v_opp uuid; v_club uuid; v_vid uuid; fn text; j jsonb; v_a uuid; v_b uuid; v_avatar text;
   v_today date := (now() AT TIME ZONE 'utc')::date; v_url constant text := 'https://ivjkdaylalhsteyyclvl.supabase.co/storage/v1/object/public/';
   u constant text := repeat('d', 32);
 BEGIN
@@ -108,6 +108,13 @@ BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_admin, 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text, true);
   h := (file_hold_start(v_admin, v_rep, 'reported_photo', v_rep)->>'id')::uuid; UPDATE file_holds SET state = 'held' WHERE id = h;
   IF file_hold_original(h) <> 'gone' THEN RAISE EXCEPTION 'FAIL: the owner changed it and the hold does not know: %', file_hold_original(h); END IF;
+  -- Its owner had already removed it: nothing to undo, so no 30 days.
+  j := file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true);
+  IF j->>'state' <> 'releasing' OR j->>'delete_on' IS NOT NULL OR NOT EXISTS (SELECT 1 FROM file_holds WHERE id = h AND breaks_rules AND original_gone) THEN
+    RAISE EXCEPTION 'FAIL: it waits though its owner had removed it: %', j;
+  END IF;
+  UPDATE file_hold_files SET owner_removed_at = NULL WHERE hold_id = h;
+  UPDATE file_holds SET state = 'held', release_result = NULL, release_reason = NULL, answer_date = NULL, breaks_rules = NULL, original_gone = NULL WHERE id = h;
   PERFORM file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true);
   j := admin_get_report_detail(v_rep);
   IF (j->>'files_deleted_on')::date <> v_today + 30 OR (j->>'held_open')::boolean OR (admin_get_file_holds()->>'cases')::int <> (SELECT count(*) FROM file_holds WHERE state = 'held') THEN RAISE EXCEPTION 'FAIL: what the portal says: %', j; END IF;
@@ -146,6 +153,10 @@ BEGIN
   PERFORM file_holds_due();
   j := file_hold_release_finish(h, true);
   IF j->>'state' <> 'deleted' OR NOT EXISTS (SELECT 1 FROM kept_videos WHERE stream_uid = u AND deleted_at IS NOT NULL) THEN RAISE EXCEPTION 'FAIL: the video'; END IF;
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_admin, 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text, true);
+  j := admin_restore_content((SELECT id FROM content_takedowns WHERE content_id = v_vid));
+  IF (j->>'success')::boolean OR j->>'error' NOT LIKE 'Its files were deleted%' THEN RAISE EXCEPTION 'FAIL: restoring what was deleted says: %', j; END IF;
+  PERFORM set_config('request.jwt.claims', '', true);
   IF NOT content_has_held_files('video', v_vid) THEN RAISE EXCEPTION 'FAIL: Restaurar is offered with no file'; END IF;
   SELECT id INTO v_opp FROM opportunities WHERE club_id IS NOT NULL AND taken_down_at IS NULL LIMIT 1;
   INSERT INTO storage.objects (bucket_id, name) VALUES ('role-covers', v_player || '/probe-c.jpg');
@@ -154,6 +165,33 @@ BEGIN
   PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
   IF (SELECT cover_url FROM opportunities WHERE id = v_opp) IS NOT NULL OR file_hold_original(h) <> 'there' THEN RAISE EXCEPTION 'FAIL: the cover'; END IF;
   o := o || E'\nvideo and cover ok';
+
+  -- 7. a club's photo and a photo in someone's journey: down, and back as they were
+  SELECT p.id INTO v_club FROM profiles p WHERE p.role = 'club' AND NOT coalesce(p.is_blocked, false) LIMIT 1;
+  INSERT INTO storage.objects (bucket_id, name) VALUES ('club-media', v_club || '/probe-d.jpg'), ('journey', v_player || '/probe-e.jpg');
+  INSERT INTO club_media (club_id, file_url, file_name, file_size, caption, order_index)
+  VALUES (v_club, v_url || 'club-media/' || v_club || '/probe-d.jpg', 'probe-d.jpg', 1, 'probe', 77) RETURNING id INTO v_a;
+  INSERT INTO career_history (user_id, club_name, position_role, years, division_league, image_url)
+  VALUES (v_player, 'probe', 'probe', '2020', 'probe', v_url || 'journey/' || v_player || '/probe-e.jpg') RETURNING id INTO v_b;
+  FOR i IN 1..2 LOOP
+    h := (file_hold_start(v_admin, NULL, (ARRAY['club_photo', 'journey_photo'])[i], (ARRAY[v_a, v_b])[i])->>'id')::uuid;
+    UPDATE storage.objects x SET bucket_id = 'held-files', name = h || '/' || f.id FROM file_hold_files f WHERE f.hold_id = h AND x.bucket_id = f.bucket_id AND x.name = f.object_path;
+    PERFORM file_hold_finish(h);
+    PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
+    IF (i = 1 AND EXISTS (SELECT 1 FROM club_media WHERE id = v_a)) OR (i = 2 AND (SELECT image_url FROM career_history WHERE id = v_b) IS NOT NULL) THEN RAISE EXCEPTION 'FAIL: still shown (%)', i; END IF;
+    PERFORM file_hold_undo(h, v_admin, NULL);
+    IF file_hold_original(h) <> 'there' THEN RAISE EXCEPTION 'FAIL: nowhere to go back to (%): %', i, file_hold_original(h); END IF;
+    PERFORM file_hold_release_start(h, v_admin, NULL, 'return', 'authority_says_not_illegal', v_today, false);
+    UPDATE storage.objects x SET bucket_id = f.bucket_id, name = f.object_path FROM file_hold_files f WHERE f.hold_id = h AND x.bucket_id = 'held-files' AND x.name = h || '/' || f.id;
+    j := file_hold_release_finish(h);
+    IF j->>'state' <> 'returned' THEN RAISE EXCEPTION 'FAIL: not returned (%): %', i, j; END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM club_media WHERE id = v_a AND caption = 'probe' AND order_index = 77 AND file_url LIKE '%probe-d.jpg')
+     OR NOT EXISTS (SELECT 1 FROM career_history WHERE id = v_b AND image_url LIKE '%probe-e.jpg')
+     OR EXISTS (SELECT 1 FROM storage_cleanup_queue WHERE object_path LIKE '%/probe-_.jpg' AND processed_at IS NULL AND object_path ~ 'probe-[de]') THEN
+    RAISE EXCEPTION 'FAIL: it did not come back as it was';
+  END IF;
+  o := o || E'\nclub photo and journey photo ok';
   RAISE EXCEPTION 'PROBE RESULTS: %', o;
 END $t$;
 ROLLBACK;

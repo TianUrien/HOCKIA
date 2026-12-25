@@ -238,6 +238,113 @@ AS $$
              WHEN 'opportunity_listing' THEN (h.subject = 'opportunity_cover' AND h.subject_id = p_content_id)
              ELSE false END)
 $$;
+CREATE OR REPLACE FUNCTION public.admin_restore_content(p_takedown_id uuid, p_notify_publisher boolean DEFAULT false)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+DECLARE
+  t content_takedowns%ROWTYPE;
+  v_was_open boolean;
+  v_told boolean := false;
+  v_title text;
+  v_lang text;
+BEGIN
+  IF NOT public.is_platform_admin() THEN
+    RAISE EXCEPTION 'Unauthorized: admin access required';
+  END IF;
+
+  SELECT * INTO t FROM content_takedowns WHERE id = p_takedown_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Takedown not found');
+  END IF;
+  IF t.restored_at IS NOT NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Already restored');
+  END IF;
+  IF t.created_at < timezone('utc', now()) - interval '30 days' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Restore is only possible for 30 days');
+  END IF;
+  -- It would come back without its photos, and the case is not over.
+  IF public.content_has_held_files(t.content_type, t.content_id) THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Its files are held for an open case. It cannot be restored until the case ends.');
+  END IF;
+
+  CASE t.content_type
+    WHEN 'post' THEN
+      UPDATE user_posts SET deleted_at = NULL WHERE id = t.content_id AND deleted_at = t.created_at;
+    WHEN 'comment' THEN
+      UPDATE post_comments SET deleted_at = NULL WHERE id = t.content_id AND deleted_at = t.created_at;
+    WHEN 'feed_item_comment' THEN
+      UPDATE feed_item_comments SET deleted_at = NULL WHERE id = t.content_id AND deleted_at = t.created_at;
+    WHEN 'profile_comment' THEN
+      UPDATE profile_comments SET status = (t.prior->>'status')::public.comment_status
+       WHERE id = t.content_id AND status = 'hidden';
+    WHEN 'feed_item' THEN
+      UPDATE home_feed_items SET deleted_at = NULL, metadata = metadata - 'taken_down'
+       WHERE id = t.content_id AND deleted_at = t.created_at;
+    WHEN 'video' THEN
+      UPDATE home_feed_items SET deleted_at = NULL, metadata = metadata - 'taken_down'
+       WHERE item_type = 'video_added' AND metadata->>'video_id' = t.content_id::text AND deleted_at = t.created_at;
+      PERFORM set_config('hockia.restoring_content', 'on', true);
+      UPDATE player_videos SET status = COALESCE(t.prior->>'status', 'ready'), updated_at = timezone('utc', now())
+       WHERE id = t.content_id AND status = 'removed';
+      PERFORM set_config('hockia.restoring_content', '', true);
+    WHEN 'opportunity' THEN
+      UPDATE opportunities SET cover_url = t.prior->>'cover_url'
+       WHERE id = t.content_id AND cover_url IS NULL;
+    WHEN 'opportunity_listing' THEN
+      -- Back to its publisher: a draft if it was one, otherwise closed. Never
+      -- reopened here (reopening announces the role again).
+      PERFORM set_config('hockia.admin_listing_action', 'on', true);
+      UPDATE opportunities
+         SET taken_down_at = NULL,
+             taken_down_by = NULL,
+             status = CASE WHEN t.prior->>'status' = 'draft' THEN 'draft'::public.opportunity_status ELSE status END,
+             closed_reason = CASE WHEN t.prior->>'status' = 'closed' THEN t.prior->>'closed_reason' ELSE closed_reason END
+       WHERE id = t.content_id AND taken_down_at IS NOT NULL;
+      PERFORM set_config('hockia.admin_listing_action', '', true);
+  END CASE;
+
+  UPDATE content_takedowns SET restored_at = timezone('utc', now()), restored_by = auth.uid() WHERE id = t.id;
+  DELETE FROM profile_notifications
+   WHERE kind IN ('content_removed', 'system_announcement') AND source_entity_id = t.id;
+
+  -- A role that was open comes back closed. Unless they are told, its
+  -- publisher has no way to know it is theirs to reopen.
+  v_was_open := t.content_type = 'opportunity_listing' AND t.prior->>'status' = 'open';
+  IF v_was_open AND p_notify_publisher AND t.author_id IS NOT NULL THEN
+    BEGIN
+      SELECT title INTO v_title FROM opportunities WHERE id = t.content_id;
+      SELECT ui_language INTO v_lang FROM profiles WHERE id = t.author_id;
+      PERFORM public.enqueue_notification(
+        t.author_id, NULL, 'system_announcement'::public.profile_notification_kind, t.id,
+        CASE WHEN COALESCE(v_lang, 'en') LIKE 'es%' THEN
+          jsonb_build_object(
+            'notice', 'listing_restored',
+            'title', 'Tu oportunidad está disponible otra vez',
+            'summary', format('%s se cerró por error. Puedes reabrirla desde Oportunidades.', COALESCE(v_title, 'Tu oportunidad')))
+        ELSE
+          jsonb_build_object(
+            'notice', 'listing_restored',
+            'title', 'Your opportunity is available again',
+            'summary', format('%s was closed by mistake. You can reopen it from Opportunities.', COALESCE(v_title, 'Your opportunity')))
+        END,
+        NULL
+      );
+      v_told := true;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'restore notification failed: %', SQLERRM;
+    END;
+  END IF;
+
+  INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, metadata)
+  VALUES (auth.uid(), 'restore_content', t.content_type, t.content_id, jsonb_build_object('takedown_id', t.id));
+
+  RETURN jsonb_build_object('success', true, 'was_open', v_was_open, 'told_publisher', v_told);
+END;
+$function$;
+DROP FUNCTION IF EXISTS public.content_held_state(text, uuid);
 
 CREATE OR REPLACE FUNCTION public.admin_get_report_detail(p_report_id uuid)
 RETURNS jsonb

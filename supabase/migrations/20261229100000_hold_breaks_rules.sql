@@ -22,7 +22,8 @@ ALTER TABLE public.file_holds DROP CONSTRAINT IF EXISTS file_holds_release_rule;
 ALTER TABLE public.file_holds ADD CONSTRAINT file_holds_release_rule CHECK (
     release_reason IS NULL AND release_result IS NULL
     OR (release_reason = 'authority_says_delete' AND release_result = 'delete' AND answer_date IS NOT NULL)
-    OR (release_reason = 'authority_says_not_illegal' AND answer_date IS NOT NULL AND breaks_rules IS TRUE AND release_result = 'delete' AND delete_on IS NOT NULL)
+    OR (release_reason = 'authority_says_not_illegal' AND answer_date IS NOT NULL AND breaks_rules IS TRUE AND release_result = 'delete'
+        AND (delete_on IS NOT NULL OR original_gone IS TRUE))
     OR (release_reason = 'authority_says_not_illegal' AND answer_date IS NOT NULL AND breaks_rules IS FALSE
         AND (release_result = 'return' OR original_gone IS TRUE OR founder_decided IS TRUE))
     OR (release_reason = 'wrong_file' AND (release_result = 'return' OR original_gone IS TRUE OR founder_decided IS TRUE)));
@@ -362,14 +363,20 @@ BEGIN
   IF p_reason = 'authority_says_not_illegal' AND p_breaks_rules IS NULL THEN
     RAISE EXCEPTION 'The founder must first say whether it breaks our rules (breaks_rules)';
   END IF;
-  IF v_breaks AND p_result <> 'delete' THEN RAISE EXCEPTION 'It breaks our rules, so it does not go back: the result is delete, 30 days from now'; END IF;
+  IF v_breaks AND p_result <> 'delete' THEN RAISE EXCEPTION 'It breaks our rules, so it does not go back: the result is delete'; END IF;
 
   IF p_file_ids IS NOT NULL THEN
     v_split := file_hold_split(h.id, p_admin_id, p_file_ids);
     SELECT * INTO h FROM file_holds x WHERE x.id = v_split;
   END IF;
 
-  IF v_breaks THEN
+  v_place := file_hold_original(h.id);
+  -- The 30 days are for changing our mind. Its owner had already removed it:
+  -- there is nothing to undo, so it is deleted today, below.
+  IF v_breaks AND v_place = 'partly' THEN
+    RAISE EXCEPTION 'Some of its files are still shown and some are not: ask again for each group by name (file_ids)';
+  END IF;
+  IF v_breaks AND v_place <> 'gone' THEN
     IF h.state <> 'held' THEN RAISE EXCEPTION 'A different release of this hold is under way'; END IF;
     PERFORM file_hold_take_down(h.id, p_admin_id);
     UPDATE file_holds
@@ -381,7 +388,6 @@ BEGIN
     RETURN file_hold_get(h.id);
   END IF;
 
-  v_place := file_hold_original(h.id);
   IF p_result = 'return' AND v_place <> 'there' THEN
     RAISE EXCEPTION '%', CASE v_place
       WHEN 'gone' THEN 'Its owner removed it, or the account is gone, so nothing is published again. Ask the founder: if they say so, ask again with result delete'
@@ -593,15 +599,16 @@ REVOKE ALL ON FUNCTION public.admin_get_file_holds() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_get_file_holds() TO authenticated;
 
 -- "Restaurar" stays refused once the files were deleted: it would come back without them.
-CREATE OR REPLACE FUNCTION public.content_has_held_files(p_content_type text, p_content_id uuid)
-RETURNS boolean
+-- held: a case keeps its files. deleted: a case ended and they are gone.
+CREATE OR REPLACE FUNCTION public.content_held_state(p_content_type text, p_content_id uuid)
+RETURNS text
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM file_hold_files f JOIN file_holds h ON h.id = f.hold_id
+  SELECT CASE WHEN bool_or(f.active) THEN 'held' WHEN bool_or(h.state = 'deleted') THEN 'deleted' END
+    FROM file_hold_files f JOIN file_holds h ON h.id = f.hold_id
      WHERE (f.active OR h.state = 'deleted')
        AND CASE p_content_type
              WHEN 'post' THEN (h.subject = 'post' AND h.subject_id = p_content_id)
@@ -611,9 +618,128 @@ AS $$
              WHEN 'video' THEN f.video_id = p_content_id
              WHEN 'opportunity' THEN (h.subject = 'opportunity_cover' AND h.subject_id = p_content_id)
              WHEN 'opportunity_listing' THEN (h.subject = 'opportunity_cover' AND h.subject_id = p_content_id)
-             ELSE false END)
+             ELSE false END
 $$;
+REVOKE ALL ON FUNCTION public.content_held_state(text, uuid) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.content_has_held_files(p_content_type text, p_content_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$ SELECT content_held_state(p_content_type, p_content_id) IS NOT NULL $$;
 REVOKE ALL ON FUNCTION public.content_has_held_files(text, uuid) FROM PUBLIC, anon, authenticated;
+
+-- Same as before (20261228100000), plus the right words once the files are gone.
+CREATE OR REPLACE FUNCTION public.admin_restore_content(p_takedown_id uuid, p_notify_publisher boolean DEFAULT false)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+DECLARE
+  t content_takedowns%ROWTYPE;
+  v_was_open boolean;
+  v_told boolean := false;
+  v_title text;
+  v_lang text;
+BEGIN
+  IF NOT public.is_platform_admin() THEN
+    RAISE EXCEPTION 'Unauthorized: admin access required';
+  END IF;
+
+  SELECT * INTO t FROM content_takedowns WHERE id = p_takedown_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Takedown not found');
+  END IF;
+  IF t.restored_at IS NOT NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Already restored');
+  END IF;
+  IF t.created_at < timezone('utc', now()) - interval '30 days' THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Restore is only possible for 30 days');
+  END IF;
+  -- It would come back without its photos.
+  IF public.content_has_held_files(t.content_type, t.content_id) THEN
+    RETURN jsonb_build_object('success', false, 'error', CASE content_held_state(t.content_type, t.content_id)
+      WHEN 'deleted' THEN 'Its files were deleted. It cannot be restored.'
+      ELSE 'Its files are held for an open case. It cannot be restored until the case ends.' END);
+  END IF;
+
+  CASE t.content_type
+    WHEN 'post' THEN
+      UPDATE user_posts SET deleted_at = NULL WHERE id = t.content_id AND deleted_at = t.created_at;
+    WHEN 'comment' THEN
+      UPDATE post_comments SET deleted_at = NULL WHERE id = t.content_id AND deleted_at = t.created_at;
+    WHEN 'feed_item_comment' THEN
+      UPDATE feed_item_comments SET deleted_at = NULL WHERE id = t.content_id AND deleted_at = t.created_at;
+    WHEN 'profile_comment' THEN
+      UPDATE profile_comments SET status = (t.prior->>'status')::public.comment_status
+       WHERE id = t.content_id AND status = 'hidden';
+    WHEN 'feed_item' THEN
+      UPDATE home_feed_items SET deleted_at = NULL, metadata = metadata - 'taken_down'
+       WHERE id = t.content_id AND deleted_at = t.created_at;
+    WHEN 'video' THEN
+      UPDATE home_feed_items SET deleted_at = NULL, metadata = metadata - 'taken_down'
+       WHERE item_type = 'video_added' AND metadata->>'video_id' = t.content_id::text AND deleted_at = t.created_at;
+      PERFORM set_config('hockia.restoring_content', 'on', true);
+      UPDATE player_videos SET status = COALESCE(t.prior->>'status', 'ready'), updated_at = timezone('utc', now())
+       WHERE id = t.content_id AND status = 'removed';
+      PERFORM set_config('hockia.restoring_content', '', true);
+    WHEN 'opportunity' THEN
+      UPDATE opportunities SET cover_url = t.prior->>'cover_url'
+       WHERE id = t.content_id AND cover_url IS NULL;
+    WHEN 'opportunity_listing' THEN
+      -- Back to its publisher: a draft if it was one, otherwise closed. Never
+      -- reopened here (reopening announces the role again).
+      PERFORM set_config('hockia.admin_listing_action', 'on', true);
+      UPDATE opportunities
+         SET taken_down_at = NULL,
+             taken_down_by = NULL,
+             status = CASE WHEN t.prior->>'status' = 'draft' THEN 'draft'::public.opportunity_status ELSE status END,
+             closed_reason = CASE WHEN t.prior->>'status' = 'closed' THEN t.prior->>'closed_reason' ELSE closed_reason END
+       WHERE id = t.content_id AND taken_down_at IS NOT NULL;
+      PERFORM set_config('hockia.admin_listing_action', '', true);
+  END CASE;
+
+  UPDATE content_takedowns SET restored_at = timezone('utc', now()), restored_by = auth.uid() WHERE id = t.id;
+  DELETE FROM profile_notifications
+   WHERE kind IN ('content_removed', 'system_announcement') AND source_entity_id = t.id;
+
+  -- A role that was open comes back closed. Unless they are told, its
+  -- publisher has no way to know it is theirs to reopen.
+  v_was_open := t.content_type = 'opportunity_listing' AND t.prior->>'status' = 'open';
+  IF v_was_open AND p_notify_publisher AND t.author_id IS NOT NULL THEN
+    BEGIN
+      SELECT title INTO v_title FROM opportunities WHERE id = t.content_id;
+      SELECT ui_language INTO v_lang FROM profiles WHERE id = t.author_id;
+      PERFORM public.enqueue_notification(
+        t.author_id, NULL, 'system_announcement'::public.profile_notification_kind, t.id,
+        CASE WHEN COALESCE(v_lang, 'en') LIKE 'es%' THEN
+          jsonb_build_object(
+            'notice', 'listing_restored',
+            'title', 'Tu oportunidad está disponible otra vez',
+            'summary', format('%s se cerró por error. Puedes reabrirla desde Oportunidades.', COALESCE(v_title, 'Tu oportunidad')))
+        ELSE
+          jsonb_build_object(
+            'notice', 'listing_restored',
+            'title', 'Your opportunity is available again',
+            'summary', format('%s was closed by mistake. You can reopen it from Opportunities.', COALESCE(v_title, 'Your opportunity')))
+        END,
+        NULL
+      );
+      v_told := true;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'restore notification failed: %', SQLERRM;
+    END;
+  END IF;
+
+  INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, metadata)
+  VALUES (auth.uid(), 'restore_content', t.content_type, t.content_id, jsonb_build_object('takedown_id', t.id));
+
+  RETURN jsonb_build_object('success', true, 'was_open', v_was_open, 'told_publisher', v_told);
+END;
+$function$;
 
 -- Same as before (20261227100000), plus the day the files go.
 CREATE OR REPLACE FUNCTION public.admin_get_report_detail(p_report_id uuid)

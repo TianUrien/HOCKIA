@@ -784,6 +784,8 @@ Until then: `select run_file_hold('{"action":"undo","admin_id":"<founder id>","r
 It goes back to `held` and **publishes nothing**: the content stays down until
 the hold ends with `return`, which puts back what was taken down (not over a
 newer profile photo). No reminder is sent while the days run.
+If its owner had already removed it (`place: gone`), there is nothing to undo:
+it is deleted in the same request, with no 30 days.
 
 **The database cannot tell who removed it** (`place: unclear` in the answer to
 `check`): ask the founder. If they say to delete it, add `"founder_decided":true`;
@@ -803,7 +805,8 @@ reminder (its button needs the new page).**
 no video link to anyone. Functions: `file-hold`, `video-playback-token`,
 `video-delete`, `delete-account`, `admin-actions`, `admin-market-digest`,
 `storage-cleanup`.
-Rollback is the reverse, and refuses to run while a file is held or once a hold used one of the newer endings. Before production, on
-staging: hold and end an invented video, and a report about a test profile with
-its list; both are still to be done. Before the first real hold, the Privacy
+Rollback is the reverse, and refuses to run while a file is held or once a hold used one of the newer endings. On staging,
+2026-12-25: an invented video was held (a permit given before the hold stopped
+at 60 minutes) and a report about a test profile answered with its list. The
+nightly deletion has not run live yet; see it work before production. Before the first real hold, the Privacy
 Policy needs its line about held files.
