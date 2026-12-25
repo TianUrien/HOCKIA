@@ -117,7 +117,8 @@ describe('the search event sent to Google Analytics', () => {
   })
 })
 
-describe('what PostHog is given', () => {
+// The waits below allow 5 s each for a module load; the test needs more than that.
+describe('what PostHog is given', { timeout: 20_000 }, () => {
   const state = vi.hoisted(() => ({
     captures: [] as Array<{ event: string; props?: Record<string, unknown> }>,
     beforeSend: null as null | ((e: Record<string, unknown>) => Record<string, unknown> | null),
