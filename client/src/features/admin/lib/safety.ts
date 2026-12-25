@@ -220,6 +220,7 @@ export function legalTotals(d: SafetyData, shared: SharedDevices | null): string
     lines.push(`Revisados a tiempo: ${d.legal.reviewed === 0 ? 'Ninguno revisado' : `${n(d.legal.reviewed_in_time)} de ${n(d.legal.reviewed)}`}`)
     lines.push(`Tiempo típico para revisar un reporte: ${d.legal.median_review_hours === null ? 'Ninguno revisado' : `${n(d.legal.median_review_hours)} horas`}`)
     lines.push(`Reportes por amenaza o violencia: ${n(d.legal.violence_reports)}`)
+    lines.push('Los reportes sobre menores o pedidos de dinero no tienen motivo propio. Pueden estar en cualquier otro.')
   } else {
     lines.push(`Reportes revisados: ${UNREAD}`)
   }

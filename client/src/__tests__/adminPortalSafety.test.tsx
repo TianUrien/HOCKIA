@@ -139,6 +139,7 @@ describe('totals for Legal', () => {
     expect(text).toContain('Clubes y entrenadores sin verificar con una oportunidad abierta: 36 de 36')
     expect(text).toContain('Comparten dispositivo con una cuenta bloqueada: 0')
     expect(text).toContain('Comparten solo la red con una cuenta bloqueada: 2')
+    expect(text).toContain('Los reportes sobre menores o pedidos de dinero no tienen motivo propio. Pueden estar en cualquier otro.')
     expect(text).toContain('(UTC)')
     expect(text).not.toContain('Cuenta Reportada')
   })

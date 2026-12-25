@@ -372,7 +372,7 @@ function OtherTotals({ data }: { data: SafetyData }) {
         <Row title="Menores en lista de espera" detail="Solo el número, sin nombres" value={n(t.waitlist)} />
         <Row title="No aceptaron los Términos actuales" value={n(t.terms_not_accepted)} />
         <Row title="Reportes revisados a tiempo" value={!legal ? UNREAD : legal.reviewed === 0 ? 'Ninguno revisado' : `${n(legal.reviewed_in_time)} de ${n(legal.reviewed)}`} />
-        <Row title="Reportes por amenaza o violencia" detail="Desde el inicio, solo el número" value={legal ? n(legal.violence_reports) : UNREAD} />
+        <Row title="Reportes por amenaza o violencia" detail="Los reportes sobre menores o pedidos de dinero no tienen motivo propio. Pueden estar en cualquier otro." value={legal ? n(legal.violence_reports) : UNREAD} />
       </ul>
     </Card>
   )
