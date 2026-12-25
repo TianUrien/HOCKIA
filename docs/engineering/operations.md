@@ -760,7 +760,8 @@ was held, or the account is gone, a refused return says so. Ask the founder; on
 their yes, ask again with `"result":"delete"`. The record says why
 (`original_gone`). Deleting is refused when some of its files are still shown,
 and when the database cannot tell that the owner removed it: who did is written
-at that moment (`file_hold_files.owner_removed_at`), never guessed. Our own
+at that moment (`file_hold_files.owner_removed_at`), never guessed. A reported
+video or profile photo its owner removed before the hold is known from the start. Our own
 takedown does not count as the owner's.
 
 A takedown cannot be undone in the portal while its files are held, and the

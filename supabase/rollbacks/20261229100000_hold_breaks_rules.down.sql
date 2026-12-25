@@ -315,6 +315,11 @@ $$;
 
 REVOKE ALL ON FUNCTION public.file_hold_release_start(uuid, uuid, uuid, text, text, date, boolean, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.file_hold_release_start(uuid, uuid, uuid, text, text, date, boolean, text) TO service_role;
+DROP TRIGGER IF EXISTS trg_file_hold_known_owner_removal ON public.file_hold_files;
+DROP TRIGGER IF EXISTS trg_note_reported_photo_changed ON public.profiles;
+DROP FUNCTION IF EXISTS public.file_hold_known_owner_removal();
+DROP FUNCTION IF EXISTS public.note_owner_changed_reported_photo();
+ALTER TABLE public.reported_profile_photos DROP COLUMN IF EXISTS changed_by_owner_at;
 DROP FUNCTION IF EXISTS public.file_holds_due(integer);
 DROP FUNCTION IF EXISTS public.file_hold_undo(uuid, uuid, uuid);
 DROP FUNCTION IF EXISTS public.file_hold_split(uuid, uuid, uuid[]);

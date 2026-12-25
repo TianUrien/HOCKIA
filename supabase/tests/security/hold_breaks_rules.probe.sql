@@ -99,6 +99,15 @@ BEGIN
   h := (file_hold_start(v_admin, v_rep, 'reported_photo', v_rep)->>'id')::uuid; UPDATE file_holds SET state = 'held' WHERE id = h;
   j := admin_get_report_detail(v_rep);
   IF j->>'reported_photo' IS NOT NULL OR NOT (j->>'held_open')::boolean THEN RAISE EXCEPTION 'FAIL: offered while it is held'; END IF;
+  -- Changed by somebody else: nobody can say. Changed by its owner: known, though no hold existed then.
+  IF file_hold_original(h) <> 'unclear' THEN RAISE EXCEPTION 'FAIL: said gone, and the owner did not do it'; END IF;
+  UPDATE file_hold_files SET active = false WHERE hold_id = h; DELETE FROM file_holds WHERE id = h;
+  UPDATE profiles SET avatar_url = v_avatar WHERE id = v_player;
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_player, 'role', 'authenticated')::text, true);
+  UPDATE profiles SET avatar_url = v_url || 'avatars/' || v_player || '/newer.jpg', avatar_full_url = NULL WHERE id = v_player;
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_admin, 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text, true);
+  h := (file_hold_start(v_admin, v_rep, 'reported_photo', v_rep)->>'id')::uuid; UPDATE file_holds SET state = 'held' WHERE id = h;
+  IF file_hold_original(h) <> 'gone' THEN RAISE EXCEPTION 'FAIL: the owner changed it and the hold does not know: %', file_hold_original(h); END IF;
   PERFORM file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true);
   j := admin_get_report_detail(v_rep);
   IF (j->>'files_deleted_on')::date <> v_today + 30 OR (j->>'held_open')::boolean OR (admin_get_file_holds()->>'cases')::int <> (SELECT count(*) FROM file_holds WHERE state = 'held') THEN RAISE EXCEPTION 'FAIL: what the portal says: %', j; END IF;
@@ -124,7 +133,10 @@ BEGIN
   IF j->>'state' <> 'deleted' OR file_hold_original(h) <> 'there' THEN RAISE EXCEPTION 'FAIL: the rest'; END IF;
   o := o || E'\nsome shown and some not ok';
 
-  -- 6. a video and a cover
+  -- 6. a video and a cover; first, a reported video its owner had already deleted
+  INSERT INTO kept_videos (stream_uid, video_id, owner_id, reason) VALUES (repeat('e', 32), gen_random_uuid(), v_player, 'owner') RETURNING video_id INTO v_vid;
+  h := (file_hold_start(v_admin, NULL, 'video', v_vid)->>'id')::uuid;
+  IF file_hold_original(h) <> 'gone' THEN RAISE EXCEPTION 'FAIL: its owner deleted that video: %', file_hold_original(h); END IF;
   INSERT INTO player_videos (user_id, kind, title, visibility, provider, cf_uid, status) VALUES (v_player, 'highlight', 'probe', 'public', 'cloudflare', u, 'ready') RETURNING id INTO v_vid;
   h := (file_hold_start(v_admin, NULL, 'video', v_vid)->>'id')::uuid; PERFORM file_hold_finish(h);
   PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);

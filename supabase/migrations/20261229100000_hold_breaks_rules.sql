@@ -42,6 +42,60 @@ CREATE TABLE IF NOT EXISTS public.file_hold_taken (
 ALTER TABLE public.file_hold_taken ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.file_hold_taken FROM PUBLIC, anon, authenticated, service_role;
 
+-- ---------------------------------------------------------------------------
+-- Removed by its owner before anybody held it: already known, so the hold
+-- starts knowing it. Same rule as for held files: written when it happens, and
+-- only when the signed-in member is the owner.
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.reported_profile_photos ADD COLUMN IF NOT EXISTS changed_by_owner_at timestamptz;
+
+CREATE OR REPLACE FUNCTION public.note_owner_changed_reported_photo()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS DISTINCT FROM OLD.id THEN RETURN NULL; END IF;
+  UPDATE reported_profile_photos k SET changed_by_owner_at = now()
+   WHERE k.changed_by_owner_at IS NULL
+     AND k.object_path IN (
+       extract_storage_path(OLD.avatar_url, 'avatars'), extract_storage_path(OLD.avatar_full_url, 'avatars'),
+       regexp_replace(extract_storage_path(OLD.avatar_url, 'avatars'), '/(crest|logo)_fit_([0-9]+\.[A-Za-z]+)$', '/\1_orig_\2'))
+     AND NOT file_address_in_use('avatars', k.object_path);
+  RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+  -- Changing a photo never fails because of this.
+  RAISE WARNING 'note_owner_changed_reported_photo: %', SQLSTATE;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.note_owner_changed_reported_photo() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_note_reported_photo_changed ON public.profiles;
+CREATE TRIGGER trg_note_reported_photo_changed AFTER UPDATE OF avatar_url, avatar_full_url ON public.profiles
+  FOR EACH ROW WHEN (OLD.avatar_url IS DISTINCT FROM NEW.avatar_url OR OLD.avatar_full_url IS DISTINCT FROM NEW.avatar_full_url)
+  EXECUTE FUNCTION public.note_owner_changed_reported_photo();
+
+CREATE OR REPLACE FUNCTION public.file_hold_known_owner_removal()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.stream_uid IS NOT NULL THEN
+    SELECT k.created_at INTO NEW.owner_removed_at FROM kept_videos k
+     WHERE k.stream_uid = NEW.stream_uid AND k.reason = 'owner' AND NOT held_video_in_use(k.video_id);
+  ELSIF NEW.bucket_id = 'avatars' AND NOT file_address_in_use('avatars', NEW.object_path) THEN
+    SELECT min(k.changed_by_owner_at) INTO NEW.owner_removed_at FROM reported_profile_photos k WHERE k.object_path = NEW.object_path;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_known_owner_removal() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_file_hold_known_owner_removal ON public.file_hold_files;
+CREATE TRIGGER trg_file_hold_known_owner_removal BEFORE INSERT ON public.file_hold_files FOR EACH ROW EXECUTE FUNCTION public.file_hold_known_owner_removal();
+
 -- there: something shows it, or we took that down and it can go back.
 -- gone: its owner removed it, or the account is gone. unclear: nobody can say.
 CREATE OR REPLACE FUNCTION public.file_hold_file_place(p_file_id uuid)
