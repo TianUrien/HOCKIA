@@ -220,6 +220,18 @@ describe('Seguridad page', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: /Comparten dispositivo/ })).toHaveTextContent('No se pudo leer'))
   })
 
+  it('with nothing else to look at, says only that a case is held', async () => {
+    api.getSafety.mockResolvedValue({ ...READY, watch: { ...READY.watch!, red: 0, yellow: 0, grey: 0, missing_birth_date: 0 } })
+    api.getFileHolds.mockResolvedValue({ cases: 1, oldest_at: '2027-01-03T10:00:00Z', report_id: 'r7' })
+    show()
+    expect(await screen.findByText('Hay 1 caso con archivos retenidos desde el 3 de enero de 2027.')).toBeInTheDocument()
+    expect(screen.queryByText('No hay nada para mirar ahora.')).not.toBeInTheDocument()
+    cleanup()
+    api.getFileHolds.mockResolvedValue({ cases: 2, oldest_at: '2027-01-03T10:00:00Z', report_id: 'r7' })
+    show()
+    expect(await screen.findByText('Hay 2 casos con archivos retenidos. El más antiguo, desde el 3 de enero de 2027.')).toBeInTheDocument()
+  })
+
   it('says so when nothing waits', async () => {
     api.getSafety.mockResolvedValue({ ...READY, reports: { pending: 0, rows: [] }, watch: { ...READY.watch!, red: 0, yellow: 0, grey: 0, missing_birth_date: 0 } })
     show()
@@ -289,6 +301,22 @@ describe('reviewing a report', () => {
     const line = await sheet.findByText('Hay archivos retenidos en este reporte desde el 3 de enero de 2027.')
     expect(line.querySelector('a, img, video')).toBeNull()
     expect(sheet.getAllByRole('link')).toHaveLength(1)
+  })
+
+  it('does not offer to take it down or to open the post while its files are held', async () => {
+    const post = { ...DETAIL, place: 'post', content_type: 'post', can_takedown: true, can_block: true, content: { found: true, excerpt: 'Hola', post_id: 'p1', profile_id: null, profile_role: null, hidden: false, has_photos: true } }
+    api.getReportDetail.mockResolvedValue(post as never)
+    const free = await open()
+    expect(await free.findByText('Bajar el contenido')).toBeInTheDocument()
+    expect(free.getByRole('link', { name: 'Abrir la publicación' })).toBeInTheDocument()
+    cleanup()
+    api.getReportDetail.mockResolvedValue({ ...post, held_since: '2027-01-03T10:00:00Z' } as never)
+    const held = await open()
+    expect(await held.findByText('Hay archivos retenidos en este reporte desde el 3 de enero de 2027.')).toBeInTheDocument()
+    expect(held.queryByText('Bajar el contenido')).not.toBeInTheDocument()
+    expect(held.queryByRole('link', { name: 'Abrir la publicación' })).not.toBeInTheDocument()
+    expect(held.getByText('Bloquear la cuenta')).toBeInTheDocument()
+    expect(held.getByText('Cerrar sin hacer nada')).toBeInTheDocument()
   })
 
   it('says nothing about held files when there is none', async () => {

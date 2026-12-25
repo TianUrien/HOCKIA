@@ -163,12 +163,13 @@ export interface FileHolds { cases: number; oldest_at: string | null; report_id:
 
 export const heldInReport = (since: string) => `Hay archivos retenidos en este reporte desde el ${fullDay(since)}.`
 
-/** The end of "Conviene mirar". null = could not be read, which is never "none". */
-export function heldFilesLine(h: FileHolds | null): string | null {
+/** The end of "Conviene mirar". null = could not be read, which is never "none". `alone`: nothing else to look at. */
+export function heldFilesLine(h: FileHolds | null, alone = false): string | null {
   if (h === null) return 'No se pudo leer si hay archivos retenidos.'
   if (h.cases === 0 || !h.oldest_at) return null
   const day = fullDay(h.oldest_at)
-  return h.cases === 1 ? `Además, hay 1 caso con archivos retenidos desde el ${day}.` : `Además, hay ${n(h.cases)} casos con archivos retenidos. El más antiguo, desde el ${day}.`
+  const start = alone ? 'Hay' : 'Además, hay'
+  return h.cases === 1 ? `${start} 1 caso con archivos retenidos desde el ${day}.` : `${start} ${n(h.cases)} casos con archivos retenidos. El más antiguo, desde el ${day}.`
 }
 
 /** People who were not told that their account was closed, or is open again. No names here. */

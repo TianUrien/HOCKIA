@@ -5,6 +5,8 @@
  * that asks whether an old address still opens (the answer has no body).
  */
 
+import { emailButton, emailCard, emailHeading, emailSection, emailShell } from './email-shell.ts'
+
 export const HELD_BUCKET = 'held-files'
 /** A permit already given for a video lasts this long (video-playback-token). */
 export const VIDEO_PERMIT_SECONDS = 60 * 60
@@ -46,6 +48,9 @@ export interface Hold {
   id: string
   state: string
   release_result: 'return' | 'delete' | null
+  /** Times as the database wrote them, for the sentence the founder can pass on. */
+  held_at?: string
+  copies_purged_at?: string | null
   seconds_held: number
   /** Since the copies around the world were last told to go. Null: never, or it failed. */
   seconds_since_purge: number | null
@@ -90,7 +95,14 @@ export function publicAddresses(bucket: string, path: string): { kind: 'original
   return [{ kind: 'original', path: `object/public/${file}` }, ...[...seen].map((p) => ({ kind: 'resized' as const, path: p }))]
 }
 
-export interface CopyLine { what: string; kind: 'original' | 'resized' | 'video'; open: number; closed: number; unknown: number }
+/**
+ * A file's address is asked at our storage, which says nothing about a copy the
+ * provider may still keep: so the word is never "closed" (measured 2026-12-25:
+ * our storage had let go of it and the provider's copy still opened for 4 s).
+ */
+export type CopyLine =
+  | { what: string; kind: 'original' | 'resized'; open: number; not_in_our_storage: number; unknown: number }
+  | { what: string; kind: 'video'; permits_may_be_open: boolean }
 
 /**
  * Asks for every copy at its old address. "Open" is any answer that would show
@@ -100,8 +112,7 @@ export async function checkCopies(hold: Hold, head: HoldDeps['head']): Promise<C
   const lines: CopyLine[] = []
   for (const f of hold.files) {
     if (!isStored(f)) {
-      const open = hold.seconds_held < VIDEO_PERMIT_SECONDS ? 1 : 0
-      lines.push({ what: f.what, kind: 'video', open, closed: 1 - open, unknown: 0 })
+      lines.push({ what: f.what, kind: 'video', permits_may_be_open: hold.seconds_held < VIDEO_PERMIT_SECONDS })
       continue
     }
     const addresses = publicAddresses(f.bucket_id, f.object_path)
@@ -109,12 +120,27 @@ export async function checkCopies(hold: Hold, head: HoldDeps['head']): Promise<C
     for (const kind of ['original', 'resized'] as const) {
       const got = statuses.filter((_, i) => addresses[i].kind === kind)
       const open = got.filter((s) => s !== null && s < 400).length
-      const closed = got.filter((s) => s !== null && [400, 403, 404, 410].includes(s)).length
-      lines.push({ what: f.what, kind, open, closed, unknown: got.length - open - closed })
+      const gone = got.filter((s) => s !== null && [400, 403, 404, 410].includes(s)).length
+      lines.push({ what: f.what, kind, open, not_in_our_storage: gone, unknown: got.length - open - gone })
     }
   }
   return lines
 }
+
+const MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const diaUtc = (d: Date) => `${d.getUTCDate()} de ${MESES_ES[d.getUTCMonth()]} de ${d.getUTCFullYear()}`
+const horaUtc = (d: Date) => `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
+
+/** What the founder can tell the authority, word for word (Legal, 2026-12-25). Only once complete. */
+function sentenceForFounder(files: number, heldAt: string, purgedAt: string): string {
+  const held = new Date(heldAt)
+  const purged = new Date(purgedAt)
+  const when = diaUtc(held) === diaUtc(purged) ? `A las ${horaUtc(purged)}` : `El ${diaUtc(purged)} a las ${horaUtc(purged)}`
+  return `${files === 1 ? 'El archivo dejó' : `Los ${files} archivos dejaron`} de estar en nuestro almacenamiento el ${diaUtc(held)} a las ${horaUtc(held)} (UTC). ${when} pedimos borrar las copias de nuestro proveedor y esperamos 2 minutos. No podemos comprobar que no quede ninguna copia.`
+}
+const purgeRefused = (files: number) => files === 1
+  ? 'El archivo ya no está en nuestro almacenamiento, pero nuestro proveedor no aceptó borrar sus copias. Todavía podría abrirse. Hay que volver a pedirlo.'
+  : 'Los archivos ya no están en nuestro almacenamiento, pero nuestro proveedor no aceptó borrar sus copias. Todavía podrían abrirse. Hay que volver a pedirlo.'
 
 async function copiesAnswer(hold: Hold, deps: HoldDeps): Promise<HoldAnswer> {
   const stored = hold.files.filter(isStored)
@@ -125,13 +151,18 @@ async function copiesAnswer(hold: Hold, deps: HoldDeps): Promise<HoldAnswer> {
   let purged: boolean | null = null
   if (stored.length > 0 && hold.seconds_since_purge === null) purged = await purge()
   const copies = await checkCopies(hold, deps.head)
-  if (purged === null && copies.some((c) => c.kind !== 'video' && c.open > 0)) purged = await purge()
+  const files = copies.filter((c) => c.kind !== 'video')
+  if (purged === null && files.some((c) => c.open > 0)) purged = await purge()
 
   const settled = stored.length === 0 || (purged === null && (hold.seconds_since_purge ?? 0) >= PURGE_SETTLE_SECONDS)
-  const closed = copies.every((c) => c.open === 0 && c.unknown === 0)
-  const complete = settled && closed && hold.still_public.length === 0
+  const videoOpen = copies.some((c) => c.kind === 'video' && c.permits_may_be_open)
+  const complete = settled && !videoOpen && files.every((c) => c.open === 0 && c.unknown === 0) && hold.still_public.length === 0
   await deps.rpc('file_hold_copies', { p_hold_id: hold.id, p_all_closed: complete, p_purged: purged })
-  const videoOpen = copies.some((c) => c.kind === 'video' && c.open > 0)
+  const notes = [
+    ...(purged === false ? [purgeRefused(stored.length)] : []),
+    ...(complete && stored.length > 0 && hold.held_at && hold.copies_purged_at ? [sentenceForFounder(stored.length, hold.held_at, hold.copies_purged_at)] : []),
+    ...(videoOpen ? [VIDEO_NOTE] : []),
+  ]
   return {
     status: 200,
     // "ok" means the files are held. Only "complete" means that no copy opens,
@@ -141,7 +172,7 @@ async function copiesAnswer(hold: Hold, deps: HoldDeps): Promise<HoldAnswer> {
       ok: true, hold_id: hold.id, state: hold.state, complete, seconds: hold.seconds_held, still_public: hold.still_public,
       copies, checked_from: 'our server only',
       copies_elsewhere: purged === false ? 'could not be told to go: ask again' : settled ? 'told to go, time passed' : `told to go: ask again after ${PURGE_SETTLE_SECONDS} seconds`,
-      ...(videoOpen ? { note: VIDEO_NOTE } : {}),
+      ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
     },
   }
 }
@@ -253,23 +284,32 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
   return refuse('Unknown action')
 }
 
-export interface FileHoldReminderPayload { kind: 'file_hold_reminder'; report_id: string | null; held_since: string }
-
-const MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export interface FileHoldReminderPayload {
+  kind: 'file_hold_reminder'
+  report_id: string | null
+  held_since: string
+  /** 30, 60, 90: which reminder it is. */
+  days: number
+}
 
 // Spanish: only the founder reads it. It never says what the files are, nor how
-// many: one photo is two files.
-export function fileHoldReminder(p: FileHoldReminderPayload): { subject: string; lines: string[]; button?: { label: string; url: string }; foot: string } {
-  const d = new Date(p.held_since)
-  const desde = `${d.getUTCDate()} de ${MESES_ES[d.getUTCMonth()]} de ${d.getUTCFullYear()}`
+// many: one photo is two files. The days are said twice on purpose: an inbox
+// folds away a second email of the same case with the same words.
+export function fileHoldReminder(p: FileHoldReminderPayload): { subject: string; html: string; text: string } {
+  const title = 'Un caso con archivos retenidos'
+  const lead = `Los archivos de este caso están retenidos desde el ${diaUtc(new Date(p.held_since))}, hace ${p.days} días. Nadie puede abrirlos en Hockia y no se borran solos.`
+  const ask = 'Si la autoridad ya respondió por escrito, avísale a ingeniería. Si no, vuelve a preguntarle.'
+  const foot = `Te lo recordamos cada 30 días. Este es el aviso de los ${p.days} días.`
+  const url = p.report_id ? `https://inhockia.com/admin/reports?reporte=${encodeURIComponent(p.report_id)}` : null
+  const none = 'Este caso no tiene un reporte.'
   return {
     subject: 'Un caso con archivos retenidos: vuelve a preguntar a la autoridad',
-    lines: [
-      `Los archivos de este caso están retenidos desde el ${desde}. Nadie puede abrirlos en Hockia y no se borran solos.`,
-      'Si la autoridad ya respondió por escrito, avísale a ingeniería. Si no, vuelve a preguntarle.',
-      ...(p.report_id ? [] : ['Este caso no tiene un reporte.']),
-    ],
-    ...(p.report_id ? { button: { label: 'Ver el reporte', url: `https://inhockia.com/admin/reports?reporte=${encodeURIComponent(p.report_id)}` } } : {}),
-    foot: 'Te lo recordamos cada 30 días.',
+    html: emailShell({
+      language: 'es',
+      preview: `Hace ${p.days} días. Vuelve a preguntar a la autoridad.`,
+      inner: emailHeading(title, lead) + emailCard([emailSection('Qué hacer', ask), ...(url ? [] : [emailSection('Reporte', none)])]) + (url ? emailButton(url, 'Ver el reporte') : ''),
+      footer: foot,
+    }),
+    text: [title, lead, ask, url ? `Ver el reporte: ${url}` : none, foot].join('\n\n'),
   }
 }

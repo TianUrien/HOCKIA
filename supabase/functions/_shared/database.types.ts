@@ -9935,6 +9935,10 @@ export type Database = {
           match_type: string
         }[]
       }
+      note_owner_removed_held_video: {
+        Args: { p_video_id: string }
+        Returns: undefined
+      }
       outreach_status_priority: { Args: { p_status: string }; Returns: number }
       player_completeness_parts: {
         Args: { p: Database["public"]["Tables"]["profiles"]["Row"] }

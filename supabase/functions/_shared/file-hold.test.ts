@@ -66,8 +66,8 @@ Deno.test('copies: one that still opens, or that gave no answer, is never "compl
     const { deps } = fake({ file_hold_get: hold('held', [kept(BIG)], { seconds_held: 40 }) }, { head: (p) => Promise.resolve(p.includes('width=160&') ? status : 400) })
     const a = await handleFileHold({ action: 'check', hold_id: HOLD }, deps)
     assertEquals([a.body.ok, a.body.complete, a.body.seconds], [true, false, 40], String(status))
-    const [original, resized] = a.body.copies as { kind: string; open: number; closed: number; unknown: number }[]
-    assertEquals([original.kind, original.open, original.closed], ['original', 0, 1])
+    const [original, resized] = a.body.copies as { kind: string; open: number; not_in_our_storage: number; unknown: number }[]
+    assertEquals([original.kind, original.open, original.not_in_our_storage], ['original', 0, 1])
     assertEquals([resized.kind, resized.open > 0, resized.unknown > 0], ['resized', open > 0, unknown > 0], String(status))
   }
 })
@@ -93,7 +93,8 @@ Deno.test('copies: the sizes are the ones the app asks for', async () => {
   assert(jpg.includes('render/image/public/user-posts/a/b.jpg?width=24&resize=contain&quality=30&format=webp'))
   assert(jpg.includes('render/image/public/user-posts/a/b.jpg?width=1440&height=2500&resize=contain&quality=85&format=webp'))
   assert(publicAddresses('avatars', 'a/b.png').every((x) => !x.path.includes('format=')))
-  assertEquals((await checkCopies(hold('held', [BIG]), () => Promise.resolve(400)))[1].closed, jpg.length - 1)
+  const [, small] = await checkCopies(hold('held', [BIG]), () => Promise.resolve(400))
+  assertEquals(small, { what: 'photo 1', kind: 'resized', open: 0, not_in_our_storage: jpg.length - 1, unknown: 0 })
 })
 
 Deno.test('release: return puts every file back at its own address; delete removes only the held copies', async () => {
@@ -169,14 +170,18 @@ Deno.test('the old addresses are asked for with HEAD only', () => {
   assert(code.includes("{ method: 'HEAD'"))
 })
 
-Deno.test('the reminder never counts files, and opens the report', () => {
-  const r = fileHoldReminder({ kind: 'file_hold_reminder', report_id: REPORT, held_since: '2026-12-27T10:00:00Z' })
-  assertEquals(r.subject, 'Un caso con archivos retenidos: vuelve a preguntar a la autoridad')
-  assertEquals(r.lines[0], 'Los archivos de este caso están retenidos desde el 27 de diciembre de 2026. Nadie puede abrirlos en Hockia y no se borran solos.')
-  assertEquals(r.button, { label: 'Ver el reporte', url: `https://inhockia.com/admin/reports?reporte=${REPORT}` })
-  assertFalse(r.lines.join(' ').includes(REPORT))
-  const none = fileHoldReminder({ kind: 'file_hold_reminder', report_id: null, held_since: '2026-12-27T10:00:00Z' })
-  assertEquals([none.lines.at(-1), none.button], ['Este caso no tiene un reporte.', undefined])
+Deno.test('reminder: since when, how many days, the report, and nothing about what the files are', () => {
+  const at = (days: number, report_id: string | null = REPORT) => fileHoldReminder({ kind: 'file_hold_reminder', report_id, held_since: '2026-11-26T10:00:00Z', days })
+  const [first, second] = [at(30), at(60)]
+  assert(second.text.includes('retenidos desde el 26 de noviembre de 2026, hace 60 días. Nadie puede abrirlos en Hockia y no se borran solos.'))
+  assert(second.text.endsWith('Te lo recordamos cada 30 días. Este es el aviso de los 60 días.'))
+  // Same case, same subject: the words differ, or an inbox folds the second one away.
+  assertEquals(first.subject, second.subject)
+  assert(first.html !== second.html && first.text !== second.text)
+  for (const part of [second.html, second.text]) assert(part.includes(`/admin/reports?reporte=${REPORT}`))
+  assert(second.html.includes('color-scheme') && second.html.includes('/brand/email/'))
+  const none = at(30, null)
+  assert(none.text.includes('Este caso no tiene un reporte.') && !none.html.includes('reporte='))
 })
 
 Deno.test('copies elsewhere: complete needs two minutes since the last purge, which is not repeated', async () => {
@@ -210,4 +215,35 @@ Deno.test('a report about a profile holds nothing until someone says which photo
   const a = await handleFileHold(ask, deps)
   assertEquals([a.status, a.body.ok, a.body.items], [409, false, items])
   assertEquals(calls, ['file_hold_start'])
+})
+
+Deno.test('note: the sentence for the authority, with both times in UTC, only once complete', async () => {
+  const times = { held_at: '2026-12-25T18:32:05Z', copies_purged_at: '2026-12-25T18:33:10+00:00' }
+  const note = async (h: Hold, over: Partial<HoldDeps> = {}) => (await handleFileHold({ action: 'check', hold_id: HOLD }, fake({ file_hold_get: h }, over).deps)).body.note
+  assertEquals(await note(hold('held', [kept(BIG)], times)),
+    'El archivo dejó de estar en nuestro almacenamiento el 25 de diciembre de 2026 a las 18:32 (UTC). A las 18:33 pedimos borrar las copias de nuestro proveedor y esperamos 2 minutos. No podemos comprobar que no quede ninguna copia.')
+  assert(String(await note(hold('held', [kept(BIG), kept(SMALL)], times))).startsWith('Los 2 archivos dejaron de estar en nuestro almacenamiento el 25 de'))
+  // Asked again after midnight: the second time has its own date.
+  assert(String(await note(hold('held', [kept(BIG)], { ...times, copies_purged_at: '2026-12-26T00:05:00Z' }))).includes('El 26 de diciembre de 2026 a las 00:05 pedimos'))
+  assertEquals(await note(hold('held', [kept(BIG)], { ...times, seconds_since_purge: 119 })), undefined)
+  assertEquals(await note(hold('held', [kept(BIG)], times), { head: () => Promise.resolve(200) }), undefined)
+})
+
+Deno.test('note: a refused purge says so, and never the sentence for the authority', async () => {
+  const over = { purge: () => Promise.resolve(false) }
+  const body = async (files: HoldFile[]) => (await handleFileHold({ action: 'check', hold_id: HOLD }, fake({ file_hold_get: hold('held', files, { seconds_since_purge: null }) }, over).deps)).body
+  const one = await body([kept(BIG)])
+  assertEquals([one.complete, one.note], [false, 'El archivo ya no está en nuestro almacenamiento, pero nuestro proveedor no aceptó borrar sus copias. Todavía podría abrirse. Hay que volver a pedirlo.'])
+  assert(String((await body([kept(BIG), kept(SMALL)])).note).startsWith('Los archivos ya no están en nuestro almacenamiento'))
+})
+
+Deno.test('the answer never says "closed" about a file', async () => {
+  const { deps } = fake({ file_hold_get: hold('held', [kept(BIG), VIDEO]) })
+  assertFalse(JSON.stringify((await handleFileHold({ action: 'check', hold_id: HOLD }, deps)).body).includes('closed'))
+})
+
+Deno.test('video-delete says that the owner removed a held video, after checking that they own it', () => {
+  const src = read('../video-delete/index.ts')
+  assert(src.indexOf("row.user_id !== userId") < src.indexOf("rpc('note_owner_removed_held_video'"))
+  assert(src.indexOf('.delete()') < src.indexOf("rpc('note_owner_removed_held_video'"))
 })
