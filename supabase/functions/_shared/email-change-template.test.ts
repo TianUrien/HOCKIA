@@ -35,5 +35,6 @@ Deno.test('email change: a first email and a change, in both languages, with not
 Deno.test('email change: the same colours as the shared shell, light and dark, and logos that exist', async () => {
   for (const c of [EMAIL_LIGHT.bg, EMAIL_LIGHT.ink, EMAIL_LIGHT.mut, EMAIL_DARK.bg, EMAIL_DARK.ink, EMAIL_DARK.mut, EMAIL_BUTTON]) assertStringIncludes(file, c)
   assertStringIncludes(file, 'prefers-color-scheme: dark')
+  assert(!file.includes('<!--'), 'the auth server removes HTML comments: nothing may depend on one')
   for (const logo of file.match(/brand\/email\/[a-z0-9-]+\.png/g) ?? []) await Deno.stat(new URL(`../../../client/public/${logo}`, import.meta.url))
 })

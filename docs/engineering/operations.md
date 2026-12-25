@@ -550,6 +550,8 @@ Never run `supabase config push` against a hosted project: `config.toml` holds l
 
 `email_change.html` is on staging since 2026-12-25 and not on production yet. Its two logos (`hockia-lockup-ink-outline-96h.png`, `hockia-lockup-white-96h.png`) were not on inhockia.com that day, only on staging: publish the web first, check both answer `image/png`, then apply the template; the template asks for them on the project's own Site URL, so staging shows staging's. Until production has it, the member gets the provider's own mail, in English and without a logo. Its text "Open the link in both emails" depends on "Secure email change", which was on in production on 2026-12-25.
 
+A saved template takes minutes to be used: the auth server kept sending the previous one for at least a minute after the save and its own reload (staging, 2026-12-25). Check a real email about ten minutes later, in Resend, before calling it done.
+
 Asking again, or for another address, cancels the link sent before, but only once a minute has passed: before that the server answers `over_email_send_rate_limit` and the first link keeps working (staging, 2026-12-25).
 
 The link in these emails lasts as long as the project's email OTP expiry (3600 seconds on staging), so the templates say one hour.
