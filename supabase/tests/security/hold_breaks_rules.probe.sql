@@ -88,6 +88,22 @@ BEGIN
   UPDATE file_hold_files SET active = false WHERE hold_id = h; UPDATE file_holds SET state = 'deleted' WHERE id = h;
   o := o || E'\nprofile photo, and the founder''s word ok';
 
+  -- the sheet offers the reported photo only when it changed and nobody holds it
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_admin, 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text, true);
+  UPDATE profiles SET avatar_url = v_avatar WHERE id = v_player;
+  INSERT INTO user_reports (reporter_id, target_id, content_type, content_id, reason, category) VALUES (v_admin, v_player, 'user', v_player, 'probe', 'impersonation') RETURNING id INTO v_rep;
+  IF admin_get_report_detail(v_rep)->>'reported_photo' IS NOT NULL THEN RAISE EXCEPTION 'FAIL: offered though it did not change'; END IF;
+  UPDATE profiles SET avatar_url = v_url || 'avatars/' || v_player || '/newer.jpg', avatar_full_url = NULL WHERE id = v_player;
+  IF admin_get_report_detail(v_rep)->>'reported_photo' IS NULL THEN RAISE EXCEPTION 'FAIL: the reported photo is not offered'; END IF;
+  h := (file_hold_start(v_admin, v_rep, 'reported_photo', v_rep)->>'id')::uuid; UPDATE file_holds SET state = 'held' WHERE id = h;
+  j := admin_get_report_detail(v_rep);
+  IF j->>'reported_photo' IS NOT NULL OR NOT (j->>'held_open')::boolean THEN RAISE EXCEPTION 'FAIL: offered while it is held'; END IF;
+  PERFORM file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true);
+  j := admin_get_report_detail(v_rep);
+  IF (j->>'files_deleted_on')::date <> v_today + 30 OR (j->>'held_open')::boolean OR (admin_get_file_holds()->>'cases')::int <> (SELECT count(*) FROM file_holds WHERE state = 'held') THEN RAISE EXCEPTION 'FAIL: what the portal says: %', j; END IF;
+  PERFORM set_config('request.jwt.claims', '', true);
+  o := o || E'\nthe report sheet ok';
+
   -- 5. two files, one still shown: each by its own rule
   INSERT INTO storage.objects (bucket_id, name) VALUES ('gallery', v_player || '/probe-a.jpg'), ('gallery', v_player || '/probe-b.jpg');
   INSERT INTO gallery_photos (user_id, photo_url, order_index) VALUES (v_player, v_url || 'gallery/' || v_player || '/probe-a.jpg', 8);

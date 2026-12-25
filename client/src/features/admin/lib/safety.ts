@@ -54,6 +54,8 @@ export interface ReportDetail {
   held_open?: boolean
   /** The day those files are deleted, YYYY-MM-DD. */
   files_deleted_on?: string | null
+  /** Where the photo they reported is, when the profile shows another one now. */
+  reported_photo?: string | null
 }
 
 export type ReportAction = 'block' | 'takedown' | 'close'

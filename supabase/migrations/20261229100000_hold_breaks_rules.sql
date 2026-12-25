@@ -632,6 +632,12 @@ BEGIN
     'held_since', public.report_held_since(r.id),
     -- Some files still wait for an answer; others already have a deletion date.
     'held_open', EXISTS (SELECT 1 FROM file_holds h WHERE h.report_id = r.id AND h.state IN ('holding', 'held', 'releasing') AND h.delete_on IS NULL),
+    -- The profile shows another photo now, and nobody holds the reported one: the admin may ask to see it.
+    'reported_photo', CASE WHEN r.content_type = 'user' AND public.report_held_since(r.id) IS NULL THEN (
+      SELECT min(k.object_path) FROM reported_profile_photos k
+       WHERE k.report_id = r.id AND NOT file_address_in_use('avatars', k.object_path)
+         AND EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'avatars' AND o.name = k.object_path)
+         AND NOT EXISTS (SELECT 1 FROM file_hold_files f WHERE f.active AND f.bucket_id = 'avatars' AND f.object_path = k.object_path)) END,
     'files_deleted_on', (SELECT min(h.delete_on) FROM file_holds h WHERE h.report_id = r.id AND h.state IN ('waiting', 'releasing'))
   );
 END;

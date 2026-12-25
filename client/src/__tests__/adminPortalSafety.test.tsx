@@ -27,7 +27,7 @@ vi.mock('@/features/admin/api/blockApi', () => ({
   getWaitingEmails: () => api.getWaitingEmails(),
   setBlockEmail: vi.fn(),
 }))
-vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+vi.mock('@/lib/supabase', () => ({ supabase: { storage: { from: (bucket: string) => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files.test/${bucket}/${path}` } }) }) } } }))
 
 import { AdminReports } from '@/features/admin/pages/AdminReports'
 
@@ -325,6 +325,18 @@ describe('reviewing a report', () => {
     expect(held.queryByRole('link', { name: 'Abrir la publicación' })).not.toBeInTheDocument()
     expect(held.getByText('Bloquear la cuenta')).toBeInTheDocument()
     expect(held.getByText('Cerrar sin hacer nada')).toBeInTheDocument()
+  })
+
+  it('says that the profile photo changed, and loads the reported one only when asked', async () => {
+    api.getReportDetail.mockResolvedValue({ ...DETAIL, reported_photo: 'u1/old.jpg' } as never)
+    const sheet = await open()
+    expect(await sheet.findByText('La foto de perfil cambió después de este reporte.')).toBeInTheDocument()
+    expect(sheet.queryByRole('img', { name: 'Foto de perfil reportada' })).not.toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('button', { name: 'Ver la foto reportada' }))
+    const photo = sheet.getByRole('img', { name: 'Foto de perfil reportada' })
+    expect(photo.getAttribute('src')).toContain('u1/old.jpg')
+    fireEvent.error(photo)
+    expect(sheet.getByText('No se pudo cargar la foto.')).toBeInTheDocument()
   })
 
   it('says the day the files go instead of "held", and still offers no takedown', async () => {
