@@ -145,14 +145,67 @@ export function useChat({
   }, [conversation.id])
 
   // Draft management
+  //
+  // What is in the field right now, for the effect below: it must read the
+  // latest text without re-running on every keystroke.
+  const newMessageRef = useRef(newMessage)
+  newMessageRef.current = newMessage
+  /** The key and member the field's text belongs to. */
+  const draftOwnerRef = useRef<{ key: string; userId: string } | null>(null)
+
   useEffect(() => {
+    // The ref changes with the state: until the next render it would still
+    // hold the previous chat's text while the owner already is the new chat,
+    // and the save on close could put it under the wrong person.
+    const showDraft = (text: string) => { newMessageRef.current = text; setNewMessage(text) }
+    const previous = draftOwnerRef.current
+    draftOwnerRef.current = conversationDraftKey && currentUserId ? { key: conversationDraftKey, userId: currentUserId } : null
+
     if (!conversationDraftKey || !currentUserId) {
-      setNewMessage('')
+      showDraft('')
       return
     }
 
-    const draft = loadMessageDraft(currentUserId, conversationDraftKey)
-    setNewMessage(draft)
+    // Fault 81: a pending chat ("pending-<person>") becomes the real chat with
+    // the SAME person while the member types: the list of chats arrived, or
+    // their first message created the chat. The text follows them. Loading the
+    // real chat's (empty) draft over it lost what they were writing, silently.
+    // Any other change of key is another person's chat: nothing is carried.
+    const counterpartId = otherParticipantId ?? (participantOneId === currentUserId ? participantTwoId : participantOneId) ?? null
+    const samePerson =
+      previous !== null &&
+      previous.userId === currentUserId &&
+      counterpartId !== null &&
+      previous.key === `pending-${counterpartId}` &&
+      conversationDraftKey !== previous.key
+    if (samePerson) {
+      const typed = newMessageRef.current
+      // What is being typed wins; else what was saved under the pending chat.
+      const carried = typed.trim() ? typed : loadMessageDraft(currentUserId, previous.key)
+      clearMessageDraft(currentUserId, previous.key)
+      if (carried.trim()) {
+        saveMessageDraft(currentUserId, conversationDraftKey, carried)
+        showDraft(carried)
+        return
+      }
+    }
+
+    let draft = loadMessageDraft(currentUserId, conversationDraftKey)
+    // The same change can arrive as a fresh mount: the window was taken down
+    // for a moment and put back for the real chat. A draft left under this
+    // person's pending chat is theirs, so it moves here when this one is empty.
+    const pendingKey = counterpartId ? `pending-${counterpartId}` : null
+    if (!draft.trim() && pendingKey && pendingKey !== conversationDraftKey) {
+      const left = loadMessageDraft(currentUserId, pendingKey)
+      if (left.trim()) {
+        clearMessageDraft(currentUserId, pendingKey)
+        saveMessageDraft(currentUserId, conversationDraftKey, left)
+        draft = left
+      }
+    }
+    showDraft(draft)
+    // The participants change together with the key; reading them here needs no re-run of its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationDraftKey, currentUserId])
 
   useEffect(() => {
@@ -172,6 +225,15 @@ export function useChat({
       window.clearTimeout(handle)
     }
   }, [conversationDraftKey, currentUserId, newMessage])
+
+  // The draft is saved 400 ms after the last keystroke. A window that closes
+  // sooner (leaving the chat, or the page re-mounting it) saves it on the way
+  // out, so text typed a moment ago is never only in memory.
+  useEffect(() => () => {
+    const owner = draftOwnerRef.current
+    const typed = newMessageRef.current
+    if (owner && typed.trim()) saveMessageDraft(owner.userId, owner.key, typed)
+  }, [])
 
   const syncMessagesState = useCallback(
     (next: ChatMessage[] | ((prev: ChatMessage[]) => ChatMessage[])) => {
@@ -207,6 +269,11 @@ export function useChat({
     const fromCache = restoredForRef.current === conversation.id
     const silent = !fromCache && loadedForRef.current === conversation.id && messagesRef.current.length > 0
     if (!silent && !fromCache) setLoading(true)
+    // Fault 81: the member may send while this loads. Whatever was added to
+    // this chat after the fetch started (an optimistic or failed bubble, a
+    // realtime message) is not in the answer, and the answer must not remove it.
+    const onScreenAtStart = new Set(messagesRef.current.map(message => message.id))
+    const addedMeanwhile = (message: ChatMessage) => message.conversation_id === conversation.id && !onScreenAtStart.has(message.id)
     const pendingFetch = (async () => {
       try {
         Sentry.addBreadcrumb({
@@ -234,7 +301,15 @@ export function useChat({
         if (silent) {
           syncMessagesState(prev => mergeFetchedMessages(prev, fetched))
         } else {
-          syncMessagesState(fetched)
+          // The server's page replaces what was on screen when the fetch began
+          // (older cached rows it no longer returns go away), plus what was
+          // added meanwhile, unless the page already brings it (same send, by
+          // its idempotency key).
+          const fetchedKeys = new Set(fetched.map(message => message.idempotency_key).filter(Boolean))
+          syncMessagesState(prev => mergeFetchedMessages(
+            prev.filter(message => addedMeanwhile(message) && !(message.idempotency_key && fetchedKeys.has(message.idempotency_key))),
+            fetched,
+          ))
           oldestLoadedCursorRef.current = fetched[0]
             ? {
                 sentAt: fetched[0].sent_at,
@@ -255,7 +330,8 @@ export function useChat({
         })
         // Cached messages stay readable when the refresh fails.
         if (!silent && !fromCache) {
-          syncMessagesState([])
+          // Same rule when the load fails: a message sent meanwhile stays.
+          syncMessagesState(prev => prev.filter(addedMeanwhile))
           setHasMoreMessages(false)
         }
         return [] as Message[]
@@ -792,7 +868,15 @@ export function useChat({
         }
 
         syncMessagesState(prev => [...prev, optimisticMessage!])
-        setNewMessage('')
+        // Clear only what is being sent. The limit check and, for someone new,
+        // creating the chat take a moment: what the member added to the field
+        // meanwhile stays (fault 81).
+        setNewMessage(current => {
+          const typed = current.trimStart()
+          // Against the trimmed text that is sent: a field that begins with a
+          // space (dictation, a paste) was sent but stayed in the field.
+          return typed.startsWith(messageContent) ? typed.slice(messageContent.length).trimStart() : current
+        })
         clearMessageDraft(currentUserId, conversationDraftKey)
       } else {
         // Retry: reuse the on-screen bubble but send under a NEW idempotency
