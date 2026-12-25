@@ -7957,6 +7957,15 @@ export type Database = {
         Args: { p_brand_id: string }
         Returns: undefined
       }
+      storage_cleanup_eligible: {
+        Args: { p_grace?: unknown; p_limit?: number; p_max_attempts?: number }
+        Returns: {
+          attempts: number
+          bucket_id: string
+          id: string
+          object_path: string
+        }[]
+      }
       undo_dismiss_brand_offer: {
         Args: { p_offer_id: string }
         Returns: undefined
