@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS public.file_holds (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   -- No foreign keys: the hold outlives the report, the account, the post and the admin.
   report_id uuid,
-  subject text NOT NULL CHECK (subject IN ('post', 'profile_photo', 'video', 'opportunity_cover', 'files')),
+  subject text NOT NULL CHECK (subject IN ('post', 'profile_photo', 'gallery_photo', 'club_photo', 'journey_photo', 'video', 'opportunity_cover', 'files')),
   subject_id uuid,
   account_id uuid,
   state text NOT NULL DEFAULT 'holding' CHECK (state IN ('holding', 'held', 'releasing', 'returned', 'deleted', 'failed')),
@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS public.file_holds (
   held_at timestamptz NOT NULL DEFAULT now(),
   -- When every copy was last seen closed. Null: not checked, or one still opens.
   copies_closed_at timestamptz,
+  -- When the copies kept around the world were last told to go. Null: never, or it failed.
+  copies_purged_at timestamptz,
   release_result text CHECK (release_result IN ('return', 'delete')),
   release_reason text CHECK (release_reason IN ('authority_says_delete', 'authority_says_not_illegal', 'wrong_file')),
   answer_date date,
@@ -106,7 +108,7 @@ $$;
 REVOKE ALL ON FUNCTION public.assert_hold_admin(uuid) FROM PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- The files of a post, a profile photo, a video or a cover, by address.
+-- The files of a post, a photo, a video or a cover, by address.
 -- Nobody opens anything to find them. A file no longer stored is not listed.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.file_hold_targets(p_subject text, p_subject_id uuid)
@@ -132,6 +134,22 @@ AS $$
     SELECT 'profile photo (full)', 'avatars', extract_storage_path(p.avatar_full_url, 'avatars'), p.id
       FROM profiles p WHERE p_subject = 'profile_photo' AND p.id = p_subject_id
     UNION ALL
+    -- The picked file kept next to a fitted crest or logo (client lib/orgImage.ts).
+    SELECT 'profile photo (original)', 'avatars', regexp_replace(extract_storage_path(p.avatar_url, 'avatars'), '/(crest|logo)_fit_([0-9]+\.[A-Za-z]+)$', '/\1_orig_\2'), p.id
+      FROM profiles p WHERE p_subject = 'profile_photo' AND p.id = p_subject_id
+    UNION ALL
+    SELECT 'gallery photo', 'gallery', extract_storage_path(g.photo_url, 'gallery'), g.user_id
+      FROM gallery_photos g WHERE p_subject = 'gallery_photo' AND g.id = p_subject_id
+    UNION ALL
+    SELECT 'club photo', 'club-media', extract_storage_path(m.file_url, 'club-media'), m.club_id
+      FROM club_media m WHERE p_subject = 'club_photo' AND m.id = p_subject_id
+    UNION ALL
+    SELECT 'journey photo', 'journey', extract_storage_path(c.image_url, 'journey'), c.user_id
+      FROM career_history c WHERE p_subject = 'journey_photo' AND c.id = p_subject_id
+    UNION ALL
+    SELECT 'journey photo', 'journey', extract_storage_path(a.image_url, 'journey'), a.user_id
+      FROM umpire_appointments a WHERE p_subject = 'journey_photo' AND a.id = p_subject_id
+    UNION ALL
     SELECT 'cover', 'role-covers', extract_storage_path(o.cover_url, 'role-covers'), o.club_id
       FROM opportunities o WHERE p_subject = 'opportunity_cover' AND o.id = p_subject_id
   )
@@ -146,7 +164,37 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.file_hold_targets(text, uuid) FROM PUBLIC, anon, authenticated;
 
--- What a report is about, as a subject of a hold.
+-- What a profile shows, to say which one was reported: kind, position, upload
+-- date and id. Never an address. Position counts that kind only, in the order
+-- the app shows it (useGalleryPhotos, useClubMedia, useProfileVideos).
+CREATE OR REPLACE FUNCTION public.file_hold_profile_items(p_profile_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH items(subject, id, uploaded, pos) AS (
+    SELECT 'profile_photo', p.id, (SELECT o.created_at FROM storage.objects o WHERE o.bucket_id = 'avatars' AND o.name = extract_storage_path(p.avatar_url, 'avatars')), 1::bigint
+      FROM profiles p WHERE p.id = p_profile_id AND p.avatar_url IS NOT NULL
+    UNION ALL
+    SELECT 'gallery_photo', g.id, g.created_at, row_number() OVER (ORDER BY g.order_index DESC, g.created_at DESC) FROM gallery_photos g WHERE g.user_id = p_profile_id
+    UNION ALL
+    SELECT 'club_photo', m.id, m.created_at, row_number() OVER (ORDER BY m.order_index DESC, m.created_at DESC) FROM club_media m WHERE m.club_id = p_profile_id
+    UNION ALL
+    SELECT 'journey_photo', x.id, x.created_at, row_number() OVER (ORDER BY x.start_date DESC NULLS LAST, x.created_at DESC)
+      FROM (SELECT c.id, c.created_at, c.start_date FROM career_history c WHERE c.user_id = p_profile_id AND c.image_url IS NOT NULL
+            UNION ALL
+            SELECT a.id, a.created_at, a.start_date FROM umpire_appointments a WHERE a.user_id = p_profile_id AND a.image_url IS NOT NULL) x
+    UNION ALL
+    SELECT 'video', v.id, v.created_at, row_number() OVER (ORDER BY v.display_order DESC, v.created_at DESC) FROM player_videos v WHERE v.user_id = p_profile_id AND v.cf_uid IS NOT NULL
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object('subject', subject, 'position', pos, 'uploaded', uploaded, 'subject_id', id) ORDER BY subject, pos), '[]'::jsonb) FROM items
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_profile_items(uuid) FROM PUBLIC, anon, authenticated;
+
+-- What a report is about, as a subject of a hold. A report about a profile
+-- does not say which photo or video, so it has none.
 CREATE OR REPLACE FUNCTION public.file_hold_subject(p_report_id uuid, OUT subject text, OUT subject_id uuid)
 LANGUAGE plpgsql
 STABLE
@@ -158,13 +206,14 @@ DECLARE
 BEGIN
   SELECT * INTO r FROM user_reports x WHERE x.id = p_report_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Report not found'; END IF;
-  subject := CASE r.content_type WHEN 'post' THEN 'post' WHEN 'user' THEN 'profile_photo' WHEN 'video' THEN 'video' WHEN 'opportunity' THEN 'opportunity_cover' END;
-  subject_id := CASE WHEN r.content_type = 'user' THEN r.target_id ELSE r.content_id END;
+  subject := CASE r.content_type WHEN 'post' THEN 'post' WHEN 'video' THEN 'video' WHEN 'opportunity' THEN 'opportunity_cover' END;
+  subject_id := CASE WHEN subject IS NOT NULL THEN r.content_id END;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.file_hold_subject(uuid) FROM PUBLIC, anon, authenticated;
 
--- What is still public of the same post, photo or cover. Only stored files at
+-- What is still public of the same post, photo or cover: of what was held, and
+-- of what the report is about when it says it (a report about a profile does not). Only stored files at
 -- their public address are listed, so after a hold this must be empty.
 CREATE OR REPLACE FUNCTION public.file_hold_still_public(p_hold_id uuid)
 RETURNS jsonb
@@ -197,6 +246,7 @@ SET search_path = public
 AS $$
   SELECT to_jsonb(h) || jsonb_build_object(
     'seconds_held', extract(epoch FROM now() - h.held_at)::int,
+    'seconds_since_purge', extract(epoch FROM now() - h.copies_purged_at)::int,
     'still_public', file_hold_still_public(h.id),
     'files', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'what', f.what, 'bucket_id', f.bucket_id, 'object_path', f.object_path, 'stream_uid', f.stream_uid,
                                -- Already in the private bucket: a half-done attempt can be repeated.
@@ -240,9 +290,14 @@ BEGIN
     v_subject_id := NULL;
   ELSIF v_subject IS NULL THEN
     IF p_report_id IS NULL THEN RAISE EXCEPTION 'Say what to hold: a report, a subject or files'; END IF;
+    IF EXISTS (SELECT 1 FROM user_reports r WHERE r.id = p_report_id AND r.content_type = 'user') THEN
+      -- Never guess: holding the profile photo would leave the reported one public.
+      RETURN jsonb_build_object('state', 'needs_subject',
+                                'items', (SELECT file_hold_profile_items(r.target_id) FROM user_reports r WHERE r.id = p_report_id));
+    END IF;
     SELECT s.subject, s.subject_id INTO v_subject, v_subject_id FROM file_hold_subject(p_report_id) s;
     IF v_subject IS NULL OR v_subject_id IS NULL THEN RAISE EXCEPTION 'This report is not about something with files'; END IF;
-  ELSIF v_subject NOT IN ('post', 'profile_photo', 'video', 'opportunity_cover') OR v_subject_id IS NULL THEN
+  ELSIF v_subject NOT IN ('post', 'profile_photo', 'gallery_photo', 'club_photo', 'journey_photo', 'video', 'opportunity_cover') OR v_subject_id IS NULL THEN
     RAISE EXCEPTION 'Unknown subject';
   END IF;
 
@@ -341,18 +396,21 @@ $$;
 REVOKE ALL ON FUNCTION public.file_hold_finish(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.file_hold_finish(uuid) TO service_role;
 
--- Written after asking for every copy at its old address.
-CREATE OR REPLACE FUNCTION public.file_hold_copies(p_hold_id uuid, p_all_closed boolean)
+-- Written after asking for every copy at its old address. p_purged: true when
+-- the copies were told to go just now, false when that failed, null when it was not asked.
+CREATE OR REPLACE FUNCTION public.file_hold_copies(p_hold_id uuid, p_all_closed boolean, p_purged boolean DEFAULT NULL)
 RETURNS void
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  UPDATE file_holds SET copies_closed_at = CASE WHEN p_all_closed THEN coalesce(copies_closed_at, now()) END
+  UPDATE file_holds
+     SET copies_closed_at = CASE WHEN p_all_closed THEN coalesce(copies_closed_at, now()) END,
+         copies_purged_at = CASE WHEN p_purged IS NULL THEN copies_purged_at WHEN p_purged THEN now() END
    WHERE id = p_hold_id AND state = 'held'
 $$;
-REVOKE ALL ON FUNCTION public.file_hold_copies(uuid, boolean) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.file_hold_copies(uuid, boolean) TO service_role;
+REVOKE ALL ON FUNCTION public.file_hold_copies(uuid, boolean, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.file_hold_copies(uuid, boolean, boolean) TO service_role;
 
 -- ---------------------------------------------------------------------------
 -- Release. The table refuses "return" when the authority says delete, "delete"
@@ -360,9 +418,36 @@ GRANT EXECUTE ON FUNCTION public.file_hold_copies(uuid, boolean) TO service_role
 -- illegal" without the founder's "it does not break our rules".
 -- ---------------------------------------------------------------------------
 
--- Returning makes the file public again, so there must still be a place that
--- shows it: a post not deleted, the photo the profile still has, a video its
--- owner did not remove.
+-- Does something a member can see still show the file at this address? The
+-- nightly sweep's references (20261202120000), without the ones it keeps only to
+-- undo a takedown. Any other bucket: no, so the file stays held.
+CREATE OR REPLACE FUNCTION public.file_address_in_use(p_bucket text, p_path text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT CASE p_bucket
+    WHEN 'user-posts' THEN EXISTS (
+      SELECT 1 FROM user_posts up WHERE up.deleted_at IS NULL AND p_path IN (SELECT user_post_media_paths(up.images)))
+    WHEN 'avatars' THEN EXISTS (
+      SELECT 1 FROM profiles p WHERE p_path IN (
+        extract_storage_path(p.avatar_url, 'avatars'), extract_storage_path(p.avatar_full_url, 'avatars'),
+        regexp_replace(extract_storage_path(p.avatar_url, 'avatars'), '/(crest|logo)_fit_([0-9]+\.[A-Za-z]+)$', '/\1_orig_\2')))
+    WHEN 'gallery' THEN EXISTS (SELECT 1 FROM gallery_photos g WHERE extract_storage_path(g.photo_url, 'gallery') = p_path)
+    WHEN 'club-media' THEN EXISTS (SELECT 1 FROM club_media m WHERE extract_storage_path(m.file_url, 'club-media') = p_path)
+    WHEN 'journey' THEN EXISTS (SELECT 1 FROM career_history c WHERE extract_storage_path(c.image_url, 'journey') = p_path)
+                     OR EXISTS (SELECT 1 FROM umpire_appointments a WHERE extract_storage_path(a.image_url, 'journey') = p_path)
+    WHEN 'role-covers' THEN EXISTS (SELECT 1 FROM opportunities o WHERE extract_storage_path(o.cover_url, 'role-covers') = p_path)
+    ELSE false
+  END
+$$;
+REVOKE ALL ON FUNCTION public.file_address_in_use(text, text) FROM PUBLIC, anon, authenticated;
+
+-- Returning makes the files public again, so every one of them must still have
+-- a place that shows it: a post not deleted, the photo the profile still has, a
+-- photo still in the gallery, a video its owner did not remove.
 CREATE OR REPLACE FUNCTION public.file_hold_can_return(p_hold_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -370,18 +455,11 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT CASE h.subject
-    WHEN 'post' THEN EXISTS (SELECT 1 FROM user_posts up JOIN profiles p ON p.id = up.author_id WHERE up.id = h.subject_id AND up.deleted_at IS NULL)
-    WHEN 'profile_photo' THEN EXISTS (
-      SELECT 1 FROM profiles p JOIN file_hold_files f ON f.hold_id = h.id
-       WHERE p.id = h.subject_id AND f.bucket_id = 'avatars' AND f.object_path = extract_storage_path(p.avatar_url, 'avatars'))
-    WHEN 'video' THEN EXISTS (SELECT 1 FROM player_videos v JOIN profiles p ON p.id = v.user_id WHERE v.id = h.subject_id AND v.status <> 'removed')
-    WHEN 'opportunity_cover' THEN EXISTS (
-      SELECT 1 FROM opportunities o JOIN file_hold_files f ON f.hold_id = h.id
-       WHERE o.id = h.subject_id AND f.object_path = extract_storage_path(o.cover_url, 'role-covers'))
-    ELSE EXISTS (SELECT 1 FROM profiles p WHERE p.id = h.account_id)
-  END
-  FROM file_holds h WHERE h.id = p_hold_id
+  SELECT NOT EXISTS (
+    SELECT 1 FROM file_hold_files f
+     WHERE f.hold_id = p_hold_id
+       AND NOT CASE WHEN f.stream_uid IS NULL THEN file_address_in_use(f.bucket_id, f.object_path)
+                    ELSE EXISTS (SELECT 1 FROM player_videos v WHERE v.id = f.video_id AND v.status <> 'removed') END)
 $$;
 REVOKE ALL ON FUNCTION public.file_hold_can_return(uuid) FROM PUBLIC, anon, authenticated;
 

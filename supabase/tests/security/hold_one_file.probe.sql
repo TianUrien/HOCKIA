@@ -7,11 +7,11 @@ BEGIN;
 DO $t$
 DECLARE
   o text := ''; v_admin uuid; v_target uuid; v_post uuid; v_report uuid; v_path text; v_hold uuid; j jsonb; v_vid uuid; v_n int; v_s text; v_files int;
-  v_paths text[]; v_avatar text; fn text;
+  v_paths text[]; v_avatar text; v_photo uuid; v_report2 uuid; fn text;
 BEGIN
   -- 1. who can do what
   FOR fn IN SELECT p.oid::regprocedure::text FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
-             AND (p.proname LIKE 'file\_hold%' OR p.proname IN ('run_file_hold', 'report_held_since', 'assert_hold_admin', 'queue_file_hold_reminders')) LOOP
+             AND (p.proname LIKE 'file\_hold%' OR p.proname IN ('file_address_in_use', 'run_file_hold', 'report_held_since', 'assert_hold_admin', 'queue_file_hold_reminders')) LOOP
     IF has_function_privilege('anon', fn, 'execute') OR has_function_privilege('authenticated', fn, 'execute') THEN RAISE EXCEPTION 'FAIL: % can be run by members', fn; END IF;
   END LOOP;
   IF has_function_privilege('anon', 'admin_get_file_holds()', 'execute') THEN RAISE EXCEPTION 'FAIL: visitors read the count'; END IF;
@@ -168,7 +168,39 @@ BEGIN
   IF file_hold_can_return(v_hold) IS NOT FALSE THEN RAISE EXCEPTION 'FAIL: a photo nobody shows would go back'; END IF;
   o := o || E'\nprofile photo, ' || v_n || ' file(s), not returned once changed ok';
 
-  -- 11. video: nothing to move, survives its row, ends only with Cloudflare''s word
+  -- 11. a report about a profile: says what there is, holds nothing until told which
+  SELECT p.id INTO v_target FROM profiles p WHERE p.role = 'player' AND p.id <> v_admin AND NOT EXISTS (SELECT 1 FROM gallery_photos g WHERE g.user_id = p.id) LIMIT 1;
+  INSERT INTO storage.objects (bucket_id, name) SELECT 'gallery', v_target || '/probe' || n || '.jpg' FROM generate_series(1, 3) n;
+  INSERT INTO gallery_photos (user_id, photo_url, order_index) SELECT v_target, 'https://x.supabase.co/storage/v1/object/public/gallery/' || v_target || '/probe' || n || '.jpg', n FROM generate_series(1, 3) n;
+  INSERT INTO user_reports (reporter_id, target_id, content_type, content_id, reason, category) VALUES (v_admin, v_target, 'user', v_target, 'probe', 'inappropriate_content') RETURNING id INTO v_report2;
+  SELECT count(*) INTO v_n FROM file_holds;
+  j := file_hold_start(v_admin, v_report2);
+  IF j->>'state' <> 'needs_subject' OR (SELECT count(*) FROM file_holds) <> v_n THEN RAISE EXCEPTION 'FAIL: guessed, %', j; END IF;
+  IF j::text ~ 'http|/storage/|\.(jpe?g|png|webp)' THEN RAISE EXCEPTION 'FAIL: the list has an address'; END IF;
+  SELECT (x->>'subject_id')::uuid INTO v_photo FROM jsonb_array_elements(j->'items') x WHERE x->>'subject' = 'gallery_photo' AND (x->>'position')::int = 3;
+  IF v_photo IS DISTINCT FROM (SELECT g.id FROM gallery_photos g WHERE g.user_id = v_target ORDER BY g.order_index DESC, g.created_at DESC OFFSET 2 LIMIT 1) THEN RAISE EXCEPTION 'FAIL: the third photo is another one'; END IF;
+  j := file_hold_start(v_admin, v_report2, 'gallery_photo', v_photo); v_hold := (j->>'id')::uuid;
+  UPDATE storage.objects s SET bucket_id = 'held-files', name = v_hold || '/' || f.id FROM file_hold_files f WHERE f.hold_id = v_hold AND s.bucket_id = f.bucket_id AND s.name = f.object_path;
+  j := file_hold_finish(v_hold);
+  IF j->>'state' <> 'held' OR j->'still_public' <> '[]'::jsonb THEN RAISE EXCEPTION 'FAIL: gallery photo, %', j; END IF;
+  IF NOT file_hold_can_return(v_hold) THEN RAISE EXCEPTION 'FAIL: gallery photo could go back'; END IF;
+  DELETE FROM gallery_photos WHERE id = v_photo;
+  IF file_hold_can_return(v_hold) IS NOT FALSE THEN RAISE EXCEPTION 'FAIL: a photo out of the gallery would go back'; END IF;
+  o := o || E'\nprofile report asks which photo, the third is the third, not returned once deleted ok';
+
+  -- 12. when the copies were last told to go
+  PERFORM file_hold_copies(v_hold, false, true);
+  j := file_hold_get(v_hold);
+  IF (j->>'seconds_since_purge')::int <> 0 THEN RAISE EXCEPTION 'FAIL: purge time %', j; END IF;
+  PERFORM file_hold_copies(v_hold, true, NULL);
+  j := file_hold_get(v_hold);
+  IF j->>'copies_closed_at' IS NULL OR j->>'seconds_since_purge' IS NULL THEN RAISE EXCEPTION 'FAIL: closed %', j; END IF;
+  PERFORM file_hold_copies(v_hold, false, false);
+  j := file_hold_get(v_hold);
+  IF j->>'copies_closed_at' IS NOT NULL OR j->>'seconds_since_purge' IS NOT NULL THEN RAISE EXCEPTION 'FAIL: failed purge %', j; END IF;
+  o := o || E'\npurge times ok';
+
+  -- 13. video: nothing to move, survives its row, ends only with Cloudflare''s word
   SELECT v.id INTO v_vid FROM player_videos v WHERE v.cf_uid IS NOT NULL LIMIT 1;
   IF v_vid IS NULL THEN o := o || E'\nvideo: none on this database, not tried'; ELSE
     j := file_hold_start(v_admin, v_report, 'video', v_vid); v_hold := (j->>'id')::uuid;

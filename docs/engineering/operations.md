@@ -662,16 +662,22 @@ founder first. The founder decides and gives the report number; engineering
 runs it. **Nobody opens, downloads, copies or sends a file**, and the steps
 below never need it. There is no button in the portal, on purpose.
 
-One hold is one case: a post, a profile photo, a video or an opportunity
-cover. One photo is several files (large and small), found from the report and
-held together, all or nothing.
+One hold is one case: a post, one photo, a video or an opportunity cover. One
+photo can be several files (large, small, the original of a crest), found from
+the report and held together, all or nothing.
 
 **Order: block the account first**, from Seguridad. Until the block, the person
 can still delete the file. Do not take the post down.
 
 1. Hold: `select run_file_hold('{"action":"hold","admin_id":"<founder id>","report_id":"<report id>"}');`
-   To hold something else than what the report is about, add `"subject":"post"`
-   (or `profile_photo`, `video`, `opportunity_cover`) and `"subject_id":"<id>"`.
+   **A report about a profile does not say which photo or video.** The answer is
+   409 and lists what the profile has: kind, position, upload date and id, never
+   an address. Send the founder that list. They say which one, by kind and
+   position ("la tercera foto de la galería"; each kind is counted apart, in the
+   order the app shows it). Engineering does not look.
+   Then add `"subject":"gallery_photo"` and `"subject_id":"<id>"`. Subjects:
+   `post`, `profile_photo` (id of the profile), `gallery_photo`, `club_photo`,
+   `journey_photo`, `video`, `opportunity_cover`.
    Last resort, exact addresses: `"files":[{"bucket":"user-posts","path":"<path>"}]`.
 2. Read the answer by the number it returned:
    `select status_code, content from net._http_response where id = <number>;`
@@ -679,7 +685,11 @@ can still delete the file. Do not take the post down.
    - state `failed`: nothing is held, `error` names the file. Ask again.
    - state `holding`: some files moved and some did not. They stay protected.
      Ask again: it moves only what is missing.
-3. **Not finished until `complete` is true.** `still_public` names any file of
+3. **Not finished until `complete` is true**, which takes at least two minutes.
+   Supabase keeps copies in servers around the world; the function tells them to
+   go, which takes up to 60 seconds, and asks from our server only
+   (`checked_from`). `copies_elsewhere` says whether that was accepted; asking
+   again repeats it for whatever still opens. `still_public` names any file of
    the same content that was left out: hold it too. `copies` lists, for each file, the
    original and the resized copies that still open (`open`), no longer open
    (`closed`) or gave no answer (`unknown`), and `seconds` since the hold. Ask
@@ -711,7 +721,8 @@ report: the hold has its own state and does not touch the report's.
 
 A return is never automatic, because it makes the file public again at its old
 address. It is refused, and the file stays held, when the content breaks our
-rules or when the post, photo, video or account is gone meanwhile. What to do
+rules or when nothing shows every one of its files any more (post, photo, video
+or account gone, or a photo changed meanwhile). What to do
 with such a file, and how long the record is kept after a hold ends, wait for
 the founder (2026-12-25): nothing deletes a record today.
 

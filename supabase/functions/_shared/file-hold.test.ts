@@ -19,6 +19,7 @@ function fake(answers: Record<string, unknown>, over: Partial<HoldDeps> = {}) {
     move: (b, f, t, d) => { calls.push(`move ${b}/${f} -> ${d}/${t}`); return Promise.resolve({ error: null }) },
     remove: (b, p) => { calls.push(`remove ${b}/${p.join(',')}`); return Promise.resolve({ error: null }) },
     deleteVideo: (u) => { calls.push(`video ${u}`); return Promise.resolve('deleted') },
+    purge: (b, p) => { calls.push(`purge ${b}/${p}`); return Promise.resolve(true) },
     head: () => Promise.resolve(400),
     ...over,
   }
@@ -28,14 +29,15 @@ const BIG: HoldFile = { id: 'f1', what: 'photo 1', bucket_id: 'user-posts', obje
 const SMALL: HoldFile = { id: 'f2', what: 'photo 1 (small)', bucket_id: 'user-posts', object_path: 'a/b_thumb.jpg', stream_uid: null, kept: false }
 const VIDEO: HoldFile = { id: 'f3', what: 'video', bucket_id: null, object_path: null, stream_uid: 'uid', kept: false }
 const kept = (f: HoldFile) => ({ ...f, kept: true })
-const hold = (state: string, files: HoldFile[], over: Partial<Hold> = {}): Hold => ({ id: HOLD, state, release_result: null, seconds_held: 0, still_public: [], files, ...over })
+const hold = (state: string, files: HoldFile[], over: Partial<Hold> = {}): Hold => ({ id: HOLD, state, release_result: null, seconds_held: 300, seconds_since_purge: 300, still_public: [], files, ...over })
 const ask = { action: 'hold', admin_id: ADMIN, report_id: REPORT }
 
 Deno.test('hold: every file of the case is moved, then checked, then every copy is asked for', async () => {
   const { calls, deps } = fake({ file_hold_start: hold('holding', [BIG, SMALL]), file_hold_finish: { state: 'held', left: [], still_public: [] } })
   const a = await handleFileHold(ask, deps)
-  assertEquals([a.status, a.body.ok, a.body.state, a.body.complete], [200, true, 'held', true])
-  assertEquals(calls, ['file_hold_start', `move user-posts/a/b.jpg -> held-files/${HOLD}/f1`, `move user-posts/a/b_thumb.jpg -> held-files/${HOLD}/f2`, 'file_hold_finish', 'file_hold_copies'])
+  // Held at once; finished only after the copies in other countries had time to go.
+  assertEquals([a.status, a.body.ok, a.body.state, a.body.complete], [200, true, 'held', false])
+  assertEquals(calls, ['file_hold_start', `move user-posts/a/b.jpg -> held-files/${HOLD}/f1`, `move user-posts/a/b_thumb.jpg -> held-files/${HOLD}/f2`, 'file_hold_finish', 'purge user-posts/a/b.jpg', 'purge user-posts/a/b_thumb.jpg', 'file_hold_copies'])
 })
 
 Deno.test('hold: all or nothing. One file that does not move sends the others back, and the answer names it', async () => {
@@ -175,4 +177,37 @@ Deno.test('the reminder never counts files, and opens the report', () => {
   assertFalse(r.lines.join(' ').includes(REPORT))
   const none = fileHoldReminder({ kind: 'file_hold_reminder', report_id: null, held_since: '2026-12-27T10:00:00Z' })
   assertEquals([none.lines.at(-1), none.button], ['Este caso no tiene un reporte.', undefined])
+})
+
+Deno.test('copies elsewhere: complete needs two minutes since the last purge, which is not repeated', async () => {
+  for (const [since, complete] of [[0, false], [119, false], [120, true]] as const) {
+    const { calls, deps } = fake({ file_hold_get: hold('held', [kept(BIG)], { seconds_since_purge: since }) })
+    const a = await handleFileHold({ action: 'check', hold_id: HOLD }, deps)
+    assertEquals([a.body.complete, a.body.checked_from], [complete, 'our server only'], String(since))
+    assertEquals(calls, ['file_hold_get', 'file_hold_copies'])
+  }
+})
+
+Deno.test('copies elsewhere: what still opens is purged again, and the two minutes start again', async () => {
+  const { calls, deps } = fake({ file_hold_get: hold('held', [kept(BIG)]) }, { head: () => Promise.resolve(200) })
+  const a = await handleFileHold({ action: 'check', hold_id: HOLD }, deps)
+  assertEquals([a.body.complete, a.body.copies_elsewhere], [false, 'told to go: ask again after 120 seconds'])
+  assertEquals(calls, ['file_hold_get', 'purge user-posts/a/b.jpg', 'file_hold_copies'])
+})
+
+Deno.test('copies elsewhere: a purge that failed is said, never complete, and tried again', async () => {
+  let given: unknown
+  const { deps } = fake({ file_hold_get: hold('held', [kept(BIG)], { seconds_since_purge: null }) }, { purge: () => Promise.resolve(false) })
+  const rpc = deps.rpc
+  deps.rpc = (name, args) => { if (name === 'file_hold_copies') given = args.p_purged; return rpc(name, args) }
+  const a = await handleFileHold({ action: 'check', hold_id: HOLD }, deps)
+  assertEquals([a.body.complete, a.body.copies_elsewhere, given], [false, 'could not be told to go: ask again', false])
+})
+
+Deno.test('a report about a profile holds nothing until someone says which photo', async () => {
+  const items = [{ subject: 'gallery_photo', position: 3, uploaded: '2026-12-01T10:00:00Z', subject_id: ADMIN }]
+  const { calls, deps } = fake({ file_hold_start: { state: 'needs_subject', items } })
+  const a = await handleFileHold(ask, deps)
+  assertEquals([a.status, a.body.ok, a.body.items], [409, false, items])
+  assertEquals(calls, ['file_hold_start'])
 })

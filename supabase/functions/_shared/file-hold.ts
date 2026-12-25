@@ -8,6 +8,8 @@
 export const HELD_BUCKET = 'held-files'
 /** A permit already given for a video lasts this long (video-playback-token). */
 export const VIDEO_PERMIT_SECONDS = 60 * 60
+/** A purge takes up to 60 seconds to reach every server (Supabase docs); twice that, to be sure. */
+export const PURGE_SETTLE_SECONDS = 120
 export const VIDEO_NOTE = 'Este video todavía podría reproducirse hasta 60 minutos. Díselo a la autoridad.'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -45,6 +47,8 @@ export interface Hold {
   state: string
   release_result: 'return' | 'delete' | null
   seconds_held: number
+  /** Since the copies around the world were last told to go. Null: never, or it failed. */
+  seconds_since_purge: number | null
   /** Files of the same content that are still at their public address. */
   still_public: string[]
   files: HoldFile[]
@@ -57,6 +61,8 @@ export interface HoldDeps {
   move: (bucket: string, from: string, to: string, destinationBucket: string) => Promise<Err>
   remove: (bucket: string, paths: string[]) => Promise<Err>
   deleteVideo: (uid: string) => Promise<'deleted' | 'skipped' | 'failed'>
+  /** Tells every server to drop its copy of a public file, resized ones included. True when accepted. */
+  purge: (bucket: string, path: string) => Promise<boolean>
   /** Status of a HEAD request to a public storage address; null when it got no answer. */
   head: (path: string) => Promise<number | null>
 }
@@ -111,15 +117,32 @@ export async function checkCopies(hold: Hold, head: HoldDeps['head']): Promise<C
 }
 
 async function copiesAnswer(hold: Hold, deps: HoldDeps): Promise<HoldAnswer> {
+  const stored = hold.files.filter(isStored)
+  const purge = async () => (await Promise.all(stored.map((f) => deps.purge(f.bucket_id, f.object_path)))).every(Boolean)
+
+  // Servers in other countries keep their own copy, and a HEAD from here only
+  // asks the nearest one. So the copies are told to go, and time must pass.
+  let purged: boolean | null = null
+  if (stored.length > 0 && hold.seconds_since_purge === null) purged = await purge()
   const copies = await checkCopies(hold, deps.head)
-  const complete = hold.still_public.length === 0 && copies.every((c) => c.open === 0 && c.unknown === 0)
-  await deps.rpc('file_hold_copies', { p_hold_id: hold.id, p_all_closed: complete })
+  if (purged === null && copies.some((c) => c.kind !== 'video' && c.open > 0)) purged = await purge()
+
+  const settled = stored.length === 0 || (purged === null && (hold.seconds_since_purge ?? 0) >= PURGE_SETTLE_SECONDS)
+  const closed = copies.every((c) => c.open === 0 && c.unknown === 0)
+  const complete = settled && closed && hold.still_public.length === 0
+  await deps.rpc('file_hold_copies', { p_hold_id: hold.id, p_all_closed: complete, p_purged: purged })
   const videoOpen = copies.some((c) => c.kind === 'video' && c.open > 0)
   return {
     status: 200,
-    // "ok" means the files are held. Only "complete" means that no copy opens
-    // and that nothing else of the same content is public.
-    body: { ok: true, hold_id: hold.id, state: hold.state, complete, seconds: hold.seconds_held, still_public: hold.still_public, copies, ...(videoOpen ? { note: VIDEO_NOTE } : {}) },
+    // "ok" means the files are held. Only "complete" means that no copy opens,
+    // that the copies elsewhere had time to go, and that nothing else of the
+    // same content is public.
+    body: {
+      ok: true, hold_id: hold.id, state: hold.state, complete, seconds: hold.seconds_held, still_public: hold.still_public,
+      copies, checked_from: 'our server only',
+      copies_elsewhere: purged === false ? 'could not be told to go: ask again' : settled ? 'told to go, time passed' : `told to go: ask again after ${PURGE_SETTLE_SECONDS} seconds`,
+      ...(videoOpen ? { note: VIDEO_NOTE } : {}),
+    },
   }
 }
 
@@ -152,6 +175,9 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
     })
     if (error) return refuse(error.message)
     const hold = data as Hold
+    if (hold.state === 'needs_subject') {
+      return { status: 409, body: { ok: false, error: 'This report is about a whole profile: say which photo or video (subject and subject_id)', items: (data as { items: unknown }).items } }
+    }
     if (hold.state === 'held') return copiesAnswer(hold, deps)
     if (hold.state !== 'holding') return { status: 409, body: { ok: false, hold_id: hold.id, state: hold.state } }
 
@@ -175,7 +201,7 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
     if (state !== 'held') {
       return { status: 500, body: { ok: false, hold_id: hold.id, state, not_held: left, error: problem ?? 'A file is not where it should be' } }
     }
-    return copiesAnswer({ ...hold, state, still_public, seconds_held: 0 }, deps)
+    return copiesAnswer({ ...hold, state, still_public, seconds_held: 0, seconds_since_purge: null }, deps)
   }
 
   if (input.action === 'release') {

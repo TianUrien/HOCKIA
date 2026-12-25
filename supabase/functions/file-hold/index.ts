@@ -43,6 +43,17 @@ Deno.serve(async (req: Request) => {
       move: async (bucket, from, to, destinationBucket) => ({ error: (await supabase.storage.from(bucket).move(from, to, { destinationBucket })).error }),
       remove: async (bucket, paths) => ({ error: (await supabase.storage.from(bucket).remove(paths)).error }),
       deleteVideo: (uid) => deleteStreamAsset(uid, '[file-hold]', { releasingHold: true }),
+      purge: async (bucket, path) => {
+        try {
+          const file = supabase.storage.from(bucket)
+          const done = await Promise.all([file.purgeCache(path), file.purgeCache(path, { transformations: true })])
+          for (const { error } of done) if (error) console.error('[file-hold] purge failed', error.message)
+          return done.every(({ error }) => !error)
+        } catch (err) {
+          console.error('[file-hold] purge failed', err instanceof Error ? err.message : 'unknown')
+          return false
+        }
+      },
       head: async (path) => {
         try {
           // No key: exactly what a visitor would get.
