@@ -4,7 +4,7 @@
 BEGIN;
 DO $t$
 DECLARE
-  o text := ''; v_admin uuid; v_player uuid; v_club uuid; h uuid; h2 uuid; v_rep uuid; v_post uuid; v_photo uuid; v_opp uuid; v_vid uuid; v_n int; fn text; j jsonb; v_a uuid; v_b uuid; v_avatar text; v_cards int;
+  o text := ''; v_admin uuid; v_player uuid; h uuid; h2 uuid; v_rep uuid; v_post uuid; v_photo uuid; v_opp uuid; v_vid uuid; fn text; j jsonb; v_a uuid; v_b uuid; v_avatar text;
   v_today date := (now() AT TIME ZONE 'utc')::date; v_url constant text := 'https://ivjkdaylalhsteyyclvl.supabase.co/storage/v1/object/public/';
   u constant text := repeat('d', 32);
 BEGIN
@@ -16,7 +16,6 @@ BEGIN
   o := o || E'\nclosed to members ok';
   SELECT x.id INTO v_admin FROM auth.users x WHERE (x.raw_app_meta_data->>'is_admin')::boolean IS TRUE LIMIT 1;
   SELECT p.id INTO v_player FROM profiles p WHERE p.role = 'player' AND p.id <> v_admin AND p.avatar_url IS NOT NULL AND EXISTS (SELECT 1 FROM file_hold_targets('profile_photo', p.id)) AND NOT coalesce(p.is_blocked, false) LIMIT 1;
-  SELECT p.id INTO v_club FROM profiles p WHERE p.role = 'club' LIMIT 1;
 
   -- 1. a post with a photo: comes down, waits, undo publishes nothing, return puts it back
   INSERT INTO storage.objects (bucket_id, name) VALUES ('user-posts', v_player || '/probe-1.jpg');
@@ -32,7 +31,6 @@ BEGIN
   IF (SELECT deleted_at FROM user_posts WHERE id = v_post) IS NULL OR NOT EXISTS (SELECT 1 FROM content_takedowns WHERE content_id = v_post) THEN RAISE EXCEPTION 'FAIL: the post is still live'; END IF;
   IF report_held_since(v_rep) IS NULL OR NOT content_has_held_files('post', v_post) THEN RAISE EXCEPTION 'FAIL: not protected while it waits'; END IF;
   UPDATE file_holds SET held_at = now() - interval '61 days' WHERE id = h;
-  UPDATE app_settings SET value = 'probe@example.invalid' WHERE key = 'admin_digest_email';
   PERFORM queue_file_hold_reminders();
   IF EXISTS (SELECT 1 FROM admin_digest_queue WHERE payload->>'report_id' = v_rep::text) THEN RAISE EXCEPTION 'FAIL: reminded while it waits'; END IF;
   IF file_holds_due() <> '[]'::jsonb THEN RAISE EXCEPTION 'FAIL: due today'; END IF;
@@ -41,7 +39,9 @@ BEGIN
   IF file_hold_original(h) <> 'there' THEN RAISE EXCEPTION 'FAIL: undone, and it has nowhere to go: %', file_hold_original(h); END IF;
   PERFORM file_hold_release_start(h, v_admin, v_rep, 'return', 'authority_says_not_illegal', v_today, false);
   UPDATE storage.objects SET bucket_id = 'user-posts', name = v_player || '/probe-1.jpg' WHERE bucket_id = 'held-files' AND name LIKE h || '/%';
-  IF file_hold_release_finish(h)->>'state' <> 'returned' OR (SELECT deleted_at FROM user_posts WHERE id = v_post) IS NOT NULL
+  -- On its own line: one statement does not see what a function in it changed.
+  j := file_hold_release_finish(h);
+  IF j->>'state' <> 'returned' OR (SELECT deleted_at FROM user_posts WHERE id = v_post) IS NOT NULL
      OR (SELECT restored_at FROM content_takedowns WHERE content_id = v_post) IS NULL OR EXISTS (SELECT 1 FROM storage_cleanup_queue WHERE object_path = v_player || '/probe-1.jpg' AND processed_at IS NULL) THEN RAISE EXCEPTION 'FAIL: return did not put the post back'; END IF;
   o := o || E'\npost: down, undo, return ok';
 
@@ -69,7 +69,8 @@ BEGIN
   IF file_hold_release_finish(h)->>'state' <> 'waiting' THEN RAISE EXCEPTION 'FAIL: a night that deleted nothing must try again'; END IF;
   PERFORM file_holds_due();
   DELETE FROM storage.objects WHERE bucket_id = 'held-files' AND name LIKE h || '/%';
-  IF file_hold_release_finish(h)->>'state' <> 'deleted' OR EXISTS (SELECT 1 FROM file_hold_taken) THEN RAISE EXCEPTION 'FAIL: not deleted, or its text stayed'; END IF;
+  j := file_hold_release_finish(h);
+  IF j->>'state' <> 'deleted' OR EXISTS (SELECT 1 FROM file_hold_taken) THEN RAISE EXCEPTION 'FAIL: not deleted, or its text stayed'; END IF;
   o := o || E'\ngallery photo: gone from the gallery, back as it was, deleted on its day ok';
 
   -- 3. a profile photo: no empty photo, and never over a newer one
@@ -119,7 +120,8 @@ BEGIN
   j := file_hold_release_start(h, v_admin, NULL, 'delete', 'wrong_file', p_file_ids => ARRAY[v_b]); h2 := (j->>'id')::uuid;
   IF h2 = h OR NOT (j->'files'->0->>'kept')::boolean OR j->'files'->0->>'folder' <> h::text THEN RAISE EXCEPTION 'FAIL: the split lost the copy: %', j; END IF;
   DELETE FROM storage.objects WHERE bucket_id = 'held-files' AND name = h || '/' || v_b;
-  IF file_hold_release_finish(h2)->>'state' <> 'deleted' OR file_hold_original(h) <> 'there' THEN RAISE EXCEPTION 'FAIL: the rest'; END IF;
+  j := file_hold_release_finish(h2);
+  IF j->>'state' <> 'deleted' OR file_hold_original(h) <> 'there' THEN RAISE EXCEPTION 'FAIL: the rest'; END IF;
   o := o || E'\nsome shown and some not ok';
 
   -- 6. a video and a cover
@@ -130,7 +132,8 @@ BEGIN
   UPDATE file_holds SET delete_on = v_today WHERE id = h; PERFORM file_holds_due();
   IF file_hold_release_finish(h, false)->>'state' <> 'waiting' THEN RAISE EXCEPTION 'FAIL: Cloudflare refused and it says deleted'; END IF;
   PERFORM file_holds_due();
-  IF file_hold_release_finish(h, true)->>'state' <> 'deleted' OR NOT EXISTS (SELECT 1 FROM kept_videos WHERE stream_uid = u AND deleted_at IS NOT NULL) THEN RAISE EXCEPTION 'FAIL: the video'; END IF;
+  j := file_hold_release_finish(h, true);
+  IF j->>'state' <> 'deleted' OR NOT EXISTS (SELECT 1 FROM kept_videos WHERE stream_uid = u AND deleted_at IS NOT NULL) THEN RAISE EXCEPTION 'FAIL: the video'; END IF;
   IF NOT content_has_held_files('video', v_vid) THEN RAISE EXCEPTION 'FAIL: Restaurar is offered with no file'; END IF;
   SELECT id INTO v_opp FROM opportunities WHERE club_id IS NOT NULL AND taken_down_at IS NULL LIMIT 1;
   INSERT INTO storage.objects (bucket_id, name) VALUES ('role-covers', v_player || '/probe-c.jpg');

@@ -288,6 +288,7 @@ AS $$
 DECLARE
   h file_holds;
   v_place text;
+  v_split uuid;
   v_breaks boolean := coalesce(p_reason = 'authority_says_not_illegal' AND p_breaks_rules, false);
 BEGIN
   PERFORM assert_hold_admin(p_admin_id);
@@ -310,7 +311,8 @@ BEGIN
   IF v_breaks AND p_result <> 'delete' THEN RAISE EXCEPTION 'It breaks our rules, so it does not go back: the result is delete, 30 days from now'; END IF;
 
   IF p_file_ids IS NOT NULL THEN
-    SELECT * INTO h FROM file_holds x WHERE x.id = file_hold_split(h.id, p_admin_id, p_file_ids);
+    v_split := file_hold_split(h.id, p_admin_id, p_file_ids);
+    SELECT * INTO h FROM file_holds x WHERE x.id = v_split;
   END IF;
 
   IF v_breaks THEN
