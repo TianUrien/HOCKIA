@@ -97,7 +97,7 @@ export function attentionRows(a: NonNullable<TodayData['attention']>, readAt: st
       key: 'reports',
       // Reports: yellow under 24 hours, red from 24 hours.
       tone: waited >= DAY ? 'red' : 'yellow',
-      title: a.reports_pending === 1 ? '1 denuncia sin revisar' : `${n(a.reports_pending)} denuncias sin revisar`,
+      title: a.reports_pending === 1 ? '1 reporte sin revisar' : `${n(a.reports_pending)} reportes sin revisar`,
       detail: days < 1
         ? (a.reports_pending === 1 ? 'Llegó hace menos de un día.' : 'La más antigua llegó hace menos de un día.')
         : (a.reports_pending === 1 ? `Espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.` : `La más antigua espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.`),
@@ -244,8 +244,8 @@ export const SECTIONS: PortalSection[] = [
     { path: '/admin/account-deletions', label: 'Cuentas eliminadas', detail: 'Por qué se van' },
     { path: '/admin/preferences', label: 'Preferencias', detail: 'Ajustes elegidos' },
   ] },
-  { key: 'seguridad', label: 'Seguridad', detail: 'Denuncias, spam y bloqueos', to: waiting('seguridad'), old: [
-    { path: '/admin/reports', label: 'Denuncias', detail: 'Denuncias para revisar' },
+  { key: 'seguridad', label: 'Seguridad', detail: 'Reportes, spam y bloqueos', to: '/admin/reports', old: [
+    { path: '/admin/reports?vista=anterior', label: 'Lista anterior de reportes', detail: 'Todos los reportes, también los ya revisados' },
     { path: '/admin/spam-signals', label: 'Señales de spam', detail: 'Cuentas con señales de spam' },
     { path: '/admin/member-blocks', label: 'Bloqueos entre miembros', detail: 'Cuentas que otros miembros bloquearon' },
     { path: '/admin/sign-in-traffic', label: 'Intentos de ingreso', detail: 'Ingresos y registros por red y dispositivo' },

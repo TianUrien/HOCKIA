@@ -5,6 +5,7 @@
 import { supabase } from '@/lib/supabase'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import type { TodayData } from '../lib/portal'
+import type { ReportAction, ReportDetail, SafetyData, WatchAccount } from '../lib/safety'
 
 let cached: { at: number; value: Promise<TodayData> } | null = null
 
@@ -29,3 +30,35 @@ async function fetchToday(): Promise<TodayData> {
   }
   return data as TodayData
 }
+
+type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>
+
+/** One call to a portal function; a failure is reported once and thrown. */
+async function call<T>(fn: string, args?: Record<string, unknown>, allowEmpty = false): Promise<T> {
+  const rpc = supabase.rpc.bind(supabase) as unknown as Rpc
+  const { data, error } = await rpc(fn, args)
+  if (error || (!allowEmpty && !data)) {
+    reportSupabaseError(`admin.${fn}`, error ?? new Error(`Empty response from ${fn}`), {}, { feature: 'admin_portal', rpc: fn })
+    throw new Error(`${fn} failed`)
+  }
+  return data as T
+}
+
+/** Seguridad. Always read fresh: a decision changes it. */
+export const getSafety = () => call<SafetyData>('admin_get_safety')
+
+/** The accounts behind "Conviene mirar". Each opening is logged by the server. */
+export const getWatchAccounts = () => call<{ read_at: string; rows: WatchAccount[] }>('admin_get_watch_accounts')
+
+/** One report. Each opening is logged by the server. */
+export const getReportDetail = (reportId: string) => call<ReportDetail>('admin_get_report_detail', { p_report_id: reportId })
+
+export async function actOnReport(reportId: string, action: ReportAction, reason: string): Promise<void> {
+  await call('admin_act_on_report', { p_report_id: reportId, p_action: action, p_reason: reason })
+  cached = null // the menu badge counts waiting reports
+}
+
+export const markWatchAccount = (profileId: string, verdict: 'not_spam' | 'looked', note: string) =>
+  call('admin_mark_watch_account', { p_user_id: profileId, p_verdict: verdict, p_note: note })
+
+export const logSafetyCopy = () => call('admin_log_safety_copy', undefined, true)

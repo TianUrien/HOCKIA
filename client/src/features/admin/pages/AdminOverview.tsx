@@ -18,7 +18,10 @@ const Legacy = lazyWithRetry(() => import('./AdminOverviewLegacy').then((m) => (
 
 export function AdminOverview() {
   const [params] = useSearchParams()
-  if (params.get('vista') === 'anterior') {
+  const legacy = params.get('vista') === 'anterior'
+  // The link to the old summary sits at the foot of Hoy: open it from its top.
+  useEffect(() => { if (legacy) window.scrollTo(0, 0) }, [legacy])
+  if (legacy) {
     return <Suspense fallback={null}><Legacy /></Suspense>
   }
   return <Today />
@@ -179,7 +182,7 @@ function Plain({ label, value, detail, before, unit = '', explanation }: { label
       {/* Four in a row: room for two lines, so the numbers line up when one label wraps. */}
       <div className="flex items-start xl:min-h-[2.9rem] justify-between gap-2 text-[15px] font-semibold leading-snug text-[#5B5B66]">
         <span>{label}</span>
-        {explanation && <span className="mt-[11px] flex"><InfoButton explanation={explanation} /></span>}
+        {explanation && <InfoButton explanation={explanation} />}
       </div>
       <p className="mb-1.5 mt-1 text-[42px] font-extrabold leading-[1.05] tracking-[-0.03em]">{n(value)}</p>
       <p className="mb-3 text-[15.5px] text-[#5B5B66]">{compared ? (before == null ? 'Sin semanas anteriores para comparar' : `Antes: ${n(before)}${unit}`) : detail}</p>

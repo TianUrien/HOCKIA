@@ -29,8 +29,10 @@ function Rows({ items }: { items: OldPage[] }) {
 
 export function AdminSettings() {
   const [params] = useSearchParams()
-  // Only sections whose menu entry points here: their new page is not built yet.
-  const section = SECTIONS.find((s) => s.key === params.get('seccion') && s.to.includes('seccion='))
+  // A section whose new page is not built yet, or one that still has pages
+  // of the old portal (its new page links here until slice D removes them).
+  const section = SECTIONS.find((s) => s.key === params.get('seccion') && (s.to.includes('seccion=') || s.old.length > 0))
+  const built = section ? !section.to.includes('seccion=') : false
   const title = section ? section.label : 'Herramientas'
 
   useEffect(() => { document.title = `${title} | Hockia Admin` }, [title])
@@ -40,9 +42,11 @@ export function AdminSettings() {
       <div className="text-[#17171C]" data-testid="admin-section-waiting">
         <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">{section.label}</h1>
         <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">
-          {section.old.length > 0
-            ? 'La página nueva todavía no está lista. Mientras tanto, estas son las páginas de antes.'
-            : 'La página nueva todavía no está lista.'}
+          {built
+            ? 'Las páginas de antes de esta sección. Siguen funcionando igual.'
+            : section.old.length > 0
+              ? 'La página nueva todavía no está lista. Mientras tanto, estas son las páginas de antes.'
+              : 'La página nueva todavía no está lista.'}
         </p>
         {section.old.length > 0 && <Rows items={section.old} />}
       </div>

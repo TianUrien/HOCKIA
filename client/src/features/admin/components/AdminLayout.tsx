@@ -272,7 +272,7 @@ export function AdminLayout() {
                   {section.key === 'seguridad' && reportsPending > 0 && (
                     <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#DC2626] px-1.5 text-[13px] font-bold text-white">
                       {reportsPending}
-                      <span className="sr-only">{reportsPending === 1 ? ' denuncia sin revisar' : ' denuncias sin revisar'}</span>
+                      <span className="sr-only">{reportsPending === 1 ? ' reporte sin revisar' : ' reportes sin revisar'}</span>
                     </span>
                   )}
                 </Link>
