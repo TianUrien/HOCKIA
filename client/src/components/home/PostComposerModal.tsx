@@ -14,7 +14,8 @@ import { useUploadManager } from '@/lib/uploadManager'
 import { logger } from '@/lib/logger'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { checkContent } from '@/lib/contentFilter'
-import { getDraft, saveDraft, clearDraft } from '@/lib/composerDraft'
+import { getDraft, saveDraft, clearDraft, deleteUnpublishedMedia } from '@/lib/composerDraft'
+import { trackDbEvent } from '@/lib/trackDbEvent'
 import { pickPlaceholder, type ComposerRole } from '@/lib/composerPlaceholders'
 import { Avatar, RoleBadge } from '@/components'
 import { PostMediaUploader, type UploadedMedia } from './PostMediaUploader'
@@ -68,6 +69,33 @@ interface PersonSearchResult {
 
 const MAX_CONTENT_LENGTH = 2000
 const BUCKET = 'user-posts'
+const MAX_MEDIA = 5
+
+/** One opening of the composer. An upload belongs to the opening that started it. */
+interface ComposerSession {
+  open: boolean
+  edit: boolean
+  /** Opened with a written post while a draft with photos is saved: that draft
+   *  stays as it is, and this post is not kept. */
+  aside: boolean
+  /** How many more photos or videos fit, after the restored draft. */
+  room: number
+  append: (item: UploadedMedia) => void
+}
+/** The new-post composer on screen, if any (one at a time; several screens mount one). */
+let onScreen: ComposerSession | null = null
+
+/** Where a finished upload goes: to the composer that started it, or, if the member
+ *  closed that one, to the new post on screen or the saved draft. */
+function settleUpload(session: ComposerSession, userId: string, item: UploadedMedia) {
+  if (session.open) { session.append(item); return }
+  if (session.edit || session.aside) { void deleteUnpublishedMedia(userId, [item]); return }
+  if (onScreen && !onScreen.aside) { onScreen.append(item); return }
+  // Signed out meanwhile: the draft was cleared and must not come back.
+  if (useAuthStore.getState().user?.id !== userId) return
+  const saved = getDraft(userId, 'post')
+  saveDraft(userId, 'post', { ...saved, media: [...saved.media, { ...item, order: saved.media.length }] })
+}
 
 function getFlagUrl(countryCode: string): string {
   return `https://flagcdn.com/w40/${countryCode.toLowerCase()}.png`
@@ -196,10 +224,17 @@ export function PostComposerModal({
   // Mirror of `content` for synchronous reads (close flush, mode-switch
   // flush) without making `content` a dependency of those effects/callbacks.
   const contentRef = useRef('')
+  const mediaRef = useRef<UploadedMedia[]>([])
+  const appendMedia = useCallback((item: UploadedMedia) => {
+    setMedia((prev) => [...prev, { ...item, order: prev.length }])
+  }, [])
+  const sessionRef = useRef<ComposerSession>({ open: false, edit: false, aside: false, room: MAX_MEDIA, append: appendMedia })
 
   // Reset form when modal opens
   useEffect(() => {
     if (!isOpen) return
+    const session: ComposerSession = { open: true, edit: Boolean(editingPost), aside: false, room: MAX_MEDIA, append: appendMedia }
+    sessionRef.current = session
 
     // Reroll the placeholder on each open so users see variety. Stays
     // stable within a single session of the modal.
@@ -231,10 +266,16 @@ export function PostComposerModal({
       // 'transfer' — and load the wrong slot for a flash before the
       // mode-change effect corrects it.
       const written = initialText?.trim() ? initialText.trim().slice(0, MAX_CONTENT_LENGTH) : ''
-      const restored = written ? '' : getDraft(user?.id, 'post')
-      setContent(written || restored)
-      setDraftRestored(restored.length > 0)
-      setMedia([])
+      const saved = getDraft(user?.id, 'post')
+      session.aside = Boolean(written) && saved.media.length > 0
+      const restored = written || session.aside ? { content: '', media: [] } : saved
+      setContent(written || restored.content)
+      setMedia(restored.media)
+      session.room = MAX_MEDIA - restored.media.length
+      const isRestored = Boolean(restored.content || restored.media.length)
+      setDraftRestored(isRestored)
+      if (isRestored) trackDbEvent('post_draft_restored', undefined, undefined, { has_text: Boolean(restored.content), media_count: restored.media.length })
+      onScreen = session
     }
     setError(null)
     setMode('post')
@@ -255,27 +296,12 @@ export function PostComposerModal({
     setPersonResults([])
     setSelectedPerson(null)
 
-    // Consume any uploads that completed while modal was closed
-    const { uploads, dismissUpload } = useUploadManager.getState()
-    for (const entry of Object.values(uploads)) {
-      if (entry.status === 'completed' && entry.result) {
-        setMedia((prev) => [
-          ...prev,
-          {
-            video_id: entry.result!.videoId,
-            media_type: 'video' as const,
-            width: entry.result!.width,
-            height: entry.result!.height,
-            duration: entry.result!.duration,
-            order: prev.length,
-          },
-        ])
-        dismissUpload(entry.id)
-      }
-    }
-
     // Auto-focus textarea
     setTimeout(() => textareaRef.current?.focus(), 100)
+    return () => {
+      session.open = false
+      if (onScreen === session) onScreen = null
+    }
     // Intentionally NOT depending on mode/profile/user — this is the
     // open-once reset. Subsequent mode changes are handled by the
     // mode-change effect below; profile.role and user.id are stable for
@@ -293,32 +319,38 @@ export function PostComposerModal({
   // can read the latest typed text without depending on it (which would
   // make those effects/callbacks re-fire on every keystroke).
   useEffect(() => { contentRef.current = content }, [content])
+  useEffect(() => { mediaRef.current = media }, [media])
+  // Photos belong to the 'post' draft only.
+  const persistDraft = useCallback((draftMode: 'post' | 'transfer', text: string, items: UploadedMedia[]) => {
+    if (editingPost || sessionRef.current.aside) return
+    saveDraft(user?.id, draftMode, { content: text, media: draftMode === 'post' ? items : [] })
+  }, [editingPost, user?.id])
   useEffect(() => {
     if (!isOpen || editingPost) return
     if (lastModeRef.current === mode) return
     // Flush whatever's currently typed to the OLD mode's slot before we
     // swap. The auto-save effect is debounced 500ms; without this, a rapid
     // tap on Transfer would lose any keystrokes typed in the last <500ms.
-    saveDraft(user?.id, lastModeRef.current, contentRef.current)
+    persistDraft(lastModeRef.current, contentRef.current, mediaRef.current)
     lastModeRef.current = mode
-    setContent(getDraft(user?.id, mode))
+    setContent(getDraft(user?.id, mode).content)
     // Note: deliberately NOT touching draftRestored here. The chip's
     // purpose is "alert the user that pre-existing content was loaded
     // when they opened the modal" — once they've started mode-switching
     // they're already aware of the modal's contents, and resurfacing the
     // chip on toggle-back-to-post would falsely claim that content they
     // typed in this session was "restored from your last session."
-  }, [mode, isOpen, editingPost, user?.id])
+  }, [mode, isOpen, editingPost, user?.id, persistDraft])
 
-  // Auto-save the textarea content as a draft (debounced). Skipped when
+  // Auto-save the text and photos as a draft (debounced). Skipped when
   // editing an existing post.
   useEffect(() => {
     if (!isOpen || editingPost || !user?.id) return
     const handle = setTimeout(() => {
-      saveDraft(user.id, mode, content)
+      persistDraft(mode, content, media)
     }, 500)
     return () => clearTimeout(handle)
-  }, [content, isOpen, editingPost, user?.id, mode])
+  }, [content, media, isOpen, editingPost, user?.id, mode, persistDraft])
 
   // Synchronously flush the draft before closing — covers the X button and
   // backdrop tap. Without this, the 500ms debounce above can swallow the
@@ -328,13 +360,15 @@ export function PostComposerModal({
   //   - editing an existing post (the stored post is the source of truth)
   //   - a submit is in flight (the success path already cleared the draft;
   //     re-saving here would resurrect the just-cleared content)
-  //   - content is empty (nothing useful to save; avoids one extra write)
   const handleClose = useCallback(() => {
-    if (!editingPost && user?.id && !isSubmitting && contentRef.current.length > 0) {
-      saveDraft(user.id, mode, contentRef.current)
+    if (!editingPost && user?.id && !isSubmitting) {
+      const items = mediaRef.current
+      persistDraft(mode, contentRef.current, items)
+      if (items.length > 0) trackDbEvent('post_composer_close', undefined, undefined, { has_text: Boolean(contentRef.current.trim()), media_count: items.length })
+      if (sessionRef.current.aside) void deleteUnpublishedMedia(user.id, items)
     }
     onClose()
-  }, [editingPost, user?.id, mode, onClose, isSubmitting])
+  }, [editingPost, user?.id, mode, onClose, isSubmitting, persistDraft])
 
   // Keep handleCloseRef pointed at the latest handleClose so the Escape
   // effect above can call it without re-binding every render.
@@ -342,13 +376,17 @@ export function PostComposerModal({
     handleCloseRef.current = handleClose
   }, [handleClose])
 
-  // User-initiated draft discard. Clears the slot and the textarea; closes
-  // the "Draft restored" chip.
+  // User-initiated draft discard. Clears the slot, the textarea and the photos
+  // with their files; closes the "Draft restored" chip. Not while publishing:
+  // the post being created shows those files.
   const handleDiscardDraft = useCallback(() => {
+    if (isSubmitting) return
     clearDraft(user?.id, mode)
+    if (user?.id) void deleteUnpublishedMedia(user.id, mediaRef.current)
     setContent('')
+    setMedia([])
     setDraftRestored(false)
-  }, [user?.id, mode])
+  }, [user?.id, mode, isSubmitting])
 
   // Debounced club search
   const handleClubSearch = useCallback((query: string) => {
@@ -431,6 +469,7 @@ export function PostComposerModal({
   const handleMediaAddImage = useCallback(async (file: File) => {
     if (!user) return
 
+    const session = sessionRef.current
     setIsUploading(true)
     setError(null)
 
@@ -465,11 +504,7 @@ export function PostComposerModal({
         .from(BUCKET)
         .getPublicUrl(fileName)
 
-      setMedia(prev => [...prev, {
-        url: urlData.publicUrl,
-        media_type: 'image' as const,
-        order: prev.length,
-      }])
+      settleUpload(session, user.id, { url: urlData.publicUrl, media_type: 'image', order: 0 })
     } catch (err) {
       logger.error('[PostComposerModal] Image upload error:', err)
       reportSupabaseError('composer.image_upload', err, {
@@ -488,14 +523,18 @@ export function PostComposerModal({
     if (!isOpen) { seededFilesRef.current = false; return }
     if (seededFilesRef.current || editingPost || !initialImageFiles?.length) return
     seededFilesRef.current = true
+    // They join a restored draft (Home's photo button picks before opening).
+    const { room } = sessionRef.current
     void (async () => {
-      for (const file of initialImageFiles.slice(0, 5)) await handleMediaAddImage(file)
+      for (const file of initialImageFiles.slice(0, room)) await handleMediaAddImage(file)
+      if (initialImageFiles.length > room) setError(t('mediaUploader.limitPhotoOrVideo', { max: MAX_MEDIA }))
     })()
-  }, [isOpen, editingPost, initialImageFiles, handleMediaAddImage])
+  }, [isOpen, editingPost, initialImageFiles, handleMediaAddImage, t])
 
   const handleMediaAddVideo = useCallback((file: File) => {
     if (!user) return
 
+    const session = sessionRef.current
     setIsUploading(true)
     setUploadProgress(0)
     setError(null)
@@ -507,17 +546,14 @@ export function PostComposerModal({
     const uploadId = useUploadManager.getState().startVideoUpload({
       file,
       onComplete: (result) => {
-        setMedia((prev) => [
-          ...prev,
-          {
-            video_id: result.videoId,
-            media_type: 'video' as const,
-            width: result.width,
-            height: result.height,
-            duration: result.duration,
-            order: prev.length,
-          },
-        ])
+        settleUpload(session, user.id, {
+          video_id: result.videoId,
+          media_type: 'video',
+          width: result.width,
+          height: result.height,
+          duration: result.duration,
+          order: 0,
+        })
         setIsUploading(false)
         setUploadProgress(null)
       },
@@ -553,8 +589,9 @@ export function PostComposerModal({
     if (!isOpen) { seededVideoRef.current = false; return }
     if (seededVideoRef.current || editingPost || !initialVideoFile) return
     seededVideoRef.current = true
-    handleMediaAddVideo(initialVideoFile)
-  }, [isOpen, editingPost, initialVideoFile, handleMediaAddVideo])
+    if (sessionRef.current.room > 0) handleMediaAddVideo(initialVideoFile)
+    else setError(t('mediaUploader.limitPhotoOrVideo', { max: MAX_MEDIA }))
+  }, [isOpen, editingPost, initialVideoFile, handleMediaAddVideo, t])
 
   const handleCancelUpload = useCallback(() => {
     const { uploads, cancelUpload } = useUploadManager.getState()
@@ -565,12 +602,20 @@ export function PostComposerModal({
     }
   }, [])
 
+  // Taking a photo out also deletes its file, unless the published post being
+  // edited shows it: that one goes when the edit is saved. Not while publishing.
   const handleMediaRemove = useCallback((index: number) => {
-    setMedia(prev => prev
-      .filter((_, i) => i !== index)
-      .map((item, i) => ({ ...item, order: i }))
-    )
-  }, [])
+    const removed = mediaRef.current[index]
+    if (!removed || !user || isSubmitting) return
+    const next = mediaRef.current.filter((_, i) => i !== index).map((item, i) => ({ ...item, order: i }))
+    mediaRef.current = next
+    setMedia(next)
+    // At once: a draft must never point at a deleted file.
+    persistDraft(mode, contentRef.current, next)
+    const published = (editingPost?.images ?? []) as UploadedMedia[]
+    const isPublished = published.some((p) => (removed.video_id ? p.video_id === removed.video_id : p.url === removed.url))
+    if (!isPublished) void deleteUnpublishedMedia(user.id, [removed])
+  }, [user, isSubmitting, persistDraft, mode, editingPost])
 
   // Club logo upload (for unknown clubs)
   const handleLogoUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1363,7 +1408,7 @@ export function PostComposerModal({
 
             {/* Draft-restored chip — only when content was loaded from a
                 saved draft, not for fresh-open or edit-existing-post. */}
-            {draftRestored && !editingPost && mode === 'post' && content.length > 0 && (
+            {draftRestored && !editingPost && mode === 'post' && (content.length > 0 || media.length > 0) && (
               <div className="flex items-center justify-between gap-2 px-3 py-2 mb-2 bg-surface-grouped border border-line rounded-lg text-xs text-ink-2">
                 <span>{t('composer.draft.restored')}</span>
                 <button
@@ -1422,7 +1467,7 @@ export function PostComposerModal({
               onCancelUpload={handleCancelUpload}
               isUploading={isUploading}
               uploadProgress={uploadProgress}
-              maxItems={5}
+              maxItems={MAX_MEDIA}
               allowVideo={mode !== 'transfer' && videoPostsEnabled}
               quiet={isPhone}
             />

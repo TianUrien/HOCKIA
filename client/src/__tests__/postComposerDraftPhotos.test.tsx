@@ -1,0 +1,168 @@
+/** Fault 82: closing the composer keeps the photos and videos, not only the text. */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+
+const h = vi.hoisted(() => ({
+  uid: 'u1' as string | null,
+  upload: vi.fn(), del: vi.fn(), track: vi.fn(), createPost: vi.fn(),
+  videoDone: null as null | ((r: unknown) => void),
+}))
+vi.mock('@/lib/supabase', () => ({ supabase: {
+  rpc: () => Promise.resolve({ data: true, error: null }), from: vi.fn(),
+  storage: { from: () => ({ upload: h.upload, getPublicUrl: (name: string) => ({ data: { publicUrl: `https://x/storage/v1/object/public/user-posts/${name}` } }) }) },
+} }))
+vi.mock('@/lib/auth', () => {
+  const user = { id: 'u1' }, profile = { id: 'u1', role: 'player', full_name: 'Sam Lee', avatar_url: null }
+  return { useAuthStore: Object.assign(() => ({ user, profile }), { getState: () => ({ user: h.uid ? { id: h.uid } : null }) }) }
+})
+vi.mock('@/hooks/useUserPosts', () => ({ useUserPosts: () => ({ createPost: h.createPost, createTransferPost: vi.fn(), createSigningPost: vi.fn(), updatePost: vi.fn() }) }))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
+vi.mock('@/components', () => ({ Avatar: () => null, RoleBadge: () => null }))
+vi.mock('@/lib/imageOptimization', () => ({ validateImage: () => ({ valid: true }), optimizeImage: (f: File) => Promise.resolve(f) }))
+vi.mock('@/lib/trackDbEvent', () => ({ trackDbEvent: h.track }))
+vi.mock('@/lib/uploadManager', () => ({ useUploadManager: Object.assign(() => ({}), {
+  getState: () => ({ uploads: {}, startVideoUpload: (p: { onComplete: (r: unknown) => void }) => { h.videoDone = p.onComplete; return 'up1' } }),
+  subscribe: () => () => {},
+}) }))
+vi.mock('@/lib/composerDraft', async (orig) => ({ ...(await orig<typeof import('@/lib/composerDraft')>()), deleteUnpublishedMedia: h.del }))
+vi.mock('@/components/home/PostMediaUploader', () => ({
+  PostMediaUploader: ({ media, onAddImage, onAddVideo, onRemove }: { media: { url?: string; video_id?: string }[]; onAddImage: (f: File) => void; onAddVideo: (f: File) => void; onRemove: (i: number) => void }) => (
+    <div>
+      <button onClick={() => onAddImage(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))}>add photo</button>
+      <button onClick={() => onAddVideo(new File(['x'], 'a.mp4', { type: 'video/mp4' }))}>add video</button>
+      {media.map((m, i) => <button key={i} data-testid="item" onClick={() => onRemove(i)}>{m.url ?? m.video_id}</button>)}
+    </div>
+  ),
+}))
+import { PostComposerModal } from '@/components/home/PostComposerModal'
+import { getDraft, saveDraft } from '@/lib/composerDraft'
+
+const photo = (n: string) => ({ url: `https://x/storage/v1/object/public/user-posts/u1/${n}.jpg`, media_type: 'image' as const, order: 0 })
+type Props = Partial<Parameters<typeof PostComposerModal>[0]>
+const ui = (p: Props = {}) => <PostComposerModal isOpen onClose={vi.fn()} onPostCreated={vi.fn()} {...p} />
+const cancel = () => fireEvent.click(screen.getByTestId('composer-cancel'))
+const items = () => screen.queryAllByTestId('item')
+const events = (name: string) => h.track.mock.calls.filter((c) => c[0] === name).map((c) => c[3])
+
+beforeEach(() => {
+  localStorage.clear(); h.uid = 'u1'; h.videoDone = null
+  h.upload.mockReset().mockResolvedValue({ error: null }); h.del.mockReset().mockResolvedValue(undefined); h.track.mockReset()
+  h.createPost.mockReset().mockResolvedValue({ success: true, post_id: 'p1' })
+})
+
+describe('PostComposerModal keeps the photos of an unfinished post', () => {
+  it('closing and opening again shows the photo, with the restored row', async () => {
+    const { rerender } = render(ui())
+    fireEvent.click(screen.getByText('add photo'))
+    await waitFor(() => expect(items()).toHaveLength(1))
+    cancel()
+    expect(events('post_composer_close')).toEqual([{ has_text: false, media_count: 1 }])
+    rerender(ui({ isOpen: false })); rerender(ui())
+    expect(items()).toHaveLength(1)
+    expect(screen.getByText('Draft restored from your last session.')).toBeInTheDocument()
+    expect(events('post_draft_restored')).toEqual([{ has_text: false, media_count: 1 }])
+    expect(h.del).not.toHaveBeenCalled()
+  })
+
+  it('a photo or video that finishes after closing goes into the draft, unless the member signed out', async () => {
+    let finish: (v: unknown) => void = () => {}
+    h.upload.mockReturnValue(new Promise((r) => { finish = r }))
+    const { rerender } = render(ui())
+    fireEvent.click(screen.getByText('add photo'))
+    fireEvent.click(screen.getByText('add video'))
+    await waitFor(() => expect(h.upload).toHaveBeenCalled())
+    cancel(); rerender(ui({ isOpen: false }))
+    await act(async () => { finish({ error: null }) })
+    act(() => h.videoDone?.({ videoId: 'v1', width: 1, height: 1, duration: 3 }))
+    expect(getDraft('u1', 'post').media.map((m) => [m.media_type, m.order])).toEqual([['image', 0], ['video', 1]])
+    h.uid = null; localStorage.clear()
+    act(() => h.videoDone?.({ videoId: 'v2' }))
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('a video from a closed composer lands in the new post on screen, not in a post being edited', () => {
+    const first = render(ui())
+    fireEvent.click(screen.getByText('add video'))
+    first.unmount()
+    const edit = render(ui({ editingPost: { id: 'p1', content: 'Old', images: null } }))
+    act(() => h.videoDone?.({ videoId: 'v1' }))
+    expect(items()).toHaveLength(0)
+    edit.unmount()
+    render(ui())
+    act(() => h.videoDone?.({ videoId: 'v2' }))
+    expect(items().map((i) => i.textContent)).toEqual(['v1', 'v2'])
+  })
+
+  it('removing a photo deletes its file and saves at once', () => {
+    saveDraft('u1', 'post', { content: '', media: [photo('a'), photo('b')] })
+    render(ui())
+    fireEvent.click(items()[0])
+    expect(h.del).toHaveBeenCalledWith('u1', [expect.objectContaining({ url: photo('a').url })])
+    expect(getDraft('u1', 'post').media.map((m) => [m.url, m.order])).toEqual([[photo('b').url, 0]])
+  })
+
+  it('Discard clears the text and the photos with their files', () => {
+    saveDraft('u1', 'post', { content: 'Hi', media: [photo('a')] })
+    render(ui())
+    fireEvent.click(screen.getByText('Discard'))
+    expect(items()).toHaveLength(0)
+    expect(screen.queryByDisplayValue('Hi')).toBeNull()
+    expect(h.del).toHaveBeenCalledWith('u1', [expect.objectContaining({ url: photo('a').url })])
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('publishing clears the draft and keeps the files; while it runs nothing can be removed', async () => {
+    let done: (v: unknown) => void = () => {}
+    h.createPost.mockReturnValue(new Promise((r) => { done = r }))
+    saveDraft('u1', 'post', { content: 'Hi', media: [photo('a')] })
+    render(ui())
+    fireEvent.click(screen.getByTestId('composer-submit'))
+    fireEvent.click(items()[0]); fireEvent.click(screen.getByText('Discard'))
+    expect(items()).toHaveLength(1)
+    await act(async () => { done({ success: true, post_id: 'p1' }) })
+    expect(h.createPost).toHaveBeenCalledWith('Hi', [expect.objectContaining({ url: photo('a').url })], 'text')
+    expect(localStorage.length).toBe(0)
+    expect(h.del).not.toHaveBeenCalled()
+  })
+
+  it('editing a published post: its own photo is not deleted, a new one is, and the draft is untouched', async () => {
+    saveDraft('u1', 'post', { content: 'My draft', media: [photo('d')] })
+    const before = localStorage.getItem('hockia-composer-draft:u1:post')
+    render(ui({ editingPost: { id: 'p1', content: 'Old', images: [{ url: photo('live').url, order: 0 }] } }))
+    fireEvent.click(items()[0])
+    expect(h.del).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('add photo'))
+    await waitFor(() => expect(items()).toHaveLength(1))
+    fireEvent.click(items()[0])
+    expect(h.del).toHaveBeenCalledTimes(1)
+    cancel()
+    expect(localStorage.getItem('hockia-composer-draft:u1:post')).toBe(before)
+  })
+
+  it('a written post leaves a saved draft with photos as it is', () => {
+    saveDraft('u1', 'post', { content: 'My draft', media: [photo('d')] })
+    const before = localStorage.getItem('hockia-composer-draft:u1:post')
+    render(ui({ initialText: 'We won 3-1 today.' }))
+    expect(screen.getByDisplayValue('We won 3-1 today.')).toBeInTheDocument()
+    expect(items()).toHaveLength(0)
+    cancel()
+    expect(localStorage.getItem('hockia-composer-draft:u1:post')).toBe(before)
+  })
+
+  it("photos picked before opening (Home's photo button) join the saved draft, and are kept", async () => {
+    saveDraft('u1', 'post', { content: 'My draft', media: [photo('d')] })
+    render(ui({ initialImageFiles: [new File(['x'], 'n.jpg', { type: 'image/jpeg' })] }))
+    await waitFor(() => expect(items()).toHaveLength(2))
+    cancel()
+    expect(getDraft('u1', 'post').content).toBe('My draft')
+    expect(getDraft('u1', 'post').media).toHaveLength(2)
+  })
+
+  it('says so when they do not all fit', async () => {
+    saveDraft('u1', 'post', { content: '', media: ['a', 'b', 'c', 'd'].map(photo) })
+    const file = () => new File(['x'], 'n.jpg', { type: 'image/jpeg' })
+    render(ui({ initialImageFiles: [file(), file()] }))
+    await waitFor(() => expect(screen.getByText('Photo or video, up to 5')).toBeInTheDocument())
+    expect(items()).toHaveLength(5)
+  })
+})

@@ -1,6 +1,5 @@
 import { Suspense, createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
-import { optimizeAvatarImage } from '@/lib/imageOptimization'
 import type { ImageKind } from '@/lib/imageFit'
 
 // The crop screen is only needed once someone picks an image: keep it out of the first load.
@@ -11,7 +10,7 @@ export type RequestCrop = (file: File, kind: ImageKind) => Promise<File | null>
 
 // Outside the provider (isolated component tests) there is no screen to show:
 // fall back to the plain centre crop.
-const ImageCropContext = createContext<RequestCrop>((file) => optimizeAvatarImage(file))
+const ImageCropContext = createContext<RequestCrop>(async (file) => (await import('@/lib/imageOptimization')).optimizeAvatarImage(file))
 
 interface Pending {
   file: File

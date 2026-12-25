@@ -1,63 +1,96 @@
 /**
- * Composer draft persistence
+ * The unfinished Home post: its text and the photos or videos already uploaded.
  *
- * Keeps the post composer's text content alive across modal close, tab
- * switch, and accidental dismissal — the single most common "I lost what
- * I was writing" friction point in the post-creation flow.
+ * Closing the composer loses nothing (fault 82, founder 2026-12-25). Before, only
+ * the text was kept, for the browser session: in 30 days 27 members picked photos,
+ * closed, and found them gone.
  *
- * Scope (intentionally small for v1):
- *   - Saves only the text content. Selected club / selected person /
- *     uploaded media are not persisted (much more state to reconcile and
- *     the durable upload manager already covers in-progress uploads).
- *   - Drafts are scoped per user + per mode (post vs transfer) so a
- *     player switching between modes doesn't clobber either draft.
- *   - sessionStorage, not localStorage: drafts shouldn't outlive a
- *     browser session and we don't want stale drafts hanging around for
- *     weeks.
- *   - Edit-existing-post flow (isEdit=true) intentionally bypasses
- *     drafts — the editing UI loads the post's stored content and
- *     should not be polluted by a separate draft.
+ *   - Kept on this device for 7 days after the last change, per member and per mode.
+ *   - Cleared on publish, on "Discard" and on sign-out (clearPersonalDraftsOnDevice).
+ *   - Editing a published post never touches the draft: that post is its own source.
  */
+import type { UploadedMedia } from '@/components/home/PostMediaUploader'
+import { supabase } from '@/lib/supabase'
+import { deleteStorageObject, extractStoragePath } from '@/lib/storage'
+import { logger } from '@/lib/logger'
 
+/** Same prefix as in profileDrafts.ts, which clears it on sign-out. */
 const KEY_PREFIX = 'hockia-composer-draft'
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+const BUCKET = 'user-posts'
 
 export type ComposerMode = 'post' | 'transfer'
+export interface ComposerDraft { content: string; media: UploadedMedia[] }
 
-function storageKey(userId: string, mode: ComposerMode): string {
-  return `${KEY_PREFIX}:${userId}:${mode}`
+const storageKey = (userId: string, mode: ComposerMode) => `${KEY_PREFIX}:${userId}:${mode}`
+
+const isMedia = (m: unknown): m is UploadedMedia => {
+  const item = m as Partial<UploadedMedia> | null
+  return typeof item?.url === 'string' || typeof item?.video_id === 'string'
 }
 
-export function getDraft(userId: string | undefined, mode: ComposerMode): string {
-  if (!userId || typeof window === 'undefined') return ''
+export function getDraft(userId: string | undefined, mode: ComposerMode): ComposerDraft {
+  const none: ComposerDraft = { content: '', media: [] }
+  if (!userId) return none
   try {
-    return sessionStorage.getItem(storageKey(userId, mode)) ?? ''
+    const raw = localStorage.getItem(storageKey(userId, mode))
+    if (!raw) return none
+    const saved = JSON.parse(raw) as { content?: unknown; media?: unknown; savedAt?: unknown }
+    const draft: ComposerDraft = {
+      content: typeof saved.content === 'string' ? saved.content : '',
+      media: Array.isArray(saved.media) ? saved.media.filter(isMedia) : [],
+    }
+    if (typeof saved.savedAt === 'number' && Date.now() - saved.savedAt < MAX_AGE_MS) return draft
+    clearDraft(userId, mode)
+    void deleteUnpublishedMedia(userId, draft.media)
+    return none
   } catch {
-    return ''
+    return none
   }
 }
 
-export function saveDraft(
-  userId: string | undefined,
-  mode: ComposerMode,
-  content: string,
-): void {
-  if (!userId || typeof window === 'undefined') return
+export function saveDraft(userId: string | undefined, mode: ComposerMode, { content, media }: ComposerDraft): void {
+  if (!userId) return
+  if (!content.trim() && media.length === 0) { clearDraft(userId, mode); return }
   try {
-    if (content.trim().length === 0) {
-      sessionStorage.removeItem(storageKey(userId, mode))
-    } else {
-      sessionStorage.setItem(storageKey(userId, mode), content)
-    }
+    localStorage.setItem(storageKey(userId, mode), JSON.stringify({ content, media, savedAt: Date.now() }))
   } catch {
-    // sessionStorage full or blocked — drafts degrade gracefully
+    // Storage full or blocked: the composer still works, only without a draft.
   }
 }
 
 export function clearDraft(userId: string | undefined, mode: ComposerMode): void {
-  if (!userId || typeof window === 'undefined') return
+  if (!userId) return
   try {
-    sessionStorage.removeItem(storageKey(userId, mode))
+    localStorage.removeItem(storageKey(userId, mode))
   } catch {
     // ignore
   }
+}
+
+/**
+ * Deletes the files of media the member took out of an unpublished post. Never one
+ * a post shows: a publish whose answer was lost, or a second tab, can leave a
+ * published photo in a draft. When that cannot be checked, the file stays.
+ */
+export async function deleteUnpublishedMedia(userId: string, media: UploadedMedia[]): Promise<void> {
+  await Promise.all(media.map(async ({ url, video_id }) => {
+    try {
+      if (video_id) {
+        // The function refuses a video that a post uses, and one of another member.
+        await supabase.functions.invoke('video-delete', { body: { videoId: video_id } })
+        return
+      }
+      if (!url || !extractStoragePath(url, BUCKET)?.startsWith(`${userId}/`)) return
+      const { count, error } = await supabase
+        .from('user_posts')
+        .select('id', { count: 'exact', head: true })
+        .eq('author_id', userId)
+        .contains('images', JSON.stringify([{ url }]))
+      if (error || count !== 0) return
+      await deleteStorageObject({ bucket: BUCKET, publicUrl: url, context: 'composer:unpublished' })
+    } catch (err) {
+      logger.warn('[composerDraft] Could not delete an unpublished file', err)
+    }
+  }))
 }
