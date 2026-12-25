@@ -160,6 +160,69 @@ Deno.test('search: "for my position" filters to the viewer positions', () => {
   assertEquals(out.matched.map(r => r.id).sort(), [def.id, mid.id].sort())
 })
 
+// Fault 75: the button a player taps, in both languages, and close wording.
+const FIT_ME = [
+  'Find opportunities that fit me', 'Buscar oportunidades que encajen conmigo',
+  'roles that suit me', 'open roles matching my profile', 'which roles are right for me?', 'opportunities that match me',
+  'oportunidades que me encajen', 'oportunidades que encajan con mi perfil', 'oportunidades para mi perfil', '¿qué oportunidades me convienen?',
+]
+const teamRoles = () => ({
+  gk: row({ position: 'goalkeeper', gender: 'Women' }),
+  def: row({ position: 'defender', gender: 'Women' }),
+  mid: row({ position: 'midfielder', gender: 'Women' }),
+  fwd: row({ position: 'forward', gender: 'Women' }),
+})
+const found = (q: string, rows: OpportunityRow[], viewer: Viewer) => runOpportunitySearch(q, rows, COUNTRIES, viewer, TODAY).matched.map(r => r.id).sort()
+
+Deno.test('"that fit me": a goalkeeper gets goalkeeper roles only', () => {
+  const r = teamRoles()
+  const keeper: Viewer = { ...PLAYER_W, position: 'goalkeeper', secondaryPosition: null }
+  for (const q of FIT_ME) assertEquals(found(q, Object.values(r), keeper), [r.gk.id], q)
+  const { criteria, matched } = runOpportunitySearch(FIT_ME[0], Object.values(r), COUNTRIES, keeper, TODAY)
+  assertEquals(buildOpportunityMessage(matched.length, criteria, null), 'I found 1 goalkeeper role you can apply to.')
+  assertEquals(buildOpportunityMessage(matched.length, criteria, null, 'es'), 'Encontré 1 oportunidad de arquero/a a la que puedes postularte.')
+})
+
+Deno.test('"that fit me": an outfield player gets no goalkeeper role; both positions count', () => {
+  const r = teamRoles()
+  for (const q of FIT_ME) assertEquals(found(q, Object.values(r), PLAYER_W), [r.def.id, r.mid.id].sort(), q)
+  const second: Viewer = { ...PLAYER_W, position: 'forward', secondaryPosition: 'goalkeeper' }
+  for (const q of FIT_ME) assertEquals(found(q, Object.values(r), second), [r.fwd.id, r.gk.id].sort(), q)
+})
+
+Deno.test('"that fit me": none open says so, and never fills the list with another position', () => {
+  const r = teamRoles()
+  const keeper: Viewer = { ...PLAYER_W, position: 'goalkeeper', secondaryPosition: null }
+  const out = runOpportunitySearch(FIT_ME[0], [r.def, r.mid, r.fwd], COUNTRIES, keeper, TODAY)
+  assertEquals(out.matched, [])
+  const msg = buildNoOpportunitiesMessage(out.criteria, null)
+  assert(msg.startsWith('There are no goalkeeper roles you can apply to right now.'), msg)
+  assert(msg.includes('widen the search'))
+  // Already applied to the only one: says that, for the same position.
+  const applied = runOpportunitySearch(FIT_ME[0], [r.def, r.mid, r.fwd], COUNTRIES, keeper, TODAY, [r.gk])
+  assertEquals(applied.appliedInAsked, 1)
+  assert(buildAlreadyAppliedMessage(1, applied.criteria, null).startsWith('You have already applied to the only goalkeeper role you can apply to right now.'))
+})
+
+Deno.test('"that fit me": without a position, for a coach, and next to a named position, as before', () => {
+  const r = teamRoles()
+  const all = Object.values(r).map(x => x.id).sort()
+  for (const q of FIT_ME) assertEquals(found(q, Object.values(r), { ...PLAYER_W, position: null, secondaryPosition: null }), all, q)
+  assertEquals(found('forward roles that fit me', Object.values(r), PLAYER_W), [r.fwd.id])
+  const head = row({ opportunity_type: 'coach', position: 'head_coach', gender: 'Men' })
+  const youth = row({ opportunity_type: 'coach', position: 'youth_coach', gender: 'Men' })
+  const coach: Viewer = { ...COACH, position: 'head_coach' }
+  for (const q of ['Find coaching opportunities that fit me', 'Find coaching opportunities for me']) assertEquals(found(q, [head, youth], coach), [head.id, youth.id].sort(), q)
+})
+
+Deno.test('asking for everything still shows everything', () => {
+  const r = teamRoles()
+  const all = Object.values(r).map(x => x.id).sort()
+  for (const q of ['Show me all open roles for me', 'Ver todas las oportunidades abiertas para mí', 'Show me all opportunities', 'open roles for me', 'Opportunities for me', 'oportunidades para mí']) {
+    assertEquals(found(q, Object.values(r), PLAYER_W), all, q)
+  }
+})
+
 Deno.test('results carry human labels only — no enum values, scores or counts', () => {
   const r = toOpportunityResult(row({
     position: 'head_coach', opportunity_type: 'coach', gender: 'Men',
@@ -191,7 +254,7 @@ Deno.test('already applied to every role the viewer can apply to: says so, not "
   const nonEuMan: Viewer = { role: 'player', gender: 'men', euEligible: false, position: 'midfielder', secondaryPosition: null }
   const left = [row({ gender: 'Women' }), row({ gender: 'Men', eu_passport_required: true })]
   const applied = [row({ gender: 'Men' }), row({ gender: 'Men' }), row({ gender: 'Men', application_deadline: '2026-01-01' })]
-  const out = runOpportunitySearch('Find opportunities that fit me', left, COUNTRIES, nonEuMan, TODAY, applied)
+  const out = runOpportunitySearch('open roles for me', left, COUNTRIES, nonEuMan, TODAY, applied)
   assertEquals(out.matched.length, 0)
   assertEquals(out.ineligibleInAsked, 2)
   // The expired one no longer counts as open.
