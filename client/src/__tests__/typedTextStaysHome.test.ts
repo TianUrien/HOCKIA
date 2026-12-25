@@ -118,6 +118,7 @@ describe('the search event sent to Google Analytics', () => {
 })
 
 // The waits below allow 5 s each for a module load; the test needs more than that.
+// Each test loads the modules afresh, which takes seconds on a busy machine.
 describe('what PostHog is given', { timeout: 20_000 }, () => {
   const state = vi.hoisted(() => ({
     captures: [] as Array<{ event: string; props?: Record<string, unknown> }>,
@@ -158,16 +159,16 @@ describe('what PostHog is given', { timeout: 20_000 }, () => {
   it('a mirrored search event arrives without the text', async () => {
     const ph = await import('@/lib/posthog')
     ph.initPostHog()
-    await vi.waitFor(() => expect(state.beforeSend).not.toBeNull(), { timeout: 5000 })
+    await vi.waitFor(() => expect(state.beforeSend).not.toBeNull(), { timeout: 15_000 })
     ph.phCapture('search', { search_type: 'members', search_term: 'maria lopez', result_count: 2 })
-    await vi.waitFor(() => expect(state.captures.length).toBe(1))
+    await vi.waitFor(() => expect(state.captures.length).toBe(1), { timeout: 15_000 })
     expect(state.captures[0]).toEqual({ event: 'search', props: { search_type: 'members', result_count: 2 } })
   })
 
   it('the hook cleans what the library adds by itself', async () => {
     const ph = await import('@/lib/posthog')
     ph.initPostHog()
-    await vi.waitFor(() => expect(state.beforeSend).not.toBeNull(), { timeout: 5000 })
+    await vi.waitFor(() => expect(state.beforeSend).not.toBeNull(), { timeout: 15_000 })
     const out = state.beforeSend!({
       event: 'cta_click',
       properties: { $current_url: 'https://inhockia.com/search?q=maria', query: 'maria', button: 'x' },
@@ -183,7 +184,7 @@ describe('what PostHog is given', { timeout: 20_000 }, () => {
   it('the flags request is off: it skips the hook and carries the first address', async () => {
     const ph = await import('@/lib/posthog')
     ph.initPostHog()
-    await vi.waitFor(() => expect(state.initOptions).not.toBeNull(), { timeout: 5000 })
+    await vi.waitFor(() => expect(state.initOptions).not.toBeNull(), { timeout: 15_000 })
     expect(state.initOptions!.advanced_disable_flags).toBe(true)
   })
 
