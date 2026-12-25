@@ -761,5 +761,7 @@ reminder (its button needs the new page).**
 `video-playback-token` reads `file_hold_files`; deployed first, it would issue
 no video link to anyone. Functions: `file-hold`, `video-playback-token`,
 `video-delete`, `delete-account`, `admin-actions`, `admin-market-digest`.
-Rollback is the reverse, and refuses to run while a file is held or once one was deleted for having nowhere to go. Before the first real hold, the Privacy
+Rollback is the reverse, and refuses to run while a file is held or once one was deleted for having nowhere to go. Before production, on
+staging: hold and end an invented video, and a report about a test profile with
+its list; both are still to be done. Before the first real hold, the Privacy
 Policy needs its line about held files.

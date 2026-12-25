@@ -299,7 +299,7 @@ export function fileHoldReminder(p: FileHoldReminderPayload): { subject: string;
   const title = 'Un caso con archivos retenidos'
   const lead = `Los archivos de este caso están retenidos desde el ${diaUtc(new Date(p.held_since))}, hace ${p.days} días. Nadie puede abrirlos en Hockia y no se borran solos.`
   const ask = 'Si la autoridad ya respondió por escrito, avísale a ingeniería. Si no, vuelve a preguntarle.'
-  const foot = `Te lo recordamos cada 30 días. Este es el aviso de los ${p.days} días.`
+  const foot = `Te lo recordamos cada 30 días. Este es el aviso de los ${p.days}\u00a0días.`
   const url = p.report_id ? `https://inhockia.com/admin/reports?reporte=${encodeURIComponent(p.report_id)}` : null
   const none = 'Este caso no tiene un reporte.'
   return {

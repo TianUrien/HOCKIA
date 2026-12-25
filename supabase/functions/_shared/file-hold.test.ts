@@ -174,7 +174,7 @@ Deno.test('reminder: since when, how many days, the report, and nothing about wh
   const at = (days: number, report_id: string | null = REPORT) => fileHoldReminder({ kind: 'file_hold_reminder', report_id, held_since: '2026-11-26T10:00:00Z', days })
   const [first, second] = [at(30), at(60)]
   assert(second.text.includes('retenidos desde el 26 de noviembre de 2026, hace 60 días. Nadie puede abrirlos en Hockia y no se borran solos.'))
-  assert(second.text.endsWith('Te lo recordamos cada 30 días. Este es el aviso de los 60 días.'))
+  assert(second.text.endsWith('Te lo recordamos cada 30 días. Este es el aviso de los 60\u00a0días.'))
   // Same case, same subject: the words differ, or an inbox folds the second one away.
   assertEquals(first.subject, second.subject)
   assert(first.html !== second.html && first.text !== second.text)
