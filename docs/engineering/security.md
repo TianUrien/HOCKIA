@@ -294,6 +294,25 @@ unless the account is a frozen minor, whose ban belongs to the age gate. The
 migration backfilled members blocked before it. Probe:
 `supabase/tests/security/admin_block_ends_sessions.probe.sql`.
 
+### 3.4a A blocked account cannot write (2026-12-25)
+
+An admin block bans the account and ends its sessions, but an access token
+already issued stays valid for up to an hour. Two fences close that hour:
+
+- **Data API:** `public.refuse_blocked_account_writes()` is the project's
+  pre-request function (`pgrst.db_pre_request` on the `authenticator` role).
+  It lets reads through and refuses every POST, PATCH, PUT and DELETE, which
+  includes every function call, from a blocked account with HTTP 403 and code
+  `account_blocked`. Requests with no signed-in member pass. PostgREST runs
+  **one** pre-request function: a new check is called from inside this one,
+  never set in its place.
+- **Storage:** the pre-request function does not run there, so three
+  restrictive policies on `storage.objects` refuse upload, change and delete
+  when `public.current_account_is_blocked()` is true.
+
+Edge functions that verify the session with the auth server already refuse an
+ended session. Probe: `supabase/tests/security/evidence_not_deleted.probe.sql`.
+
 ### 3.5 Age gate and 18+ rules
 
 - DOB is captured once and immutable; minors are blocked at signup and

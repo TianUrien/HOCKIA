@@ -10296,6 +10296,15 @@ export type Database = {
       snapshot_product_health_score: { Args: never; Returns: undefined }
       snapshot_publisher_responsiveness: { Args: never; Returns: undefined }
       staging_reset_onboarding: { Args: never; Returns: undefined }
+      storage_cleanup_eligible: {
+        Args: { p_grace?: unknown; p_limit?: number; p_max_attempts?: number }
+        Returns: {
+          attempts: number
+          bucket_id: string
+          id: string
+          object_path: string
+        }[]
+      }
       submit_app_rating: {
         Args: {
           p_app_version?: string

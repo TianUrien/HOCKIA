@@ -193,7 +193,14 @@ redeployed.
   before destructive migrations.
 - Storage objects are not covered by database backups; the
   `storage-cleanup` queue deletes orphaned objects after a 7-day grace
-  measured from first sighting.
+  measured from first sighting. Since 2026-12-25 the database decides which
+  queued files may go (`storage_cleanup_eligible`): a post's photo is kept
+  while the post is live, while an admin takedown of it can still be undone
+  (30 days) and while a report about it is open or closed less than 7 days
+  ago. A restored post drops its
+  queue rows. If that function cannot be read the run deletes nothing, so
+  deploy the migration before the function, and on rollback the function
+  before the migration.
 
 ## 5. Monitoring
 
