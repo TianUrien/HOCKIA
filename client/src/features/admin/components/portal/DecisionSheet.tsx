@@ -76,7 +76,7 @@ export function DecisionSheet({ open, title, children, choices, onConfirm, onClo
               onChange={(e) => setReason(e.target.value)}
               maxLength={500}
               rows={3}
-              className="mt-2 block w-full resize-none rounded-2xl border border-[#D9D9E0] bg-white px-4 py-3 text-base leading-[1.4] focus:border-[#6C2BD9] focus:outline-none focus:ring-2 focus:ring-[#6C2BD9]"
+              className="mt-2 block w-full resize-none rounded-2xl border border-[#D9D9E0] bg-white px-4 py-3 text-base leading-[1.4] focus:outline-none focus-visible:border-[#6C2BD9] focus-visible:ring-2 focus-visible:ring-[#6C2BD9]"
             />
 
             {state === 'failed' && <p className="mt-3 text-[15.5px] font-semibold text-[#B01818]" role="alert">No se pudo guardar. Nada cambió. Vuelve a intentar.</p>}
