@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Trans } from 'react-i18next'
+import { CircleCheck } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { useAuthStore } from '@/lib/auth'
 import { pendingEmail, sendEmailLink, type EmailLinkResult } from '@/lib/accountEmail'
-import { useToastStore } from '@/lib/toast'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useSettingsT } from '@/i18n/ns/settings'
 import { cn } from '@/lib/utils'
@@ -18,6 +18,7 @@ export default function AddEmailSheet({ open, onClose, onNotNow, surface }: { op
   const [sentTo, setSentTo] = useState<string | null>(() => pendingEmail(useAuthStore.getState().user))
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resent, setResent] = useState(false)
   const [error, setError] = useState<Exclude<EmailLinkResult, 'sent'> | null>(null)
 
   const send = async (e: FormEvent) => {
@@ -33,10 +34,10 @@ export default function AddEmailSheet({ open, onClose, onNotNow, surface }: { op
   }
   const sendAgain = async () => {
     if (busy || !sentTo) return
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setResent(false)
     const result = await sendEmailLink(sentTo)
     setBusy(false)
-    if (result === 'sent') useToastStore.getState().addToast(t('addEmail.resent'), 'success')
+    if (result === 'sent') setResent(true)
     else setError(result)
   }
   const notNow = () => { onNotNow?.(); onClose() }
@@ -44,15 +45,16 @@ export default function AddEmailSheet({ open, onClose, onNotNow, surface }: { op
   return (
     <BottomSheet open={open} onClose={onClose} ariaLabel={sentTo ? t('addEmail.sentTitle') : t('addEmail.title')}>
       {sentTo ? (
-        <div className="px-5 pb-3 pt-1" data-testid="add-email-sent" role="status">
+        <div className="px-5 pb-3 pt-1" data-testid="add-email-sent">
           <h2 className="text-title text-ink-1">{t('addEmail.sentTitle')}</h2>
           <p className="mt-1 break-words text-body text-ink-2">
             <Trans t={t} i18nKey="addEmail.sentBody" values={{ email: sentTo }} components={{ email: <strong className="font-semibold text-ink-1" /> }} />
           </p>
+          {resent && <p role="status" className="flex items-center gap-1.5 pt-2 text-secondary text-status-positive"><CircleCheck className="h-4 w-4 shrink-0" aria-hidden="true" />{t('addEmail.resent')}</p>}
           {error && <p role="alert" className="pt-2 text-secondary text-status-danger">{t(`addEmail.errors.${error}`)}</p>}
           <button type="button" onClick={onClose} className={buttonClassName({ variant: 'primary', block: true, className: 'mt-5' })}>{t('addEmail.done')}</button>
           <button type="button" onClick={() => void sendAgain()} disabled={busy} className={buttonClassName({ variant: 'link', block: true, className: 'mt-1' })}>{busy ? t('addEmail.sending') : t('addEmail.again')}</button>
-          <button type="button" onClick={() => { setSentTo(null); setError(null) }} disabled={busy} className={buttonClassName({ variant: 'link', block: true })}>{t('addEmail.another')}</button>
+          <button type="button" onClick={() => { setSentTo(null); setError(null); setResent(false) }} disabled={busy} className={buttonClassName({ variant: 'link', block: true })}>{t('addEmail.another')}</button>
         </div>
       ) : (
         <form className="px-5 pb-3 pt-1" onSubmit={(e) => void send(e)} noValidate data-testid="add-email-form">

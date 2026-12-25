@@ -450,7 +450,7 @@
       "invalid": "Escribe un email como nombre@email.com.",
       "taken": "Ese email ya tiene una cuenta de Hockia. Usa otro.",
       "failed": "No pudimos enviar el enlace. Inténtalo de nuevo.",
-      "wait": "Espera un minuto antes de enviarlo de nuevo."
+      "wait": "Espera un minuto antes de enviar otro enlace."
     }
   }
 }

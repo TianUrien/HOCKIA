@@ -448,7 +448,7 @@
       "invalid": "Enter an email like name@email.com.",
       "taken": "That email already has a Hockia account. Use another one.",
       "failed": "Couldn’t send the link. Try again.",
-      "wait": "Wait a minute before sending it again."
+      "wait": "Wait a minute before sending another link."
     }
   }
 }
