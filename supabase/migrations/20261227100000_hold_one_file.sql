@@ -1,17 +1,23 @@
--- Hold one file: hide a single stored file without deleting it.
+-- Hold one file: hide what was reported without deleting it.
 --
 -- For a serious case (first version: suspected sexual content of a minor).
--- The file's public address stops working, the file still exists, and nobody
--- opens it. The founder decides and engineering runs it; no button in the
+-- The files' public addresses stop working, the files still exist, and nobody
+-- opens them. The founder decides and engineering runs it; no button in the
 -- portal. Steps: docs/engineering/operations.md, "Hold one file".
 --
---   * A stored file is moved to a private bucket no one but the server can
---     read, under the hold's own id.
---   * A video stays where it is (Cloudflare Stream, signed links only): no new
---     link is issued and no deletion path may remove it.
---   * The log holds ids, addresses, dates and fixed values. Never free text.
---   * A hold ends in one of three ways, each with its own rule. No date ends
---     it: after 30 days, and every 30 days, the founder gets a reminder.
+--   * One hold is one case: a post, a profile photo, a video. One photo is
+--     several files (large and small), held together, all or nothing.
+--   * A stored file moves to a private bucket only the server can reach. A
+--     video stays in Cloudflare (signed links only): no new link is issued and
+--     no deletion path may remove it.
+--   * The case stays open, not the report: the hold has its own state.
+--   * The record holds ids, addresses, dates and fixed values. No free text.
+--   * No date ends a hold. The founder gets an email every 30 days.
+--
+-- Left open on purpose, waiting for the founder (2026-12-25): how long the
+-- record is kept after a hold ends, and what to do with a file whose post or
+-- account is gone. Until then nothing here deletes a record, and such a file
+-- stays held.
 
 INSERT INTO storage.buckets (id, name, public) VALUES ('held-files', 'held-files', false)
 ON CONFLICT (id) DO UPDATE SET public = false;
@@ -20,126 +26,70 @@ ON CONFLICT (id) DO UPDATE SET public = false;
 
 CREATE TABLE IF NOT EXISTS public.file_holds (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  -- No foreign keys: the hold outlives the report's account, the post and the admin.
+  -- No foreign keys: the hold outlives the report, the account, the post and the admin.
   report_id uuid,
-  kind text NOT NULL CHECK (kind IN ('file', 'video')),
+  subject text NOT NULL CHECK (subject IN ('post', 'profile_photo', 'video', 'opportunity_cover', 'files')),
+  subject_id uuid,
+  account_id uuid,
+  state text NOT NULL DEFAULT 'holding' CHECK (state IN ('holding', 'held', 'releasing', 'returned', 'deleted', 'failed')),
+  held_by uuid NOT NULL,
+  held_at timestamptz NOT NULL DEFAULT now(),
+  -- When every copy was last seen closed. Null: not checked, or one still opens.
+  copies_closed_at timestamptz,
+  release_result text CHECK (release_result IN ('return', 'delete')),
+  release_reason text CHECK (release_reason IN ('authority_says_delete', 'authority_says_not_illegal', 'wrong_file')),
+  answer_date date,
+  breaks_rules boolean,
+  case_number text CHECK (case_number IS NULL OR case_number ~ '^[A-Za-z0-9./_-]{1,40}$'),
+  released_by uuid,
+  released_at timestamptz,
+  last_reminded_at timestamptz,
+  CONSTRAINT file_holds_subject_id CHECK (subject = 'files' OR subject_id IS NOT NULL),
+  CONSTRAINT file_holds_release_rule CHECK (
+    release_reason IS NULL AND release_result IS NULL
+    OR (release_reason = 'authority_says_delete' AND release_result = 'delete' AND answer_date IS NOT NULL)
+    -- Not illegal can still break our rules: only the founder's "it does not" lets it back.
+    OR (release_reason = 'authority_says_not_illegal' AND release_result = 'return' AND answer_date IS NOT NULL AND breaks_rules IS FALSE)
+    OR (release_reason = 'wrong_file' AND release_result = 'return'))
+);
+CREATE INDEX IF NOT EXISTS file_holds_report_idx ON public.file_holds (report_id);
+
+CREATE TABLE IF NOT EXISTS public.file_hold_files (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  hold_id uuid NOT NULL REFERENCES public.file_holds(id) ON DELETE CASCADE,
+  what text NOT NULL,
   bucket_id text,
   object_path text,
   object_id uuid,
   video_id uuid,
   stream_uid text,
-  state text NOT NULL DEFAULT 'holding' CHECK (state IN ('holding', 'held', 'releasing', 'returned', 'deleted', 'failed')),
-  held_by uuid NOT NULL,
-  held_at timestamptz NOT NULL DEFAULT now(),
-  last_reminded_at timestamptz,
-  release_result text CHECK (release_result IN ('return', 'delete')),
-  release_reason text CHECK (release_reason IN ('authority_says_delete', 'authority_says_not_illegal', 'wrong_file')),
-  answer_date date,
-  case_number text CHECK (case_number IS NULL OR case_number ~ '^[A-Za-z0-9./_-]{1,40}$'),
-  released_by uuid,
-  released_at timestamptz,
-  CONSTRAINT file_holds_what CHECK (
-    (kind = 'file' AND bucket_id IS NOT NULL AND object_path IS NOT NULL AND bucket_id <> 'held-files' AND stream_uid IS NULL)
-    OR (kind = 'video' AND stream_uid IS NOT NULL AND video_id IS NOT NULL AND bucket_id IS NULL)),
-  CONSTRAINT file_holds_release_rule CHECK (
-    release_reason IS NULL AND release_result IS NULL
-    OR (release_reason = 'authority_says_delete' AND release_result = 'delete' AND answer_date IS NOT NULL)
-    OR (release_reason = 'authority_says_not_illegal' AND release_result = 'return' AND answer_date IS NOT NULL)
-    OR (release_reason = 'wrong_file' AND release_result = 'return'))
+  -- True from the start of the hold until it ends or fails.
+  active boolean NOT NULL DEFAULT true,
+  CONSTRAINT file_hold_files_what CHECK (
+    (bucket_id IS NOT NULL AND object_path IS NOT NULL AND bucket_id <> 'held-files' AND stream_uid IS NULL)
+    OR (stream_uid IS NOT NULL AND bucket_id IS NULL AND object_path IS NULL))
 );
-CREATE UNIQUE INDEX IF NOT EXISTS file_holds_one_per_file ON public.file_holds (bucket_id, object_path)
-  WHERE kind = 'file' AND released_at IS NULL AND state <> 'failed';
-CREATE UNIQUE INDEX IF NOT EXISTS file_holds_one_per_video ON public.file_holds (stream_uid)
-  WHERE kind = 'video' AND released_at IS NULL AND state <> 'failed';
-CREATE INDEX IF NOT EXISTS file_holds_report_idx ON public.file_holds (report_id);
-ALTER TABLE public.file_holds ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.file_holds FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON TABLE public.file_holds TO service_role;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.file_holds FROM service_role;
+CREATE UNIQUE INDEX IF NOT EXISTS file_hold_files_one_file ON public.file_hold_files (bucket_id, object_path) WHERE active AND bucket_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS file_hold_files_one_video ON public.file_hold_files (stream_uid) WHERE active AND stream_uid IS NOT NULL;
+CREATE INDEX IF NOT EXISTS file_hold_files_hold_idx ON public.file_hold_files (hold_id);
 
-CREATE OR REPLACE FUNCTION public.report_has_held_file(p_report_id uuid)
-RETURNS boolean
+ALTER TABLE public.file_holds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.file_hold_files ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.file_holds, public.file_hold_files FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.file_holds, public.file_hold_files TO service_role;
+
+-- Since when a report has a hold that has not ended. Null: none.
+CREATE OR REPLACE FUNCTION public.report_held_since(p_report_id uuid)
+RETURNS timestamptz
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT EXISTS (SELECT 1 FROM file_holds h WHERE h.report_id = p_report_id AND h.released_at IS NULL AND h.state <> 'failed')
+  SELECT min(h.held_at) FROM file_holds h WHERE h.report_id = p_report_id AND h.state IN ('holding', 'held', 'releasing')
 $$;
-REVOKE ALL ON FUNCTION public.report_has_held_file(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.report_held_since(uuid) FROM PUBLIC, anon, authenticated;
 
--- ---------------------------------------------------------------------------
--- The files behind a report, by address. Nobody opens anything to find them.
--- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.file_hold_candidates(p_report_id uuid)
-RETURNS TABLE (what text, bucket_id text, object_path text, video_id uuid, file_exists boolean, uploaded_at timestamptz, held boolean)
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-#variable_conflict use_column
-DECLARE
-  r record;
-BEGIN
-  SELECT * INTO r FROM user_reports x WHERE x.id = p_report_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Report not found'; END IF;
-
-  RETURN QUERY
-  WITH refs(what, bucket, path, vid) AS (
-    SELECT 'post photo ' || i.n || CASE WHEN k.key = 'thumb_url' THEN ' (small)' ELSE '' END, 'user-posts',
-           extract_storage_path(i.img->>k.key, 'user-posts'), NULL::uuid
-      FROM user_posts up
-      CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(up.images) = 'array' THEN up.images ELSE '[]'::jsonb END) WITH ORDINALITY AS i(img, n)
-      CROSS JOIN (VALUES ('url'), ('thumb_url')) AS k(key)
-     WHERE r.content_type = 'post' AND up.id = r.content_id
-    UNION ALL
-    SELECT 'post video ' || i.n, NULL, NULL, v.id
-      FROM user_posts up
-      CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(up.images) = 'array' THEN up.images ELSE '[]'::jsonb END) WITH ORDINALITY AS i(img, n)
-      JOIN player_videos v ON v.id::text = i.img->>'video_id'
-     WHERE r.content_type = 'post' AND up.id = r.content_id
-    UNION ALL
-    SELECT 'reported video', NULL, NULL, v.id FROM player_videos v WHERE r.content_type = 'video' AND v.id = r.content_id
-    UNION ALL
-    SELECT 'opportunity cover', 'role-covers', extract_storage_path(o.cover_url, 'role-covers'), NULL
-      FROM opportunities o WHERE r.content_type = 'opportunity' AND o.id = r.content_id
-    UNION ALL
-    SELECT 'profile photo', 'avatars', extract_storage_path(p.avatar_url, 'avatars'), NULL
-      FROM profiles p WHERE r.content_type = 'user' AND p.id = r.target_id
-    UNION ALL
-    SELECT 'profile photo (full)', 'avatars', extract_storage_path(p.avatar_full_url, 'avatars'), NULL
-      FROM profiles p WHERE r.content_type = 'user' AND p.id = r.target_id
-    UNION ALL
-    SELECT 'gallery photo ' || row_number() OVER (ORDER BY g.order_index, g.created_at), 'gallery', extract_storage_path(g.photo_url, 'gallery'), NULL
-      FROM gallery_photos g WHERE r.content_type = 'user' AND g.user_id = r.target_id
-    UNION ALL
-    SELECT 'club photo ' || row_number() OVER (ORDER BY c.order_index, c.created_at), 'club-media', extract_storage_path(c.file_url, 'club-media'), NULL
-      FROM club_media c WHERE r.content_type = 'user' AND c.club_id = r.target_id
-    UNION ALL
-    SELECT 'profile video (' || v.kind || ')', NULL, NULL, v.id
-      FROM player_videos v WHERE r.content_type = 'user' AND v.user_id = r.target_id AND v.kind <> 'post'
-  )
-  SELECT DISTINCT ON (f.what, f.path, f.vid)
-         f.what, f.bucket, f.path, f.vid,
-         CASE WHEN f.vid IS NOT NULL THEN v.cf_uid IS NOT NULL ELSE o.id IS NOT NULL END,
-         coalesce(o.created_at, v.created_at),
-         EXISTS (SELECT 1 FROM file_holds h WHERE h.released_at IS NULL AND h.state <> 'failed'
-                    AND ((h.bucket_id = f.bucket AND h.object_path = f.path) OR h.video_id = f.vid))
-    FROM refs f
-    LEFT JOIN storage.objects o ON o.bucket_id = f.bucket AND o.name = f.path
-    LEFT JOIN player_videos v ON v.id = f.vid
-   WHERE f.path IS NOT NULL OR f.vid IS NOT NULL
-   ORDER BY f.what, f.path, f.vid;
-END;
-$$;
-REVOKE ALL ON FUNCTION public.file_hold_candidates(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.file_hold_candidates(uuid) TO service_role;
-
--- ---------------------------------------------------------------------------
--- Hold. start writes the row, the server function moves the file, finish looks
--- at what is really stored: it does not take the function's word for it.
--- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.assert_hold_admin(p_admin_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -155,91 +105,290 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.assert_hold_admin(uuid) FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.file_hold_start(
-  p_admin_id uuid, p_report_id uuid DEFAULT NULL, p_bucket text DEFAULT NULL, p_path text DEFAULT NULL, p_video_id uuid DEFAULT NULL)
-RETURNS public.file_holds
+-- ---------------------------------------------------------------------------
+-- The files of a post, a profile photo, a video or a cover, by address.
+-- Nobody opens anything to find them. A file no longer stored is not listed.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.file_hold_targets(p_subject text, p_subject_id uuid)
+RETURNS TABLE (what text, bucket_id text, object_path text, object_id uuid, video_id uuid, stream_uid text, account_id uuid)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH images AS (
+    SELECT up.author_id, i.img, i.n
+      FROM user_posts up
+      CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(up.images) = 'array' THEN up.images ELSE '[]'::jsonb END) WITH ORDINALITY AS i(img, n)
+     WHERE p_subject = 'post' AND up.id = p_subject_id
+  ),
+  files(what, bucket, path, owner) AS (
+    SELECT 'photo ' || n || CASE WHEN k.key = 'thumb_url' THEN ' (small)' ELSE '' END, 'user-posts', extract_storage_path(img->>k.key, 'user-posts'), author_id
+      FROM images CROSS JOIN (VALUES ('url'), ('thumb_url')) AS k(key)
+    UNION ALL
+    SELECT 'profile photo', 'avatars', extract_storage_path(p.avatar_url, 'avatars'), p.id
+      FROM profiles p WHERE p_subject = 'profile_photo' AND p.id = p_subject_id
+    UNION ALL
+    SELECT 'profile photo (full)', 'avatars', extract_storage_path(p.avatar_full_url, 'avatars'), p.id
+      FROM profiles p WHERE p_subject = 'profile_photo' AND p.id = p_subject_id
+    UNION ALL
+    SELECT 'cover', 'role-covers', extract_storage_path(o.cover_url, 'role-covers'), o.club_id
+      FROM opportunities o WHERE p_subject = 'opportunity_cover' AND o.id = p_subject_id
+  )
+  SELECT min(f.what), f.bucket, f.path, o.id, NULL::uuid, NULL::text, f.owner
+    FROM files f JOIN storage.objects o ON o.bucket_id = f.bucket AND o.name = f.path
+   GROUP BY f.bucket, f.path, o.id, f.owner
+  UNION ALL
+  SELECT 'video', NULL, NULL, NULL, v.id, v.cf_uid, v.user_id
+    FROM player_videos v
+   WHERE v.cf_uid IS NOT NULL
+     AND ((p_subject = 'video' AND v.id = p_subject_id) OR v.id::text IN (SELECT img->>'video_id' FROM images))
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_targets(text, uuid) FROM PUBLIC, anon, authenticated;
+
+-- What a report is about, as a subject of a hold.
+CREATE OR REPLACE FUNCTION public.file_hold_subject(p_report_id uuid, OUT subject text, OUT subject_id uuid)
 LANGUAGE plpgsql
+STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  h file_holds;
-  v_object uuid;
-  v_uid text;
+  r record;
+BEGIN
+  SELECT * INTO r FROM user_reports x WHERE x.id = p_report_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Report not found'; END IF;
+  subject := CASE r.content_type WHEN 'post' THEN 'post' WHEN 'user' THEN 'profile_photo' WHEN 'video' THEN 'video' WHEN 'opportunity' THEN 'opportunity_cover' END;
+  subject_id := CASE WHEN r.content_type = 'user' THEN r.target_id ELSE r.content_id END;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_subject(uuid) FROM PUBLIC, anon, authenticated;
+
+-- What is still public of the same post, photo or cover. Only stored files at
+-- their public address are listed, so after a hold this must be empty.
+CREATE OR REPLACE FUNCTION public.file_hold_still_public(p_hold_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT coalesce(jsonb_agg(DISTINCT t.what), '[]'::jsonb)
+    FROM file_holds h
+    LEFT JOIN user_reports r ON r.id = h.report_id
+   CROSS JOIN LATERAL (
+     SELECT h.subject AS subject, h.subject_id AS subject_id WHERE h.subject <> 'files'
+     UNION
+     SELECT s.subject, s.subject_id FROM file_hold_subject(r.id) s WHERE r.id IS NOT NULL
+   ) c
+   CROSS JOIN LATERAL file_hold_targets(c.subject, c.subject_id) t
+   WHERE h.id = p_hold_id
+     AND (t.bucket_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM file_hold_files f WHERE f.active AND f.stream_uid = t.stream_uid))
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_still_public(uuid) FROM PUBLIC, anon, authenticated;
+
+-- A hold and its files, for the server function.
+CREATE OR REPLACE FUNCTION public.file_hold_get(p_hold_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT to_jsonb(h) || jsonb_build_object(
+    'seconds_held', extract(epoch FROM now() - h.held_at)::int,
+    'still_public', file_hold_still_public(h.id),
+    'files', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'what', f.what, 'bucket_id', f.bucket_id, 'object_path', f.object_path, 'stream_uid', f.stream_uid,
+                               -- Already in the private bucket: a half-done attempt can be repeated.
+                               'kept', f.bucket_id IS NOT NULL AND EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'held-files' AND o.name = f.hold_id::text || '/' || f.id::text)) ORDER BY f.what), '[]'::jsonb)
+                FROM file_hold_files f WHERE f.hold_id = h.id))
+    FROM file_holds h WHERE h.id = p_hold_id
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_get(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.file_hold_get(uuid) TO service_role;
+
+-- ---------------------------------------------------------------------------
+-- Hold. start writes the record, the server function moves the files, finish
+-- looks at what is really stored: it does not take the function's word for it.
+--
+-- What to hold, in this order: p_files (explicit addresses, the fallback),
+-- p_subject with p_subject_id, or what the report is about.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.file_hold_start(
+  p_admin_id uuid, p_report_id uuid DEFAULT NULL, p_subject text DEFAULT NULL, p_subject_id uuid DEFAULT NULL, p_files jsonb DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_subject text := p_subject;
+  v_subject_id uuid := p_subject_id;
+  v_hold uuid;
+  v_n int;
+  v_asked int;
 BEGIN
   PERFORM assert_hold_admin(p_admin_id);
   IF p_report_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM user_reports r WHERE r.id = p_report_id) THEN
     RAISE EXCEPTION 'Report not found';
   END IF;
-  IF (p_video_id IS NULL) = (p_bucket IS NULL OR p_path IS NULL) THEN
-    RAISE EXCEPTION 'Give a bucket and a path, or a video id';
+
+  IF p_files IS NOT NULL THEN
+    IF jsonb_typeof(p_files) <> 'array' OR jsonb_array_length(p_files) NOT BETWEEN 1 AND 40 THEN RAISE EXCEPTION 'files must list 1 to 40 addresses'; END IF;
+    v_subject := 'files';
+    v_subject_id := NULL;
+  ELSIF v_subject IS NULL THEN
+    IF p_report_id IS NULL THEN RAISE EXCEPTION 'Say what to hold: a report, a subject or files'; END IF;
+    SELECT s.subject, s.subject_id INTO v_subject, v_subject_id FROM file_hold_subject(p_report_id) s;
+    IF v_subject IS NULL OR v_subject_id IS NULL THEN RAISE EXCEPTION 'This report is not about something with files'; END IF;
+  ELSIF v_subject NOT IN ('post', 'profile_photo', 'video', 'opportunity_cover') OR v_subject_id IS NULL THEN
+    RAISE EXCEPTION 'Unknown subject';
   END IF;
 
-  IF p_video_id IS NOT NULL THEN
-    SELECT v.cf_uid INTO v_uid FROM player_videos v WHERE v.id = p_video_id;
-    IF v_uid IS NULL THEN RAISE EXCEPTION 'Video not found'; END IF;
-    SELECT * INTO h FROM file_holds x WHERE x.stream_uid = v_uid AND x.released_at IS NULL AND x.state <> 'failed';
-    IF FOUND THEN RETURN h; END IF;
-    INSERT INTO file_holds (report_id, kind, video_id, stream_uid, state, held_by)
-    VALUES (p_report_id, 'video', p_video_id, v_uid, 'held', p_admin_id) RETURNING * INTO h;
+  CREATE TEMP TABLE IF NOT EXISTS hold_targets (what text, bucket_id text, object_path text, object_id uuid, video_id uuid, stream_uid text, account_id uuid) ON COMMIT DROP;
+  TRUNCATE hold_targets;
+  IF v_subject = 'files' THEN
+    INSERT INTO hold_targets
+    SELECT 'file ' || row_number() OVER (), o.bucket_id, o.name, o.id, NULL, NULL,
+           CASE WHEN split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN split_part(o.name, '/', 1)::uuid END
+      FROM (SELECT DISTINCT e->>'bucket' AS b, e->>'path' AS p FROM jsonb_array_elements(p_files) e) x
+      JOIN storage.objects o ON o.bucket_id = x.b AND o.name = x.p AND x.b <> 'held-files';
+    SELECT count(DISTINCT (e->>'bucket', e->>'path')) INTO v_asked FROM jsonb_array_elements(p_files) e;
   ELSE
-    SELECT * INTO h FROM file_holds x
-     WHERE x.bucket_id = p_bucket AND x.object_path = p_path AND x.released_at IS NULL AND x.state <> 'failed';
-    IF FOUND THEN RETURN h; END IF;
-    SELECT o.id INTO v_object FROM storage.objects o WHERE o.bucket_id = p_bucket AND o.name = p_path;
-    IF v_object IS NULL THEN RAISE EXCEPTION 'File not found'; END IF;
-    INSERT INTO file_holds (report_id, kind, bucket_id, object_path, object_id, held_by)
-    VALUES (p_report_id, 'file', p_bucket, p_path, v_object, p_admin_id) RETURNING * INTO h;
+    INSERT INTO hold_targets SELECT * FROM file_hold_targets(v_subject, v_subject_id);
   END IF;
+  SELECT count(*) INTO v_n FROM hold_targets;
 
-  -- The report stays open while a file of it is held.
-  UPDATE user_reports SET status = 'reviewed' WHERE id = p_report_id AND status IN ('resolved', 'dismissed');
+  -- Asked again, or part of a case already held: the same hold answers.
+  SELECT f.hold_id INTO v_hold FROM file_hold_files f JOIN file_holds h ON h.id = f.hold_id
+   WHERE f.active AND (EXISTS (SELECT 1 FROM hold_targets t WHERE (t.bucket_id = f.bucket_id AND t.object_path = f.object_path) OR t.stream_uid = f.stream_uid)
+                       OR (h.subject = v_subject AND h.subject_id = v_subject_id)
+                       OR (v_subject = 'files' AND EXISTS (SELECT 1 FROM jsonb_array_elements(p_files) e WHERE e->>'bucket' = f.bucket_id AND e->>'path' = f.object_path)))
+   LIMIT 1;
+  IF v_hold IS NOT NULL THEN
+    -- A file of the same post that this hold does not have: say it, never skip it.
+    IF EXISTS (SELECT 1 FROM hold_targets t WHERE NOT EXISTS (
+                 SELECT 1 FROM file_hold_files f WHERE f.hold_id = v_hold AND ((t.bucket_id = f.bucket_id AND t.object_path = f.object_path) OR t.stream_uid = f.stream_uid)))
+       AND (SELECT h.state FROM file_holds h WHERE h.id = v_hold) <> 'holding' THEN
+      RAISE EXCEPTION 'Part of this is already held in % and part is not: hold the rest with files', v_hold;
+    END IF;
+    RETURN file_hold_get(v_hold);
+  END IF;
+  IF v_n = 0 THEN RAISE EXCEPTION 'No stored file found'; END IF;
+  IF v_n <> coalesce(v_asked, v_n) THEN RAISE EXCEPTION 'One of the files was not found: nothing was held'; END IF;
+
+  INSERT INTO file_holds (report_id, subject, subject_id, account_id, held_by)
+  VALUES (p_report_id, v_subject, v_subject_id, (SELECT t.account_id FROM hold_targets t WHERE t.account_id IS NOT NULL LIMIT 1), p_admin_id)
+  RETURNING id INTO v_hold;
+  INSERT INTO file_hold_files (hold_id, what, bucket_id, object_path, object_id, video_id, stream_uid)
+  SELECT v_hold, t.what, t.bucket_id, t.object_path, t.object_id, t.video_id, t.stream_uid FROM hold_targets t;
   INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, metadata)
-  VALUES (p_admin_id, 'hold_file', 'file_hold', h.id, jsonb_build_object('report_id', p_report_id, 'kind', h.kind));
-  RETURN h;
+  VALUES (p_admin_id, 'hold_file', 'file_hold', v_hold, jsonb_build_object('report_id', p_report_id, 'subject', v_subject, 'files', v_n));
+  RETURN file_hold_get(v_hold);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.file_hold_start(uuid, uuid, text, text, uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.file_hold_start(uuid, uuid, text, text, uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.file_hold_start(uuid, uuid, text, uuid, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.file_hold_start(uuid, uuid, text, uuid, jsonb) TO service_role;
+
+-- Where each stored file of a hold really is.
+CREATE OR REPLACE FUNCTION public.file_hold_places(p_hold_id uuid)
+RETURNS TABLE (what text, kept boolean, public_now boolean)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT f.what,
+         EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'held-files' AND o.name = f.hold_id::text || '/' || f.id::text),
+         EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = f.bucket_id AND o.name = f.object_path)
+    FROM file_hold_files f WHERE f.hold_id = p_hold_id AND f.bucket_id IS NOT NULL
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_places(uuid) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.file_hold_finish(p_hold_id uuid)
-RETURNS text
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
   h file_holds;
-  v_kept boolean;
-  v_public boolean;
+  v_state text;
+  v_total int; v_ok int; v_kept int; v_left jsonb;
 BEGIN
   SELECT * INTO h FROM file_holds x WHERE x.id = p_hold_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Hold not found'; END IF;
-  IF h.kind = 'video' OR h.state <> 'holding' THEN RETURN h.state; END IF;
-  v_kept := EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'held-files' AND o.name = h.id::text);
-  v_public := EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = h.bucket_id AND o.name = h.object_path);
-  IF v_kept AND NOT v_public THEN
+  IF h.state <> 'holding' THEN RETURN jsonb_build_object('state', h.state, 'left', '[]'::jsonb); END IF;
+  SELECT count(*), count(*) FILTER (WHERE kept AND NOT public_now), count(*) FILTER (WHERE kept),
+         coalesce(jsonb_agg(what) FILTER (WHERE NOT (kept AND NOT public_now)), '[]'::jsonb)
+    INTO v_total, v_ok, v_kept, v_left FROM file_hold_places(h.id);
+  IF v_ok = v_total THEN
+    v_state := 'held';
     UPDATE file_holds SET state = 'held', held_at = now() WHERE id = h.id;
-    RETURN 'held';
-  ELSIF NOT v_kept THEN
-    -- Nothing was moved. The row stays as a record; the hold can be asked again.
+  ELSIF v_kept = 0 THEN
+    -- All or nothing: nothing was moved, or it was put back. Ask again.
+    v_state := 'failed';
+    UPDATE file_hold_files SET active = false WHERE hold_id = h.id;
     UPDATE file_holds SET state = 'failed' WHERE id = h.id;
-    RETURN 'failed';
+  ELSE
+    -- Some are kept and some are not: still protected, for a person to look at.
+    v_state := 'holding';
   END IF;
-  -- In both places: stays "holding" and protected, for a person to look at.
-  RETURN 'holding';
+  RETURN jsonb_build_object('state', v_state, 'left', v_left, 'still_public', file_hold_still_public(h.id));
 END;
 $$;
 REVOKE ALL ON FUNCTION public.file_hold_finish(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.file_hold_finish(uuid) TO service_role;
 
+-- Written after asking for every copy at its old address.
+CREATE OR REPLACE FUNCTION public.file_hold_copies(p_hold_id uuid, p_all_closed boolean)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  UPDATE file_holds SET copies_closed_at = CASE WHEN p_all_closed THEN coalesce(copies_closed_at, now()) END
+   WHERE id = p_hold_id AND state = 'held'
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_copies(uuid, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.file_hold_copies(uuid, boolean) TO service_role;
+
 -- ---------------------------------------------------------------------------
--- Release. The table's rule refuses "return" when the authority says delete,
--- "delete" for the other two reasons, and either without the answer's date.
+-- Release. The table refuses "return" when the authority says delete, "delete"
+-- for the other two reasons, an authority's answer without its date, and "not
+-- illegal" without the founder's "it does not break our rules".
 -- ---------------------------------------------------------------------------
+
+-- Returning makes the file public again, so there must still be a place that
+-- shows it: a post not deleted, the photo the profile still has, a video its
+-- owner did not remove.
+CREATE OR REPLACE FUNCTION public.file_hold_can_return(p_hold_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT CASE h.subject
+    WHEN 'post' THEN EXISTS (SELECT 1 FROM user_posts up JOIN profiles p ON p.id = up.author_id WHERE up.id = h.subject_id AND up.deleted_at IS NULL)
+    WHEN 'profile_photo' THEN EXISTS (
+      SELECT 1 FROM profiles p JOIN file_hold_files f ON f.hold_id = h.id
+       WHERE p.id = h.subject_id AND f.bucket_id = 'avatars' AND f.object_path = extract_storage_path(p.avatar_url, 'avatars'))
+    WHEN 'video' THEN EXISTS (SELECT 1 FROM player_videos v JOIN profiles p ON p.id = v.user_id WHERE v.id = h.subject_id AND v.status <> 'removed')
+    WHEN 'opportunity_cover' THEN EXISTS (
+      SELECT 1 FROM opportunities o JOIN file_hold_files f ON f.hold_id = h.id
+       WHERE o.id = h.subject_id AND f.object_path = extract_storage_path(o.cover_url, 'role-covers'))
+    ELSE EXISTS (SELECT 1 FROM profiles p WHERE p.id = h.account_id)
+  END
+  FROM file_holds h WHERE h.id = p_hold_id
+$$;
+REVOKE ALL ON FUNCTION public.file_hold_can_return(uuid) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.file_hold_release_start(
-  p_hold_id uuid, p_admin_id uuid, p_report_id uuid, p_result text, p_reason text, p_answer_date date DEFAULT NULL, p_case_number text DEFAULT NULL)
-RETURNS public.file_holds
+  p_hold_id uuid, p_admin_id uuid, p_report_id uuid, p_result text, p_reason text,
+  p_answer_date date DEFAULT NULL, p_breaks_rules boolean DEFAULT NULL, p_case_number text DEFAULT NULL)
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -254,92 +403,76 @@ BEGIN
   IF h.state NOT IN ('held', 'releasing') THEN RAISE EXCEPTION 'This hold is %, not held', h.state; END IF;
   IF p_result IS NULL OR p_reason IS NULL THEN RAISE EXCEPTION 'A result and a reason are required'; END IF;
   IF p_answer_date > (now() AT TIME ZONE 'utc')::date + 1 THEN RAISE EXCEPTION 'The answer date is in the future'; END IF;
+  IF p_reason = 'authority_says_not_illegal' AND p_breaks_rules IS NULL THEN
+    RAISE EXCEPTION 'The founder must first say whether it breaks our rules (breaks_rules)';
+  END IF;
+  IF p_reason = 'authority_says_not_illegal' AND p_breaks_rules THEN
+    RAISE EXCEPTION 'It breaks our rules, so it does not go back: it stays held, and the content is taken down as usual';
+  END IF;
+  IF p_result = 'return' AND NOT coalesce(file_hold_can_return(h.id), false) THEN
+    RAISE EXCEPTION 'The post, photo, video or account is gone, so nothing is published again: it stays held until the founder decides';
+  END IF;
   IF h.state = 'releasing' AND (h.release_result, h.release_reason) IS DISTINCT FROM (p_result, p_reason) THEN
-    RAISE EXCEPTION 'A different release of this file is under way';
+    RAISE EXCEPTION 'A different release of this hold is under way';
   END IF;
   UPDATE file_holds
-     SET state = 'releasing', release_result = p_result, release_reason = p_reason,
-         answer_date = p_answer_date, case_number = nullif(btrim(p_case_number), ''), released_by = p_admin_id
-   WHERE id = h.id RETURNING * INTO h;
-  RETURN h;
+     SET state = 'releasing', release_result = p_result, release_reason = p_reason, answer_date = p_answer_date,
+         breaks_rules = p_breaks_rules, case_number = nullif(btrim(p_case_number), ''), released_by = p_admin_id
+   WHERE id = h.id;
+  RETURN file_hold_get(h.id);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.file_hold_release_start(uuid, uuid, uuid, text, text, date, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.file_hold_release_start(uuid, uuid, uuid, text, text, date, text) TO service_role;
+REVOKE ALL ON FUNCTION public.file_hold_release_start(uuid, uuid, uuid, text, text, date, boolean, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.file_hold_release_start(uuid, uuid, uuid, text, text, date, boolean, text) TO service_role;
 
--- p_video_deleted: Cloudflare's answer, the one thing the database cannot see.
-CREATE OR REPLACE FUNCTION public.file_hold_release_finish(p_hold_id uuid, p_video_deleted boolean DEFAULT false)
-RETURNS text
+-- p_videos_deleted: Cloudflare's answer, the one thing the database cannot see.
+CREATE OR REPLACE FUNCTION public.file_hold_release_finish(p_hold_id uuid, p_videos_deleted boolean DEFAULT false)
+RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
   h file_holds;
-  v_kept boolean;
-  v_public boolean;
-  v_done boolean;
+  v_state text;
+  v_total int; v_kept int; v_back int; v_left jsonb; v_videos boolean; v_done boolean;
 BEGIN
   SELECT * INTO h FROM file_holds x WHERE x.id = p_hold_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Hold not found'; END IF;
-  IF h.state <> 'releasing' THEN RETURN h.state; END IF;
-  IF h.kind = 'video' THEN
-    v_done := h.release_result = 'return' OR p_video_deleted;
-  ELSE
-    v_kept := EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'held-files' AND o.name = h.id::text);
-    v_public := EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = h.bucket_id AND o.name = h.object_path);
-    v_done := NOT v_kept AND (h.release_result = 'delete' OR v_public);
-  END IF;
-  IF NOT coalesce(v_done, false) THEN
-    -- Not done: the file is still held, exactly as before the attempt.
-    UPDATE file_holds
-       SET state = 'held', release_result = NULL, release_reason = NULL, answer_date = NULL, case_number = NULL, released_by = NULL
-     WHERE id = h.id;
-    RETURN 'held';
-  END IF;
+  IF h.state <> 'releasing' THEN RETURN jsonb_build_object('state', h.state, 'left', '[]'::jsonb); END IF;
+  SELECT count(*), count(*) FILTER (WHERE kept), count(*) FILTER (WHERE public_now AND NOT kept), coalesce(jsonb_agg(what) FILTER (WHERE kept), '[]'::jsonb)
+    INTO v_total, v_kept, v_back, v_left FROM file_hold_places(h.id);
+  v_videos := EXISTS (SELECT 1 FROM file_hold_files f WHERE f.hold_id = h.id AND f.stream_uid IS NOT NULL);
+  v_done := CASE h.release_result WHEN 'return' THEN v_back = v_total ELSE v_kept = 0 AND (NOT v_videos OR p_videos_deleted) END;
 
-  UPDATE file_holds SET state = CASE h.release_result WHEN 'return' THEN 'returned' ELSE 'deleted' END, released_at = now() WHERE id = h.id;
-  INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, metadata)
-  VALUES (h.released_by, 'release_file', 'file_hold', h.id,
-          jsonb_build_object('report_id', h.report_id, 'result', h.release_result, 'reason', h.release_reason, 'answer_date', h.answer_date));
-  -- Last held file of a report that was already reviewed: it can close now.
-  UPDATE user_reports SET status = 'resolved' WHERE id = h.report_id AND status = 'reviewed' AND NOT report_has_held_file(h.report_id);
-  RETURN CASE h.release_result WHEN 'return' THEN 'returned' ELSE 'deleted' END;
+  IF v_done THEN
+    v_state := CASE h.release_result WHEN 'return' THEN 'returned' ELSE 'deleted' END;
+    UPDATE file_hold_files SET active = false WHERE hold_id = h.id;
+    UPDATE file_holds SET state = v_state, released_at = now() WHERE id = h.id;
+    INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, metadata)
+    VALUES (h.released_by, 'release_file', 'file_hold', h.id,
+            jsonb_build_object('report_id', h.report_id, 'result', h.release_result, 'reason', h.release_reason, 'answer_date', h.answer_date));
+  ELSIF v_kept = v_total THEN
+    -- Nothing happened: held exactly as before the attempt.
+    v_state := 'held';
+    UPDATE file_holds
+       SET state = 'held', release_result = NULL, release_reason = NULL, answer_date = NULL, breaks_rules = NULL, case_number = NULL, released_by = NULL
+     WHERE id = h.id;
+  ELSE
+    -- Part done: the same release is asked again to finish it.
+    v_state := 'releasing';
+  END IF;
+  RETURN jsonb_build_object('state', v_state, 'left', v_left);
 END;
 $$;
 REVOKE ALL ON FUNCTION public.file_hold_release_finish(uuid, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.file_hold_release_finish(uuid, boolean) TO service_role;
 
--- ---------------------------------------------------------------------------
--- A report with a held file is not closed: blocking the account or taking the
--- post down still works, and the report stays "reviewed" until the release.
--- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.keep_report_open_while_held()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  IF public.report_has_held_file(NEW.id) THEN
-    NEW.status := 'reviewed';
-  END IF;
-  RETURN NEW;
-END;
-$$;
-REVOKE ALL ON FUNCTION public.keep_report_open_while_held() FROM PUBLIC, anon, authenticated;
-DROP TRIGGER IF EXISTS trg_keep_report_open_while_held ON public.user_reports;
-CREATE TRIGGER trg_keep_report_open_while_held
-  BEFORE UPDATE OF status ON public.user_reports
-  FOR EACH ROW
-  WHEN (NEW.status IN ('resolved', 'dismissed'))
-  EXECUTE FUNCTION public.keep_report_open_while_held();
-
 -- Nothing may even queue a held file for deletion.
 ALTER TABLE public.storage_cleanup_queue DROP CONSTRAINT IF EXISTS storage_cleanup_queue_not_held;
 ALTER TABLE public.storage_cleanup_queue ADD CONSTRAINT storage_cleanup_queue_not_held CHECK (bucket_id <> 'held-files');
 
--- Same as 20261225130000, plus the two lines about held files.
+-- Same as 20261225130000, plus the lines about held files.
 CREATE OR REPLACE FUNCTION public.storage_cleanup_eligible(
   p_grace interval DEFAULT interval '7 days',
   p_max_attempts integer DEFAULT 200,
@@ -358,8 +491,7 @@ AS $$
     AND q.attempts < p_max_attempts
     -- A held file is never deleted from here, under either address.
     AND q.bucket_id <> 'held-files'
-    AND NOT EXISTS (SELECT 1 FROM file_holds h WHERE h.released_at IS NULL AND h.state <> 'failed'
-                       AND h.bucket_id = q.bucket_id AND h.object_path = q.object_path)
+    AND NOT EXISTS (SELECT 1 FROM file_hold_files f WHERE f.active AND f.bucket_id = q.bucket_id AND f.object_path = q.object_path)
     AND NOT (
       q.bucket_id = 'user-posts'
       AND EXISTS (
@@ -390,7 +522,7 @@ AS $$
   LIMIT greatest(p_limit, 0)
 $$;
 
--- Same as 20261223220000, except that a report with a held file is not purged.
+-- Same as 20261223220000, except that a report with a hold is not purged.
 CREATE OR REPLACE FUNCTION public.purge_expired_reports()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -411,7 +543,7 @@ BEGIN
   END IF;
 
   DELETE FROM user_reports r WHERE r.purge_after IS NOT NULL AND r.purge_after <= v_now
-     AND NOT public.report_has_held_file(r.id);
+     AND public.report_held_since(r.id) IS NULL;
   GET DIAGNOSTICS v_reports = ROW_COUNT;
 
   DELETE FROM deleted_reported_accounts d
@@ -424,7 +556,7 @@ BEGIN
 END;
 $$;
 
--- Same as before, plus held_file: the sheet says it in one line.
+-- Same as before, plus held_since: the sheet says it in one line.
 CREATE OR REPLACE FUNCTION public.admin_get_report_detail(p_report_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -494,10 +626,69 @@ BEGIN
     'reporter_deleted', (r.reporter_deleted_at IS NOT NULL OR r.reporter_id IS NULL),
     'can_block', (v_target IS NOT NULL AND NOT coalesce((v_target->>'blocked')::boolean, false) AND r.target_id <> auth.uid()),
     'can_takedown', v_takedown,
-    'held_file', public.report_has_held_file(r.id)
+    'held_since', public.report_held_since(r.id)
   );
 END;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- For Seguridad: how many cases, since when, and the oldest one's report to
+-- open it. A closed report is in no list, so this is what shows a held case.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.admin_get_file_holds()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v jsonb;
+BEGIN
+  IF NOT public.is_platform_admin() THEN
+    RAISE EXCEPTION 'Unauthorized: admin access required';
+  END IF;
+  SELECT jsonb_build_object('cases', count(*), 'oldest_at', min(h.held_at), 'report_id', (array_agg(h.report_id ORDER BY h.held_at))[1])
+    INTO v FROM file_holds h WHERE h.state IN ('holding', 'held', 'releasing');
+  RETURN v;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.admin_get_file_holds() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_get_file_holds() TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- The reminder: 30 days after the hold and every 30 days, one email per case
+-- to the admin address. Nothing is deleted or released by it.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.queue_file_hold_reminders()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_recipient text;
+  v_n integer := 0;
+  h record;
+BEGIN
+  SELECT value INTO v_recipient FROM app_settings WHERE key = 'admin_digest_email';
+  IF coalesce(v_recipient, '') = '' THEN RETURN 0; END IF;
+  FOR h IN
+    SELECT x.id, x.report_id, x.held_at FROM file_holds x
+     WHERE x.state IN ('holding', 'held', 'releasing') AND coalesce(x.last_reminded_at, x.held_at) <= now() - interval '30 days'
+       FOR UPDATE
+  LOOP
+    INSERT INTO admin_digest_queue (recipient, payload)
+    VALUES (v_recipient, jsonb_build_object('kind', 'file_hold_reminder', 'report_id', h.report_id, 'held_since', h.held_at));
+    UPDATE file_holds SET last_reminded_at = now() WHERE id = h.id;
+    v_n := v_n + 1;
+  END LOOP;
+  RETURN v_n;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.queue_file_hold_reminders() FROM PUBLIC, anon, authenticated, service_role;
+
+DO $$ BEGIN PERFORM cron.schedule('file_hold_reminders_daily', '40 11 * * *', 'SELECT public.queue_file_hold_reminders();'); END $$;
 
 -- ---------------------------------------------------------------------------
 -- How engineering runs it: from the database, so no key is handled by hand.
@@ -527,39 +718,3 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.run_file_hold(jsonb) FROM PUBLIC, anon, authenticated, service_role;
-
--- ---------------------------------------------------------------------------
--- The reminder: 30 days after the hold and every 30 days, one email per
--- report to the admin address. Nothing is deleted or released by it.
--- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.queue_file_hold_reminders()
-RETURNS integer
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_recipient text;
-  v_n integer := 0;
-  g record;
-BEGIN
-  SELECT value INTO v_recipient FROM app_settings WHERE key = 'admin_digest_email';
-  IF coalesce(v_recipient, '') = '' THEN RETURN 0; END IF;
-  FOR g IN
-    SELECT h.report_id, min(h.held_at) AS since, count(*)::int AS files, array_agg(h.id) AS ids
-      FROM file_holds h
-     WHERE h.released_at IS NULL AND h.state <> 'failed'
-       AND coalesce(h.last_reminded_at, h.held_at) <= now() - interval '30 days'
-     GROUP BY h.report_id
-  LOOP
-    INSERT INTO admin_digest_queue (recipient, payload)
-    VALUES (v_recipient, jsonb_build_object('kind', 'file_hold_reminder', 'report_id', g.report_id, 'held_since', g.since, 'files', g.files));
-    UPDATE file_holds SET last_reminded_at = now() WHERE id = ANY (g.ids);
-    v_n := v_n + 1;
-  END LOOP;
-  RETURN v_n;
-END;
-$$;
-REVOKE ALL ON FUNCTION public.queue_file_hold_reminders() FROM PUBLIC, anon, authenticated, service_role;
-
-DO $$ BEGIN PERFORM cron.schedule('file_hold_reminders_daily', '40 11 * * *', 'SELECT public.queue_file_hold_reminders();'); END $$;

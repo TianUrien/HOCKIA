@@ -7,11 +7,12 @@ import {
 } from '@/features/admin/lib/safety'
 
 const api = vi.hoisted(() => ({
-  getSafety: vi.fn(), getSharedDevices: vi.fn(), getReportDetail: vi.fn(), actOnReport: vi.fn(), getWatchAccounts: vi.fn(), markWatchAccount: vi.fn(), logSafetyCopy: vi.fn(),
+  getSafety: vi.fn(), getFileHolds: vi.fn(), getSharedDevices: vi.fn(), getReportDetail: vi.fn(), actOnReport: vi.fn(), getWatchAccounts: vi.fn(), markWatchAccount: vi.fn(), logSafetyCopy: vi.fn(),
   getBlockState: vi.fn(), blockAccount: vi.fn(), sendAccountEmail: vi.fn(), getWaitingEmails: vi.fn(),
 }))
 vi.mock('@/features/admin/api/portalApi', () => ({
   getSafety: () => api.getSafety(),
+  getFileHolds: () => api.getFileHolds(),
   getSharedDevices: () => api.getSharedDevices(),
   getReportDetail: (id: string) => api.getReportDetail(id),
   actOnReport: (...a: unknown[]) => api.actOnReport(...a),
@@ -66,6 +67,7 @@ const show = (path = '/admin/reports') => render(<MemoryRouter initialEntries={[
 beforeEach(() => {
   Object.values(api).forEach((fn) => { fn.mockReset() })
   api.getSafety.mockResolvedValue(READY)
+  api.getFileHolds.mockResolvedValue({ cases: 0, oldest_at: null, report_id: null })
   api.getSharedDevices.mockResolvedValue({ same_device: 0, network_only: 2 })
   api.getReportDetail.mockResolvedValue(DETAIL)
   api.actOnReport.mockResolvedValue(undefined)
@@ -191,6 +193,26 @@ describe('Seguridad page', () => {
     expect(screen.queryByRole('button', { name: /^Revisar el reporte/ })).not.toBeInTheDocument()
   })
 
+  it('says how many cases have files held; none says nothing, a failed read is never none', async () => {
+    const { unmount } = show()
+    await screen.findByText('Conviene mirar')
+    expect(screen.queryByText(/archivos retenidos/)).not.toBeInTheDocument()
+    unmount()
+    api.getFileHolds.mockResolvedValue({ cases: 1, oldest_at: '2027-01-03T10:00:00Z', report_id: null })
+    const one = show()
+    expect((await screen.findByText('Además, hay 1 caso con archivos retenidos desde el 3 de enero de 2027.')).querySelector('a')).toBeNull()
+    one.unmount()
+    api.getFileHolds.mockResolvedValue({ cases: 2, oldest_at: '2027-01-03T10:00:00Z', report_id: 'r7' })
+    const two = show()
+    expect(await screen.findByText('Además, hay 2 casos con archivos retenidos. El más antiguo, desde el 3 de enero de 2027.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver el reporte con archivos retenidos' }))
+    await waitFor(() => expect(api.getReportDetail).toHaveBeenCalledWith('r7'))
+    two.unmount()
+    api.getFileHolds.mockRejectedValue(new Error('timeout'))
+    show()
+    expect(await screen.findByText('No se pudo leer si hay archivos retenidos.')).toBeInTheDocument()
+  })
+
   it('a failed read of shared devices says so and keeps the page', async () => {
     api.getSharedDevices.mockRejectedValue(new Error('timeout'))
     show()
@@ -253,10 +275,18 @@ describe('reviewing a report', () => {
     expect(sheet.queryByRole('radio', { name: /Bajar el contenido/ })).not.toBeInTheDocument()
   })
 
+  it('the email link opens that report, and closing it does not open it again', async () => {
+    show('/admin/reports?reporte=r7')
+    const dialog = await screen.findByRole('dialog')
+    expect(api.getReportDetail).toHaveBeenCalledWith('r7')
+    fireEvent.click(within(dialog).getByRole('button', { name: /Cerrar/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('says that a file is held, with no preview and no link to it', async () => {
-    api.getReportDetail.mockResolvedValue({ ...DETAIL, status: 'reviewed', admin_note: 'Se bloqueó la cuenta.', held_file: true })
+    api.getReportDetail.mockResolvedValue({ ...DETAIL, status: 'reviewed', admin_note: 'Se bloqueó la cuenta.', held_since: '2027-01-03T10:00:00Z' })
     const sheet = await open()
-    const line = await sheet.findByText('Hay un archivo retenido en este reporte.')
+    const line = await sheet.findByText('Hay archivos retenidos en este reporte desde el 3 de enero de 2027.')
     expect(line.querySelector('a, img, video')).toBeNull()
     expect(sheet.getAllByRole('link')).toHaveLength(1)
   })

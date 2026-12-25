@@ -23,7 +23,7 @@ import { assertServiceRole } from '../_shared/webhook-auth.ts'
 import { captureException, captureMessage } from '../_shared/sentry.ts'
 import { escapeHtml } from '../_shared/html-escape.ts'
 import { emailQuotaAlertLines, type EmailQuotaAlertPayload } from '../_shared/email-quota-alert.ts'
-import { fileHoldReminderLines, type FileHoldReminderPayload } from '../_shared/file-hold.ts'
+import { fileHoldReminder, type FileHoldReminderPayload } from '../_shared/file-hold.ts'
 import { sendTrackedEmail, createLogger } from '../_shared/email-sender.ts'
 import { evaluateMarketRules, type MarketRecommendation } from '../_shared/market-rules.ts'
 
@@ -171,10 +171,11 @@ function isFileHoldReminder(payload: any): payload is FileHoldReminderPayload {
   return !!payload && payload.kind === 'file_hold_reminder'
 }
 
-function buildFounderNoteHtml(lines: string[], foot?: string): string {
+function buildFounderNoteHtml(lines: string[], foot: string, button?: { label: string; url: string }): string {
   return `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1C1830;">
     ${lines.map((l) => `<p style="font-size: 15px; line-height: 1.5; margin: 0 0 14px;">${escapeHtml(l)}</p>`).join('\n    ')}
-    ${foot ? `<p style="font-size: 13px; color: #6B7280; margin: 18px 0 0;">${escapeHtml(foot)}</p>` : ''}
+    ${button ? `<p style="margin: 20px 0;"><a href="${escapeHtml(button.url)}" style="display: inline-block; background: #7C3AED; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none; padding: 13px 24px; border-radius: 999px;">${escapeHtml(button.label)}</a></p>` : ''}
+    <p style="font-size: 13px; color: #6B7280; margin: 18px 0 0;">${escapeHtml(foot)}</p>
   </div>`
 }
 
@@ -271,12 +272,12 @@ Deno.serve(async (req: Request) => {
         digest: 'email_quota_alert',
       }
     } else if (isFileHoldReminder(record.payload)) {
-      const { subject, lines } = fileHoldReminderLines(record.payload)
+      const { subject, lines, button, foot } = fileHoldReminder(record.payload)
       logger.info('Held file reminder')
       email = {
         subject,
-        html: buildFounderNoteHtml(lines),
-        text: lines.join('\n\n'),
+        html: buildFounderNoteHtml(lines, foot, button),
+        text: [...lines, ...(button ? [`${button.label}: ${button.url}`] : []), foot].join('\n\n'),
         templateKey: 'admin_file_hold_reminder',
         digest: 'file_hold_reminder',
       }

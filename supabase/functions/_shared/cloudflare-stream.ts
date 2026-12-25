@@ -19,8 +19,8 @@ const UID_RE = /^[0-9a-f]{32}$/i
  */
 export async function heldStreamUids(): Promise<Set<string>> {
   const { data, error } = await getServiceClient()
-    .from('file_holds' as never).select('stream_uid').eq('kind' as never, 'video' as never).is('released_at' as never, null)
-  if (error) throw new Error(`file_holds: ${error.message}`)
+    .from('file_hold_files' as never).select('stream_uid').eq('active' as never, true as never).not('stream_uid' as never, 'is', null)
+  if (error) throw new Error(`file_hold_files: ${error.message}`)
   return new Set(((data ?? []) as unknown as { stream_uid: string }[]).map((r) => r.stream_uid))
 }
 

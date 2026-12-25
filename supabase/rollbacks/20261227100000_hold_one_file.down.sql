@@ -4,11 +4,10 @@
 -- and its protection. This refuses to run then. Deploy the previous
 -- delete-account, admin-actions, video-delete and video-playback-token first.
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM public.file_holds WHERE released_at IS NULL AND state <> 'failed')
+  IF EXISTS (SELECT 1 FROM public.file_holds WHERE state IN ('holding', 'held', 'releasing'))
      OR EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id = 'held-files') THEN
     RAISE EXCEPTION 'A file is held: release it before rolling back';
   END IF;
-  PERFORM cron.unschedule('file_hold_reminders_daily');
 END $$;
 
 CREATE OR REPLACE FUNCTION public.storage_cleanup_eligible(
@@ -162,17 +161,27 @@ BEGIN
 END;
 $$;
 
-DROP FUNCTION IF EXISTS public.queue_file_hold_reminders();
-DROP FUNCTION IF EXISTS public.run_file_hold(jsonb);
+DO $$ BEGIN
+  PERFORM cron.unschedule('file_hold_reminders_daily');
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
 ALTER TABLE public.storage_cleanup_queue DROP CONSTRAINT IF EXISTS storage_cleanup_queue_not_held;
-DROP TRIGGER IF EXISTS trg_keep_report_open_while_held ON public.user_reports;
-DROP FUNCTION IF EXISTS public.keep_report_open_while_held();
+DROP FUNCTION IF EXISTS public.run_file_hold(jsonb);
+DROP FUNCTION IF EXISTS public.queue_file_hold_reminders();
+DROP FUNCTION IF EXISTS public.admin_get_file_holds();
 DROP FUNCTION IF EXISTS public.file_hold_release_finish(uuid, boolean);
-DROP FUNCTION IF EXISTS public.file_hold_release_start(uuid, uuid, uuid, text, text, date, text);
+DROP FUNCTION IF EXISTS public.file_hold_release_start(uuid, uuid, uuid, text, text, date, boolean, text);
+DROP FUNCTION IF EXISTS public.file_hold_can_return(uuid);
+DROP FUNCTION IF EXISTS public.file_hold_copies(uuid, boolean);
 DROP FUNCTION IF EXISTS public.file_hold_finish(uuid);
-DROP FUNCTION IF EXISTS public.file_hold_start(uuid, uuid, text, text, uuid);
+DROP FUNCTION IF EXISTS public.file_hold_places(uuid);
+DROP FUNCTION IF EXISTS public.file_hold_start(uuid, uuid, text, uuid, jsonb);
+DROP FUNCTION IF EXISTS public.file_hold_get(uuid);
+DROP FUNCTION IF EXISTS public.file_hold_still_public(uuid);
+DROP FUNCTION IF EXISTS public.file_hold_subject(uuid);
+DROP FUNCTION IF EXISTS public.file_hold_targets(text, uuid);
 DROP FUNCTION IF EXISTS public.assert_hold_admin(uuid);
-DROP FUNCTION IF EXISTS public.file_hold_candidates(uuid);
-DROP FUNCTION IF EXISTS public.report_has_held_file(uuid);
+DROP FUNCTION IF EXISTS public.report_held_since(uuid);
+DROP TABLE IF EXISTS public.file_hold_files;
 DROP TABLE IF EXISTS public.file_holds;
 -- The empty private bucket stays: the Storage API, not SQL, removes buckets.

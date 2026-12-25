@@ -1,5 +1,5 @@
-import { assertEquals, assert, assertFalse } from 'https://deno.land/std@0.208.0/assert/mod.ts'
-import { handleFileHold, fileHoldReminderLines, type HoldDeps } from './file-hold.ts'
+import { assert, assertEquals, assertFalse } from 'https://deno.land/std@0.208.0/assert/mod.ts'
+import { checkCopies, fileHoldReminder, handleFileHold, publicAddresses, RESIZED, VIDEO_NOTE, type Hold, type HoldDeps, type HoldFile } from './file-hold.ts'
 import { deleteStreamAsset } from './cloudflare-stream.ts'
 
 const ADMIN = '11111111-1111-4111-8111-111111111111'
@@ -17,63 +17,110 @@ function fake(answers: Record<string, unknown>, over: Partial<HoldDeps> = {}) {
       return Promise.resolve(a instanceof Error ? { data: null, error: { message: a.message } } : { data: a, error: null })
     },
     move: (b, f, t, d) => { calls.push(`move ${b}/${f} -> ${d}/${t}`); return Promise.resolve({ error: null }) },
-    remove: (b, p) => { calls.push(`remove ${b}/${p}`); return Promise.resolve({ error: null }) },
+    remove: (b, p) => { calls.push(`remove ${b}/${p.join(',')}`); return Promise.resolve({ error: null }) },
     deleteVideo: (u) => { calls.push(`video ${u}`); return Promise.resolve('deleted') },
+    head: () => Promise.resolve(400),
     ...over,
   }
   return { calls, deps }
 }
-const file = (state: string, release_result: string | null = null) => ({ id: HOLD, kind: 'file', bucket_id: 'user-posts', object_path: 'a/b.jpg', stream_uid: null, state, release_result })
-const video = (state: string, release_result: string | null = null) => ({ id: HOLD, kind: 'video', bucket_id: null, object_path: null, stream_uid: 'uid', state, release_result })
+const BIG: HoldFile = { id: 'f1', what: 'photo 1', bucket_id: 'user-posts', object_path: 'a/b.jpg', stream_uid: null, kept: false }
+const SMALL: HoldFile = { id: 'f2', what: 'photo 1 (small)', bucket_id: 'user-posts', object_path: 'a/b_thumb.jpg', stream_uid: null, kept: false }
+const VIDEO: HoldFile = { id: 'f3', what: 'video', bucket_id: null, object_path: null, stream_uid: 'uid', kept: false }
+const kept = (f: HoldFile) => ({ ...f, kept: true })
+const hold = (state: string, files: HoldFile[], over: Partial<Hold> = {}): Hold => ({ id: HOLD, state, release_result: null, seconds_held: 0, still_public: [], files, ...over })
+const ask = { action: 'hold', admin_id: ADMIN, report_id: REPORT }
 
-Deno.test('hold: writes the row, moves the file under the hold id, then checks', async () => {
-  const { calls, deps } = fake({ file_hold_start: file('holding'), file_hold_finish: 'held' })
-  const a = await handleFileHold({ action: 'hold', admin_id: ADMIN, report_id: REPORT, bucket: 'user-posts', path: 'a/b.jpg' }, deps)
-  assertEquals(a, { status: 200, body: { ok: true, hold_id: HOLD, state: 'held' } })
-  assertEquals(calls, ['file_hold_start', `move user-posts/a/b.jpg -> held-files/${HOLD}`, 'file_hold_finish'])
+Deno.test('hold: every file of the case is moved, then checked, then every copy is asked for', async () => {
+  const { calls, deps } = fake({ file_hold_start: hold('holding', [BIG, SMALL]), file_hold_finish: { state: 'held', left: [], still_public: [] } })
+  const a = await handleFileHold(ask, deps)
+  assertEquals([a.status, a.body.ok, a.body.state, a.body.complete], [200, true, 'held', true])
+  assertEquals(calls, ['file_hold_start', `move user-posts/a/b.jpg -> held-files/${HOLD}/f1`, `move user-posts/a/b_thumb.jpg -> held-files/${HOLD}/f2`, 'file_hold_finish', 'file_hold_copies'])
 })
 
-Deno.test('hold: a move that did not happen is reported, never taken as done', async () => {
-  const { deps } = fake({ file_hold_start: file('holding'), file_hold_finish: 'failed' }, { move: () => Promise.resolve({ error: { message: 'timeout' } }) })
-  const a = await handleFileHold({ action: 'hold', admin_id: ADMIN, bucket: 'user-posts', path: 'a/b.jpg' }, deps)
-  assertEquals(a, { status: 500, body: { ok: false, hold_id: HOLD, state: 'failed', error: 'timeout' } })
+Deno.test('hold: all or nothing. One file that does not move sends the others back, and the answer names it', async () => {
+  const { calls, deps } = fake({ file_hold_start: hold('holding', [BIG, SMALL]), file_hold_finish: { state: 'failed', left: ['photo 1', 'photo 1 (small)'] } })
+  const move = deps.move
+  deps.move = (b, f, t, d) => (f === 'a/b_thumb.jpg' ? Promise.resolve({ error: { message: 'timeout' } }) : move(b, f, t, d))
+  const a = await handleFileHold(ask, deps)
+  assertEquals([a.status, a.body.ok, a.body.state, a.body.error], [500, false, 'failed', 'photo 1 (small): timeout'])
+  assertEquals(calls, ['file_hold_start', `move user-posts/a/b.jpg -> held-files/${HOLD}/f1`, `move held-files/${HOLD}/f1 -> user-posts/a/b.jpg`, 'file_hold_finish'])
 })
 
-Deno.test('hold: asking twice moves nothing the second time; a video is not moved', async () => {
-  for (const r of [file('held'), video('held')]) {
-    const { calls, deps } = fake({ file_hold_start: r })
-    const a = await handleFileHold({ action: 'hold', admin_id: ADMIN, bucket: 'x', path: 'y' }, deps)
-    assertEquals(a.body.ok, true)
-    assertEquals(calls, ['file_hold_start'])
+Deno.test('hold: a half-done attempt asked again moves only what is missing', async () => {
+  const { calls, deps } = fake({ file_hold_start: hold('holding', [kept(BIG), SMALL]), file_hold_finish: { state: 'held', left: [], still_public: [] } })
+  assertEquals((await handleFileHold(ask, deps)).body.ok, true)
+  assertEquals(calls.filter((c) => c.startsWith('move')), [`move user-posts/a/b_thumb.jpg -> held-files/${HOLD}/f2`])
+})
+
+Deno.test('hold: already held moves nothing and answers with the copies again', async () => {
+  const { calls, deps } = fake({ file_hold_start: hold('held', [kept(BIG)]) })
+  assertEquals((await handleFileHold(ask, deps)).body.complete, true)
+  assertEquals(calls, ['file_hold_start', 'file_hold_copies'])
+})
+
+Deno.test('copies: one that still opens, or that gave no answer, is never "complete"', async () => {
+  for (const [status, open, unknown] of [[200, 1, 0], [304, 1, 0], [null, 0, 1], [500, 0, 1], [429, 0, 1]] as const) {
+    const { deps } = fake({ file_hold_get: hold('held', [kept(BIG)], { seconds_held: 40 }) }, { head: (p) => Promise.resolve(p.includes('width=160&') ? status : 400) })
+    const a = await handleFileHold({ action: 'check', hold_id: HOLD }, deps)
+    assertEquals([a.body.ok, a.body.complete, a.body.seconds], [true, false, 40], String(status))
+    const [original, resized] = a.body.copies as { kind: string; open: number; closed: number; unknown: number }[]
+    assertEquals([original.kind, original.open, original.closed], ['original', 0, 1])
+    assertEquals([resized.kind, resized.open > 0, resized.unknown > 0], ['resized', open > 0, unknown > 0], String(status))
   }
 })
 
-Deno.test('release: return moves it back to its own address, delete removes only the held copy', async () => {
-  const back = fake({ file_hold_release_start: file('releasing', 'return'), file_hold_release_finish: 'returned' })
+Deno.test('copies: a video counts as open for the hour a permit lasts, and says what to tell the authority', async () => {
+  const early = fake({ file_hold_get: hold('held', [VIDEO], { seconds_held: 3599 }) })
+  const a = await handleFileHold({ action: 'check', hold_id: HOLD }, early.deps)
+  assertEquals([a.body.complete, a.body.note], [false, VIDEO_NOTE])
+  const late = fake({ file_hold_get: hold('held', [VIDEO], { seconds_held: 3600 }) })
+  const b = await handleFileHold({ action: 'check', hold_id: HOLD }, late.deps)
+  assertEquals([b.body.complete, b.body.note], [true, undefined])
+})
+
+Deno.test('copies: the sizes are the ones the app asks for', async () => {
+  const app = read('../../../client/src/lib/imageUrl.ts')
+  const sizes = [...app.matchAll(/^ {2}'[a-z-]+':\s*\{ width: (\d+),(?:\s+height: (\d+),)?\s+quality: (\d+) \}/gm)]
+    .map((m) => ({ width: +m[1], ...(m[2] ? { height: +m[2] } : {}), quality: +m[3] })).filter((s) => s.width > 0)
+  assertEquals(sizes.length, 10)
+  const key = (s: { width: number; height?: number; quality: number }) => `${s.width}x${s.height ?? ''}q${s.quality}`
+  assertEquals(new Set(RESIZED.map(key)), new Set(sizes.map(key)))
+  const jpg = publicAddresses('user-posts', 'a/b.jpg').map((x) => x.path)
+  assert(jpg.includes('render/image/public/user-posts/a/b.jpg?width=80&resize=contain&quality=72&format=webp'))
+  assert(jpg.includes('render/image/public/user-posts/a/b.jpg?width=24&resize=contain&quality=30&format=webp'))
+  assert(jpg.includes('render/image/public/user-posts/a/b.jpg?width=1440&height=2500&resize=contain&quality=85&format=webp'))
+  assert(publicAddresses('avatars', 'a/b.png').every((x) => !x.path.includes('format=')))
+  assertEquals((await checkCopies(hold('held', [BIG]), () => Promise.resolve(400)))[1].closed, jpg.length - 1)
+})
+
+Deno.test('release: return puts every file back at its own address; delete removes only the held copies', async () => {
   const base = { action: 'release', admin_id: ADMIN, report_id: REPORT, hold_id: HOLD }
+  const back = fake({ file_hold_release_start: hold('releasing', [kept(BIG), kept(SMALL)], { release_result: 'return' }), file_hold_release_finish: { state: 'returned', left: [] } })
   assertEquals((await handleFileHold({ ...base, result: 'return', reason: 'wrong_file' }, back.deps)).body.state, 'returned')
-  assertEquals(back.calls[1], `move held-files/${HOLD} -> user-posts/a/b.jpg`)
-  const gone = fake({ file_hold_release_start: file('releasing', 'delete'), file_hold_release_finish: 'deleted' })
+  assertEquals(back.calls.slice(1, 3), [`move held-files/${HOLD}/f1 -> user-posts/a/b.jpg`, `move held-files/${HOLD}/f2 -> user-posts/a/b_thumb.jpg`])
+  const gone = fake({ file_hold_release_start: hold('releasing', [kept(BIG), kept(SMALL), VIDEO], { release_result: 'delete' }), file_hold_release_finish: { state: 'deleted', left: [] } })
   assertEquals((await handleFileHold({ ...base, result: 'delete', reason: 'authority_says_delete', answer_date: '2026-12-30' }, gone.deps)).body.ok, true)
-  assertEquals(gone.calls[1], `remove held-files/${HOLD}`)
+  assertEquals(gone.calls.slice(1, 3), [`remove held-files/${HOLD}/f1,${HOLD}/f2`, 'video uid'])
 })
 
 Deno.test('release: the database\'s refusal stops everything before a file is touched', async () => {
-  const { calls, deps } = fake({ file_hold_release_start: new Error('violates check constraint "file_holds_release_rule"') })
-  const a = await handleFileHold({ action: 'release', admin_id: ADMIN, hold_id: HOLD, result: 'delete', reason: 'wrong_file' }, deps)
-  assertEquals(a.status, 400)
+  const { calls, deps } = fake({ file_hold_release_start: new Error('it stays held until the founder decides') })
+  const a = await handleFileHold({ action: 'release', admin_id: ADMIN, hold_id: HOLD, result: 'return', reason: 'authority_says_not_illegal', answer_date: '2026-12-30', breaks_rules: false }, deps)
+  assertEquals(a, { status: 400, body: { ok: false, error: 'it stays held until the founder decides' } })
   assertEquals(calls, ['file_hold_release_start'])
 })
 
-Deno.test('release: a video Cloudflare did not delete stays held', async () => {
-  const { deps } = fake({ file_hold_release_start: video('releasing', 'delete'), file_hold_release_finish: 'held' }, { deleteVideo: () => Promise.resolve('failed') })
+Deno.test('release: a video Cloudflare did not delete is not reported as deleted', async () => {
+  const { deps } = fake({ file_hold_release_start: hold('releasing', [VIDEO], { release_result: 'delete' }), file_hold_release_finish: { state: 'held', left: [] } }, { deleteVideo: () => Promise.resolve('failed') })
   const a = await handleFileHold({ action: 'release', admin_id: ADMIN, hold_id: HOLD, result: 'delete', reason: 'authority_says_delete', answer_date: '2026-12-30' }, deps)
-  assertEquals([a.status, a.body.ok, a.body.state], [500, false, 'held'])
+  assertEquals([a.status, a.body.ok, a.body.state, a.body.error], [500, false, 'held', 'video: Cloudflare did not delete it'])
 })
 
 Deno.test('bad input never reaches the database', async () => {
-  for (const body of [{}, { action: 'hold' }, { action: 'hold', admin_id: 'x' }, { action: 'hold', admin_id: ADMIN, report_id: 'x' }, { action: 'hold', admin_id: ADMIN, video_id: 'x' },
-    { action: 'release', admin_id: ADMIN }, { action: 'release', admin_id: ADMIN, hold_id: HOLD, answer_date: '30/12/2026' }, { action: 'open', admin_id: ADMIN }]) {
+  const release = { action: 'release', admin_id: ADMIN, hold_id: HOLD }
+  for (const body of [{}, { action: 'hold' }, { action: 'hold', admin_id: 'x' }, { ...ask, report_id: 'x' }, { ...ask, subject: 'post', subject_id: 'x' }, { action: 'check' },
+    { action: 'release', admin_id: ADMIN }, { ...release, answer_date: '30/12/2026' }, { ...release, breaks_rules: 'no' }, { action: 'open', admin_id: ADMIN }]) {
     const { calls, deps } = fake({})
     assertEquals((await handleFileHold(body, deps)).status, 400)
     assertEquals(calls, [])
@@ -108,11 +155,24 @@ Deno.test('account deletion and the nightly clean-up never name the private buck
   for (const f of ['../video-delete/index.ts', '../delete-account/index.ts', '../admin-actions/index.ts']) assertFalse(read(f).includes('releasingHold'), f)
 })
 
-Deno.test('the reminder says since when and the report, not what the file is', () => {
-  const one = fileHoldReminderLines({ kind: 'file_hold_reminder', report_id: REPORT, held_since: '2026-12-27T10:00:00Z', files: 1 })
-  assertEquals(one.subject, 'Hay un archivo retenido: vuelve a preguntar a la autoridad')
-  assertEquals(one.lines[0], 'El archivo sigue retenido desde el 27 de diciembre de 2026. Nadie puede verlo y no se borra solo.')
-  const two = fileHoldReminderLines({ kind: 'file_hold_reminder', report_id: null, held_since: '2026-12-27T10:00:00Z', files: 2 })
-  assertEquals(two.lines[0], 'Los archivos siguen retenidos desde el 27 de diciembre de 2026. Nadie puede verlos y no se borran solos.')
-  assertEquals(two.lines[1], 'No tiene un reporte asociado.')
+Deno.test('hold: something else of the same content still public is named, and is never "complete"', async () => {
+  const { deps } = fake({ file_hold_start: hold('holding', [BIG]), file_hold_finish: { state: 'held', left: [], still_public: ['photo 1 (small)'] } })
+  const a = await handleFileHold({ ...ask, files: [{ bucket: 'user-posts', path: 'a/b.jpg' }] }, deps)
+  assertEquals([a.body.ok, a.body.complete, a.body.still_public], [true, false, ['photo 1 (small)']])
+})
+
+Deno.test('the old addresses are asked for with HEAD only', () => {
+  const code = read('../file-hold/index.ts')
+  assertEquals([...code.matchAll(/fetch\(/g)].length, 1)
+  assert(code.includes("{ method: 'HEAD'"))
+})
+
+Deno.test('the reminder never counts files, and opens the report', () => {
+  const r = fileHoldReminder({ kind: 'file_hold_reminder', report_id: REPORT, held_since: '2026-12-27T10:00:00Z' })
+  assertEquals(r.subject, 'Un caso con archivos retenidos: vuelve a preguntar a la autoridad')
+  assertEquals(r.lines[0], 'Los archivos de este caso están retenidos desde el 27 de diciembre de 2026. Nadie puede abrirlos en Hockia y no se borran solos.')
+  assertEquals(r.button, { label: 'Ver el reporte', url: `https://inhockia.com/admin/reports?reporte=${REPORT}` })
+  assertFalse(r.lines.join(' ').includes(REPORT))
+  const none = fileHoldReminder({ kind: 'file_hold_reminder', report_id: null, held_since: '2026-12-27T10:00:00Z' })
+  assertEquals([none.lines.at(-1), none.button], ['Este caso no tiene un reporte.', undefined])
 })

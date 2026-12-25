@@ -1,13 +1,14 @@
 /**
- * file-hold: hide one stored file without deleting it, or end that hold.
+ * file-hold: hide what was reported without deleting it, ask whether any copy
+ * still opens, or end that hold.
  *
  * Called only by engineering, from the database (public.run_file_hold), with
  * the server's own key; any other caller gets 401. The body names the admin
  * who decided, and the database refuses an id that is not an admin.
  * Rules and steps: docs/engineering/operations.md, "Hold one file".
  *
- * The file is never read, downloaded or signed here, and the log line carries
- * ids only.
+ * No file is read, downloaded or signed here: the copies are asked for with
+ * HEAD, whose answer has no body. The log line carries ids only.
  */
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import { corsHeaders } from '../_shared/cors.ts'
@@ -40,8 +41,17 @@ Deno.serve(async (req: Request) => {
         return { data, error }
       },
       move: async (bucket, from, to, destinationBucket) => ({ error: (await supabase.storage.from(bucket).move(from, to, { destinationBucket })).error }),
-      remove: async (bucket, path) => ({ error: (await supabase.storage.from(bucket).remove([path])).error }),
+      remove: async (bucket, paths) => ({ error: (await supabase.storage.from(bucket).remove(paths)).error }),
       deleteVideo: (uid) => deleteStreamAsset(uid, '[file-hold]', { releasingHold: true }),
+      head: async (path) => {
+        try {
+          // No key: exactly what a visitor would get.
+          const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/storage/v1/${path}`, { method: 'HEAD', signal: AbortSignal.timeout(8_000) })
+          return res.status
+        } catch {
+          return null
+        }
+      },
     })
     console.log('[file-hold]', JSON.stringify({ action: input?.action, hold_id: answer.body.hold_id ?? null, state: answer.body.state ?? null, status: answer.status }))
     return json(answer.body, answer.status)

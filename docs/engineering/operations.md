@@ -656,51 +656,73 @@ What works is having the photo in the browser before the tap: the Community grid
 
 ## Hold one file (2026-12-25, source: migration 20261227100000)
 
-Hides one stored file without deleting it, for a serious case. First version:
-suspected sexual content of a minor only; any other use, ask the founder first.
-The founder decides and gives the report number; engineering runs it. **Nobody
-opens, downloads, copies or sends the file**, and the steps below never need
-it. There is no button in the portal, on purpose.
+Hides what was reported without deleting it, for a serious case. First
+version: suspected sexual content of a minor only; any other use, ask the
+founder first. The founder decides and gives the report number; engineering
+runs it. **Nobody opens, downloads, copies or sends a file**, and the steps
+below never need it. There is no button in the portal, on purpose.
+
+One hold is one case: a post, a profile photo, a video or an opportunity
+cover. One photo is several files (large and small), found from the report and
+held together, all or nothing.
 
 **Order: block the account first**, from Seguridad. Until the block, the person
 can still delete the file. Do not take the post down.
 
-1. List the report's files, by name only:
-   `select * from file_hold_candidates('<report id>');`
-2. Hold each one (a photo and its "(small)" copy are two files):
-   `select run_file_hold('{"action":"hold","admin_id":"<founder id>","report_id":"<report id>","bucket":"user-posts","path":"<path>"}');`
-   For a video give `"video_id":"<id>"` instead of bucket and path.
-3. Read the answer by the number it returned:
+1. Hold: `select run_file_hold('{"action":"hold","admin_id":"<founder id>","report_id":"<report id>"}');`
+   To hold something else than what the report is about, add `"subject":"post"`
+   (or `profile_photo`, `video`, `opportunity_cover`) and `"subject_id":"<id>"`.
+   Last resort, exact addresses: `"files":[{"bucket":"user-posts","path":"<path>"}]`.
+2. Read the answer by the number it returned:
    `select status_code, content from net._http_response where id = <number>;`
-   Only `"ok": true` with state `held` is a hold. State `failed` means nothing
-   moved: ask again. State `holding` means the file is in both places: stop and
-   look before anything else.
+   - `ok: true`, state `held`: every file is in the private bucket.
+   - state `failed`: nothing is held, `error` names the file. Ask again.
+   - state `holding`: some files moved and some did not. They stay protected.
+     Ask again: it moves only what is missing.
+3. **Not finished until `complete` is true.** `still_public` names any file of
+   the same content that was left out: hold it too. `copies` lists, for each file, the
+   original and the resized copies that still open (`open`), no longer open
+   (`closed`) or gave no answer (`unknown`), and `seconds` since the hold. Ask
+   again with `select run_file_hold('{"action":"check","hold_id":"<hold id>"}');`
+   and give the founder that list as it is: they must tell the authority the
+   truth. A video counts as open for an hour, the life of a permit already
+   given; `note` is the sentence for the founder. The addresses are asked for
+   with HEAD, which sends no content. **Never open one in a browser and never
+   GET it**: that downloads the material.
 4. Tell the founder that copies already saved in someone's phone or browser
-   cannot be recalled. A video link opened just before the hold plays until it
-   expires, at most one hour.
+   cannot be recalled, and cannot be checked from here.
 
 A photo moves to the private bucket `held-files`, under the hold's own id. A
 video stays in Cloudflare: no new link is issued and no deletion path removes
 it. The nightly clean-up, account deletion and the report's 12-month purge all
-leave held files and their reports alone. The report stays `reviewed` until the
-last held file is released.
+leave held files and their reports alone. The **case** stays open, not the
+report: the hold has its own state and does not touch the report's.
 
 **Ending a hold.** Only these three, refused by the database otherwise:
 
 | `reason` | `result` | Needs |
 |---|---|---|
 | `authority_says_delete` | `delete` | `answer_date` of the written answer |
-| `authority_says_not_illegal` | `return` | `answer_date` of the written answer |
+| `authority_says_not_illegal` | `return` | `answer_date`, and `"breaks_rules":false`: the founder's own answer |
 | `wrong_file` | `return` | ids and paths compared, never the file |
 
 `select run_file_hold('{"action":"release","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>","result":"return","reason":"wrong_file"}');`
-`case_number` is optional. No free text, and no document is uploaded. A returned
-file is public again at its old address: if the content breaks our rules, ask
-the founder what to do with it before returning it. No date ends a hold: the
-founder gets an email after 30 days and every 30 days (`admin_digest_email`).
+`case_number` is optional. No free text, and no document is uploaded.
 
-**Release order: the migration before the functions.** `video-playback-token`
-reads `file_holds`; deployed first, it would issue no video link to anyone.
-Functions: `file-hold`, `video-playback-token`, `video-delete`,
-`delete-account`, `admin-actions`, `admin-market-digest`. Rollback is the
-reverse, and refuses to run while a file is held.
+A return is never automatic, because it makes the file public again at its old
+address. It is refused, and the file stays held, when the content breaks our
+rules or when the post, photo, video or account is gone meanwhile. What to do
+with such a file, and how long the record is kept after a hold ends, wait for
+the founder (2026-12-25): nothing deletes a record today.
+
+No date ends a hold. The founder gets an email after 30 days and every 30 days
+(`admin_digest_email`), whose button opens the report. Seguridad says how many
+cases there are and since when.
+
+**Release order: the migration before the functions, and the web before the first
+reminder (its button needs the new page).**
+`video-playback-token` reads `file_hold_files`; deployed first, it would issue
+no video link to anyone. Functions: `file-hold`, `video-playback-token`,
+`video-delete`, `delete-account`, `admin-actions`, `admin-market-digest`.
+Rollback is the reverse, and refuses to run while a file is held. Before the first real hold, the Privacy
+Policy needs its line about held files.

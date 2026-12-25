@@ -386,8 +386,9 @@ ended session. Probe: `supabase/tests/security/evidence_not_deleted.probe.sql`.
 
 **Held files (2026-12-25).** `held-files` is a private bucket with no access
 rule on purpose: only the server's key reaches it. Never write a policy for it,
-never sign a link to it, never add it to a deletion list. `file_holds` is
-written only by its own functions; `run_file_hold` can be run only by the
+never sign a link to it, never add it to a deletion list. `file_holds` and
+`file_hold_files` are written only by their own functions, and a return is
+refused when nothing would show the file any more; `run_file_hold` can be run only by the
 database owner. Steps: `operations.md`, "Hold one file". Probe:
 `supabase/tests/security/hold_one_file.probe.sql`.
 

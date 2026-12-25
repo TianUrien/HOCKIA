@@ -48,8 +48,8 @@ export interface ReportDetail {
   content: ReportedContent | null
   target: { id: string; name: string | null; role: string | null; blocked: boolean; frozen?: boolean } | null
   target_deleted: boolean; reporter_deleted: boolean; can_block: boolean; can_takedown: boolean
-  /** A file of this report is held (docs/engineering/operations.md, "Hold one file"). */
-  held_file?: boolean
+  /** Since when files of this report are held (docs/engineering/operations.md, "Hold one file"). */
+  held_since?: string | null
 }
 
 export type ReportAction = 'block' | 'takedown' | 'close'
@@ -154,10 +154,27 @@ export function watchRows(w: NonNullable<SafetyData['watch']>): WatchRow[] {
   return rows
 }
 
+const dayMonth = (iso: string) => new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso))
+
+const fullDay = (iso: string) => new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso))
+
+/** Cases with files held (docs/engineering/operations.md, "Hold one file"); `report_id` is the oldest one's. */
+export interface FileHolds { cases: number; oldest_at: string | null; report_id: string | null }
+
+export const heldInReport = (since: string) => `Hay archivos retenidos en este reporte desde el ${fullDay(since)}.`
+
+/** The end of "Conviene mirar". null = could not be read, which is never "none". */
+export function heldFilesLine(h: FileHolds | null): string | null {
+  if (h === null) return 'No se pudo leer si hay archivos retenidos.'
+  if (h.cases === 0 || !h.oldest_at) return null
+  const day = fullDay(h.oldest_at)
+  return h.cases === 1 ? `Además, hay 1 caso con archivos retenidos desde el ${day}.` : `Además, hay ${n(h.cases)} casos con archivos retenidos. El más antiguo, desde el ${day}.`
+}
+
 /** People who were not told that their account was closed, or is open again. No names here. */
 export function waitingEmailRows(rows: WaitingEmail[]): WatchRow[] {
   return rows.map((w) => {
-    const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(w.since))
+    const day = dayMonth(w.since)
     const what = w.kind === 'closed' ? 'cuenta bloqueada' : 'cuenta activa otra vez'
     return {
       key: `email-${w.kind}-${w.profile_id}`, tone: w.state === 'failed' ? 'red' : 'yellow', to: `/admin/directory?profile=${w.profile_id}`,
