@@ -747,6 +747,11 @@
     "stepAria": "{{title}}. {{cta}}",
     "stepAriaWithSubtitle": "{{title}}, {{subtitle}}. {{cta}}",
     "position": "{{current}} de {{total}}",
+    "email": {
+      "title": "Agrega tu email",
+      "subtitle": "Para no perderte un mensaje.",
+      "cta": "Agregar"
+    },
     "photo": {
       "title": "Agregar una foto",
       "subtitle": "Para que clubes y jugadores/as te reconozcan.",

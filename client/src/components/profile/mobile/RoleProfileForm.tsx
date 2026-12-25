@@ -415,11 +415,11 @@ export default function RoleProfileForm({
         </Group>
 
         <Group label={t('roleForm.groups.contact')}>
-          <div>
+          {profile.email && <div>
             <p className={fieldLabel}>{t('roleForm.accountEmail')}</p>
             <p className={fieldReadOnly}><span className="min-w-0 truncate">{profile.email}</span></p>
             <Hint>{t('modal.accountEmailHint')}</Hint>
-          </div>
+          </div>}
           <div>
             {optionalLabel('edit-contact-email', t('roleForm.contactEmail'))}
             <input id="edit-contact-email" type="email" inputMode="email" autoCapitalize="none" value={form.contact_email} onChange={(e) => set({ contact_email: e.target.value })} placeholder={t('mobileEdit.sheet.emailPlaceholder')} className={fieldInput} />

@@ -152,9 +152,13 @@
   },
   "accountGroup": {
     "label": "Cuenta",
+    "email": "Email",
+    "emailAdd": "Agregar",
+    "emailPending": "{{email}}, falta confirmar",
+    "emailFooter": "Sin email solo te enteras por la app.",
+    "signIn": "Inicio de sesión",
     "dobFooterPlayer": "Se usa para mostrar tu edad en tu perfil y para que la búsqueda de los clubes sea solo de mayores de 18. Solo se muestra tu edad, nunca la fecha.",
     "dobFooter": "Se usa para mostrar tu edad en tu perfil. Solo se muestra tu edad, nunca la fecha.",
-    "emailSignIn": "Email e inicio de sesión",
     "emailValue": "Email",
     "dob": "Fecha de nacimiento",
     "languages": "Idiomas"
@@ -427,5 +431,22 @@
     "invalidTitle": "Este enlace venció",
     "invalidBody": "Vuelve a tu asistente de IA y empieza a conectar Hockia de nuevo.",
     "failed": "Hockia no pudo terminar la conexión. Prueba de nuevo desde tu asistente de IA."
+  },
+  "addEmail": {
+    "title": "Agrega tu email",
+    "body": "Apple no nos dio tu email. Lo usamos para avisarte de mensajes, respuestas y novedades de tu cuenta.",
+    "label": "Email",
+    "send": "Enviar enlace",
+    "sending": "Enviando…",
+    "notNow": "Ahora no",
+    "sentTitle": "Revisa tu email",
+    "sentBody": "Enviamos un enlace a <email>{{email}}</email>. Ábrelo para confirmarlo.",
+    "done": "Listo",
+    "another": "Usar otro email",
+    "errors": {
+      "invalid": "Escribe un email como nombre@email.com.",
+      "taken": "Ese email ya tiene una cuenta de Hockia. Usa otro.",
+      "failed": "No pudimos enviar el enlace. Inténtalo de nuevo."
+    }
   }
 }

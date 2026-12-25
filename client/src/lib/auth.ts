@@ -746,7 +746,10 @@ export const initializeAuth = () => {
       return
     }
 
-    setLoading(true)
+    // Changing the account (language, email) keeps the screen: loading here
+    // replaced the whole page, and closed the sheet the change was made in.
+    const ownUpdate = event === 'USER_UPDATED' && currentUser && session?.user?.id === currentUser.id && useAuthStore.getState().profile
+    if (!ownUpdate) setLoading(true)
 
     if (!session && event === 'SIGNED_OUT') {
       clearLocalSession('onAuthStateChange-signed-out', { skipSupabaseSignOut: true })

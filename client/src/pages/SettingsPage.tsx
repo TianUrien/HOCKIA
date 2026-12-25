@@ -1,7 +1,7 @@
 import { useAiConsent } from '@/hooks/useAiConsent'
 import { AI_PROVIDERS, ensureAiConsent, setAiConsent } from '@/lib/aiConsent'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
-import { useState, useEffect } from 'react'
+import { Suspense, useState, useEffect } from 'react'
 import { PageSurface } from '@/components/nav/PageSurface'
 import { HockiaHelpLine } from '@/components/HockiaHelpLine'
 import CookieChoiceButton from '@/components/CookieChoiceButton'
@@ -36,6 +36,9 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import DeleteAccountModal from '@/components/DeleteAccountModal'
 import BlockedAccountsList from '@/components/BlockedAccountsList'
 import StagingQaResetCard from '@/components/StagingQaResetCard'
+import { useAccountEmail } from '@/hooks/useAccountEmail'
+import { buttonClassName } from '@/components/ui/buttonClasses'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import AboutAppCard from '@/components/AboutAppCard'
 import { usePushSubscription } from '@/hooks/usePushSubscription'
 import { usePushStatePending } from '@/hooks/usePushStatePending'
@@ -47,6 +50,8 @@ import { switchTrackClass } from '@/components/ui/switchClasses'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useCommonT } from '@/i18n/ns/common'
 import { useSettingsT } from '@/i18n/ns/settings'
+
+const AddEmailSheet = lazyWithRetry(() => import('@/components/settings/AddEmailSheet'))
 
 /** `label` is a key in the settings catalog; the language entry uses the shared `language.label`. */
 const SETTINGS_NAV = [
@@ -83,6 +88,8 @@ export default function SettingsPage() {
   // Email change state
   const [newEmail, setNewEmail] = useState('')
   const [emailLoading, setEmailLoading] = useState(false)
+  const accountEmail = useAccountEmail()
+  const [addingEmail, setAddingEmail] = useState(false)
   const [emailError, setEmailError] = useState('')
   const [emailSuccess, setEmailSuccess] = useState(false)
 
@@ -614,14 +621,18 @@ export default function SettingsPage() {
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium text-gray-600">{t('account.loginEmail')}</span>
-                    <span className="flex items-center gap-1 text-xs text-positive">
-                      <CheckCircle className="w-3 h-3" />
-                      {t('account.verified')}
-                    </span>
+                    {!accountEmail.missing && (
+                      <span className="flex items-center gap-1 text-xs text-positive">
+                        <CheckCircle className="w-3 h-3" />
+                        {t('account.verified')}
+                      </span>
+                    )}
                   </div>
-                  <p className="text-gray-900 font-medium">{user.email}</p>
+                  <p className="text-gray-900 font-medium">{user.email || (accountEmail.pending ? t('accountGroup.emailPending', { email: accountEmail.pending }) : t('accountGroup.emailFooter'))}</p>
 
-                  {emailSuccess ? (
+                  {accountEmail.missing ? (
+                    <button type="button" onClick={() => setAddingEmail(true)} className={buttonClassName({ variant: 'tonal', size: 'small', className: 'relative mt-3' })}>{t('accountGroup.emailAdd')}</button>
+                  ) : emailSuccess ? (
                     <p className="text-xs text-positive mt-2 flex items-center gap-1">
                       <CheckCircle className="w-3 h-3" />
                       {t('account.emailSent')}
@@ -1136,6 +1147,7 @@ export default function SettingsPage() {
       <Footer />
 
       {/* Delete account Modal */}
+      {addingEmail && <Suspense fallback={null}><AddEmailSheet open surface="settings" onClose={() => setAddingEmail(false)} /></Suspense>}
       <DeleteAccountModal
         isOpen={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
