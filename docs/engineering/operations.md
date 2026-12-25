@@ -654,3 +654,53 @@ Measured from Argentina. The cost is the first trip from the CDN location to Sup
 
 What works is having the photo in the browser before the tap: the Community grid downloads the full-screen photo of each card on screen (`lib/imageWarm.ts` `preloadAhead`, `lib/memberAhead.ts`). The next step, if the first photo of a session still matters, is serving photos from storage that is distributed worldwide instead of one European region; that has a monthly cost and needs the founder's decision.
 
+## Hold one file (2026-12-25, source: migration 20261227100000)
+
+Hides one stored file without deleting it, for a serious case. First version:
+suspected sexual content of a minor only; any other use, ask the founder first.
+The founder decides and gives the report number; engineering runs it. **Nobody
+opens, downloads, copies or sends the file**, and the steps below never need
+it. There is no button in the portal, on purpose.
+
+**Order: block the account first**, from Seguridad. Until the block, the person
+can still delete the file. Do not take the post down.
+
+1. List the report's files, by name only:
+   `select * from file_hold_candidates('<report id>');`
+2. Hold each one (a photo and its "(small)" copy are two files):
+   `select run_file_hold('{"action":"hold","admin_id":"<founder id>","report_id":"<report id>","bucket":"user-posts","path":"<path>"}');`
+   For a video give `"video_id":"<id>"` instead of bucket and path.
+3. Read the answer by the number it returned:
+   `select status_code, content from net._http_response where id = <number>;`
+   Only `"ok": true` with state `held` is a hold. State `failed` means nothing
+   moved: ask again. State `holding` means the file is in both places: stop and
+   look before anything else.
+4. Tell the founder that copies already saved in someone's phone or browser
+   cannot be recalled. A video link opened just before the hold plays until it
+   expires, at most one hour.
+
+A photo moves to the private bucket `held-files`, under the hold's own id. A
+video stays in Cloudflare: no new link is issued and no deletion path removes
+it. The nightly clean-up, account deletion and the report's 12-month purge all
+leave held files and their reports alone. The report stays `reviewed` until the
+last held file is released.
+
+**Ending a hold.** Only these three, refused by the database otherwise:
+
+| `reason` | `result` | Needs |
+|---|---|---|
+| `authority_says_delete` | `delete` | `answer_date` of the written answer |
+| `authority_says_not_illegal` | `return` | `answer_date` of the written answer |
+| `wrong_file` | `return` | ids and paths compared, never the file |
+
+`select run_file_hold('{"action":"release","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>","result":"return","reason":"wrong_file"}');`
+`case_number` is optional. No free text, and no document is uploaded. A returned
+file is public again at its old address: if the content breaks our rules, ask
+the founder what to do with it before returning it. No date ends a hold: the
+founder gets an email after 30 days and every 30 days (`admin_digest_email`).
+
+**Release order: the migration before the functions.** `video-playback-token`
+reads `file_holds`; deployed first, it would issue no video link to anyone.
+Functions: `file-hold`, `video-playback-token`, `video-delete`,
+`delete-account`, `admin-actions`, `admin-market-digest`. Rollback is the
+reverse, and refuses to run while a file is held.

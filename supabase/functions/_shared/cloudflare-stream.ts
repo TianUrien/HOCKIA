@@ -5,17 +5,48 @@
  * throws, so a Cloudflare outage can't block a user-facing delete.
  */
 
+import { getServiceClient } from './supabase-client.ts'
+
 export type StreamDeleteResult = 'deleted' | 'skipped' | 'failed'
 
 const UID_RE = /^[0-9a-f]{32}$/i
 
-export async function deleteStreamAsset(uid: string | null | undefined, logPrefix = '[cloudflare-stream]'): Promise<StreamDeleteResult> {
+/**
+ * Which of these videos are held (migration 20261227100000). A held video is
+ * neither played nor deleted. Throws when the list cannot be read, so the
+ * caller keeps the video rather than guess. Holds are rare, so this reads
+ * them all and can run next to the caller's own reads.
+ */
+export async function heldStreamUids(): Promise<Set<string>> {
+  const { data, error } = await getServiceClient()
+    .from('file_holds' as never).select('stream_uid').eq('kind' as never, 'video' as never).is('released_at' as never, null)
+  if (error) throw new Error(`file_holds: ${error.message}`)
+  return new Set(((data ?? []) as unknown as { stream_uid: string }[]).map((r) => r.stream_uid))
+}
+
+export async function deleteStreamAsset(
+  uid: string | null | undefined,
+  logPrefix = '[cloudflare-stream]',
+  // Only file-hold passes this, when the founder ends a hold with "delete".
+  { releasingHold = false, held = heldStreamUids }: { releasingHold?: boolean; held?: typeof heldStreamUids } = {},
+): Promise<StreamDeleteResult> {
   const accountId = Deno.env.get('CF_ACCOUNT_ID')
   const apiToken = Deno.env.get('CF_STREAM_API_TOKEN')
   if (!uid || !accountId || !apiToken) return 'skipped'
   if (!UID_RE.test(uid)) {
     console.error(`${logPrefix} unexpected Stream uid format, not deleting: ${uid.slice(0, 40)}`)
     return 'failed'
+  }
+  if (!releasingHold) {
+    try {
+      if ((await held()).has(uid)) {
+        console.log(`${logPrefix} video kept: it is held`)
+        return 'skipped'
+      }
+    } catch (err) {
+      console.error(`${logPrefix} ORPHANED Cloudflare asset cf_uid=${uid}: could not check holds`, err)
+      return 'failed'
+    }
   }
   try {
     const res = await fetch(

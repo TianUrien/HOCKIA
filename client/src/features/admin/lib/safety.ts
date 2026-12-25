@@ -48,6 +48,8 @@ export interface ReportDetail {
   content: ReportedContent | null
   target: { id: string; name: string | null; role: string | null; blocked: boolean; frozen?: boolean } | null
   target_deleted: boolean; reporter_deleted: boolean; can_block: boolean; can_takedown: boolean
+  /** A file of this report is held (docs/engineering/operations.md, "Hold one file"). */
+  held_file?: boolean
 }
 
 export type ReportAction = 'block' | 'takedown' | 'close'

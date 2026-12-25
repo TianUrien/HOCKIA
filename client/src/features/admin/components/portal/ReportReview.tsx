@@ -113,6 +113,7 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
             </p>
           )}
 
+          {detail.held_file && <p className="mt-4 font-semibold">Hay un archivo retenido en este reporte.</p>}
           {detail.status !== 'pending' && (
             <p className="mt-4 rounded-2xl bg-[#F4F4F7] px-4 py-3 text-[15.5px]">
               Este reporte ya se revisó.{detail.admin_note ? ` Motivo: ${detail.admin_note}` : ''}

@@ -384,6 +384,13 @@ cannot see it, so a change to this function is checked with a real request).
 Edge functions that verify the session with the auth server already refuse an
 ended session. Probe: `supabase/tests/security/evidence_not_deleted.probe.sql`.
 
+**Held files (2026-12-25).** `held-files` is a private bucket with no access
+rule on purpose: only the server's key reaches it. Never write a policy for it,
+never sign a link to it, never add it to a deletion list. `file_holds` is
+written only by its own functions; `run_file_hold` can be run only by the
+database owner. Steps: `operations.md`, "Hold one file". Probe:
+`supabase/tests/security/hold_one_file.probe.sql`.
+
 ### 3.5 Age gate and 18+ rules
 
 - DOB is captured once and immutable; minors are blocked at signup and

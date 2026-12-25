@@ -253,6 +253,21 @@ describe('reviewing a report', () => {
     expect(sheet.queryByRole('radio', { name: /Bajar el contenido/ })).not.toBeInTheDocument()
   })
 
+  it('says that a file is held, with no preview and no link to it', async () => {
+    api.getReportDetail.mockResolvedValue({ ...DETAIL, status: 'reviewed', admin_note: 'Se bloqueó la cuenta.', held_file: true })
+    const sheet = await open()
+    const line = await sheet.findByText('Hay un archivo retenido en este reporte.')
+    expect(line.querySelector('a, img, video')).toBeNull()
+    expect(sheet.getAllByRole('link')).toHaveLength(1)
+  })
+
+  it('says nothing about held files when there is none', async () => {
+    api.getReportDetail.mockResolvedValue(DETAIL)
+    const sheet = await open()
+    expect(await sheet.findByText('Usa mi foto y mi nombre.')).toBeInTheDocument()
+    expect(sheet.queryByText(/retenido/)).not.toBeInTheDocument()
+  })
+
   it('a deleted account has no profile link and no block', async () => {
     api.getReportDetail.mockResolvedValue({ ...DETAIL, target: null, target_deleted: true, reporter_deleted: true, can_block: false })
     const sheet = await open()
