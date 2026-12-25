@@ -74,7 +74,9 @@ describe('closed account (User is banned)', () => {
 
   it('says the account is closed instead of "try again"', () => {
     expect(oauthErrorMessage('User is banned', 'Sign-in failed. Please try again.')).toBe(accountUnavailableMessage())
-    expect(accountUnavailableMessage()).toMatch(/18\+/)
+    // One message for every closed account: it never guesses the reason.
+    expect(accountUnavailableMessage()).toMatch(/team@inhockia\.com/)
+    expect(accountUnavailableMessage()).not.toMatch(/18/)
   })
 
   it('AuthCallback offers the juniors waitlist, not "Try Again"', async () => {

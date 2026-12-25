@@ -7,6 +7,9 @@ import { reportSupabaseError } from '@/lib/sentryHelpers'
 import type { TodayData } from '../lib/portal'
 import type { ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
 
+/** A decision changed what the menu badge counts. */
+export function clearTodayCache(): void { cached = null }
+
 let cached: { at: number; value: Promise<TodayData> } | null = null
 
 /**
@@ -34,7 +37,7 @@ async function fetchToday(): Promise<TodayData> {
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>
 
 /** One call to a portal function; a failure is reported once and thrown. */
-async function call<T>(fn: string, args?: Record<string, unknown>, allowEmpty = false): Promise<T> {
+export async function call<T>(fn: string, args?: Record<string, unknown>, allowEmpty = false): Promise<T> {
   const rpc = supabase.rpc.bind(supabase) as unknown as Rpc
   const { data, error } = await rpc(fn, args)
   if (error || (!allowEmpty && !data)) {

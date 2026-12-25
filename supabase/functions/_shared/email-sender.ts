@@ -80,6 +80,9 @@ export interface SendResult {
   error?: string
   /** True when the email was dropped by the quota guard (see ./email-quota.ts). */
   held?: boolean
+  /** Set when nothing was sent on purpose, so a caller that must know can tell
+   *  "sent" from "skipped": not on the test whitelist, or a suppressed address. */
+  skipped?: 'whitelist' | 'suppressed'
 }
 
 export interface BatchSendResult {
@@ -222,12 +225,15 @@ export async function sendTrackedEmail(params: {
    *  { digest, publisher_id, week_start }) instead of fuzzy subject matching.
    *  Omitted → {} (unchanged for existing callers). */
   metadata?: Record<string, unknown>
+  /** About the person's own account (closed, open again): an unsubscribe from
+   *  the news does not stop it, and it carries no unsubscribe link. */
+  accountNotice?: boolean
 }): Promise<SendResult> {
   const { supabase, resendApiKey, to, subject, html, text, templateKey,
-    campaignId, recipientId, recipientRole, recipientCountry, logger, isTest, metadata } = params
+    campaignId, recipientId, recipientRole, recipientCountry, logger, isTest, metadata, accountNotice = false } = params
 
   if (!isRecipientAllowed(to, logger)) {
-    return { success: true }
+    return { success: true, skipped: 'whitelist' }
   }
 
   // Near the monthly allowance, bulk email gives way to sign-in email. Not an
@@ -236,12 +242,12 @@ export async function sendTrackedEmail(params: {
     return { success: false, held: true, error: 'quota_hold' }
   }
 
-  if (await isSuppressed(supabase, to, logger)) {
+  if (await isSuppressed(supabase, to, logger, accountNotice)) {
     logger.info('Recipient suppressed (bounced/complained/unsubscribed), skipping email', {
       recipient: to,
       templateKey,
     })
-    return { success: true }
+    return { success: true, skipped: 'suppressed' }
   }
 
   const tags = [
@@ -271,10 +277,12 @@ export async function sendTrackedEmail(params: {
           html,
           text,
           tags,
-          headers: {
-            'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>, <${UNSUBSCRIBE_MAILTO}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          },
+          ...(accountNotice ? {} : {
+            headers: {
+              'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>, <${UNSUBSCRIBE_MAILTO}>`,
+              'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+            },
+          }),
         }),
       })
 

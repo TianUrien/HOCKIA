@@ -15,6 +15,8 @@ vi.mock('@/lib/supabase', () => ({
     rpc: (fn: string, args?: Record<string, unknown>) => {
       rpcCalls.push({ fn, args })
       if (fn === 'admin_get_spam_signals') return Promise.resolve({ data: signals, error: null })
+      if (fn === 'admin_get_block_state') return Promise.resolve({ data: { id: 'profile-a', name: 'Alex Example', role: 'coach', language: 'en', blocked: false, frozen: false, is_self: false, notice: null }, error: null })
+      if (fn === 'admin_block_account') return Promise.resolve({ data: { success: true, already_blocked: false }, error: null })
       if (fn === 'admin_send_removed_account_notice') return Promise.resolve(noticeResult)
       return Promise.resolve({ data: null, error: null })
     },
@@ -164,18 +166,20 @@ describe('AdminSpamSignals', () => {
     expect(screen.queryByTestId('notice-sent-sig-2')).not.toBeInTheDocument()
   })
 
-  it('blocks through the existing admin block action after the confirmation', async () => {
+  it('blocks through the block screen, which needs a reason', async () => {
     renderPage()
     await screen.findByText('Alex Example')
     await openRowAction('Alex Example', 'Block user')
 
-    expect(screen.getByText(/Are you sure you want to block "Alex Example"\?/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Block User' }))
+    const spam = await screen.findByRole('radio', { name: /Spam o publicidad/ })
+    expect(screen.getByRole('button', { name: 'Bloquear y avisar' })).toBeDisabled()
+    await userEvent.click(spam)
+    await userEvent.click(screen.getByRole('button', { name: 'Bloquear y avisar' }))
 
-    await waitFor(() => expect(rpcCalls.some((c) => c.fn === 'admin_block_user')).toBe(true))
-    expect(rpcCalls.find((c) => c.fn === 'admin_block_user')?.args).toEqual({
-      p_profile_id: 'profile-a',
-      p_reason: 'Spam signal: same first message to many people',
+    await waitFor(() => expect(rpcCalls.some((c) => c.fn === 'admin_block_account')).toBe(true))
+    expect(rpcCalls.find((c) => c.fn === 'admin_block_account')?.args).toEqual({
+      p_profile_id: 'profile-a', p_reason_key: 'spam', p_terms_section: 5, p_member_text: 'The account sends spam or advertising.',
+      p_internal_note: null, p_notify: true, p_report_id: null,
     })
   })
 })

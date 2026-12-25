@@ -55,6 +55,9 @@ export const ESSENTIAL_TEMPLATES: ReadonlySet<string> = new Set([
   'reference_accepted',
   // Tells a publisher their role is about to close by itself.
   'opportunity_renewal',
+  // The person's own account: closed, or open again.
+  'account_closed',
+  'account_reopened',
   'admin_ai_spend_alert',
   'admin_email_quota_alert',
 ])

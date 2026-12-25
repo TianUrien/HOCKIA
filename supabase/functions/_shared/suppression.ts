@@ -88,13 +88,19 @@ async function fetchReleases(supabase: SupabaseClient, emails: string[], logger:
   return releases
 }
 
-/** Single send. The common case (no suppressed row at all) costs one query, as before. */
-export async function isSuppressed(supabase: SupabaseClient, to: string, logger: Logger): Promise<boolean> {
+/**
+ * Single send. The common case (no suppressed row at all) costs one query, as before.
+ * `accountNotice`: a message about the person's own account (it was closed, it
+ * is open again). Leaving the news does not stop it; a bounce or a spam
+ * complaint still does.
+ */
+export async function isSuppressed(supabase: SupabaseClient, to: string, logger: Logger, accountNotice = false): Promise<boolean> {
+  const counted = (statuses: string[]) => accountNotice ? statuses.filter((s) => s !== 'unsubscribed') : statuses
   const variants = recipientVariants(to)
   const { data, error } = await supabase
     .from('email_sends')
     .select('id')
-    .in('status', SUPPRESSED_STATUSES)
+    .in('status', counted(SUPPRESSED_STATUSES))
     .in('recipient_email', variants)
     .limit(1)
   if (error) {
@@ -113,7 +119,7 @@ export async function isSuppressed(supabase: SupabaseClient, to: string, logger:
   const hard = await supabase
     .from('email_sends')
     .select('recipient_email, status, created_at')
-    .in('status', NEVER_FORGIVEN_STATUSES)
+    .in('status', counted(NEVER_FORGIVEN_STATUSES))
     .in('recipient_email', variants)
     .limit(1)
   const newestBounce = await supabase

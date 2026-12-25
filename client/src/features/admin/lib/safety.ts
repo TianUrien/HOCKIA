@@ -8,6 +8,7 @@
  *  - no names, no message text and no birth dates on the main page;
  *  - the portal says "reporte", like the members' app.
  */
+import type { WaitingEmail } from './blockReasons'
 import { n } from './portal'
 
 export type ReportPlace = 'profile' | 'post' | 'chat' | 'opportunity' | 'offer'
@@ -38,7 +39,7 @@ export interface SafetyData {
 export interface SharedDevices { same_device: number; network_only: number }
 
 /** A reported post or comment: an excerpt and where it sits. Never the photo or video. */
-export interface ReportedContent { found: boolean; excerpt?: string | null; post_id?: string | null; profile_id?: string | null; profile_role?: string | null; hidden?: boolean }
+export interface ReportedContent { found: boolean; excerpt?: string | null; post_id?: string | null; profile_id?: string | null; profile_role?: string | null; hidden?: boolean; has_photos?: boolean }
 
 export interface ReportDetail {
   id: string; category: string; place: ReportPlace; status: string; serious: boolean
@@ -149,6 +150,33 @@ export function watchRows(w: NonNullable<SafetyData['watch']>): WatchRow[] {
     })
   }
   return rows
+}
+
+/** People who were not told that their account was closed, or is open again. No names here. */
+export function waitingEmailRows(rows: WaitingEmail[]): WatchRow[] {
+  return rows.map((w) => {
+    const day = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(w.since))
+    const what = w.kind === 'closed' ? 'cuenta bloqueada' : 'cuenta activa otra vez'
+    return {
+      key: `email-${w.kind}-${w.profile_id}`, tone: w.state === 'failed' ? 'red' : 'yellow', to: `/admin/directory?profile=${w.profile_id}`,
+      title: w.state === 'failed' ? `No se pudo avisar a una ${what}` : `Falta avisar a una ${what}`,
+      detail: `${roleLabel(w.role)}, desde el ${day}. ${w.state === 'failed' ? 'El email no salió.' : 'Todavía no recibió el email.'}`,
+    }
+  })
+}
+
+/** New accounts with spam signals in the last 7 days. */
+export const spamTitle = (count: number) =>
+  count === 0 ? 'Ninguna cuenta nueva con señales de spam en 7 días'
+    : count === 1 ? '1 cuenta nueva con señales de spam en 7 días'
+      : `${n(count)} cuentas nuevas con señales de spam en 7 días`
+
+/** What hiding this content means, before it is done. */
+export function takedownDetail(category: string, content: ReportedContent | null, contentType: string): string {
+  const grave = category === 'inappropriate_content' || category === 'minor_involved'
+  const photos = contentType === 'post' && content?.has_photos === true
+  if (grave) return `Deja de verse en Hockia${photos ? ' y sus fotos se borran a los 30 días' : ''}. Si puede ser un delito, no lo bajes: bloquea la cuenta y sigue la guía.`
+  return `Deja de verse en Hockia. Se puede deshacer durante 30 días${photos ? '; después se borran sus fotos' : ''}.`
 }
 
 const BLOCK_REASON: Record<string, string> = {

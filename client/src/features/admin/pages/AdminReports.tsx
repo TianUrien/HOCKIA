@@ -10,12 +10,15 @@
  * The page it replaces stays reachable at ?vista=anterior until slice D.
  */
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigationType, useSearchParams } from 'react-router-dom'
+import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { getWaitingEmails } from '../api/blockApi'
 import { getSafety, getSharedDevices, logSafetyCopy } from '../api/portalApi'
+import type { WaitingEmail } from '../lib/blockReasons'
 import { n } from '../lib/portal'
 import {
-  PLACE_LABEL, UNREAD, blockReasons, legalTotals, reportRow, reportsTitle, watchRows,
+  PLACE_LABEL, UNREAD, blockReasons, legalTotals, reportRow, reportsTitle, spamTitle, waitingEmailRows, watchRows,
   type SafetyData, type SharedDevices,
 } from '../lib/safety'
 import { BlockBars, Card, InfoButton, StatusIcon, type Explanation } from '../components/portal/PortalParts'
@@ -28,7 +31,9 @@ export function AdminReports() {
   const [params] = useSearchParams()
   const view = params.get('vista') === 'anterior' ? 'anterior' : params.get('ver') === 'cuentas' ? 'cuentas' : 'seguridad'
   // The links between these views sit far down the page: open each from its top.
-  useEffect(() => { window.scrollTo(0, 0) }, [view])
+  // Going back is not a new opening: useScrollRestore returns to the same place.
+  const back = useNavigationType() === 'POP'
+  useEffect(() => { if (!back) window.scrollTo(0, 0) }, [view, back])
   if (view === 'anterior') return <Suspense fallback={null}><Legacy /></Suspense>
   if (view === 'cuentas') return <Suspense fallback={null}><WatchAccounts /></Suspense>
   return <Safety />
@@ -45,14 +50,21 @@ function Safety() {
   const [reviewing, setReviewing] = useState<string | null>(null)
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle')
   // Read apart from the page: it scans the events table. undefined = reading, null = failed.
+  /** Emails that did not go out yet. null = could not be read. */
+  const [waiting, setWaiting] = useState<WaitingEmail[] | null>([])
   const [shared, setShared] = useState<SharedDevices | null | undefined>(undefined)
 
+  useScrollRestore(state.status !== 'loading')
   useEffect(() => { document.title = 'Seguridad | Hockia Admin' }, [])
   useEffect(() => {
     let live = true
     getSafety().then(
       (data) => { if (live) setState({ status: 'ready', data }) },
       () => { if (live) setState({ status: 'failed' }) },
+    )
+    getWaitingEmails().then(
+      (rows) => { if (live) setWaiting(rows) },
+      () => { if (live) setWaiting(null) },
     )
     getSharedDevices().then(
       (value) => { if (live) setShared(value) },
@@ -105,7 +117,7 @@ function Safety() {
       {state.status === 'ready' && (
         <>
           <Reports data={state.data} onReview={setReviewing} />
-          <Watch data={state.data} />
+          <Watch data={state.data} waiting={waiting} />
           <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:items-start">
             <div className="grid gap-4">
               <Spam data={state.data} />
@@ -179,13 +191,14 @@ function Reports({ data, onReview }: { data: SafetyData; onReview: (id: string) 
   )
 }
 
-function Watch({ data }: { data: SafetyData }) {
+function Watch({ data, waiting }: { data: SafetyData; waiting: WaitingEmail[] | null }) {
   if (!data.watch) return <div className="mt-4"><Unreadable label="Conviene mirar" /></div>
-  const rows = watchRows(data.watch)
+  const rows = [...waitingEmailRows(waiting ?? []), ...watchRows(data.watch)]
   return (
     <Card className="mt-4">
       <h2 className="text-[19px] font-bold tracking-[-0.01em]">Conviene mirar</h2>
-      {rows.length === 0 ? (
+      {waiting === null && <p className="mt-1.5 text-[15.5px] text-[#5B5B66]">No se pudo leer si falta avisar a alguna cuenta bloqueada.</p>}
+      {rows.length === 0 ? waiting !== null && (
         <p className="mt-1.5 text-[15.5px] text-[#5B5B66]">No hay nada para mirar ahora.</p>
       ) : (
         <ul className="mt-3 divide-y divide-[#ECECF1] border-t border-[#ECECF1]">
@@ -196,7 +209,7 @@ function Watch({ data }: { data: SafetyData }) {
                 <div className="text-[17px] font-bold leading-snug">{row.title}</div>
                 <div className="mt-0.5 text-[15.5px] leading-[1.4] text-[#5B5B66]">{row.detail}</div>
               </div>
-              {row.to && <Link to={row.to} className={TONAL} aria-label={`Ver: ${row.title}`}>Ver</Link>}
+              {row.to && <Link to={row.to} state={{ from: 'seguridad' }} className={TONAL} aria-label={`Ver: ${row.title}`}>Ver</Link>}
             </li>
           ))}
         </ul>
@@ -257,7 +270,7 @@ function Spam({ data }: { data: SafetyData }) {
         }}
       />
       <p className="mt-2 text-[21px] font-bold leading-snug tracking-[-0.015em]">
-        {latest === 1 ? '1 cuenta más con señales de spam en 7 días' : `${n(latest)} cuentas más con señales de spam en 7 días`}
+        {spamTitle(latest)}
       </p>
       <BlockBars blocks={s.blocks} />
       <p className="mt-3 text-[15.5px] text-[#5B5B66]">En esos 7 días escribieron mensajes {n(s.writers_7d)} personas.</p>
