@@ -24,6 +24,8 @@
  *    "not found" counts as success (the goal is "gone", not "deleted by us");
  *  - videos live in Cloudflare, not in Storage: they are drained apart
  *    (_shared/video-cleanup.ts) and counted under `videos`;
+ *  - held files whose 30 days are over (not illegal, but against our rules) are
+ *    deleted last and counted under `holds` (_shared/file-hold.ts);
  *  - success → processed_at set, last_error cleared; failure → attempts+1,
  *    last_error set. Never throws for a single bad row.
  *
@@ -35,6 +37,8 @@ import { corsHeaders } from '../_shared/cors.ts'
 import { assertServiceRole } from '../_shared/webhook-auth.ts'
 import { captureException } from '../_shared/sentry.ts'
 import { cleanUpVideos } from '../_shared/video-cleanup.ts'
+import { deleteDueHolds } from '../_shared/file-hold.ts'
+import { deleteStreamAsset } from '../_shared/cloudflare-stream.ts'
 
 const GRACE_DAYS = 7
 const MAX_ATTEMPTS = 200
@@ -92,7 +96,15 @@ Deno.serve(async (req: Request) => {
   const videos = await cleanUpVideos({ rpc: (name, args) => (supabase.rpc as any)(name, args) })
   if (videos.error) captureException(new Error(videos.error), { tags: { fn: 'storage-cleanup', step: 'videos' } })
 
-  return json({ eligible: rows?.length ?? 0, removed, failed, videos })
+  const holds = await deleteDueHolds({
+    // deno-lint-ignore no-explicit-any
+    rpc: (name, args) => (supabase.rpc as any)(name, args),
+    remove: async (bucket, paths) => ({ error: (await supabase.storage.from(bucket).remove(paths)).error }),
+    deleteVideo: (uid) => deleteStreamAsset(uid, '[storage-cleanup]', { releasingHold: true }),
+  })
+  if (holds.error) captureException(new Error(holds.error), { tags: { fn: 'storage-cleanup', step: 'holds' } })
+
+  return json({ eligible: rows?.length ?? 0, removed, failed, videos, holds })
 })
 
 function json(body: unknown, status = 200): Response {

@@ -50,6 +50,10 @@ export interface ReportDetail {
   target_deleted: boolean; reporter_deleted: boolean; can_block: boolean; can_takedown: boolean
   /** Since when files of this report are held (docs/engineering/operations.md, "Hold one file"). */
   held_since?: string | null
+  /** false: every held file already has a deletion date. */
+  held_open?: boolean
+  /** The day those files are deleted, YYYY-MM-DD. */
+  files_deleted_on?: string | null
 }
 
 export type ReportAction = 'block' | 'takedown' | 'close'
@@ -161,6 +165,7 @@ const fullDay = (iso: string) => new Intl.DateTimeFormat('es', { day: 'numeric',
 /** Cases with files held (docs/engineering/operations.md, "Hold one file"); `report_id` is the oldest one's. */
 export interface FileHolds { cases: number; oldest_at: string | null; report_id: string | null }
 
+export const filesDeletedOn = (day: string) => `Los archivos de este reporte se eliminarán el ${dayMonth(day)}.`
 export const heldInReport = (since: string) => `Hay archivos retenidos en este reporte desde el ${fullDay(since)}.`
 
 /** The end of "Conviene mirar". null = could not be read, which is never "none". `alone`: nothing else to look at. */

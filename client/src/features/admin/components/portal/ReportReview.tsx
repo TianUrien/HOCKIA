@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { profilePathForRole } from '@/lib/feedPaths'
 import { actOnReport, getReportDetail } from '../../api/portalApi'
-import { categoryLabel, heldInReport, placeSentence, takedownDetail, roleLabel, type ReportAction, type ReportDetail, type ReportedContent } from '../../lib/safety'
+import { categoryLabel, filesDeletedOn, heldInReport, placeSentence, takedownDetail, roleLabel, type ReportAction, type ReportDetail, type ReportedContent } from '../../lib/safety'
 import { BlockSheet, type BlockTarget } from './BlockSheet'
 import { DecisionSheet, type Choice } from './DecisionSheet'
 
@@ -114,7 +114,8 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
             </p>
           )}
 
-          {detail.held_since && <p className="mt-4 font-semibold">{heldInReport(detail.held_since)}</p>}
+          {detail.held_since && detail.held_open !== false && <p className="mt-4 font-semibold">{heldInReport(detail.held_since)}</p>}
+          {detail.files_deleted_on && <p className="mt-4 font-semibold">{filesDeletedOn(detail.files_deleted_on)}</p>}
           {detail.status !== 'pending' && (
             <p className="mt-4 rounded-2xl bg-[#F4F4F7] px-4 py-3 text-[15.5px]">
               Este reporte ya se revisó.{detail.admin_note ? ` Motivo: ${detail.admin_note}` : ''}

@@ -327,6 +327,21 @@ describe('reviewing a report', () => {
     expect(held.getByText('Cerrar sin hacer nada')).toBeInTheDocument()
   })
 
+  it('says the day the files go instead of "held", and still offers no takedown', async () => {
+    const post = { ...DETAIL, place: 'post', content_type: 'post', can_takedown: true, held_since: '2027-01-03T10:00:00Z', files_deleted_on: '2027-02-03' }
+    api.getReportDetail.mockResolvedValue({ ...post, held_open: false } as never)
+    const waiting = await open()
+    expect(await waiting.findByText('Los archivos de este reporte se eliminarán el 3 de febrero.')).toBeInTheDocument()
+    expect(waiting.queryByText(/retenidos/)).not.toBeInTheDocument()
+    expect(waiting.queryByText('Bajar el contenido')).not.toBeInTheDocument()
+    cleanup()
+    // One photo has its date and another still waits for the authority: both are said.
+    api.getReportDetail.mockResolvedValue({ ...post, held_open: true } as never)
+    const both = await open()
+    expect(await both.findByText(/se eliminarán el 3 de febrero/)).toBeInTheDocument()
+    expect(both.getByText(/Hay archivos retenidos/)).toBeInTheDocument()
+  })
+
   it('says nothing about held files when there is none', async () => {
     api.getReportDetail.mockResolvedValue(DETAIL)
     const sheet = await open()

@@ -42,12 +42,18 @@ export interface HoldFile {
   stream_uid: string | null
   /** Already in the private bucket. */
   kept: boolean
+  /** Folder of the private copy: the hold that moved it, which may not be the one it is in now. */
+  folder?: string
+  /** there: something shows it. gone: its owner removed it. unclear: nobody can say. */
+  place?: 'there' | 'gone' | 'unclear'
 }
 
 export interface Hold {
   id: string
   state: string
   release_result: 'return' | 'delete' | null
+  /** The day its files are deleted (not illegal, but it breaks our rules). */
+  delete_on?: string | null
   /** Times as the database wrote them, for the sentence the founder can pass on. */
   held_at?: string
   copies_purged_at?: string | null
@@ -80,7 +86,8 @@ export interface HoldAnswer {
 const refuse = (error: string, status = 400): HoldAnswer => ({ status, body: { ok: false, error } })
 const uuid = (v: unknown): string | null => (typeof v === 'string' && UUID_RE.test(v) ? v : null)
 const isStored = (f: HoldFile): f is HoldFile & { bucket_id: string; object_path: string } => f.bucket_id !== null && f.object_path !== null
-const heldName = (hold: Hold, f: HoldFile) => `${hold.id}/${f.id}`
+const heldName = (hold: Hold, f: HoldFile) => `${f.folder ?? hold.id}/${f.id}`
+const filesOf = (hold: Hold) => hold.files.map((f) => ({ id: f.id, what: f.what, place: f.place }))
 
 /** Addresses of one stored file, as members load it. */
 export function publicAddresses(bucket: string, path: string): { kind: 'original' | 'resized'; path: string }[] {
@@ -170,11 +177,72 @@ async function copiesAnswer(hold: Hold, deps: HoldDeps): Promise<HoldAnswer> {
     // same content is public.
     body: {
       ok: true, hold_id: hold.id, state: hold.state, complete, seconds: hold.seconds_held, still_public: hold.still_public,
-      copies, checked_from: 'our server only',
+      files: filesOf(hold), copies, checked_from: 'our server only',
       copies_elsewhere: purged === false ? 'could not be told to go: ask again' : settled ? 'told to go, time passed' : `told to go: ask again after ${PURGE_SETTLE_SECONDS} seconds`,
       ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
     },
   }
+}
+
+const waitingAnswer = (hold: Hold): HoldAnswer => ({
+  status: 200,
+  body: {
+    ok: true, hold_id: hold.id, state: 'waiting', delete_on: hold.delete_on,
+    note: `El contenido ya no se ve en Hockia. ${hold.files.length === 1 ? 'Su archivo se elimina' : 'Sus archivos se eliminan'} el ${diaUtc(new Date(`${hold.delete_on}T00:00:00Z`))}. Hasta ese día se puede deshacer.`,
+  },
+})
+
+/** The release the database already accepted: files deleted or put back, then what is really there. */
+async function endHold(hold: Hold, deps: Pick<HoldDeps, 'rpc' | 'move' | 'remove' | 'deleteVideo'>): Promise<HoldAnswer> {
+  const stored = hold.files.filter(isStored)
+  const problems: string[] = []
+  let videosDeleted = true
+  if (hold.release_result === 'delete') {
+    if (stored.length > 0) {
+      const { error } = await deps.remove(HELD_BUCKET, stored.map((f) => heldName(hold, f)))
+      if (error) problems.push(error.message)
+    }
+    for (const f of hold.files) {
+      if (!f.stream_uid) continue
+      if ((await deps.deleteVideo(f.stream_uid)) !== 'deleted') {
+        videosDeleted = false
+        problems.push(`${f.what}: Cloudflare did not delete it`)
+      }
+    }
+  } else {
+    for (const f of stored.filter((x) => x.kept)) {
+      const { error } = await deps.move(HELD_BUCKET, heldName(hold, f), f.object_path, f.bucket_id)
+      if (error) problems.push(`${f.what}: ${error.message}`)
+    }
+  }
+  const done = await deps.rpc('file_hold_release_finish', { p_hold_id: hold.id, p_videos_deleted: videosDeleted })
+  if (done.error) return { status: 500, body: { ok: false, hold_id: hold.id, state: 'releasing', error: done.error.message } }
+  const { state, left } = done.data as { state: string; left: string[] }
+  const ok = state === (hold.release_result === 'delete' ? 'deleted' : 'returned')
+  return { status: ok ? 200 : 500, body: { ok, hold_id: hold.id, state, ...(ok ? {} : { still_held: left, error: problems.join('; ') || 'A file is not where it should be' }) } }
+}
+
+export interface DueHoldCounts { due: number; deleted: number; failed: number; error?: string }
+
+/** The nightly job: deletes the files whose 30 days are over. What fails is tried again the next night. */
+export async function deleteDueHolds(deps: Pick<HoldDeps, 'rpc' | 'remove' | 'deleteVideo'>): Promise<DueHoldCounts> {
+  const counts: DueHoldCounts = { due: 0, deleted: 0, failed: 0 }
+  const { data, error } = await deps.rpc('file_holds_due', {})
+  if (error) return { ...counts, error: `file_holds_due: ${error.message}` }
+  const holds = (data ?? []) as Hold[]
+  counts.due = holds.length
+  for (const hold of holds) {
+    // Never a return: a list that says otherwise is not acted on.
+    const answer = hold.release_result === 'delete'
+      ? await endHold(hold, { ...deps, move: () => Promise.resolve({ error: { message: 'not here' } }) })
+      : { body: { ok: false, error: 'not a deletion' } }
+    if (answer.body.ok) counts.deleted++
+    else {
+      counts.failed++
+      counts.error = `${hold.id}: ${answer.body.error}`
+    }
+  }
+  return counts
 }
 
 export async function handleFileHold(input: Record<string, unknown>, deps: HoldDeps): Promise<HoldAnswer> {
@@ -185,6 +253,7 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
     if (error) return refuse(error.message)
     const hold = data as Hold | null
     if (!hold) return refuse('Hold not found', 404)
+    if (hold.state === 'waiting') return waitingAnswer(hold)
     if (hold.state !== 'held') return { status: 200, body: { ok: false, hold_id: hold.id, state: hold.state, complete: false } }
     return copiesAnswer(hold, deps)
   }
@@ -240,6 +309,8 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
     if (!holdId) return refuse('hold_id is required')
     if (input.answer_date != null && !(typeof input.answer_date === 'string' && DATE_RE.test(input.answer_date))) return refuse('answer_date must be YYYY-MM-DD')
     if (input.breaks_rules != null && typeof input.breaks_rules !== 'boolean') return refuse('breaks_rules must be true or false')
+    if (input.founder_decided != null && typeof input.founder_decided !== 'boolean') return refuse('founder_decided must be true or false')
+    if (input.file_ids != null && !(Array.isArray(input.file_ids) && input.file_ids.length > 0 && input.file_ids.every(uuid))) return refuse('file_ids must list file ids')
     const { data, error } = await deps.rpc('file_hold_release_start', {
       p_hold_id: holdId,
       p_admin_id: adminId,
@@ -249,36 +320,23 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
       p_answer_date: input.answer_date ?? null,
       p_breaks_rules: input.breaks_rules ?? null,
       p_case_number: typeof input.case_number === 'string' ? input.case_number : null,
+      p_founder_decided: input.founder_decided ?? null,
+      p_file_ids: input.file_ids ?? null,
     })
     if (error) return refuse(error.message)
     const hold = data as Hold
-    const stored = hold.files.filter(isStored)
+    // Not illegal, but it breaks our rules: taken down now, deleted by the nightly job.
+    if (hold.state === 'waiting') return waitingAnswer(hold)
+    return endHold(hold, deps)
+  }
 
-    const problems: string[] = []
-    let videosDeleted = true
-    if (hold.release_result === 'delete') {
-      if (stored.length > 0) {
-        const { error: removeError } = await deps.remove(HELD_BUCKET, stored.map((f) => heldName(hold, f)))
-        if (removeError) problems.push(removeError.message)
-      }
-      for (const f of hold.files) {
-        if (!f.stream_uid) continue
-        if ((await deps.deleteVideo(f.stream_uid)) !== 'deleted') {
-          videosDeleted = false
-          problems.push(`${f.what}: Cloudflare did not delete it`)
-        }
-      }
-    } else {
-      for (const f of stored.filter((x) => x.kept)) {
-        const { error: moveError } = await deps.move(HELD_BUCKET, heldName(hold, f), f.object_path, f.bucket_id)
-        if (moveError) problems.push(`${f.what}: ${moveError.message}`)
-      }
-    }
-    const done = await deps.rpc('file_hold_release_finish', { p_hold_id: hold.id, p_videos_deleted: videosDeleted })
-    if (done.error) return { status: 500, body: { ok: false, hold_id: hold.id, state: 'releasing', error: done.error.message } }
-    const { state, left } = done.data as { state: string; left: string[] }
-    const ok = state === (hold.release_result === 'delete' ? 'deleted' : 'returned')
-    return { status: ok ? 200 : 500, body: { ok, hold_id: hold.id, state, ...(ok ? {} : { still_held: left, error: problems.join('; ') || 'A file is not where it should be' }) } }
+  if (input.action === 'undo') {
+    const holdId = uuid(input.hold_id)
+    if (!holdId) return refuse('hold_id is required')
+    const { data, error } = await deps.rpc('file_hold_undo', { p_hold_id: holdId, p_admin_id: adminId, p_report_id: reportId })
+    if (error) return refuse(error.message)
+    const hold = data as Hold
+    return { status: 200, body: { ok: true, hold_id: hold.id, state: hold.state, files: filesOf(hold), note: 'Los archivos siguen retenidos y el contenido sigue sin verse. Hay que volver a decidir.' } }
   }
 
   return refuse('Unknown action')

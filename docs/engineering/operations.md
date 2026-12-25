@@ -677,7 +677,7 @@ an hour. A held file is never deleted from here.
 `delete-account` and `admin-actions`.** Before it, `video-delete` refuses every
 deletion, on purpose.
 
-## Hold one file (2026-12-25, source: migrations 20261227100000 and 20261228100000)
+## Hold one file (2026-12-25, source: migrations 20261227100000, 20261228100000 and 20261229100000)
 
 Hides what was reported without deleting it, for a serious case. First
 version: suspected sexual content of a minor only; any other use, ask the
@@ -745,6 +745,7 @@ report: the hold has its own state and does not touch the report's.
 | `authority_says_not_illegal` | `return` | `answer_date`, and `"breaks_rules":false`: the founder's own answer |
 | `wrong_file` | `return` | ids and paths compared, never the file |
 | `authority_says_not_illegal` or `wrong_file` | `delete` | nowhere to return it (below), and the founder's yes for that case |
+| `authority_says_not_illegal` | `delete` | `answer_date`, and `"breaks_rules":true`: not illegal, but it breaks our rules (below) |
 
 `select run_file_hold('{"action":"release","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>","result":"return","reason":"wrong_file"}');`
 `case_number` is optional. No free text, and no document is uploaded.
@@ -770,8 +771,25 @@ file, from the decision; an attempt that held nothing, from the attempt), then
 `admin_audit_logs`. Never while a held copy exists. The report is kept as long
 as its record, except for a wrong file, where it keeps its own date.
 
-**Not built yet:** content that is not illegal but breaks our rules stays held.
-Its own ending (30 days to undo, then deleted) is the next change.
+**Not illegal, but it breaks our rules.** The founder's decision starts 30 days.
+That day everything that shows the files comes down, with no notice to anyone: a
+post, a video or a cover with its usual takedown; a profile, gallery, club or
+journey photo by leaving its place. The answer says `waiting` and the day
+(`delete_on`); the report's sheet says it too. From that day `storage-cleanup`
+deletes the files, a video in Cloudflare as well, and answers with
+`holds: { due, deleted, failed }`. `failed` is tried again the next night.
+Until then: `select run_file_hold('{"action":"undo","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>"}');`
+It goes back to `held` and **publishes nothing**: the content stays down until
+the hold ends with `return`, which puts back what was taken down (not over a
+newer profile photo). No reminder is sent while the days run.
+
+**The database cannot tell who removed it** (`place: unclear` in the answer to
+`check`): ask the founder. If they say to delete it, add `"founder_decided":true`;
+the record keeps that mark.
+
+**Only some files are still shown** (some `there`, some not, in `files`): end each
+group by its own rule, naming it with `"file_ids":["<id>", …]`. The named files
+become a hold of their own, with the same report and date.
 
 No date ends a hold. The founder gets an email after 30 days and every 30 days
 (`admin_digest_email`), which says how many days, and whose button opens the report. Seguridad says how many
@@ -781,8 +799,9 @@ cases there are and since when.
 reminder (its button needs the new page).**
 `video-playback-token` reads `file_hold_files`; deployed first, it would issue
 no video link to anyone. Functions: `file-hold`, `video-playback-token`,
-`video-delete`, `delete-account`, `admin-actions`, `admin-market-digest`.
-Rollback is the reverse, and refuses to run while a file is held or once one was deleted for having nowhere to go. Before production, on
+`video-delete`, `delete-account`, `admin-actions`, `admin-market-digest`,
+`storage-cleanup`.
+Rollback is the reverse, and refuses to run while a file is held or once a hold used one of the newer endings. Before production, on
 staging: hold and end an invented video, and a report about a test profile with
 its list; both are still to be done. Before the first real hold, the Privacy
 Policy needs its line about held files.
