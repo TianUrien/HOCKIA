@@ -487,7 +487,7 @@ Push texts live in `send-push`, which must be deployed with the migration.
   notify-feedback-submitted, notify-test-application, notify-test-vacancy).
   Production order, all in one release: 1) the migrations
   `20261223200000_email_suppression_releases` and
-  `20261226110000_email_stopped_addresses`; 2) these functions, because without
+  `20261226130000_email_stopped_addresses`; 2) these functions, because without
   the migration their check gets no answer and lets every email go; 3) the
   Apple release below. Never the batch fix alone: it would also stop members who
   do receive our email today. Then read the first single email and the first
