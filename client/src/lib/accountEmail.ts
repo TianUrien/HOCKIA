@@ -3,13 +3,15 @@ import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { getAuthRedirectUrl } from '@/lib/siteUrl'
 import { logger } from '@/lib/logger'
+import { useToastStore } from '@/lib/toast'
+import { currentLanguage } from '@/i18n'
 
 /**
  * Members without an email (2026-12-25). Apple can sign a person in without
  * giving one, and then nothing we send reaches them. They add it here; the
  * server copies it to the profile once it is confirmed.
  */
-export type EmailLinkResult = 'sent' | 'invalid' | 'taken' | 'failed'
+export type EmailLinkResult = 'sent' | 'invalid' | 'taken' | 'wait' | 'failed'
 
 /** The address waiting for its link to be opened, while the account has none. */
 export function pendingEmail(user: User | null | undefined): string | null {
@@ -20,13 +22,22 @@ function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
 }
 
+/** Marks the way back, so a used link says what to do here (AuthCallback). */
+const EMAIL_LINK_MARK = 'link=email'
+
+/** Sending again, or to another address, cancels the link sent before. */
 export async function sendEmailLink(address: string): Promise<EmailLinkResult> {
   const email = address.trim().toLowerCase()
   if (!isEmail(email)) return 'invalid'
   try {
-    const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: getAuthRedirectUrl() })
+    const { error } = await supabase.auth.updateUser(
+      // The email is written in the language the member is using.
+      { email, data: { ui_language: currentLanguage() } },
+      { emailRedirectTo: `${getAuthRedirectUrl()}?${EMAIL_LINK_MARK}` },
+    )
     if (!error) return 'sent'
     if (error.code === 'email_exists') return 'taken'
+    if (error.code === 'over_email_send_rate_limit') return 'wait'
     if (error.code === 'email_address_invalid' || error.code === 'validation_failed') return 'invalid'
     logger.warn('[accountEmail] link not sent', { code: error.code })
   } catch (err) {
@@ -45,6 +56,8 @@ export function checkPendingEmail(): Promise<void> {
       const now = useAuthStore.getState()
       if (data.user?.email && now.user?.id === data.user.id) {
         now.setUser(data.user)
+        const { tSettings } = await import('@/i18n/ns/settings')
+        useToastStore.getState().addToast(tSettings('addEmail.confirmed'), 'success')
         await now.refreshProfile()
       }
     } catch (err) {

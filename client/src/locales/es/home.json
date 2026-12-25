@@ -753,6 +753,11 @@
       "subtitle": "Para no perderte un mensaje.",
       "cta": "Agregar"
     },
+    "emailPending": {
+      "title": "Confirma tu email",
+      "subtitle": "Abre el enlace que enviamos a {{email}}.",
+      "cta": "Ver"
+    },
     "photo": {
       "title": "Agregar una foto",
       "subtitle": "Para que clubes y jugadores/as te reconozcan.",

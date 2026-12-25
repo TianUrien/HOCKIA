@@ -440,13 +440,17 @@
     "sending": "Enviando…",
     "notNow": "Ahora no",
     "sentTitle": "Revisa tu email",
-    "sentBody": "Enviamos un enlace a <email>{{email}}</email>. Ábrelo para confirmarlo.",
+    "sentBody": "Enviamos un enlace a <email>{{email}}</email>. Ábrelo para confirmarlo. Funciona durante 1 hora.",
     "done": "Listo",
     "another": "Usar otro email",
+    "again": "Enviar de nuevo",
+    "resent": "Enlace enviado",
+    "confirmed": "Email confirmado",
     "errors": {
       "invalid": "Escribe un email como nombre@email.com.",
       "taken": "Ese email ya tiene una cuenta de Hockia. Usa otro.",
-      "failed": "No pudimos enviar el enlace. Inténtalo de nuevo."
+      "failed": "No pudimos enviar el enlace. Inténtalo de nuevo.",
+      "wait": "Espera un minuto antes de enviarlo de nuevo."
     }
   }
 }

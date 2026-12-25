@@ -19,14 +19,16 @@ const AddEmailSheet = lazyWithRetry(() => import('@/components/settings/AddEmail
 export default function AddEmailCard({ children }: { children?: ReactNode }) {
   const t = useHomeT()
   const userId = useAuthStore((s) => s.user?.id ?? '')
-  const { missing } = useAccountEmail()
+  const { missing, pending } = useAccountEmail()
   const [later, setLater] = useState(() => isEmailPostponed(userId))
   const [open, setOpen] = useState(false)
   const shown = missing && !later
   useEffect(() => { if (shown) recordNextStepImpression('email') }, [shown])
   if (!shown) return <>{children}</>
 
-  const title = t('nextStep.email.title'), subtitle = t('nextStep.email.subtitle'), cta = t('nextStep.email.cta')
+  const { title, subtitle, cta } = pending
+    ? { title: t('nextStep.emailPending.title'), subtitle: t('nextStep.emailPending.subtitle', { email: pending }), cta: t('nextStep.emailPending.cta') }
+    : { title: t('nextStep.email.title'), subtitle: t('nextStep.email.subtitle'), cta: t('nextStep.email.cta') }
   return (
     <section aria-label={t('nextStep.ariaLabel')} className="px-4 pt-3" data-testid="home-add-email">
       <SquircleBox className="bg-gradient-to-r from-hockia-primary to-[#3e1696]">
@@ -41,7 +43,7 @@ export default function AddEmailCard({ children }: { children?: ReactNode }) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 text-body font-semibold text-white">{title}</span>
-            <span className="line-clamp-2 text-secondary text-white/75">{subtitle}</span>
+            <span className="line-clamp-3 break-words text-secondary text-white/75">{subtitle}</span>
           </span>
           <span className="flex h-11 min-w-[58px] shrink-0 items-center justify-center rounded-full bg-white px-4 text-[14px] font-semibold text-hockia-primary">{cta}</span>
         </button>

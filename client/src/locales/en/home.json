@@ -707,8 +707,13 @@
     "position": "{{current}} of {{total}}",
     "email": {
       "title": "Add your email",
-      "subtitle": "So you don't miss a message.",
+      "subtitle": "So you don’t miss a message.",
       "cta": "Add"
+    },
+    "emailPending": {
+      "title": "Confirm your email",
+      "subtitle": "Open the link we sent to {{email}}.",
+      "cta": "View"
     },
     "photo": {
       "title": "Add a photo",

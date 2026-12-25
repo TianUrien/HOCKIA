@@ -208,6 +208,11 @@ content_path = "./supabase/templates/confirmation.html"
 subject = "{{ if eq (printf \"%v\" .Data.ui_language) \"es\" }}Restablece tu contraseña de Hockia{{ else }}Reset your Hockia password{{ end }}"
 content_path = "./supabase/templates/recovery.html"
 
+# Adding a first email, or changing it (goes to both addresses)
+[auth.email.template.email_change]
+subject = "{{ if eq .Email \"\" }}{{ if eq (printf \"%v\" .Data.ui_language) \"es\" }}Confirma tu email{{ else }}Confirm your email{{ end }}{{ else }}{{ if eq (printf \"%v\" .Data.ui_language) \"es\" }}Confirma tu nuevo email{{ else }}Confirm your new email{{ end }}{{ end }}"
+content_path = "./supabase/templates/email_change.html"
+
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
 enable_signup = false

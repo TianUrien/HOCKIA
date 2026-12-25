@@ -432,19 +432,23 @@
   },
   "addEmail": {
     "title": "Add your email",
-    "body": "Apple didn't share your email with us. We use it for messages, replies and news about your account.",
+    "body": "Apple didn’t share your email with us. We use it for messages, replies and news about your account.",
     "label": "Email",
     "send": "Send link",
     "sending": "Sending…",
     "notNow": "Not now",
     "sentTitle": "Check your inbox",
-    "sentBody": "We sent a link to <email>{{email}}</email>. Open it to confirm.",
+    "sentBody": "We sent a link to <email>{{email}}</email>. Open it to confirm. It works for 1 hour.",
     "done": "Done",
     "another": "Use another email",
+    "again": "Send again",
+    "resent": "Link sent",
+    "confirmed": "Email confirmed",
     "errors": {
       "invalid": "Enter an email like name@email.com.",
       "taken": "That email already has a Hockia account. Use another one.",
-      "failed": "Couldn't send the link. Try again."
+      "failed": "Couldn’t send the link. Try again.",
+      "wait": "Wait a minute before sending it again."
     }
   }
 }

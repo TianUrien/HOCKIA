@@ -4,6 +4,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { useAuthStore } from '@/lib/auth'
 import { pendingEmail, sendEmailLink, type EmailLinkResult } from '@/lib/accountEmail'
+import { useToastStore } from '@/lib/toast'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useSettingsT } from '@/i18n/ns/settings'
 import { cn } from '@/lib/utils'
@@ -30,6 +31,14 @@ export default function AddEmailSheet({ open, onClose, onNotNow, surface }: { op
     trackDbEvent('account_email_link_sent', 'profile', undefined, { surface })
     setSentTo(value.trim().toLowerCase())
   }
+  const sendAgain = async () => {
+    if (busy || !sentTo) return
+    setBusy(true); setError(null)
+    const result = await sendEmailLink(sentTo)
+    setBusy(false)
+    if (result === 'sent') useToastStore.getState().addToast(t('addEmail.resent'), 'success')
+    else setError(result)
+  }
   const notNow = () => { onNotNow?.(); onClose() }
 
   return (
@@ -40,8 +49,10 @@ export default function AddEmailSheet({ open, onClose, onNotNow, surface }: { op
           <p className="mt-1 break-words text-body text-ink-2">
             <Trans t={t} i18nKey="addEmail.sentBody" values={{ email: sentTo }} components={{ email: <strong className="font-semibold text-ink-1" /> }} />
           </p>
+          {error && <p role="alert" className="pt-2 text-secondary text-status-danger">{t(`addEmail.errors.${error}`)}</p>}
           <button type="button" onClick={onClose} className={buttonClassName({ variant: 'primary', block: true, className: 'mt-5' })}>{t('addEmail.done')}</button>
-          <button type="button" onClick={() => { setSentTo(null); setError(null) }} className={buttonClassName({ variant: 'link', block: true, className: 'mt-1' })}>{t('addEmail.another')}</button>
+          <button type="button" onClick={() => void sendAgain()} disabled={busy} className={buttonClassName({ variant: 'link', block: true, className: 'mt-1' })}>{busy ? t('addEmail.sending') : t('addEmail.again')}</button>
+          <button type="button" onClick={() => { setSentTo(null); setError(null) }} disabled={busy} className={buttonClassName({ variant: 'link', block: true })}>{t('addEmail.another')}</button>
         </div>
       ) : (
         <form className="px-5 pb-3 pt-1" onSubmit={(e) => void send(e)} noValidate data-testid="add-email-form">

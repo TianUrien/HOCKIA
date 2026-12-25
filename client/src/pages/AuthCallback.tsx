@@ -46,6 +46,8 @@ export default function AuthCallback() {
   const [unavailable, setUnavailable] = useState(false)
   /** A one-time email link that was already opened or has expired: its own screen, below. */
   const [linkSpent, setLinkSpent] = useState(false)
+  // The link that adds an email (AddEmailSheet): a member who signs in with Apple has no password.
+  const [addsEmail] = useState(() => new URLSearchParams(window.location.search).get('link') === 'email')
   // The effect below runs once and outlives renders, so it translates with
   // tAuth (reads the active language when called) rather than the hook's `t`.
   const [status, setStatus] = useState<string>(() => tAuth('callback.verifyingEmail'))
@@ -504,12 +506,12 @@ export default function AuthCallback() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4" data-testid="auth-link-spent">
         <div className="max-w-md w-full bg-white rounded-xl shadow-lg p-8 text-center">
           <h2 className="text-2xl font-bold text-gray-900 mb-2">{t('callback.linkSpentTitle')}</h2>
-          <p className="text-gray-600 mb-6">{t('callback.linkSpentBody')}</p>
+          <p className="text-gray-600 mb-6">{t(addsEmail ? 'callback.emailLinkSpentBody' : 'callback.linkSpentBody')}</p>
           <button
-            onClick={() => navigate('/signin')}
+            onClick={() => navigate(addsEmail ? SIGNED_IN_START : '/signin')}
             className="w-full px-6 py-3 bg-gradient-to-r from-hockia-primary to-hockia-secondary text-white rounded-lg hover:opacity-90 transition-opacity font-medium"
           >
-            {t('callback.linkSpentSignIn')}
+            {t(addsEmail ? 'callback.openHockia' : 'callback.linkSpentSignIn')}
           </button>
         </div>
       </div>

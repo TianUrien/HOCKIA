@@ -31,12 +31,15 @@ import { useNextStep } from '@/components/home/v1/useNextStep'
 import AddEmailCard from '@/components/home/v1/AddEmailCard'
 import AddEmailSheet from '@/components/settings/AddEmailSheet'
 import { checkPendingEmail, sendEmailLink } from '@/lib/accountEmail'
+import { useToastStore } from '@/lib/toast'
 
 const user = (over: Partial<FakeUser> = {}): FakeUser => ({ id: 'u1', ...over })
+const toasts = () => useToastStore.getState().toasts.map((x) => x.message)
 const keys = () => renderHook(() => useNextStep()).result.current.steps.map((s) => s.key)
 
 beforeEach(() => {
   localStorage.clear()
+  useToastStore.setState({ toasts: [] })
   state.tracked.length = 0
   state.updateUser.mockReset().mockResolvedValue({ error: null })
   state.refreshSession.mockReset().mockResolvedValue({ data: { user: null } })
@@ -59,6 +62,14 @@ describe('the card', () => {
     state.store.user = user({ email: 'a@b.co' })
     const { container } = render(<AddEmailCard />)
     expect(container.innerHTML).toBe('')
+  })
+
+  it('says to open the link while one is waiting', () => {
+    state.store.user = user({ new_email: 'sofia@email.com' })
+    render(<AddEmailCard />)
+    expect(screen.getByTestId('home-add-email').textContent).toContain('Confirm your email')
+    expect(screen.getByTestId('home-add-email').textContent).toContain('Open the link we sent to sofia@email.com.')
+    expect(renderHook(() => useNextStep()).result.current.steps[0]).toMatchObject({ key: 'email', title: 'Confirm your email', cta: 'View' })
   })
 
   it('"Not now" takes it off Home and puts it last in Activity, also on the next visit', async () => {
@@ -86,7 +97,8 @@ describe('sheet', () => {
     submit(' Sofia@Email.com ')
     expect(await screen.findByText('Check your inbox')).toBeTruthy()
     expect(screen.getByText('sofia@email.com')).toBeTruthy()
-    expect(state.updateUser.mock.calls[0]?.[0]).toEqual({ email: 'sofia@email.com' })
+    expect(state.updateUser.mock.calls[0]?.[0]).toEqual({ email: 'sofia@email.com', data: { ui_language: 'en' } })
+    expect((state.updateUser.mock.calls[0]?.[1] as { emailRedirectTo: string }).emailRedirectTo).toMatch(/\/auth\/callback\?link=email$/)
     expect(state.tracked).toEqual([['account_email_link_sent', 'profile', undefined, { surface: 'home' }]])
     fireEvent.click(screen.getByRole('button', { name: 'Use another email' }))
     expect(screen.getByLabelText('Email')).toBeTruthy()
@@ -94,7 +106,8 @@ describe('sheet', () => {
 
   it.each([
     [{ code: 'email_exists' }, 'sofia@email.com', /already has a Hockia account/],
-    [{ code: 'over_email_send_rate_limit' }, 'sofia@email.com', /Couldn't send the link/],
+    [{ code: 'over_email_send_rate_limit' }, 'sofia@email.com', /Wait a minute/],
+    [{ code: 'unexpected_failure' }, 'sofia@email.com', /Couldn’t send the link/],
     [null, 'sofia', /Enter an email like/],
   ])('explains a refusal and keeps what was typed (%o)', async (error, address, text) => {
     state.updateUser.mockResolvedValue({ error })
@@ -110,6 +123,18 @@ describe('sheet', () => {
     open()
     expect(screen.getByText('Check your inbox')).toBeTruthy()
   })
+
+  it('sends it again to the same address, and says to wait when asked too soon', async () => {
+    state.store.user = user({ new_email: 'sofia@email.com' })
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
+    await waitFor(() => expect(toasts()).toEqual(['Link sent']))
+    expect(state.updateUser.mock.calls[0]?.[0]).toMatchObject({ email: 'sofia@email.com' })
+    state.updateUser.mockResolvedValue({ error: { code: 'over_email_send_rate_limit' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Wait a minute/)
+    expect(toasts()).toEqual(['Link sent'])
+  })
 })
 
 describe('after the link is opened somewhere else', () => {
@@ -123,6 +148,7 @@ describe('after the link is opened somewhere else', () => {
     expect(state.refreshSession).toHaveBeenCalledTimes(1)
     expect(setUser).toHaveBeenCalledExactlyOnceWith(confirmed)
     await waitFor(() => expect(refreshProfile).toHaveBeenCalled())
+    expect(toasts()).toEqual(['Email confirmed'])
   })
 
   it('asks nothing when no link is waiting', async () => {

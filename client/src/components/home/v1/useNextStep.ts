@@ -74,7 +74,7 @@ export function useNextStep() {
   const scoped = useScopedMatches(isClubSide)
   const pulse = useMyPulse()
   const search = useSearchAppearances({ profileId: role === 'brand' ? profile?.id : null })
-  const { missing: noEmail } = useAccountEmail()
+  const { missing: noEmail, pending: pendingEmail } = useAccountEmail()
   const [emailLater, setEmailLater] = useState(false)
   const [done, setDone] = useState<ReadonlySet<string>>(new Set())
 
@@ -198,7 +198,9 @@ export function useNextStep() {
 
     // Apple can sign a member in without an email: nothing we send reaches them.
     if (noEmail) {
-      const email: NextStep = { key: 'email', title: t('nextStep.email.title'), subtitle: t('nextStep.email.subtitle'), cta: t('nextStep.email.cta'), visual: { kind: 'icon', icon: 'mail' }, action: 'add_email' }
+      const email: NextStep = { key: 'email', ...(pendingEmail
+        ? { title: t('nextStep.emailPending.title'), subtitle: t('nextStep.emailPending.subtitle', { email: pendingEmail }), cta: t('nextStep.emailPending.cta') }
+        : { title: t('nextStep.email.title'), subtitle: t('nextStep.email.subtitle'), cta: t('nextStep.email.cta') }), visual: { kind: 'icon', icon: 'mail' }, action: 'add_email' }
       if (emailLater || isEmailPostponed(profile.id)) out.push(email)
       else out.unshift(email)
     }
@@ -216,7 +218,7 @@ export function useNextStep() {
       })
     }
     return open
-  }, [profile, role, isTalent, isClubSide, recruitingCoach, vis.visibility, pulse.items, apps.applications, opps.mode, opps.items, roles.roles, roles.totals.pending, scoped.matches, search.summary, noEmail, emailLater, done, t])
+  }, [profile, role, isTalent, isClubSide, recruitingCoach, vis.visibility, pulse.items, apps.applications, opps.mode, opps.items, roles.roles, roles.totals.pending, scoped.matches, search.summary, noEmail, pendingEmail, emailLater, done, t])
 
   /** Resolving a card shows the next (spec): the check-in "Yes". */
   const run = useCallback(async (step: NextStep): Promise<boolean> => {
