@@ -292,9 +292,10 @@ Push texts live in `send-push`, which must be deployed with the migration.
   Two days later, production showed 20 relay emails delivered after the
   registration and none bounced (counts only, 2026-12-25).
 - **Which bounces stop an address** (founder, 2026-12-25). A spam complaint, an
-  unsubscribe or a permanent bounce stops it at once. A temporary bounce stops
-  it after 3 in a row by send date; an email that arrives starts the count
-  again. The rule is one database function, `email_stopped_addresses`, asked by
+  unsubscribe or a permanent bounce stops it at once. 3 temporary bounces in a
+  row, by send date, pause it for 30 days from the last one; then it is tried
+  again, and one more bounce pauses it again. An email that arrives starts the
+  count again. The rule is one database function, `email_stopped_addresses`, asked by
   `_shared/suppression.ts` for single sends and batches; addresses travel in the
   request body. No answer after a second try: the email goes and Sentry hears.
   Before this, any bounce stopped an address for good. On that day 134 of 136

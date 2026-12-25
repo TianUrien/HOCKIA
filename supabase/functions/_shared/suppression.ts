@@ -4,9 +4,9 @@
  * Who must not be mailed: one rule for single sends and for batches.
  *
  * The rule lives in the database (`email_stopped_addresses`): a spam
- * complaint, an unsubscribe or a permanent bounce stops an address at once; a
- * temporary bounce stops it after 3 in a row, and an email that arrives starts
- * the count again. `email_suppression_releases` forgives older bounces.
+ * complaint, an unsubscribe or a permanent bounce stops an address at once; 3
+ * temporary bounces in a row pause it for 30 days, and an email that arrives
+ * starts the count again. `email_suppression_releases` forgives older bounces.
  *
  * If the question cannot be answered after a second try, the send goes ahead
  * (transactional mail, account mail included, must not vanish) and Sentry

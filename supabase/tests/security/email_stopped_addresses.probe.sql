@@ -4,7 +4,7 @@ DECLARE
   o text := '';
   v_profile uuid;
   v_got text[];
-  v_want text[] := ARRAY['p-dead@example.test', 'p-gone-after-release@example.test', 'p-left@example.test', 'p-spam@example.test', 'p-three@example.test'];
+  v_want text[] := ARRAY['p-dead@example.test', 'p-gone-after-release@example.test', 'p-left@example.test', 'p-recent@example.test', 'p-retried@example.test', 'p-spam@example.test', 'p-three@example.test'];
   c text;
 BEGIN
   SELECT id INTO v_profile FROM profiles LIMIT 1;
@@ -20,6 +20,10 @@ BEGIN
     ('p-left@example.test', 'unsubscribed', 9, NULL),
     ('p-released@example.test', 'bounced', 9, 'Transient'), ('p-released@example.test', 'bounced', 8, 'Transient'), ('p-released@example.test', 'bounced', 7, 'Permanent'),
     ('p-gone-after-release@example.test', 'bounced', 9, 'Permanent'), ('p-gone-after-release@example.test', 'bounced', 1, 'Permanent'),
+    -- 3 in a row pause for 30 days: 10 days ago, still; 31 days ago, free; one more bounce, paused again.
+    ('p-recent@example.test', 'bounced', 60, 'Transient'), ('p-recent@example.test', 'bounced', 50, 'Transient'), ('p-recent@example.test', 'bounced', 10, 'Transient'),
+    ('p-rested@example.test', 'bounced', 33, 'Transient'), ('p-rested@example.test', 'bounced', 32, 'Transient'), ('p-rested@example.test', 'bounced', 31, 'Transient'),
+    ('p-retried@example.test', 'bounced', 33, 'Transient'), ('p-retried@example.test', 'bounced', 32, 'Transient'), ('p-retried@example.test', 'bounced', 31, 'Transient'), ('p-retried@example.test', 'bounced', 0, 'Transient'),
     ('p-waiting@example.test', 'sent', 1, NULL), ('p-waiting@example.test', 'failed', 1, NULL);
   INSERT INTO email_sends (resend_email_id, template_key, recipient_email, subject, status, created_at)
     SELECT 'probe-stop-' || row_number() OVER (), 'probe', address, 'probe', status, now() - make_interval(days => days) FROM t_in;

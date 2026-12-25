@@ -5,8 +5,10 @@
 -- of 136 bounced addresses had only temporary bounces.
 --
 --   * A spam complaint, an unsubscribe or a permanent bounce stops at once.
---   * A temporary bounce (mailbox full, server busy) stops after 3 in a row. An
---     email that arrives starts the count again.
+--   * A temporary bounce (mailbox full, server busy) pauses after 3 in a row, for
+--     30 days from the last one: a stopped address gets no email, so nothing else
+--     could ever start its count again. Then it is tried once more: a new bounce
+--     pauses it again, an email that arrives starts the count again.
 --   * A release (email_suppression_releases) forgives the bounces of sends made
 --     up to its date. It never forgives a complaint or an unsubscribe.
 --
@@ -50,6 +52,7 @@ AS $$
           OR bool_or(s.permanent AND s.counts)
           OR count(*) FILTER (WHERE s.status = 'bounced' AND s.counts
                                 AND (ok.last_at IS NULL OR s.created_at > ok.last_at)) >= 3
+             AND max(s.created_at) FILTER (WHERE s.status = 'bounced') > now() - interval '30 days'
     ) x;
 $$;
 REVOKE ALL ON FUNCTION public.email_stopped_addresses(text[]) FROM PUBLIC, anon, authenticated;
