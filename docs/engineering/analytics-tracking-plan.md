@@ -253,6 +253,20 @@ The Home card ("Add your clubs", "From your CV or a few lines") shows to players
 non-recruiting coaches whose `career_entry_count` is 0, after the views card and before the
 "Complete your profile" tip. No file name, text or extracted content is ever sent as a property.
 
+### 4.10 Members without an email (added 2026-12-25)
+
+Apple can sign a person in without giving an email (2 of 1,290 accounts on 2026-12-25).
+Decision it informs: whether asking on Home is enough, or those members stay out of reach.
+
+| Step | Where | Properties |
+|---|---|---|
+| Accounts without an email | `auth.users` with no `email` (query, not an event) | |
+| Card on screen / tapped / "Not now" | `next_step_impression`, `next_step_action` | `key` = `email`, `action` ∈ `open`, `dismiss` |
+| Link sent | `account_email_link_sent` | `surface` ∈ `home`, `activity`, `settings` |
+| Confirmed | `auth.users`: members with the event above who now have an `email` | |
+
+The address is never in an event.
+
 ## 5. Conventions and QA
 - Names: `object_action`, lowercase, underscores; context in properties, not in the name.
 - Every new event lands in this file with the decision it informs; an event nobody reads is

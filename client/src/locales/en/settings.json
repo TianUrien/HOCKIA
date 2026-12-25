@@ -152,9 +152,13 @@
   },
   "accountGroup": {
     "label": "Account",
+    "email": "Email",
+    "emailAdd": "Add",
+    "emailPending": "{{email}}, not confirmed yet",
+    "emailFooter": "Without an email, you only hear from us in the app.",
+    "signIn": "Sign-in",
     "dobFooterPlayer": "Used for your age on your profile and to keep club search 18+. Only your age is shown, never the date.",
     "dobFooter": "Used for your age on your profile. Only your age is shown, never the date.",
-    "emailSignIn": "Email & sign-in",
     "emailValue": "Email",
     "dob": "Date of birth",
     "languages": "Languages"
@@ -425,5 +429,26 @@
     "invalidTitle": "This link has expired",
     "invalidBody": "Go back to your AI assistant and start connecting Hockia again.",
     "failed": "Hockia could not finish connecting. Try again from your AI assistant."
+  },
+  "addEmail": {
+    "title": "Add your email",
+    "body": "Apple didn’t share your email with us. We use it for messages, replies and news about your account.",
+    "label": "Email",
+    "send": "Send link",
+    "sending": "Sending…",
+    "notNow": "Not now",
+    "sentTitle": "Check your inbox",
+    "sentBody": "We sent a link to <email>{{email}}</email>. Open it to confirm. It works for 1 hour.",
+    "done": "Done",
+    "another": "Use another email",
+    "again": "Send again",
+    "resent": "Link sent",
+    "confirmed": "Email confirmed",
+    "errors": {
+      "invalid": "Enter an email like name@email.com.",
+      "taken": "That email already has a Hockia account. Use another one.",
+      "failed": "Couldn’t send the link. Try again.",
+      "wait": "Wait a minute before sending another link."
+    }
   }
 }

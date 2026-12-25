@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Camera, Check, FileText, LineChart, User } from 'lucide-react'
+import { Camera, Check, FileText, LineChart, Mail, User } from 'lucide-react'
 import { getImageUrl } from '@/lib/imageUrl'
 import { hapticLight } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
@@ -127,7 +127,7 @@ export function NextStepCard({ onCompose }: { onCompose: () => void }) {
   )
 }
 
-const ICONS = { camera: Camera, check: Check, chart: LineChart, stick: Check, user: User, file: FileText }
+const ICONS = { camera: Camera, check: Check, chart: LineChart, stick: Check, user: User, file: FileText, mail: Mail }
 
 function Visual({ visual }: { visual: NextStepVisual }) {
   if (visual.kind === 'placeholder') {

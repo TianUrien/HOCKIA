@@ -281,6 +281,11 @@ Push texts live in `send-push`, which must be deployed with the migration.
   covers real addresses only, so any number of such members can exist. They get
   no email at all: every sender must skip an empty address, and the shared
   sender does. In a batch, one empty recipient would make Resend refuse all.
+- **`profiles.email` follows the account's email** (2026-12-25). A trigger on
+  `auth.users`, `trg_sync_profile_email_from_auth`, copies a confirmed change to
+  the profile, which is what every sender reads. It never blocks the change; if
+  it cannot copy, Postgres logs a warning that starts with
+  `sync_profile_email_from_auth`. It is our only trigger on `auth.users`.
 - **Apple private relay needs the sender registered** (2026-12-23, same
   source). Mail to `@privaterelay.appleid.com` bounced with `550 5.1.1
   unauthorized sender`, on days with one send as on days with hundreds, so
@@ -539,11 +544,21 @@ security.md section 6.
 
 ## Auth email templates are applied by hand (2026-11-18)
 
-`supabase/templates/confirmation.html`, `recovery.html` and their subjects in `supabase/config.toml` are the source of truth for the sign-up confirmation and password reset emails, but no deploy applies them to a hosted project. After changing them, copy the subject and body into the project's Authentication, Emails settings (dashboard, or the Management API's `mailer_subjects_*` and `mailer_templates_*_content` fields only). Staging was updated on 2026-11-18 and verified with a real reset email read in Resend; check production before a release.
+`supabase/templates/confirmation.html`, `recovery.html`, `email_change.html` (since 2026-12-25: adding a first email, or changing it) and their subjects in `supabase/config.toml` are the source of truth for the sign-up confirmation, password reset and email change emails, but no deploy applies them to a hosted project. After changing them, copy the subject and body into the project's Authentication, Emails settings (dashboard, or the Management API's `mailer_subjects_*` and `mailer_templates_*_content` fields only). Staging was updated on 2026-11-18 and verified with a real reset email read in Resend; check production before a release.
 
 Never run `supabase config push` against a hosted project: `config.toml` holds local-development values, and the push would replace the hosted auth settings with them (site URL, redirect URLs, password rules, email confirmation, MFA, Apple sign-in). Source: its own diff against staging, 2026-11-18, declined before anything changed.
 
-The link in both emails lasts as long as the project's email OTP expiry (3600 seconds on staging), so the templates say one hour.
+`email_change.html` is on staging since 2026-12-25 and not on production yet. Its two logos (`hockia-lockup-ink-outline-96h.png`, `hockia-lockup-white-96h.png`) were not on inhockia.com that day, only on staging: publish the web first, check both answer `image/png`, then apply the template; the template asks for them on the project's own Site URL, so staging shows staging's. Until production has it, the member gets the provider's own mail, in English and without a logo. Its text "Open the link in both emails" depends on "Secure email change", which was on in production on 2026-12-25.
+
+A saved template takes minutes to be used: the auth server kept sending the previous one for at least a minute after the save and its own reload (staging, 2026-12-25). Check a real email about ten minutes later, in Resend, before calling it done.
+
+Gmail joins emails with the same subject and hides the end of a message when it repeats the one before. An auth email that can be asked for twice needs something unique in its last lines, hidden or not: `email_change.html` ends with a hidden piece of the token, `confirmation.html` shows its link (both seen in Gmail, 2026-12-25). `recovery.html` was not tested.
+
+The sender name of these emails is in the project's SMTP settings, not in the repo: "Hockia" on staging and production since 2026-12-25.
+
+Asking again, or for another address, cancels the link sent before, but only once a minute has passed: before that the server answers `over_email_send_rate_limit` and the first link keeps working (staging, 2026-12-25).
+
+The link in these emails lasts as long as the project's email OTP expiry (3600 seconds on staging), so the templates say one hour.
 
 ## IndexNow pings for role pages (2026-11-18)
 

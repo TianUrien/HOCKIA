@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Shield, TrendingUp } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
@@ -17,12 +17,15 @@ import { FaceCircle } from '@/components/home/v1/FaceCircle'
 import { AVAILABLE_RING } from '@/lib/homeEngagement'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { tHome } from '@/i18n/ns/home'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { trackNextStepAction } from '@/lib/homeInstrumentation'
 import { useHockiaAiSheet } from '@/components/hockiaAi/hockiaAiSheetStore'
 import RolePlaceholder from '@/components/RolePlaceholder'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
 import { useCommunityT } from '@/i18n/ns/community'
 import { keepActivityCards, keptActivityCards } from '@/lib/activityCardsMemory'
+
+const AddEmailSheet = lazyWithRetry(() => import('@/components/settings/AddEmailSheet'))
 
 const REFERENCES_PATH = '/dashboard/profile?tab=references'
 const TIP_KEYS = new Set(['photo', 'career', 'complete', 'crest', 'umpire'])
@@ -53,7 +56,8 @@ export function ActivityCards({ cap, onSettled, phase = 'final' }: { cap?: numbe
   const navigate = useNavigate()
   const t = useCommunityT()
   const profile = useAuthStore((s) => s.profile)
-  const { steps: liveSteps, loading, run, dismiss, markDone } = useNextStep()
+  const { steps: liveSteps, loading, run, dismiss, markDone, emailNotNow } = useNextStep()
+  const [addingEmail, setAddingEmail] = useState(false)
   const showAi = useHockiaAiSheet((st) => st.show)
   const vis = useWeeklyVisibility(Boolean(profile), false)
   // Names behind the views are read for players and coaches only. For any
@@ -110,6 +114,7 @@ export function ActivityCards({ cap, onSettled, phase = 'final' }: { cap?: numbe
     // Every tap is recorded, so the move from Home can be measured (67 members used the card there).
     trackNextStepAction(s.key, 'open', 'inbox_activity')
     if (s.action === 'fill_profile') { showAi('home', 'builder'); return }
+    if (s.action === 'add_email') { setAddingEmail(true); return }
     if (s.to) navigate(s.to)
   }
   const confirm = async (s: NextStep) => {
@@ -225,6 +230,7 @@ export function ActivityCards({ cap, onSettled, phase = 'final' }: { cap?: numbe
   const shown = hidden > 0 ? cards.slice(0, cap) : cards
   return (
     <div data-testid="activity-cards">
+      {addingEmail && <Suspense fallback={null}><AddEmailSheet open surface="activity" onClose={() => setAddingEmail(false)} onNotNow={emailNotNow} /></Suspense>}
       <div className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-3">
         {shown}
         {hidden > 0 && (
