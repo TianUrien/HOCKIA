@@ -161,7 +161,7 @@ function Invite({ i, onAll }: { i: ClubsData['invite']; onAll: () => void }) {
     <TitledCard label="Para invitar" title={inviteTitle(i.n)} explanation={WHY.invite}>
       {i.n > 0 && <p className="mt-1.5 text-[16px] text-[#5B5B66]">Copia el enlace de su página y envíalo al club.</p>}
       <ul className="mt-2">
-        {i.rows.map((r) => <Row key={r.id} r={r}><button type="button" onClick={() => void copy(r)} aria-label={`Copiar el enlace de ${r.name}`} className={LINK}>{copied?.id !== r.id ? 'Copiar enlace' : copied.ok ? 'Copiado' : 'No se copió'}</button></Row>)}
+        {i.rows.map((r) => <Row key={r.id} r={r}><button type="button" onClick={() => void copy(r)} aria-label={`Copiar el enlace de ${r.name}`} className={LINK}>{copied?.id !== r.id ? <>Copiar<span className="max-sm:hidden">&nbsp;enlace</span></> : copied.ok ? 'Copiado' : 'No se copió'}</button></Row>)}
       </ul>
       <p role="status" className="sr-only">{copied ? (copied.ok ? 'Enlace copiado' : 'No se pudo copiar el enlace') : ''}</p>
       {i.n > i.rows.length && <button type="button" onClick={onAll} className={`${LINK} mt-2`}>Ver los {n(i.n)}</button>}

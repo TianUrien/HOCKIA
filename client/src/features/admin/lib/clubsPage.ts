@@ -94,11 +94,11 @@ export const couldNotRead = (what: string[]) => `No se pudo calcular: ${list(wha
 
 export function crestsCard(c: NonNullable<ClubsData['crests']>): { title: string; detail: string } {
   const more = c.rows.reduce((sum, r) => sum + r.members, 0)
-  const base = `De ${n(c.chosen)} que eligieron su club.`
+  const base = `${n(c.with)} de ${n(c.chosen)}.`
   return {
-    title: c.chosen === 0 ? 'Ningún miembro eligió su club todavía' : c.with === c.chosen ? 'Todos los miembros ven el escudo de su club'
-      : c.chosen < MIN_CASES ? `${n(c.with)} de ${n(c.chosen)} miembros tienen el escudo de su club`
-        : `${percent(c.with, c.chosen)} de los miembros tiene el escudo de su club`,
+    title: c.chosen === 0 ? 'Ningún miembro eligió su club todavía' : c.with === c.chosen ? 'Todos los miembros con club tienen su escudo'
+      : c.chosen < MIN_CASES ? `${n(c.with)} de ${n(c.chosen)} miembros con club tienen su escudo`
+        : `${percent(c.with, c.chosen)} de los miembros con club tiene su escudo`,
     detail: c.chosen === 0 ? '' : more === 0 ? base : `${base} Con ${c.rows.length === 1 ? 'este escudo' : `estos ${n(c.rows.length)} escudos`} ${more === 1 ? 'se suma 1 miembro' : `se suman ${n(more)} miembros`}.`,
   }
 }
@@ -127,7 +127,7 @@ export const saveError = (error: unknown) => (/duplicate key/i.test(error instan
 const make = (title: string, measures: string, how: string): Explanation => ({ title, parts: [['Qué mide', measures], ['Cómo se calcula', how]] })
 export const CLUBS_EXPLAIN = {
   todo: make('Para resolver', 'Lo que espera una decisión tuya en el directorio.', 'Un reclamo pasa a "Atrasado" cuando el más antiguo espera hace más de 7 días. Dos clubes parecen repetidos cuando su nombre es casi igual en el mismo país. Inglaterra, Escocia, Gales, Irlanda del Norte y Reino Unido se comparan juntos.'),
-  crests: make('Escudos', 'Qué parte de los miembros ve el escudo de su club en su perfil.', 'Cuenta a jugadores y entrenadores que eligieron un club del directorio. No cuenta cuentas de prueba, bloqueadas ni de menores de 18. La lista muestra los clubes sin escudo con más miembros.'),
+  crests: make('Escudos', 'De los miembros que eligieron su club, cuántos ven su escudo en el perfil.', 'Cuenta a jugadores y entrenadores que eligieron un club del directorio. No cuenta cuentas de prueba, bloqueadas ni de menores de 18. La lista muestra los clubes sin escudo con más miembros.'),
   invite: make('Para invitar', 'Clubes que ya tienen gente en Hockia y ninguna cuenta que los administre.', 'Son los que tienen 3 miembros o más. No aparece un club que está dos veces en la lista si el otro ya tiene cuenta: ese hay que unirlo.'),
 }
 

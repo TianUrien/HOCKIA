@@ -46,7 +46,7 @@ describe('Clubes in words', () => {
       ['22 clubes figuran en Reino Unido', 'Los demás están en Inglaterra, Escocia, Gales o Irlanda del Norte. Por eso 3 clubes están dos veces.'],
     ])
     expect(rows[0].late).toBe(true)
-    expect(crestsCard(DATA.crests!)).toEqual({ title: '17% de los miembros tiene el escudo de su club', detail: 'De 480 que eligieron su club. Con estos 2 escudos se suman 11 miembros.' })
+    expect(crestsCard(DATA.crests!)).toEqual({ title: '17% de los miembros con club tiene su escudo', detail: '80 de 480. Con estos 2 escudos se suman 11 miembros.' })
     expect(inviteTitle(1)).toBe('1 club tiene 3 miembros o más y nadie lo administra')
   })
   it('one of each, nothing, and what could not be read', () => {
@@ -130,6 +130,9 @@ describe('Clubes, the panel', () => {
     expect(await p.findByText('Ya administra Club Dos')).toBeInTheDocument()
     expect(p.queryByRole('button', { name: 'Dárselo a Cuenta Ocupada' })).toBeNull()
     fireEvent.click(p.getByRole('button', { name: 'Dárselo a Cuenta Libre' }))
+    expect(api.setClubOwner).not.toHaveBeenCalled()
+    expect(p.getByText('¿Darle Club Uno a Cuenta Libre? Pasa a administrarlo y toma sus ligas y su región. Se cambia en el momento.')).toBeInTheDocument()
+    fireEvent.click(p.getByRole('button', { name: 'Dárselo' }))
     await waitFor(() => expect(api.setClubOwner).toHaveBeenCalledWith('c1', 'a1'))
   })
   it('takes it back only after asking, and deletes only what nobody uses', async () => {

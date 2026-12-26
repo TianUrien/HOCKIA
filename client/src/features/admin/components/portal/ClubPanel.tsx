@@ -22,7 +22,7 @@ const EMPTY: Form = { name: '', country: null, region: null, women: null, men: n
 const formOf = (c: ClubDetail): Form => ({ name: c.name, country: c.country_id, region: c.region_id, women: c.women_league_id, men: c.men_league_id })
 
 /** The saved choice stays in its list even when the list did not load. */
-const withSaved = (options: Option[], id: number | null, name: string | null) => (id != null && !options.some((o) => o.id === id) ? [{ id, name: name ?? 'La guardada' }, ...options] : options)
+const withSaved = (options: Option[] | null, id: number | null, name: string | null) => (options == null ? (id == null ? null : [{ id, name: name ?? 'La guardada' }]) : id != null && !options.some((o) => o.id === id) ? [{ id, name: name ?? 'La guardada' }, ...options] : options)
 
 export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: add a club. */ clubId: string | null; onClose: () => void; /** The club has to be told that its photo is gone. Closes this panel. */ onNotice: (n: CrestNotice) => void; /** Something was saved: what to say, and read the page again. */ onChanged: (notice: string) => void }) {
   const [id, setId] = useState(clubId)
@@ -40,8 +40,9 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
   const [ask, setAsk] = useState<'close' | 'delete' | 'owner' | null>(null)
   const [cleared, setCleared] = useState(false)
   const [countries, setCountries] = useState<{ id: number; code: string; name: string }[]>([])
-  const [regions, setRegions] = useState<Option[]>([])
-  const [leagues, setLeagues] = useState<Option[]>([])
+  /** Null: loading. */
+  const [regions, setRegions] = useState<Option[] | null>([])
+  const [leagues, setLeagues] = useState<Option[] | null>([])
   const [lists, setLists] = useState(true)
   const [similar, setSimilar] = useState<SimilarClub[]>([])
   const pickerRef = useRef<HTMLInputElement>(null)
@@ -61,12 +62,14 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
   useEffect(() => {
     if (form.country == null) { setRegions([]); return }
     let live = true
+    setRegions(null)
     getWorldProvinces(form.country).then((r) => { if (live) setRegions(r) }, () => { if (live) { setRegions([]); setLists(false) } })
     return () => { live = false }
   }, [form.country])
   useEffect(() => {
     if (form.country == null) { setLeagues([]); return }
     let live = true
+    setLeagues(null)
     getWorldLeagues(form.country, form.region).then((l) => { if (live) setLeagues(l) }, () => { if (live) { setLeagues([]); setLists(false) } })
     return () => { live = false }
   }, [form.country, form.region])
@@ -173,6 +176,7 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
 
   const ready = adding || club != null
   const why = club ? whyNotDelete(club) : null
+  const noLeagues = form.country == null ? 'Elige primero el país' : 'Sin ligas cargadas aquí'
   const account = club?.crest_use === 'account'
   return (
     <SidePanel title={adding ? 'Agregar un club' : club?.name ?? 'Club'} onClose={close} busy={busy} testId="club-panel" footer={ready && (
@@ -182,7 +186,7 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
               <Ask text="Hay cambios sin guardar. ¿Salir y perderlos?" yes="Salir sin guardar" busy={busy} onYes={onClose} onNo={() => setAsk(null)} no="Seguir editando" />
             ) : (
               <div className="flex flex-wrap items-center justify-end gap-3">
-                {club && <Link to={`/admin/world/changes?club=${club.id}`} className={`${LINK} basis-full sm:mr-auto sm:basis-auto`}>Ver cambios de este club</Link>}
+                {club && <Link to={`/admin/world/changes?club=${club.id}`} className={`${LINK} mr-auto max-sm:hidden`}>Ver cambios de este club</Link>}
                 <button type="button" onClick={close} disabled={busy} className={TONAL_BUTTON}>Cancelar</button>
                 <button type="button" onClick={() => void save()} disabled={busy || !dirty} className={PRIMARY}>{busy ? 'Guardando' : adding ? 'Agregar' : 'Guardar'}</button>
               </div>
@@ -253,10 +257,10 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
                     </select>
                   )}
                 </Labelled>
-                <Pick label="Región" none="Sin región" value={form.region} options={withSaved(regions, form.region, club?.region ?? null)} onPick={(region) => { setCleared(!adding && (form.women != null || form.men != null)); setForm({ ...form, region, women: null, men: null }) }} />
+                <Pick label="Región" none="Sin región" empty={form.country == null ? 'Elige primero el país' : 'Sin regiones en este país'} value={form.region} options={withSaved(regions, form.region, club?.region ?? null)} onPick={(region) => { setCleared(!adding && (form.women != null || form.men != null)); setForm({ ...form, region, women: null, men: null }) }} />
                 {cleared && <p role="status" className="mt-3 rounded-2xl bg-[#FFF1BF] p-4 text-[15.5px] text-[#4A3500] sm:col-span-2">Las ligas eran del lugar anterior y quedaron vacías. Elígelas otra vez antes de guardar.</p>}
-                <Pick label="Liga de mujeres" none="Sin liga" value={form.women} options={withSaved(leagues, form.women, club?.women ?? null)} onPick={(women) => setForm({ ...form, women })} />
-                <Pick label="Liga de hombres" none="Sin liga" value={form.men} options={withSaved(leagues, form.men, club?.men ?? null)} onPick={(men) => setForm({ ...form, men })} />
+                <Pick label="Liga de mujeres" none="Sin liga" empty={noLeagues} value={form.women} options={withSaved(leagues, form.women, club?.women ?? null)} onPick={(women) => setForm({ ...form, women })} />
+                <Pick label="Liga de hombres" none="Sin liga" empty={noLeagues} value={form.men} options={withSaved(leagues, form.men, club?.men ?? null)} onPick={(men) => setForm({ ...form, men })} />
               </div>
               {!lists && <p className="mt-3 text-[15.5px] text-[#B01818]">No se pudieron cargar todas las listas. Lo guardado sigue igual.</p>}
 
@@ -270,7 +274,7 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
                         <Link to={`/admin/directory?profile=${club.owner.id}`} className={LINK}>Abrir</Link>
                         <button type="button" disabled={busy} onClick={() => setAsk('owner')} className={RED}>Quitar</button>
                       </div>
-                    ) : <FindAccount busy={busy} onPick={(a) => void changeOwner(a.id, a.name ?? 'Esa cuenta')} />}
+                    ) : <FindAccount club={club.name} busy={busy} onPick={(a) => void changeOwner(a.id, a.name ?? 'Esa cuenta')} />}
                     {ask === 'owner' && club.owner && (
                       <Ask text={`¿Quitarle ${club.name} a ${club.owner.name ?? 'esta cuenta'}? La cuenta sigue en Hockia, sin club en el directorio. Se cambia en el momento.`} yes="Quitar" busy={busy} onYes={() => void changeOwner(null, club.owner?.name ?? 'La cuenta')} onNo={() => setAsk(null)} />
                     )}
@@ -281,6 +285,7 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
                       : ask === 'delete' ? <Ask text={`¿Eliminar ${club.name}? No lo usa nadie. Durante 12 meses puedes recuperarlo en Cambios.`} yes="Eliminar" busy={busy} onYes={() => void remove()} onNo={() => setAsk(null)} />
                         : <button type="button" disabled={busy} onClick={() => setAsk('delete')} className={RED}>Eliminar el club</button>}
                   </div>
+                  <Link to={`/admin/world/changes?club=${club.id}`} className={`${LINK} mt-4 sm:hidden`}>Ver cambios de este club</Link>
                 </>
               )}
             </>
@@ -300,25 +305,25 @@ function Labelled({ label, note, children }: { label: string; note?: string; chi
   )
 }
 
-function Pick({ label, none, value, options, onPick }: { label: string; none: string; value: number | null; options: Option[]; onPick: (id: number | null) => void }) {
+function Pick({ label, none, empty, value, options, onPick }: { label: string; none: string; /** What to say when there is nothing to choose. */ empty: string; value: number | null; options: Option[] | null; onPick: (id: number | null) => void }) {
   return (
     <Labelled label={label}>
       {(p) => (
-        <select {...p} disabled={options.length === 0} value={value ?? ''} onChange={(e) => onPick(e.target.value ? Number(e.target.value) : null)} className={SELECT}>
-          <option value="">{options.length === 0 ? 'No hay en ese lugar' : none}</option>
-          {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        <select {...p} disabled={!options?.length} value={value ?? ''} onChange={(e) => onPick(e.target.value ? Number(e.target.value) : null)} className={SELECT}>
+          <option value="">{options == null ? 'Cargando' : options.length === 0 ? empty : none}</option>
+          {options?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       )}
     </Labelled>
   )
 }
 
-function Ask({ text, yes, no = 'No', busy, onYes, onNo }: { text: string; yes: string; no?: string; busy: boolean; onYes: () => void; onNo: () => void }) {
+function Ask({ text, yes, no = 'No', plain = false, busy, onYes, onNo }: { text: string; yes: string; no?: string; /** Nothing is lost: not in red. */ plain?: boolean; busy: boolean; onYes: () => void; onNo: () => void }) {
   return (
     <div role="group" aria-label={text} className="mt-2 rounded-2xl bg-[#F6F6F8] p-4">
       <p className="text-[16px] leading-[1.4]">{text}</p>
       <div className="mt-3 flex flex-wrap gap-3">
-        <button type="button" disabled={busy} onClick={onYes} className="inline-flex h-11 items-center rounded-full bg-[#B01818] px-5 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B01818] focus-visible:ring-offset-2 disabled:opacity-50">{yes}</button>
+        <button type="button" disabled={busy} onClick={onYes} className={plain ? PRIMARY : "inline-flex h-11 items-center rounded-full bg-[#B01818] px-5 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B01818] focus-visible:ring-offset-2 disabled:opacity-50"}>{yes}</button>
         <button type="button" disabled={busy} onClick={onNo} className={TONAL_BUTTON}>{no}</button>
       </div>
     </div>
@@ -326,8 +331,9 @@ function Ask({ text, yes, no = 'No', busy, onYes, onNo }: { text: string; yes: s
 }
 
 /** Finds a club account by its name. One that runs another club cannot be chosen. */
-function FindAccount({ busy, onPick }: { busy: boolean; onPick: (a: ClubAccount) => void }) {
+function FindAccount({ club, busy, onPick }: { club: string; busy: boolean; onPick: (a: ClubAccount) => void }) {
   const [text, setText] = useState('')
+  const [chosen, setChosen] = useState<ClubAccount | null>(null)
   const [found, setFound] = useState<ClubAccount[] | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -339,7 +345,7 @@ function FindAccount({ busy, onPick }: { busy: boolean; onPick: (a: ClubAccount)
   return (
     <div className="mt-2">
       <p className="mb-2 text-[16px] text-[#5B5B66]">Nadie lo administra.</p>
-      <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar una cuenta de club por su nombre" aria-label="Buscar una cuenta de club por su nombre" className={FIELD} />
+      <input type="search" value={text} onChange={(e) => { setText(e.target.value); setChosen(null) }} placeholder="Buscar una cuenta de club por su nombre" aria-label="Buscar una cuenta de club por su nombre" className={FIELD} />
       {failed && <p role="alert" className="mt-2 text-[15.5px] text-[#B01818]">No se pudo buscar. Prueba otra vez.</p>}
       {found?.length === 0 && <p role="status" className="mt-2 text-[15.5px] text-[#5B5B66]">No hay cuentas de club con ese nombre.</p>}
       {found && found.length > 0 && (
@@ -348,11 +354,12 @@ function FindAccount({ busy, onPick }: { busy: boolean; onPick: (a: ClubAccount)
             <li key={a.id} className="flex items-center gap-3 border-b border-[#ECECF1] py-2 last:border-0">
               <WorldCrest src={a.photo} />
               <span className="min-w-0 flex-1 text-[16px]"><b className="block break-words">{a.name ?? 'Cuenta sin nombre'}</b><span className="text-[15px] text-[#5B5B66]">{a.club ? `Ya administra ${a.club}` : a.country ? countryName(a.country) : 'Sin país'}</span></span>
-              {!a.club && <button type="button" disabled={busy} onClick={() => onPick(a)} aria-label={`Dárselo a ${a.name ?? 'esta cuenta'}`} className={LINK}>Dárselo</button>}
+              {!a.club && <button type="button" disabled={busy} onClick={() => setChosen(a)} aria-label={`Dárselo a ${a.name ?? 'esta cuenta'}`} className={LINK}>Dárselo</button>}
             </li>
           ))}
         </ul>
       )}
+      {chosen && <Ask text={`¿Darle ${club} a ${chosen.name ?? 'esta cuenta'}? Pasa a administrarlo y toma sus ligas y su región. Se cambia en el momento.`} yes="Dárselo" plain busy={busy} onYes={() => onPick(chosen)} onNo={() => setChosen(null)} />}
     </div>
   )
 }
