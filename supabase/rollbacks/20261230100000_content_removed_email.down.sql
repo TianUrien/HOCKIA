@@ -290,6 +290,7 @@ DROP FUNCTION IF EXISTS public.file_hold_notice_refused(uuid, date);
 DROP FUNCTION IF EXISTS public.file_hold_notice_claim(uuid);
 DROP FUNCTION IF EXISTS public.file_hold_notice_now(uuid, uuid, uuid);
 DROP FUNCTION IF EXISTS public.file_hold_notice_start(uuid, jsonb);
+DROP FUNCTION IF EXISTS public.file_hold_author_minor(uuid);
 DROP TABLE IF EXISTS public.file_hold_notices;
 ALTER TABLE public.file_holds DROP CONSTRAINT IF EXISTS file_holds_release_rule;
 ALTER TABLE public.file_holds ADD CONSTRAINT file_holds_release_rule CHECK (

@@ -43,10 +43,10 @@ Deno.test('another reason: its own words, with a full stop, escaped', () => {
   assertFalse(m.html.includes('<b>sin permiso'))
 })
 
-Deno.test('Activity: the same words, with the address because there is no button', () => {
+Deno.test('Activity: the same words, with the address in the sentence because there is no button', () => {
   assertEquals(contentRemovedInApp(notice()), {
     title: 'Quitamos tu publicación',
-    summary: `Ya no se ve en Hockia. Tiene contenido sexual explícito. Eso no está permitido en nuestros Términos, sección${S}5. Escríbenos antes del 24 de enero de 2027. Ese día borramos sus archivos y ya no se podrá recuperar. team@inhockia.com`,
+    summary: `Ya no se ve en Hockia. Tiene contenido sexual explícito. Eso no está permitido en nuestros Términos, sección${S}5. Si crees que es un error, escríbenos a team@inhockia.com antes del 24 de enero de 2027. Ese día borramos sus archivos y ya no se podrá recuperar.`,
   })
 })
 

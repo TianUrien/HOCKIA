@@ -98,7 +98,11 @@ export function buildContentRemovedEmail(n: RemovalNotice, withAccount: boolean)
 /** The same words for Activity, when the email could not reach an open account. There is no button there, so the address is written. */
 export function contentRemovedInApp(n: RemovalNotice): { title: string; summary: string } {
   const w = words(n, false)
-  return { title: w.title, summary: `${w.lead} ${w.why} ${w.mistake} ${TEAM}` }
+  const date = longDate(n.delete_on, n.language)
+  const mistake = n.language === 'es'
+    ? `Si crees que es un error, escríbenos a ${TEAM} antes del ${date}. Ese día borramos sus archivos y ya no se podrá recuperar.`
+    : `If you think this is a mistake, write to ${TEAM} before ${date}. That day we delete its files and it can't be recovered.`
+  return { title: w.title, summary: `${w.lead} ${w.why} ${mistake}` }
 }
 
 // ── Sending ────────────────────────────────────────────────────────────────

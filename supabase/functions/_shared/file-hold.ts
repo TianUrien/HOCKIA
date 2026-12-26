@@ -55,6 +55,10 @@ export interface Hold {
   release_result: 'return' | 'delete' | null
   /** The day its files are deleted (not illegal, but it breaks our rules). */
   delete_on?: string | null
+  /** Its author may be under 18: under_18 (frozen) or age_not_confirmed. */
+  author_minor?: string | null
+  /** Which email would go if it breaks our rules. */
+  author_email?: 'content' | 'both' | 'none'
   /** Whether its author was told that it came down (content-removed-email.ts). */
   notice?: { state: string; error: string | null; sent_at: string | null; later: string | null } | null
   /** Times as the database wrote them, for the sentence the founder can pass on. */
@@ -190,11 +194,21 @@ async function copiesAnswer(hold: Hold, deps: HoldDeps): Promise<HoldAnswer> {
 }
 
 // For the founder, through engineering: what the person knows, and what happens next.
+const minorLine = (why: string | null | undefined): string =>
+  why === 'age_not_confirmed' ? 'No se le avisa: la cuenta está oculta porque no confirmó su fecha de nacimiento y puede ser de un menor.' : 'No se le avisa: la cuenta está congelada porque puede ser de un menor.'
+/** Said before deciding, in "check". */
+const wouldTell = (hold: Hold): string | undefined => {
+  if (hold.author_minor) return `Si rompe las reglas: ${minorLine(hold.author_minor)} Antes, la autoridad tiene que saberlo: ¿la autoridad sabe que quien lo publicó puede ser menor?`
+  if (hold.author_email === 'both') return 'Si rompe las reglas, recibe un solo email: por el contenido y por su cuenta cerrada.'
+  if (hold.author_email === 'content') return 'Si rompe las reglas, recibe un email por el contenido.'
+  if (hold.author_email === 'none') return 'Si rompe las reglas, no recibe ningún email: ya lo había quitado, o la cuenta no existe.'
+}
 const toldLine = (hold: Hold): string => {
   switch (hold.notice?.state) {
     case 'sent': return 'La persona ya recibió el email con el motivo y la fecha. Si te escribe, el borrado se detiene hasta que le respondas.'
     case 'refused': return 'El email no puede llegarle. Quedó anotado, y el plazo corre igual.'
     case 'later': return 'Todavía no se le avisó. Los 30 días empiezan el día del email.'
+    case 'withheld': return minorLine(hold.notice.error) + (hold.delete_on ? '' : ' La autoridad tiene que saberlo antes de eliminar algo. Vuelve a preguntarle y decide otra vez: mientras tanto no se borra nada.')
     default: return 'El email todavía no salió. Se vuelve a intentar cada noche, hasta 7 días, y nada se elimina antes.'
   }
 }
@@ -294,7 +308,9 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
     if (!hold) return refuse('Hold not found', 404)
     if (hold.state === 'waiting') return waitingAnswer(hold)
     if (hold.state !== 'held') return { status: 200, body: { ok: false, hold_id: hold.id, state: hold.state, complete: false } }
-    return copiesAnswer(hold, deps)
+    const answer = await copiesAnswer(hold, deps)
+    answer.body.author = wouldTell(hold)
+    return answer
   }
 
   const adminId = uuid(input.admin_id)
@@ -398,23 +414,27 @@ export interface FileHoldReminderPayload {
   held_since: string
   /** 30, 60, 90: which reminder it is. */
   days: number
+  /** It came down and its author was not told yet: why. */
+  tell?: 'authority_silence' | 'risk' | null
 }
 
 // Spanish: only the founder reads it. It never says what the files are, nor how
 // many: one photo is two files. The days are said twice on purpose: an inbox
 // folds away a second email of the same case with the same words.
 export function fileHoldReminder(p: FileHoldReminderPayload): { subject: string; html: string; text: string } {
-  const title = 'Un caso con archivos retenidos'
-  const lead = `Los archivos de este caso están retenidos desde el ${diaUtc(new Date(p.held_since))}, hace ${p.days} días. Nadie puede abrirlos en Hockia y no se borran solos.`
-  const ask = 'Si la autoridad ya respondió por escrito, avísale a ingeniería. Si no, vuelve a preguntarle.'
+  const title = p.tell ? 'Falta avisarle a una persona' : 'Un caso con archivos retenidos'
+  const lead = p.tell ? 'Quitamos algo suyo y todavía no se lo dijimos. Sus archivos no se borran hasta que reciba el email.' : `Los archivos de este caso están retenidos desde el ${diaUtc(new Date(p.held_since))}, hace ${p.days} días. Nadie puede abrirlos en Hockia y no se borran solos.`
+  const ask = p.tell === 'risk' ? 'Si ya no hay riesgo, pide a ingeniería que envíe el email. Si todavía lo hay, no hagas nada.'
+    : p.tell === 'authority_silence' ? 'Pregúntale a la autoridad si ya se le puede avisar. Si responde que sí por escrito, pide a ingeniería que envíe el email.'
+    : 'Si la autoridad ya respondió por escrito, avísale a ingeniería. Si no, vuelve a preguntarle.'
   const foot = `Te lo recordamos cada 30 días. Este es el aviso de los ${p.days}\u00a0días.`
   const url = p.report_id ? `https://inhockia.com/admin/reports?reporte=${encodeURIComponent(p.report_id)}` : null
   const none = 'Este caso no tiene un reporte.'
   return {
-    subject: 'Un caso con archivos retenidos: vuelve a preguntar a la autoridad',
+    subject: p.tell ? 'Un caso con archivos retenidos: falta avisarle a la persona' : 'Un caso con archivos retenidos: vuelve a preguntar a la autoridad',
     html: emailShell({
       language: 'es',
-      preview: `Hace ${p.days} días. Vuelve a preguntar a la autoridad.`,
+      preview: p.tell ? `Hace ${p.days} días. Todavía no recibió el email.` : `Hace ${p.days} días. Vuelve a preguntar a la autoridad.`,
       inner: emailHeading(title, lead) + emailCard([emailSection('Qué hacer', ask), ...(url ? [] : [emailSection('Reporte', none)])]) + (url ? emailButton(url, 'Ver el reporte') : ''),
       footer: foot,
     }),

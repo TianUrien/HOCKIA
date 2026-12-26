@@ -812,6 +812,19 @@ and goes back. Check the sections again when the Terms are renumbered.
   deleted until the founder answers. A new decision writes to them again, with
   the new day.
 - Nobody is written to when its owner had already removed it.
+- `check` says beforehand which email goes: about the content, about both, or
+  none. One about both only when the account was closed without telling them.
+- **An author who may be under 18 is never written to**, by email or in Activity
+  (account frozen, or hidden without a birth date; Legal, 2026-12-26). And the
+  authority must know it before "not illegal" can be used, because it can change
+  its answer. Ask the founder "¿La autoridad sabe que quien lo publicó puede ser
+  menor?"; only with a yes, and an answer given after that, add
+  `"authority_told_on":"YYYY-MM-DD"` to `notice`. The 30 days count from the
+  decision. Found out later: the deletion stops by itself, the case is back in
+  "Conviene mirar", and it needs `undo` and a new decision. Confirmed as an adult
+  later: the normal email goes, with its 30 days. Never write to a guardian.
+- If it goes back (`return`) after the person was told, no email goes: the
+  founder writes to them.
 
 **The database cannot tell who removed it** (`place: unclear` in the answer to
 `check`): ask the founder. If they say to delete it, add `"founder_decided":true`;

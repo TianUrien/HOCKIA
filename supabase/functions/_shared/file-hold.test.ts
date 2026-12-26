@@ -323,3 +323,26 @@ Deno.test('release: the founder\'s word and the named files reach the database, 
     assertEquals(given, {})
   }
 })
+
+Deno.test('an author who may be under 18: said before deciding, never written to, and why', async () => {
+  const minor = hold('held', [kept(BIG)], { author_minor: 'under_18', author_email: 'none' })
+  const before = await handleFileHold({ action: 'check', hold_id: HOLD }, fake({ file_hold_get: minor }).deps)
+  assertEquals(before.body.author, 'Si rompe las reglas: No se le avisa: la cuenta está congelada porque puede ser de un menor. Antes, la autoridad tiene que saberlo: ¿la autoridad sabe que quien lo publicó puede ser menor?')
+  const stopped = hold('waiting', [kept(BIG)], { delete_on: null, notice: { state: 'withheld', error: 'age_not_confirmed', sent_at: null, later: null } })
+  const after = await handleFileHold({ action: 'check', hold_id: HOLD }, fake({ file_hold_get: stopped }).deps)
+  assertEquals(after.body.note, 'El contenido ya no se ve en Hockia. No se le avisa: la cuenta está oculta porque no confirmó su fecha de nacimiento y puede ser de un menor. La autoridad tiene que saberlo antes de eliminar algo. Vuelve a preguntarle y decide otra vez: mientras tanto no se borra nada.')
+  for (const [author_email, words] of [['content', 'recibe un email por el contenido.'], ['both', 'recibe un solo email'], ['none', 'no recibe ningún email']] as const) {
+    const a = await handleFileHold({ action: 'check', hold_id: HOLD }, fake({ file_hold_get: hold('held', [kept(BIG)], { author_email }) }).deps)
+    assert(String(a.body.author).includes(words), String(a.body.author))
+  }
+})
+
+Deno.test('the reminder of someone still to be told has its own words', () => {
+  const at = (tell: 'risk' | 'authority_silence' | null) => fileHoldReminder({ kind: 'file_hold_reminder', report_id: REPORT, held_since: '2026-12-01T10:00:00Z', days: 30, tell })
+  const risk = at('risk')
+  assertEquals(risk.subject, 'Un caso con archivos retenidos: falta avisarle a la persona')
+  assert(risk.text.includes('Falta avisarle a una persona') && risk.text.includes('Si todavía lo hay, no hagas nada.') && risk.text.includes('30\u00a0días'))
+  assertFalse(/vuelve a preguntar/i.test(risk.text + risk.html))
+  assert(at('authority_silence').text.includes('Pregúntale a la autoridad si ya se le puede avisar.'))
+  assert(at(null).subject.includes('vuelve a preguntar a la autoridad'))
+})

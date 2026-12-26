@@ -27,7 +27,7 @@ BEGIN
   PERFORM file_hold_finish(h);
 
   -- 1. no reason, or a bad one: refused, and nothing came down
-  FOREACH bad IN ARRAY ARRAY['null', '{}', '{"reason":"spam"}', '{"reason":"other"}', '{"reason":"other","text":"Es de otra persona."}', '{"reason":"hate","section":4}',
+  FOREACH bad IN ARRAY ARRAY['null', '{}', '{"reason":"spam"}', '{"reason":"other"}', '{"reason":"other","text":"Es de otra persona."}', '{"reason":"hate","section":4}', '{"reason":"other","text":"Es de otra persona.","section":9}',
                              '{"reason":"hate","later":"later"}', '{"reason":"hate","later":"risk"}', '{"reason":"hate","later":"authority_silence"}'] LOOP
     BEGIN PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => nullif(bad::jsonb, 'null'::jsonb)); RAISE EXCEPTION 'FAIL: accepted %', bad;
     EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
@@ -113,7 +113,8 @@ BEGIN
   -- 6. a blocked account not told yet: one email about both. Told already: only the content.
   UPDATE profiles SET is_blocked = true WHERE id = v_player;
   INSERT INTO account_block_notices (profile_id, former_profile_id, reason_key, terms_section, member_text, internal_note, language, email_state, blocked_by)
-  VALUES (v_player, v_player, 'other', 5, 'probe', 'probe', 'es', 'pending', v_admin) RETURNING id INTO b;
+  VALUES (v_player, v_player, 'other', 5, 'probe', 'probe', 'es', 'none', v_admin) RETURNING id INTO b;
+  IF file_hold_get(h)->>'author_email' <> 'both' THEN RAISE EXCEPTION 'FAIL: check says %', file_hold_get(h)->>'author_email'; END IF;
   PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
   j := file_hold_notice_claim(h);
   IF NOT (j->>'with_account')::boolean OR (SELECT email_state FROM account_block_notices WHERE id = b) <> 'sending' THEN RAISE EXCEPTION 'FAIL: two emails: %', j; END IF;
@@ -122,11 +123,12 @@ BEGIN
   r := file_hold_notice_bounced('probe-3', true, now());
   IF r IS NULL OR (SELECT email_error FROM account_block_notices WHERE id = b) <> 'bounced' THEN RAISE EXCEPTION 'FAIL: the block still says sent'; END IF;
   IF file_hold_notice_in_app((j->>'notice_id')::uuid, 'probe', 'probe') THEN RAISE EXCEPTION 'FAIL: Activity of a closed account'; END IF;
-  UPDATE account_block_notices SET email_state = 'sent' WHERE id = b;
   PERFORM file_hold_undo(h, v_admin, NULL);
+  -- Its own email is still on its way, with its own reason: they are not mixed.
+  UPDATE account_block_notices SET email_state = 'pending' WHERE id = b;
   PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
   j := file_hold_notice_claim(h);
-  IF (j->>'with_account')::boolean THEN RAISE EXCEPTION 'FAIL: told twice about the account'; END IF;
+  IF (j->>'with_account')::boolean OR (SELECT email_state FROM account_block_notices WHERE id = b) <> 'pending' THEN RAISE EXCEPTION 'FAIL: two reasons mixed'; END IF;
   o := o || E'\nblocked account ok';
 
   -- 7. its owner had removed it: deleted that day, nobody is written to
@@ -137,6 +139,51 @@ BEGIN
   j := file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
   IF j->>'state' <> 'releasing' OR j->>'notice' IS NOT NULL THEN RAISE EXCEPTION 'FAIL: %', j; END IF;
   o := o || E'\nits owner had removed it: no email ok';
+
+  -- 8. it may be a minor's account: nobody writes, and the authority has to know it
+  UPDATE profiles SET is_blocked = false WHERE id = v_player;
+  DELETE FROM account_block_notices WHERE id = b;
+  INSERT INTO storage.objects (bucket_id, name) VALUES ('gallery', v_player || '/probe-m.jpg');
+  INSERT INTO gallery_photos (user_id, photo_url, order_index) VALUES (v_player, v_url || 'gallery/' || v_player || '/probe-m.jpg', 9) RETURNING id INTO v_photo;
+  h := (file_hold_start(v_admin, NULL, 'gallery_photo', v_photo)->>'id')::uuid;
+  UPDATE storage.objects SET bucket_id = 'held-files', name = h || '/' || (SELECT id FROM file_hold_files WHERE hold_id = h) WHERE bucket_id = 'gallery' AND name = v_player || '/probe-m.jpg';
+  PERFORM file_hold_finish(h);
+  -- found out after the decision, before the email: stopped, and it stays so
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
+  UPDATE profiles SET frozen_minor_at = now() WHERE id = v_player;
+  j := file_hold_notice_claim(h);
+  IF j IS NOT NULL OR (SELECT delete_on FROM file_holds WHERE id = h) IS NOT NULL OR NOT EXISTS (SELECT 1 FROM file_hold_notices WHERE hold_id = h AND state = 'withheld' AND error = 'under_18') THEN RAISE EXCEPTION 'FAIL: written to a possible minor'; END IF;
+  BEGIN PERFORM file_hold_notice_now(h, v_admin, NULL); RAISE EXCEPTION 'FAIL: notify a possible minor';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
+  PERFORM file_hold_undo(h, v_admin, NULL);
+  -- the authority was not told, or answered before it was told: refused
+  FOREACH bad IN ARRAY ARRAY['{"reason":"offensive"}', jsonb_build_object('reason', 'offensive', 'authority_told_on', v_today + 1)::text, jsonb_build_object('reason', 'offensive', 'authority_told_on', v_today, 'later', 'risk', 'note', 'probe')::text] LOOP
+    BEGIN PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => bad::jsonb); RAISE EXCEPTION 'FAIL: accepted for a minor %', bad;
+    EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
+  END LOOP;
+  BEGIN PERFORM file_hold_release_start(h, v_admin, NULL, 'return', 'authority_says_not_illegal', v_today, false); RAISE EXCEPTION 'FAIL: returned without telling the authority';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
+  -- it knew: 30 days from the decision, nobody written, deleted on its day
+  j := file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok || jsonb_build_object('authority_told_on', v_today));
+  IF j->'notice'->>'state' <> 'withheld' OR (j->>'delete_on')::date <> v_today + 30 OR file_hold_notices_waiting() <> '{}'::uuid[] THEN RAISE EXCEPTION 'FAIL: %', j; END IF;
+  -- an adult after all: the normal email, and 30 days from it
+  UPDATE profiles SET frozen_minor_at = NULL WHERE id = v_player;
+  UPDATE file_holds SET delete_on = v_today WHERE id = h;
+  IF file_holds_due() <> '[]'::jsonb OR file_hold_notices_waiting() <> ARRAY[h] THEN RAISE EXCEPTION 'FAIL: an adult deleted without a word'; END IF;
+  j := file_hold_notice_claim(h);
+  IF (j->>'delete_on')::date <> v_today + 30 THEN RAISE EXCEPTION 'FAIL: adult %', j; END IF;
+  PERFORM file_hold_notice_finish((j->>'notice_id')::uuid, true, NULL, NULL, 'probe-5');
+  PERFORM file_hold_undo(h, v_admin, NULL);
+  -- told as an adult, then no birth date in time: nothing is deleted on its day
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
+  j := file_hold_notice_claim(h);
+  PERFORM file_hold_notice_finish((j->>'notice_id')::uuid, true, NULL, NULL, 'probe-6');
+  PERFORM set_config('request.jwt.claims', '', true); -- a member cannot change a birth date once set
+  UPDATE profiles SET date_of_birth = NULL, dob_required_since = now() - interval '20 days' WHERE id = v_player;
+  UPDATE file_holds SET delete_on = v_today WHERE id = h;
+  r := file_holds_due();
+  IF r <> '[]' OR (SELECT delete_on FROM file_holds WHERE id = h) IS NOT NULL THEN RAISE EXCEPTION 'FAIL: deleted without the authority knowing (%)', file_hold_author_minor(v_player); END IF;
+  o := o || E'\nmay be under 18 ok';
   RAISE EXCEPTION 'PROBE RESULTS: %', o;
 END $t$;
 ROLLBACK;
