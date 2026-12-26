@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, type PermissionState } from '@capacitor/core'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
+import { androidPermission, askAndroid } from '@/lib/androidPushPermission'
 import { logger } from '@/lib/logger'
 import { forgetNativePushToken, registerNativePushToken, saveNativePushToken } from '@/lib/nativePush'
 
@@ -21,6 +22,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 /** True when running inside a Capacitor native shell (iOS/Android) */
 const isNative = Capacitor.isNativePlatform()
+const isAndroid = isNative && Capacitor.getPlatform() === 'android'
 
 /** Web push is supported in browsers with service workers and VAPID key configured */
 const isWebPushSupported =
@@ -49,7 +51,8 @@ function rememberPushState(userId: string, patch: Partial<KnownPushState>) {
   knownPushState.set(userId, { subscribed: false, ...before, ...patch })
 }
 
-function toPermission(receive: string): NotificationPermission {
+function toPermission(receive: PermissionState): NotificationPermission {
+  if (isAndroid) return androidPermission(receive)
   return receive === 'granted' ? 'granted' : receive === 'denied' ? 'denied' : 'default'
 }
 
@@ -183,17 +186,19 @@ export function usePushSubscription() {
         // ---- Native (Capacitor) FCM registration ----
         const { PushNotifications } = await import('@capacitor/push-notifications')
 
-        let permResult = await PushNotifications.checkPermissions()
-        // Android answers 'prompt-with-rationale' after one refusal: the
-        // system dialog can still be shown once more, so ask then too.
-        if (permResult.receive === 'prompt' || permResult.receive === 'prompt-with-rationale') {
-          permResult = await PushNotifications.requestPermissions()
+        const { receive } = await PushNotifications.checkPermissions()
+        let answer: NotificationPermission
+        if (isAndroid) {
+          answer = await askAndroid(receive, () => PushNotifications.requestPermissions())
+        } else {
+          const asked = receive === 'prompt' ? await PushNotifications.requestPermissions() : { receive }
+          answer = asked.receive === 'granted' ? 'granted' : 'denied'
         }
 
-        if (permResult.receive !== 'granted') {
-          logger.info('[Push] Native permission denied')
-          setPermission('denied')
-          rememberPushState(user.id, { subscribed: false, permission: 'denied' })
+        if (answer !== 'granted') {
+          logger.info('[Push] Native permission not granted')
+          setPermission(answer)
+          rememberPushState(user.id, { subscribed: false, permission: answer })
           setIsChecked(true)
           return
         }

@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from 'react'
+import { Capacitor } from '@capacitor/core'
 
 /**
  * The notification ask (design audit 2026-10-21, Batch A1; founder ruling
@@ -26,6 +27,11 @@ export const PUSH_ASK_RETRY_DAYS = 14
 export const PUSH_ASK_ENTRY_DELAY_MS = 2500
 
 const DONE_KEY_PREFIX = 'hockia-push-ask-done:'
+/**
+ * Until 1.31 the Android app could not open the system's dialog (fault 86), so
+ * those asks led nowhere. Android counts from zero once, under a new name.
+ */
+const ANDROID_DONE_KEY_PREFIX = 'hockia-push-ask-done-2:'
 
 let pending: PushAskMoment | null = null
 const listeners = new Set<() => void>()
@@ -48,7 +54,7 @@ export function clearPushAsk(): void {
 }
 
 function doneKey(userId: string) {
-  return `${DONE_KEY_PREFIX}${userId}`
+  return `${Capacitor.getPlatform() === 'android' ? ANDROID_DONE_KEY_PREFIX : DONE_KEY_PREFIX}${userId}`
 }
 
 interface AskRecord { n: number; at: number }

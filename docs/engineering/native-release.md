@@ -79,7 +79,7 @@ files.
 |---|---|---|
 | JavaScript (both shells) | Source maps for release `native@<sha>` | `npm run cap:build` runs `vite build` with `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` in the environment (`client/.env`). The Vite plugin uploads `dist/**/*.map` under `native@<sha>` and deletes the maps before `cap sync` copies `dist/`. With any of the three variables missing, the build succeeds **without** maps and every JS frame is minified: check Sentry → Releases → `native@<sha>` → Artifacts before archiving. |
 | iOS native | dSYMs of the archive | The Release configuration uses `DEBUG_INFORMATION_FORMAT = dwarf-with-dsym`, so every archive contains `dSYMs/`. Upload them after archiving (step 7 below). |
-| Android native | ProGuard/R8 mapping | Not needed today: `minifyEnabled false` in `client/android/app/build.gradle`, so Java frames are readable as built. The Sentry Android SDK's own native symbols come from Sentry's symbol server. If minification is ever enabled, add the Sentry Android Gradle plugin or `sentry-cli upload-proguard` here. |
+| Android native | ProGuard/R8 mapping | Release builds are shrunk by R8. The AAB carries `mapping.txt`, so Play Console reads its own crash reports. Upload it to Sentry as well (`sentry-cli upload-proguard`) for readable Java frames there. |
 
 ### Uploading iOS dSYMs
 
@@ -272,6 +272,8 @@ Source: PRs #247–#249.
   - The signed AAB carries `mapping.txt`, so Play Console deobfuscates native crashes.
   - Sentry native Java frames stay obfuscated until a mapping upload is wired.
   - Before uploading, install the signed build on a real Android phone. Check launch, sign-in, the in-app browser (Google), camera upload and push.
+  - **Accept an Android build only on the shrunk copy, on Android 13 or newer** (fault 86, 2026-12-26). R8 had removed Capacitor's annotation, so the notification dialog never opened, while every debug build worked. Test the copy from Play's internal test: the ask, Allow, Not now, the dialog closed with Back, and a push that opens its chat. Then once each: choose a photo, share, the back button, the keyboard, the badge.
+  - `app/build.gradle` stops the build when that annotation is missing.
 - **iOS `MainViewController`.** It replaces `CAPBridgeViewController` in `Main.storyboard` and registers the `AppSurface` plugin. After the native splash hides, the plugin turns the web view surface white.
   - Why: with `contentInset: 'automatic'` the layout viewport is 12 pt shorter than the screen.
 - **Safe areas.** The body pads only the top inset. Screen-height layouts use `min-h-app-screen` / `h-app-screen`; see the note in `client/src/globals.css`.
@@ -363,3 +365,11 @@ messenger fixes (#297). R8 stays on; the signed AAB carries `mapping.txt`.
 ## Gate: device lab green (added 2026-10-16)
 
 Before `npm run cap:build` for a store build: `cd tools/devicelab && npm run build && npm run run -- --device all`. Every core journey must pass on all six devices; attach `report/<timestamp>/REPORT.md` to the release notes. A failure on the role page, the thread or a sheet blocks the build (the 15 Oct frozen role page shipped in iOS build 32 for lack of this gate).
+
+## Changes in Android 1.32 (36) — 2026-12-29
+
+Base: the 1.31 (35) store code, nothing from the web since. Branch `release/android-1.32`.
+
+- **Notifications on Android 13+ (fault 86).** Two keep rules in `proguard-rules.pro`, and a build check. Shrunk builds could not open the dialog; R8 is on since 1.19.
+- The count of asks starts from zero once on Android: the earlier ones could not open the dialog.
+- Closing the system's dialog with Back is no longer read as a refusal (`lib/androidPushPermission.ts`). The app always asks the system; a phone counts as blocked only when the system refuses without its dialog, or after a second refusal.

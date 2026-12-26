@@ -15,3 +15,8 @@
 
 # Annotations Capacitor reads at runtime to register plugins and permissions.
 -keepattributes *Annotation*
+
+# Capacitor reads a plugin's permissions from its annotation at run time. Without
+# these, R8 decides the annotation is always null and no permission is ever asked.
+-keep @interface com.getcapacitor.annotation.** { *; }
+-keep @interface com.getcapacitor.PluginMethod { *; }
