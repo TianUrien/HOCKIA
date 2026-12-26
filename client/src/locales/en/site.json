@@ -118,9 +118,11 @@
       "title": "What may stay",
       "item1": "Our record of the emails we sent you, with your address",
       "item2": "If we blocked your account: your email address while it stays blocked, and the reason for up to 12 months",
-      "item3": "Backups and sending logs at our providers, normally for up to 40 days",
-      "item4": "Usage data, and your answer if you told us why you left, without your name or account",
-      "item5": "Anything the law requires us to keep"
+      "item3": "If someone reported your account: the report, for up to 12 months, or longer in serious cases. If you reported someone: your report, without your name, for the same time",
+      "item4": "If we reviewed or removed an opportunity of yours: a copy, for up to 12 months",
+      "item5": "Backups and sending logs at our providers, normally for up to 40 days",
+      "item6": "Usage data, and your answer if you told us why you left, without your name or account",
+      "item7": "Anything the law requires us to keep"
     },
     "some": {
       "title": "Only want to delete some of it?",
