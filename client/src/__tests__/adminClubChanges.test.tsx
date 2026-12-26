@@ -97,15 +97,17 @@ describe('Cambios', () => {
     const all = Array.from({ length: 130 }, (_, i) => change({ id: 1000 - i, name: `Club ${i}` }))
     getDirectoryChanges.mockImplementation(async (_c: unknown, limit: number, offset: number) => ({ total: 130, rows: all.slice(offset, offset + limit) }))
     show()
+    // By tag and text, not by role: roles over 130 rows took more than 5 s on GitHub.
+    const rows = () => document.querySelectorAll('li')
     for (const shown of [25, 50, 75, 100, 125]) {
-      await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(shown))
-      fireEvent.click(screen.getByRole('button', { name: 'Ver más' }))
+      await waitFor(() => expect(rows()).toHaveLength(shown))
+      fireEvent.click(screen.getByText('Ver más'))
     }
-    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(130))
-    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Deshacer: Club 129,/ }))
+    await waitFor(() => expect(rows()).toHaveLength(130))
+    expect(screen.queryByText('Ver más')).toBeNull()
+    fireEvent.click(screen.getByLabelText(/Deshacer: Club 129,/))
     await waitFor(() => expect(getDirectoryChanges).toHaveBeenCalledWith(null, 30, 100))
-    expect(screen.getAllByRole('listitem')).toHaveLength(130)
+    expect(rows()).toHaveLength(130)
   })
   it('says why it was refused, and that a failure changed nothing', async () => {
     undoDirectoryChange.mockResolvedValueOnce({ done: false, block: 'changed_later' }).mockRejectedValueOnce(new Error('down'))

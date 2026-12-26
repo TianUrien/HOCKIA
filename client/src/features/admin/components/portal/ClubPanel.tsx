@@ -24,6 +24,12 @@ const formOf = (c: ClubDetail): Form => ({ name: c.name, country: c.country_id, 
 /** The saved choice stays in its list even when the list did not load. */
 const withSaved = (options: Option[] | null, id: number | null, name: string | null) => (options == null ? (id == null ? null : [{ id, name: name ?? 'La guardada' }]) : id != null && !options.some((o) => o.id === id) ? [{ id, name: name ?? 'La guardada' }, ...options] : options)
 
+/** The picked file, for an <img> only: never anything but a blob: address. */
+function previewUrl(file: File): string | null {
+  const url = URL.createObjectURL(file)
+  return url.startsWith('blob:') ? url : null
+}
+
 export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: add a club. */ clubId: string | null; onClose: () => void; /** The club has to be told that its photo is gone. Closes this panel. */ onNotice: (n: CrestNotice) => void; /** Something was saved: what to say, and read the page again. */ onChanged: (notice: string) => void }) {
   const [id, setId] = useState(clubId)
   const [club, setClub] = useState<ClubDetail | null>(null)
@@ -83,7 +89,7 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
     return () => { live = false; window.clearTimeout(timer) }
   }, [adding, form.name, form.country])
 
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
+  const preview = useMemo(() => (file ? previewUrl(file) : null), [file])
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
   const shown = preview ?? crest
   const dirty = JSON.stringify(form) !== JSON.stringify(saved) || file != null || crest !== (club?.crest ?? null)
