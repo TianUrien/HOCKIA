@@ -359,20 +359,6 @@
     "cta": "Ver resumen del perfil"
   },
   "yourWeek": {
-    "rolesLabel_one": "oportunidad sugerida",
-    "rolesLabel_other": "oportunidades sugeridas",
-    "rolesLabel_many": "oportunidades sugeridas",
-    "viewsLabel_one": "visita al perfil",
-    "viewsLabel_other": "visitas al perfil",
-    "viewsLabel_many": "visitas al perfil",
-    "repliesLabel_one": "respuesta de un club",
-    "repliesLabel_other": "respuestas de clubes",
-    "repliesLabel_many": "respuestas de clubes",
-    "fitLabel": "en línea con tu búsqueda",
-    "applicantsLabel_one": "postulación nueva",
-    "applicantsLabel_other": "postulaciones nuevas",
-    "applicantsLabel_many": "postulaciones nuevas",
-    "ariaLabel": "Tu semana: abrir Pulse",
     "title": "Tu semana"
   },
   "shareSheet": {
@@ -617,7 +603,6 @@
     "ask": {
       "saveFailed": "No se pudo guardar tu objetivo. Intenta de nuevo.",
       "ariaLabel": "¿Cuál es tu objetivo?",
-      "eyebrow": "Tu objetivo",
       "title": "¿Cuál es tu objetivo?",
       "body": "Elige hasta tres, o dilo con tus palabras. Lo usamos para mostrarte lo que te sirve. Nadie más lo ve.",
       "other": "Otro…",
@@ -643,9 +628,6 @@
     "title_one": "{{count}} postulación espera respuesta",
     "title_other": "{{count}} postulaciones esperan respuesta",
     "title_many": "{{count}} postulaciones esperan respuesta",
-    "newBadge_one": "{{count}} nueva",
-    "newBadge_other": "{{count}} nuevas",
-    "newBadge_many": "{{count}} nuevas",
     "hint": "Responde a cada postulación."
   },
   "yourApplications": {

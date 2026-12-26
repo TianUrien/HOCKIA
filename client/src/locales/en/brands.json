@@ -756,20 +756,7 @@
     "fromBrands": "From brands"
   },
   "gearRail": {
-    "title": "Gear and deals near you",
-    "seeAll": "See all",
-    "fromBrandsIn": "From brands that sell in {{country}}",
-    "fromBrandsNear": "From brands that sell where you live",
-    "optionsLabel": "Gear and deals options",
-    "showFewer": "Show fewer of these",
-    "whyMenu": "Why am I seeing this?",
-    "whySheetLabel": "Why am I seeing this?",
-    "whyTitle": "Why am I seeing this?",
-    "whyBody": "Brands that sell where you live. Offers are picked by your country and role. Brands never see who you are.",
-    "tileOptions": "Tile options",
-    "notUseful": "Not useful",
-    "hideBrand": "Hide this brand",
-    "optionsFor": "Options for {{title}}"
+    "title": "Gear and deals near you"
   },
   "idRedirect": {
     "loading": "Loading brand"
