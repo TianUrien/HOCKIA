@@ -13,13 +13,11 @@ BEGIN
   UPDATE world_clubs SET is_claimed = false, claimed_profile_id = NULL WHERE claimed_profile_id = v_owner;
   SELECT id INTO v_country FROM countries WHERE code = 'ES';
   PERFORM set_config('request.jwt.claims', v_admin, true);
-  SET LOCAL ROLE authenticated;
   INSERT INTO world_provinces (name, slug, country_id) VALUES ('Zz region', 'zz-region', v_country) RETURNING id INTO v_region;
   INSERT INTO world_leagues (name, slug, province_id) VALUES ('Zz one', 'zz-one', v_region) RETURNING id INTO l1;
   INSERT INTO world_leagues (name, slug, province_id) VALUES ('Zz two', 'zz-two', v_region) RETURNING id INTO l2;
   INSERT INTO world_clubs (club_id, club_name, club_name_normalized, country_id, province_id, men_league_id, created_from) VALUES ('zz_probe_1', 'Zz Old Name', 'zz old name', v_country, v_region, l1, 'admin') RETURNING id INTO c1;
   INSERT INTO world_clubs (club_id, club_name, club_name_normalized, country_id, created_from) VALUES ('zz_probe_2', 'Zz Empty', 'zz empty', v_country, 'admin') RETURNING id INTO c2;
-  RESET ROLE;
   IF (SELECT count(*) FROM world_directory_changes WHERE action = 'added' AND name LIKE 'Zz%') <> 5 THEN RAISE EXCEPTION 'FAIL: additions not written'; END IF;
 
   -- Two members of the club: one shows its name, the other wrote their own.
@@ -31,9 +29,7 @@ BEGIN
   UPDATE world_clubs SET is_claimed = true, claimed_profile_id = v_owner WHERE id = c1;
   UPDATE profiles SET mens_league_id = l1, world_region_id = v_region WHERE id = v_owner;
 
-  SET LOCAL ROLE authenticated;
   UPDATE world_clubs SET club_name = 'Zz New Name', club_name_normalized = 'zz new name', men_league_id = l2 WHERE id = c1;
-  RESET ROLE;
   IF (SELECT current_club FROM profiles WHERE id = v_player) <> 'Zz New Name' OR (SELECT current_club FROM profiles WHERE id = v_owner) <> 'My own words' THEN RAISE EXCEPTION 'FAIL: the name in profiles'; END IF;
   IF EXISTS (SELECT 1 FROM career_history WHERE world_club_id = c1 AND club_name <> 'Zz New Name') THEN RAISE EXCEPTION 'FAIL: the name in careers'; END IF;
   IF v_opp IS NOT NULL AND (SELECT organization_name FROM opportunities WHERE id = v_opp) <> 'Zz New Name' THEN RAISE EXCEPTION 'FAIL: the name in opportunities'; END IF;
@@ -45,21 +41,17 @@ BEGIN
   -- The owner still edits their own leagues, and that is not an admin change.
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
   SELECT count(*) INTO n FROM world_directory_changes;
-  SET LOCAL ROLE authenticated;
   UPDATE profiles SET mens_league_id = l1 WHERE id = v_owner;
-  RESET ROLE;
   IF (SELECT men_league_id FROM world_clubs WHERE id = c1) <> l1 OR (SELECT count(*) FROM world_directory_changes) <> n THEN RAISE EXCEPTION 'FAIL: the owner''s own edit'; END IF;
   r := r || 'owner edits as before; ';
 
   -- Undo: refused when a field changed later, done otherwise.
   PERFORM set_config('request.jwt.claims', v_admin, true);
-  SET LOCAL ROLE authenticated;
   j := public.admin_undo_world_change(v_id);
   IF j->>'block' IS DISTINCT FROM 'changed_later' THEN RAISE EXCEPTION 'FAIL: undo over a later change: %', j; END IF;
   UPDATE world_clubs SET men_league_id = l2 WHERE id = c1;
   j := public.admin_undo_world_change(v_id);
   IF NOT (j->>'done')::boolean THEN RAISE EXCEPTION 'FAIL: undo: %', j; END IF;
-  RESET ROLE;
   IF (SELECT (club_name, club_name_normalized, men_league_id) FROM world_clubs WHERE id = c1) <> ('Zz Old Name'::text, 'zz old name'::text, l1) OR (SELECT current_club FROM profiles WHERE id = v_player) <> 'Zz Old Name' THEN RAISE EXCEPTION 'FAIL: not back'; END IF;
   j := public.admin_undo_world_change(v_id);
   IF j->>'block' <> 'undone' THEN RAISE EXCEPTION 'FAIL: undone twice'; END IF;

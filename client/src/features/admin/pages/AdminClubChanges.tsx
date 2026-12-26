@@ -1,13 +1,14 @@
 /** Clubes > Cambios: what was corrected in the directory, and taking it back. */
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { MapPin, Shield, Trophy } from 'lucide-react'
 import { getDirectoryChanges, undoDirectoryChange } from '../api/portalApi'
 import { blockText, changeLines, changeTitle, whoAndWhen, type DirectoryChange, type DirectoryChanges } from '../lib/clubs'
 import { n } from '../lib/portal'
 import { Card, PageState, pillLink } from '../components/portal/PortalParts'
 
 const PAGE = 25
+const COLUMNS = 'gap-x-4 lg:grid-cols-[44px_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_130px]'
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 export function AdminClubChanges() {
@@ -49,7 +50,10 @@ export function AdminClubChanges() {
           <h2 className="text-[15.5px] font-semibold text-[#5B5B66]">{club ? `Cambios de ${data.rows[0]?.name ?? 'este club'}` : 'Últimos cambios'}</h2>
           {failed && <p className="mt-3 text-[16px] text-[#B91C1C]">No se pudo actualizar la lista.</p>}
           {data.rows.length === 0 ? <p className="py-6 text-[16.5px]">Todavía no hay cambios anotados.</p> : (
+            <>
+            <div className={`${COLUMNS} hidden border-b border-[#DEDEE4] pb-2.5 pt-3 text-[14.5px] font-semibold text-[#5B5B66] lg:grid`} aria-hidden="true"><span className="col-span-2">Qué</span><span>Antes y después</span><span>Quién y cuándo</span></div>
             <ul>{data.rows.map((c) => <Change key={c.id} c={c} busy={busy != null} onUndo={() => void undo(c)} />)}</ul>
+            </>
           )}
           {data.total > data.rows.length && <button type="button" onClick={() => setSize((s) => s + PAGE)} className={pillLink}>Ver más</button>}
           <p className="mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]"><b>Se guardan 12 meses.</b>{data.total > 0 && ` Hay ${data.total === 1 ? '1 cambio' : `${n(data.total)} cambios`}.`}</p>
@@ -62,16 +66,17 @@ export function AdminClubChanges() {
 function Change({ c, busy, onUndo }: { c: DirectoryChange; busy: boolean; onUndo: () => void }) {
   const lines = changeLines(c)
   const why = blockText(c.block)
+  const Mark = c.kind === 'league' ? Trophy : c.kind === 'region' ? MapPin : Shield
   return (
-    <li className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-b border-[#ECECF1] py-4 last:border-0 lg:grid-cols-[44px_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_130px]">
+    <li className={`${COLUMNS} grid grid-cols-[44px_minmax(0,1fr)] items-center gap-y-2 border-b border-[#ECECF1] py-4 last:border-0`}>
       {c.crest
         ? <img src={c.crest} alt="" className="h-11 w-11 rounded-full border border-[#E6E6EB] bg-white object-contain" />
-        : <span className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-[#9A9AA5] text-[#5B5B66]" aria-hidden="true"><Plus className="h-4 w-4" /></span>}
+        : <span className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-[#9A9AA5] text-[#5B5B66]" aria-hidden="true"><Mark className="h-[18px] w-[18px]" /></span>}
       <div className="min-w-0">
         <p className="break-words text-[16.5px] font-bold">{c.name}</p>
         <p className="text-[15px] text-[#5B5B66]">{changeTitle(c)}</p>
       </div>
-      <div className="col-start-2 min-w-0 text-[16px] lg:col-start-auto">
+      <div className="col-start-2 grid min-w-0 gap-2.5 text-[16px] lg:col-start-auto">
         {lines.map((l) => (
           <p key={l.label} className="break-words">
             {lines.length > 1 && <span className="block text-[14.5px] text-[#5B5B66]">{l.label}</span>}

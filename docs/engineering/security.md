@@ -347,6 +347,13 @@ internal note, email on or off, and the report it came from. Everything goes to
 
 - `profiles.blocked_reason` is readable through the API, so it only says
   `recorded`; `admin_audit_logs` has who and when, never the reason.
+- The club directory (`world_clubs`, `world_leagues`, `world_provinces`) keeps
+  its rules on the tables (`20270103100000`): each change by an admin is written
+  to `world_directory_changes` (no API access, 12 months), a new name or league
+  reaches the linked members, and a row in use cannot be deleted by anyone, jobs
+  included (`DETAIL = world_directory_in_use`, counts in `HINT`). Move what
+  points to a club before deleting it. Replaced crests keep their file until the
+  change expires, so that it can be undone.
 - `admin_block_user(uuid, text)` stays for older admin pages: its text becomes
   the internal note and the email waits.
 - The email is sent by `admin-actions` (`send_block_email`,
