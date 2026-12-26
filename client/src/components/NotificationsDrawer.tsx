@@ -368,7 +368,7 @@ export default function NotificationsDrawer() {
         ) : picture === 'hockia' ? (
           <OrgLogo src={HOCKIA_LOGO} alt="Hockia" role="brand" className="h-16 w-16 shadow-sm" />
         ) : (
-          <ActivityIconCircle icon={Icon} />
+          <span className="flex w-16 shrink-0 justify-center self-start"><ActivityIconCircle icon={Icon} /></span>
         )}
         <div className="flex-1">
           <div className="flex items-start justify-between gap-4">

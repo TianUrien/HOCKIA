@@ -34,7 +34,8 @@ it('shows the Hockia logo, the icon of a reminder, or the person', async () => {
   expect(within(announcement).getByAltText('Hockia')).toHaveClass('inset-0') // edge to edge, no white frame
   expect(within(announcement).queryByTestId('activity-row-icon')).toBeNull()
   expect(within(reminder).getByTestId('activity-row-icon')).toBeInTheDocument()
-  for (const row of [view, deleted, signed]) {
+  expect(within(deleted).getByTestId('activity-row-icon')).toBeInTheDocument()
+  for (const row of [view, signed]) {
     expect(within(row).queryByTestId('activity-row-icon')).toBeNull()
     expect(within(row).queryByAltText('Hockia')).toBeNull()
   }

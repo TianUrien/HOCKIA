@@ -575,23 +575,14 @@ const notificationConfigs: Partial<Record<NotificationKind, NotificationRenderCo
 export const getNotificationConfig = (notification: NotificationRecord): NotificationRenderConfig =>
   notificationConfigs[notification.kind] ?? defaultConfig
 
-/** Kinds whose sentence is about a person: if that person deleted their account, the placeholder stays. */
-const PERSON_KINDS = new Set<NotificationKind>([
-  'friend_request_received', 'friend_request_accepted',
-  'profile_comment_created', 'profile_comment_reply', 'profile_comment_like',
-  'user_post_comment_received', 'feed_item_comment_received', 'congrats_received',
-  'reference_request_received', 'reference_request_accepted', 'reference_request_rejected', 'reference_updated',
-  'message_received', 'conversation_started', 'vacancy_application_received',
-  'ambassador_request_accepted', 'club_invitation_accepted', 'profile_viewed',
-])
-
 /**
  * What to draw next to a notice. Every notice carries an actor object, empty
- * when nobody is behind it: Hockia's own notices show its logo (founder
- * 2026-12-26), reminders show their icon, and neither shows a person's outline.
+ * when nobody is behind it or that account was deleted: Hockia's own notices
+ * show its logo (founder 2026-12-26), every other kind shows its icon, and
+ * none shows a person's outline.
  */
 export const noticePicture = ({ actor, kind }: Pick<NotificationRecord, 'actor' | 'kind'>): 'actor' | 'hockia' | 'icon' => {
-  if (actor?.id || actor?.fullName || actor?.username || actor?.avatarUrl || PERSON_KINDS.has(kind)) return 'actor'
+  if (actor?.id || actor?.fullName || actor?.username || actor?.avatarUrl) return 'actor'
   return kind === 'system_announcement' || !notificationConfigs[kind] ? 'hockia' : 'icon'
 }
 
