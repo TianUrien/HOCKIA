@@ -7,7 +7,7 @@ import { join } from './usageDetails'
 
 export type Period = 'month' | 'year' | 'once' | 'free'
 export type Source = 'invoice' | 'estimate' | 'public_price' | 'founder'
-export interface Cost { id: string; provider: string; purpose: string; amount: number; period: Period; next_on: string | null; source: Source; note: string; changed_on: string; old_amount: number | null }
+export interface Cost { id: string; provider: string; purpose: string; amount: number; period: Period; next_on: string | null; source: Source; note: string; /** The amount before the last change of amount, and the day it changed. */ before: { amount: number; period: Period; on: string } | null }
 export type Passed = 'stops' | 'billed' | 'other'
 export interface CostLimit { id: string; name: string; kind: 'usage' | 'balance'; used: number; allowance: number; passed: Passed; cycle_start: string | null; renews_on: string | null; detail: string; todo: string; reviewed_on: string }
 export interface CostsData {
@@ -31,6 +31,13 @@ const cents = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximum
 export const usd = (value: number) => `${Number.isInteger(value) ? n(value) : cents.format(value)} USD`
 /** Rounded, for bars and totals. */
 export const aboutUsd = (value: number) => (value > 0 && value < 0.5 ? 'Menos de 1 USD' : `${n(Math.round(value))} USD`)
+
+/** "Último cambio: el 3 de enero. Antes eran 30 USD por mes." */
+export function changeNote(c: Cost): string | undefined {
+  if (!c.before) return undefined
+  const every = c.before.period === 'month' ? ' por mes' : c.before.period === 'year' ? ' por año' : ', una sola vez'
+  return `Último cambio: el ${dayAndMonth(c.before.on)}. ${c.before.period === 'free' ? 'Antes era gratis' : `Antes eran ${usd(c.before.amount)}${every}`}.`
+}
 
 export const monthly = (c: Pick<Cost, 'amount' | 'period'>) => (c.period === 'month' ? c.amount : c.period === 'year' ? c.amount / 12 : 0)
 
@@ -107,6 +114,8 @@ function movedLine(moves: CostsData['moves'], total: number): string | null {
 
 /** Typed numbers older than this are never green. */
 export const STALE_DAYS = 7
+/** After this, any typed limit has to be read again. */
+const REVIEW_DAYS = 30
 export interface LimitRow { key: string; /** Null: read by Hockia itself, nothing to type. */ limit: CostLimit | null; name: string; /** Null: not looked at lately. */ tone: Verdict | null; chip: string; /** 0 to 1. */ fill: number; detail: string; todo: string }
 
 const RANK = { red: 0, yellow: 1, none: 2, green: 3 }
@@ -129,8 +138,12 @@ export function reachedOn(used: number, allowance: number, start: string | null,
 const paceText = (date: string, renews: string) => `A este ritmo se llega cerca del ${dayAndMonth(date)}, antes de que se renueve el ${dayAndMonth(renews.slice(0, 10))}.`
 const sentence = (...parts: (string | null)[]) => parts.filter(Boolean).join(' ')
 
+/** It started again since it was read: what is written is from the period before. */
+const renewed = (l: CostLimit, today: string) => l.kind === 'usage' && l.renews_on != null && l.renews_on <= today && l.reviewed_on < l.renews_on
+
 /** A typed row: when it was read, and never green when that is old. */
 function dated(l: CostLimit, today: string, row: Omit<LimitRow, 'key' | 'limit' | 'name' | 'todo'>): LimitRow {
+  if (renewed(l, today)) return { ...row, key: l.id, limit: l, name: l.name, todo: '', tone: null, detail: `Se renovó el ${dayAndMonth(l.renews_on as string)}. Falta revisarlo.` }
   const old = daysBetween(l.reviewed_on, today) > STALE_DAYS
   return {
     ...row, key: l.id, limit: l, name: l.name, todo: l.todo, tone: old && row.tone === 'green' ? null : row.tone,
@@ -183,6 +196,14 @@ function emailRow(e: NonNullable<CostsData['emails']>, today: string): LimitRow 
 /** The amounts have to be looked at once a month, from the 2nd. */
 export const needsConfirming = (d: CostsData) => d.costs.length > 0 && Number(d.today.slice(8, 10)) >= 2 && (d.confirmed_on ?? '').slice(0, 7) !== d.today.slice(0, 7)
 
+/** Typed limits that have to be read again: one that needed care a week ago, any after a month, and one that renewed. */
+export const toReview = (d: CostsData) => d.limits.filter((l) => {
+  const days = daysBetween(l.reviewed_on, d.today)
+  if (renewed(l, d.today) || days > REVIEW_DAYS) return true
+  const { tone } = l.kind === 'balance' ? balanceRow(l, d.today) : usageRow(l, d.today)
+  return days > STALE_DAYS && (tone === 'yellow' || tone === 'red')
+}).length
+
 /** What Gastos adds to "Necesita tu atención". */
 export function costAttention(d: CostsData): AttentionRow[] {
   const to = '/admin/costs'
@@ -191,6 +212,8 @@ export function costAttention(d: CostsData): AttentionRow[] {
     const next = c.period === 'year' ? nextCharge(c, d.today) : null
     if (next && daysBetween(d.today, next) <= 30) rows.push({ key: `year-${c.id}`, tone: 'yellow', title: `${c.provider} se renueva ${next === d.today ? 'hoy' : `el ${dayAndMonth(next)}`}`, detail: `Son ${usd(c.amount)} por un año.`, action: 'Ver gastos', to })
   }
+  const review = toReview(d)
+  if (review > 0) rows.push({ key: 'review-limits', tone: 'yellow', title: review === 1 ? 'Falta revisar 1 límite' : `Falta revisar ${n(review)} límites`, detail: 'Los números de cada plan se anotan a mano.', action: 'Revisar', to })
   if (needsConfirming(d)) rows.push({ key: 'confirm-costs', tone: 'yellow', title: `Falta confirmar los gastos de ${monthName(d.today)}`, detail: 'Mira si los importes siguen siendo los mismos.', action: 'Revisar', to })
   return rows
 }
@@ -205,6 +228,7 @@ export function readNumber(text: string): number | null {
 }
 export const writeNumber = (value: number) => (Number.isInteger(value) ? n(value) : cents.format(value))
 
+export const PRIVATE_NUMBER = 'No guardes números de tarjeta, de factura o de cuenta, ni claves. Si es una cantidad, escríbela con puntos: 1.000.000.'
 /** A card, an invoice, an account or a key. The server refuses the same. */
 export const hasPrivateNumber = (text: string) => /\d{6,}/.test(text) || /\d{12,}/.test(text.replace(/[ .-]/g, '')) || /(?=\S*\d)[A-Za-z0-9_-]{20,}/.test(text)
 

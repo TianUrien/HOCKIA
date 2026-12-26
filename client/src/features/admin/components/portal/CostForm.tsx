@@ -5,27 +5,27 @@ import { Labelled } from './PortalFields'
 import { SidePanel } from './SidePanel'
 
 /** `onSave` returns what is wrong, or null once it is saved. `onDelete`: only for something that exists. */
-export function CostForm({ title, name, changed, foot, onClose, onSave, onSaved, onDelete, children }: {
-  title: string; /** What the question about deleting names. */ name: string; changed: boolean; foot: string
+export function CostForm({ title, askDelete, changed, foot, onClose, onSave, onSaved, onDelete, children }: {
+  title: string; askDelete: string; changed: boolean; foot: string
   onClose: () => void; onSave: () => Promise<string | null>; onSaved: () => void; onDelete?: () => Promise<unknown>; children: ReactNode
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [ask, setAsk] = useState<'close' | 'delete' | null>(null)
   const close = useCallback(() => { if (changed) setAsk('close'); else onClose() }, [changed, onClose])
-  const run = async (work: () => Promise<string | null>) => {
+  const run = async (work: () => Promise<string | null>, failed: string) => {
     setBusy(true); setError(null)
     try {
       const wrong = await work()
       if (wrong) setError(wrong); else onSaved()
-    } catch { setError('No se pudo guardar. Lo que escribiste sigue aquí. Prueba de nuevo.') } finally { setBusy(false) }
+    } catch { setError(failed) } finally { setBusy(false) }
   }
-  const question = ask === 'delete' ? `¿Eliminar ${name}? Deja de contar en el total.` : ask === 'close' ? '¿Cerrar sin guardar los cambios?' : null
+  const question = ask === 'delete' ? askDelete : ask === 'close' ? '¿Cerrar sin guardar los cambios?' : null
   const footer = question ? (
     <div role="group" aria-label={question}>
       <p className="text-[16.5px] font-semibold">{question}</p>
       <div className="mt-3 flex flex-wrap gap-3">
-        <button type="button" disabled={busy} onClick={() => { if (ask === 'close') onClose(); else if (onDelete) { setAsk(null); void run(async () => { await onDelete(); return null }) } }} className={RED_BUTTON}>{ask === 'delete' ? 'Sí, eliminar' : 'Sí, cerrar'}</button>
+        <button type="button" disabled={busy} onClick={() => { if (ask === 'close') onClose(); else if (onDelete) { setAsk(null); void run(async () => { await onDelete(); return null }, 'No se pudo eliminar. Prueba de nuevo.') } }} className={RED_BUTTON}>{ask === 'delete' ? 'Sí, eliminar' : 'Sí, cerrar'}</button>
         <button type="button" disabled={busy} onClick={() => setAsk(null)} className={COST_TONAL}>{ask === 'delete' ? 'No eliminar' : 'Seguir editando'}</button>
       </div>
     </div>
@@ -41,7 +41,7 @@ export function CostForm({ title, name, changed, foot, onClose, onSave, onSaved,
   )
   return (
     <SidePanel title={title} onClose={close} busy={busy} footer={footer}>
-      <form id="cost-form" noValidate onSubmit={(e) => { e.preventDefault(); void run(onSave) }}>
+      <form id="cost-form" noValidate onSubmit={(e) => { e.preventDefault(); void run(onSave, 'No se pudo guardar. Lo que escribiste sigue aquí. Prueba de nuevo.') }}>
         {children}
         {onDelete && <button type="button" disabled={busy} onClick={() => setAsk('delete')} className={`${RED_BUTTON} mt-7`}>Eliminar</button>}
       </form>

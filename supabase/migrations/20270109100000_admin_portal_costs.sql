@@ -96,8 +96,10 @@ BEGIN
   END IF;
 
   SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'provider', c.provider, 'purpose', c.purpose, 'amount', c.amount_usd, 'period', c.period,
-           'next_on', c.next_charge_on, 'source', c.source, 'note', c.note, 'changed_on', (timezone('utc', c.updated_at))::date,
-           'old_amount', (SELECT h.old_amount FROM admin_cost_changes h WHERE h.cost_id = c.id AND h.action = 'edit' AND h.old_amount <> h.new_amount ORDER BY h.id DESC LIMIT 1))
+           'next_on', c.next_charge_on, 'source', c.source, 'note', c.note,
+           -- The last time the amount itself changed, not the note or the date.
+           'before', (SELECT jsonb_build_object('amount', h.old_amount, 'period', h.old_period, 'on', (timezone('utc', h.changed_at))::date) FROM admin_cost_changes h
+                       WHERE h.cost_id = c.id AND h.action = 'edit' AND (h.old_amount, h.old_period) IS DISTINCT FROM (h.new_amount, h.new_period) ORDER BY h.id DESC LIMIT 1))
            ORDER BY admin_cost_monthly(c.amount_usd, c.period) DESC, c.provider), '[]')
     INTO v_costs FROM admin_costs c;
 

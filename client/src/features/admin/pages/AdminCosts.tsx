@@ -70,12 +70,13 @@ function Ready({ data, onOpen, reload }: { data: CostsData; onOpen: (open: Open)
       ) : (
         <TitledCard label="Por mes" explanation={COSTS_EXPLAIN.month}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <p><span className="text-[42px] font-extrabold leading-[1.05] tracking-[-0.03em]">{n(Math.round(card.total))}</span> <span className="text-[16.5px] text-[#5B5B66]">USD por mes</span></p>
+            <p><span className="text-[42px] font-extrabold leading-[1.05] tracking-[-0.03em]">{n(Math.round(card.total))}</span> <span className="ml-1 text-[16.5px] text-[#5B5B66]">USD por mes</span></p>
             <p className="text-[16.5px] font-semibold">{card.year}</p>
           </div>
           {card.title && <p className="mt-3 text-[21px] font-bold leading-snug tracking-[-0.015em]">{card.title}</p>}
           {card.moved && <p className="mt-1 text-[16px] leading-[1.45] text-[#5B5B66]">{card.moved}</p>}
           <div className="mt-2"><RowBars fit rows={card.bars} /></div>
+          {/* Fixed text while Hockia charges nobody: it must come from data before the first payment. */}
           <p className="mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]">{card.perMember} Ingresos hasta hoy: 0 USD.</p>
         </TitledCard>
       )}
@@ -101,7 +102,7 @@ function Ready({ data, onOpen, reload }: { data: CostsData; onOpen: (open: Open)
           <Card>
             <ul className="grid gap-x-10 sm:grid-cols-2">
               {free.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 border-b border-[#ECECF1] py-2.5">
+                <li key={c.id} className="flex items-center gap-3 border-b border-[#ECECF1] py-2.5 last:border-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-0">
                   <Name cost={c} under={[c.purpose, c.period === 'once' ? `${usd(c.amount)}, una sola vez` : null, c.note].filter(Boolean).join('. ')} />
                   <EditButton name={c.provider} onClick={() => edit(c)} />
                 </li>

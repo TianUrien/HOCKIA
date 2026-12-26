@@ -10,7 +10,7 @@ import { AdminCosts } from '@/features/admin/pages/AdminCosts'
 import { costAttention, hasPrivateNumber, limitRows, monthCard, nextCharge, nextText, reachedOn, readNumber, usd, type Cost, type CostLimit, type CostsData } from '@/features/admin/lib/costs'
 import { sectionOf } from '@/features/admin/lib/portal'
 
-const cost = (provider: string, amount: number, more: Partial<Cost> = {}): Cost => ({ id: provider, provider, purpose: 'Para algo', amount, period: 'month', next_on: null, source: 'founder', note: '', changed_on: '2027-01-02', old_amount: null, ...more })
+const cost = (provider: string, amount: number, more: Partial<Cost> = {}): Cost => ({ id: provider, provider, purpose: 'Para algo', amount, period: 'month', next_on: null, source: 'founder', note: '', before: null, ...more })
 const limit = (used: number, allowance: number, more: Partial<CostLimit> = {}): CostLimit => ({ id: 'l', name: 'Uno: pedidos', kind: 'usage', used, allowance, passed: 'stops', cycle_start: null, renews_on: null, detail: '', todo: '', reviewed_on: '2027-01-10', ...more })
 const data = (more: Partial<CostsData> = {}): CostsData => ({ today: '2027-01-10', costs: [cost('Alfa', 60), cost('Beta', 30), cost('Gama', 120, { period: 'year', next_on: '2027-03-20' })], limits: [], moves: null, emails: null, active: 200, confirmed_on: '2027-01-03', ...more })
 const row = (l: CostLimit, today = '2027-01-10') => limitRows(data({ today, limits: [l] }))[0]
@@ -62,6 +62,12 @@ describe('limits', () => {
     expect(row(limit(10, 100), '2027-01-18')).toMatchObject({ tone: null, detail: expect.stringContaining('Sin revisar desde el 10 de enero.') })
     expect(row(limit(95, 100), '2027-01-18').tone).toBe('red')
   })
+  it('grey once it renewed, whatever it said before', () => {
+    const old = limit(95, 100, { reviewed_on: '2027-01-15', renews_on: '2027-01-16', cycle_start: '2026-12-16' })
+    expect(row(old, '2027-01-15').tone).toBe('red')
+    expect(row(old, '2027-01-16')).toMatchObject({ tone: null, detail: 'Se renovó el 16 de enero. Falta revisarlo.', todo: '' })
+    expect(row({ ...old, reviewed_on: '2027-01-16' }, '2027-01-17').tone).toBe('red')
+  })
   it('a balance, by how long it lasts', () => {
     const b = (used: number, left: number) => row(limit(used, left, { kind: 'balance' }))
     expect([b(10, 40), b(10, 14), b(10, 4), b(0, 5), b(0, 0)].map((r) => r.tone)).toEqual(['green', 'yellow', 'red', 'green', 'red'])
@@ -80,6 +86,18 @@ describe('Hoy', () => {
     expect(costAttention(d).map((r) => [r.tone, r.title])).toEqual([['red', 'Uno: pedidos: 95 de 100'], ['yellow', 'Gama se renueva el 20 de marzo'], ['yellow', 'Falta confirmar los gastos de febrero']])
     expect(costAttention(data({ today: '2027-02-01' }))).toEqual([])
     expect(costAttention(data({ costs: [], confirmed_on: null }))).toEqual([])
+  })
+})
+
+describe('limits to read again', () => {
+  const review = (today: string, ...limits: CostLimit[]) => costAttention(data({ today, limits, confirmed_on: today })).filter((r) => r.key === 'review-limits').map((r) => r.title)
+  it('a week for one that needed care, a month for any, at once when it renewed', () => {
+    expect(review('2027-01-17', limit(80, 100))).toEqual([]); expect(review('2027-01-18', limit(80, 100))).toEqual(['Falta revisar 1 límite'])
+    expect(review('2027-02-09', limit(10, 100))).toEqual([]); expect(review('2027-02-10', limit(10, 100))).toEqual(['Falta revisar 1 límite'])
+    expect(review('2027-01-12', limit(10, 100, { renews_on: '2027-01-12' }), limit(5, 0, { kind: 'balance', reviewed_on: '2027-01-01' }))).toEqual(['Falta revisar 2 límites'])
+  })
+  it('a renewed limit is not red in Hoy', () => {
+    expect(costAttention(data({ today: '2027-01-17', limits: [limit(95, 100, { renews_on: '2027-01-16' })] })).map((r) => r.tone)).toEqual(['yellow'])
   })
 })
 
@@ -118,6 +136,19 @@ describe('the page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar'); expect(screen.getByLabelText('Qué se mide')).toHaveValue('Fotos')
     expect(h.saveLimit).toHaveBeenCalledWith(null, expect.objectContaining({ used: '1200', allowance: '5000', cycle_start: null }))
+  })
+  it('says what deleting a limit does, and when it fails', async () => {
+    h.removeLimit.mockRejectedValue(new Error('x'))
+    await open(data({ limits: [limit(10, 100)] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Uno: pedidos' })); fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+    expect(screen.getByText('¿Eliminar Uno: pedidos? Hockia deja de avisarte si se acerca.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo eliminar. Prueba de nuevo.')
+  })
+  it('dates the last change of the amount, with its period', async () => {
+    await open(data({ costs: [cost('Alfa', 60, { before: { amount: 30, period: 'month', on: '2027-01-03' } })] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Alfa' }))
+    expect(screen.getByText('Último cambio: el 3 de enero. Antes eran 30 USD por mes.')).toBeInTheDocument()
   })
   it('confirms the month', async () => {
     await open(data({ confirmed_on: null }))

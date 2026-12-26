@@ -32,7 +32,12 @@ BEGIN
   SELECT string_agg((x->>'provider') || ' ' || round((x->>'was')::numeric) || '>' || round((x->>'is')::numeric), ', ' ORDER BY x->>'provider') INTO t FROM jsonb_array_elements(g->'moves') x;
   IF t <> 'Cuatro 0>7, Dos 10>0, Uno 10>30' THEN RAISE EXCEPTION 'FAIL: moves %', t; END IF;
   SELECT x INTO e FROM jsonb_array_elements(g->'costs') x WHERE x->>'id' = a::text;
-  IF (e->>'old_amount')::numeric <> 15 THEN RAISE EXCEPTION 'FAIL: the amount before: %', e; END IF;
+  IF (e->'before'->>'amount')::numeric <> 15 OR e->'before'->>'period' <> 'month' THEN RAISE EXCEPTION 'FAIL: the amount before: %', e; END IF;
+  -- A later note does not move the date of the last amount.
+  UPDATE admin_cost_changes SET changed_at = now() - interval '40 days' WHERE cost_id = a;
+  PERFORM admin_save_cost(a, '{"provider":"Uno","purpose":"x","note":"otra nota","amount":"30","period":"month","source":"founder","next_on":null}');
+  SELECT x->'before' INTO e FROM jsonb_array_elements(admin_get_costs()->'costs') x WHERE x->>'id' = a::text;
+  IF (e->>'amount')::numeric <> 15 OR (e->>'on')::date > (now() - interval '38 days')::date THEN RAISE EXCEPTION 'FAIL: a note moved the date: %', e; END IF;
   IF EXISTS (SELECT 1 FROM admin_cost_changes WHERE changed_by IS NULL) THEN RAISE EXCEPTION 'FAIL: who'; END IF;
   PERFORM admin_confirm_costs();
   IF admin_get_costs()->>'confirmed_on' <> (timezone('utc', now()))::date::text THEN RAISE EXCEPTION 'FAIL: confirmed'; END IF;
