@@ -2,9 +2,10 @@
  * New admin portal: the pieces every page draws the same way. Colour never
  * speaks alone: each status has its own icon and its words.
  */
-import { useId, useState, type ReactNode } from 'react'
+import { useContext, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BottomSheet } from '@/components/ui/BottomSheet'
+import { PortalAccent } from '../../lib/portalAccent'
 import { TONE_FILL, MIN_CASES, blockLabels, monthName, n, percent, shortMonth, verdictWords, type Compared, type Verdict } from '../../lib/portal'
 
 
@@ -134,6 +135,7 @@ export function MonthBars({ bars, goal, unit = '' }: { bars: MonthBar[]; goal?: 
  * `fit`: the names take only the width of the longest one.
  */
 export function RowBars({ rows, of, max: longest, fit = false }: { rows: { label: string; n: number; text?: string; tone?: 'muted' | Verdict }[]; of?: number; max?: number; fit?: boolean }) {
+  const accent = useContext(PortalAccent)
   const max = longest ?? Math.max(1, ...rows.map((r) => r.n))
   return (
     <dl className={`mt-1 ${fit ? 'grid grid-cols-[max-content_1fr_auto] items-center gap-x-4' : ''}`}>
@@ -141,7 +143,7 @@ export function RowBars({ rows, of, max: longest, fit = false }: { rows: { label
         <div key={r.label} className={fit ? 'contents' : 'flex items-center gap-3 py-[9px]'}>
           <dt className={`text-[16px] leading-snug ${fit ? 'py-[9px]' : 'w-[42%] flex-none sm:w-[40%]'}`}>{r.label}</dt>
           <span className="flex-1" aria-hidden="true">
-            {r.n > 0 && <span className={`block h-[18px] rounded-r-md ${r.tone === 'muted' ? 'bg-[#B8B8C1]' : 'bg-[#6C2BD9]'}`} style={{ width: `${(r.n / max) * 100}%`, minWidth: 2, background: r.tone && r.tone !== 'muted' ? TONE_FILL[r.tone] : undefined }} />}
+            {r.n > 0 && <span className={`block h-[18px] rounded-r-md ${r.tone === 'muted' ? 'bg-[#B8B8C1]' : ''}`} style={{ width: `${(r.n / max) * 100}%`, minWidth: 2, background: r.tone === 'muted' ? undefined : r.tone ? TONE_FILL[r.tone] : accent }} />}
           </span>
           <dd className="flex flex-none items-baseline justify-end text-right text-[16px]">
             <span className={`min-w-12 whitespace-nowrap ${of == null ? 'font-bold' : 'text-[#5B5B66]'}`}>{r.text ?? n(r.n)}</span>
@@ -432,24 +434,25 @@ export function BlockBars({ blocks }: { blocks: { starts: string; n: number }[] 
 
 export interface Explanation { title: string; now?: string; parts: [string, string][] }
 
-/** The violet "i": a 44 px target that opens the card's explanation. */
+/** The "i" in the section's colour: a 44 px target that opens the card's explanation. */
 export function InfoButton({ explanation }: { explanation: Explanation }) {
   const [open, setOpen] = useState(false)
   const titleId = useId()
+  const accent = useContext(PortalAccent)
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Explicación de ${explanation.title}`} className="-m-[11px] flex h-11 w-11 flex-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">
-        <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#6C2BD9" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><circle cx={12} cy={12} r={9} /><path d="M12 11v5M12 7.6v.1" /></svg>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`Explicación de ${explanation.title}`} className="-m-[11px] flex h-11 w-11 flex-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--portal-accent)]" style={{ '--portal-accent': accent } as CSSProperties}>
+        <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth={2} strokeLinecap="round" aria-hidden="true"><circle cx={12} cy={12} r={9} /><path d="M12 11v5M12 7.6v.1" /></svg>
       </button>
       <BottomSheet open={open} onClose={() => setOpen(false)} ariaLabel={`Explicación de ${explanation.title}`}>
         <div className="px-6 pb-6 pt-1 sm:px-7">
           <div className="flex items-start gap-3">
             <h3 id={titleId} className="flex-1 text-[22px] font-bold leading-tight tracking-[-0.01em] text-[#17171C]">{explanation.title}</h3>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="-mr-2 -mt-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-[#3F3F49] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">
+            <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="-mr-2 -mt-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-[#3F3F49] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--portal-accent)]" style={{ '--portal-accent': accent } as CSSProperties}>
               <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </div>
-          {explanation.now && <p className="mt-1.5 text-[17px] font-semibold text-[#6C2BD9]">{explanation.now}</p>}
+          {explanation.now && <p className="mt-1.5 text-[17px] font-semibold" style={{ color: accent }}>{explanation.now}</p>}
           <dl className="mt-2">
             {explanation.parts.map(([heading, text]) => (
               <div key={heading}>

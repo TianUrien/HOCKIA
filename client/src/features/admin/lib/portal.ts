@@ -108,7 +108,7 @@ export interface TodayData {
 }
 
 export interface AttentionRow {
-  key: 'reports' | 'expiring'
+  key: string
   tone: 'yellow' | 'red'
   title: string
   detail: string
@@ -243,8 +243,6 @@ export interface PortalSection {
   old: OldPage[]
 }
 
-const waiting = (key: string) => `/admin/settings?seccion=${key}`
-
 export const SECTIONS: PortalSection[] = [
   { key: 'hoy', label: 'Hoy', detail: 'Lo que tienes que mirar primero', to: '/admin/overview', old: [
     { path: '/admin/monthly-report', label: 'Informe mensual', detail: 'El resumen de cada mes' },
@@ -281,7 +279,7 @@ export const SECTIONS: PortalSection[] = [
     { path: '/admin/member-blocks', label: 'Bloqueos entre miembros', detail: 'Cuentas que otros miembros bloquearon' },
     { path: '/admin/sign-in-traffic', label: 'Intentos de ingreso', detail: 'Ingresos y registros por red y dispositivo' },
   ] },
-  { key: 'gastos', label: 'Gastos', detail: 'Lo que cuesta mantener Hockia', to: waiting('gastos'), old: [] },
+  { key: 'gastos', label: 'Gastos', detail: 'Lo que cuesta mantener Hockia', to: '/admin/costs', old: [] },
   { key: 'herramientas', label: 'Herramientas', detail: 'Buscar, corregir, enviar', to: '/admin/settings', old: [] },
 ]
 

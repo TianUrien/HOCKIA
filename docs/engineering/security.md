@@ -261,6 +261,13 @@ any silent change to `opportunities`, since an ordinary UPDATE calls
   who writes to whom (`admin_get_usage_messages`) is written to
   `admin_audit_logs`, without names (Legal, 2026-12-24). No export. Probe:
   `supabase/tests/security/admin_portal_usage_details.probe.sql`.
+- Admin portal, Gastos (`20270109100000_admin_portal_costs.sql`): `admin_costs`,
+  `admin_cost_changes` and `admin_cost_limits` have no grants to `anon` or
+  `authenticated`; admins reach them only through the functions. **This
+  repository is public: never put an amount, a plan or an account detail in a
+  migration, a test, a PR or a document.** The list is typed on the page. The
+  server refuses text that looks like a card, an invoice or a key. The rollback
+  deletes the list. Probe: `supabase/tests/security/admin_portal_costs.probe.sql`.
 
 ### 3.4 Hidden, blocked and frozen profiles
 
