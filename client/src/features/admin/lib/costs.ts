@@ -207,7 +207,7 @@ export const toReview = (d: CostsData) => d.limits.filter((l) => {
 /** What Gastos adds to "Necesita tu atención". */
 export function costAttention(d: CostsData): AttentionRow[] {
   const to = '/admin/costs'
-  const rows: AttentionRow[] = limitRows(d).filter((l) => l.tone === 'red').map((l) => ({ key: `limit-${l.key}`, tone: 'red', title: `${l.name}: ${l.chip}`, detail: l.detail, action: 'Ver gastos', to }))
+  const rows: AttentionRow[] = limitRows(d).filter((l) => l.tone === 'red').map((l) => ({ key: `limit-${l.key}`, tone: 'red', title: `${l.name}, ${l.chip}`, detail: l.detail, action: 'Ver gastos', to }))
   for (const c of d.costs) {
     const next = c.period === 'year' ? nextCharge(c, d.today) : null
     if (next && daysBetween(d.today, next) <= 30) rows.push({ key: `year-${c.id}`, tone: 'yellow', title: `${c.provider} se renueva ${next === d.today ? 'hoy' : `el ${dayAndMonth(next)}`}`, detail: `Son ${usd(c.amount)} por un año.`, action: 'Ver gastos', to })

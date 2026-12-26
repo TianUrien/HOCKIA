@@ -21,6 +21,14 @@ export function verdict(value: number | null | undefined, reference: number | nu
   return value >= reference ? 'green' : value >= reference * 0.75 ? 'yellow' : 'red'
 }
 
+/** "12% más que antes", "Más de 4 veces lo de antes". Null without a base of 30: the numbers alone say it. */
+export function changeWords(now: number, before: number | null | undefined): string | null {
+  if (before == null || before < MIN_CASES) return null
+  if (now >= before * 3) return `${now % before === 0 ? '' : 'Más de '}${Math.floor(now / before)} veces lo de antes`
+  const change = Math.round(((now - before) / before) * 100)
+  return change === 0 ? 'Casi igual que antes' : `${Math.abs(change)}% ${change > 0 ? 'más' : 'menos'} que antes`
+}
+
 /** What the chip says: against a goal, or against our own average before. */
 export function verdictWords(v: Verdict, against: 'goal' | 'before'): { long: string; short: string } {
   if (against === 'goal') {
@@ -130,8 +138,8 @@ export function attentionRows(a: NonNullable<TodayData['attention']>, readAt: st
       tone: waited >= DAY ? 'red' : 'yellow',
       title: a.reports_pending === 1 ? '1 reporte sin revisar' : `${n(a.reports_pending)} reportes sin revisar`,
       detail: days < 1
-        ? (a.reports_pending === 1 ? 'Llegó hace menos de un día.' : 'La más antigua llegó hace menos de un día.')
-        : (a.reports_pending === 1 ? `Espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.` : `La más antigua espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.`),
+        ? (a.reports_pending === 1 ? 'Llegó hace menos de un día.' : 'El más antiguo llegó hace menos de un día.')
+        : (a.reports_pending === 1 ? `Espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.` : `El más antiguo espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.`),
       action: 'Revisar',
       to: '/admin/reports',
     })
@@ -161,6 +169,9 @@ export interface CardText {
   note: { label: 'Qué hacer' | 'Qué falta saber' | 'Cuidado'; text: string } | null
 }
 
+/** "el 69% de las postulaciones en espera: 453 de 654." */
+const waitingShare = (part: number, whole: number) => (whole < MIN_CASES ? `${n(part)} de las ${n(whole)} postulaciones en espera.` : `el ${percent(part, whole)} de las postulaciones en espera: ${n(part)} de ${n(whole)}.`)
+
 export function answersCard(a: NonNullable<TodayData['answers']>): CardText {
   const rate = per100(a.answered, a.sent)
   return {
@@ -168,11 +179,11 @@ export function answersCard(a: NonNullable<TodayData['answers']>): CardText {
       ? 'Todavía no hay postulaciones para medir'
       : rate == null
         ? `Los clubes respondieron ${n(a.answered)} de ${n(a.sent)} postulaciones`
-        : `Los clubes responden ${rate} de cada 100 postulaciones`,
+        : `Los clubes responden el ${rate}% de las postulaciones`,
     value: rate,
     verdict: rate == null ? null : verdict(rate, a.goal),
     detail: a.applicants_30d > 0
-      ? `De las ${n(a.applicants_30d)} personas que se postularon en 30 días, ${n(a.applicants_30d_unanswered)} siguen sin respuesta.`
+      ? `De las ${n(a.applicants_30d)} personas que se postularon en 30 días, ${n(a.applicants_30d_unanswered)} siguen sin respuesta${a.applicants_30d >= MIN_CASES && a.applicants_30d_unanswered > 0 ? `: el ${percent(a.applicants_30d_unanswered, a.applicants_30d)}` : ''}.`
         // Many of them only just applied: said so the number does not read worse than it is.
         + ((a.applicants_30d_unanswered_recent ?? 0) > 0 ? ` De esas, ${n(a.applicants_30d_unanswered_recent ?? 0)} se postularon en los últimos 3 días.` : '')
       : null,
@@ -180,8 +191,8 @@ export function answersCard(a: NonNullable<TodayData['answers']>): CardText {
       ? {
           label: 'Qué hacer',
           text: a.top_publishers.publishers === 1
-            ? `escribirle al club o entrenador que junta ${n(a.top_publishers.waiting)} de las ${n(a.waiting)} postulaciones en espera.`
-            : `escribirles a los ${n(a.top_publishers.publishers)} clubes y entrenadores que juntan ${n(a.top_publishers.waiting)} de las ${n(a.waiting)} postulaciones en espera.`,
+            ? `escribirle al club o entrenador que junta ${waitingShare(a.top_publishers.waiting, a.waiting)}`
+            : `escribirles a los ${n(a.top_publishers.publishers)} clubes y entrenadores que juntan ${waitingShare(a.top_publishers.waiting, a.waiting)}`,
         }
       : null,
   }
@@ -205,12 +216,12 @@ export function returnCard(r: NonNullable<TodayData['return']>): CardText {
   // than half of all members: the headline says little about them.
   const pendingMatters = r.pending_month != null && r.pending_joined != null && r.pending_from != null && r.pending_joined * 2 > r.members
   return {
-    title: rate == null ? 'Todavía no se puede medir cuántos vuelven' : `Vuelven ${rate} de cada 100 personas nuevas`,
+    title: rate == null ? 'Todavía no se puede medir cuántos vuelven' : `Vuelve el ${rate}% de las personas nuevas`,
     value: rate,
     verdict: rate == null ? null : verdict(rate, r.goal),
     detail: measured ? `Volvieron ${n(r.returned as number)} de las ${n(r.measurable as number)} que se registraron en ${monthName(r.month as string)}.` : null,
     note: pendingMatters
-      ? { label: 'Qué falta saber', text: `si vuelven los que entraron en ${monthName(r.pending_month as string)}, que son más de la mitad. Se podrá medir desde el ${dayAndMonth(r.pending_from as string)}.` }
+      ? { label: 'Qué falta saber', text: `si vuelven los que entraron en ${monthName(r.pending_month as string)}, que son el ${percent(r.pending_joined as number, r.members)} de los miembros. Se podrá medir desde el ${dayAndMonth(r.pending_from as string)}.` }
       : null,
   }
 }
@@ -218,14 +229,14 @@ export function returnCard(r: NonNullable<TodayData['return']>): CardText {
 export function growthCard(g: NonNullable<TodayData['growth']>): CardText {
   // Origin is worth a line when a third or more of the new members have none.
   const originUnknown = g.latest > 0 && g.unknown_origin * 3 >= g.latest
-  const outOfTen = g.latest > 0 ? Math.round((g.unknown_origin / g.latest) * 10) : 0
+  const change = changeWords(g.latest, g.before)
   return {
     title: g.latest === 1 ? 'Se sumó 1 miembro en 7 días' : `Se sumaron ${n(g.latest)} miembros en 7 días`,
     value: g.latest,
     verdict: verdict(g.latest, g.before),
-    detail: g.before == null ? null : `Antes se sumaban ${n(g.before)} por semana.`,
+    detail: g.before == null ? null : `${change ? `${change}. ` : ''}Se sumaban ${n(g.before)} por semana.`,
     note: originUnknown
-      ? { label: 'Qué falta saber', text: `cómo llegaron ${outOfTen} de cada 10.${g.unknown_origin_ios * 2 > g.unknown_origin ? ' La mayoría se registró en un iPhone.' : ''}` }
+      ? { label: 'Qué falta saber', text: `cómo ${g.latest < MIN_CASES ? `llegaron ${n(g.unknown_origin)} de ${n(g.latest)}` : `llegó el ${percent(g.unknown_origin, g.latest)}`}.${g.unknown_origin_ios * 2 > g.unknown_origin ? ' La mayoría se registró en un iPhone.' : ''}` }
       : null,
   }
 }

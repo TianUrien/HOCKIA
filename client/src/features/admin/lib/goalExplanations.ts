@@ -8,7 +8,7 @@ import { monthName, n, type TodayData } from './portal'
 
 /** The colour rule said with the goal's own numbers. */
 function colourRule(goal: number, counted = false): string {
-  if (!counted) return `Verde: llega a ${n(goal)}. Amarillo: le falta hasta un cuarto, desde ${n(goal * 0.75)}. Rojo: menos de ${n(goal * 0.75)}.`
+  if (!counted) return `Verde: llega al ${n(goal)}%. Amarillo: le falta hasta un cuarto, desde el ${n(goal * 0.75)}%. Rojo: menos del ${n(goal * 0.75)}%.`
   // Things that are counted one by one: whole numbers only.
   const from = Math.ceil(goal * 0.75)
   const yellow = from >= goal - 1 ? n(from) : from === goal - 2 ? `${n(from)} o ${n(goal - 1)}` : `de ${n(from)} a ${n(goal - 1)}`
@@ -23,7 +23,7 @@ export const GOAL_EXPLAIN = {
       ['Por qué importa', 'Sin respuesta no hay fichaje. Un jugador al que nadie contesta puede dejar de postularse.'],
       ['Qué valida', 'Que los clubes participan, y no solo publican.'],
       ['Qué no demuestra', `Que la respuesta sea positiva. Un “esta vez no” también cuenta. Además, pocos clubes mueven mucho este número${d.answers?.top_publishers ? `: ${n(d.answers.top_publishers.publishers)} ${d.answers.top_publishers.publishers === 1 ? 'tiene' : 'tienen'} ${n(d.answers.top_publishers.waiting)} de las ${n(d.answers.waiting)} postulaciones en espera` : ''}.`],
-      ['Por qué 60', 'Para que recibir respuesta sea lo normal.'],
+      ['Por qué 60%', 'Para que recibir respuesta sea lo normal.'],
       ['Cuándo cambia de color', colourRule(60)],
       ['Cómo se calcula', `Postulaciones enviadas hace 14 a 44 días.${d.answers ? ` Hoy: ${n(d.answers.answered)} respondidas de ${n(d.answers.sent)}.` : ''} Los cierres automáticos no cuentan. Si alguien elimina su cuenta, deja de contarse, también en los meses anteriores.`],
     ],
@@ -47,7 +47,7 @@ export const GOAL_EXPLAIN = {
       ['Por qué importa', 'Registrarse una vez es curiosidad. Volver casi un mes después indica que les sirve.'],
       ['Qué valida', 'Que Hockia mantiene el interés. Si la gente no vuelve, sumar usuarios no alcanza.'],
       ['Qué no demuestra', 'Por qué vuelven, ni si seguirán dentro de seis meses.'],
-      ['Por qué 40', 'La meta es sostener 40 aunque entre mucha más gente.'],
+      ['Por qué 40%', 'La meta es sostener el 40% aunque entre mucha más gente.'],
       ['Cuándo cambia de color', colourRule(40)],
       ['Cómo se calcula', `Por mes de registro.${d.return?.month && d.return.measurable != null && d.return.returned != null ? ` Hoy: ${n(d.return.returned)} de ${n(d.return.measurable)} personas de ${monthName(d.return.month)}${d.return.month_complete ? '' : ', un mes que todavía no está completo'}.` : ''} Si alguien elimina su cuenta, deja de contarse, también en los meses anteriores.`],
     ],
