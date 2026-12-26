@@ -146,7 +146,6 @@
     "shown_other": "({{count}} visibles)",
     "shown_many": "({{count}} visibles)",
     "searchPlaceholder": "Buscar por nombre, ubicación, nacionalidad...",
-    "clearSearch": "Borrar búsqueda",
     "positionFilterLabel": "Filtrar por posición",
     "allPositions": "Todas las posiciones",
     "referencesUnavailable": "No se pudieron cargar las referencias. Puede que no se muestren las referencias de quienes se postularon.",
@@ -950,26 +949,7 @@
     "browseCommunity": "Explorar Comunidad"
   },
   "savedCandidates": {
-    "documentTitleCandidates": "Perfiles guardados",
-    "documentTitleProfiles": "Perfiles guardados",
-    "signedOutTitle": "Iniciar sesión para ver los perfiles guardados",
-    "signedOutBody": "Guarda los perfiles que descubras y tenlos organizados para más adelante.",
-    "signIn": "Iniciar sesión",
-    "back": "Volver",
-    "title": "Guardados",
-    "privacy": "Solo tú ves a quién guardaste. Nunca se les avisa.",
-    "errorRetry": "{{error}} <button>Reintentar</button>",
-    "emptyTitleCandidates": "Todavía no hay perfiles guardados",
-    "emptyTitleProfiles": "Todavía no hay perfiles guardados",
-    "emptyBodyCandidates": "Toca el ícono de marcador en cualquier tarjeta de jugador/a en Comunidad para guardar el perfil aquí.",
-    "emptyBodyProfiles": "Toca el ícono de marcador en cualquier perfil en Comunidad para guardarlo aquí.",
-    "browseCommunity": "Explorar Comunidad",
-    "unavailable": "Este perfil ya no está disponible en Hockia.",
-    "openNamed": "Abrir {{name}}",
-    "openProfile": "Abrir perfil",
-    "unnamed": "Sin nombre",
-    "removeNamed": "Quitar a {{name}} de guardados",
-    "removeTitle": "Quitar de guardados"
+    "title": "Guardados"
   },
   "clubSquadCopy": {
     "settingsSubtitleUnknown": "Jugadores/as y staff, tu enlace de invitación",
@@ -1022,7 +1002,6 @@
     "shareLink": "Compartir",
     "copy": "Copiar",
     "searchPlaceholder": "Invitar a alguien en Hockia",
-    "clearSearch": "Borrar búsqueda",
     "searching": "Buscando…",
     "noMatches": "No hay jugadores/as ni entrenadores/as que coincidan con “{{query}}”.",
     "onYourSquad": "En tu plantel",

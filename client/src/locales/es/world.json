@@ -203,8 +203,7 @@
     "seeAllMembers_many": "Ver {{count}} integrantes"
   },
   "searchBar": {
-    "placeholder": "Buscar publicaciones, personas, clubes...",
-    "clear": "Borrar búsqueda"
+    "placeholder": "Buscar publicaciones, personas, clubes..."
   },
   "searchResults": {
     "verifiedBrand": "Marca verificada",
