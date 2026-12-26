@@ -5,6 +5,7 @@
  * that asks whether an old address still opens (the answer has no body).
  */
 
+import type { RemovalNoticeOutcome } from './content-removed-email.ts'
 import { emailButton, emailCard, emailHeading, emailSection, emailShell } from './email-shell.ts'
 
 export const HELD_BUCKET = 'held-files'
@@ -54,6 +55,12 @@ export interface Hold {
   release_result: 'return' | 'delete' | null
   /** The day its files are deleted (not illegal, but it breaks our rules). */
   delete_on?: string | null
+  /** Its author may be under 18: under_18 (frozen) or age_not_confirmed. */
+  author_minor?: string | null
+  /** Which email would go if it breaks our rules. */
+  author_email?: 'content' | 'both' | 'none'
+  /** Whether its author was told that it came down (content-removed-email.ts). */
+  notice?: { state: string; error: string | null; sent_at: string | null; later: string | null } | null
   /** Times as the database wrote them, for the sentence the founder can pass on. */
   held_at?: string
   copies_purged_at?: string | null
@@ -76,6 +83,8 @@ export interface HoldDeps {
   purge: (bucket: string, path: string) => Promise<boolean>
   /** Status of a HEAD request to a public storage address; null when it got no answer. */
   head: (path: string) => Promise<number | null>
+  /** Tells the author by email that it came down, and writes down what happened. */
+  tellAuthor: (holdId: string) => Promise<RemovalNoticeOutcome>
 }
 
 export interface HoldAnswer {
@@ -184,13 +193,50 @@ async function copiesAnswer(hold: Hold, deps: HoldDeps): Promise<HoldAnswer> {
   }
 }
 
-const waitingAnswer = (hold: Hold): HoldAnswer => ({
-  status: 200,
-  body: {
-    ok: true, hold_id: hold.id, state: 'waiting', delete_on: hold.delete_on,
-    note: `El contenido ya no se ve en Hockia. ${hold.files.length === 1 ? 'Su archivo se elimina' : 'Sus archivos se eliminan'} el ${diaUtc(new Date(`${hold.delete_on}T00:00:00Z`))}. Hasta ese día se puede deshacer.`,
-  },
-})
+// For the founder, through engineering: what the person knows, and what happens next.
+const minorLine = (why: string | null | undefined): string =>
+  why === 'age_not_confirmed' ? 'No se le avisa: la cuenta está oculta porque no confirmó su fecha de nacimiento y puede ser de un menor.' : 'No se le avisa: la cuenta está congelada porque puede ser de un menor.'
+/** Said before deciding, in "check". */
+const wouldTell = (hold: Hold): string | undefined => {
+  if (hold.author_minor) {
+    const why = hold.author_minor === 'age_not_confirmed' ? 'oculta porque no confirmó su fecha de nacimiento y puede ser de un menor' : 'congelada porque puede ser de un menor'
+    return `La cuenta está ${why}, así que no se le avisa. Antes de decidir: ¿la autoridad sabe que quien lo publicó puede ser menor?`
+  }
+  if (hold.author_email === 'both') return 'Si rompe las reglas, recibe un solo email: por el contenido y por su cuenta cerrada.'
+  if (hold.author_email === 'content') return 'Si rompe las reglas, recibe un email por el contenido.'
+  if (hold.author_email === 'none') return 'Si rompe las reglas, no recibe ningún email: ya lo había quitado, o la cuenta no existe.'
+}
+const toldLine = (hold: Hold): string => {
+  switch (hold.notice?.state) {
+    case 'sent': return 'La persona ya recibió el email con el motivo y la fecha. Si te escribe, el borrado se detiene hasta que le respondas.'
+    case 'refused': return 'El email no puede llegarle. Quedó anotado, y el plazo corre igual.'
+    case 'later': return 'Todavía no se le avisó. Los 30 días empiezan el día del email.'
+    case 'withheld': return minorLine(hold.notice.error) + (hold.delete_on ? '' : ' La autoridad tiene que saberlo antes de eliminar algo. Vuelve a preguntarle y decide otra vez: mientras tanto no se borra nada.')
+    default: return 'El email todavía no salió. Se vuelve a intentar cada noche, hasta 7 días, y nada se elimina antes.'
+  }
+}
+const waitingAnswer = (hold: Hold): HoldAnswer => {
+  const one = hold.files.length === 1
+  const day = hold.delete_on ? ` ${one ? 'Su archivo se elimina' : 'Sus archivos se eliminan'} el ${diaUtc(new Date(`${hold.delete_on}T00:00:00Z`))}. Hasta ese día se puede deshacer.` : ''
+  return {
+    status: 200,
+    body: { ok: true, hold_id: hold.id, state: 'waiting', delete_on: hold.delete_on ?? null, author: hold.notice ?? null, note: `El contenido ya no se ve en Hockia.${day} ${toldLine(hold)}` },
+  }
+}
+/** Sends what is to be sent, then answers with what the database says. A failure to send is tried again at night. */
+async function tellAndAnswer(hold: Hold, deps: HoldDeps): Promise<HoldAnswer> {
+  if (hold.notice?.state === 'later') return waitingAnswer(hold)
+  let problem: string | undefined
+  try {
+    await deps.tellAuthor(hold.id)
+  } catch (err) {
+    problem = err instanceof Error ? err.message : 'unknown'
+  }
+  const { data, error } = await deps.rpc('file_hold_get', { p_hold_id: hold.id })
+  const answer = waitingAnswer(error || !data ? hold : data as Hold)
+  if (problem) answer.body.email_problem = problem
+  return answer
+}
 
 /** The release the database already accepted: files deleted or put back, then what is really there. */
 async function endHold(hold: Hold, deps: Pick<HoldDeps, 'rpc' | 'move' | 'remove' | 'deleteVideo'>): Promise<HoldAnswer> {
@@ -222,11 +268,21 @@ async function endHold(hold: Hold, deps: Pick<HoldDeps, 'rpc' | 'move' | 'remove
   return { status: ok ? 200 : 500, body: { ok, hold_id: hold.id, state, ...(ok ? {} : { still_held: left, error: problems.join('; ') || 'A file is not where it should be' }) } }
 }
 
-export interface DueHoldCounts { due: number; deleted: number; failed: number; error?: string }
+export interface DueHoldCounts { due: number; deleted: number; failed: number; told: number; error?: string }
 
 /** The nightly job: deletes the files whose 30 days are over. What fails is tried again the next night. */
-export async function deleteDueHolds(deps: Pick<HoldDeps, 'rpc' | 'remove' | 'deleteVideo'>): Promise<DueHoldCounts> {
-  const counts: DueHoldCounts = { due: 0, deleted: 0, failed: 0 }
+export async function deleteDueHolds(deps: Pick<HoldDeps, 'rpc' | 'remove' | 'deleteVideo' | 'tellAuthor'>): Promise<DueHoldCounts> {
+  const counts: DueHoldCounts = { due: 0, deleted: 0, failed: 0, told: 0 }
+  // First whoever is still to be told: their days start with the email.
+  const waiting = await deps.rpc('file_hold_notices_waiting', {})
+  if (waiting.error) counts.error = `file_hold_notices_waiting: ${waiting.error.message}`
+  for (const id of (waiting.data ?? []) as string[]) {
+    try {
+      if ((await deps.tellAuthor(id)) === 'sent') counts.told++
+    } catch (err) {
+      counts.error = `${id}: ${err instanceof Error ? err.message : 'unknown'}`
+    }
+  }
   const { data, error } = await deps.rpc('file_holds_due', {})
   if (error) return { ...counts, error: `file_holds_due: ${error.message}` }
   const holds = (data ?? []) as Hold[]
@@ -255,7 +311,9 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
     if (!hold) return refuse('Hold not found', 404)
     if (hold.state === 'waiting') return waitingAnswer(hold)
     if (hold.state !== 'held') return { status: 200, body: { ok: false, hold_id: hold.id, state: hold.state, complete: false } }
-    return copiesAnswer(hold, deps)
+    const answer = await copiesAnswer(hold, deps)
+    answer.body.author = wouldTell(hold)
+    return answer
   }
 
   const adminId = uuid(input.admin_id)
@@ -310,6 +368,7 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
     if (input.answer_date != null && !(typeof input.answer_date === 'string' && DATE_RE.test(input.answer_date))) return refuse('answer_date must be YYYY-MM-DD')
     if (input.breaks_rules != null && typeof input.breaks_rules !== 'boolean') return refuse('breaks_rules must be true or false')
     if (input.founder_decided != null && typeof input.founder_decided !== 'boolean') return refuse('founder_decided must be true or false')
+    if (input.notice != null && (typeof input.notice !== 'object' || Array.isArray(input.notice))) return refuse('notice must be an object')
     if (input.file_ids != null && !(Array.isArray(input.file_ids) && input.file_ids.length > 0 && input.file_ids.every(uuid))) return refuse('file_ids must list file ids')
     const { data, error } = await deps.rpc('file_hold_release_start', {
       p_hold_id: holdId,
@@ -322,12 +381,22 @@ export async function handleFileHold(input: Record<string, unknown>, deps: HoldD
       p_case_number: typeof input.case_number === 'string' ? input.case_number : null,
       p_founder_decided: input.founder_decided ?? null,
       p_file_ids: input.file_ids ?? null,
+      p_notice: input.notice ?? null,
     })
     if (error) return refuse(error.message)
     const hold = data as Hold
     // Not illegal, but it breaks our rules: taken down now, deleted by the nightly job.
-    if (hold.state === 'waiting') return waitingAnswer(hold)
+    if (hold.state === 'waiting') return tellAndAnswer(hold, deps)
     return endHold(hold, deps)
+  }
+
+  // The silence ended, or a failed email should go now.
+  if (input.action === 'notify') {
+    const holdId = uuid(input.hold_id)
+    if (!holdId) return refuse('hold_id is required')
+    const { error } = await deps.rpc('file_hold_notice_now', { p_hold_id: holdId, p_admin_id: adminId, p_report_id: reportId })
+    if (error) return refuse(error.message)
+    return tellAndAnswer({ id: holdId, state: 'waiting', files: [] } as unknown as Hold, deps)
   }
 
   if (input.action === 'undo') {
@@ -348,23 +417,27 @@ export interface FileHoldReminderPayload {
   held_since: string
   /** 30, 60, 90: which reminder it is. */
   days: number
+  /** It came down and its author was not told yet: why. */
+  tell?: 'authority_silence' | 'risk' | null
 }
 
 // Spanish: only the founder reads it. It never says what the files are, nor how
 // many: one photo is two files. The days are said twice on purpose: an inbox
 // folds away a second email of the same case with the same words.
 export function fileHoldReminder(p: FileHoldReminderPayload): { subject: string; html: string; text: string } {
-  const title = 'Un caso con archivos retenidos'
-  const lead = `Los archivos de este caso están retenidos desde el ${diaUtc(new Date(p.held_since))}, hace ${p.days} días. Nadie puede abrirlos en Hockia y no se borran solos.`
-  const ask = 'Si la autoridad ya respondió por escrito, avísale a ingeniería. Si no, vuelve a preguntarle.'
+  const title = p.tell ? 'Falta avisarle a una persona' : 'Un caso con archivos retenidos'
+  const lead = p.tell ? 'Quitamos algo suyo y todavía no se lo dijimos. Sus archivos no se borran hasta que reciba el email.' : `Los archivos de este caso están retenidos desde el ${diaUtc(new Date(p.held_since))}, hace ${p.days} días. Nadie puede abrirlos en Hockia y no se borran solos.`
+  const ask = p.tell === 'risk' ? 'Si ya no hay riesgo, pide a ingeniería que envíe el email. Si todavía lo hay, no hagas nada.'
+    : p.tell === 'authority_silence' ? 'Pregúntale a la autoridad si ya se le puede avisar. Si responde que sí por escrito, pide a ingeniería que envíe el email.'
+    : 'Si la autoridad ya respondió por escrito, avísale a ingeniería. Si no, vuelve a preguntarle.'
   const foot = `Te lo recordamos cada 30 días. Este es el aviso de los ${p.days}\u00a0días.`
   const url = p.report_id ? `https://inhockia.com/admin/reports?reporte=${encodeURIComponent(p.report_id)}` : null
   const none = 'Este caso no tiene un reporte.'
   return {
-    subject: 'Un caso con archivos retenidos: vuelve a preguntar a la autoridad',
+    subject: p.tell ? 'Un caso con archivos retenidos: falta avisarle a la persona' : 'Un caso con archivos retenidos: vuelve a preguntar a la autoridad',
     html: emailShell({
       language: 'es',
-      preview: `Hace ${p.days} días. Vuelve a preguntar a la autoridad.`,
+      preview: p.tell ? `Hace ${p.days} días. Todavía no recibió el email.` : `Hace ${p.days} días. Vuelve a preguntar a la autoridad.`,
       inner: emailHeading(title, lead) + emailCard([emailSection('Qué hacer', ask), ...(url ? [] : [emailSection('Reporte', none)])]) + (url ? emailButton(url, 'Ver el reporte') : ''),
       footer: foot,
     }),

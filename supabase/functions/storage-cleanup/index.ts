@@ -27,7 +27,10 @@
  *  - held files whose 30 days are over (not illegal, but against our rules) are
  *    deleted last and counted under `holds` (_shared/file-hold.ts);
  *  - `{"only":"holds"}` runs just that last part and touches nothing else; any
- *    other `only` is refused, never read as "everything";
+ *    other `only`, or a body that is not a JSON object, is refused, never read
+ *    as "everything". An empty body, or `{}`, is everything (the nightly job);
+ *  - before that, whoever is still to be told that their content came down gets
+ *    the email (content-removed-email.ts), counted under `holds.told`;
  *  - success → processed_at set, last_error cleared; failure → attempts+1,
  *    last_error set. Never throws for a single bad row.
  *
@@ -40,6 +43,8 @@ import { assertServiceRole } from '../_shared/webhook-auth.ts'
 import { captureException } from '../_shared/sentry.ts'
 import { cleanUpVideos } from '../_shared/video-cleanup.ts'
 import { deleteDueHolds } from '../_shared/file-hold.ts'
+import { tellAuthorWith } from '../_shared/removal-notice-server.ts'
+import { readOnly } from './request.ts'
 import { deleteStreamAsset } from '../_shared/cloudflare-stream.ts'
 
 const GRACE_DAYS = 7
@@ -58,11 +63,11 @@ Deno.serve(async (req: Request) => {
   const unauthorized = assertServiceRole(req)
   if (unauthorized) return unauthorized
 
-  const { only } = ((await req.json().catch(() => null)) ?? {}) as { only?: unknown }
-  if (only !== undefined && only !== 'holds') return json({ error: 'only must be "holds"' }, 400)
+  const asked = readOnly(await req.text())
+  if ('error' in asked) return json(asked, 400)
 
   const supabase = getServiceClient()
-  if (only === 'holds') return json({ holds: await endDueHolds(supabase) })
+  if (asked.only === 'holds') return json({ holds: await endDueHolds(supabase) })
   const nowIso = new Date().toISOString()
 
   const { data: rows, error: selectError } = await supabase.rpc('storage_cleanup_eligible', {
@@ -113,6 +118,7 @@ async function endDueHolds(supabase: ReturnType<typeof getServiceClient>) {
     rpc: (name, args) => (supabase.rpc as any)(name, args),
     remove: async (bucket, paths) => ({ error: (await supabase.storage.from(bucket).remove(paths)).error }),
     deleteVideo: (uid) => deleteStreamAsset(uid, '[storage-cleanup]', { releasingHold: true }),
+    tellAuthor: tellAuthorWith(supabase, 'storage-cleanup'),
   })
   if (holds.error) captureException(new Error(holds.error), { tags: { fn: 'storage-cleanup', step: 'holds' } })
   return holds
