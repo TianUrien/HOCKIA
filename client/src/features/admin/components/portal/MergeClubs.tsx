@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { mergeClubs, previewMerge } from '../../api/clubsApi'
-import { crestText, leaguesText, lostText, mergeBlock, mergedText, type ClubPair, type MergePlan } from '../../lib/clubPairs'
+import { crestText, goneText, leaguesText, lostText, mergeBlock, mergedText, type ClubPair, type MergePlan } from '../../lib/clubPairs'
 import { countryName } from '../../lib/people'
 import { n } from '../../lib/portal'
 import { LINK_BUTTON, PRIMARY_BUTTON, TONAL_BUTTON } from '../../lib/portalStyles'
@@ -42,14 +42,14 @@ export function MergeClubs({ pair, kept: keptId, onClose, onDone }: { pair: Club
     <BottomSheet open onClose={() => { if (!busy) onClose() }} ariaLabel={`Unir ${kept.name}`} initialFocus="panel">
       <div className="px-6 pb-6 pt-1 text-[#17171C] sm:px-8" data-testid="merge-clubs">
         <h2 className="break-words text-[23px] font-bold leading-tight tracking-[-0.02em]">Unir {kept.name}</h2>
-        <p className="mt-1.5 text-[16px] text-[#5B5B66]">{kept.owned ? 'Queda el que tiene cuenta. ' : ''}Todo lo del otro pasa a este.</p>
+        <p className="mt-1.5 text-[16px] text-[#5B5B66]">{kept.owned ? 'Queda el que tiene cuenta. ' : ''}{goneText(kept, gone)}</p>
         {failed ? <p role="alert" className="mt-4 text-[16px]">No se pudo leer qué se mueve. <button type="button" onClick={() => void read(chosen)} className={LINK_BUTTON}>Probar de nuevo</button></p>
           : !plan ? <p role="status" className="py-6 text-[16px] text-[#5B5B66]">Cargando.</p>
             : plan.block ? <p role="alert" className="mt-4 text-[16px]">{mergeBlock(plan.block)}</p> : (
               <>
                 <dl className="mt-4 grid grid-cols-3 gap-2 sm:gap-2.5">
                   {([[plan.counts.profiles, 'perfil', 'perfiles'], [plan.counts.careers, 'trayectoria', 'trayectorias'], [plan.counts.opportunities, 'oportunidad', 'oportunidades']] as const).map(([count, one, many]) => (
-                    <div key={many} className="flex min-w-0 flex-col-reverse justify-end rounded-2xl bg-[#F6F6F8] px-2.5 py-3 sm:px-4 sm:py-3.5"><dt className="text-[14px] text-[#5B5B66] sm:text-[15.5px]">{count === 1 ? one : many}</dt><dd className="text-[23px] font-bold leading-tight">{n(count)}</dd></div>
+                    <div key={many} className="flex min-w-0 flex-col-reverse justify-end rounded-2xl bg-[#F6F6F8] px-2.5 py-3"><dt className="text-[14px] text-[#5B5B66]">{count === 1 ? one : many}</dt><dd className="text-[23px] font-bold leading-tight">{n(count)}</dd></div>
                   ))}
                 </dl>
                 {plan.choose && (

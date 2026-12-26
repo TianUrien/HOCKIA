@@ -24,6 +24,8 @@ export interface DirectoryChange {
   owner_photo: boolean
   /** This club went when it was merged with this other one. */
   merged_into?: string | null
+  /** This edit was made by a merge with this other club. */
+  merged_from?: string | null
   /** The crest that merge left without a club, while its file is kept. */
   spare_crest?: string | null
   /** Why it cannot be taken back. Null: it can. */
@@ -80,6 +82,7 @@ export function changeTitle(c: DirectoryChange): string {
   if (c.action === 'deleted') return `${what} ${c.kind === 'club' ? 'eliminado' : 'eliminada'}`
   const labels = changeLines(c).flatMap((l) => (l.label === 'Escudo' && c.owner_photo ? ['Escudo', 'Foto de la cuenta'] : [l.label]))
   const text = labels.map((l, i) => (i === 0 ? l : l.toLowerCase())).join(', ').replace(/, ([^,]*)$/, ' y $1')
+  if (c.merged_from) return `Al unirlo con ${c.merged_from}: ${text.toLowerCase()}`
   return `${c.kind === 'league' || c.kind === 'region' ? `${what}: ${text.toLowerCase()}` : text}${c.is_undo ? ' (deshecho)' : ''}`
 }
 

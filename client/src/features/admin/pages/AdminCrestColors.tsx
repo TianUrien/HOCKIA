@@ -34,10 +34,10 @@ export function AdminCrestColors() {
     void load()
   }
   return (
-    <ClubsListPage title="Colores de los escudos" intro="La portada de cada oportunidad usa los colores del escudo del club." notice={notice} error={null} ready={data != null} failed={failed} retry={() => void load()} testId="admin-crest-colours">
+    <ClubsListPage title="Colores de los escudos" intro="La portada de cada oportunidad usa los colores del escudo del club. Si no están guardados, cada teléfono los calcula y la portada tarda un momento en tomar el color." notice={notice} error={null} ready={data != null} failed={failed} retry={() => void load()} testId="admin-crest-colours">
       <Card>
         <p className="text-[21px] font-bold tracking-[-0.015em]">{data?.length ? `${some(data.length, 'escudo', 'escudos')} sin sus colores` : 'Todos los escudos tienen sus colores'}</p>
-        {Boolean(data?.length) && <button type="button" disabled={at != null} onClick={() => void run()} className={`${TONAL_BUTTON} mt-4`}>{at != null ? `Calculando ${n(at)} de ${n(data!.length)}` : 'Calcular'}</button>}
+        {Boolean(data?.length) && <button type="button" disabled={at != null} onClick={() => void run()} className={`${TONAL_BUTTON} mt-4`}>{at != null ? `Calculando ${n(at)} de ${n(data!.length)}` : 'Calcular y guardar'}</button>}
       </Card>
     </ClubsListPage>
   )

@@ -2,7 +2,7 @@
 import { deleteStorageObject } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
 import { CREST_PALETTE_VERSION } from '@/lib/crestPalette'
-import type { CrestColors } from '@/lib/crestColor'
+import { extractCrestColors, type CrestColors } from '@/lib/crestColor'
 import type { ClubPairs, MergePlan } from '../lib/clubPairs'
 import type { ClubAccount, ClubDetail, ClubRow, ClubsData, ClubToAssign, CrestNotice, CrestReason, LeaguesData, OpenClaim, OutsideAccount, SimilarClub } from '../lib/clubsPage'
 import { call } from './portalApi'
@@ -48,6 +48,16 @@ export const listCrestsWithoutColours = () => call<CrestWithoutColours[]>('admin
 export const saveCrestColours = (c: CrestWithoutColours, { color, palette }: CrestColors) => {
   const args = { p_crest_url: c.crest_url, p_color: color, p_palette: palette }
   return c.kind === 'profile' ? call<null>('admin_set_crest_colors', { ...args, p_profile_id: c.id }, true) : call<null>('admin_set_world_club_crest_colors', { ...args, p_world_club_id: c.id }, true)
+}
+
+/** The colours go with a crest that was just saved, for the covers. `owner`: it is also that account's photo. Never holds up or fails the save: the page of colours finds the ones missing. */
+export async function keepCrestColours(club: string, owner: string | null, url: string, file: File): Promise<void> {
+  try {
+    const colours = await extractCrestColors(file)
+    if (!colours) return
+    await saveCrestColours({ kind: 'world_club', id: club, crest_url: url }, colours)
+    if (owner) await saveCrestColours({ kind: 'profile', id: owner, crest_url: url }, colours)
+  } catch { /* said above */ }
 }
 
 const SIDE = 1024

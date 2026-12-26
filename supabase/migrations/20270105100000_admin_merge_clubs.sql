@@ -177,6 +177,7 @@ BEGIN
           'crest', (SELECT avatar_url FROM world_clubs WHERE id = p.club_id),
           'old', (SELECT fields FROM shown WHERE shown.id = p.id AND side = 'old'), 'new', (SELECT fields FROM shown WHERE shown.id = p.id AND side = 'new'),
           'merged_into', (SELECT coalesce(w.club_name, m.kept_name) FROM world_club_merges m LEFT JOIN world_clubs w ON w.id = m.kept_id WHERE m.gone_change = p.id),
+          'merged_from', (SELECT g.name FROM world_club_merges m JOIN world_directory_changes g ON g.id = m.gone_change WHERE m.kept_change = p.id),
           -- The crest a merge left without a club, while its file is there: an
           -- admin can delete it before the 12 months.
           'spare_crest', (SELECT p.old_data->>'avatar_url' FROM world_club_merges m

@@ -125,6 +125,7 @@ function Change({ c, busy, onUndo, onDropCrest }: { c: DirectoryChange; busy: bo
         {c.block == null
           ? <button type="button" disabled={busy} onClick={onUndo} aria-label={`${c.action === 'deleted' ? 'Recuperar' : 'Deshacer'}: ${c.name}, ${changeTitle(c)}`} className="min-h-11 text-[16px] font-semibold text-[#6C2BD9] hover:underline disabled:opacity-50">{c.action === 'deleted' ? 'Recuperar' : 'Deshacer'}</button>
           : why && <span className="text-[15px] text-[#5B5B66]">{why}</span>}
+        {c.merged_from && c.block == null && <span className="block text-[15px] leading-snug text-[#5B5B66]">Vuelven solo estos datos. Los perfiles se quedan en este club.</span>}
         {c.spare_crest && !asking && <button type="button" disabled={busy} onClick={() => setAsking(true)} aria-label={`Borrar el escudo que tenía ${c.name}`} className="block min-h-11 text-[16px] font-semibold text-[#6C2BD9] hover:underline disabled:opacity-50 lg:ml-auto">Borrar su escudo</button>}
       </div>
       {c.spare_crest && asking && (

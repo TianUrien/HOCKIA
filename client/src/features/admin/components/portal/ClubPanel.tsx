@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { WorldCrest } from '@/components/world/WorldUi'
 import { createWorldClub, deleteReplacedCrest, deleteWorldClub, getAllCountries, getWorldLeagues, getWorldProvinces, updateWorldClub } from '../../api/adminApi'
-import { crestProblem, dropUnsavedCrest, findClubAccounts, getClub, removeCrestForGood, setClubOwner, similarClubs, uploadCrest } from '../../api/clubsApi'
+import { crestProblem, dropUnsavedCrest, findClubAccounts, getClub, keepCrestColours, removeCrestForGood, setClubOwner, similarClubs, uploadCrest } from '../../api/clubsApi'
 import { CREST_REASONS, members, ownerBlock, saveError, whyNotDelete, type ClubAccount, type ClubDetail, type CrestNotice, type CrestReason, type SimilarClub } from '../../lib/clubsPage'
 import { countryName } from '../../lib/people'
 import { FIELD, LINK_BUTTON as LINK, PRIMARY_BUTTON as PRIMARY, SELECT, TONAL_BUTTON } from '../../lib/portalStyles'
@@ -112,6 +112,7 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
         try {
           uploaded = await uploadCrest(created.id, file)
           await updateWorldClub(created.id, { avatar_url: uploaded })
+          void keepCrestColours(created.id, null, uploaded, file)
           onChanged(`Listo. ${fields.club_name} está en el directorio.`); onClose()
         } catch {
           // The club exists now: from here on this panel corrects it.
@@ -125,6 +126,7 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
       const next = uploaded ?? crest
       const notice = `Listo. ${fields.club_name} quedó corregido.`
       await updateWorldClub(id, { ...fields, ...(!forGood && next !== club?.crest ? { avatar_url: next } : {}) })
+      if (!forGood && uploaded && file) void keepCrestColours(id, club?.owner?.id ?? null, uploaded, file)
       if (forGood) {
         const partly = async (text: string) => { onChanged(notice); await load(id); setError(text) }
         let result: Awaited<ReturnType<typeof removeCrestForGood>>
@@ -134,6 +136,7 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
           await partly('Los datos se guardaron, pero el escudo sigue igual. Prueba otra vez.')
           return
         }
+        if (uploaded && file) void keepCrestColours(id, club?.owner?.id ?? null, uploaded, file)
         const deleted = result.delete ? await deleteReplacedCrest(oldCrest) : false
         if (result.notice) { onChanged(deleted ? notice : `${notice} El archivo anterior no se borró: avísale a ingeniería.`); onNotice(result.notice); return }
         if (!deleted) {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { clubLine, crestText, leaguesText, lostText, mergedText, pairsTitle, placeLine, suggested, type ClubPair, type MergePlan, type PairClub } from '@/features/admin/lib/clubPairs'
+import { clubLine, crestText, goneText, leaguesText, lostText, mergedText, pairsTitle, placeLine, suggested, type ClubPair, type MergePlan, type PairClub } from '@/features/admin/lib/clubPairs'
 import { blockText, changeTitle, type DirectoryChange } from '@/features/admin/lib/clubs'
 
 const api = vi.hoisted(() => ({ getClubPairs: vi.fn(), setClubsApart: vi.fn(), previewMerge: vi.fn(), mergeClubs: vi.fn() }))
@@ -37,10 +37,14 @@ describe('the words of a pair', () => {
     expect(leaguesText(plan({ lost: [{ name: 'X', region: null, country: 'GB' }] }), even.a)).toBeNull()
     expect(lostText({ name: 'X', region: null, country: 'GB' })).toBe('X no se guarda, porque es de Reino Unido.')
     expect(crestText(plan({ crest: 'takes', owned: true }))).toBe('Toma el escudo del otro club. La foto de la cuenta no cambia.')
+    expect(goneText(owned.a, owned.b)).toBe('Todo lo de Club b pasa a este.')
+    expect(goneText(owned.a, { ...owned.b, name: 'club a ' })).toBe('Todo lo del club de Inglaterra pasa a este.')
+    expect(goneText(club('a', { region: 'Norte' }), club('b', { name: 'Club a' }))).toBe('Todo lo del club sin región pasa a este.')
     expect(mergedText('Club a', { profiles: 9, careers: 1, opportunities: 0 })).toBe('Listo. Club a queda como un solo club. Se pasaron 9 perfiles y 1 trayectoria.')
   })
   it('in Cambios it says with which club, and has no way back there', () => {
     const c = { kind: 'club', action: 'deleted', name: 'Club b', merged_into: 'Club a', old: null, new: null } as DirectoryChange
+    expect(changeTitle({ ...c, action: 'edited', merged_into: null, merged_from: 'Club b', old: { country_id: 'GB', avatar_url: null }, new: { country_id: 'GB-ENG', avatar_url: true } })).toBe('Al unirlo con Club b: país y escudo')
     expect(changeTitle(c)).toBe('Unido con Club a'); expect(blockText('merged')).toBe('Solo ingeniería lo puede separar')
   })
 })

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { WorldCrest } from '@/components/world/WorldUi'
 import { updateWorldClub } from '../api/adminApi'
-import { crestProblem, dropUnsavedCrest, getClubsPage, listClubs, uploadCrest, type ClubFilters } from '../api/clubsApi'
+import { crestProblem, dropUnsavedCrest, getClubsPage, keepCrestColours, listClubs, uploadCrest, type ClubFilters } from '../api/clubsApi'
 import { ClubPanel } from '../components/portal/ClubPanel'
 import { CrestNoticePanel } from '../components/portal/CrestNoticePanel'
 import { Card, Chip, InfoButton, PageState, TitledCard, Unread, pillLink } from '../components/portal/PortalParts'
@@ -127,6 +127,7 @@ function Crests({ c, onOpen, onDone, onAll }: { c: ClubsData['crests']; onOpen: 
     try {
       url = await uploadCrest(club.id, file)
       await updateWorldClub(club.id, { avatar_url: url })
+      void keepCrestColours(club.id, null, url, file)
       onDone(`Listo. ${club.name} ya tiene su escudo. Si te equivocaste, lo deshaces en Cambios.`)
     } catch {
       if (url) void dropUnsavedCrest(url)

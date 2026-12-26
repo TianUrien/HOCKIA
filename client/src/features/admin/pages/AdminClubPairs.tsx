@@ -36,7 +36,7 @@ export function AdminClubPairs() {
   return (
     <ClubsListPage
       title="Clubes que parecen repetidos" intro={data ? pairsIntro(pairs.length) : pairsIntro(0)} testId="admin-club-pairs"
-      notice={notice && <>{notice}{back && <> <button type="button" disabled={busy} onClick={() => void mark(back, false)} className={LINK}>Deshacer</button></>}</>}
+      notice={notice && <span className="flex flex-col items-start sm:flex-row sm:items-center sm:gap-4"><span>{notice}</span>{back && <button type="button" disabled={busy} onClick={() => void mark(back, false)} className={LINK}>Deshacer</button>}</span>}
       error={error} ready={data != null} failed={failed} retry={() => void load()}
     >
       <TitledCard label="Pares para comparar" title={pairsTitle(pairs)} explanation={PAIRS_EXPLAIN}>
@@ -47,19 +47,22 @@ export function AdminClubPairs() {
             const both = p.a.owned && p.b.owned
             return (
               <li key={key} className="border-t border-[#ECECF1] py-5">
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                  <p className="min-w-0 flex-1 basis-[200px] text-[16px] text-[#5B5B66]">{placeLine(p)}</p>
-                  <button type="button" disabled={busy} onClick={() => void mark(p, true)} aria-label={`No son el mismo: ${p.a.name} y ${p.b.name}`} className={LINK}>No son el mismo</button>
-                  <button type="button" disabled={busy || !kept || both} onClick={() => setMerge({ pair: p, kept: kept! })} aria-label={`Unir ${p.a.name} y ${p.b.name}`} className={TONAL_BUTTON}>Unir</button>
-                </div>
-                <div role="radiogroup" aria-label={`Cuál queda: ${p.a.name} o ${p.b.name}`} className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
-                  {[p.a, p.b].map((c) => {
-                    const other = c === p.a ? p.b : p.a
-                    return (
-                      <RadioCard key={c.id} name={key} checked={kept === c.id} disabled={both || (other.owned && !c.owned)} onPick={() => setPicked((x) => ({ ...x, [key]: c.id }))} lead={<WorldCrest src={c.crest} />}
-                        title={c.name} detail={clubLine(c, p)} note={other.owned && !c.owned ? 'No se puede elegir: el otro tiene cuenta.' : undefined} />
-                    )
-                  })}
+                {/* Choose first, act after: also for the keyboard. On a wide screen the buttons sit at the top right. */}
+                <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                  <p className="min-w-0 text-[16px] text-[#5B5B66]">{placeLine(p)}</p>
+                  <div role="radiogroup" aria-label={`Cuál queda: ${p.a.name} o ${p.b.name}`} className="grid grid-cols-1 gap-3 lg:col-span-2 lg:row-start-2 lg:grid-cols-2">
+                    {[p.a, p.b].map((c) => {
+                      const other = c === p.a ? p.b : p.a
+                      return (
+                        <RadioCard key={c.id} name={key} checked={kept === c.id} disabled={both || (other.owned && !c.owned)} onPick={() => setPicked((x) => ({ ...x, [key]: c.id }))} lead={<WorldCrest src={c.crest} />}
+                          title={c.name} detail={clubLine(c, p)} note={other.owned && !c.owned ? 'No se puede elegir: el otro tiene cuenta.' : undefined} />
+                      )
+                    })}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1 lg:col-start-2 lg:row-start-1">
+                    <button type="button" disabled={busy} onClick={() => void mark(p, true)} aria-label={`No son el mismo: ${p.a.name} y ${p.b.name}`} className={LINK}>No son el mismo</button>
+                    <button type="button" disabled={busy || !kept || both} onClick={() => setMerge({ pair: p, kept: kept! })} aria-label={`Unir ${p.a.name} y ${p.b.name}`} className={TONAL_BUTTON}>Unir</button>
+                  </div>
                 </div>
                 {both && <p className="mt-3 text-[16px] text-[#5B5B66]">Los dos tienen cuenta. Quítale el club a una de las dos antes de unirlos.</p>}
               </li>

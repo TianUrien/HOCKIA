@@ -60,6 +60,12 @@ export function pairsTitle(pairs: ClubPair[]): string {
 export const pairsIntro = (count: number) => (count === 0 ? 'Aquí aparecen los clubes con un nombre igual o muy parecido.'
   : `${count === 1 ? '1 par' : `${n(count)} pares`} con un nombre igual o muy parecido. Elige cuál queda y únelos, o marca que no son el mismo.`)
 
+/** Which one goes: there is no button to take it back. */
+export function goneText(kept: PairClub, gone: PairClub): string {
+  if (kept.name.trim().toLowerCase() !== gone.name.trim().toLowerCase()) return `Todo lo de ${gone.name} pasa a este.`
+  const where = kept.country !== gone.country ? countryName(gone.country) : gone.region
+  return where ? `Todo lo del club de ${where} pasa a este.` : 'Todo lo del club sin región pasa a este.'
+}
 /** Null: nothing to say, the leagues that are lost say it. */
 export function leaguesText(plan: MergePlan, kept: PairClub): string | null {
   const got = [plan.women, plan.men].filter((l) => l.from)

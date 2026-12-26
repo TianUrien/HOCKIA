@@ -87,6 +87,7 @@ BEGIN
   j := public.admin_get_world_changes(a);
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'rows') y WHERE y->>'merged_into' = 'Zzyx Probe' AND y->>'name' = 'Zzyx Probe HC' AND y->>'block' = 'merged' AND y->>'action' = 'deleted') THEN RAISE EXCEPTION 'FAIL: changes %', j; END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'rows') y WHERE y->>'merged_from' = 'Zzyx Probe HC' AND y->>'action' = 'edited' AND y->>'block' IS NULL) THEN RAISE EXCEPTION 'FAIL: the edit of the merge %', j; END IF;
   -- A crest that stays without a club can be deleted at once; one in use cannot.
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(j->'rows') y WHERE y->>'spare_crest' IS NOT NULL) THEN RAISE EXCEPTION 'FAIL: a crest in use is offered'; END IF;
   INSERT INTO world_clubs (club_id, club_name, club_name_normalized, country_id, province_id, avatar_url, created_by, created_from) VALUES ('zz4', 'Zzyx Probe Two', 'zzyx probe two', eng, reg, u || 'e.png', v_coach, 'admin') RETURNING id INTO e;
