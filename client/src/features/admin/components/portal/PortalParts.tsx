@@ -4,7 +4,7 @@
  */
 import { useId, useState, type ReactNode } from 'react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
-import { blockLabels, n, verdictWords, type Verdict } from '../../lib/portal'
+import { blockLabels, monthName, n, shortMonth, verdictWords, type Verdict } from '../../lib/portal'
 
 const FILL: Record<Verdict, string> = { green: '#15803D', yellow: '#F2B705', red: '#DC2626' }
 
@@ -24,7 +24,7 @@ const CHIP: Record<Verdict, string> = {
 }
 
 /** Status chip. `null` = not enough cases or nothing to compare with: grey, no verdict. */
-export function Chip({ tone, against, empty = 'Sin veredicto' }: { tone: Verdict | null; against: 'goal' | 'before'; empty?: string }) {
+export function Chip({ tone, against, empty = 'Sin veredicto', short = false }: { tone: Verdict | null; against: 'goal' | 'before'; empty?: string; short?: boolean }) {
   if (!tone) {
     return <span className="inline-flex h-[30px] flex-none items-center whitespace-nowrap rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">{empty}</span>
   }
@@ -36,7 +36,7 @@ export function Chip({ tone, against, empty = 'Sin veredicto' }: { tone: Verdict
       <span>
         {words.short}
         {/* Under 1280 the short word; the full phrase stays for screen readers. */}
-        {rest && <><span className="hidden xl:inline">{rest}</span><span className="sr-only xl:hidden">{rest}</span></>}
+        {rest && (short ? <span className="sr-only">{rest}</span> : <><span className="hidden xl:inline">{rest}</span><span className="sr-only xl:hidden">{rest}</span></>)}
       </span>
     </span>
   )
@@ -49,20 +49,87 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 /**
  * Meter against a goal: red up to three quarters of the goal, yellow up to the
  * goal, green after. The goal sits at 60% of the width; a value past the end
- * stays at the end with its number.
+ * stays at the end with its number. `bare`: the card already prints the number.
  */
-export function Meter({ value, goal }: { value: number; goal: number }) {
+export function Meter({ value, goal, bare = false, goalNote = '' }: { value: number; goal: number; bare?: boolean; goalNote?: string }) {
   const at = Math.min(100, Math.max(0.5, (value / goal) * 60))
   const label = Math.min(96, Math.max(2, at))
   return (
-    <div className="relative mb-3 mt-3.5 h-[74px]" role="img" aria-label={`${n(value)}. Meta ${n(goal)}.`}>
+    <div className={`relative mb-3 h-[74px] ${bare ? '-mt-3' : 'mt-3.5'}`} role="img" aria-label={`${n(value)}. Meta ${n(goal)}${goalNote}.`}>
       <div className="absolute left-0 top-[34px] h-3.5 rounded-l-[7px] bg-[#F6B5B5]" style={{ width: 'calc(45% - 2px)' }} />
       <div className="absolute top-[34px] h-3.5 bg-[#FADB74]" style={{ left: '45%', width: 'calc(15% - 2px)' }} />
       <div className="absolute right-0 top-[34px] h-3.5 rounded-r-[7px] bg-[#96D3AB]" style={{ left: '60%' }} />
-      <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[19px] font-extrabold" style={{ left: `${label}%` }}>{n(value)}</span>
+      {!bare && <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[19px] font-extrabold" style={{ left: `${label}%` }}>{n(value)}</span>}
       <span className="absolute top-[26px] h-[30px] w-1 -translate-x-1/2 rounded-sm bg-[#17171C] shadow-[0_0_0_2px_#fff]" style={{ left: `${at}%` }} />
-      <span className="absolute top-[56px] -translate-x-1/2 whitespace-nowrap text-[14.5px] text-[#5B5B66]" style={{ left: '60%' }}>Meta {n(goal)}</span>
+      <span className="absolute top-[56px] -translate-x-1/2 whitespace-nowrap text-[14.5px] text-[#5B5B66]" style={{ left: '60%' }}>Meta {n(goal)}{goalNote}</span>
     </div>
+  )
+}
+
+export interface MonthBar {
+  month: string
+  /** What the bar measures and prints. */
+  value: number
+  /** By the colour rule; null = a plain count, in violet. */
+  tone: Verdict | null
+  complete: boolean
+  /** For screen readers: "31 de 55". */
+  detail?: string
+}
+
+const LIGHT: Record<Verdict, string> = { green: '#96D3AB', yellow: '#FADB74', red: '#F6B5B5' }
+
+/** One bar a month. A month that is not over is lighter and has an asterisk. A list says the same for screen readers. */
+export function MonthBars({ bars, goal }: { bars: MonthBar[]; goal?: number }) {
+  const max = Math.max(1, goal ?? 0, ...bars.map((b) => b.value))
+  const height = (value: number) => Math.round((value / max) * 140)
+  return (
+    <div className="mt-4">
+      {/* With a goal, the bars leave room for its label on the left. */}
+      <div className={`relative flex h-[166px] items-end gap-2 border-b border-[#DEDEE4] ${goal != null ? 'pl-[62px]' : ''}`} aria-hidden="true">
+        {goal != null && (
+          <div className="absolute inset-x-0 z-10 border-t-2 border-dashed border-[#17171C]" style={{ bottom: height(goal) }}>
+            <span className="absolute bottom-0.5 left-0 text-[14.5px] font-bold leading-tight">Meta {n(goal)}</span>
+          </div>
+        )}
+        {bars.map((b) => {
+          const h = Math.max(2, height(b.value))
+          // Next to a goal line a tall bar carries its number inside, clear of the line.
+          const inside = goal != null && h >= 40
+          const white = inside && b.complete && b.tone !== 'yellow'
+          return (
+            <div key={b.month} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+              {!inside && <span className="relative z-10 mb-1 bg-white px-0.5 text-[15.5px] font-bold leading-none">{n(b.value)}</span>}
+              <span className={`flex w-full max-w-[62px] items-end justify-center rounded-t-md pb-2 text-[15.5px] font-bold leading-none ${white ? 'text-white' : 'text-[#17171C]'}`} style={{ height: h, padding: inside ? undefined : 0, background: b.tone ? (b.complete ? FILL : LIGHT)[b.tone] : b.complete ? '#6C2BD9' : '#C9B2F2' }}>{inside ? n(b.value) : null}</span>
+            </div>
+          )
+        })}
+      </div>
+      <div className={`mt-1.5 flex gap-2 text-center text-[14.5px] text-[#5B5B66] ${goal != null ? 'pl-[62px]' : ''}`} aria-hidden="true">
+        {bars.map((b) => <span key={b.month} className="min-w-0 flex-1">{shortMonth(b.month)}{b.complete ? '' : '*'}</span>)}
+      </div>
+      <ul className="sr-only">
+        {bars.map((b) => <li key={b.month}>{monthName(b.month)}{b.complete ? '' : ', sin completar'}: {n(b.value)}{b.detail ? ` (${b.detail})` : ''}</li>)}
+      </ul>
+    </div>
+  )
+}
+
+/** Horizontal bars with a name and a number. `muted`: we do not know the answer. */
+export function RowBars({ rows }: { rows: { label: string; n: number; tone?: 'muted' | 'green' }[] }) {
+  const max = Math.max(1, ...rows.map((r) => r.n))
+  return (
+    <dl className="mt-1">
+      {rows.map((r) => (
+        <div key={r.label} className="flex items-center gap-3 py-[9px]">
+          <dt className="w-[42%] flex-none text-[16px] leading-snug sm:w-[40%]">{r.label}</dt>
+          <span className="flex-1" aria-hidden="true">
+            {r.n > 0 && <span className={`block h-[18px] rounded-r-md ${r.tone === 'muted' ? 'bg-[#B8B8C1]' : r.tone === 'green' ? 'bg-[#15803D]' : 'bg-[#6C2BD9]'}`} style={{ width: `${(r.n / max) * 100}%`, minWidth: 2 }} />}
+          </span>
+          <dd className="w-14 flex-none text-right text-[16px] font-bold">{n(r.n)}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 

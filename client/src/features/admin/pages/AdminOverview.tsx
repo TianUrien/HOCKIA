@@ -9,9 +9,10 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { getToday } from '../api/portalApi'
 import {
-  answersCard, attentionRows, growthCard, longDay, monthName, n, returnCard, signingsCard, verdict,
+  answersCard, attentionRows, growthCard, longDay, n, returnCard, signingsCard, verdict,
   type CardText, type TodayData,
 } from '../lib/portal'
+import { GOAL_EXPLAIN } from '../lib/goalExplanations'
 import { BlockBars, Card, Chip, InfoButton, Meter, StatusIcon, Unread, type Explanation } from '../components/portal/PortalParts'
 
 const Legacy = lazyWithRetry(() => import('./AdminOverviewLegacy').then((m) => ({ default: m.AdminOverviewLegacy })))
@@ -191,54 +192,9 @@ function Plain({ label, value, detail, before, unit = '', explanation }: { label
   )
 }
 
-/** The colour rule said with the goal's own numbers. */
-function colourRule(goal: number, counted = false): string {
-  if (!counted) return `Verde: llega a ${n(goal)}. Amarillo: le falta hasta un cuarto, desde ${n(goal * 0.75)}. Rojo: menos de ${n(goal * 0.75)}.`
-  // Things that are counted one by one: whole numbers only.
-  const from = Math.ceil(goal * 0.75)
-  const yellow = from >= goal - 1 ? n(from) : from === goal - 2 ? `${n(from)} o ${n(goal - 1)}` : `de ${n(from)} a ${n(goal - 1)}`
-  return `Verde: llega a ${n(goal)}. Amarillo: ${yellow}. Rojo: menos de ${n(from)}.`
-}
-
-// The explanations. The three goals use the panels approved for Objetivos,
-// with today's numbers read from the same answer as the card.
+// The three goals use the panels approved for Objetivos (lib/goalExplanations).
 const EXPLAIN = {
-  answers: (d: TodayData): Explanation => ({
-    title: 'Postulaciones que los clubes responden en 14 días',
-    parts: [
-      ['Qué mide', 'Cuántas postulaciones reciben una decisión o un mensaje del club en 14 días.'],
-      ['Por qué importa', 'Sin respuesta no hay fichaje. Un jugador al que nadie contesta puede dejar de postularse.'],
-      ['Qué valida', 'Que los clubes participan, y no solo publican.'],
-      ['Qué no demuestra', 'Que la respuesta sea positiva. Un “esta vez no” también cuenta. Además, pocos clubes mueven mucho este número.'],
-      ['Por qué 60', 'Para que recibir respuesta sea lo normal.'],
-      ['Cuándo cambia de color', colourRule(60)],
-      ['Cómo se calcula', `Postulaciones enviadas hace 14 a 44 días.${d.answers ? ` Hoy: ${n(d.answers.answered)} respondidas de ${n(d.answers.sent)}.` : ''} Los cierres automáticos no cuentan.`],
-    ],
-  }),
-  signings: (d: TodayData): Explanation => ({
-    title: 'Jugadores que ficharon por un club',
-    parts: [
-      ['Qué mide', 'Fichajes que un club marcó en Hockia y que el jugador confirmó.'],
-      ['Por qué importa', 'Es el motivo por el que existe Hockia. Todo lo demás es un paso previo a que un jugador encuentre club.'],
-      ['Qué valida', 'Que Hockia logra fichajes reales, y no solo visitas o mensajes.'],
-      ['Qué no demuestra', 'Que sea fácil de repetir a gran escala. Y si alguien ficha y no lo confirma, no se cuenta.'],
-      ['Por qué 10', 'Uno puede ser casualidad. Diez, en 3 países o más, muestran que funciona en lugares distintos.'],
-      ['Cuándo cambia de color', colourRule(10, true)],
-      ['Cómo se calcula', `Total de fichajes confirmados por las dos partes desde el inicio.${d.signings ? ` Hoy: ${n(d.signings.confirmed)}.` : ''}`],
-    ],
-  }),
-  back: (d: TodayData): Explanation => ({
-    title: 'Personas nuevas que vuelven en su cuarta semana',
-    parts: [
-      ['Qué mide', 'Cuántas personas nuevas abren Hockia entre 21 y 27 días después de registrarse.'],
-      ['Por qué importa', 'Registrarse una vez es curiosidad. Volver casi un mes después indica que les sirve.'],
-      ['Qué valida', 'Que Hockia mantiene el interés. Si la gente no vuelve, sumar usuarios no alcanza.'],
-      ['Qué no demuestra', 'Por qué vuelven, ni si seguirán dentro de seis meses.'],
-      ['Por qué 40', 'La meta es sostener 40 aunque entre mucha más gente.'],
-      ['Cuándo cambia de color', colourRule(40)],
-      ['Cómo se calcula', `Por mes de registro.${d.return?.month && d.return.measurable != null && d.return.returned != null ? ` Hoy: ${n(d.return.returned)} de ${n(d.return.measurable)} personas de ${monthName(d.return.month)}${d.return.month_complete ? '' : ', un mes que todavía no está completo'}.` : ''}`],
-    ],
-  }),
+  ...GOAL_EXPLAIN,
   growth: (d: TodayData): Explanation => ({
     title: 'Crecimiento',
     parts: [
