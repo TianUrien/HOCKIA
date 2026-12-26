@@ -127,11 +127,20 @@ const OfferDetailPage = lazyWithRetry(() => import('@/pages/OfferDetailPage'))
 const AdminGuard = lazyWithRetry(() => import('@/features/admin/components/AdminGuard').then(m => ({ default: m.AdminGuard })))
 const AdminLayout = lazyWithRetry(() => import('@/features/admin/components/AdminLayout').then(m => ({ default: m.AdminLayout })))
 const AdminOverview = lazyWithRetry(() => import('@/features/admin/pages/AdminOverview').then(m => ({ default: m.AdminOverview })))
+const AdminGoals = lazyWithRetry(() => import('@/features/admin/pages/AdminGoals').then(m => ({ default: m.AdminGoals })))
+const AdminPeople = lazyWithRetry(() => import('@/features/admin/pages/AdminPeople').then(m => ({ default: m.AdminPeople })))
+const AdminPeopleCountries = lazyWithRetry(() => import('@/features/admin/pages/AdminPeopleCountries').then(m => ({ default: m.AdminPeopleCountries })))
+const AdminPeopleGender = lazyWithRetry(() => import('@/features/admin/pages/AdminPeopleGender').then(m => ({ default: m.AdminPeopleGender })))
 const AdminDataIssues = lazyWithRetry(() => import('@/features/admin/pages/AdminDataIssues').then(m => ({ default: m.AdminDataIssues })))
 const AdminDirectory = lazyWithRetry(() => import('@/features/admin/pages/AdminDirectory').then(m => ({ default: m.AdminDirectory })))
 const AdminAuditLog = lazyWithRetry(() => import('@/features/admin/pages/AdminAuditLog').then(m => ({ default: m.AdminAuditLog })))
 const AdminReports = lazyWithRetry(() => import('@/features/admin/pages/AdminReports').then(m => ({ default: m.AdminReports })))
 const AdminSettings = lazyWithRetry(() => import('@/features/admin/pages/AdminSettings').then(m => ({ default: m.AdminSettings })))
+const AdminOpportunitiesSummary = lazyWithRetry(() => import('@/features/admin/pages/AdminOpportunitiesSummary').then(m => ({ default: m.AdminOpportunitiesSummary })))
+const AdminUsage = lazyWithRetry(() => import('@/features/admin/pages/AdminUsage').then(m => ({ default: m.AdminUsage })))
+const AdminUsageRetention = lazyWithRetry(() => import('@/features/admin/pages/AdminUsageRetention').then(m => ({ default: m.AdminUsageRetention })))
+const AdminUsageActive = lazyWithRetry(() => import('@/features/admin/pages/AdminUsageActive').then(m => ({ default: m.AdminUsageActive })))
+const AdminUsageMessages = lazyWithRetry(() => import('@/features/admin/pages/AdminUsageMessages').then(m => ({ default: m.AdminUsageMessages })))
 const AdminOpportunities = lazyWithRetry(() => import('@/features/admin/pages/AdminOpportunities').then(m => ({ default: m.AdminOpportunities })))
 const AdminOpportunityDetail = lazyWithRetry(() => import('@/features/admin/pages/AdminOpportunityDetail').then(m => ({ default: m.AdminOpportunityDetail })))
 const AdminUsers = lazyWithRetry(() => import('@/features/admin/pages/AdminUsers').then(m => ({ default: m.AdminUsers })))
@@ -148,7 +157,13 @@ const AdminSignInTraffic = lazyWithRetry(() => import('@/features/admin/pages/Ad
 const AdminDiscovery = lazyWithRetry(() => import('@/features/admin/pages/AdminDiscovery').then(m => ({ default: m.AdminDiscovery })))
 const AdminDeviceUsers = lazyWithRetry(() => import('@/features/admin/pages/AdminDeviceUsers').then(m => ({ default: m.AdminDeviceUsers })))
 const AdminInvestorDashboard = lazyWithRetry(() => import('@/features/admin/pages/AdminInvestorDashboard').then(m => ({ default: m.AdminInvestorDashboard })))
-const AdminWorld = lazyWithRetry(() => import('@/features/admin/pages/AdminWorld'))
+const AdminClubChanges = lazyWithRetry(() => import('@/features/admin/pages/AdminClubChanges').then(m => ({ default: m.AdminClubChanges })))
+const AdminClubClaims = lazyWithRetry(() => import('@/features/admin/pages/AdminClubClaims').then(m => ({ default: m.AdminClubClaims })))
+const AdminClubAccounts = lazyWithRetry(() => import('@/features/admin/pages/AdminClubAccounts').then(m => ({ default: m.AdminClubAccounts })))
+const AdminClubPairs = lazyWithRetry(() => import('@/features/admin/pages/AdminClubPairs').then(m => ({ default: m.AdminClubPairs })))
+const AdminCrestColors = lazyWithRetry(() => import('@/features/admin/pages/AdminCrestColors').then(m => ({ default: m.AdminCrestColors })))
+const AdminLeagues = lazyWithRetry(() => import('@/features/admin/pages/AdminLeagues').then(m => ({ default: m.AdminLeagues })))
+const AdminClubsHome = lazyWithRetry(() => import('@/features/admin/pages/AdminClubsHome').then(m => ({ default: m.AdminClubsHome })))
 const AdminEmail = lazyWithRetry(() => import('@/features/admin/pages/AdminEmail').then(m => ({ default: m.AdminEmail })))
 const AdminEmailTemplateEditor = lazyWithRetry(() => import('@/features/admin/pages/AdminEmailTemplateEditor').then(m => ({ default: m.AdminEmailTemplateEditor })))
 const AdminOutreach = lazyWithRetry(() => import('@/features/admin/pages/AdminOutreach'))
@@ -647,7 +662,12 @@ function App() {
                 <Route path="/admin" element={<ErrorBoundary fallback={<RouteErrorFallback />}><AdminGuard><AdminLayout /></AdminGuard></ErrorBoundary>}>
                   <Route index element={<Navigate to="/admin/overview" replace />} />
                   <Route path="overview" element={<AdminOverview />} />
-                  <Route path="opportunities" element={<AdminOpportunities />} />
+                  <Route path="opportunities" element={<AdminOpportunitiesSummary />} />
+                  <Route path="usage" element={<AdminUsage />} />
+                  <Route path="usage/retention" element={<AdminUsageRetention />} />
+                  <Route path="usage/active" element={<AdminUsageActive />} />
+                  <Route path="usage/messages" element={<AdminUsageMessages />} />
+                  <Route path="opportunities/list" element={<AdminOpportunities />} />
                   <Route path="opportunities/:id" element={<AdminOpportunityDetail />} />
                   {/* Phase 2C: Player / Club / Brand Analytics consolidated
                       into a tabbed Users & Roles page. Old per-role URLs
@@ -699,8 +719,18 @@ function App() {
                   <Route path="funnels" element={<Navigate to="/admin/product-health/activation" replace />} />
                   <Route path="onboarding" element={<Navigate to="/admin/product-health/onboarding" replace />} />
                   <Route path="churn" element={<Navigate to="/admin/product-health/retention" replace />} />
+                  <Route path="goals" element={<AdminGoals />} />
+                  <Route path="people" element={<AdminPeople />} />
+                  <Route path="people/countries" element={<AdminPeopleCountries />} />
+                  <Route path="people/gender" element={<AdminPeopleGender />} />
                   <Route path="investors" element={<AdminInvestorDashboard />} />
-                  <Route path="world" element={<AdminWorld />} />
+                  <Route path="world" element={<AdminClubsHome />} />
+                  <Route path="world/pairs" element={<AdminClubPairs />} />
+                  <Route path="world/colours" element={<AdminCrestColors />} />
+                  <Route path="world/changes" element={<AdminClubChanges />} />
+                  <Route path="world/claims" element={<AdminClubClaims />} />
+                  <Route path="world/accounts" element={<AdminClubAccounts />} />
+                  <Route path="world/leagues" element={<AdminLeagues />} />
                   <Route path="data-issues" element={<AdminDataIssues />} />
                   <Route path="directory" element={<AdminDirectory />} />
                   <Route path="reports" element={<AdminReports />} />

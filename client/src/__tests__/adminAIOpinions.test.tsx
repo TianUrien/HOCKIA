@@ -37,23 +37,6 @@ vi.mock('@/lib/roleColors', () => ({
   getRoleBadgeClasses: () => 'role-badge',
 }))
 
-// Stub recharts so tests don't try to measure responsive container
-// dimensions in a happy-dom env.
-vi.mock('recharts', () => {
-  const Stub = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
-  return {
-    ResponsiveContainer: Stub,
-    LineChart: Stub,
-    Line: Stub,
-    BarChart: Stub,
-    Bar: Stub,
-    XAxis: Stub,
-    YAxis: Stub,
-    CartesianGrid: Stub,
-    Tooltip: Stub,
-    Legend: Stub,
-  }
-})
 
 import { AdminAIOpinions } from '@/features/admin/pages/AdminAIOpinions'
 

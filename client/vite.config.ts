@@ -54,16 +54,12 @@ export default defineConfig(({ mode, command }) => {
   /** Dynamically-imported deps that must NEVER be folded into `vendor`.
    *  `vendor` is modulepreloaded by index.html, so landing here silently
    *  makes a deliberately code-split dependency eager. */
-  // recharts moved here from a manual 'charts' group (2026-07-29): with the
-  // manual group, rolldown deduplicated React ITSELF into the charts chunk
-  // (jsx-runtime/createContext lived there), so all ~100 chunks statically
-  // imported 372KB of admin-only charting to reach the jsx helper — putting
-  // recharts in the critical path of every page. As a lazy-only dep it stays
-  // inside the admin pages' own dynamic chunks where it belongs.
+  // Never pull such a dep into a manual group instead: with one (recharts, 2026-07-29,
+  // since removed) rolldown put React itself in that chunk and every page paid for it.
   // papaparse (admin CSV import) and tus-js-client + its deps (video upload, now a
   // dynamic import in lib/uploadManager.ts) added 2026-09-25: both sat in the eager
   // vendor chunk, costing ~21KB of first-load gzip no visitor needs on first paint.
-  const LAZY_ONLY_DEPS = /node_modules\/(posthog-js|recharts|d3-|victory|papaparse|tus-js-client|js-base64|buffer-from|lodash\.throttle|proper-lockfile|url-parse|requires-port|querystringify|combine-errors|is-stream)\//
+  const LAZY_ONLY_DEPS = /node_modules\/(posthog-js|papaparse|tus-js-client|js-base64|buffer-from|lodash\.throttle|proper-lockfile|url-parse|requires-port|querystringify|combine-errors|is-stream)\//
 
   return {
     plugins: [
@@ -98,8 +94,7 @@ export default defineConfig(({ mode, command }) => {
           globPatterns: ['**/*.{js,css,html,ico,svg,woff2}', 'assets/*.json'],
           // PERF (Lighthouse 2026-07-29): the precache was 266 entries /
           // 7.6MB, downloaded in the background on a first-time visitor's
-          // landing view — competing with the LCP image on mobile radio
-          // (an admin-only recharts chunk showed up in the landing trace).
+          // landing view — competing with the LCP image on mobile radio.
           // Heavy lazy chunks are excluded from INSTALL-time precache and
           // picked up by the runtime route below on first actual use.
           // UPDATE SPEED (2026-11-25): only the app SHELL is precached — the JS
@@ -119,7 +114,6 @@ export default defineConfig(({ mode, command }) => {
           ],
           globIgnores: [
             '**/*.map',            // source maps are uploaded to Sentry, never served
-            '**/charts-*.js',      // recharts — admin dashboards only
             '**/Admin*-*.js',      // every /admin page chunk
             '**/posthog-*.js',     // consent-gated; never needed pre-consent
           ],
@@ -198,7 +192,7 @@ export default defineConfig(({ mode, command }) => {
           // app.html is NOT a Vite input — scripts/prerender-landing.mjs
           // writes it post-build as a byte-copy of the built shell (a second
           // Vite HTML input flips rolldown-vite into eager <script> tags for
-          // every shared chunk — +110KB charts on cold load; learned the
+          // every shared chunk — +110KB on cold load; learned the
           // hard way 2026-07-29). The SW fetches it at install time.
           additionalManifestEntries: [{ url: '/app.html', revision: String(Date.now()) }],
           // llms.txt is a text file for AI crawlers, never the app shell.
@@ -259,25 +253,6 @@ export default defineConfig(({ mode, command }) => {
       // maps at all when uploads are off (CI, local, native without a token).
       sourcemap: enableSentryUploads ? 'hidden' : false,
       chunkSizeWarningLimit: 700,
-      // Strip admin-only chunks from the entry HTML's modulepreload list.
-      // Vite's default preload logic is aggressive: it preloads every chunk
-      // reachable through the dynamic-import graph from the entry, so users
-      // who never visit the admin dashboard still paid the download cost of
-      // `charts-*.js` (recharts + d3, ~110 KB gzip) on every cold load. Those
-      // chunks remain available — admin pages fetch them on demand when the
-      // lazy boundary fires. We only skip the *preload hint* on the HTML.
-      //
-      // Do NOT filter on js hosts: inside the dynamic-import graph the
-      // preload is already correctly scoped to the consumer chunk.
-      modulePreload: {
-        resolveDependencies(_filename, deps, { hostType }) {
-          if (hostType !== 'html') return deps
-          // (?:^|\/) not \/: the multi-input build (app.html) emits
-          // RELATIVE dep paths, and the old leading-slash pattern silently
-          // stopped matching — recharts leaked back into every cold load.
-          return deps.filter(dep => !/(?:^|\/)(assets\/)?charts-/.test(dep))
-        },
-      },
       rollupOptions: {
         output: {
           manualChunks(id) {

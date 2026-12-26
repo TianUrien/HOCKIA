@@ -15,6 +15,7 @@
  *
  * - A country name slug (/world/argentina) gets a 301 to its ISO-2 URL,
  *   the canonical form the app already uses.
+ * - A club that was merged with another one gets a 301 to the one that stayed.
  * - A real country not curated in the directory, an unknown slug and an
  *   unknown club get the shell with noindex (status 200 so the app still
  *   renders its own empty state).
@@ -120,7 +121,12 @@ async function club(id: string, shell: string, siteUrl: string, clientIp: string
   }>(`world_clubs?select=id,club_name,avatar_url,is_claimed,country_id,province_id,men_league_id,women_league_id&id=eq.${id}&limit=1`)
   if (rows === null) return { kind: 'noindex', why: 'lookup-failed' }
   const c = rows[0]
-  if (!c) return { kind: 'noindex', why: 'unknown-club' }
+  if (!c) {
+    // Merged with another club: its old link goes to the one that stayed.
+    const moved = await rest<{ club_id: string }>(`world_club_redirects?select=club_id&old_id=eq.${id}&limit=1`)
+    if (moved?.[0]) return { kind: 'redirect', to: `/world/clubs/${moved[0].club_id}` }
+    return { kind: 'noindex', why: 'unknown-club' }
+  }
 
   const leagueIds = [c.men_league_id, c.women_league_id].filter((v): v is number => typeof v === 'number')
   const [openRoles, countryRows, provinceRows, leagueRows] = await Promise.all([
