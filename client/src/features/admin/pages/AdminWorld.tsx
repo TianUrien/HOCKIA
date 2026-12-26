@@ -64,7 +64,7 @@ type WorldTab = 'clubs' | 'leagues' | 'regions' | 'claims'
 
 export default function AdminWorld() {
   // Tab state
-  const [activeTab, setActiveTab] = useState<WorldTab>('clubs')
+  const [activeTab, setActiveTab] = useState<WorldTab>(() => { const asked = new URLSearchParams(window.location.search).get('tab'); return asked === 'leagues' || asked === 'regions' || asked === 'claims' ? asked : 'clubs' })
 
   // Data state
   const [clubs, setClubs] = useState<WorldClub[]>([])

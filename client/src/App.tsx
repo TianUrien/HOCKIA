@@ -153,6 +153,7 @@ const AdminDiscovery = lazyWithRetry(() => import('@/features/admin/pages/AdminD
 const AdminDeviceUsers = lazyWithRetry(() => import('@/features/admin/pages/AdminDeviceUsers').then(m => ({ default: m.AdminDeviceUsers })))
 const AdminInvestorDashboard = lazyWithRetry(() => import('@/features/admin/pages/AdminInvestorDashboard').then(m => ({ default: m.AdminInvestorDashboard })))
 const AdminClubChanges = lazyWithRetry(() => import('@/features/admin/pages/AdminClubChanges').then(m => ({ default: m.AdminClubChanges })))
+const AdminClubsHome = lazyWithRetry(() => import('@/features/admin/pages/AdminClubsHome').then(m => ({ default: m.AdminClubsHome })))
 const AdminWorld = lazyWithRetry(() => import('@/features/admin/pages/AdminWorld'))
 const AdminEmail = lazyWithRetry(() => import('@/features/admin/pages/AdminEmail').then(m => ({ default: m.AdminEmail })))
 const AdminEmailTemplateEditor = lazyWithRetry(() => import('@/features/admin/pages/AdminEmailTemplateEditor').then(m => ({ default: m.AdminEmailTemplateEditor })))
@@ -709,7 +710,8 @@ function App() {
                   <Route path="people/countries" element={<AdminPeopleCountries />} />
                   <Route path="people/gender" element={<AdminPeopleGender />} />
                   <Route path="investors" element={<AdminInvestorDashboard />} />
-                  <Route path="world" element={<AdminWorld />} />
+                  <Route path="world" element={<AdminClubsHome />} />
+                  <Route path="world/before" element={<AdminWorld />} />
                   <Route path="world/changes" element={<AdminClubChanges />} />
                   <Route path="data-issues" element={<AdminDataIssues />} />
                   <Route path="directory" element={<AdminDirectory />} />

@@ -1,0 +1,51 @@
+/** Clubes: the page's reads, and saving a crest or who runs a club. */
+import { deleteStorageObject } from '@/lib/storage'
+import { supabase } from '@/lib/supabase'
+import type { ClubAccount, ClubDetail, ClubRow, ClubsData, SimilarClub } from '../lib/clubsPage'
+import { call } from './portalApi'
+
+export interface ClubFilters { search: string; country: number | null; owned: boolean | null; crest: boolean | null; invite: boolean }
+
+export const getClubsPage = () => call<ClubsData>('admin_get_clubs')
+export const listClubs = (f: ClubFilters, limit: number, offset: number) => call<{ total: number; rows: ClubRow[] }>('admin_list_clubs', {
+  p_search: f.search, p_country_id: f.country, p_owned: f.owned, p_crest: f.crest, p_invite: f.invite, p_limit: limit, p_offset: offset,
+})
+export const getClub = (id: string) => call<ClubDetail>('admin_get_club', { p_id: id })
+export const similarClubs = (name: string, country: number) => call<SimilarClub[]>('admin_similar_clubs', { p_name: name, p_country_id: country })
+export const findClubAccounts = (search: string) => call<ClubAccount[]>('admin_find_club_accounts', { p_search: search })
+/** `profile` null: nobody runs it. */
+export const setClubOwner = (club: string, profile: string | null) => call<{ done: boolean; block?: string; club?: string }>('admin_set_club_owner', { p_club_id: club, p_profile_id: profile })
+
+const SIDE = 1024
+/** The whole crest in a square, never cut: what is left around it stays see-through. */
+async function wholeSquare(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = new Image()
+    await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new Error('Unreadable image')); img.src = url })
+    const side = Math.min(SIDE, Math.max(img.naturalWidth, img.naturalHeight))
+    const scale = side / Math.max(img.naturalWidth, img.naturalHeight)
+    const canvas = document.createElement('canvas')
+    canvas.width = side; canvas.height = side
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('No canvas')
+    const w = img.naturalWidth * scale; const h = img.naturalHeight * scale
+    ctx.drawImage(img, (side - w) / 2, (side - h) / 2, w, h)
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No image'))), 'image/png'))
+  } finally { URL.revokeObjectURL(url) }
+}
+
+/** Null: the file can be used. */
+export function crestProblem(file: File): string | null {
+  if (!['image/jpeg', 'image/png'].includes(file.type)) return 'El escudo tiene que ser JPG o PNG.'
+  return file.size > 5 * 1024 * 1024 ? 'El archivo pesa más de 5 MB. Elige uno más liviano.' : null
+}
+
+export async function uploadCrest(clubId: string, file: File): Promise<string> {
+  const path = `${clubId}/${Date.now()}.png`
+  const { error } = await supabase.storage.from('world-club-logos').upload(path, await wholeSquare(file), { upsert: true, cacheControl: '31536000', contentType: 'image/png' })
+  if (error) throw error
+  return supabase.storage.from('world-club-logos').getPublicUrl(path).data.publicUrl
+}
+/** The file of a crest that was never saved on a club. */
+export const dropUnsavedCrest = (url: string) => deleteStorageObject({ bucket: 'world-club-logos', publicUrl: url, context: 'admin-drop-unsaved-crest' })

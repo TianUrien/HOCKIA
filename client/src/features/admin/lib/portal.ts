@@ -242,7 +242,7 @@ export const SECTIONS: PortalSection[] = [
     { path: '/admin/devices', label: 'Dispositivos', detail: 'Quién usa cada dispositivo' },
     { path: '/admin/ecosystem', label: 'Alcance', detail: 'Cuánto del hockey del mundo está en Hockia' },
   ] },
-  // Clubes opens today's clubs directory until its own page is built.
+  // The page of before stays at /admin/world/before until this one covers it all.
   { key: 'clubes', label: 'Clubes', detail: 'Clubes, ligas y regiones del mundo', to: '/admin/world', old: [] },
   { key: 'oportunidades', label: 'Oportunidades', detail: 'Del interés al fichaje', to: '/admin/opportunities', old: [] },
   { key: 'uso', label: 'Uso', detail: 'Qué hacen y si vuelven', to: waiting('uso'), old: [
