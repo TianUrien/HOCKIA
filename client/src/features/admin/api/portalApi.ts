@@ -4,6 +4,7 @@
  */
 import { supabase } from '@/lib/supabase'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
+import type { DirectoryChanges } from '../lib/clubs'
 import type { GoalsData } from '../lib/goals'
 import type { TodayData } from '../lib/portal'
 import type { CountriesData, GenderData, UsersData } from '../lib/people'
@@ -56,6 +57,10 @@ export const getGoals = () => call<GoalsData>('admin_get_goals')
 export const getUsers = () => call<UsersData>('admin_get_users')
 export const getUsersCountries = () => call<CountriesData>('admin_get_users_countries')
 export const getUsersGender = () => call<GenderData>('admin_get_users_gender')
+
+/** Clubes: what was corrected in the directory. */
+export const getDirectoryChanges = (clubId: string | null, limit: number) => call<DirectoryChanges>('admin_get_world_changes', { p_club_id: clubId, p_limit: Math.min(limit, 100) })
+export const undoDirectoryChange = (id: number) => call<{ done: boolean; block?: string }>('admin_undo_world_change', { p_change_id: id })
 
 /** Seguridad. Always read fresh: a decision changes it. */
 export const getSafety = () => call<SafetyData>('admin_get_safety')

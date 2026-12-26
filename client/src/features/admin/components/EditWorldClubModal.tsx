@@ -23,7 +23,6 @@ import type {
 } from '../types'
 import { logger } from '@/lib/logger'
 import { supabase } from '@/lib/supabase'
-import { deleteStorageObject } from '@/lib/storage'
 import { optimizeAvatarImage } from '@/lib/imageOptimization'
 
 interface EditWorldClubModalProps {
@@ -49,7 +48,6 @@ export function EditWorldClubModal({
   const [menLeagueId, setMenLeagueId] = useState<number | null>(null)
   const [womenLeagueId, setWomenLeagueId] = useState<number | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
-  const [originalAvatarUrl, setOriginalAvatarUrl] = useState<string | null>(null)
 
   // Dropdown data
   const [countries, setCountries] = useState<WorldCountry[]>([])
@@ -87,7 +85,6 @@ export function EditWorldClubModal({
         setMenLeagueId(club.men_league_id)
         setWomenLeagueId(club.women_league_id)
         setAvatarUrl(club.avatar_url ?? null)
-        setOriginalAvatarUrl(club.avatar_url ?? null)
       } else {
         // Creating new club
         setClubName('')
@@ -96,7 +93,6 @@ export function EditWorldClubModal({
         setMenLeagueId(null)
         setWomenLeagueId(null)
         setAvatarUrl(null)
-        setOriginalAvatarUrl(null)
       }
       setError(null)
       loadCountries()
@@ -167,15 +163,9 @@ export function EditWorldClubModal({
     }
   }
 
-  const handleRemoveAvatar = async () => {
-    if (avatarUrl && !avatarUrl.startsWith('blob:')) {
-      // Delete from storage
-      await deleteStorageObject({
-        bucket: 'world-club-logos',
-        publicUrl: avatarUrl,
-        context: 'admin-remove-club-logo',
-      })
-    }
+  // The file stays: "Cambios" can put the crest back. The server deletes
+  // replaced files after 12 months.
+  const handleRemoveAvatar = () => {
     setAvatarUrl(null)
     pendingFileRef.current = null
   }
@@ -282,15 +272,6 @@ export function EditWorldClubModal({
           pendingFileRef.current = null
         }
       } else {
-        // Delete old avatar from storage if it was replaced or removed
-        if (originalAvatarUrl && originalAvatarUrl !== avatarUrl) {
-          await deleteStorageObject({
-            bucket: 'world-club-logos',
-            publicUrl: originalAvatarUrl,
-            context: 'admin-replace-club-logo',
-          })
-        }
-
         // Update existing club
         await updateWorldClub(club.id, {
           club_name: clubName.trim(),

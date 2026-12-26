@@ -9,6 +9,7 @@
  * regenerating types with `supabase gen types typescript`, these can be simplified.
  */
 
+import { inUseText } from '../lib/clubs'
 import type { TablesUpdate } from '@/lib/database.types'
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
@@ -825,7 +826,7 @@ export async function deleteWorldClub(clubId: string): Promise<void> {
     .delete()
     .eq('id', clubId)
 
-  if (error) throw new Error(`Failed to delete world club: ${error.message}`)
+  if (error) throw new Error(inUseText(error) ?? `Failed to delete world club: ${error.message}`)
 }
 
 /**
@@ -1234,8 +1235,7 @@ export async function updateWorldLeague(
 }
 
 /**
- * Delete a league (admin only)
- * Note: FK ON DELETE SET NULL means clubs referencing this league will have their league set to null
+ * Delete a league (admin only). The server refuses while a club or a member uses it.
  */
 export async function deleteWorldLeague(leagueId: number): Promise<void> {
   const { error } = await supabase
@@ -1243,7 +1243,7 @@ export async function deleteWorldLeague(leagueId: number): Promise<void> {
     .delete()
     .eq('id', leagueId)
 
-  if (error) throw new Error(`Failed to delete league: ${error.message}`)
+  if (error) throw new Error(inUseText(error) ?? `Failed to delete league: ${error.message}`)
 }
 
 // ============================================================================
@@ -1353,8 +1353,7 @@ export async function updateWorldProvince(
 
 /**
  * Delete a province/region (admin only)
- * Note: FK ON DELETE CASCADE will delete all leagues in this region.
- * FK ON DELETE SET NULL will unlink clubs from this region.
+ * The server refuses while it has leagues, clubs or members.
  */
 export async function deleteWorldProvince(provinceId: number): Promise<void> {
   const { error } = await supabase
@@ -1362,30 +1361,7 @@ export async function deleteWorldProvince(provinceId: number): Promise<void> {
     .delete()
     .eq('id', provinceId)
 
-  if (error) throw new Error(`Failed to delete region: ${error.message}`)
-}
-
-/**
- * Get counts of leagues and clubs in a province (for delete confirmation)
- */
-export async function getWorldProvinceRelationCounts(
-  provinceId: number
-): Promise<{ leagueCount: number; clubCount: number }> {
-  const [leagueResult, clubResult] = await Promise.all([
-    supabase
-      .from('world_leagues')
-      .select('*', { count: 'exact', head: true })
-      .eq('province_id', provinceId),
-    supabase
-      .from('world_clubs')
-      .select('*', { count: 'exact', head: true })
-      .eq('province_id', provinceId),
-  ])
-
-  return {
-    leagueCount: leagueResult.count ?? 0,
-    clubCount: clubResult.count ?? 0,
-  }
+  if (error) throw new Error(inUseText(error) ?? `Failed to delete region: ${error.message}`)
 }
 
 // ============================================================================
