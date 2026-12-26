@@ -199,7 +199,7 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                     <button type="button" disabled={busy} onClick={() => pickerRef.current?.click()} className={TONAL_BUTTON}>{shown ? 'Cambiar el escudo' : 'Subir el escudo'}</button>
                     {shown && <button type="button" disabled={busy} onClick={() => { setFile(null); setCrest(null) }} className={LINK} aria-label="Quitar el escudo">Quitar</button>}
-                    {!shown && club?.owner?.photo && <button type="button" disabled={busy} onClick={() => setCrest(club.owner!.photo)} className={LINK}>Usar la foto de la cuenta</button>}
+                    {!shown && club?.owner?.photo && club.owner.photo !== club.crest && <button type="button" disabled={busy} onClick={() => setCrest(club.owner!.photo)} className={LINK}>Usar la foto de la cuenta</button>}
                   </div>
                   <p className="mt-1 text-[15px] text-[#5B5B66]">{club?.crest && !shown ? 'El club queda sin escudo.' : club?.owner && shown && shown !== club.crest && shown !== club.owner.photo ? `También cambia la foto de la cuenta que lo administra.${account && dropOld ? '' : ' Al club no se le avisa.'}` : 'JPG o PNG, hasta 5 MB. Se ve entero.'}</p>
                 </div>
