@@ -803,16 +803,15 @@ export async function updateWorldClub(
 }
 
 /**
- * Deletes the file of a crest that is no longer the club's. The account that
- * runs the club may still show that same file as its photo: it is taken off
- * first, so that nothing points to a file that is gone. False: not deleted.
+ * Deletes the file of a crest that is no longer the club's. Never one that an
+ * account still shows as its photo: that is the member's content, and taking it
+ * off means telling them why (Legal, 2026-12-26).
  */
-export async function deleteReplacedCrest(club: Pick<WorldClub, 'claimed_profile_id'>, url: string): Promise<boolean> {
-  if (club.claimed_profile_id) {
-    const { error } = await supabase.from('profiles').update({ avatar_url: null }).eq('id', club.claimed_profile_id).eq('avatar_url', url)
-    if (error) return false
-  }
-  return deleteStorageObject({ bucket: 'world-club-logos', publicUrl: url, context: 'admin-delete-replaced-crest' })
+export async function deleteReplacedCrest(url: string): Promise<'deleted' | 'in_use' | 'failed'> {
+  const { data: inUse, error } = await adminRpc('admin_world_crest_in_use', { p_url: url })
+  if (error) return 'failed'
+  if (inUse) return 'in_use'
+  return (await deleteStorageObject({ bucket: 'world-club-logos', publicUrl: url, context: 'admin-delete-replaced-crest' })) ? 'deleted' : 'failed'
 }
 
 /**

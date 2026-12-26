@@ -287,9 +287,12 @@ export function EditWorldClubModal({
           avatar_url: avatarUrl,
         })
         if (oldCrest && deleteOldCrest) {
-          if (!(await deleteReplacedCrest(club, oldCrest))) {
+          const result = await deleteReplacedCrest(oldCrest)
+          if (result !== 'deleted') {
             onSaved()
-            setError('El club se guardó, pero el archivo del escudo anterior no se borró. Prueba otra vez.')
+            setError(result === 'in_use'
+              ? 'El club se guardó, pero el archivo no se borró: una cuenta todavía lo usa como foto. Escríbele para explicarle el motivo y pedirle que la cambie. Si puede ser de un menor o un delito grave, no le escribas y sigue la guía de casos graves en Seguridad.'
+              : 'El club se guardó, pero el archivo del escudo anterior no se borró. Prueba otra vez.')
             return
           }
         }

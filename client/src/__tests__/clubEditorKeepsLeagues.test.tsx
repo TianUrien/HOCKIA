@@ -80,13 +80,15 @@ describe('the club editor keeps what the club has', () => {
     })
 
     it('is deleted when asked, after saving, and a failure is said', async () => {
-      api.deleteReplacedCrest.mockResolvedValue(false)
+      api.deleteReplacedCrest.mockResolvedValueOnce('failed').mockResolvedValueOnce('in_use')
       open()
       fireEvent.click(await screen.findByRole('button', { name: /Remove/ }))
       fireEvent.click(choice()!)
       save()
       expect(await screen.findByText(/el archivo del escudo anterior no se borró/)).toBeInTheDocument()
-      expect(api.deleteReplacedCrest).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), crest)
+      expect(api.deleteReplacedCrest).toHaveBeenCalledWith(crest)
+      save()
+      expect(await screen.findByText(/una cuenta todavía lo usa como foto/)).toBeInTheDocument()
     })
   })
 })
