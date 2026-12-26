@@ -225,7 +225,7 @@ export function playersCard(p: NonNullable<UsersData['players']>): { title: stri
       ? `El ${percent(side === 'men' ? p.men : p.women, total)} son ${side === 'men' ? 'hombres' : 'mujeres'}, y los clubes ${side === 'men' ? 'los' : 'las'} buscan en el ${percent(side === 'men' ? p.open_men : p.open_women, p.open_roles)} de sus oportunidades`
       : p.men === 0 || p.women === 0 ? 'Qué jugadores hay' : p.men >= p.women ? comparison(p.men, p.women, 'jugadores', 'jugadoras') : comparison(p.women, p.men, 'jugadoras', 'jugadores'),
     total,
-    chip: !comparable ? { tone: null, say: 'Sin comparación' } : side ? { tone: side === 'men' ? men : women, say: `Faltan ${who}` } : { tone: 'green', say: 'Alcanzan' },
+    chip: !comparable ? { tone: null, say: 'Sin comparación' } : side ? { tone: side === 'men' ? men : women, say: `Faltan ${who}` } : { tone: 'green', say: 'Hay suficientes' },
     genders: [row('Hombres', p.men, p.open_men, men), row('Mujeres', p.women, p.open_women, women), ...(p.no_gender > 0 ? [row('Sin dato', p.no_gender, null)] : [])],
     positions: [
       ...Object.keys(POSITIONS).map((key) => row(POSITIONS[key], p.positions[key] ?? 0, p.open_positions[key] ?? 0)).sort((a, b) => b.n - a.n),

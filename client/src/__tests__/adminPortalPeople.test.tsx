@@ -97,7 +97,7 @@ describe('Usuarios rules', () => {
     expect(card.positions.map((x) => [x.label, x.wanted, x.verdict])[0]).toEqual(['Mediocampo', 27, null])
     expect(card.note).toBe('De 66 oportunidades abiertas para jugadores. El 5% es para equipos mixtos.')
     expect(playersCard({ ...p, men: 100, women: 555, open_men: 50, open_women: 10 })).toMatchObject({ chip: { say: 'Faltan jugadores' }, todo: 'buscar jugadores.' })
-    expect(playersCard({ ...p, men: 300, women: 300, open_women: 26 })).toMatchObject({ chip: { tone: 'green', say: 'Alcanzan' }, todo: null })
+    expect(playersCard({ ...p, men: 300, women: 300, open_women: 26 })).toMatchObject({ chip: { tone: 'green', say: 'Hay suficientes' }, todo: null })
     const few = playersCard({ ...p, open_roles: 29, open_men: 5, open_women: 24 })
     expect(few).toMatchObject({ title: 'Hay casi el doble de jugadores que de jugadoras', chip: { tone: null, say: 'Sin comparación' }, todo: null })
     expect(few.genders.every((g) => g.verdict === null)).toBe(true)
