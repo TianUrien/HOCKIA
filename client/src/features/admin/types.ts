@@ -550,8 +550,6 @@ export interface VacancyDetail {
     priority: 'low' | 'medium' | 'high'
     status: 'draft' | 'open' | 'closed'
     application_deadline: string | null
-    contact_email: string | null
-    contact_phone: string | null
     published_at: string | null
     closed_at: string | null
     created_at: string

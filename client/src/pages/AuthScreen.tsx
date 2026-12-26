@@ -199,7 +199,7 @@ export default function AuthScreen() {
         }
         if (signInError.message.toLowerCase().includes('email not confirmed')) {
           trackLoginFailed('password', 'unverified')
-          navigate(`/verify-email?email=${encodeURIComponent(email)}&reason=unverified_signin`)
+          navigate('/verify-email?reason=unverified_signin', { state: { email } })
           return
         }
         trackLoginFailed('password', 'bad_credentials')

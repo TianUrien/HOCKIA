@@ -276,3 +276,14 @@ describe('CreateOpportunityModal — draft storage', () => {
     expect(screen.getByTitle('Category')).toHaveValue('')
   })
 })
+
+// Retired 2026-12-26: anyone could read them without an account.
+describe('CreateOpportunityModal — no contact details', () => {
+  it('has no fields for them, and an old opportunity or draft that carries them does not send them', async () => {
+    renderModal({ editingVacancy: { id: 'v1', opportunity_type: 'coach', title: 'Assistant coach', gender: 'Men', location_city: 'Amsterdam', location_country: 'Netherlands', status: 'open', published_at: '2026-01-01', contact_email: 'club@test.com', contact_phone: '+31 1' } })
+    expect(screen.queryByLabelText(/contact/i)).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Update opportunity/ }))
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1))
+    expect(Object.keys(updatePayload ?? {}).filter((k) => k.startsWith('contact_'))).toEqual([])
+  })
+})
