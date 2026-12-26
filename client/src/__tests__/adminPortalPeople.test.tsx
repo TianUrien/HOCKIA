@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { SECTIONS, sectionOf } from '@/features/admin/lib/portal'
+import { SECTIONS, percent, sectionOf } from '@/features/admin/lib/portal'
 import {
   ageCard, clubsCard, countriesCard, countriesSummary, countryName, demand, devicesCard, genderCard, monthsCard, originsCard, peopleTitle,
-  playersCard, playersPerClub, positionsTitle, signupCard, type CountriesData, type GenderData, type UsersData,
+  joinedCard, knownOrigin, playersCard, playersPerClub, positionsTitle, signupCard, type CountriesData, type GenderData, type UsersData,
 } from '@/features/admin/lib/people'
 
 const getUsers = vi.fn(); const getUsersCountries = vi.fn(); const getUsersGender = vi.fn()
@@ -21,6 +21,7 @@ const USERS: UsersData = {
   countries: { players: 682, clubs: 76, rows: ([['AR', 149, 2], ['AU', 60, 23], ['GB', 60, 11], ['ZA', 47, 1], ['PK', 35, 2], ['ES', 28, 4], ['IT', 27, 9]] as const).map(([country, players, clubs]) => ({ country, players, clubs })) },
   signup: { now: { started: 585, chose: 544, finished: 474 }, before: { started: 97, chose: 88, finished: 68 } },
   origins: { unknown_ios: 207, google_play: 78, social: 77, unknown_web: 73, search: 28, other: 10 },
+  joined: { now: 473, before: 88, known: 193, known_before: 60 },
   roles: { player: 680, coach: 120, club: 76, brand: 11, umpire: 2 },
   months: [['06', 13], ['07', 39], ['08', 28], ['09', 29], ['10', 50], ['11', 72], ['12', 461]].map(([m, n]) => ({ month: `2026-${m}-01`, n: n as number })),
   unfinished: { total: 93, by_reminders: [13, 15, 37, 28] },
@@ -59,7 +60,7 @@ describe('Usuarios rules', () => {
     expect(countryName('GB')).toBe('Reino Unido')
   })
   it('sign-up is judged against the month before, never with under 30', () => {
-    expect(signupCard(USERS.signup!)).toMatchObject({ title: '8 de cada 10 terminan el registro', before: 'El mes anterior: 7 de cada 10.', verdict: 'green' })
+    expect(signupCard(USERS.signup!)).toMatchObject({ title: 'El 81% termina el registro', before: 'Los 30 días anteriores: 70%.', verdict: 'green' })
     expect(signupCard({ now: { started: 12, chose: 10, finished: 9 }, before: USERS.signup!.before })).toMatchObject({ title: 'Terminaron 9 de 12', verdict: null })
   })
   it('says how many have no known origin, and "Otros" closes the list', () => {
@@ -70,8 +71,16 @@ describe('Usuarios rules', () => {
     expect(originsCard({ social: 90, unknown_web: 10 })).toMatchObject({ title: 'Sabemos cómo llegaron 90 de los 100 miembros nuevos', todo: null })
     expect(originsCard({}).title).toBe('No se sumó nadie en 30 días')
   })
+  it('new members and known origin are judged against the 30 days before', () => {
+    expect(joinedCard(USERS.joined!)).toEqual({ title: '473 miembros nuevos en 30 días', before: 'Los 30 días anteriores: 88.', verdict: 'green' })
+    expect(knownOrigin(USERS.joined!)).toEqual({ before: 'Sabemos el origen del 41%. Los 30 días anteriores: 68%.', verdict: 'red' })
+    expect(knownOrigin({ now: 473, before: 20, known: 193, known_before: 10 })).toEqual({ before: null, verdict: null })
+  })
+  it('percent never says 0% or 100% when it is not', () => {
+    expect([percent(3, 1560), percent(999, 1000), percent(0, 10), percent(10, 10), percent(1, 0)]).toEqual(['<1%', '>99%', '0%', '100%', null])
+  })
   it('devices: the share is over those we know', () => {
-    expect(devicesCard(USERS.devices!).title).toBe('7 de cada 10 usan iPhone')
+    expect(devicesCard(USERS.devices!).title).toBe('El 73% usa iPhone')
     expect(devicesCard({ ...USERS.devices!, active: 130 }).title).toBe('Desde qué dispositivo entran')
     expect(devicesCard({ ...USERS.devices!, browser: 0 }).todo).toBeNull()
   })

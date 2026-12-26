@@ -5,9 +5,9 @@
  */
 import { Link } from 'react-router-dom'
 import { getUsers } from '../api/portalApi'
-import { n } from '../lib/portal'
+import { n, percent } from '../lib/portal'
 import {
-  ageCard, countriesCard, countryName, devicesCard, memberMonths, originsCard, playersCard, playersPerClub, reminderRows, roleRows, signupCard, type UsersData,
+  ageCard, countriesCard, countryName, devicesCard, joinedCard, knownOrigin, memberMonths, originsCard, playersCard, playersPerClub, reminderRows, roleRows, signupCard, type UsersData,
 } from '../lib/people'
 import { PEOPLE_EXPLAIN as WHY } from '../lib/peopleExplanations'
 import { Chip, DataTable, Judged, MonthBars, PageState, RowBars, SplitBar, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
@@ -31,8 +31,9 @@ export function AdminPeople() {
 }
 
 function Ready({ d }: { d: UsersData }) {
+  const joined = d.joined && joinedCard(d.joined)
   return (
-    <div className="grid gap-[18px]">
+    <div className="grid grid-cols-1 gap-[18px]">
       {d.groups ? (
         <TitledCard label="Quiénes son" title={`${n(d.groups.members)} miembros, de ${n(d.groups.registered)} registros`} explanation={WHY.groups}>
           <SplitBar parts={[
@@ -42,16 +43,17 @@ function Ready({ d }: { d: UsersData }) {
         </TitledCard>
       ) : <Unread label="Quiénes son" />}
 
-      <div className="grid gap-[18px] lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-2">
         <Where c={d.countries} />
-        <div className="grid content-start gap-[18px]">
+        <div className="grid grid-cols-1 content-start gap-[18px]">
           <SignUp s={d.signup} />
-          <Origins o={d.origins} />
+          <Origins o={d.origins} j={d.joined} />
         </div>
 
-        {d.roles ? <TitledCard label="Por rol" explanation={WHY.roles}><RowBars rows={roleRows(d.roles)} /></TitledCard> : <Unread label="Por rol" />}
+        {d.roles ? <TitledCard label="Por rol" explanation={WHY.roles}><RowBars rows={roleRows(d.roles)} of={Object.values(d.roles).reduce<number>((sum, k) => sum + (k ?? 0), 0)} /></TitledCard> : <Unread label="Por rol" />}
         {d.months ? (
-          <TitledCard label="Miembros nuevos por mes" explanation={WHY.months}>
+          <TitledCard label="Miembros nuevos por mes" title={joined?.title} explanation={WHY.months} chip={joined && <Chip tone={joined.verdict} against="before" />}>
+            {joined && <p className={sub}>{joined.before}</p>}
             <MonthBars bars={memberMonths(d.months, d.today)} />
             <p className={`${sub} mt-3`}>* Hasta hoy.</p>
           </TitledCard>
@@ -60,7 +62,7 @@ function Ready({ d }: { d: UsersData }) {
         {d.unfinished ? (
           <TitledCard label="Registro sin terminar" title={d.unfinished.total === 1 ? '1 persona o club' : `${n(d.unfinished.total)} personas y clubes`} explanation={WHY.unfinished}>
             <h3 className="mt-3 text-[16.5px] font-bold">Recordatorios que recibió cada uno</h3>
-            <RowBars rows={reminderRows(d.unfinished)} />
+            <RowBars rows={reminderRows(d.unfinished)} of={d.unfinished.total} />
             {d.unfinished.total > 0 && <Link to="/admin/directory?status=unfinished" className={pillLink}>Ver quiénes son</Link>}
           </TitledCard>
         ) : <Unread label="Registro sin terminar" />}
@@ -95,17 +97,19 @@ function SignUp({ s }: { s: UsersData['signup'] }) {
   return (
     <TitledCard label="Registro en 30 días" title={card.title} explanation={WHY.signup} chip={<Chip tone={card.verdict} against="before" />}>
       {card.before && <p className={sub}>{card.before}</p>}
-      <RowBars rows={card.rows} />
+      <RowBars rows={card.rows} of={s.now.started} />
     </TitledCard>
   )
 }
 
-function Origins({ o }: { o: UsersData['origins'] }) {
+function Origins({ o, j }: { o: UsersData['origins']; j: UsersData['joined'] }) {
   if (!o) return <Unread label="Cómo llegaron en 30 días" />
   const card = originsCard(o)
+  const known = j && knownOrigin(j)
   return (
-    <TitledCard label="Cómo llegaron en 30 días" title={card.title} explanation={WHY.origins}>
-      <RowBars rows={card.rows} />
+    <TitledCard label="Cómo llegaron en 30 días" title={card.title} explanation={WHY.origins} chip={known && <Chip tone={known.verdict} against="before" />}>
+      {known?.before && <p className={sub}>{known.before}</p>}
+      <RowBars rows={card.rows} of={card.total} />
       <Todo text={card.todo} />
     </TitledCard>
   )
@@ -115,10 +119,11 @@ function Age({ a }: { a: UsersData['age'] }) {
   if (!a) return <Unread label="Edad confirmada" />
   const card = ageCard(a)
   return (
-    <TitledCard label="Edad confirmada" title={card.missing === 0 ? `Los ${n(a.people)} confirmaron su edad` : `${n(a.confirmed)} de ${n(a.people)} jugadores, entrenadores y árbitros`} explanation={WHY.age}>
+    <TitledCard label="Edad confirmada" title={card.missing === 0 ? `Los ${n(a.people)} confirmaron su edad` : `El ${percent(a.confirmed, a.people)} confirmó su edad`} explanation={WHY.age}>
       <div className="mt-3.5 h-3.5 overflow-hidden rounded-full bg-[#ECECF1]" aria-hidden="true"><div className="h-full rounded-full bg-[#6C2BD9]" style={{ width: `${a.people > 0 ? (a.confirmed / a.people) * 100 : 0}%` }} /></div>
       {card.missing > 0 && (
         <>
+          <p className={`${sub} mt-3`}>{n(a.confirmed)} de {n(a.people)} jugadores, entrenadores y árbitros.</p>
           <h3 className={part}>{card.missing === 1 ? 'Falta 1' : `Faltan ${n(card.missing)}`} por confirmar</h3>
           <RowBars rows={card.rows} />
           {card.note && <p className={sub}>{card.note}</p>}
@@ -134,8 +139,8 @@ function Devices({ v }: { v: UsersData['devices'] }) {
   const card = devicesCard(v)
   return (
     <TitledCard label="Desde qué dispositivo entran" title={card.title} explanation={WHY.devices}>
-      <p className={sub}>Miembros que entraron en 30 días. Una persona puede usar más de uno.</p>
-      <RowBars rows={card.rows} />
+      <p className={sub}>Entraron {n(v.active)} miembros en 30 días. De {n(card.known)} sabemos el dispositivo. Una persona puede usar más de uno.</p>
+      <RowBars rows={card.rows} of={card.known} />
       <h3 className={part}>En el teléfono, la última vez entraron con</h3>
       <SplitBar parts={[{ label: 'La app', n: v.app, color: '#6C2BD9' }, { label: 'El navegador', n: v.browser, color: '#C9B2F2' }]} />
       <Todo text={card.todo} />
@@ -148,9 +153,9 @@ function Players({ p }: { p: UsersData['players'] }) {
   const card = playersCard(p)
   return (
     <TitledCard label="Qué jugadores hay" title={card.title} explanation={WHY.players}>
-      <RowBars rows={card.genders} />
+      <RowBars rows={card.genders} of={p.men + p.women + p.no_gender} />
       <h3 className={part}>Por posición</h3>
-      <RowBars rows={card.positions} />
+      <RowBars rows={card.positions} of={p.men + p.women + p.no_gender} />
       <Todo text={card.todo} />
       <Link to="/admin/people/gender" className={pillLink}>Ver por género y posición</Link>
     </TitledCard>

@@ -22,17 +22,20 @@ export const GOAL_COUNTRIES = 3
 export interface Goal {
   /** "41", or null when it cannot be said as a rate. */
   value: number | null
-  /** What goes after the number: "de cada 100". */
+  /** What goes after the number: "confirmados". */
   unit: string
+  /** The number and its goal are percentages. */
+  percent?: boolean
   verdict: Verdict | null
   /** "Faltan 19", "Meta alcanzada", "Faltan países". */
   left: string | null
   goal: number
 }
 
-function left(value: number, goal: number): string {
+function left(value: number, goal: number, points = false): string {
   const missing = goal - value
-  return missing <= 0 ? 'Meta alcanzada' : missing === 1 ? 'Falta 1' : `Faltan ${n(missing)}`
+  if (missing <= 0) return 'Meta alcanzada'
+  return missing === 1 ? `Falta 1${points ? ' punto' : ''}` : `Faltan ${n(missing)}${points ? ' puntos' : ''}`
 }
 
 export function signingsGoal(s: NonNullable<TodayData['signings']>, countries: number | null): Goal {
@@ -52,10 +55,11 @@ function rateGoal(hits: number, cases: number, goal: number): Goal {
   const rate = per100(hits, cases)
   return {
     value: rate,
-    unit: rate == null ? `${n(hits)} de ${n(cases)}` : 'de cada 100',
+    unit: `${n(hits)} de ${n(cases)}`,
+    percent: true,
     goal,
     verdict: rate == null ? null : verdict(rate, goal),
-    left: rate == null ? null : left(rate, goal),
+    left: rate == null ? null : left(rate, goal, true),
   }
 }
 
@@ -63,7 +67,7 @@ export const answersGoal = (a: NonNullable<TodayData['answers']>): Goal => rateG
 
 export function returnGoal(r: NonNullable<TodayData['return']>): Goal {
   return r.month == null || r.measurable == null || r.returned == null
-    ? { value: null, unit: 'Todavía no se puede medir', goal: r.goal, verdict: null, left: null }
+    ? { value: null, unit: 'Todavía no se puede medir', goal: r.goal, percent: true, verdict: null, left: null }
     : rateGoal(r.returned, r.measurable, r.goal)
 }
 

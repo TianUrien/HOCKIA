@@ -2,11 +2,9 @@
  * Hoy: the first page of the new admin portal (founder approved 2026-12-24).
  * What needs the founder first, four cards against a goal or against our own
  * weeks before, and the plain numbers. One server call (admin_get_today).
- * The page it replaces stays reachable at ?vista=anterior until slice D.
  */
-import { Suspense, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getToday } from '../api/portalApi'
 import {
   answersCard, attentionRows, growthCard, longDay, n, returnCard, signingsCard, verdict,
@@ -15,22 +13,9 @@ import {
 import { GOAL_EXPLAIN } from '../lib/goalExplanations'
 import { BlockBars, Card, Chip, InfoButton, Meter, StatusIcon, Unread, type Explanation } from '../components/portal/PortalParts'
 
-const Legacy = lazyWithRetry(() => import('./AdminOverviewLegacy').then((m) => ({ default: m.AdminOverviewLegacy })))
-
-export function AdminOverview() {
-  const [params] = useSearchParams()
-  const legacy = params.get('vista') === 'anterior'
-  // The link to the old summary sits at the foot of Hoy: open it from its top.
-  useEffect(() => { if (legacy) window.scrollTo(0, 0) }, [legacy])
-  if (legacy) {
-    return <Suspense fallback={null}><Legacy /></Suspense>
-  }
-  return <Today />
-}
-
 type State = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; data: TodayData }
 
-function Today() {
+export function AdminOverview() {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
@@ -107,7 +92,7 @@ function Ready({ data }: { data: TodayData }) {
         Verde: llega a la meta o mejora. Amarillo: le falta hasta un cuarto. Rojo: le falta más. “Antes” es el promedio de las 4 semanas anteriores.
       </p>
       <p className="mt-3 text-[15.5px] text-[#5B5B66]">
-        <Link to="/admin/overview?vista=anterior" className="font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">Ver el resumen anterior</Link>
+        <Link to="/admin/settings?seccion=hoy" className="font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">Ver las páginas de antes</Link>
       </p>
     </>
   )

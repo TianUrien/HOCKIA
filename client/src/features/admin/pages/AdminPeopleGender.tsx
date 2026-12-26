@@ -32,7 +32,7 @@ function Ready({ g }: { g: GenderData }) {
   const written = writtenRow(g)
   const row = (r: { label: string; men: string; women: string }) => ({ key: r.label, cells: [r.label, r.men, r.women] })
   return (
-    <div className="grid gap-[18px]">
+    <div className="grid grid-cols-1 gap-[18px]">
       <TitledCard label="Hombres y mujeres" title={card.title} explanation={WHY.gender}>
         <DataTable caption="Hombres y mujeres" head={['', 'Hombres', 'Mujeres']} rows={[
           ...genderRows(g).map(row),

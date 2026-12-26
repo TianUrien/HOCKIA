@@ -76,20 +76,20 @@ describe('Objetivos page', () => {
   it('shows the six goals, with the same number as Hoy', async () => {
     page()
     const card = (await screen.findByRole('heading', { name: 'Postulaciones respondidas en 14 días' })).closest('section')!
-    expect(within(card).getByText('41')).toBeInTheDocument()
+    expect(within(card).getByText('41%')).toBeInTheDocument()
     expect(answersCard(TODAY.answers!).value).toBe(41)
-    expect(within(card).getByText('Faltan 19')).toBeInTheDocument()
-    expect(within(card).getByText(/octubre/i, { selector: 'li' })).toHaveTextContent('octubre: 56 (31 de 55)')
+    expect(within(card).getByText('Faltan 19 puntos')).toBeInTheDocument()
+    expect(within(card).getByText(/octubre/i, { selector: 'li' })).toHaveTextContent('octubre: 56% (31 de 55)')
     expect(screen.getAllByText('No empezó')).toHaveLength(2)
     fireEvent.click(within(card).getByRole('button', { name: /^Explicación de/ }))
-    expect(await screen.findByText('Hoy: 41 de cada 100. Meta: 60')).toBeInTheDocument()
+    expect(await screen.findByText('Hoy: 41%. Meta: 60%')).toBeInTheDocument()
     expect(screen.getByText(/8 tienen 453 de las 654 postulaciones en espera/)).toBeInTheDocument()
   })
   it('one failed read leaves the rest working, and is never a zero', async () => {
     getGoals.mockRejectedValue(new Error('down'))
     page()
     const answers = (await screen.findByRole('heading', { name: 'Postulaciones respondidas en 14 días' })).closest('section')!
-    expect(within(answers).getByText('41')).toBeInTheDocument()
+    expect(within(answers).getByText('41%')).toBeInTheDocument()
     expect(within(answers).getByText(/No se pudo calcular/)).toBeInTheDocument()
     expect(screen.getByText('Clubes y entrenadores que vuelven a publicar').closest('section')).toHaveTextContent('No se pudo calcular')
   })

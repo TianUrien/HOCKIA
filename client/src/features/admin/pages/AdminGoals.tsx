@@ -71,7 +71,7 @@ function Ready({ today, goals }: { today: TodayData | null; goals: GoalsData | n
         {signings ? (
           <GoalCard label="Jugadores que ficharon por un club" goal={signings} goalNote={`, en ${GOAL_COUNTRIES} países`} explanation={GOAL_EXPLAIN.signings(live)} chart="El camino hasta un fichaje" note={signingsNote(today?.signings?.accepted_unconfirmed ?? 0)}>
             {goals?.path && (
-              <RowBars rows={[
+              <RowBars of={goals.path.applications} rows={[
                 { label: 'Postulaciones', n: goals.path.applications },
                 { label: 'Preseleccionados hoy', n: goals.path.shortlisted },
                 { label: 'Ofertas aceptadas', n: goals.path.offers_accepted },
@@ -82,14 +82,14 @@ function Ready({ today, goals }: { today: TodayData | null; goals: GoalsData | n
         ) : <Unread label="Jugadores que ficharon por un club" />}
 
         {answers ? (
-          <GoalCard label="Postulaciones respondidas en 14 días" goal={answers} explanation={GOAL_EXPLAIN.answers(live)} chart="Respondidas de cada 100, por mes" note={answerBars && answersNote(answerBars)}>
-            {answerBars && (answerBars.length > 0 ? <MonthBars bars={answerBars} goal={answers.goal} /> : <FewCases />)}
+          <GoalCard label="Postulaciones respondidas en 14 días" goal={answers} explanation={GOAL_EXPLAIN.answers(live)} chart="Porcentaje de respondidas, por mes" note={answerBars && answersNote(answerBars)}>
+            {answerBars && (answerBars.length > 0 ? <MonthBars bars={answerBars} goal={answers.goal} unit="%" /> : <FewCases />)}
           </GoalCard>
         ) : <Unread label="Postulaciones respondidas en 14 días" />}
 
         {back ? (
-          <GoalCard label="Personas nuevas que vuelven en su cuarta semana" goal={back} explanation={GOAL_EXPLAIN.back(live)} chart="Volvieron de cada 100, por mes de registro" note={returnBars && returnNote(returnBars, today?.return ?? null)}>
-            {returnBars && (returnBars.length > 0 ? <MonthBars bars={returnBars} goal={back.goal} /> : <FewCases />)}
+          <GoalCard label="Personas nuevas que vuelven en su cuarta semana" goal={back} explanation={GOAL_EXPLAIN.back(live)} chart="Porcentaje que volvió, por mes de registro" note={returnBars && returnNote(returnBars, today?.return ?? null)}>
+            {returnBars && (returnBars.length > 0 ? <MonthBars bars={returnBars} goal={back.goal} unit="%" /> : <FewCases />)}
           </GoalCard>
         ) : <Unread label="Personas nuevas que vuelven en su cuarta semana" />}
 
@@ -124,17 +124,18 @@ function FewCases() {
 
 /** `children`: the chart. Missing when only its own read failed: the headline still shows. */
 function GoalCard({ label, goal, goalNote, explanation, chart, note, children }: { label: string; goal: Goal; goalNote?: string; explanation: Explanation; chart: string; note: string | null; children: ReactNode }) {
-  const now = `Hoy: ${goal.value == null ? goal.unit : `${n(goal.value)}${goal.unit === 'de cada 100' ? ' de cada 100' : ''}`}. Meta: ${n(goal.goal)}`
+  const sign = goal.percent ? '%' : ''
+  const now = `Hoy: ${goal.value == null ? goal.unit : `${n(goal.value)}${sign}`}. Meta: ${n(goal.goal)}${sign}`
   return (
     <Card>
       <Head label={label} chip={<Chip tone={goal.verdict} against="goal" short />} explanation={{ ...explanation, now }} />
       <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
-        {goal.value != null && <span className="text-[46px] font-extrabold leading-[1.1] tracking-[-0.03em]">{n(goal.value)}</span>}
+        {goal.value != null && <span className="text-[46px] font-extrabold leading-[1.1] tracking-[-0.03em]">{n(goal.value)}{sign}</span>}
         <span className={goal.value == null ? 'text-[21px] font-bold leading-[2.4]' : 'text-[16px] text-[#5B5B66]'}>{goal.unit}</span>
         <span className="flex-1" />
         {goal.left && <span className="text-[16px] font-bold">{goal.left}</span>}
       </div>
-      {goal.value != null && <Meter value={goal.value} goal={goal.goal} bare goalNote={goalNote} />}
+      {goal.value != null && <Meter value={goal.value} goal={goal.goal} bare unit={sign} goalNote={goalNote} />}
       <div className="border-t border-[#ECECF1] pt-4">
         <h3 className="text-[16.5px] font-bold">{chart}</h3>
         {children || <p className="mt-2 text-[15.5px] text-[#5B5B66]">No se pudo calcular. Vuelve a intentar en unos minutos.</p>}

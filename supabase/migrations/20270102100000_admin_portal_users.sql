@@ -36,7 +36,7 @@ AS $$
 DECLARE
   v_today date := (timezone('utc', now()))::date;
   v_groups jsonb; v_countries jsonb; v_signup jsonb; v_origins jsonb; v_roles jsonb; v_months jsonb;
-  v_unfinished jsonb; v_age jsonb; v_devices jsonb; v_players jsonb;
+  v_joined jsonb; v_unfinished jsonb; v_age jsonb; v_devices jsonb; v_players jsonb;
 BEGIN
   IF NOT public.is_platform_admin() THEN
     RAISE EXCEPTION 'Unauthorized: admin access required';
@@ -97,6 +97,17 @@ BEGIN
          WHERE (timezone('utc', joined_at))::date >= v_today - 30 AND (timezone('utc', joined_at))::date < v_today
          GROUP BY 1) x;
   EXCEPTION WHEN OTHERS THEN v_origins := NULL;
+  END;
+
+  -- The same 30 days against the 30 before: how many, and of how many we know the origin.
+  BEGIN
+    SELECT jsonb_build_object('now', count(*) FILTER (WHERE recent), 'before', count(*) FILTER (WHERE NOT recent),
+                              'known', count(*) FILTER (WHERE recent AND known), 'known_before', count(*) FILTER (WHERE NOT recent AND known))
+      INTO v_joined
+      FROM (SELECT (timezone('utc', joined_at))::date >= v_today - 30 AS recent, origin NOT IN ('unknown', 'direct') AS known
+              FROM admin_base_members()
+             WHERE (timezone('utc', joined_at))::date >= v_today - 60 AND (timezone('utc', joined_at))::date < v_today) x;
+  EXCEPTION WHEN OTHERS THEN v_joined := NULL;
   END;
 
   BEGIN
@@ -189,7 +200,7 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN v_players := NULL;
   END;
 
-  RETURN jsonb_build_object('today', v_today, 'groups', v_groups, 'countries', v_countries, 'signup', v_signup, 'origins', v_origins,
+  RETURN jsonb_build_object('today', v_today, 'groups', v_groups, 'countries', v_countries, 'signup', v_signup, 'origins', v_origins, 'joined', v_joined,
     'roles', v_roles, 'months', v_months, 'unfinished', v_unfinished, 'age', v_age, 'devices', v_devices, 'players', v_players);
 END;
 $$;

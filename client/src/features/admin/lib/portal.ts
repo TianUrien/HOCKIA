@@ -33,6 +33,13 @@ export function per100(part: number, whole: number): number | null {
   return Math.round((part / whole) * 100)
 }
 
+/** "77%" of a whole. Something that rounds to nothing is "<1%". Null without a whole. */
+export function percent(part: number, whole: number): string | null {
+  if (!(whole > 0)) return null
+  const value = Math.round((part / whole) * 100)
+  return value === 0 && part > 0 ? '<1%' : value === 100 && part < whole ? '>99%' : `${value}%`
+}
+
 // es-AR writes 1.560; plain "es" leaves four digits without the point.
 const nf = new Intl.NumberFormat('es-AR')
 export const n = (value: number) => nf.format(value)
@@ -225,12 +232,14 @@ const waiting = (key: string) => `/admin/settings?seccion=${key}`
 export const SECTIONS: PortalSection[] = [
   { key: 'hoy', label: 'Hoy', detail: 'Lo que tienes que mirar primero', to: '/admin/overview', old: [
     { path: '/admin/monthly-report', label: 'Informe mensual', detail: 'El resumen de cada mes' },
+    { path: '/admin/investors', label: 'Vista para inversores', detail: 'Los números que se comparten con un enlace' },
   ] },
   { key: 'objetivos', label: 'Objetivos', detail: 'Las metas al 31 de marzo', to: '/admin/goals', old: [] },
   { key: 'usuarios', label: 'Usuarios', detail: 'Quiénes son, de dónde vienen, dónde se traban', to: '/admin/people', old: [
     { path: '/admin/users', label: 'Análisis de oportunidades', detail: 'Jugadores, clubes y marcas' },
     { path: '/admin/countries', label: 'Nacionalidades', detail: 'Doble nacionalidad y pasaporte europeo' },
     { path: '/admin/attribution', label: 'Origen', detail: 'De dónde llegan' },
+    { path: '/admin/devices', label: 'Dispositivos', detail: 'Quién usa cada dispositivo' },
     { path: '/admin/ecosystem', label: 'Alcance', detail: 'Cuánto del hockey del mundo está en Hockia' },
   ] },
   // Clubes opens today's clubs directory until its own page is built.

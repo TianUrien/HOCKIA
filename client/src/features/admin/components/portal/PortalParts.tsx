@@ -5,7 +5,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BottomSheet } from '@/components/ui/BottomSheet'
-import { blockLabels, monthName, n, shortMonth, verdictWords, type Verdict } from '../../lib/portal'
+import { blockLabels, monthName, n, percent, shortMonth, verdictWords, type Verdict } from '../../lib/portal'
 
 const FILL: Record<Verdict, string> = { green: '#15803D', yellow: '#F2B705', red: '#DC2626' }
 
@@ -44,7 +44,7 @@ export function Chip({ tone, against, empty = 'Sin veredicto', short = false }: 
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-[20px] border border-[#E6E6EB] bg-white px-5 py-5 sm:px-6 sm:py-[22px] ${className}`}>{children}</section>
+  return <section className={`min-w-0 rounded-[20px] border border-[#E6E6EB] bg-white px-5 py-5 sm:px-6 sm:py-[22px] ${className}`}>{children}</section>
 }
 
 /**
@@ -52,17 +52,17 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
  * goal, green after. The goal sits at 60% of the width; a value past the end
  * stays at the end with its number. `bare`: the card already prints the number.
  */
-export function Meter({ value, goal, bare = false, goalNote = '' }: { value: number; goal: number; bare?: boolean; goalNote?: string }) {
+export function Meter({ value, goal, bare = false, unit = '', goalNote = '' }: { value: number; goal: number; bare?: boolean; unit?: string; goalNote?: string }) {
   const at = Math.min(100, Math.max(0.5, (value / goal) * 60))
   const label = Math.min(96, Math.max(2, at))
   return (
-    <div className={`relative mb-3 h-[74px] ${bare ? '-mt-3' : 'mt-3.5'}`} role="img" aria-label={`${n(value)}. Meta ${n(goal)}${goalNote}.`}>
+    <div className={`relative mb-3 h-[74px] ${bare ? '-mt-3' : 'mt-3.5'}`} role="img" aria-label={`${n(value)}${unit}. Meta ${n(goal)}${unit}${goalNote}.`}>
       <div className="absolute left-0 top-[34px] h-3.5 rounded-l-[7px] bg-[#F6B5B5]" style={{ width: 'calc(45% - 2px)' }} />
       <div className="absolute top-[34px] h-3.5 bg-[#FADB74]" style={{ left: '45%', width: 'calc(15% - 2px)' }} />
       <div className="absolute right-0 top-[34px] h-3.5 rounded-r-[7px] bg-[#96D3AB]" style={{ left: '60%' }} />
       {!bare && <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[19px] font-extrabold" style={{ left: `${label}%` }}>{n(value)}</span>}
       <span className="absolute top-[26px] h-[30px] w-1 -translate-x-1/2 rounded-sm bg-[#17171C] shadow-[0_0_0_2px_#fff]" style={{ left: `${at}%` }} />
-      <span className="absolute top-[56px] -translate-x-1/2 whitespace-nowrap text-[14.5px] text-[#5B5B66]" style={{ left: '60%' }}>Meta {n(goal)}{goalNote}</span>
+      <span className="absolute top-[56px] -translate-x-1/2 whitespace-nowrap text-[14.5px] text-[#5B5B66]" style={{ left: '60%' }}>Meta {n(goal)}{unit}{goalNote}</span>
     </div>
   )
 }
@@ -81,7 +81,7 @@ export interface MonthBar {
 const LIGHT: Record<Verdict, string> = { green: '#96D3AB', yellow: '#FADB74', red: '#F6B5B5' }
 
 /** One bar a month. A month that is not over is lighter and has an asterisk. A list says the same for screen readers. */
-export function MonthBars({ bars, goal }: { bars: MonthBar[]; goal?: number }) {
+export function MonthBars({ bars, goal, unit = '' }: { bars: MonthBar[]; goal?: number; unit?: string }) {
   const max = Math.max(1, goal ?? 0, ...bars.map((b) => b.value))
   const height = (value: number) => Math.round((value / max) * 140)
   return (
@@ -90,7 +90,7 @@ export function MonthBars({ bars, goal }: { bars: MonthBar[]; goal?: number }) {
       <div className={`relative flex h-[166px] items-end gap-2 border-b border-[#DEDEE4] ${goal != null ? 'pl-[62px]' : ''}`} aria-hidden="true">
         {goal != null && (
           <div className="absolute inset-x-0 z-10 border-t-2 border-dashed border-[#17171C]" style={{ bottom: height(goal) }}>
-            <span className="absolute bottom-0.5 left-0 text-[14.5px] font-bold leading-tight">Meta {n(goal)}</span>
+            <span className="absolute bottom-0.5 left-0 text-[14.5px] font-bold leading-tight">Meta {n(goal)}{unit}</span>
           </div>
         )}
         {bars.map((b) => {
@@ -100,8 +100,8 @@ export function MonthBars({ bars, goal }: { bars: MonthBar[]; goal?: number }) {
           const white = inside && b.complete && b.tone !== 'yellow'
           return (
             <div key={b.month} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-              {!inside && <span className="relative z-10 mb-1 bg-white px-0.5 text-[15.5px] font-bold leading-none">{n(b.value)}</span>}
-              <span className={`flex w-full max-w-[62px] items-end justify-center rounded-t-md pb-2 text-[15.5px] font-bold leading-none ${white ? 'text-white' : 'text-[#17171C]'}`} style={{ height: h, padding: inside ? undefined : 0, background: b.tone ? (b.complete ? FILL : LIGHT)[b.tone] : b.complete ? '#6C2BD9' : '#C9B2F2' }}>{inside ? n(b.value) : null}</span>
+              {!inside && <span className="relative z-10 mb-1 bg-white px-0.5 text-[15.5px] font-bold leading-none">{n(b.value)}{unit}</span>}
+              <span className={`flex w-full max-w-[62px] items-end justify-center rounded-t-md pb-2 text-[15.5px] font-bold leading-none ${white ? 'text-white' : 'text-[#17171C]'}`} style={{ height: h, padding: inside ? undefined : 0, background: b.tone ? (b.complete ? FILL : LIGHT)[b.tone] : b.complete ? '#6C2BD9' : '#C9B2F2' }}>{inside ? `${n(b.value)}${unit}` : null}</span>
             </div>
           )
         })}
@@ -110,14 +110,18 @@ export function MonthBars({ bars, goal }: { bars: MonthBar[]; goal?: number }) {
         {bars.map((b) => <span key={b.month} className="min-w-0 flex-1">{shortMonth(b.month)}{b.complete ? '' : '*'}</span>)}
       </div>
       <ul className="sr-only">
-        {bars.map((b) => <li key={b.month}>{monthName(b.month)}{b.complete ? '' : ', sin completar'}: {n(b.value)}{b.detail ? ` (${b.detail})` : ''}</li>)}
+        {bars.map((b) => <li key={b.month}>{monthName(b.month)}{b.complete ? '' : ', sin completar'}: {n(b.value)}{unit}{b.detail ? ` (${b.detail})` : ''}</li>)}
       </ul>
     </div>
   )
 }
 
-/** Horizontal bars with a name and a number. `muted`: we do not know the answer. */
-export function RowBars({ rows }: { rows: { label: string; n: number; tone?: 'muted' | 'green' }[] }) {
+/**
+ * Horizontal bars with a name and a number. `muted`: we do not know the
+ * answer. `of`: the whole the rows are part of; each row then says its share.
+ * `outside`: this row is not part of that whole.
+ */
+export function RowBars({ rows, of }: { rows: { label: string; n: number; tone?: 'muted' | 'green'; outside?: boolean }[]; of?: number }) {
   const max = Math.max(1, ...rows.map((r) => r.n))
   return (
     <dl className="mt-1">
@@ -127,7 +131,10 @@ export function RowBars({ rows }: { rows: { label: string; n: number; tone?: 'mu
           <span className="flex-1" aria-hidden="true">
             {r.n > 0 && <span className={`block h-[18px] rounded-r-md ${r.tone === 'muted' ? 'bg-[#B8B8C1]' : r.tone === 'green' ? 'bg-[#15803D]' : 'bg-[#6C2BD9]'}`} style={{ width: `${(r.n / max) * 100}%`, minWidth: 2 }} />}
           </span>
-          <dd className="w-14 flex-none text-right text-[16px] font-bold">{n(r.n)}</dd>
+          <dd className="flex flex-none items-baseline text-right text-[16px]">
+            <span className="w-12 font-bold">{n(r.n)}</span>
+            {of != null && <span className="w-[52px] text-[15px] text-[#5B5B66]">{r.outside ? '' : percent(r.n, of)}</span>}
+          </dd>
         </div>
       ))}
     </dl>
@@ -136,6 +143,7 @@ export function RowBars({ rows }: { rows: { label: string; n: number; tone?: 'mu
 
 /** One bar split in parts, with its numbers under it. */
 export function SplitBar({ parts }: { parts: { label: string; n: number; color: string }[] }) {
+  const whole = parts.reduce((sum, p) => sum + p.n, 0)
   return (
     <div className="mt-3.5">
       <div className="flex h-[30px] gap-1" aria-hidden="true">
@@ -145,7 +153,7 @@ export function SplitBar({ parts }: { parts: { label: string; n: number; color: 
         {parts.map((p) => (
           <div key={p.label} className="flex items-center gap-2">
             <span className="h-3.5 w-3.5 flex-none rounded" style={{ background: p.color }} aria-hidden="true" />
-            <dt>{p.label}:</dt><dd className="font-bold">{n(p.n)}</dd>
+            <dt>{p.label}:</dt><dd><b>{n(p.n)}</b> <span className="text-[#5B5B66]">{percent(p.n, whole)}</span></dd>
           </div>
         ))}
       </dl>
@@ -189,7 +197,7 @@ export const pillLink = 'mt-4 inline-flex min-h-11 items-center rounded-full bg-
 /** The first column is left; the rest go right. On a phone the table scrolls inside its card. */
 export function DataTable({ head, rows, caption, minWidth }: { head: string[]; rows: { key: string; cells: ReactNode[] }[]; caption: string; minWidth?: number }) {
   return (
-    <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0" tabIndex={minWidth ? 0 : undefined} role={minWidth ? 'region' : undefined} aria-label={minWidth ? caption : undefined}>
+    <div className="relative -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0" tabIndex={minWidth ? 0 : undefined} role={minWidth ? 'region' : undefined} aria-label={minWidth ? caption : undefined}>
       <table className="mt-3 w-full border-collapse text-[16px]" style={{ minWidth }}>
         <caption className="sr-only">{caption}</caption>
         <thead>
