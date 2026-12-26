@@ -1,5 +1,5 @@
 /**
- * Brand color tokens for JS contexts (Recharts props, SVG attributes, canvas)
+ * Brand color tokens for JS contexts (inline styles, SVG attributes, canvas)
  * where Tailwind classes can't reach.
  *
  * SINGLE SOURCE RULE: these MUST stay in sync with `tailwind.config.js`

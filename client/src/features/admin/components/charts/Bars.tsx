@@ -46,7 +46,7 @@ export function TimeBars({ title, rows, series, stacked = false }: { title: stri
           ? rows.map((r, i) => <span key={i} className="min-w-0 flex-1 text-center">{r.label}</span>)
           : <><span>{rows[0].label}</span><span>{rows[rows.length - 1].label}</span></>}
       </div>
-      <div className="mt-3 max-h-44 overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500" tabIndex={0} role="region" aria-label={`${title}, numbers`}>
+      <div className="mt-3 max-h-48 overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500" tabIndex={0} role="region" aria-label={`${title}, numbers`}>
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-white">
             <tr className="border-b border-gray-100 text-xs text-gray-500">
