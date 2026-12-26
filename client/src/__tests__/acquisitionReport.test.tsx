@@ -1,15 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import type { ReactNode } from 'react'
 
 const m = vi.hoisted(() => ({ rpc: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: m.rpc } }))
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }))
-// recharts measures a ResponsiveContainer; jsdom has no layout, so stub it.
-vi.mock('recharts', () => {
-  const Stub = ({ children }: { children?: ReactNode }) => <div>{children}</div>
-  return { ResponsiveContainer: Stub, PieChart: Stub, Pie: Stub, Cell: () => null, Tooltip: () => null }
-})
 
 import { AcquisitionReport } from '@/features/admin/components/AcquisitionReport'
 import { colorForSources } from '@/lib/attributionLabels'

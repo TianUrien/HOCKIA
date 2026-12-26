@@ -52,9 +52,9 @@ Supporting conventions in `client/vite.config.ts`:
 - The bell panel is not in the initial load: `NotificationsDrawerLoader` brings it
   right after the first screen, signed-in members only. Import the loader, never
   the drawer, from anything `app.html` loads.
-- `LAZY_ONLY_DEPS` keeps `posthog-js`, `recharts`, `papaparse`,
+- `LAZY_ONLY_DEPS` keeps `posthog-js`, `papaparse`,
   `tus-js-client` and friends out of the eager `vendor` chunk.
-- Admin chart chunks are stripped from the HTML modulepreload list.
+- No charts library (removed 2026-12-26, about 300 KB): the admin draws its bars in plain HTML with `features/admin/components/charts/Bars.tsx` or the portal's `PortalParts.tsx`, and writes every number next to its bar.
 - `__SENTRY_DEBUG__: false` in production builds leaves Sentry's own debug logging out (2026-12-17: -11 KB raw, -4 KB first load).
 - Images are never precached by the service worker.
 - Only the app shell is precached (2026-11-25): the JS that `index.html` loads, CSS, fonts, icons and the Spanish catalogs (`manifestTransforms` in `vite.config.ts`). Route chunks are cached on first use. A one-line change renames most chunks (their imports carry hashes), so precaching every chunk made each release a ~300-file download before the new version could wait. A waiting version is applied on the next screen change or return to the app when nothing is typed (`applyPendingUpdate` in `lib/swUpdate.ts`); an install still running after 5 minutes is reported to Sentry.

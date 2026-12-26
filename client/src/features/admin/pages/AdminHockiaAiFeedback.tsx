@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { MessagesSquare, RefreshCw, ThumbsDown, ThumbsUp, Users } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { TimeBars } from '../components/charts/Bars'
 import { StatCard } from '../components/StatCard'
 import { getHockiaAiFeedback } from '../api/adminApi'
 import type { HockiaAiFeedbackReport, HockiaAiFeedbackRow } from '../api/adminApi'
@@ -173,19 +173,7 @@ export function AdminHockiaAiFeedback() {
           {!report || report.daily.length === 0 ? (
             <div className="text-sm text-gray-500 py-10 text-center">No ratings in this window.</div>
           ) : (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={report.daily} margin={{ top: 5, right: 12, left: -8, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={(d: string) => utcDayLabel(d).slice(0, 5)} />
-                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} allowDecimals={false} />
-                  <Tooltip contentStyle={{ borderRadius: '0.5rem', fontSize: '12px' }} labelFormatter={(d) => utcDayLabel(String(d))} />
-                  <Legend itemSorter={null} wrapperStyle={{ fontSize: '12px' }} />
-                  <Bar dataKey="up" name="Helpful" stackId="r" fill="#10B981" />
-                  <Bar dataKey="down" name="Not helpful" stackId="r" fill="#EF4444" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <TimeBars title="Ratings per day" stacked rows={report.daily.map((d) => ({ ...d, label: utcDayLabel(d.day) }))} series={[{ key: 'up', label: 'Helpful', color: '#10B981' }, { key: 'down', label: 'Not helpful', color: '#EF4444' }]} />
           )}
         </div>
 

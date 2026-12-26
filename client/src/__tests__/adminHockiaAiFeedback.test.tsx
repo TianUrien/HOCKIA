@@ -11,10 +11,6 @@ const { getSpy } = vi.hoisted(() => ({ getSpy: vi.fn() }))
 vi.mock('@/features/admin/api/adminApi', () => ({ getHockiaAiFeedback: getSpy }))
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() } }))
 vi.mock('@/lib/roleColors', () => ({ getRoleBadgeClasses: () => 'role-badge' }))
-vi.mock('recharts', () => {
-  const Stub = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
-  return { ResponsiveContainer: Stub, BarChart: Stub, Bar: Stub, XAxis: Stub, YAxis: Stub, CartesianGrid: Stub, Tooltip: Stub, Legend: Stub }
-})
 
 import { AdminHockiaAiFeedback } from '@/features/admin/pages/AdminHockiaAiFeedback'
 

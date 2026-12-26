@@ -2,7 +2,7 @@
  * NotificationCtrCard — Phase 3E
  *
  * Click-through rate per notification kind, last p_days days. Shown
- * on AdminOverview to answer "are users clicking the notifications
+ * in Embudos y regreso to answer "are users clicking the notifications
  * we send? which kinds work, which are noise?"
  */
 

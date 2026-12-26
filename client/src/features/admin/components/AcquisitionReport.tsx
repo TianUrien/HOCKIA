@@ -3,15 +3,15 @@
  *
  * Reads admin_get_acquisition_report: signups by normalized first-touch
  * channel with the change against the preceding equal-length period and
- * activation per channel. Rendered as a donut (share of new members) plus a
- * ranked legend, with a callout naming the leading IDENTIFIED source —
+ * activation per channel. Rendered as one bar split by source plus a
+ * ranked list, with a callout naming the leading IDENTIFIED source —
  * "direct" and "unknown" are shown honestly in grey but never crowned,
  * because neither is a channel you can invest in.
  */
 
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Compass, Trophy } from 'lucide-react'
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { PartsBar } from './charts/Bars'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { colorForSources, displayGroup, displaySource, isNonChannel } from '@/lib/attributionLabels'
@@ -54,9 +54,9 @@ export function AcquisitionReport({ days = 90 }: { days?: number }) {
   const color = useMemo(() => colorForSources(rows.map((r) => r.source)), [rows])
   const total = report?.total_signups ?? 0
   // A source that only existed last period comes back with 0 signups so the
-  // legend can show "was N"; it is never the leader and never a slice.
+  // list can show "was N"; it is never the leader and never in the bar.
   const leader = rows.find((r) => !isNonChannel(r.source) && r.signups > 0) ?? null
-  const slices = rows.filter((r) => r.signups > 0)
+  const shown = rows.filter((r) => r.signups > 0)
   const identifiedTotal = rows.filter((r) => !isNonChannel(r.source)).reduce((n, r) => n + r.signups, 0)
   const measured = report ? Object.entries(report.methods)
     .filter(([m]) => m === 'utm' || m === 'referrer' || m === 'deep_link' || m === 'install_referrer')
@@ -85,33 +85,10 @@ export function AcquisitionReport({ days = 90 }: { days?: number }) {
       {!loading && !error && report && total > 0 && (
         <>
           <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-6 items-start">
-            {/* Donut + leader */}
+            {/* Total + leader */}
             <div>
-              <div className="relative h-56" data-testid="acquisition-donut">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={slices.map((r) => ({ ...r, name: displaySource(r.source) }))}
-                      dataKey="signups"
-                      nameKey="name"
-                      innerRadius={64}
-                      outerRadius={94}
-                      paddingAngle={slices.length > 1 ? 2 : 0}
-                      stroke="#ffffff"
-                      strokeWidth={2}
-                      startAngle={90}
-                      endAngle={-270}
-                      animationDuration={500}
-                    >
-                      {slices.map((r) => <Cell key={r.source} fill={color(r.source)} />)}
-                    </Pie>
-                    <Tooltip content={<DonutTip total={total} />} />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-2xl font-bold text-gray-900 tabular-nums">{total}</span>
-                  <span className="text-[11px] uppercase tracking-wider text-gray-500">new members</span>
-                </div>
+              <div data-testid="acquisition-parts">
+                <PartsBar parts={shown.map((r) => ({ label: r.source, value: r.signups, color: color(r.source) }))} total={total} label="new members" />
               </div>
 
               <div
@@ -148,7 +125,7 @@ export function AcquisitionReport({ days = 90 }: { days?: number }) {
               </div>
             </div>
 
-            {/* Ranked legend */}
+            {/* Ranked list */}
             <div className="min-w-0">
               <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 text-[11px] uppercase tracking-wider text-gray-500 pb-2 border-b border-gray-100">
                 <span>Source</span>
@@ -188,17 +165,6 @@ export function AcquisitionReport({ days = 90 }: { days?: number }) {
           </p>
         </>
       )}
-    </div>
-  )
-}
-
-function DonutTip({ active, payload, total }: { active?: boolean; payload?: Array<{ name?: string; value?: number }>; total: number }) {
-  if (!active || !payload?.length) return null
-  const { name, value = 0 } = payload[0]
-  return (
-    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-sm">
-      <div className="font-medium text-gray-900">{name}</div>
-      <div className="text-gray-600 tabular-nums">{value} signups, {total ? Math.round((value / total) * 100) : 0}%</div>
     </div>
   )
 }
