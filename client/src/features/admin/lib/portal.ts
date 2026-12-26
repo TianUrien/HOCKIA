@@ -21,6 +21,11 @@ export function verdict(value: number | null | undefined, reference: number | nu
   return value >= reference ? 'green' : value >= reference * 0.75 ? 'yellow' : 'red'
 }
 
+/** The colour against the weeks before. Under 30 then: none, a few cases move it too much. */
+export const versusBefore = (now: number, before: number | null | undefined): Verdict | null => (before == null || before < MIN_CASES ? null : verdict(now, before))
+/** Why there is no colour. */
+export const noColour = (before: number | null | undefined) => (before == null ? 'Sin comparación' : 'Pocos casos')
+
 /** "12% más que antes", "Más de 4 veces lo de antes". Null without a base of 30: the numbers alone say it. */
 export function changeWords(now: number, before: number | null | undefined): string | null {
   if (before == null || before < MIN_CASES) return null
@@ -233,7 +238,7 @@ export function growthCard(g: NonNullable<TodayData['growth']>): CardText {
   return {
     title: g.latest === 1 ? 'Se sumó 1 miembro en 7 días' : `Se sumaron ${n(g.latest)} miembros en 7 días`,
     value: g.latest,
-    verdict: verdict(g.latest, g.before),
+    verdict: versusBefore(g.latest, g.before),
     detail: g.before == null ? null : `${change ? `${change}. ` : ''}Se sumaban ${n(g.before)} por semana.`,
     note: originUnknown
       ? { label: 'Qué falta saber', text: `cómo ${g.latest < MIN_CASES ? `llegaron ${n(g.unknown_origin)} de ${n(g.latest)}` : `llegó el ${percent(g.unknown_origin, g.latest)}`}.${g.unknown_origin_ios * 2 > g.unknown_origin ? ' La mayoría se registró en un iPhone.' : ''}` }

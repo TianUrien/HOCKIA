@@ -9,7 +9,7 @@ import { getCosts } from '../api/costsApi'
 import { getToday } from '../api/portalApi'
 import { costAttention } from '../lib/costs'
 import {
-  MIN_CASES, answersCard, attentionRows, changeWords, growthCard, longDay, n, percent, returnCard, signingsCard, verdict,
+  MIN_CASES, answersCard, attentionRows, changeWords, growthCard, longDay, n, noColour, percent, returnCard, signingsCard, versusBefore,
   type AttentionRow, type CardText, type TodayData,
 } from '../lib/portal'
 import { GOAL_EXPLAIN } from '../lib/goalExplanations'
@@ -157,7 +157,7 @@ function GrowthCard({ growth, explanation }: { growth: NonNullable<TodayData['gr
   const text = growthCard(growth)
   return (
     <Card>
-      <CardHead label="Crecimiento" explanation={explanation}><Chip tone={text.verdict} against="before" /></CardHead>
+      <CardHead label="Crecimiento" explanation={explanation}><Chip tone={text.verdict} against="before" empty={noColour(growth.before)} /></CardHead>
       <p className="my-2 text-[21px] font-bold leading-[1.28] tracking-[-0.015em]">{text.title}</p>
       <BlockBars blocks={growth.blocks} />
       {text.detail && <p className="mt-2 text-[15.5px] leading-[1.45] text-[#5B5B66]">{text.detail}</p>}
@@ -178,7 +178,7 @@ function Plain({ label, value, detail, before, unit = '', explanation }: { label
       </div>
       <p className="mb-1.5 mt-1 text-[42px] font-extrabold leading-[1.05] tracking-[-0.03em]">{n(value)}</p>
       <p className="mb-3 text-[15.5px] text-[#5B5B66]">{compared ? (before == null ? 'Sin semanas anteriores para comparar' : change ? `${change} (${n(before)}${unit})` : `Antes: ${n(before)}${unit}`) : detail}</p>
-      {compared && <Chip tone={verdict(value, before)} against="before" />}
+      {compared && <Chip tone={versusBefore(value, before)} against="before" empty={noColour(before)} />}
     </Card>
   )
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import {
-  answersCard, changeWords, attentionRows, blockLabels, growthCard, per100, returnCard, sectionOf, signingsCard, verdict, SECTIONS,
+  answersCard, changeWords, noColour, versusBefore, attentionRows, blockLabels, growthCard, per100, returnCard, sectionOf, signingsCard, verdict, SECTIONS,
   type TodayData,
 } from '@/features/admin/lib/portal'
 
@@ -94,6 +94,9 @@ describe('Hoy sentences', () => {
     expect(card.note?.text).toBe('cómo llegó el 63%. La mayoría se registró en un iPhone.')
     expect(growthCard({ ...READY.growth!, unknown_origin: 100, unknown_origin_ios: 10 }).note).toBeNull()
     expect(growthCard({ ...READY.growth!, before: null }).verdict).toBeNull()
+    // Under 30 a week before: no colour, however it moved.
+    expect([growthCard({ ...READY.growth!, before: 29 }).verdict, versusBefore(4, 6), versusBefore(20, 30)]).toEqual([null, null, 'red'])
+    expect([noColour(null), noColour(6)]).toEqual(['Sin comparación', 'Pocos casos'])
   })
   it('attention: reports turn red from 24 hours; nothing pending gives no rows', () => {
     const rows = attentionRows(READY.attention!, READY.read_at)
