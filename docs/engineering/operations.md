@@ -774,19 +774,44 @@ file, from the decision; an attempt that held nothing, from the attempt), then
 as its record, except for a wrong file, where it keeps its own date.
 
 **Not illegal, but it breaks our rules.** The founder's decision starts 30 days.
-That day everything that shows the files comes down, with no notice to anyone: a
-post, a video or a cover with its usual takedown; a profile, gallery, club or
+That day everything that shows the files comes down and **its author is told by
+email** (next paragraph): a post, a video or a cover with its usual takedown; a profile, gallery, club or
 journey photo by leaving its place. The answer says `waiting` and the day
 (`delete_on`); the report's sheet says it too. From that day `storage-cleanup`
 deletes the files, a video in Cloudflare as well, and answers with
 `holds: { due, deleted, failed }`. `failed` is tried again the next night.
-Posting `{"only":"holds"}` to it runs just this part, for a test.
+Posting `{"only":"holds"}` to it runs just this part, for a test. A body it
+cannot read answers 400; an empty body or `{}` is the whole nightly job.
 Until then: `select run_file_hold('{"action":"undo","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>"}');`
 It goes back to `held` and **publishes nothing**: the content stays down until
 the hold ends with `return`, which puts back what was taken down (not over a
 newer profile photo). No reminder is sent while the days run.
 If its owner had already removed it (`place: gone`), there is nothing to undo:
 it is deleted in the same request, with no 30 days.
+
+**Telling its author** (`content-removed-email.ts`, founder 2026-12-26). The
+founder gives the reason with the decision, and the release needs it:
+`"notice":{"reason":"violence"}`. Reasons: `sexual`, `violence`, `hate`,
+`harassment` (section 5), `offensive` (section 4), or `other` with `"text"` (in
+the person's language; the refusal says which) and `"section"`. `sexual` only
+when it is sexually explicit: **an ordinary photo of a minor never gets it**. If
+no reason fits, use `other` with concrete words, or it does not break the rules
+and goes back. Check the sections again when the Terms are renumbered.
+- The email goes out in the same request, with the exact day. A blocked account
+  that was not told yet gets one email about both.
+- The 30 days count from the email. Nothing is deleted while it is still to be
+  sent: `storage-cleanup` tries again every night (`holds.told`), up to 7 days.
+  An address that refuses it is written down (`refused`) and the days count from
+  the attempt, or from the decision if it was already stopped. If the account is
+  open, the same words go to Activity.
+- Later only for two reasons, with no day running and the case still in
+  "Conviene mirar": `"later":"authority_silence","asked_on":"YYYY-MM-DD"` or
+  `"later":"risk","note":"…"` (internal). When it can go:
+  `select run_file_hold('{"action":"notify","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>"}');`
+- **If the person writes before that day, undo it that same day.** Nothing is
+  deleted until the founder answers. A new decision writes to them again, with
+  the new day.
+- Nobody is written to when its owner had already removed it.
 
 **The database cannot tell who removed it** (`place: unclear` in the answer to
 `check`): ask the founder. If they say to delete it, add `"founder_decided":true`;
@@ -805,7 +830,7 @@ reminder (its button needs the new page).**
 `video-playback-token` reads `file_hold_files`; deployed first, it would issue
 no video link to anyone. Functions: `file-hold`, `video-playback-token`,
 `video-delete`, `delete-account`, `admin-actions`, `admin-market-digest`,
-`storage-cleanup`.
+`storage-cleanup`, `resend-webhook` (deployed with `--no-verify-jwt`).
 Rollback is the reverse, and refuses to run while a file is held or once a hold used one of the newer endings. On staging,
 2026-12-25: an invented video was held (a permit given before the hold stopped
 at 60 minutes) and a report about a test profile answered with its list. The

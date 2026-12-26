@@ -130,7 +130,12 @@ export function ReportReview({ reportId, onClose, onDone }: { reportId: string |
           )}
 
           {detail.held_since && detail.held_open !== false && <p className="mt-4 font-semibold">{heldInReport(detail.held_since)}</p>}
-          {detail.files_deleted_on && <p className="mt-4 font-semibold">{filesDeletedOn(detail.files_deleted_on)}</p>}
+          {detail.files_deleted_on && (
+            <>
+              <p className="mt-4 font-semibold">{filesDeletedOn(detail.files_deleted_on)}</p>
+              <p className="mt-1 text-[15px] text-[#3F3F49]">Si la persona te escribió, pide a ingeniería que detenga el borrado antes de ese día.</p>
+            </>
+          )}
           {detail.status !== 'pending' && (
             <p className="mt-4 rounded-2xl bg-[#F4F4F7] px-4 py-3 text-[15.5px]">
               Este reporte ya se revisó.{detail.admin_note ? ` Motivo: ${detail.admin_note}` : ''}

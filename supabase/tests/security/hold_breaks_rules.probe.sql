@@ -1,6 +1,6 @@
 -- Probe: a hold that ends with "not illegal, breaks our rules", its undo, and
--- the two cases nobody could end (20261229100000). Run against staging after
--- the migration. Rolled back. Expected: every line ends in "ok".
+-- the two cases nobody could end (20261229100000, with the notice of 20261230100000). Run against
+-- staging after both. Rolled back. Expected: every line ends in "ok".
 BEGIN;
 DO $t$
 DECLARE
@@ -24,9 +24,9 @@ BEGIN
   h := (file_hold_start(v_admin, v_rep)->>'id')::uuid;
   UPDATE storage.objects SET bucket_id = 'held-files', name = h || '/' || (SELECT id FROM file_hold_files WHERE hold_id = h) WHERE bucket_id = 'user-posts' AND name = v_player || '/probe-1.jpg';
   IF file_hold_finish(h)->>'state' <> 'held' THEN RAISE EXCEPTION 'FAIL: not held'; END IF;
-  BEGIN PERFORM file_hold_release_start(h, v_admin, v_rep, 'return', 'authority_says_not_illegal', v_today, true); RAISE EXCEPTION 'FAIL: returned though it breaks the rules';
+  BEGIN PERFORM file_hold_release_start(h, v_admin, v_rep, 'return', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}'); RAISE EXCEPTION 'FAIL: returned though it breaks the rules';
   EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
-  j := file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true);
+  j := file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}');
   IF j->>'state' <> 'waiting' OR (j->>'delete_on')::date <> v_today + 30 THEN RAISE EXCEPTION 'FAIL: %', j; END IF;
   IF (SELECT deleted_at FROM user_posts WHERE id = v_post) IS NULL OR NOT EXISTS (SELECT 1 FROM content_takedowns WHERE content_id = v_post) THEN RAISE EXCEPTION 'FAIL: the post is still live'; END IF;
   IF report_held_since(v_rep) IS NULL OR NOT content_has_held_files('post', v_post) THEN RAISE EXCEPTION 'FAIL: not protected while it waits'; END IF;
@@ -51,7 +51,7 @@ BEGIN
   h := (file_hold_start(v_admin, NULL, 'gallery_photo', v_photo)->>'id')::uuid;
   UPDATE storage.objects SET bucket_id = 'held-files', name = h || '/' || (SELECT id FROM file_hold_files WHERE hold_id = h) WHERE bucket_id = 'gallery' AND name = v_player || '/probe-2.jpg';
   PERFORM file_hold_finish(h);
-  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}');
   IF EXISTS (SELECT 1 FROM gallery_photos WHERE id = v_photo) THEN RAISE EXCEPTION 'FAIL: an empty photo stays in the gallery'; END IF;
   PERFORM file_hold_undo(h, v_admin, NULL);
   PERFORM file_hold_release_start(h, v_admin, NULL, 'return', 'authority_says_not_illegal', v_today, false);
@@ -61,9 +61,10 @@ BEGIN
   h := (file_hold_start(v_admin, NULL, 'gallery_photo', v_photo)->>'id')::uuid;
   UPDATE storage.objects SET bucket_id = 'held-files', name = h || '/' || (SELECT id FROM file_hold_files WHERE hold_id = h) WHERE bucket_id = 'gallery' AND name = v_player || '/probe-2.jpg';
   PERFORM file_hold_finish(h);
-  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}');
   UPDATE file_holds SET delete_on = v_today + 1 WHERE id = h;
   IF file_holds_due() <> '[]'::jsonb THEN RAISE EXCEPTION 'FAIL: due a day early'; END IF;
+  UPDATE file_hold_notices SET state = 'sent', sent_at = now() WHERE hold_id = h AND state = 'pending';
   UPDATE file_holds SET delete_on = v_today WHERE id = h;
   IF jsonb_array_length(file_holds_due()) <> 1 THEN RAISE EXCEPTION 'FAIL: not due on its day'; END IF;
   IF file_hold_release_finish(h)->>'state' <> 'waiting' THEN RAISE EXCEPTION 'FAIL: a night that deleted nothing must try again'; END IF;
@@ -77,7 +78,7 @@ BEGIN
   SELECT avatar_url INTO v_avatar FROM profiles WHERE id = v_player;
   h := (file_hold_start(v_admin, NULL, 'profile_photo', v_player)->>'id')::uuid;
   UPDATE file_holds SET state = 'held' WHERE id = h;
-  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}');
   IF (SELECT avatar_url FROM profiles WHERE id = v_player) IS NOT NULL THEN RAISE EXCEPTION 'FAIL: the profile still names the photo'; END IF;
   PERFORM file_hold_undo(h, v_admin, NULL);
   UPDATE profiles SET avatar_url = v_url || 'avatars/' || v_player || '/newer.jpg' WHERE id = v_player;
@@ -109,13 +110,13 @@ BEGIN
   h := (file_hold_start(v_admin, v_rep, 'reported_photo', v_rep)->>'id')::uuid; UPDATE file_holds SET state = 'held' WHERE id = h;
   IF file_hold_original(h) <> 'gone' THEN RAISE EXCEPTION 'FAIL: the owner changed it and the hold does not know: %', file_hold_original(h); END IF;
   -- Its owner had already removed it: nothing to undo, so no 30 days.
-  j := file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true);
+  j := file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}');
   IF j->>'state' <> 'releasing' OR j->>'delete_on' IS NOT NULL OR NOT EXISTS (SELECT 1 FROM file_holds WHERE id = h AND breaks_rules AND original_gone) THEN
     RAISE EXCEPTION 'FAIL: it waits though its owner had removed it: %', j;
   END IF;
   UPDATE file_hold_files SET owner_removed_at = NULL WHERE hold_id = h;
   UPDATE file_holds SET state = 'held', release_result = NULL, release_reason = NULL, answer_date = NULL, breaks_rules = NULL, original_gone = NULL WHERE id = h;
-  PERFORM file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true);
+  PERFORM file_hold_release_start(h, v_admin, v_rep, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}');
   j := admin_get_report_detail(v_rep);
   IF (j->>'files_deleted_on')::date <> v_today + 30 OR (j->>'held_open')::boolean OR (admin_get_file_holds()->>'cases')::int <> (SELECT count(*) FROM file_holds WHERE state = 'held') THEN RAISE EXCEPTION 'FAIL: what the portal says: %', j; END IF;
   PERFORM set_config('request.jwt.claims', '', true);
@@ -146,8 +147,9 @@ BEGIN
   IF file_hold_original(h) <> 'gone' THEN RAISE EXCEPTION 'FAIL: its owner deleted that video: %', file_hold_original(h); END IF;
   INSERT INTO player_videos (user_id, kind, title, visibility, provider, cf_uid, status) VALUES (v_player, 'highlight', 'probe', 'public', 'cloudflare', u, 'ready') RETURNING id INTO v_vid;
   h := (file_hold_start(v_admin, NULL, 'video', v_vid)->>'id')::uuid; PERFORM file_hold_finish(h);
-  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}');
   IF (SELECT status FROM player_videos WHERE id = v_vid) <> 'removed' THEN RAISE EXCEPTION 'FAIL: the video is still shown'; END IF;
+  UPDATE file_hold_notices SET state = 'sent', sent_at = now() WHERE hold_id = h AND state = 'pending';
   UPDATE file_holds SET delete_on = v_today WHERE id = h; PERFORM file_holds_due();
   IF file_hold_release_finish(h, false)->>'state' <> 'waiting' THEN RAISE EXCEPTION 'FAIL: Cloudflare refused and it says deleted'; END IF;
   PERFORM file_holds_due();
@@ -162,7 +164,7 @@ BEGIN
   INSERT INTO storage.objects (bucket_id, name) VALUES ('role-covers', v_player || '/probe-c.jpg');
   UPDATE opportunities SET cover_url = v_url || 'role-covers/' || v_player || '/probe-c.jpg' WHERE id = v_opp;
   h := (file_hold_start(v_admin, NULL, 'opportunity_cover', v_opp)->>'id')::uuid; UPDATE file_holds SET state = 'held' WHERE id = h;
-  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}');
   IF (SELECT cover_url FROM opportunities WHERE id = v_opp) IS NOT NULL OR file_hold_original(h) <> 'there' THEN RAISE EXCEPTION 'FAIL: the cover'; END IF;
   o := o || E'\nvideo and cover ok';
 
@@ -177,7 +179,7 @@ BEGIN
     h := (file_hold_start(v_admin, NULL, (ARRAY['club_photo', 'journey_photo'])[i], (ARRAY[v_a, v_b])[i])->>'id')::uuid;
     UPDATE storage.objects x SET bucket_id = 'held-files', name = h || '/' || f.id FROM file_hold_files f WHERE f.hold_id = h AND x.bucket_id = f.bucket_id AND x.name = f.object_path;
     PERFORM file_hold_finish(h);
-    PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
+    PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => '{"reason":"violence"}');
     IF (i = 1 AND EXISTS (SELECT 1 FROM club_media WHERE id = v_a)) OR (i = 2 AND (SELECT image_url FROM career_history WHERE id = v_b) IS NOT NULL) THEN RAISE EXCEPTION 'FAIL: still shown (%)', i; END IF;
     PERFORM file_hold_undo(h, v_admin, NULL);
     IF file_hold_original(h) <> 'there' THEN RAISE EXCEPTION 'FAIL: nowhere to go back to (%): %', i, file_hold_original(h); END IF;

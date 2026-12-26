@@ -344,6 +344,7 @@ describe('reviewing a report', () => {
     api.getReportDetail.mockResolvedValue({ ...post, held_open: false } as never)
     const waiting = await open()
     expect(await waiting.findByText('Los archivos de este reporte se eliminarán el 3 de febrero.')).toBeInTheDocument()
+    expect(waiting.getByText('Si la persona te escribió, pide a ingeniería que detenga el borrado antes de ese día.')).toBeInTheDocument()
     expect(waiting.queryByText(/retenidos/)).not.toBeInTheDocument()
     expect(waiting.queryByText('Bajar el contenido')).not.toBeInTheDocument()
     cleanup()

@@ -1,0 +1,142 @@
+-- Probe: the author is told when content comes down as "not illegal, breaks our
+-- rules" (20261230100000). Run against staging after the migration. Rolled
+-- back; no email leaves. Expected: every line ends in "ok".
+BEGIN;
+DO $t$
+DECLARE
+  o text := ''; v_admin uuid; v_player uuid; h uuid; v_photo uuid; n file_hold_notices; j jsonb; fn text; b uuid; v_was text; r text;
+  v_today date := (now() AT TIME ZONE 'utc')::date;
+  v_url constant text := 'https://ivjkdaylalhsteyyclvl.supabase.co/storage/v1/object/public/';
+  ok constant jsonb := '{"reason":"offensive"}'; bad text;
+BEGIN
+  PERFORM set_config('storage.allow_delete_query', 'true', true);
+  FOR fn IN SELECT p.oid::regprocedure::text FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'file\_hold%' LOOP
+    IF has_function_privilege('anon', fn, 'execute') OR has_function_privilege('authenticated', fn, 'execute') THEN RAISE EXCEPTION 'FAIL: % can be run by members', fn; END IF;
+  END LOOP;
+  IF has_table_privilege('authenticated', 'file_hold_notices', 'select') OR has_table_privilege('service_role', 'file_hold_notices', 'select') THEN RAISE EXCEPTION 'FAIL: grants'; END IF;
+  o := o || E'\nclosed to members ok';
+
+  SELECT x.id INTO v_admin FROM auth.users x WHERE (x.raw_app_meta_data->>'is_admin')::boolean IS TRUE LIMIT 1;
+  SELECT p.id INTO v_player FROM profiles p WHERE p.role = 'player' AND p.id <> v_admin AND NOT coalesce(p.is_blocked, false) AND p.frozen_minor_at IS NULL
+     AND NOT EXISTS (SELECT 1 FROM account_block_notices a WHERE a.profile_id = p.id AND a.lifted_at IS NULL) LIMIT 1;
+  UPDATE profiles SET ui_language = 'es' WHERE id = v_player;
+  INSERT INTO storage.objects (bucket_id, name) VALUES ('gallery', v_player || '/probe-n.jpg');
+  INSERT INTO gallery_photos (user_id, photo_url, order_index) VALUES (v_player, v_url || 'gallery/' || v_player || '/probe-n.jpg', 9) RETURNING id INTO v_photo;
+  h := (file_hold_start(v_admin, NULL, 'gallery_photo', v_photo)->>'id')::uuid;
+  UPDATE storage.objects SET bucket_id = 'held-files', name = h || '/' || (SELECT id FROM file_hold_files WHERE hold_id = h) WHERE bucket_id = 'gallery' AND name = v_player || '/probe-n.jpg';
+  PERFORM file_hold_finish(h);
+
+  -- 1. no reason, or a bad one: refused, and nothing came down
+  FOREACH bad IN ARRAY ARRAY['null', '{}', '{"reason":"spam"}', '{"reason":"other"}', '{"reason":"other","text":"Es de otra persona."}', '{"reason":"hate","section":4}',
+                             '{"reason":"hate","later":"later"}', '{"reason":"hate","later":"risk"}', '{"reason":"hate","later":"authority_silence"}'] LOOP
+    BEGIN PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => nullif(bad::jsonb, 'null'::jsonb)); RAISE EXCEPTION 'FAIL: accepted %', bad;
+    EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM gallery_photos WHERE id = v_photo) OR (SELECT state FROM file_holds WHERE id = h) <> 'held' THEN RAISE EXCEPTION 'FAIL: a refused decision took it down'; END IF;
+  o := o || E'\nno reason, no decision ok';
+
+  -- 2. decided: to be sent, not deleted before it leaves; sent: 30 days
+  j := file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
+  IF j->'notice'->>'state' <> 'pending' OR j->>'author_language' <> 'es' OR file_hold_notices_waiting() <> ARRAY[h] THEN RAISE EXCEPTION 'FAIL: %', j; END IF;
+  UPDATE file_holds SET delete_on = v_today WHERE id = h;
+  IF file_holds_due() <> '[]'::jsonb THEN RAISE EXCEPTION 'FAIL: deleted before its author was told'; END IF;
+  j := file_hold_notice_claim(h);
+  IF (j->>'delete_on')::date <> v_today + 30 OR j->>'content' <> 'photo' OR (j->>'terms_section')::int <> 4 OR j->>'language' <> 'es' OR (j->>'with_account')::boolean THEN RAISE EXCEPTION 'FAIL: claim %', j; END IF;
+  IF file_hold_notice_claim(h) IS NOT NULL THEN RAISE EXCEPTION 'FAIL: taken twice'; END IF;
+  BEGIN PERFORM file_hold_undo(h, v_admin, NULL); RAISE EXCEPTION 'FAIL: undone while the email leaves';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
+  r := file_hold_notice_finish((j->>'notice_id')::uuid, true, NULL, NULL, 'probe-1');
+  IF r <> 'sent' OR file_hold_notice_claim(h) IS NOT NULL THEN RAISE EXCEPTION 'FAIL: sent'; END IF;
+  UPDATE file_holds SET delete_on = v_today WHERE id = h;
+  IF jsonb_array_length(file_holds_due()) <> 1 THEN RAISE EXCEPTION 'FAIL: not due once told'; END IF;
+  UPDATE file_holds SET state = 'waiting', delete_on = v_today + 30 WHERE id = h;
+  o := o || E'\nsent, and only then the days ok';
+
+  -- One statement does not see what a function in it changed: the answer first, then the look.
+  -- 3. it bounced: for a while, sent again with a new date; for good, written down and in Activity
+  r := file_hold_notice_bounced('probe-1', false, now());
+  IF r IS NOT NULL OR file_hold_notices_waiting() <> ARRAY[h] THEN RAISE EXCEPTION 'FAIL: temporary bounce'; END IF;
+  UPDATE file_holds SET delete_on = v_today + 27 WHERE id = h;
+  j := file_hold_notice_claim(h);
+  IF (j->>'delete_on')::date <> v_today + 30 THEN RAISE EXCEPTION 'FAIL: the days count from the email: %', j; END IF;
+  PERFORM file_hold_notice_finish((j->>'notice_id')::uuid, true, NULL, NULL, 'probe-2');
+  r := file_hold_notice_bounced('probe-2', true, now());
+  IF r IS DISTINCT FROM j->>'notice_id' OR (SELECT delete_on FROM file_holds WHERE id = h) <> v_today + 30 THEN RAISE EXCEPTION 'FAIL: refused for good'; END IF;
+  r := file_hold_notice_in_app((j->>'notice_id')::uuid, 'probe', 'probe');
+  IF r <> 'true' OR NOT EXISTS (SELECT 1 FROM profile_notifications WHERE recipient_profile_id = v_player AND source_entity_id = (j->>'notice_id')::uuid AND kind = 'system_announcement') THEN RAISE EXCEPTION 'FAIL: Activity'; END IF;
+  o := o || E'\nbounces ok';
+
+  -- 4. undo withdraws it; a new decision writes again
+  PERFORM file_hold_undo(h, v_admin, NULL);
+  IF EXISTS (SELECT 1 FROM profile_notifications WHERE source_entity_id = (j->>'notice_id')::uuid) OR EXISTS (SELECT 1 FROM file_hold_notices WHERE hold_id = h AND state <> 'cancelled') THEN RAISE EXCEPTION 'FAIL: undo left the notice'; END IF;
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
+  j := file_hold_notice_claim(h);
+  -- No clear answer: it may have left, so the same date goes again.
+  PERFORM file_hold_notice_finish((j->>'notice_id')::uuid, false, 'unknown');
+  UPDATE file_holds SET delete_on = v_today + 28 WHERE id = h;
+  j := file_hold_notice_claim(h);
+  IF (j->>'delete_on')::date <> v_today + 28 THEN RAISE EXCEPTION 'FAIL: another date for the same email'; END IF;
+  -- Seven days without getting through: refused, counted from the first attempt.
+  UPDATE file_hold_notices SET first_attempt_on = v_today - 7 WHERE id = (j->>'notice_id')::uuid;
+  r := file_hold_notice_finish((j->>'notice_id')::uuid, false, 'provider');
+  IF r <> 'refused' OR (SELECT delete_on FROM file_holds WHERE id = h) <> v_today + 23 THEN RAISE EXCEPTION 'FAIL: seven days'; END IF;
+  PERFORM file_hold_undo(h, v_admin, NULL);
+  -- Stopped before this email: counted from the decision.
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
+  UPDATE file_hold_notices SET counted_from = v_today - 2 WHERE hold_id = h AND state = 'pending';
+  j := file_hold_notice_claim(h);
+  r := file_hold_notice_finish((j->>'notice_id')::uuid, false, 'complained');
+  IF r <> 'refused' OR (SELECT delete_on FROM file_holds WHERE id = h) <> v_today + 28 THEN RAISE EXCEPTION 'FAIL: already stopped'; END IF;
+  PERFORM file_hold_undo(h, v_admin, NULL);
+  o := o || E'\nundo, retries and the seven days ok';
+
+  -- 5. later: no day runs, it stays in "Conviene mirar", it is reminded, and notify starts the days
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_admin, 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text, true);
+  j := file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true,
+                               p_notice => jsonb_build_object('reason', 'other', 'text', 'Es una foto de otra persona.', 'section', 4, 'later', 'authority_silence', 'asked_on', v_today));
+  IF j->>'delete_on' IS NOT NULL OR file_hold_notices_waiting() <> '{}'::uuid[] OR file_holds_due() <> '[]'::jsonb THEN RAISE EXCEPTION 'FAIL: later runs a day: %', j; END IF;
+  IF (admin_get_file_holds()->>'cases')::int < 1 OR (admin_get_file_holds()->>'cases')::int <> (SELECT count(*) FROM file_holds WHERE state IN ('holding', 'held', 'releasing', 'waiting') AND delete_on IS NULL) THEN RAISE EXCEPTION 'FAIL: not in Conviene mirar'; END IF;
+  UPDATE file_holds SET held_at = now() - interval '61 days', last_reminded_at = NULL WHERE id = h;
+  SELECT value INTO v_was FROM app_settings WHERE key = 'admin_digest_email';
+  IF coalesce(v_was, '') <> '' AND queue_file_hold_reminders() < 1 THEN RAISE EXCEPTION 'FAIL: not reminded'; END IF;
+  UPDATE file_hold_notices SET counted_from = v_today - 60 WHERE hold_id = h AND state = 'later';
+  PERFORM file_hold_notice_now(h, v_admin, NULL);
+  j := file_hold_notice_claim(h);
+  IF (j->>'delete_on')::date <> v_today + 30 OR j->>'member_text' <> 'Es una foto de otra persona.' THEN RAISE EXCEPTION 'FAIL: notify %', j; END IF;
+  r := file_hold_notice_finish((j->>'notice_id')::uuid, false, 'no_address');
+  IF r <> 'refused' OR (SELECT delete_on FROM file_holds WHERE id = h) <> v_today + 30 THEN RAISE EXCEPTION 'FAIL: counted from a decision two months old'; END IF;
+  BEGIN PERFORM file_hold_notice_now(h, v_admin, NULL); RAISE EXCEPTION 'FAIL: told twice';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
+  PERFORM file_hold_undo(h, v_admin, NULL);
+  o := o || E'\ntold later ok';
+
+  -- 6. a blocked account not told yet: one email about both. Told already: only the content.
+  UPDATE profiles SET is_blocked = true WHERE id = v_player;
+  INSERT INTO account_block_notices (profile_id, former_profile_id, reason_key, terms_section, member_text, internal_note, language, email_state, blocked_by)
+  VALUES (v_player, v_player, 'other', 5, 'probe', 'probe', 'es', 'pending', v_admin) RETURNING id INTO b;
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
+  j := file_hold_notice_claim(h);
+  IF NOT (j->>'with_account')::boolean OR (SELECT email_state FROM account_block_notices WHERE id = b) <> 'sending' THEN RAISE EXCEPTION 'FAIL: two emails: %', j; END IF;
+  PERFORM file_hold_notice_finish((j->>'notice_id')::uuid, true, NULL, NULL, 'probe-3');
+  IF (SELECT email_state FROM account_block_notices WHERE id = b) <> 'sent' OR claim_block_email(v_player, 'closed') IS NOT NULL THEN RAISE EXCEPTION 'FAIL: the block still wants to write'; END IF;
+  r := file_hold_notice_bounced('probe-3', true, now());
+  IF r IS NULL OR (SELECT email_error FROM account_block_notices WHERE id = b) <> 'bounced' THEN RAISE EXCEPTION 'FAIL: the block still says sent'; END IF;
+  IF file_hold_notice_in_app((j->>'notice_id')::uuid, 'probe', 'probe') THEN RAISE EXCEPTION 'FAIL: Activity of a closed account'; END IF;
+  UPDATE account_block_notices SET email_state = 'sent' WHERE id = b;
+  PERFORM file_hold_undo(h, v_admin, NULL);
+  PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
+  j := file_hold_notice_claim(h);
+  IF (j->>'with_account')::boolean THEN RAISE EXCEPTION 'FAIL: told twice about the account'; END IF;
+  o := o || E'\nblocked account ok';
+
+  -- 7. its owner had removed it: deleted that day, nobody is written to
+  PERFORM file_hold_notice_finish((j->>'notice_id')::uuid, true, NULL, NULL, 'probe-4');
+  PERFORM file_hold_undo(h, v_admin, NULL);
+  DELETE FROM file_hold_taken t USING file_hold_files f WHERE f.id = t.file_id AND f.hold_id = h;
+  UPDATE file_hold_files SET owner_removed_at = now() WHERE hold_id = h;
+  j := file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true);
+  IF j->>'state' <> 'releasing' OR j->>'notice' IS NOT NULL THEN RAISE EXCEPTION 'FAIL: %', j; END IF;
+  o := o || E'\nits owner had removed it: no email ok';
+  RAISE EXCEPTION 'PROBE RESULTS: %', o;
+END $t$;
+ROLLBACK;

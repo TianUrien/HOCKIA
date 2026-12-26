@@ -58,6 +58,8 @@ export const ESSENTIAL_TEMPLATES: ReadonlySet<string> = new Set([
   // The person's own account: closed, or open again.
   'account_closed',
   'account_reopened',
+  // Their content came down, and the day its files are deleted.
+  'content_removed',
   'admin_ai_spend_alert',
   'admin_email_quota_alert',
   'admin_file_hold_reminder',
