@@ -1,7 +1,7 @@
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { useEffect, useState, type ReactNode } from 'react'
 import { closesSoonLabel, deadlineDaysLeft } from '@/lib/opportunityCopy'
-import { X, MapPin, Calendar, Clock, Home, Car, Globe as GlobeIcon, Plane, Utensils, Briefcase, Shield, GraduationCap, Mail, Phone, CheckCircle, AlertTriangle, DollarSign, Dumbbell, Award, Share2, Flag, Users, Info, MessageCircle } from 'lucide-react'
+import { X, MapPin, Calendar, Clock, Home, Car, Globe as GlobeIcon, Plane, Utensils, Briefcase, Shield, GraduationCap, CheckCircle, AlertTriangle, DollarSign, Dumbbell, Award, Share2, Flag, Users, Info, MessageCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { Vacancy } from '../lib/supabase'
 import { Avatar } from './index'
@@ -472,27 +472,6 @@ export default function VacancyDetailView({
                   <Calendar className="w-4 h-4 text-red-500" />
                   <span className="font-medium">{formatDate(vacancy.application_deadline)}</span>
                   {deadlineText && <span className="text-gray-400">({deadlineText})</span>}
-                </div>
-              </div>
-            )}
-
-            {/* Contact */}
-            {(vacancy.contact_email || vacancy.contact_phone) && (
-              <div className="mb-5">
-                <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-2">{t('overlay.contact')}</p>
-                <div className="space-y-1.5">
-                  {vacancy.contact_email && (
-                    <div className="flex items-center gap-2 text-[15px]">
-                      <Mail className="w-4 h-4 text-gray-400" />
-                      <a href={`mailto:${vacancy.contact_email}`} className="text-gray-600 hover:text-hockia-primary transition-colors">{vacancy.contact_email}</a>
-                    </div>
-                  )}
-                  {vacancy.contact_phone && (
-                    <div className="flex items-center gap-2 text-[15px]">
-                      <Phone className="w-4 h-4 text-gray-400" />
-                      <a href={`tel:${vacancy.contact_phone}`} className="text-gray-600 hover:text-hockia-primary transition-colors">{vacancy.contact_phone}</a>
-                    </div>
-                  )}
                 </div>
               </div>
             )}

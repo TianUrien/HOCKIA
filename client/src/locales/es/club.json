@@ -254,9 +254,7 @@
     },
     "application": {
       "heading": "Datos de postulación",
-      "deadline": "Fecha límite de postulación",
-      "email": "Email de contacto",
-      "phone": "Teléfono de contacto"
+      "deadline": "Fecha límite de postulación"
     },
     "strength": {
       "heading": "Solidez de la publicación",

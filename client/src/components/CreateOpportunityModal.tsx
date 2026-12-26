@@ -86,8 +86,6 @@ const buildInitialFormData = (vacancy?: Vacancy | null, initialOpportunityType?:
   priority: vacancy?.priority || 'medium',
   status: vacancy?.status || 'draft',
   application_deadline: vacancy?.application_deadline || null,
-  contact_email: vacancy?.contact_email || '',
-  contact_phone: vacancy?.contact_phone || '',
   organization_name: vacancy?.organization_name || '',
   eu_passport_required: (vacancy as Record<string, unknown>)?.eu_passport_required === true,
   // Phase 3c — per-criterion MUST-HAVE hardness. Seeded off the editing row
@@ -259,8 +257,6 @@ export default function CreateVacancyModal({ isOpen, onClose, onSuccess, editing
   const startDateFieldId = useId()
   const durationFieldId = useId()
   const applicationDeadlineFieldId = useId()
-  const contactEmailFieldId = useId()
-  const contactPhoneFieldId = useId()
   const newRequirementFieldId = useId()
   const newCustomBenefitFieldId = useId()
   const organizationNameFieldId = useId()
@@ -626,8 +622,6 @@ export default function CreateVacancyModal({ isOpen, onClose, onSuccess, editing
         priority: formData.priority || 'medium',
         status: resolvedStatus,
         application_deadline: formData.application_deadline || null,
-        contact_email: formData.contact_email || null,
-        contact_phone: formData.contact_phone || null,
         organization_name: formData.organization_name?.trim() || null,
         world_club_id: profile?.role === 'coach' ? profile.current_world_club_id ?? null : null,
         eu_passport_required: formData.eu_passport_required || false,
@@ -1332,43 +1326,6 @@ export default function CreateVacancyModal({ isOpen, onClose, onSuccess, editing
                 {errors.application_deadline && (
                   <p id={`${applicationDeadlineFieldId}-error`} className="mt-1 text-sm text-status-danger">{errors.application_deadline}</p>
                 )}
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {/* Contact Email */}
-                <div>
-                  <label className="block text-sm font-medium text-ink-2 mb-2" htmlFor={contactEmailFieldId}>
-                    {t('createOpportunity.application.email')}
-                  </label>
-                  <input
-                    id={contactEmailFieldId}
-                    type="email"
-                    value={formData.contact_email || ''}
-                    onChange={(e) => handleInputChange('contact_email', e.target.value)}
-                    className="w-full px-4 py-3 border border-line rounded-lg focus-visible:ring-2 focus-visible:ring-brand-primary focus:border-transparent"
-                    placeholder="info@elitehockeyacademy.com"
-                    inputMode="email"
-                    autoCapitalize="none"
-                    autoComplete="email"
-                  />
-                </div>
-
-                {/* Contact Phone */}
-                <div>
-                  <label className="block text-sm font-medium text-ink-2 mb-2" htmlFor={contactPhoneFieldId}>
-                    {t('createOpportunity.application.phone')}
-                  </label>
-                  <input
-                    id={contactPhoneFieldId}
-                    type="tel"
-                    value={formData.contact_phone || ''}
-                    onChange={(e) => handleInputChange('contact_phone', e.target.value)}
-                    className="w-full px-4 py-3 border border-line rounded-lg focus-visible:ring-2 focus-visible:ring-brand-primary focus:border-transparent"
-                    placeholder="+31 20 123 4567"
-                    inputMode="tel"
-                    autoComplete="tel"
-                  />
-                </div>
               </div>
             </div>
           </section>

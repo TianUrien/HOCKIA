@@ -251,9 +251,7 @@
     },
     "application": {
       "heading": "Application details",
-      "deadline": "Application deadline",
-      "email": "Contact email",
-      "phone": "Contact phone"
+      "deadline": "Application deadline"
     },
     "strength": {
       "heading": "Posting strength",
