@@ -227,7 +227,11 @@ export async function fetchWorldClub(id: string): Promise<WorldClubDetail | null
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null
   const { data, error } = await supabase.from('world_clubs').select(CLUB_COLUMNS).eq('id', id).maybeSingle().returns<ClubRow | null>()
   if (error) throw error
-  if (!data) return null
+  if (!data) {
+    // Merged with another one: the old link opens the club that stayed.
+    const { data: moved } = await supabase.from('world_club_redirects').select('club_id').eq('old_id', id).maybeSingle()
+    return moved ? fetchWorldClub(moved.club_id) : null
+  }
   const club = toClub(data)
   const ids = [club.womenLeagueId, club.menLeagueId].filter((v): v is number => v !== null)
   const [country, leagues] = await Promise.all([

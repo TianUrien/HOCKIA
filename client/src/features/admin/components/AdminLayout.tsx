@@ -265,7 +265,7 @@ export function AdminLayout() {
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => setIsSidebarOpen(false)}
                   className={`flex h-11 items-center justify-between rounded-xl px-3 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] ${
-                    isActive ? 'bg-[#F1EAFD] font-bold text-[#6C2BD9]' : 'font-semibold text-[#3F3F49] hover:bg-gray-50'
+                    isActive ? (section.key === 'gastos' ? 'bg-[#D8F3F7] font-bold text-[#036F82]' : 'bg-[#F1EAFD] font-bold text-[#6C2BD9]') : 'font-semibold text-[#3F3F49] hover:bg-gray-50'
                   }`}
                 >
                   {section.label}

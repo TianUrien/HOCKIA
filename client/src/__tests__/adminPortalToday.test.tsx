@@ -2,12 +2,15 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import {
-  answersCard, attentionRows, blockLabels, growthCard, per100, returnCard, sectionOf, signingsCard, verdict, SECTIONS,
+  answersCard, changeWords, noColour, versusBefore, attentionRows, blockLabels, growthCard, per100, returnCard, sectionOf, signingsCard, verdict, SECTIONS,
   type TodayData,
 } from '@/features/admin/lib/portal'
 
 const getToday = vi.fn()
 vi.mock('@/features/admin/api/portalApi', () => ({ getToday: () => getToday() }))
+const NO_COSTS = { today: '2026-12-24', costs: [], limits: [], moves: null, emails: null, active: null, confirmed_on: null }
+const getCosts = vi.fn()
+vi.mock('@/features/admin/api/costsApi', () => ({ getCosts: () => getCosts() }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 import { AdminOverview } from '@/features/admin/pages/AdminOverview'
@@ -50,13 +53,13 @@ describe('portal colour rule', () => {
 describe('Hoy sentences', () => {
   it('answers: rate, people waiting and who to write to', () => {
     const card = answersCard(READY.answers!)
-    expect(card.title).toBe('Los clubes responden 41 de cada 100 postulaciones')
+    expect(card.title).toBe('Los clubes responden el 41% de las postulaciones')
     expect(card.verdict).toBe('red')
-    expect(card.detail).toBe('De las 208 personas que se postularon en 30 días, 100 siguen sin respuesta.')
+    expect(card.detail).toBe('De las 208 personas que se postularon en 30 días, 100 siguen sin respuesta: el 48%.')
     expect(answersCard({ ...READY.answers!, applicants_30d: 187, applicants_30d_unanswered: 80, applicants_30d_unanswered_recent: 42 }).detail)
-      .toBe('De las 187 personas que se postularon en 30 días, 80 siguen sin respuesta. De esas, 42 se postularon en los últimos 3 días.')
+      .toBe('De las 187 personas que se postularon en 30 días, 80 siguen sin respuesta: el 43%. De esas, 42 se postularon en los últimos 3 días.')
     expect(answersCard({ ...READY.answers!, applicants_30d_unanswered_recent: 0 }).detail).not.toContain('De esas')
-    expect(card.note?.text).toBe('escribirles a los 8 clubes y entrenadores que juntan 453 de las 654 postulaciones en espera.')
+    expect(card.note?.text).toBe('escribirles a los 8 clubes y entrenadores que juntan el 69% de las postulaciones en espera: 453 de 654.')
   })
   it('answers: under 30 applications shows counts and no verdict', () => {
     const card = answersCard({ ...READY.answers!, sent: 12, answered: 9, top_publishers: null })
@@ -75,7 +78,7 @@ describe('Hoy sentences', () => {
   })
   it('return: one sign-up month, and the newest month named while it holds most members', () => {
     const card = returnCard(READY.return!)
-    expect(card.title).toBe('Vuelven 38 de cada 100 personas nuevas')
+    expect(card.title).toBe('Vuelve el 38% de las personas nuevas')
     expect(card.verdict).toBe('yellow')
     expect(card.detail).toBe('Volvieron 24 de las 64 que se registraron en noviembre.')
     expect(card.note?.text).toContain('diciembre')
@@ -88,18 +91,25 @@ describe('Hoy sentences', () => {
   it('growth: origin line only when a third or more arrived with no origin', () => {
     const card = growthCard(READY.growth!)
     expect(card.verdict).toBe('green')
-    expect(card.note?.text).toBe('cómo llegaron 6 de cada 10. La mayoría se registró en un iPhone.')
+    expect(card.note?.text).toBe('cómo llegó el 63%. La mayoría se registró en un iPhone.')
     expect(growthCard({ ...READY.growth!, unknown_origin: 100, unknown_origin_ios: 10 }).note).toBeNull()
     expect(growthCard({ ...READY.growth!, before: null }).verdict).toBeNull()
+    // Under 30 a week before: no colour, however it moved.
+    expect([growthCard({ ...READY.growth!, before: 29 }).verdict, versusBefore(4, 6), versusBefore(20, 30)]).toEqual([null, null, 'red'])
+    expect([noColour(null), noColour(6)]).toEqual(['Sin comparación', 'Pocos casos'])
   })
   it('attention: reports turn red from 24 hours; nothing pending gives no rows', () => {
     const rows = attentionRows(READY.attention!, READY.read_at)
     expect(rows.map((r) => r.tone)).toEqual(['red', 'yellow'])
-    expect(rows[0].detail).toBe('La más antigua espera hace 9 días.')
+    expect(rows[0].detail).toBe('El más antiguo espera hace 9 días.')
     const fresh = attentionRows({ ...READY.attention!, reports_pending: 1, reports_oldest_at: '2026-12-24T10:00:00Z', expiring: 0 }, READY.read_at)
     expect(fresh).toHaveLength(1)
     expect(fresh[0].tone).toBe('yellow')
     expect(attentionRows({ reports_pending: 0, reports_oldest_at: null, expiring: 0, expiring_publishers: 0 }, READY.read_at)).toEqual([])
+  })
+  it('says a change in percent, in times from three on, and nothing under 30', () => {
+    expect([changeWords(112, 100), changeWords(88, 100), changeWords(100, 100), changeWords(365, 82), changeWords(300, 100), changeWords(20, 12), changeWords(5, null)])
+      .toEqual(['12% más que antes', '12% menos que antes', 'Casi igual que antes', 'Más de 4 veces lo de antes', '3 veces lo de antes', null, null])
   })
   it('labels the month under the first bar and at each month change', () => {
     expect(blockLabels(['2026-11-05', '2026-11-12', '2026-12-03'])).toEqual(['5 nov', '12', '3 dic'])
@@ -122,13 +132,13 @@ describe('the menu sections', () => {
 
 describe('Hoy page', () => {
   // Braces matter: a hook that returns a function gets it called as a cleanup.
-  beforeEach(() => { getToday.mockReset() })
+  beforeEach(() => { getToday.mockReset(); getCosts.mockReset().mockResolvedValue(NO_COSTS) })
   const show = () => render(<MemoryRouter initialEntries={['/admin/overview']}><AdminOverview /></MemoryRouter>)
 
   it('shows the four cards with their words, not only colour', async () => {
     getToday.mockResolvedValue(READY)
     show()
-    expect(await screen.findByText('Los clubes responden 41 de cada 100 postulaciones')).toBeInTheDocument()
+    expect(await screen.findByText('Los clubes responden el 41% de las postulaciones')).toBeInTheDocument()
     expect(screen.getByText('Jueves 24 de diciembre. Lo pendiente es de ahora. Los demás datos llegan hasta ayer.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver oportunidades' })).toHaveAttribute('href', '/admin/opportunities')
     expect(screen.getByText('3 reportes sin revisar')).toBeInTheDocument()
@@ -158,6 +168,22 @@ describe('Hoy page', () => {
     getToday.mockResolvedValue({ ...READY, attention: { reports_pending: 0, reports_oldest_at: null, expiring: 0, expiring_publishers: 0 } })
     show()
     await waitFor(() => expect(screen.getByText('No hay nada pendiente.')).toBeInTheDocument())
+  })
+
+  it('puts a plan limit that can stop Hockia with the other red rows, before the yellow ones', async () => {
+    getToday.mockResolvedValue({ ...READY, attention: { ...READY.attention!, reports_pending: 0 } })
+    getCosts.mockResolvedValue({ ...NO_COSTS, limits: [{ id: 'l', name: 'Servidor', kind: 'usage', used: 95, allowance: 100, passed: 'stops', cycle_start: null, renews_on: null, detail: '', todo: '', reviewed_on: '2026-12-24' }] })
+    show()
+    const limit = await screen.findByText('Servidor, 95 de 100')
+    expect(limit.compareDocumentPosition(screen.getByText(/postulaciones vencen/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver gastos' })).toHaveAttribute('href', '/admin/costs')
+  })
+
+  it('says when the costs could not be read, and keeps the rest', async () => {
+    getToday.mockResolvedValue(READY); getCosts.mockRejectedValue(new Error('x'))
+    show()
+    expect(await screen.findByText('No pudimos leer los gastos.')).toBeInTheDocument()
+    expect(screen.getByText('3 reportes sin revisar')).toBeInTheDocument()
   })
 })
 

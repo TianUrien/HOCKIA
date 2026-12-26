@@ -254,6 +254,20 @@ any silent change to `opportunities`, since an ordinary UPDATE calls
   requires a reason and refuses a second decision. A chat report never returns
   chat messages: only the reporter's own words. Probe:
   `supabase/tests/security/admin_portal_safety.probe.sql`.
+- Admin portal, Uso (`20270108100000_admin_portal_usage_details.sql`): lists of
+  the most active members and of who writes to whom show a name, a role and
+  counts, never message text. Hockia's own accounts (`admin_base_own_accounts`)
+  are left out of lists of names and still count in totals. Every opening of
+  who writes to whom (`admin_get_usage_messages`) is written to
+  `admin_audit_logs`, without names (Legal, 2026-12-24). No export. Probe:
+  `supabase/tests/security/admin_portal_usage_details.probe.sql`.
+- Admin portal, Gastos (`20270109100000_admin_portal_costs.sql`): `admin_costs`,
+  `admin_cost_changes` and `admin_cost_limits` have no grants to `anon` or
+  `authenticated`; admins reach them only through the functions. **This
+  repository is public: never put an amount, a plan or an account detail in a
+  migration, a test, a PR or a document.** The list is typed on the page. The
+  server refuses text that looks like a card, an invoice or a key. The rollback
+  deletes the list. Probe: `supabase/tests/security/admin_portal_costs.probe.sql`.
 
 ### 3.4 Hidden, blocked and frozen profiles
 
@@ -347,6 +361,35 @@ internal note, email on or off, and the report it came from. Everything goes to
 
 - `profiles.blocked_reason` is readable through the API, so it only says
   `recorded`; `admin_audit_logs` has who and when, never the reason.
+- The club directory (`world_clubs`, `world_leagues`, `world_provinces`) keeps
+  its rules on the tables (`20270103100000`): each change by an admin is written
+  to `world_directory_changes` (no API access, 12 months), a new name or league
+  reaches the linked members, and a row in use cannot be deleted by anyone, jobs
+  included (`DETAIL = world_directory_in_use`, counts in `HINT`). Move what
+  points to a club before deleting it. Deleting an account clears its id from
+  those rows, whatever field it is in. Replaced crests keep their file until the
+  change expires, so that it can be undone; the editor can delete it at once
+  after a complaint or a rights claim (Legal, 2026-12-26).
+- **Admin portal, Clubes** (`20270104100000`, `20270104110000`): every function
+  checks `is_platform_admin()`; the inner ones are server only. A crest an admin
+  uploaded and only the club's own account shows can be removed for good
+  (`admin_remove_crest_for_good`): it leaves the account too, and the club waits in
+  `world_crest_notices` (no API access, 12 months from the removal) until an admin
+  writes to it. Nothing is sent by itself. With another uploader or another
+  account showing it, the file stays. Assigning a league only fills what is empty.
+- **Merging two repeated clubs** (`20270105100000`): `admin_merge_clubs` moves
+  everything that points to the club that goes, in one transaction; the delete
+  guard refuses if something was left. The club with an account always stays,
+  and with two accounts it refuses. Nothing is posted and nobody is told:
+  `profile_notifications` is never touched, because updating a row there can
+  ring a phone again. `world_club_merge_rows` keeps the ids that moved for 12
+  months (server only; an account that is deleted leaves at once, by foreign
+  key). To put a merge back, as `service_role`, from the last one backwards:
+  `SELECT world_club_merge_undo(<world_club_merges.id>);` it returns how many
+  rows went back; the ones somebody changed since stay. `world_club_redirects`
+  (old id, kept id) is the only part members can read. A crest left without a
+  club can be deleted before the 12 months from Cambios, after a complaint. A new column that
+  points to `world_clubs` has to be added to both functions.
 - `admin_block_user(uuid, text)` stays for older admin pages: its text becomes
   the internal note and the email waits.
 - The email is sent by `admin-actions` (`send_block_email`,

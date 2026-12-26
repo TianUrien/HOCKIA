@@ -14,7 +14,7 @@ describe('ApplicationOutcomesCard', () => {
         ]}
       />,
     )
-    const legend = screen.getByTestId('donut-legend')
+    const legend = screen.getByTestId('parts-list')
     expect(within(legend).getByText('Fit (top pick)')).toBeInTheDocument()
     expect(within(legend).getByText('No reply (expired)')).toBeInTheDocument()
     expect(within(legend).getByText('50%')).toBeInTheDocument()
