@@ -31,6 +31,7 @@ it('shows the Hockia logo, the icon of a reminder, or the person', async () => {
   render(<MemoryRouter><InboxActivity /></MemoryRouter>)
   const [announcement, reminder, view, deleted, signed] = await screen.findAllByTestId(/^activity-row-(link|plain)$/)
   expect(within(announcement).getByAltText('Hockia')).toHaveAttribute('src', '/brand/app-icons/hockia-pwa-192.png')
+  expect(within(announcement).getByAltText('Hockia')).toHaveClass('inset-0') // edge to edge, no white frame
   expect(within(announcement).queryByTestId('activity-row-icon')).toBeNull()
   expect(within(reminder).getByTestId('activity-row-icon')).toBeInTheDocument()
   for (const row of [view, deleted, signed]) {

@@ -595,8 +595,6 @@ export const noticePicture = ({ actor, kind }: Pick<NotificationRecord, 'actor' 
   return kind === 'system_announcement' || !notificationConfigs[kind] ? 'hockia' : 'icon'
 }
 
-export const HOCKIA_LOGO = '/brand/app-icons/hockia-pwa-192.png'
-
 export const resolveNotificationRoute = (notification: NotificationRecord): string | null => {
   const config = getNotificationConfig(notification)
   const route = config.getRoute?.(notification)

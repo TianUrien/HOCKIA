@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import type { NotificationKind, NotificationRecord } from '@/lib/api/notifications'
-import { getNotificationConfig, HOCKIA_LOGO, noticePicture, resolveNotificationRoute } from './notifications/config'
+import { getNotificationConfig, noticePicture, resolveNotificationRoute } from './notifications/config'
+import { HOCKIA_LOGO } from '@/lib/orgImage'
 import { ActivityIconCircle } from './ui/ActivityRow'
 import { OrgLogo } from './ui/OrgLogo'
 import { trackDbEvent } from '@/lib/trackDbEvent'
@@ -357,9 +358,12 @@ export default function NotificationsDrawer() {
             aria-label={profileRoute ? t('drawer.viewProfile', { name: fullName }) : undefined}
           >
             <Avatar src={actor.avatarUrl ?? undefined} initials={initials} size="lg" className="shadow-sm" role={actor.role ?? undefined} />
-            <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[#0866FF] shadow-md">
-              <Icon className="h-3.5 w-3.5" />
-            </span>
+            {/* Hockia's own notice, signed by its account: nothing covers the logo. */}
+            {notification.kind !== 'system_announcement' && (
+              <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[#0866FF] shadow-md">
+                <Icon className="h-3.5 w-3.5" />
+              </span>
+            )}
           </button>
         ) : picture === 'hockia' ? (
           <OrgLogo src={HOCKIA_LOGO} alt="Hockia" role="brand" className="h-16 w-16 shadow-sm" />
