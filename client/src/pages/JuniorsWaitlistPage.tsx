@@ -1,12 +1,12 @@
 /**
  * JuniorsWaitlistPage — the goodbye email's logged-out waitlist touchpoint
- * (/juniors-waitlist?e=<base64 email>). PUBLIC route: frozen minors cannot
+ * (/juniors-waitlist#e=<base64 email>; emails sent before 28 December 2026
+ * have ?e=). After the hash the browser sends it to no server. PUBLIC route: frozen minors cannot
  * sign in (auth ban), so this page must work with no session. The email is
  * prefilled from the link; joining is an explicit button press that POSTs
  * to the age-gate edge fn (mail scanners prefetching the URL enroll nobody).
  */
-import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { AuthStatus, FormError } from '@/components/auth/authUi'
 import { Button } from '@/components/ui/Button'
 import { CheckIcon, StickAndBallIcon } from '@/components/icons/HockiaIcons'
@@ -15,18 +15,31 @@ import { SUPABASE_URL } from '@/lib/supabase'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
+/** The address in the link, from either form. */
+function emailFromLink(): string {
+  const { hash, search } = window.location
+  try {
+    const decoded = atob(new URLSearchParams(hash.slice(1)).get('e') ?? new URLSearchParams(search).get('e') ?? '')
+    return EMAIL_RE.test(decoded) ? decoded : ''
+  } catch {
+    return ''
+  }
+}
+
 export default function JuniorsWaitlistPage() {
-  const [searchParams] = useSearchParams()
-  const prefill = useMemo(() => {
-    try {
-      const decoded = atob(searchParams.get('e') ?? '')
-      return EMAIL_RE.test(decoded) ? decoded : ''
-    } catch {
-      return ''
-    }
-  }, [searchParams])
-  const [email, setEmail] = useState(prefill)
+  const [email, setEmail] = useState(emailFromLink)
   const [phase, setPhase] = useState<'idle' | 'saving' | 'done' | 'error'>('idle')
+
+  // Read, so it leaves the address bar and the history. Straight on the history
+  // entry: through the router it would count as a second visit to the page.
+  useEffect(() => {
+    const { pathname, search, hash } = window.location
+    const params = new URLSearchParams(search)
+    if (!params.has('e') && !new URLSearchParams(hash.slice(1)).has('e')) return
+    params.delete('e')
+    const rest = params.toString()
+    window.history.replaceState(window.history.state, '', `${pathname}${rest ? `?${rest}` : ''}`)
+  }, [])
 
   const join = async () => {
     if (!EMAIL_RE.test(email)) {
