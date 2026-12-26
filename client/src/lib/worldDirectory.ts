@@ -23,6 +23,8 @@ export interface WorldClub {
   countryId: number | null
   /** The profile to open; null when the club is not on Hockia. */
   profile: { id: string; username: string | null } | null
+  /** An account registered it, also when that account cannot be read by this viewer. */
+  claimed: boolean
   openOpportunities: number
 }
 
@@ -58,6 +60,7 @@ function toClub(row: ClubRow): WorldClub {
     menLeagueId: row.men_league_id,
     countryId: row.country_id,
     profile: row.claimed_profile ? { id: row.claimed_profile.id, username: row.claimed_profile.username } : null,
+    claimed: Boolean(row.claimed_profile_id),
     openOpportunities: 0,
   }
 }
@@ -220,6 +223,19 @@ export interface WorldClubDetail {
   club: WorldClub
   country: { code: string; name: string; flag: string | null } | null
   leagues: { id: number; name: string; category: WorldCategory; region: string | null }[]
+}
+
+/** Players and coaches who say they are at this club. Row security leaves hidden members out. */
+export async function fetchClubMemberCount(clubId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('profiles')
+    .select('id', { count: 'exact', head: true })
+    .eq('current_world_club_id', clubId)
+    .in('role', ['player', 'coach'])
+    .eq('onboarding_completed', true)
+    .not('is_test_account', 'is', true)
+  if (error) throw error
+  return count ?? 0
 }
 
 export async function fetchWorldClub(id: string): Promise<WorldClubDetail | null> {

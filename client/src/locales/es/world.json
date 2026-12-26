@@ -351,5 +351,19 @@
     "noRegion": "Sin región específica",
     "addClub": "Agregar club",
     "cancel": "Cancelar"
+  },
+  "registerClub": {
+    "title": "¿Es tu club?",
+    "members_one": "{{count}} miembro de este club ya está en Hockia.",
+    "members_many": "{{count}} miembros de este club ya están en Hockia.",
+    "members_other": "{{count}} miembros de este club ya están en Hockia.",
+    "body": "Regístralo para publicar oportunidades y hablar con jugadores/as y entrenadores/as. Es gratis.",
+    "cta": "Registrar este club",
+    "iRunIt": "Administro este club",
+    "iRunItBody": "El club necesita su propia cuenta, con un email distinto del que usas en Hockia. Copia este enlace y ábrelo donde no hayas iniciado sesión, o envíalo a alguien del club.",
+    "copyLink": "Copiar enlace",
+    "registering": "Vas a registrar",
+    "accountTitle": "Crea la cuenta del club",
+    "accountSubtitle": "Si puedes, usa el email del club."
   }
 }
