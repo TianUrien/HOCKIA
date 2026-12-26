@@ -22,6 +22,8 @@ export interface DirectoryChange {
   is_undo: boolean
   /** The new crest also became the photo of the account that runs the club. */
   owner_photo: boolean
+  /** This club went when it was merged with this other one. */
+  merged_into?: string | null
   /** Why it cannot be taken back. Null: it can. */
   block: string | null
 }
@@ -72,6 +74,7 @@ export function changeLines(c: DirectoryChange): { label: string; before: string
 export function changeTitle(c: DirectoryChange): string {
   const what = KIND[c.kind]
   if (c.action === 'added') return `${what} ${c.kind === 'club' ? 'agregado' : 'agregada'}${c.is_undo ? ' otra vez' : ''}`
+  if (c.merged_into) return `Unido con ${c.merged_into}`
   if (c.action === 'deleted') return `${what} ${c.kind === 'club' ? 'eliminado' : 'eliminada'}`
   const labels = changeLines(c).flatMap((l) => (l.label === 'Escudo' && c.owner_photo ? ['Escudo', 'Foto de la cuenta'] : [l.label]))
   const text = labels.map((l, i) => (i === 0 ? l : l.toLowerCase())).join(', ').replace(/, ([^,]*)$/, ' y $1')
@@ -99,6 +102,7 @@ export function blockText(block: string | null): string | null {
     case 'in_use': return 'Ahora alguien lo usa'
     case 'owner': return 'Se corrige desde el club'
     case 'account_removed': return 'Era de una cuenta que se eliminó'
+    case 'merged': return 'Solo ingeniería lo puede separar'
     case 'gone': return 'Ya no existe'
     case 'not_kept': return 'No se puede recuperar'
     default: return null

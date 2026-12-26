@@ -363,6 +363,18 @@ internal note, email on or off, and the report it came from. Everything goes to
   `world_crest_notices` (no API access, 12 months from the removal) until an admin
   writes to it. Nothing is sent by itself. With another uploader or another
   account showing it, the file stays. Assigning a league only fills what is empty.
+- **Merging two repeated clubs** (`20270105100000`): `admin_merge_clubs` moves
+  everything that points to the club that goes, in one transaction; the delete
+  guard refuses if something was left. The club with an account always stays,
+  and with two accounts it refuses. Nothing is posted and nobody is told:
+  `profile_notifications` is never touched, because updating a row there can
+  ring a phone again. `world_club_merge_rows` keeps the ids that moved for 12
+  months (server only; an account that is deleted leaves at once, by foreign
+  key). To put a merge back, as `service_role`, from the last one backwards:
+  `SELECT world_club_merge_undo(<world_club_merges.id>);` it returns how many
+  rows went back; the ones somebody changed since stay. `world_club_redirects`
+  (old id, kept id) is the only part members can read. A new column that
+  points to `world_clubs` has to be added to both functions.
 - `admin_block_user(uuid, text)` stays for older admin pages: its text becomes
   the internal note and the email waits.
 - The email is sent by `admin-actions` (`send_block_email`,

@@ -28,6 +28,22 @@ export function Pick({ label, none, empty, value, options, onPick }: { label: st
   )
 }
 
+/** One of a few answers, as a card. */
+export function RadioCard({ name, checked, disabled, onPick, lead, title, detail, note }: { name: string; checked: boolean; disabled?: boolean; onPick: () => void; lead?: ReactNode; title: string; detail?: string; note?: string }) {
+  return (
+    <label className={`flex min-w-0 items-center gap-3.5 rounded-2xl border px-4 py-3.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#6C2BD9] ${checked ? 'border-[#6C2BD9] bg-[#FBF9FF] shadow-[inset_0_0_0_1px_#6C2BD9]' : 'border-[#DEDEE4]'} ${disabled ? '' : 'cursor-pointer'}`}>
+      <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onPick} className="sr-only" />
+      <span aria-hidden="true" className={`flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full border-2 ${checked ? 'border-[#6C2BD9] bg-[#6C2BD9]' : disabled ? 'border-[#DEDEE4] bg-[#F6F6F8]' : 'border-[#8A8A94]'}`}>{checked && <span className="h-2 w-2 rounded-full bg-white" />}</span>
+      {lead}
+      <span className="min-w-0 flex-1">
+        <b className="block break-words text-[17px] leading-snug">{title}</b>
+        {detail && <span className="block text-[15.5px] text-[#5B5B66]">{detail}</span>}
+        {note && <span className="block text-[15.5px] text-[#5B5B66]">{note}</span>}
+      </span>
+    </label>
+  )
+}
+
 /** A question inside the page, before something that changes at once. */
 export function Ask({ text, yes, no = 'No', plain = false, busy, onYes, onNo }: { text: string; yes: string; no?: string; /** Nothing is lost: not in red. */ plain?: boolean; busy: boolean; onYes: () => void; onNo: () => void }) {
   return (

@@ -15,7 +15,7 @@ import { FIELD, LINK_BUTTON as LINK, PRIMARY_BUTTON as PRIMARY, SELECT, TONAL_BU
 
 const PAGE = 25
 const ALL: ClubFilters = { search: '', country: null, owned: null, crest: null, invite: false }
-const WHERE: Record<Exclude<TodoKey, 'uk' | 'notice'>, string> = { claims: '/admin/world/claims', pairs: '/admin/world/before', outside: '/admin/world/accounts' }
+const WHERE: Record<Exclude<TodoKey, 'uk' | 'notice'>, string> = { claims: '/admin/world/claims', pairs: '/admin/world/pairs', outside: '/admin/world/accounts' }
 
 export function AdminClubsHome() {
   const [data, setData] = useState<ClubsData | null>(null)
@@ -66,7 +66,7 @@ export function AdminClubsHome() {
       )}
       <h2 ref={directory} tabIndex={-1} className="mb-3 mt-9 scroll-mt-20 text-[23px] font-bold tracking-[-0.015em] outline-none">Directorio</h2>
       <Directory head={data?.head ?? null} filters={filters} onFilters={setFilters} version={version} onOpen={setOpen} />
-      <p className="mt-6 text-[15.5px]"><Link to="/admin/world/before" className={LINK}>Ver la página de antes</Link></p>
+      <p className="mt-6 text-[15.5px]"><Link to="/admin/world/colours" className={LINK}>Colores de los escudos</Link></p>
       {open !== undefined && <ClubPanel key={open ?? 'new'} clubId={open} onClose={() => setOpen(undefined)} onChanged={changed} onNotice={(x) => { setOpen(undefined); setTell(x) }} />}
       {tell && <CrestNoticePanel notice={tell} onLater={() => { setTell(null); void load() }} onWritten={(text) => { setTell(null); changed(text) }} />}
     </div>

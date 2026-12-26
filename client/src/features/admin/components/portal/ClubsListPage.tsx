@@ -2,7 +2,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { BackTo, PageState } from './PortalParts'
 
-export function ClubsListPage({ title, intro, action, notice, error, ready, failed, retry, testId, children }: { title: string; intro: string; action?: ReactNode; notice: string | null; error: string | null; ready: boolean; failed: boolean; retry: () => void; testId: string; children: ReactNode }) {
+export function ClubsListPage({ title, intro, action, notice, error, ready, failed, retry, testId, children }: { title: string; intro: string; action?: ReactNode; notice: ReactNode; error: string | null; ready: boolean; failed: boolean; retry: () => void; testId: string; children: ReactNode }) {
   useEffect(() => { document.title = `${title} | Hockia Admin` }, [title])
   return (
     <div className="text-[#17171C]" data-testid={testId}>

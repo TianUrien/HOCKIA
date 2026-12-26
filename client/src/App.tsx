@@ -155,9 +155,10 @@ const AdminInvestorDashboard = lazyWithRetry(() => import('@/features/admin/page
 const AdminClubChanges = lazyWithRetry(() => import('@/features/admin/pages/AdminClubChanges').then(m => ({ default: m.AdminClubChanges })))
 const AdminClubClaims = lazyWithRetry(() => import('@/features/admin/pages/AdminClubClaims').then(m => ({ default: m.AdminClubClaims })))
 const AdminClubAccounts = lazyWithRetry(() => import('@/features/admin/pages/AdminClubAccounts').then(m => ({ default: m.AdminClubAccounts })))
+const AdminClubPairs = lazyWithRetry(() => import('@/features/admin/pages/AdminClubPairs').then(m => ({ default: m.AdminClubPairs })))
+const AdminCrestColors = lazyWithRetry(() => import('@/features/admin/pages/AdminCrestColors').then(m => ({ default: m.AdminCrestColors })))
 const AdminLeagues = lazyWithRetry(() => import('@/features/admin/pages/AdminLeagues').then(m => ({ default: m.AdminLeagues })))
 const AdminClubsHome = lazyWithRetry(() => import('@/features/admin/pages/AdminClubsHome').then(m => ({ default: m.AdminClubsHome })))
-const AdminWorld = lazyWithRetry(() => import('@/features/admin/pages/AdminWorld'))
 const AdminEmail = lazyWithRetry(() => import('@/features/admin/pages/AdminEmail').then(m => ({ default: m.AdminEmail })))
 const AdminEmailTemplateEditor = lazyWithRetry(() => import('@/features/admin/pages/AdminEmailTemplateEditor').then(m => ({ default: m.AdminEmailTemplateEditor })))
 const AdminOutreach = lazyWithRetry(() => import('@/features/admin/pages/AdminOutreach'))
@@ -714,7 +715,8 @@ function App() {
                   <Route path="people/gender" element={<AdminPeopleGender />} />
                   <Route path="investors" element={<AdminInvestorDashboard />} />
                   <Route path="world" element={<AdminClubsHome />} />
-                  <Route path="world/before" element={<AdminWorld />} />
+                  <Route path="world/pairs" element={<AdminClubPairs />} />
+                  <Route path="world/colours" element={<AdminCrestColors />} />
                   <Route path="world/changes" element={<AdminClubChanges />} />
                   <Route path="world/claims" element={<AdminClubClaims />} />
                   <Route path="world/accounts" element={<AdminClubAccounts />} />

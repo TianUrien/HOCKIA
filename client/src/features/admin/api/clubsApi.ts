@@ -1,6 +1,9 @@
 /** Clubes: the page's reads, and saving a crest or who runs a club. */
 import { deleteStorageObject } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
+import { CREST_PALETTE_VERSION } from '@/lib/crestPalette'
+import type { CrestColors } from '@/lib/crestColor'
+import type { ClubPairs, MergePlan } from '../lib/clubPairs'
 import type { ClubAccount, ClubDetail, ClubRow, ClubsData, ClubToAssign, CrestNotice, CrestReason, LeaguesData, OpenClaim, OutsideAccount, SimilarClub } from '../lib/clubsPage'
 import { call } from './portalApi'
 
@@ -33,6 +36,19 @@ export const clubsToAssign = (country: number) => call<ClubToAssign[]>('admin_cl
 /** How many clubs took it. */
 export const assignLeague = (league: number, women: boolean, men: boolean, clubs: string[]) => call<number>('admin_assign_league', { p_league_id: league, p_women: women, p_men: men, p_club_ids: clubs })
 export const moveLeague = (from: number, to: number) => call<{ done: boolean; clubs?: number }>('admin_move_league', { p_from: from, p_to: to })
+
+export const getClubPairs = () => call<ClubPairs>('admin_get_club_pairs')
+export const setClubsApart = (a: string, b: string, apart: boolean) => call<null>('admin_set_clubs_apart', { p_a: a, p_b: b, p_apart: apart })
+/** `place`: the club whose country and region stay. Null: what the server suggests. */
+export const previewMerge = (kept: string, gone: string, place: string | null) => call<MergePlan>('admin_merge_preview', { p_kept: kept, p_gone: gone, p_place: place })
+export const mergeClubs = (kept: string, gone: string, place: string) => call<Done & { counts?: MergePlan['counts'] }>('admin_merge_clubs', { p_kept: kept, p_gone: gone, p_place: place })
+
+export interface CrestWithoutColours { kind: 'profile' | 'world_club'; id: string; crest_url: string }
+export const listCrestsWithoutColours = () => call<CrestWithoutColours[]>('admin_crest_backfill_candidates', { p_version: CREST_PALETTE_VERSION })
+export const saveCrestColours = (c: CrestWithoutColours, { color, palette }: CrestColors) => {
+  const args = { p_crest_url: c.crest_url, p_color: color, p_palette: palette }
+  return c.kind === 'profile' ? call<null>('admin_set_crest_colors', { ...args, p_profile_id: c.id }) : call<null>('admin_set_world_club_crest_colors', { ...args, p_world_club_id: c.id })
+}
 
 const SIDE = 1024
 /** The whole crest in a square, never cut: what is left around it stays see-through. */

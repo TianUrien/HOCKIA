@@ -602,42 +602,6 @@ export interface WorldClub {
   created_by_name?: string | null
 }
 
-export interface WorldClubStats {
-  total_clubs: number
-  claimed_clubs: number
-  unclaimed_clubs: number
-}
-
-/** Audit-trail row for a world_clubs ownership claim (World Phase 1).
- *  In auto review mode claims are granted instantly and land here as
- *  'auto_approved' for post-hoc review; in manual mode they arrive as
- *  'pending' and ownership is only granted on admin approval. */
-export interface WorldClubClaim {
-  id: string
-  world_club_id: string
-  profile_id: string | null
-  action: 'claimed_existing' | 'created_and_claimed' | 'legacy_backfill' | 'admin_force_claim'
-  status: 'pending' | 'auto_approved' | 'approved' | 'rejected' | 'revoked'
-  created_at: string
-  reviewed_by: string | null
-  reviewed_at: string | null
-  review_note: string | null
-  // Joined display fields
-  club_name?: string
-  club_country_name?: string | null
-  club_is_claimed?: boolean
-  club_verified_at?: string | null
-  claimant_name?: string | null
-  claimant_email?: string | null
-  claimant_created_at?: string | null
-}
-
-export interface WorldClubClaimFilters {
-  status?: WorldClubClaim['status']
-  /** Only claims no admin has looked at yet (reviewed_at IS NULL). */
-  unreviewed_only?: boolean
-}
-
 // ── Market intelligence (Opportunities → Market tab) ─────────────────────────
 
 export type MarketPosition = 'goalkeeper' | 'defender' | 'midfielder' | 'forward'
@@ -809,29 +773,6 @@ export interface WorldClubUpdatePayload {
 }
 
 // Admin-enriched league (with joined country/province names)
-export interface WorldLeagueAdmin {
-  id: number
-  name: string
-  slug: string | null
-  tier: number | null
-  logical_id: string | null
-  display_order: number
-  province_id: number | null
-  province_name?: string | null
-  country_id: number | null
-  country_name?: string | null
-  country_code?: string | null
-  country_flag_emoji?: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface WorldLeagueFilters {
-  country_id?: number
-  province_id?: number
-  search?: string
-}
-
 export interface WorldLeagueCreatePayload {
   name: string
   tier?: number | null
@@ -849,26 +790,6 @@ export interface WorldLeagueUpdatePayload {
 }
 
 // Admin-enriched region (with joined country name)
-export interface WorldProvinceAdmin {
-  id: number
-  country_id: number
-  country_name?: string
-  country_code?: string
-  country_flag_emoji?: string | null
-  name: string
-  slug: string
-  logical_id: string | null
-  description: string | null
-  display_order: number
-  created_at: string
-  updated_at: string
-}
-
-export interface WorldProvinceFilters {
-  country_id?: number
-  search?: string
-}
-
 export interface WorldProvinceCreatePayload {
   name: string
   country_id: number

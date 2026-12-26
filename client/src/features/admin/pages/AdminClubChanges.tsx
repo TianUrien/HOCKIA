@@ -94,7 +94,7 @@ function Change({ c, busy, onUndo }: { c: DirectoryChange; busy: boolean; onUndo
         <p className="text-[15px] text-[#5B5B66]">{changeTitle(c)}</p>
       </div>
       <div className="col-start-2 grid min-w-0 gap-2.5 text-[16px] lg:col-start-auto">
-        {c.action === 'deleted' && <p className="text-[#5B5B66]">No lo usaba nadie</p>}
+        {c.action === 'deleted' && <p className="text-[#5B5B66]">{c.merged_into ? 'Todo lo suyo pasó al otro club' : 'No lo usaba nadie'}</p>}
         {lines.map((l) => (
           <p key={l.label} className="break-words">
             {lines.length > 1 && <span className="block text-[14.5px] text-[#5B5B66]">{l.label}</span>}
