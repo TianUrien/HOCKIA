@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { crestsCard, headLine, inviteTitle, ownerBlock, saveError, todoRows, whyNotDelete, type ClubDetail, type ClubRow, type ClubsData } from '@/features/admin/lib/clubsPage'
+import { crestNoticeText, crestsCard, headLine, inviteTitle, ownerBlock, saveError, todoRows, whyNotDelete, type ClubDetail, type ClubRow, type ClubsData } from '@/features/admin/lib/clubsPage'
 
-const api = vi.hoisted(() => ({ getClubsPage: vi.fn(), listClubs: vi.fn(), getClub: vi.fn(), similarClubs: vi.fn(), findClubAccounts: vi.fn(), setClubOwner: vi.fn(), uploadCrest: vi.fn(), dropUnsavedCrest: vi.fn(), crestProblem: vi.fn() }))
+const api = vi.hoisted(() => ({ getClubsPage: vi.fn(), listClubs: vi.fn(), getClub: vi.fn(), similarClubs: vi.fn(), findClubAccounts: vi.fn(), setClubOwner: vi.fn(), removeCrestForGood: vi.fn(), crestNoticeWritten: vi.fn(), uploadCrest: vi.fn(), dropUnsavedCrest: vi.fn(), crestProblem: vi.fn() }))
 const admin = vi.hoisted(() => ({ createWorldClub: vi.fn(), updateWorldClub: vi.fn(), deleteWorldClub: vi.fn(), deleteReplacedCrest: vi.fn(), getAllCountries: vi.fn(), getWorldLeagues: vi.fn(), getWorldProvinces: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/features/admin/api/clubsApi', () => api)
@@ -12,6 +12,7 @@ import { AdminClubsHome } from '@/features/admin/pages/AdminClubsHome'
 
 const row = (over: Partial<ClubRow>): ClubRow => ({ id: 'c1', name: 'Club Uno', country: 'ES', crest: null, members: 6, owned: false, women: 'Liga A', men: null, ...over })
 const DATA: ClubsData = {
+  notices: [],
   head: { clubs: 631, added: 265, leagues: 50, regions: 7, countries: [{ id: 1, code: 'ES', n: 40 }, { id: 2, code: 'GB', n: 22 }] },
   claims: { n: 50, week: 16, different: 1, oldest: '2026-01-01T00:00:00Z' },
   pairs: { n: 32, example: { a: 'Club Dos', b: 'Club Dos', a_country: 'GB-ENG', b_country: 'GB' } },
@@ -19,7 +20,7 @@ const DATA: ClubsData = {
   crests: { chosen: 480, with: 80, rows: [row({}), row({ id: 'c2', name: 'Club Con Cuenta', members: 5, owned: true })] },
   invite: { n: 21, rows: [row({})] },
 }
-const CLUB: ClubDetail = { id: 'c1', name: 'Club Uno', crest: null, country_id: 1, region_id: null, women_league_id: 5, men_league_id: null, region: null, women: 'Liga A', men: null, members: 6, owner: null, uses: { members: 6, careers: 2, opportunities: 0 } }
+const CLUB: ClubDetail = { id: 'c1', name: 'Club Uno', crest: null, crest_use: null, country_id: 1, region_id: null, women_league_id: 5, men_league_id: null, region: null, women: 'Liga A', men: null, members: 6, owner: null, uses: { members: 6, careers: 2, opportunities: 0 } }
 
 beforeEach(() => {
   Object.values({ ...api, ...admin }).forEach((f) => f.mockReset())
@@ -151,5 +152,63 @@ describe('Clubes, the panel', () => {
     fireEvent.change(p.getByLabelText('País'), { target: { value: '1' } })
     fireEvent.click(await p.findByRole('button', { name: 'Abrirlo: Club Parecido' }))
     await waitFor(() => expect(api.getClub).toHaveBeenCalledWith('c9'))
+  })
+})
+
+describe('Clubes, a crest that has to go', () => {
+  const OLD = 'https://x/storage/v1/object/public/world-club-logos/c1/1.png'
+  const NOTICE = { id: 'n1', club: 'Club Uno', account_id: 'a1', account: 'Cuenta', language: 'es', reason: 'person' as const, replaced: false }
+  const owned = (crest_use: ClubDetail['crest_use']): ClubDetail => ({ ...CLUB, crest: OLD, crest_use, owner: { id: 'a1', name: 'Cuenta', photo: OLD } })
+  const removeCrest = async () => {
+    const p = await edit()
+    fireEvent.click(await p.findByRole('button', { name: 'Quitar el escudo' }))
+    fireEvent.click(p.getByRole('checkbox', { name: /Borrar ahora el archivo/ }))
+    return p
+  }
+
+  it('asks why, takes it off the account, deletes the file and gives the text for the club', async () => {
+    api.getClub.mockResolvedValue(owned('account'))
+    api.removeCrestForGood.mockResolvedValue({ done: true, delete: true, notice: NOTICE }); admin.deleteReplacedCrest.mockResolvedValue(true); api.crestNoticeWritten.mockResolvedValue(true)
+    const p = await removeCrest()
+    fireEvent.click(p.getByRole('button', { name: 'Guardar' }))
+    expect(p.getByRole('alert')).toHaveTextContent('Elige por qué borras la imagen.')
+    expect(admin.updateWorldClub).not.toHaveBeenCalled()
+    fireEvent.click(p.getByRole('radio', { name: 'Muestra a una persona' }))
+    fireEvent.click(p.getByRole('button', { name: 'Guardar' }))
+    const n = within(await screen.findByTestId('crest-notice'))
+    expect(api.removeCrestForGood).toHaveBeenCalledWith('c1', OLD, null, 'person')
+    expect(admin.deleteReplacedCrest).toHaveBeenCalledWith(OLD)
+    // The crest is changed by that one step only, never by the plain save.
+    expect(admin.updateWorldClub.mock.calls[0][1]).not.toHaveProperty('avatar_url')
+    expect(screen.queryByTestId('club-panel')).toBeNull()
+    expect(n.getByText(/y muestra a una persona\./)).toBeInTheDocument()
+    fireEvent.click(n.getByRole('button', { name: 'Inglés' }))
+    expect(n.getByText(/and it shows a person\./)).toBeInTheDocument()
+    fireEvent.click(n.getByRole('button', { name: 'Ya le escribí' }))
+    await waitFor(() => expect(api.crestNoticeWritten).toHaveBeenCalledWith('n1'))
+    expect(await screen.findByText('Listo. Club Uno ya está avisado.')).toBeInTheDocument()
+  })
+  it('an unknown uploader: no reason asked, the file stays and it says so', async () => {
+    api.getClub.mockResolvedValue(owned('kept')); api.removeCrestForGood.mockResolvedValue({ done: true, delete: false, notice: null })
+    const p = await removeCrest()
+    expect(p.queryByRole('radio')).toBeNull()
+    fireEvent.click(p.getByRole('button', { name: 'Guardar' }))
+    expect(await p.findByText(/no sabemos quién lo subió/)).toBeInTheDocument()
+    expect(admin.deleteReplacedCrest).not.toHaveBeenCalled()
+  })
+  it('left for later, it waits first in Para resolver', async () => {
+    api.getClubsPage.mockResolvedValue({ ...DATA, notices: [NOTICE] })
+    show()
+    expect(await screen.findByText('Falta avisarle a Club Uno que quitamos su foto')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Avisarle' }))
+    fireEvent.click(within(await screen.findByTestId('crest-notice')).getByRole('button', { name: 'Lo hago después' }))
+    expect(screen.queryByTestId('crest-notice')).toBeNull()
+    expect(api.crestNoticeWritten).not.toHaveBeenCalled()
+  })
+  it('the text when another crest took its place', () => {
+    expect(crestNoticeText({ reason: 'complaint', replaced: true }, 'es')).toEqual([
+      'Hola. Cambiamos la foto de la cuenta de tu club en Hockia por otro escudo. La imagen anterior la habíamos puesto nosotros, y recibimos una queja sobre ella.',
+      'Si prefieres otra foto, puedes cambiarla en Editar perfil.', 'Si crees que es un error, responde a este mensaje y lo revisamos de nuevo.'])
+    expect(crestNoticeText({ reason: 'offensive', replaced: true }, 'en')[0]).toBe("Hi. We changed the photo on your club's Hockia account to a different crest. We had added the previous image ourselves, and it could be offensive.")
   })
 })

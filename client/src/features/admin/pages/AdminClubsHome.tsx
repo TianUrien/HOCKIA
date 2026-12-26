@@ -6,17 +6,16 @@ import { WorldCrest } from '@/components/world/WorldUi'
 import { updateWorldClub } from '../api/adminApi'
 import { crestProblem, dropUnsavedCrest, getClubsPage, listClubs, uploadCrest, type ClubFilters } from '../api/clubsApi'
 import { ClubPanel } from '../components/portal/ClubPanel'
+import { CrestNoticePanel } from '../components/portal/CrestNoticePanel'
 import { Card, Chip, InfoButton, PageState, TitledCard, Unread, pillLink } from '../components/portal/PortalParts'
-import { CLUBS_EXPLAIN as WHY, couldNotRead, crestsCard, headLine, inviteTitle, members, rangeText, todoRows, type ClubRow, type ClubsData, type TodoKey } from '../lib/clubsPage'
+import { CLUBS_EXPLAIN as WHY, couldNotRead, crestsCard, headLine, inviteTitle, members, rangeText, todoRows, type ClubRow, type ClubsData, type CrestNotice, type TodoKey } from '../lib/clubsPage'
 import { countryName } from '../lib/people'
 import { n } from '../lib/portal'
-import { FIELD, SELECT, TONAL_BUTTON } from '../lib/portalStyles'
+import { FIELD, LINK_BUTTON as LINK, PRIMARY_BUTTON as PRIMARY, SELECT, TONAL_BUTTON } from '../lib/portalStyles'
 
 const PAGE = 25
 const ALL: ClubFilters = { search: '', country: null, owned: null, crest: null, invite: false }
-const LINK = 'inline-flex min-h-11 flex-none items-center text-[16px] font-semibold text-[#6C2BD9] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] disabled:opacity-50'
-const PRIMARY = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#6C2BD9] px-6 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] focus-visible:ring-offset-2'
-const WHERE: Record<Exclude<TodoKey, 'uk'>, string> = { claims: '/admin/world/before?tab=claims', pairs: '/admin/world/before', outside: '/admin/world/before' }
+const WHERE: Record<Exclude<TodoKey, 'uk' | 'notice'>, string> = { claims: '/admin/world/before?tab=claims', pairs: '/admin/world/before', outside: '/admin/world/before' }
 
 export function AdminClubsHome() {
   const [data, setData] = useState<ClubsData | null>(null)
@@ -24,6 +23,7 @@ export function AdminClubsHome() {
   const [filters, setFilters] = useState<ClubFilters>(ALL)
   /** Undefined: closed. Null: adding. */
   const [open, setOpen] = useState<string | null | undefined>(undefined)
+  const [tell, setTell] = useState<CrestNotice | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
   const directory = useRef<HTMLHeadingElement>(null)
@@ -57,7 +57,7 @@ export function AdminClubsHome() {
       <p role="status" className={notice ? 'mb-4 rounded-2xl bg-[#F1EAFD] px-5 py-3.5 text-[16px]' : 'sr-only'}>{notice}</p>
       {!data ? <PageState failed={failed} retry={() => void load()} /> : (
         <div className="grid grid-cols-1 gap-[18px]">
-          <Waiting d={data} onUk={(country) => showInDirectory({ country })} />
+          <Waiting d={data} onNotice={setTell} onUk={(country) => showInDirectory({ country })} />
           <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-2">
             <Crests c={data.crests} onOpen={setOpen} onDone={changed} onAll={() => showInDirectory({ crest: false })} />
             <Invite i={data.invite} onAll={() => showInDirectory({ invite: true })} />
@@ -67,12 +67,13 @@ export function AdminClubsHome() {
       <h2 ref={directory} tabIndex={-1} className="mb-3 mt-9 scroll-mt-20 text-[23px] font-bold tracking-[-0.015em] outline-none">Directorio</h2>
       <Directory head={data?.head ?? null} filters={filters} onFilters={setFilters} version={version} onOpen={setOpen} />
       <p className="mt-6 text-[15.5px]"><Link to="/admin/world/before" className={LINK}>Ver la página de antes</Link></p>
-      {open !== undefined && <ClubPanel key={open ?? 'new'} clubId={open} onClose={() => setOpen(undefined)} onChanged={changed} />}
+      {open !== undefined && <ClubPanel key={open ?? 'new'} clubId={open} onClose={() => setOpen(undefined)} onChanged={changed} onNotice={(x) => { setOpen(undefined); setTell(x) }} />}
+      {tell && <CrestNoticePanel notice={tell} onLater={() => { setTell(null); void load() }} onWritten={(text) => { setTell(null); changed(text) }} />}
     </div>
   )
 }
 
-function Waiting({ d, onUk }: { d: ClubsData; onUk: (country: number) => void }) {
+function Waiting({ d, onUk, onNotice }: { d: ClubsData; onNotice: (n: CrestNotice) => void; onUk: (country: number) => void }) {
   const { rows, failed } = todoRows(d)
   return (
     <Card>
@@ -85,10 +86,10 @@ function Waiting({ d, onUk }: { d: ClubsData; onUk: (country: number) => void })
         {rows.map((r, i) => {
           const look = i === 0 ? PRIMARY : TONAL_BUTTON
           return (
-            <li key={r.key} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[#ECECF1] py-4 last:border-0 last:pb-1">
+            <li key={r.notice?.id ?? r.key} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[#ECECF1] py-4 last:border-0 last:pb-1">
               <div className="min-w-0 flex-1 basis-[260px]"><p className="text-[18px] font-bold leading-snug">{r.title}</p><p className="text-[16px] text-[#5B5B66]">{r.detail}</p></div>
               {r.late && <Chip tone="red" against="goal" say="Atrasado" />}
-              {r.key === 'uk' ? <button type="button" onClick={() => onUk(d.uk!.country_id)} className={look}>{r.action}</button> : <Link to={WHERE[r.key]} className={look}>{r.action}<span className="sr-only">: {r.title}</span></Link>}
+              {r.key === 'notice' ? <button type="button" onClick={() => onNotice(r.notice!)} className={look}>{r.action}</button> : r.key === 'uk' ? <button type="button" onClick={() => onUk(d.uk!.country_id)} className={look}>{r.action}</button> : <Link to={WHERE[r.key]} className={look}>{r.action}<span className="sr-only">: {r.title}</span></Link>}
             </li>
           )
         })}

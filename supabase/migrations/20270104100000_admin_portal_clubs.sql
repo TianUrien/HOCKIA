@@ -136,6 +136,113 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.admin_world_club_row(uuid, bigint) FROM PUBLIC, anon, authenticated;
 
+-- ── A crest that has to go ────────────────────────────────────────────────
+-- An admin's crest is also the photo of the account that runs the club. When it
+-- is removed for a complaint, for showing a person or for being offensive, it
+-- leaves the account too and somebody has to tell the club (Legal and founder,
+-- 2026-12-26). One row per club to tell; nothing is sent by itself.
+CREATE TABLE public.world_crest_notices (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  club_id uuid REFERENCES public.world_clubs(id) ON DELETE SET NULL,
+  club_name text NOT NULL,
+  profile_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  reason text NOT NULL CHECK (reason IN ('complaint', 'person', 'offensive')),
+  -- Another crest took its place; otherwise the account has no photo now.
+  replaced boolean NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  written_at timestamptz,
+  written_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL
+);
+CREATE INDEX idx_world_crest_notices_waiting ON public.world_crest_notices (created_at) WHERE written_at IS NULL;
+CREATE INDEX idx_world_crest_notices_profile ON public.world_crest_notices (profile_id);
+CREATE INDEX idx_world_crest_notices_club ON public.world_crest_notices (club_id);
+ALTER TABLE public.world_crest_notices ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.world_crest_notices FROM anon, authenticated;
+COMMENT ON TABLE public.world_crest_notices IS 'Clubs to tell that Hockia removed the crest it had put as their account photo. Server only. Kept 12 months after writing.';
+SELECT cron.schedule('world_crest_notices_purge', '34 3 * * *', $$DELETE FROM public.world_crest_notices WHERE written_at < now() - interval '12 months'$$);
+
+-- What removing a club's crest for good would touch. 'account': only the account
+-- that runs the club shows it, and an admin uploaded it. 'kept': somebody else
+-- shows it, or we do not know who uploaded it. 'free': nobody.
+CREATE FUNCTION public.world_crest_use(p_club_id uuid)
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT CASE
+      WHEN w.avatar_url IS NULL OR w.avatar_url NOT LIKE '%/world-club-logos/%' THEN NULL
+      WHEN EXISTS (SELECT 1 FROM profiles p WHERE (p.avatar_url = w.avatar_url OR p.avatar_full_url = w.avatar_url) AND p.id IS DISTINCT FROM w.claimed_profile_id)
+        OR EXISTS (SELECT 1 FROM world_clubs o WHERE o.avatar_url = w.avatar_url AND o.id <> w.id) THEN 'kept'
+      WHEN NOT EXISTS (SELECT 1 FROM profiles p WHERE p.id = w.claimed_profile_id AND (p.avatar_url = w.avatar_url OR p.avatar_full_url = w.avatar_url)) THEN 'free'
+      WHEN EXISTS (SELECT 1 FROM storage.objects f JOIN auth.users u ON u.id::text = coalesce(f.owner_id, f.owner::text)
+                    WHERE f.bucket_id = 'world-club-logos' AND f.name = substring(w.avatar_url FROM '/world-club-logos/([^?]+)')
+                      AND coalesce((u.raw_app_meta_data->>'is_admin')::boolean, false)) THEN 'account'
+      ELSE 'kept' END
+    FROM world_clubs w WHERE w.id = p_club_id;
+$$;
+REVOKE ALL ON FUNCTION public.world_crest_use(uuid) FROM PUBLIC, anon, authenticated;
+
+-- Takes a crest off for good: off the club, off the account, and the club waits
+-- to be told. The caller deletes the file when `delete` is true. `p_new`: the
+-- crest that takes its place, or null.
+CREATE FUNCTION public.admin_remove_crest_for_good(p_club_id uuid, p_old text, p_new text, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  w world_clubs; v_use text; v_notice uuid;
+BEGIN
+  IF NOT public.is_platform_admin() THEN RAISE EXCEPTION 'Unauthorized: admin access required'; END IF;
+  SELECT * INTO w FROM world_clubs WHERE id = p_club_id FOR UPDATE;
+  IF NOT FOUND OR w.avatar_url IS DISTINCT FROM p_old THEN RETURN jsonb_build_object('done', false, 'block', 'changed_later'); END IF;
+  -- Before anything changes: the new crest also replaces the account's photo.
+  v_use := public.world_crest_use(p_club_id);
+  IF v_use = 'account' AND coalesce(p_reason, '') NOT IN ('complaint', 'person', 'offensive') THEN RETURN jsonb_build_object('done', false, 'block', 'reason'); END IF;
+
+  UPDATE world_clubs SET avatar_url = p_new WHERE id = p_club_id;
+  IF v_use = 'account' THEN
+    IF p_new IS NULL THEN UPDATE profiles SET avatar_url = NULL, avatar_full_url = NULL WHERE id = w.claimed_profile_id AND avatar_url = p_old; END IF;
+    INSERT INTO world_crest_notices (club_id, club_name, profile_id, reason, replaced)
+    VALUES (p_club_id, w.club_name, w.claimed_profile_id, p_reason, p_new IS NOT NULL) RETURNING id INTO v_notice;
+  END IF;
+  RETURN jsonb_build_object('done', true, 'delete', v_use IN ('account', 'free'), 'notice', public.world_crest_notice(v_notice));
+END;
+$$;
+REVOKE ALL ON FUNCTION public.admin_remove_crest_for_good(uuid, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_remove_crest_for_good(uuid, text, text, text) TO authenticated;
+
+-- What the page needs to write to that club.
+CREATE FUNCTION public.world_crest_notice(p_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT jsonb_build_object('id', x.id, 'club', x.club_name, 'account_id', x.profile_id, 'account', p.full_name, 'language', p.ui_language, 'reason', x.reason, 'replaced', x.replaced)
+    FROM world_crest_notices x JOIN profiles p ON p.id = x.profile_id WHERE x.id = p_id;
+$$;
+REVOKE ALL ON FUNCTION public.world_crest_notice(uuid) FROM PUBLIC, anon, authenticated;
+
+CREATE FUNCTION public.admin_crest_notice_written(p_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT public.is_platform_admin() THEN RAISE EXCEPTION 'Unauthorized: admin access required'; END IF;
+  UPDATE world_crest_notices SET written_at = now(), written_by = (SELECT id FROM profiles WHERE id = auth.uid()) WHERE id = p_id AND written_at IS NULL;
+  RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.admin_crest_notice_written(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_crest_notice_written(uuid) TO authenticated;
+
 -- ── The page ────────────────────────────────────────────────────────────────
 -- Each part on its own: one that fails comes back null and the page says so.
 CREATE FUNCTION public.admin_get_clubs()
@@ -146,7 +253,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_head jsonb; v_claims jsonb; v_pairs jsonb; v_outside jsonb; v_uk jsonb; v_crests jsonb; v_invite jsonb;
+  v_head jsonb; v_claims jsonb; v_pairs jsonb; v_outside jsonb; v_uk jsonb; v_crests jsonb; v_invite jsonb; v_notices jsonb;
 BEGIN
   IF NOT public.is_platform_admin() THEN RAISE EXCEPTION 'Unauthorized: admin access required'; END IF;
 
@@ -200,7 +307,11 @@ BEGIN
       INTO v_invite FROM i;
   EXCEPTION WHEN OTHERS THEN v_invite := NULL; END;
 
-  RETURN jsonb_build_object('head', v_head, 'claims', v_claims, 'pairs', v_pairs, 'outside', v_outside, 'uk', v_uk, 'crests', v_crests, 'invite', v_invite);
+  BEGIN
+    SELECT coalesce(jsonb_agg(world_crest_notice(id) ORDER BY created_at), '[]') INTO v_notices FROM world_crest_notices WHERE written_at IS NULL;
+  EXCEPTION WHEN OTHERS THEN v_notices := NULL; END;
+
+  RETURN jsonb_build_object('notices', v_notices, 'head', v_head, 'claims', v_claims, 'pairs', v_pairs, 'outside', v_outside, 'uk', v_uk, 'crests', v_crests, 'invite', v_invite);
 END;
 $$;
 REVOKE ALL ON FUNCTION public.admin_get_clubs() FROM PUBLIC, anon;
@@ -247,7 +358,7 @@ SET search_path = public
 AS $$
 BEGIN
   IF NOT public.is_platform_admin() THEN RAISE EXCEPTION 'Unauthorized: admin access required'; END IF;
-  RETURN (SELECT jsonb_build_object('id', w.id, 'name', w.club_name, 'crest', w.avatar_url, 'country_id', w.country_id, 'region_id', w.province_id,
+  RETURN (SELECT jsonb_build_object('id', w.id, 'name', w.club_name, 'crest', w.avatar_url, 'crest_use', public.world_crest_use(w.id), 'country_id', w.country_id, 'region_id', w.province_id,
              'region', (SELECT name FROM world_provinces WHERE id = w.province_id),
              'women', (SELECT name FROM world_leagues WHERE id = w.women_league_id), 'men', (SELECT name FROM world_leagues WHERE id = w.men_league_id),
              'women_league_id', w.women_league_id, 'men_league_id', w.men_league_id,

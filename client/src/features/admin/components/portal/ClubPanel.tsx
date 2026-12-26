@@ -4,21 +4,17 @@
  * waits for "Guardar".
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { WorldCrest } from '@/components/world/WorldUi'
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
-import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
 import { createWorldClub, deleteReplacedCrest, deleteWorldClub, getAllCountries, getWorldLeagues, getWorldProvinces, updateWorldClub } from '../../api/adminApi'
-import { crestProblem, dropUnsavedCrest, findClubAccounts, getClub, setClubOwner, similarClubs, uploadCrest } from '../../api/clubsApi'
-import { members, ownerBlock, saveError, whyNotDelete, type ClubAccount, type ClubDetail, type SimilarClub } from '../../lib/clubsPage'
+import { crestProblem, dropUnsavedCrest, findClubAccounts, getClub, removeCrestForGood, setClubOwner, similarClubs, uploadCrest } from '../../api/clubsApi'
+import { CREST_REASONS, members, ownerBlock, saveError, whyNotDelete, type ClubAccount, type ClubDetail, type CrestNotice, type CrestReason, type SimilarClub } from '../../lib/clubsPage'
 import { countryName } from '../../lib/people'
-import { FIELD, SELECT, TONAL_BUTTON } from '../../lib/portalStyles'
+import { FIELD, LINK_BUTTON as LINK, PRIMARY_BUTTON as PRIMARY, SELECT, TONAL_BUTTON } from '../../lib/portalStyles'
 import { PageState } from './PortalParts'
+import { SidePanel } from './SidePanel'
 
-const LINK = 'inline-flex min-h-11 items-center text-[16px] font-semibold text-[#6C2BD9] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] disabled:opacity-50'
-const RED = LINK.replace('#6C2BD9] hover', '#B01818] hover')
-const PRIMARY = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#6C2BD9] px-6 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] focus-visible:ring-offset-2 disabled:opacity-50'
+const RED = LINK.replace('text-[#6C2BD9]', 'text-[#B01818]')
 
 interface Form { name: string; country: number | null; region: number | null; women: number | null; men: number | null }
 interface Option { id: number; name: string }
@@ -28,7 +24,7 @@ const formOf = (c: ClubDetail): Form => ({ name: c.name, country: c.country_id, 
 /** The saved choice stays in its list even when the list did not load. */
 const withSaved = (options: Option[], id: number | null, name: string | null) => (id != null && !options.some((o) => o.id === id) ? [{ id, name: name ?? 'La guardada' }, ...options] : options)
 
-export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club. */ clubId: string | null; onClose: () => void; /** Something was saved: what to say, and read the page again. */ onChanged: (notice: string) => void }) {
+export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: add a club. */ clubId: string | null; onClose: () => void; /** The club has to be told that its photo is gone. Closes this panel. */ onNotice: (n: CrestNotice) => void; /** Something was saved: what to say, and read the page again. */ onChanged: (notice: string) => void }) {
   const [id, setId] = useState(clubId)
   const [club, setClub] = useState<ClubDetail | null>(null)
   const [failed, setFailed] = useState(false)
@@ -38,6 +34,7 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
   /** The crest to save: an address, null for none. */
   const [crest, setCrest] = useState<string | null>(null)
   const [dropOld, setDropOld] = useState(false)
+  const [reason, setReason] = useState<CrestReason | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [ask, setAsk] = useState<'close' | 'delete' | 'owner' | null>(null)
@@ -47,17 +44,13 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
   const [leagues, setLeagues] = useState<Option[]>([])
   const [lists, setLists] = useState(true)
   const [similar, setSimilar] = useState<SimilarClub[]>([])
-  const panelRef = useRef<HTMLDivElement>(null)
   const pickerRef = useRef<HTMLInputElement>(null)
-  const titleId = useId()
-  useFocusTrap({ containerRef: panelRef, isActive: true, initialFocusRef: panelRef })
-  useBodyScrollLock(true)
 
   const load = useCallback(async (which: string) => {
     setFailed(false)
     try {
       const c = await getClub(which)
-      setClub(c); setForm(formOf(c)); setSaved(formOf(c)); setCrest(c.crest); setFile(null); setDropOld(false); setCleared(false)
+      setClub(c); setForm(formOf(c)); setSaved(formOf(c)); setCrest(c.crest); setFile(null); setDropOld(false); setReason(null); setCleared(false)
     } catch { setFailed(true) }
   }, [])
   useEffect(() => { if (id) void load(id) }, [id, load])
@@ -91,14 +84,10 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
   const shown = preview ?? crest
   const dirty = JSON.stringify(form) !== JSON.stringify(saved) || file != null || crest !== (club?.crest ?? null)
+  /** The crest that leaves, and whether it is also the photo of the account. */
   const oldCrest = club?.crest && shown !== club.crest && club.crest.includes('/world-club-logos/') ? club.crest : null
 
   const close = useCallback(() => { if (dirty) setAsk('close'); else onClose() }, [dirty, onClose])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy && isTopFocusTrap(panelRef.current)) close() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [close, busy])
 
   const setCountry = (country: number | null) => {
     setCleared(!adding && (form.region != null || form.women != null || form.men != null))
@@ -108,6 +97,8 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
   const save = async () => {
     if (!form.name.trim()) { setError('Escribe el nombre del club.'); return }
     if (form.country == null) { setError('Elige el país.'); return }
+    const forGood = oldCrest != null && dropOld
+    if (forGood && club?.crest_use === 'account' && !reason) { setError('Elige por qué borras la imagen.'); return }
     setBusy(true); setError(null)
     let uploaded: string | null = null
     try {
@@ -128,16 +119,23 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
         return
       }
       if (file) uploaded = await uploadCrest(id, file)
-      await updateWorldClub(id, { ...fields, ...(uploaded ? { avatar_url: uploaded } : crest !== club?.crest ? { avatar_url: crest } : {}) })
+      const next = uploaded ?? crest
       const notice = `Listo. ${fields.club_name} quedó corregido.`
-      if (oldCrest && dropOld) {
-        const result = await deleteReplacedCrest(oldCrest)
-        if (result !== 'deleted') {
-          onChanged(notice)
-          await load(id)
-          setError(result === 'in_use'
-            ? 'El club se guardó, pero el archivo no se borró: una cuenta todavía lo usa como foto. Escríbele para explicarle el motivo y pedirle que la cambie. Si puede ser de un menor o un delito grave, no le escribas y sigue la guía de casos graves en Seguridad.'
-            : 'El club se guardó, pero el archivo del escudo anterior no se borró. Pídele a ingeniería que lo borre.')
+      await updateWorldClub(id, { ...fields, ...(!forGood && next !== club?.crest ? { avatar_url: next } : {}) })
+      if (forGood) {
+        const partly = async (text: string) => { onChanged(notice); await load(id); setError(text) }
+        let result: Awaited<ReturnType<typeof removeCrestForGood>>
+        try { result = await removeCrestForGood(id, oldCrest, next, reason) } catch { result = { done: false } }
+        if (!result.done) {
+          if (uploaded) void dropUnsavedCrest(uploaded)
+          await partly('Los datos se guardaron, pero el escudo sigue igual. Prueba otra vez.')
+          return
+        }
+        const deleted = result.delete ? await deleteReplacedCrest(oldCrest) : false
+        if (result.notice) { onChanged(deleted ? notice : `${notice} El archivo anterior no se borró: avísale a ingeniería.`); onNotice(result.notice); return }
+        if (!deleted) {
+          await partly(result.delete ? 'El club se guardó, pero el archivo del escudo anterior no se borró. Avísale a ingeniería.'
+            : 'El club se guardó, pero el archivo no se borró: una cuenta lo usa como foto y no sabemos quién lo subió. Escríbele para explicarle el motivo y pedirle que la cambie. Si puede ser de un menor o un delito grave, no le escribas y sigue la guía de casos graves en Seguridad.')
           return
         }
       }
@@ -175,16 +173,22 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
 
   const ready = adding || club != null
   const why = club ? whyNotDelete(club) : null
-  return createPortal(
-    <div className="fixed inset-0 z-[80] flex justify-end bg-black/35" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) close() }}>
-      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} data-testid="club-panel" className="flex h-full w-full flex-col bg-white text-[#17171C] outline-none sm:max-w-[600px] sm:rounded-l-[28px]">
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-6 sm:px-8">
-          <div className="flex items-start gap-3">
-            <h2 id={titleId} className="min-w-0 flex-1 break-words text-[25px] font-bold leading-tight tracking-[-0.02em]">{adding ? 'Agregar un club' : club?.name ?? 'Club'}</h2>
-            <button type="button" onClick={close} disabled={busy} aria-label="Cerrar" className="-mr-2 -mt-1.5 flex h-11 w-11 flex-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">
-              <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-            </button>
-          </div>
+  const account = club?.crest_use === 'account'
+  return (
+    <SidePanel title={adding ? 'Agregar un club' : club?.name ?? 'Club'} onClose={close} busy={busy} testId="club-panel" footer={ready && (
+      <>
+            {error && <p role="alert" className="mb-3 text-[15.5px] font-semibold leading-[1.4] text-[#B01818]">{error}</p>}
+            {ask === 'close' ? (
+              <Ask text="Hay cambios sin guardar. ¿Salir y perderlos?" yes="Salir sin guardar" busy={busy} onYes={onClose} onNo={() => setAsk(null)} no="Seguir editando" />
+            ) : (
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                {club && <Link to={`/admin/world/changes?club=${club.id}`} className={`${LINK} basis-full sm:mr-auto sm:basis-auto`}>Ver cambios de este club</Link>}
+                <button type="button" onClick={close} disabled={busy} className={TONAL_BUTTON}>Cancelar</button>
+                <button type="button" onClick={() => void save()} disabled={busy || !dirty} className={PRIMARY}>{busy ? 'Guardando' : adding ? 'Agregar' : 'Guardar'}</button>
+              </div>
+            )}
+      </>
+    )}>
           {!ready ? <div className="mt-5"><PageState failed={failed} retry={() => { if (id) void load(id) }} /></div> : (
             <>
               <p className="mt-1 text-[16px] text-[#5B5B66]">{club ? (club.members === 0 ? 'Ningún miembro de Hockia juega o entrena aquí.' : `${members(club.members)} de Hockia ${club.members === 1 ? 'juega o entrena' : 'juegan o entrenan'} aquí.`) : 'Aparece en el directorio de World para todos.'}</p>
@@ -197,7 +201,7 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
                     {shown && <button type="button" disabled={busy} onClick={() => { setFile(null); setCrest(null) }} className={LINK} aria-label="Quitar el escudo">Quitar</button>}
                     {!shown && club?.owner?.photo && <button type="button" disabled={busy} onClick={() => setCrest(club.owner!.photo)} className={LINK}>Usar la foto de la cuenta</button>}
                   </div>
-                  <p className="mt-1 text-[15px] text-[#5B5B66]">{club?.owner && shown && shown !== club.crest && shown !== club.owner.photo ? 'También cambia la foto de la cuenta que lo administra.' : 'JPG o PNG, hasta 5 MB. Se ve entero.'}</p>
+                  <p className="mt-1 text-[15px] text-[#5B5B66]">{club?.crest && !shown ? 'El club queda sin escudo.' : club?.owner && shown && shown !== club.crest && shown !== club.owner.photo ? `También cambia la foto de la cuenta que lo administra.${account && dropOld ? '' : ' Al club no se le avisa.'}` : 'JPG o PNG, hasta 5 MB. Se ve entero.'}</p>
                 </div>
                 <input ref={pickerRef} type="file" accept="image/jpeg,image/png" className="hidden" aria-label="Archivo del escudo" onChange={(e) => {
                   const picked = e.target.files?.[0]
@@ -209,10 +213,26 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
                 }} />
               </div>
               {oldCrest && (
-                <label className="mt-4 flex items-start gap-3 rounded-2xl bg-[#F6F6F8] p-4 text-[15.5px] leading-[1.4]">
-                  <input type="checkbox" checked={dropOld} onChange={(e) => setDropOld(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none accent-[#6C2BD9]" />
-                  <span><b className="block">Borrar ahora el archivo del escudo anterior</b>Márcalo si alguien se quejó de esa imagen, si muestra a una persona o si es ofensiva. Si una cuenta la usa como foto, el archivo no se borra. No se puede deshacer. Si puede ser un delito grave, no lo borres: sigue la guía de casos graves en Seguridad.</span>
-                </label>
+                <>
+                  <div className="mt-4 rounded-2xl border border-[#DEDEE4] p-4 text-[16px] leading-[1.4]">
+                    <label className="flex items-start gap-3">
+                      <input type="checkbox" checked={dropOld} onChange={(e) => { setDropOld(e.target.checked); setReason(null) }} className="mt-0.5 h-5 w-5 flex-none accent-[#6C2BD9]" />
+                      <span><b className="block">Borrar ahora el archivo del escudo anterior</b><span className="text-[#5B5B66]">Márcalo si alguien se quejó de esa imagen, si muestra a una persona o si es ofensiva.{account ? '' : ' Si una cuenta todavía la usa como foto, no se borra.'} No se puede deshacer.</span></span>
+                    </label>
+                    {dropOld && account && (
+                      <>
+                        <fieldset className="mt-4 border-t border-[#ECECF1] pt-4">
+                          <legend className="float-left mb-1 w-full font-bold">¿Por qué la borras?</legend>
+                          {CREST_REASONS.map(([key, label]) => (
+                            <label key={key} className="clear-both flex min-h-11 items-center gap-3"><input type="radio" name="crest-reason" checked={reason === key} onChange={() => setReason(key)} className="h-5 w-5 flex-none accent-[#6C2BD9]" />{label}</label>
+                          ))}
+                        </fieldset>
+                        <p className="mt-3 border-t border-[#ECECF1] pt-4 text-[#5B5B66]"><b className="text-[#17171C]">{shown ? 'También cambia en la cuenta del club,' : 'También se quita de la cuenta del club,'}</b> que la tiene como foto. Después te damos un texto para avisarle.</p>
+                      </>
+                    )}
+                  </div>
+                  <p className="mt-3 text-[15.5px] text-[#5B5B66]">Si puede ser un delito grave, no la borres: sigue la guía de casos graves en Seguridad.</p>
+                </>
               )}
 
               <Labelled label="Nombre" note={adding ? undefined : 'Si lo corriges, cambia también en el perfil y la trayectoria de sus miembros.'}>
@@ -265,24 +285,7 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
               )}
             </>
           )}
-        </div>
-        {ready && (
-          <div className="border-t border-[#ECECF1] px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-4 sm:px-8">
-            {error && <p role="alert" className="mb-3 text-[15.5px] font-semibold leading-[1.4] text-[#B01818]">{error}</p>}
-            {ask === 'close' ? (
-              <Ask text="Hay cambios sin guardar. ¿Salir y perderlos?" yes="Salir sin guardar" busy={busy} onYes={onClose} onNo={() => setAsk(null)} no="Seguir editando" />
-            ) : (
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                {club && <Link to={`/admin/world/changes?club=${club.id}`} className={`${LINK} basis-full sm:mr-auto sm:basis-auto`}>Ver cambios de este club</Link>}
-                <button type="button" onClick={close} disabled={busy} className={TONAL_BUTTON}>Cancelar</button>
-                <button type="button" onClick={() => void save()} disabled={busy || !dirty} className={PRIMARY}>{busy ? 'Guardando' : adding ? 'Agregar' : 'Guardar'}</button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>,
-    document.body,
+    </SidePanel>
   )
 }
 

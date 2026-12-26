@@ -1,7 +1,7 @@
 /** Clubes: the page's reads, and saving a crest or who runs a club. */
 import { deleteStorageObject } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
-import type { ClubAccount, ClubDetail, ClubRow, ClubsData, SimilarClub } from '../lib/clubsPage'
+import type { ClubAccount, ClubDetail, ClubRow, ClubsData, CrestNotice, CrestReason, SimilarClub } from '../lib/clubsPage'
 import { call } from './portalApi'
 
 export interface ClubFilters { search: string; country: number | null; owned: boolean | null; crest: boolean | null; invite: boolean }
@@ -15,6 +15,10 @@ export const similarClubs = (name: string, country: number) => call<SimilarClub[
 export const findClubAccounts = (search: string) => call<ClubAccount[]>('admin_find_club_accounts', { p_search: search })
 /** `profile` null: nobody runs it. */
 export const setClubOwner = (club: string, profile: string | null) => call<{ done: boolean; block?: string; club?: string }>('admin_set_club_owner', { p_club_id: club, p_profile_id: profile })
+
+/** Takes the crest off for good (see admin_remove_crest_for_good). `delete`: its file has to go now. */
+export const removeCrestForGood = (club: string, old: string, next: string | null, reason: CrestReason | null) => call<{ done: boolean; block?: string; delete?: boolean; notice?: CrestNotice | null }>('admin_remove_crest_for_good', { p_club_id: club, p_old: old, p_new: next, p_reason: reason })
+export const crestNoticeWritten = (id: string) => call<boolean>('admin_crest_notice_written', { p_id: id })
 
 const SIDE = 1024
 /** The whole crest in a square, never cut: what is left around it stays see-through. */
