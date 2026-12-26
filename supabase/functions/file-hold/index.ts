@@ -16,6 +16,7 @@ import { assertServiceRole } from '../_shared/webhook-auth.ts'
 import { captureException } from '../_shared/sentry.ts'
 import { deleteStreamAsset } from '../_shared/cloudflare-stream.ts'
 import { handleFileHold } from '../_shared/file-hold.ts'
+import { tellAuthorWith } from '../_shared/removal-notice-server.ts'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -43,6 +44,7 @@ Deno.serve(async (req: Request) => {
       move: async (bucket, from, to, destinationBucket) => ({ error: (await supabase.storage.from(bucket).move(from, to, { destinationBucket })).error }),
       remove: async (bucket, paths) => ({ error: (await supabase.storage.from(bucket).remove(paths)).error }),
       deleteVideo: (uid) => deleteStreamAsset(uid, '[file-hold]', { releasingHold: true }),
+      tellAuthor: tellAuthorWith(supabase, 'file-hold'),
       purge: async (bucket, path) => {
         try {
           const file = supabase.storage.from(bucket)
