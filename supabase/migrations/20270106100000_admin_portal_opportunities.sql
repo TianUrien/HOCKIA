@@ -18,7 +18,7 @@ SET search_path = public
 AS $$
 DECLARE
   v_today date := (timezone('utc', now()))::date;
-  v_open jsonb; v_path jsonb; v_waiting jsonb; v_supply jsonb; v_push jsonb;
+  v_open jsonb; v_path jsonb; v_path_before jsonb; v_waiting jsonb; v_supply jsonb; v_push jsonb; v_answers_before jsonb;
 BEGIN
   IF NOT public.is_platform_admin() THEN
     RAISE EXCEPTION 'Unauthorized: admin access required';
@@ -32,30 +32,45 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN v_open := NULL;
   END;
 
-  -- People, not applications: the last 30 complete days. From "applied" on it
-  -- follows the people who applied in those days, whatever day the rest came.
+  -- People, not applications: the last 30 complete days, and the 30 before.
+  -- Players and coaches. From "applied" on it follows the people who applied
+  -- in those days, whatever day the rest came: the month before has had longer
+  -- to be answered, so only "viewed" and "applied" can be compared fairly.
   BEGIN
     WITH apps AS MATERIALIZED (
-      SELECT a.id, a.applicant_id, a.status, a.answered_at FROM admin_base_applications() a
-       WHERE a.applied_at >= v_today - 30 AND a.applied_at < v_today
+      SELECT a.id, a.applicant_id, a.status, a.answered_at, CASE WHEN a.applied_at >= v_today - 30 THEN 'now' ELSE 'before' END AS w
+        FROM admin_base_applications() a
+       WHERE a.applied_at >= v_today - 60 AND a.applied_at < v_today
     ),
-    viewers AS (
-      SELECT e.user_id AS id FROM events e JOIN profiles p ON p.id = e.user_id
-       WHERE e.event_name = 'vacancy_view' AND e.created_at >= v_today - 30 AND e.created_at < v_today
+    viewers AS MATERIALIZED (
+      SELECT DISTINCT e.user_id AS id, CASE WHEN e.created_at >= v_today - 30 THEN 'now' ELSE 'before' END AS w
+        FROM events e JOIN profiles p ON p.id = e.user_id
+       WHERE e.event_name = 'vacancy_view' AND e.created_at >= v_today - 60 AND e.created_at < v_today
          AND p.role IN ('player', 'coach') AND NOT coalesce(p.is_test_account, false)
       -- Nobody applies without opening it: a view that was not recorded still counts.
-      UNION SELECT applicant_id FROM apps
+      UNION SELECT applicant_id, w FROM apps
+    ),
+    opened AS (
+      SELECT d.user_id AS id, CASE WHEN d.date >= v_today - 30 THEN 'now' ELSE 'before' END AS w
+        FROM user_engagement_daily d JOIN profiles p ON p.id = d.user_id
+       WHERE d.date >= v_today - 60 AND d.date < v_today AND p.role IN ('player', 'coach') AND NOT coalesce(p.is_test_account, false)
+      -- Each step is part of the one before.
+      UNION SELECT id, w FROM viewers
+    ),
+    per AS (
+      SELECT v.w, jsonb_build_object(
+        'opened', (SELECT count(*) FROM opened o WHERE o.w = v.w),
+        'viewed', (SELECT count(*) FROM viewers x WHERE x.w = v.w),
+        'applied', (SELECT count(DISTINCT applicant_id) FROM apps WHERE apps.w = v.w),
+        'answered', (SELECT count(DISTINCT applicant_id) FROM apps WHERE apps.w = v.w AND answered_at IS NOT NULL),
+        'shortlisted', (SELECT count(DISTINCT applicant_id) FROM apps
+                         WHERE apps.w = v.w AND (status IN ('shortlisted', 'offered', 'accepted', 'offer_declined', 'signed_pending_confirmation', 'signed')
+                            OR EXISTS (SELECT 1 FROM application_status_history h WHERE h.application_id = apps.id AND h.new_status = 'shortlisted'))),
+        'accepted', (SELECT count(DISTINCT apps.applicant_id) FROM apps JOIN opportunity_offers f ON f.application_id = apps.id WHERE apps.w = v.w AND f.status = 'accepted')
+      ) AS j FROM (VALUES ('now'), ('before')) v(w)
     )
-    SELECT jsonb_build_object(
-      'viewed', (SELECT count(*) FROM viewers),
-      'applied', (SELECT count(DISTINCT applicant_id) FROM apps),
-      'answered', (SELECT count(DISTINCT applicant_id) FROM apps WHERE answered_at IS NOT NULL),
-      'shortlisted', (SELECT count(DISTINCT applicant_id) FROM apps
-                       WHERE status IN ('shortlisted', 'offered', 'accepted', 'offer_declined', 'signed_pending_confirmation', 'signed')
-                          OR EXISTS (SELECT 1 FROM application_status_history h WHERE h.application_id = apps.id AND h.new_status = 'shortlisted')),
-      'accepted', (SELECT count(DISTINCT apps.applicant_id) FROM apps JOIN opportunity_offers f ON f.application_id = apps.id WHERE f.status = 'accepted')
-    ) INTO v_path;
-  EXCEPTION WHEN OTHERS THEN v_path := NULL;
+    SELECT (SELECT j FROM per WHERE w = 'now'), (SELECT j FROM per WHERE w = 'before') INTO v_path, v_path_before;
+  EXCEPTION WHEN OTHERS THEN v_path := NULL; v_path_before := NULL;
   END;
 
   -- Who has people waiting: the same applications Hoy counts as waiting. A
@@ -118,7 +133,14 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN v_push := NULL;
   END;
 
-  RETURN jsonb_build_object('read_at', now(), 'today', v_today, 'open', v_open, 'path', v_path, 'waiting', v_waiting, 'supply', v_supply, 'push', v_push);
+  -- Hoy's headline (admin_get_today: sent 14 to 44 days ago), 30 days earlier.
+  BEGIN
+    SELECT jsonb_build_object('sent', count(*), 'answered', count(*) FILTER (WHERE a.answered_at <= a.applied_at + interval '14 days')) INTO v_answers_before
+      FROM admin_base_applications() a WHERE a.applied_at >= v_today - 74 AND a.applied_at < v_today - 44;
+  EXCEPTION WHEN OTHERS THEN v_answers_before := NULL;
+  END;
+
+  RETURN jsonb_build_object('read_at', now(), 'today', v_today, 'open', v_open, 'path', v_path, 'path_before', v_path_before, 'answers_before', v_answers_before, 'waiting', v_waiting, 'supply', v_supply, 'push', v_push);
 END;
 $$;
 

@@ -26,6 +26,11 @@ BEGIN
   IF j->'supply'->>'roles' <> g->>'roles' OR j->'supply'->>'applications' <> g->>'applications' THEN RAISE EXCEPTION 'FAIL: supply differs from Genero'; END IF;
   IF (SELECT sum((e->>'roles')::int) FROM jsonb_array_elements(j->'supply'->'groups') e) <> (j->'supply'->>'roles')::int THEN RAISE EXCEPTION 'FAIL: a group is missing'; END IF;
   r := r || 'same numbers as the other pages; ';
+  IF jsonb_typeof(j->'path_before') = 'null' OR jsonb_typeof(j->'answers_before') = 'null' THEN RAISE EXCEPTION 'FAIL: no month before'; END IF;
+  FOREACH k IN ARRAY ARRAY[j->'path', j->'path_before'] LOOP
+    IF NOT ((k->>'opened')::int >= (k->>'viewed')::int AND (k->>'viewed')::int >= (k->>'applied')::int AND (k->>'applied')::int >= (k->>'answered')::int) THEN RAISE EXCEPTION 'FAIL: a step is larger than the one before %', k; END IF;
+  END LOOP;
+  r := r || 'steps ok; ';
 
   -- One open application of the test player to the test club, made to wait.
   SELECT a.id INTO v_app FROM opportunity_applications a JOIN opportunities o ON o.id = a.opportunity_id
