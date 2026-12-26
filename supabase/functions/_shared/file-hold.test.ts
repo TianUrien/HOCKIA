@@ -21,6 +21,7 @@ function fake(answers: Record<string, unknown>, over: Partial<HoldDeps> = {}) {
     deleteVideo: (u) => { calls.push(`video ${u}`); return Promise.resolve('deleted') },
     purge: (b, p) => { calls.push(`purge ${b}/${p}`); return Promise.resolve(true) },
     head: () => Promise.resolve(400),
+    tellAuthor: (id) => { calls.push(`tell ${id}`); return Promise.resolve('sent') },
     ...over,
   }
   return { calls, deps }
@@ -251,11 +252,31 @@ Deno.test('video-delete says that the owner removed a held video, after checking
 Deno.test('breaks our rules: nothing is deleted that day, and the answer says when', async () => {
   const waiting = hold('waiting', [kept(BIG), VIDEO], { release_result: 'delete', delete_on: '2027-02-03' })
   const body = { action: 'release', admin_id: ADMIN, hold_id: HOLD, result: 'delete', reason: 'authority_says_not_illegal', answer_date: '2027-01-04', breaks_rules: true }
-  const { calls, deps } = fake({ file_hold_release_start: waiting, file_hold_get: waiting })
+  const told = { ...waiting, notice: { state: 'sent', error: null, sent_at: '2027-01-04T10:00:00Z', later: null } }
+  const { calls, deps } = fake({ file_hold_release_start: waiting, file_hold_get: told })
   const a = await handleFileHold(body, deps)
-  assertEquals([a.status, a.body.state, a.body.delete_on, a.body.note], [200, 'waiting', '2027-02-03', 'El contenido ya no se ve en Hockia. Sus archivos se eliminan el 3 de febrero de 2027. Hasta ese día se puede deshacer.'])
+  assertEquals([a.status, a.body.state, a.body.delete_on, a.body.note], [200, 'waiting', '2027-02-03', 'El contenido ya no se ve en Hockia. Sus archivos se eliminan el 3 de febrero de 2027. Hasta ese día se puede deshacer. La persona ya recibió el email con el motivo y la fecha. Si te escribe, el borrado se detiene hasta que le respondas.'])
   assertEquals((await handleFileHold({ action: 'check', hold_id: HOLD }, deps)).body.state, 'waiting')
-  assertEquals(calls, ['file_hold_release_start', 'file_hold_get'])
+  assertEquals(calls, ['file_hold_release_start', `tell ${HOLD}`, 'file_hold_get', 'file_hold_get'])
+})
+
+Deno.test('breaks our rules: told later, no email leaves and no day is given; notify sends it', async () => {
+  const later = hold('waiting', [kept(BIG)], { release_result: 'delete', delete_on: null, notice: { state: 'later', error: null, sent_at: null, later: 'risk' } })
+  const { calls, deps } = fake({ file_hold_release_start: later, file_hold_notice_now: null, file_hold_get: later })
+  const a = await handleFileHold({ action: 'release', admin_id: ADMIN, hold_id: HOLD, result: 'delete', reason: 'authority_says_not_illegal', answer_date: '2027-01-04', breaks_rules: true, notice: { reason: 'violence', later: 'risk', note: 'x' } }, deps)
+  assertEquals([a.body.delete_on, a.body.note], [null, 'El contenido ya no se ve en Hockia. Todavía no se le avisó. Los 30 días empiezan el día del email.'])
+  assertEquals(calls, ['file_hold_release_start'])
+  await handleFileHold({ action: 'notify', admin_id: ADMIN, hold_id: HOLD }, deps)
+  assertEquals(calls.slice(1), ['file_hold_notice_now', `tell ${HOLD}`, 'file_hold_get'])
+  assertEquals((await handleFileHold({ action: 'release', admin_id: ADMIN, hold_id: HOLD, notice: 'x' }, deps)).status, 400)
+})
+
+Deno.test('breaks our rules: an email that breaks does not undo the decision, and is said', async () => {
+  const waiting = hold('waiting', [kept(BIG)], { delete_on: '2027-02-03', notice: { state: 'pending', error: null, sent_at: null, later: null } })
+  const { deps } = fake({ file_hold_release_start: waiting, file_hold_get: waiting }, { tellAuthor: () => Promise.reject(new Error('down')) })
+  const a = await handleFileHold({ action: 'release', admin_id: ADMIN, hold_id: HOLD, result: 'delete', reason: 'authority_says_not_illegal' }, deps)
+  assertEquals([a.body.ok, a.body.state, a.body.email_problem], [true, 'waiting', 'down'])
+  assert(String(a.body.note).includes('El email todavía no salió.'))
 })
 
 Deno.test('undo: back to held, and no file moves', async () => {
@@ -271,21 +292,22 @@ Deno.test('the night: due holds are deleted, one failure does not stop the next,
     hold('releasing', [{ ...kept(BIG), folder: 'other' }], { id: 'h2', release_result: 'delete' }),
     hold('releasing', [kept(SMALL)], { id: 'h3', release_result: 'return' }),
   ]
-  const { calls, deps } = fake({ file_holds_due: due }, { deleteVideo: () => Promise.resolve('failed') })
+  const { calls, deps } = fake({ file_hold_notices_waiting: ['h8', 'h9'], file_holds_due: due }, { deleteVideo: () => Promise.resolve('failed') })
   const rpc = deps.rpc
   deps.rpc = (name, args) => name === 'file_hold_release_finish'
     ? Promise.resolve({ data: args.p_hold_id === 'h1' ? { state: 'waiting', left: [] } : { state: 'deleted', left: [] }, error: null })
     : rpc(name, args)
   const r = await deleteDueHolds(deps)
-  assertEquals([r.due, r.deleted, r.failed, r.error], [3, 1, 2, 'h3: not a deletion'])
+  assertEquals([r.told, r.due, r.deleted, r.failed, r.error], [2, 3, 1, 2, 'h3: not a deletion'])
   // The copy of a file that changed hold is where the first one put it.
-  assertEquals(calls, ['file_holds_due', 'remove held-files/other/f1'])
+  // Whoever is still to be told comes first: their days start with the email.
+  assertEquals(calls, ['file_hold_notices_waiting', 'tell h8', 'tell h9', 'file_holds_due', 'remove held-files/other/f1'])
 })
 
 Deno.test('the night: a list that cannot be read deletes nothing and says so', async () => {
   const { calls, deps } = fake({ file_holds_due: new Error('boom') })
-  assertEquals(await deleteDueHolds(deps), { due: 0, deleted: 0, failed: 0, error: 'file_holds_due: boom' })
-  assertEquals(calls, ['file_holds_due'])
+  assertEquals(await deleteDueHolds(deps), { due: 0, deleted: 0, failed: 0, told: 0, error: 'file_holds_due: boom' })
+  assertEquals(calls, ['file_hold_notices_waiting', 'file_holds_due'])
 })
 
 Deno.test('release: the founder\'s word and the named files reach the database, or the call is refused', async () => {
@@ -300,4 +322,27 @@ Deno.test('release: the founder\'s word and the named files reach the database, 
     assertEquals((await handleFileHold({ ...base, ...bad }, deps)).status, 400)
     assertEquals(given, {})
   }
+})
+
+Deno.test('an author who may be under 18: said before deciding, never written to, and why', async () => {
+  const minor = hold('held', [kept(BIG)], { author_minor: 'under_18', author_email: 'none' })
+  const before = await handleFileHold({ action: 'check', hold_id: HOLD }, fake({ file_hold_get: minor }).deps)
+  assertEquals(before.body.author, 'La cuenta está congelada porque puede ser de un menor, así que no se le avisa. Antes de decidir: ¿la autoridad sabe que quien lo publicó puede ser menor?')
+  const stopped = hold('waiting', [kept(BIG)], { delete_on: null, notice: { state: 'withheld', error: 'age_not_confirmed', sent_at: null, later: null } })
+  const after = await handleFileHold({ action: 'check', hold_id: HOLD }, fake({ file_hold_get: stopped }).deps)
+  assertEquals(after.body.note, 'El contenido ya no se ve en Hockia. No se le avisa: la cuenta está oculta porque no confirmó su fecha de nacimiento y puede ser de un menor. La autoridad tiene que saberlo antes de eliminar algo. Vuelve a preguntarle y decide otra vez: mientras tanto no se borra nada.')
+  for (const [author_email, words] of [['content', 'recibe un email por el contenido.'], ['both', 'recibe un solo email'], ['none', 'no recibe ningún email']] as const) {
+    const a = await handleFileHold({ action: 'check', hold_id: HOLD }, fake({ file_hold_get: hold('held', [kept(BIG)], { author_email }) }).deps)
+    assert(String(a.body.author).includes(words), String(a.body.author))
+  }
+})
+
+Deno.test('the reminder of someone still to be told has its own words', () => {
+  const at = (tell: 'risk' | 'authority_silence' | null) => fileHoldReminder({ kind: 'file_hold_reminder', report_id: REPORT, held_since: '2026-12-01T10:00:00Z', days: 30, tell })
+  const risk = at('risk')
+  assertEquals(risk.subject, 'Un caso con archivos retenidos: falta avisarle a la persona')
+  assert(risk.text.includes('Falta avisarle a una persona') && risk.text.includes('Si todavía lo hay, no hagas nada.') && risk.text.includes('30\u00a0días'))
+  assertFalse(/vuelve a preguntar/i.test(risk.text + risk.html))
+  assert(at('authority_silence').text.includes('Pregúntale a la autoridad si ya se le puede avisar.'))
+  assert(at(null).subject.includes('vuelve a preguntar a la autoridad'))
 })
