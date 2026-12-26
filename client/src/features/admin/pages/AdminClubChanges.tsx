@@ -125,9 +125,9 @@ function Change({ c, busy, onUndo, onDropCrest }: { c: DirectoryChange; busy: bo
         {c.block == null
           ? <button type="button" disabled={busy} onClick={onUndo} aria-label={`${c.action === 'deleted' ? 'Recuperar' : 'Deshacer'}: ${c.name}, ${changeTitle(c)}`} className="min-h-11 text-[16px] font-semibold text-[#6C2BD9] hover:underline disabled:opacity-50">{c.action === 'deleted' ? 'Recuperar' : 'Deshacer'}</button>
           : why && <span className="text-[15px] text-[#5B5B66]">{why}</span>}
-        {c.merged_from && c.block == null && <span className="block text-[15px] leading-snug text-[#5B5B66]">Vuelven solo estos datos. Los perfiles se quedan en este club.</span>}
         {c.spare_crest && !asking && <button type="button" disabled={busy} onClick={() => setAsking(true)} aria-label={`Borrar el escudo que tenía ${c.name}`} className="block min-h-11 text-[16px] font-semibold text-[#6C2BD9] hover:underline disabled:opacity-50 lg:ml-auto">Borrar su escudo</button>}
       </div>
+      {c.merged_from && c.block == null && <p className="col-start-2 text-[15px] leading-snug text-[#5B5B66] lg:col-span-4 lg:col-start-2 lg:text-right">Vuelven solo estos datos. Los perfiles se quedan en este club.</p>}
       {c.spare_crest && asking && (
         <div className="col-start-2 lg:col-span-4 lg:col-start-2">
           <Ask text="El escudo que quedó sin usar se guarda 12 meses. Bórralo ahora si alguien se quejó, si muestra a una persona o si puede resultar ofensivo. No se puede recuperar. Si puede ser un delito grave, no lo borres: sigue la guía de casos graves." yes="Borrar el escudo" no="Dejarlo" busy={busy} onYes={onDropCrest} onNo={() => setAsking(false)} />
