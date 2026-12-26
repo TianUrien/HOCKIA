@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { blockText, changeLines, changeTitle, inUseText, whoAndWhen, type DirectoryChange } from '@/features/admin/lib/clubs'
 
 const getDirectoryChanges = vi.fn(); const undoDirectoryChange = vi.fn()
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/features/admin/api/portalApi', () => ({ getDirectoryChanges: (...a: unknown[]) => getDirectoryChanges(...a), undoDirectoryChange: (id: number) => undoDirectoryChange(id) }))
 import { AdminClubChanges } from '@/features/admin/pages/AdminClubChanges'
 
