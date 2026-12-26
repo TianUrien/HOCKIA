@@ -1,9 +1,9 @@
 /** Usuarios > Género y posición: players only (new admin portal, slice B). Counts only. */
 import { getUsersGender } from '../api/portalApi'
-import { n, shortMonth } from '../lib/portal'
-import { demand, genderCard, genderRows, monthsCard, positionName, positionsTitle, type GenderCell, type GenderData } from '../lib/people'
+import { MIN_CASES, monthName, n, percent } from '../lib/portal'
+import { demand, genderCard, genderRows, monthsCard, positionName, positionsTitle, type GenderData } from '../lib/people'
 import { PEOPLE_EXPLAIN as WHY } from '../lib/peopleExplanations'
-import { BackToPeople, ColourLegend, DataTable, Judged, PageState, Share, TitledCard, Todo } from '../components/portal/PortalParts'
+import { BackToPeople, Cell, Chip, ColourLegend, DataTable, Judged, PageState, TitledCard, Todo } from '../components/portal/PortalParts'
 import { usePortalRead } from '../hooks/usePortalRead'
 
 const sub = 'mt-1 text-[16px] leading-[1.45] text-[#5B5B66]'
@@ -26,9 +26,9 @@ function Demand({ side, all }: { side: { roles: number; applications: number }; 
   return d.value == null ? <span className="font-normal text-[#5B5B66]">Ninguna abierta</span> : <Judged value={n(d.value)} tone={d.verdict} />
 }
 
-function Cell({ cell }: { cell: GenderCell }) {
-  if ('text' in cell) return cell.verdict ? <Judged value={cell.text} tone={cell.verdict} /> : <>{cell.text}</>
-  return cell.of == null ? <>{n(cell.n)}</> : <Share part={cell.n} whole={cell.of} />
+/** Applications for each opportunity, and under it how many players there are. */
+function Position({ side, all, one, many }: { side: GenderData['positions'][number]['men']; all: GenderData; one: string; many: string }) {
+  return <><Demand side={side} all={all} /><span className="mt-1 block text-[14.5px] font-normal text-[#5B5B66]">{n(side.players)} {side.players === 1 ? one : many}</span></>
 }
 
 function Ready({ g }: { g: GenderData }) {
@@ -38,7 +38,7 @@ function Ready({ g }: { g: GenderData }) {
   return (
     <div className="grid grid-cols-1 gap-[18px]">
       <TitledCard label="Hombres y mujeres" title={card.title} explanation={WHY.gender}>
-        <DataTable caption="Hombres y mujeres" minWidth={480} head={['', 'Hombres', 'Mujeres', 'Todos']} rows={[
+        <DataTable caption="Hombres y mujeres" minWidth={370} head={['', 'Hombres', 'Mujeres', 'Todos']} rows={[
           ...genderRows(g).map((r) => ({ key: r.label, cells: [r.label, ...r.cells.map((cell, i) => <Cell key={i} cell={cell} />)] })),
           { key: 'demand', cells: ['Postulaciones por oportunidad abierta', <Demand key="m" side={g.men} all={g} />, <Demand key="w" side={g.women} all={g} />, g.roles > 0 ? n(Math.round(g.applications / g.roles)) : ''] },
         ]} />
@@ -47,16 +47,20 @@ function Ready({ g }: { g: GenderData }) {
       </TitledCard>
 
       <TitledCard label="Por posición" title={positionsTitle(g)} explanation={WHY.positions}>
-        <p className={sub}>Cuántos hay de cada posición, y cuántas postulaciones recibe cada oportunidad abierta.{g.roles > 0 ? ` El promedio de Hockia es ${n(Math.round(g.applications / g.roles))}.` : ''}</p>
-        <DataTable minWidth={600} caption="Jugadores y postulaciones por posición" head={['Posición', 'Hombres', 'Mujeres', 'Postulaciones, hombres', 'Postulaciones, mujeres']}
-          rows={g.positions.map((p) => ({ key: p.position, cells: [positionName(p.position), n(p.men.players), n(p.women.players), <Demand key="m" side={p.men} all={g} />, <Demand key="w" side={p.women} all={g} />] }))} />
+        <p className={sub}>Cuántas postulaciones recibe cada oportunidad abierta, y cuántos hay de cada posición.{g.roles > 0 ? ` El promedio de Hockia es ${n(Math.round(g.applications / g.roles))}.` : ''}</p>
+        <DataTable caption="Postulaciones por oportunidad y jugadores, por posición" head={['Posición', 'Hombres', 'Mujeres']}
+          rows={g.positions.map((p) => ({ key: p.position, cells: [positionName(p.position), <Position key="m" side={p.men} all={g} one="jugador" many="jugadores" />, <Position key="w" side={p.women} all={g} one="jugadora" many="jugadoras" />] }))} />
         {single && <p className={`${sub} mt-3`}>En gris: hay una sola oportunidad abierta, no alcanza para comparar.</p>}
       </TitledCard>
 
-      <TitledCard label="Jugadores nuevos por mes" title={months.title} explanation={WHY.genderMonths}>
+      <TitledCard label="Jugadores nuevos por mes" title={months.title} explanation={WHY.genderMonths} chip={<Chip tone={months.verdict} against="before" empty="Sin comparación" />}>
         {months.before && <p className={sub}>{months.before}</p>}
-        <DataTable caption="Jugadores nuevos por mes" head={['', ...g.months.map((m, i) => `${shortMonth(m.month)}${i === g.months.length - 1 ? '*' : ''}`)]}
-          rows={[{ key: 'men', cells: ['Hombres', ...g.months.map((m) => n(m.men))] }, { key: 'women', cells: ['Mujeres', ...g.months.map((m) => n(m.women))] }]} />
+        <DataTable caption="Jugadores nuevos por mes" head={['Mes', 'Hombres', 'Mujeres', 'Mujeres, del total']}
+          rows={g.months.map((m, i) => ({ key: m.month, cells: [
+            `${monthName(m.month).replace(/^./, (c) => c.toUpperCase())}${i === g.months.length - 1 ? '*' : ''}`,
+            <span key="m" className="font-normal text-[#5B5B66]">{n(m.men)}</span>, <span key="w" className="font-normal text-[#5B5B66]">{n(m.women)}</span>,
+            m.all < MIN_CASES ? `${n(m.women)} de ${n(m.all)}` : percent(m.women, m.all),
+          ] }))} />
         <p className={`${sub} mt-3`}>* Hasta hoy.</p>
       </TitledCard>
     </div>

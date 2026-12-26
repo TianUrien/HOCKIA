@@ -38,7 +38,7 @@ function Ready({ d }: { d: UsersData }) {
   return (
     <div className="grid grid-cols-1 gap-[18px]">
       {groups ? (
-        <TitledCard label="Quiénes son" title={`${n(groups.members)} miembros: el ${percent(groups.members, groups.registered) ?? '0%'} de los registros`} explanation={WHY.groups}>
+        <TitledCard label="Quiénes son" title={groups.registered < MIN_CASES ? `${n(groups.members)} miembros, de ${n(groups.registered)} registros` : `${n(groups.members)} miembros: el ${percent(groups.members, groups.registered)} de los registros`} explanation={WHY.groups}>
           <SplitBar parts={[
             { label: 'Miembros', n: groups.members, color: '#6C2BD9' }, { label: 'No terminaron el registro', n: groups.unfinished, color: '#C9B2F2' },
             { label: 'Menores de 18', n: groups.under18, color: '#9A9AA5' }, { label: 'Bloqueados', n: groups.blocked, color: '#3F3F49' },
@@ -46,12 +46,11 @@ function Ready({ d }: { d: UsersData }) {
         </TitledCard>
       ) : <Unread label="Quiénes son" />}
 
-      <Columns left={<><Where c={d.countries} /><Age a={d.age} /></>} right={<><SignUp s={d.signup} /><Origins o={d.origins} j={d.joined} /></>} />
       <Columns
-        left={(
+        left={<><Where c={d.countries} /><Age a={d.age} /><Roles r={d.roles} /><Devices v={d.devices} /></>}
+        right={(
           <>
-            <Roles r={d.roles} />
-            <Devices v={d.devices} />
+            <SignUp s={d.signup} />
             {unfinished ? (
               <TitledCard label="Registro sin terminar" title={unfinished.total === 1 ? '1 persona o club' : `${n(unfinished.total)} personas y clubes`} explanation={WHY.unfinished}>
                 <h3 className="mt-3 text-[16.5px] font-bold">Recordatorios que recibió cada uno</h3>
@@ -59,9 +58,11 @@ function Ready({ d }: { d: UsersData }) {
                 {unfinished.total > 0 && <Link to="/admin/directory?status=unfinished" className={pillLink}>Ver quiénes son</Link>}
               </TitledCard>
             ) : <Unread label="Registro sin terminar" />}
+            <Origins o={d.origins} j={d.joined} />
+            <Joined months={d.months} j={d.joined} today={d.today} />
+            <Players p={d.players} />
           </>
         )}
-        right={<><Joined months={d.months} j={d.joined} today={d.today} /><Players p={d.players} /></>}
       />
     </div>
   )
@@ -140,6 +141,7 @@ function Origins({ o, j }: { o: UsersData['origins']; j: UsersData['joined'] }) 
     <TitledCard label="Cómo llegaron en 30 días" title={known?.title ?? card.title} explanation={WHY.origins} chip={known && <Chip tone={known.verdict} against="before" empty="Sin comparación" />}>
       {known?.before && <p className={sub}>{known.before}</p>}
       <RowBars rows={card.rows} of={card.total} />
+      <Todo text={card.todo} />
     </TitledCard>
   )
 }

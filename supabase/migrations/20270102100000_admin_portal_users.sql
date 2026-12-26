@@ -244,6 +244,7 @@ BEGIN
     SELECT jsonb_build_object(
       'no_country', coalesce((SELECT members FROM per WHERE country IS NULL), 0),
       'players', (SELECT coalesce(sum(players), 0) FROM per), 'clubs', (SELECT coalesce(sum(clubs), 0) FROM per), 'clubs_open', (SELECT coalesce(sum(clubs_open), 0) FROM per),
+      'month_hits', (SELECT coalesce(sum(month_hits), 0) FROM per), 'month_cases', (SELECT coalesce(sum(month_cases), 0) FROM per),
       'rows', (SELECT coalesce(jsonb_agg(to_jsonb(per) ORDER BY members DESC, players DESC, country), '[]') FROM per WHERE country IS NOT NULL))
   );
 END;
@@ -316,6 +317,7 @@ BEGIN
                                     'roles', (SELECT count(*) FROM roles WHERE g = 'women' AND pos = v.pos), 'applications', (SELECT coalesce(sum(applications), 0) FROM roles WHERE g = 'women' AND pos = v.pos))) ORDER BY v.o)
           FROM (VALUES ('goalkeeper', 1), ('defender', 2), ('midfielder', 3), ('forward', 4)) v(pos, o)),
       'months', (SELECT jsonb_agg(jsonb_build_object('month', x.month::date,
+          'all', (SELECT count(*) FROM pl WHERE date_trunc('month', timezone('utc', joined_at)) = x.month),
           'men', (SELECT count(*) FROM pl WHERE g = 'men' AND date_trunc('month', timezone('utc', joined_at)) = x.month),
           'women', (SELECT count(*) FROM pl WHERE g = 'women' AND date_trunc('month', timezone('utc', joined_at)) = x.month)) ORDER BY x.month)
           FROM generate_series(date_trunc('month', v_today::timestamp) - interval '4 months', date_trunc('month', v_today::timestamp), interval '1 month') x(month)))

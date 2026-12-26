@@ -5,7 +5,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BottomSheet } from '@/components/ui/BottomSheet'
-import { blockLabels, monthName, n, percent, shortMonth, verdictWords, type Verdict } from '../../lib/portal'
+import { MIN_CASES, blockLabels, monthName, n, percent, shortMonth, verdictWords, type Verdict } from '../../lib/portal'
 
 const FILL: Record<Verdict, string> = { green: '#15803D', yellow: '#F2B705', red: '#DC2626' }
 
@@ -143,7 +143,7 @@ export function RowBars({ rows, of }: { rows: { label: string; n: number; tone?:
           </span>
           <dd className="flex flex-none items-baseline text-right text-[16px]">
             <span className={`w-12 ${of == null ? 'font-bold' : 'text-[#5B5B66]'}`}>{n(r.n)}</span>
-            {of != null && <span className="w-[56px] font-bold">{percent(r.n, of)}</span>}
+            {of != null && <span className="w-[56px] font-bold">{of < MIN_CASES ? '' : percent(r.n, of)}</span>}
           </dd>
         </div>
       ))}
@@ -163,7 +163,7 @@ export function SplitBar({ parts }: { parts: { label: string; n: number; color: 
         {parts.map((p) => (
           <div key={p.label} className="flex items-center gap-2">
             <span className="h-3.5 w-3.5 flex-none rounded" style={{ background: p.color }} aria-hidden="true" />
-            <dt>{p.label}:</dt><dd>{n(p.n)} <b className="ml-1.5 text-[#17171C]">{percent(p.n, whole)}</b></dd>
+            <dt>{p.label}:</dt><dd>{n(p.n)} <b className="ml-1.5 text-[#17171C]">{whole < MIN_CASES ? '' : percent(p.n, whole)}</b></dd>
           </div>
         ))}
       </dl>
@@ -171,9 +171,17 @@ export function SplitBar({ parts }: { parts: { label: string; n: number; color: 
   )
 }
 
-/** The count in grey and its share of the whole in bold. */
-export function Share({ part, whole }: { part: number; whole: number }) {
-  return <><span className="font-normal text-[#5B5B66]">{n(part)}</span>{whole > 0 && <span className="ml-2 inline-block min-w-[38px]">{percent(part, whole)}</span>}</>
+/** `stacked`: on a phone the share goes under the count, so more columns fit.
+ * The count in grey and its share of the whole in bold. Under 30 cases: "11 de 23". */
+export function Share({ part, whole, stacked = false }: { part: number; whole: number; stacked?: boolean }) {
+  if (whole < MIN_CASES) return <>{n(part)} de {n(whole)}</>
+  return <><span className="font-normal text-[#5B5B66]">{n(part)}</span>{whole > 0 && <span className={stacked ? 'block sm:ml-2 sm:inline-block sm:min-w-[38px]' : 'ml-2 inline-block min-w-[38px]'}>{percent(part, whole)}</span>}</>
+}
+
+/** One cell: a plain count, a count with its share, or a rate that may have a colour. */
+export function Cell({ cell }: { cell: { n: number; of?: number } | { text: string; verdict: Verdict | null } }) {
+  if ('text' in cell) return cell.verdict ? <Judged value={cell.text} tone={cell.verdict} /> : <>{cell.text}</>
+  return cell.of == null ? <>{n(cell.n)}</> : <Share part={cell.n} whole={cell.of} stacked />
 }
 
 /** What each colour means, on one line under the page title. */
