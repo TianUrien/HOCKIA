@@ -575,6 +575,17 @@ const notificationConfigs: Partial<Record<NotificationKind, NotificationRenderCo
 export const getNotificationConfig = (notification: NotificationRecord): NotificationRenderConfig =>
   notificationConfigs[notification.kind] ?? defaultConfig
 
+/**
+ * What to draw next to a notice. Every notice carries an actor object, empty
+ * when nobody is behind it or that account was deleted: Hockia's own notices
+ * show its logo (founder 2026-12-26), every other kind shows its icon, and
+ * none shows a person's outline.
+ */
+export const noticePicture = ({ actor, kind }: Pick<NotificationRecord, 'actor' | 'kind'>): 'actor' | 'hockia' | 'icon' => {
+  if (actor?.id || actor?.fullName || actor?.username || actor?.avatarUrl) return 'actor'
+  return kind === 'system_announcement' || !notificationConfigs[kind] ? 'hockia' : 'icon'
+}
+
 export const resolveNotificationRoute = (notification: NotificationRecord): string | null => {
   const config = getNotificationConfig(notification)
   const route = config.getRoute?.(notification)

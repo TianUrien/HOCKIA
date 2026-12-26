@@ -16,7 +16,7 @@ import { queryClient } from './lib/queryClient'
 import { logger } from './lib/logger'
 import { purgeStaleApiCaches } from './lib/purgeStaleApiCaches'
 import { initSentryInAppBrowserContext } from './lib/sentryHelpers'
-import { claimStaleChunkRecovery, handleStaleChunkRejection, isSafeSilentUpdate, recoverFromStaleChunk, registerServiceWorker } from './lib/swUpdate'
+import { claimStaleChunkRecovery, isBackgroundImportRunning, handleStaleChunkRejection, isSafeSilentUpdate, recoverFromStaleChunk, registerServiceWorker } from './lib/swUpdate'
 import { hasPersistedSession } from './lib/persistedSession'
 import { showUpdatePrompt } from './lib/updatePromptRoot'
 import { Capacitor } from '@capacitor/core'
@@ -53,6 +53,9 @@ if (import.meta.env.PROD) {
 // "Something went wrong"). preventDefault makes the import resolve to
 // undefined; lazyWithRetry keeps the route waiting for the reload.
 window.addEventListener('vite:preloadError', (event) => {
+  // Nobody is waiting for it: no reload. A chunk someone did open and that fails
+  // at the same moment is still recovered by lazyWithRetry or the handler below.
+  if (isBackgroundImportRunning()) return
   if (!claimStaleChunkRecovery()) return
   event.preventDefault()
   void recoverFromStaleChunk()
