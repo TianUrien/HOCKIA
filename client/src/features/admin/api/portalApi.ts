@@ -8,6 +8,7 @@ import type { DirectoryChanges } from '../lib/clubs'
 import type { GoalsData } from '../lib/goals'
 import type { OpportunitiesData } from '../lib/opportunitiesPage'
 import type { UsageData } from '../lib/usagePage'
+import type { ActiveData, MessagesData, RetentionData } from '../lib/usageDetails'
 import type { TodayData } from '../lib/portal'
 import type { CountriesData, GenderData, UsersData } from '../lib/people'
 import type { FileHolds, ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
@@ -65,6 +66,10 @@ export const getOpportunitiesSummary = () => call<OpportunitiesData>('admin_get_
 
 /** Uso: counts only. */
 export const getUsage = () => call<UsageData>('admin_get_usage_summary')
+/** The three pages behind Uso. */
+export const getUsageRetention = () => call<RetentionData>('admin_get_usage_retention')
+export const getUsageActive = () => call<ActiveData>('admin_get_usage_active')
+export const getUsageMessages = () => call<MessagesData>('admin_get_usage_messages')
 
 /** Clubes: what was corrected in the directory. */
 export const getDirectoryChanges = (clubId: string | null, limit: number, offset: number) => call<DirectoryChanges>('admin_get_world_changes', { p_club_id: clubId, p_limit: limit, p_offset: offset })

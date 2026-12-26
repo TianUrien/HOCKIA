@@ -4,6 +4,8 @@
  */
 
 export type Verdict = 'green' | 'yellow' | 'red'
+/** The solid colour of a bar. */
+export const TONE_FILL: Record<Verdict, string> = { green: '#15803D', yellow: '#F2B705', red: '#DC2626' }
 
 /** Fewer cases than this: no rate and no verdict. */
 export const MIN_CASES = 30
@@ -308,6 +310,7 @@ export function sectionOf(pathname: string, search: string): PortalSection['key'
   if (pathname.startsWith('/admin/opportunities')) return 'oportunidades'
   if (pathname.startsWith('/admin/world')) return 'clubes'
   if (pathname.startsWith('/admin/people')) return 'usuarios'
+  if (pathname.startsWith('/admin/usage')) return 'uso'
   for (const section of SECTIONS) {
     if (section.to === pathname || section.old.some((page) => pathname.startsWith(page.path))) return section.key
   }

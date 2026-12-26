@@ -4,7 +4,6 @@
  * Hoy already says is read from Hoy's answer, so the pages agree.
  */
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { getGoals, getOpportunitiesSummary, getToday } from '../api/portalApi'
 import { answersGoal, signingsGoal, type GoalsData } from '../lib/goals'
 import { MIN_CASES, n, percent, type TodayData } from '../lib/portal'
@@ -13,7 +12,7 @@ import {
   type OpportunitiesData,
 } from '../lib/opportunitiesPage'
 import { OpportunityTabs } from '../components/portal/OpportunityTabs'
-import { Chip, ColourLegend, CompareTable, DataTable, Judged, Meter, PageState, Share, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
+import { Chip, ColourLegend, CompareTable, DataTable, Judged, Meter, PageState, PersonName, Share, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
 import { usePortalRead } from '../hooks/usePortalRead'
 
 const sub = 'mt-1 text-[16px] leading-[1.45] text-[#5B5B66]'
@@ -87,7 +86,7 @@ function Waiting({ d, top }: { d: OpportunitiesData; top: NonNullable<TodayData[
           <DataTable caption="Clubes y entrenadores con postulaciones en espera" head={['Nombre', 'Esperan', 'La más antigua', 'Última visita']} wideOnly={[3]} rows={rows.map((row) => ({
             key: row.id,
             cells: [
-              <div key="name"><Link to={`/admin/directory?profile=${row.id}`} className="inline-flex min-h-11 items-center break-words leading-snug sm:-my-1.5 font-semibold text-[#17171C] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{row.name}</Link><span className="block pb-1 text-[14.5px] text-[#5B5B66] sm:hidden">{row.last_visit ? `Última visita: ${lastVisit(row.last_visit, d.today).toLowerCase()}` : 'Sin visitas'}</span></div>,
+              <PersonName key="name" id={row.id} name={row.name} underOnPhone={row.last_visit ? `Última visita: ${lastVisit(row.last_visit, d.today).toLowerCase()}` : 'Sin visitas'} />,
               <Share key="waiting" part={row.waiting} whole={total} stacked />,
               <Judged key="oldest" value={daysText(waitedDays(row, d.read_at))} tone={waitingTone(row, d.read_at)} />,
               <span key="visit" className="font-normal">{lastVisit(row.last_visit, d.today)}</span>,
