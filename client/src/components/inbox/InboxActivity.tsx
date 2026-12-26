@@ -4,7 +4,7 @@ import { ActivityListSkeleton } from '@/components/ScreenSkeletons'
 import { useNotificationStore } from '@/lib/notifications'
 import { useToastStore } from '@/lib/toast'
 import type { NotificationRecord } from '@/lib/api/notifications'
-import { getNotificationConfig, hasPerson, resolveNotificationRoute } from '@/components/notifications/config'
+import { getNotificationConfig, HOCKIA_LOGO, noticePicture, resolveNotificationRoute } from '@/components/notifications/config'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { ActivityIconCircle, ActivityRow } from '@/components/ui/ActivityRow'
 import { buttonClassName } from '@/components/ui/buttonClasses'
@@ -136,6 +136,7 @@ export function InboxActivity({ requestsBlock, requestsLoading = false, hideIds,
             const unread = !notification.readAt
             const actor = notification.actor
             const name = actor?.fullName || actor?.username || t('activity.memberFallback')
+            const picture = noticePicture(notification)
             const description = config.getDescription?.(notification)
             const route = resolveNotificationRoute(notification)
             // With the pending set known (phone), a request row is history: it
@@ -171,9 +172,11 @@ export function InboxActivity({ requestsBlock, requestsLoading = false, hideIds,
                     // "Is this still open?" is about the club's own opportunity: its crest, not a person.
                     role === 'club' && ownAvatar && OWN_OPPORTUNITY_KINDS.has(notification.kind)
                       ? <EntityAvatar src={ownAvatar} name={null} role="club" size={40} />
-                      : hasPerson(notification)
-                        ? <EntityAvatar src={actor.avatarUrl} name={name} role={actor.role} size={40} />
-                        : <ActivityIconCircle icon={config.icon} />
+                      : picture === 'actor'
+                        ? <EntityAvatar src={actor?.avatarUrl} name={name} role={actor?.role} size={40} />
+                        : picture === 'hockia'
+                          ? <EntityAvatar src={HOCKIA_LOGO} name="Hockia" role="brand" size={40} />
+                          : <ActivityIconCircle icon={config.icon} />
                   }
                   text={config.getTitle(notification)}
                   detail={description}

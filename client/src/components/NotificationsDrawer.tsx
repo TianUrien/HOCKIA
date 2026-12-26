@@ -10,8 +10,9 @@ import { cn } from '@/lib/utils'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import type { NotificationKind, NotificationRecord } from '@/lib/api/notifications'
-import { getNotificationConfig, hasPerson, resolveNotificationRoute } from './notifications/config'
+import { getNotificationConfig, HOCKIA_LOGO, noticePicture, resolveNotificationRoute } from './notifications/config'
 import { ActivityIconCircle } from './ui/ActivityRow'
+import { OrgLogo } from './ui/OrgLogo'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { friendRequestToastType } from '@/lib/friendshipErrors'
 import { useRespondToClubInvite } from '@/hooks/useRespondToClubInvite'
@@ -325,6 +326,7 @@ export default function NotificationsDrawer() {
     }
 
     const targetRoute = resolveNotificationRoute(notification)
+    const picture = noticePicture(notification)
     const isInteractive = Boolean(targetRoute)
     const interactiveProps = isInteractive
       ? {
@@ -346,7 +348,7 @@ export default function NotificationsDrawer() {
             : 'border-transparent bg-white/60 opacity-75 hover:opacity-100 hover:shadow-sm'
         )}
       >
-        {hasPerson(notification) ? (
+        {picture === 'actor' ? (
           <button
             type="button"
             onClick={profileRoute ? onAvatarClick : undefined}
@@ -359,6 +361,8 @@ export default function NotificationsDrawer() {
               <Icon className="h-3.5 w-3.5" />
             </span>
           </button>
+        ) : picture === 'hockia' ? (
+          <OrgLogo src={HOCKIA_LOGO} alt="Hockia" role="brand" className="h-16 w-16 shadow-sm" />
         ) : (
           <ActivityIconCircle icon={Icon} />
         )}
