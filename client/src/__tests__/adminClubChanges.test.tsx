@@ -52,6 +52,15 @@ describe('the words of a change', () => {
 
 describe('the crest a merge left unused', () => {
   const MERGED = change({ id: 6, name: 'Club Seis', action: 'deleted', club_id: 'k', merged_into: 'Club Uno', block: 'merged', spare_crest: 'https://x/6.png' })
+  it('shows its own crest, never the one of the club that stayed', async () => {
+    getDirectoryChanges.mockResolvedValue({ total: 2, rows: [{ ...MERGED, crest: 'https://x/kept.png' }, { ...MERGED, id: 7, name: 'Club Siete', crest: 'https://x/kept.png', spare_crest: null }] })
+    show()
+    const rows = await screen.findAllByRole('listitem')
+    expect(rows[0].innerHTML).toContain('6.png'); expect(rows[0].innerHTML).not.toContain('kept.png')
+    expect(within(rows[1]).getByTestId('world-crest-shield')).toBeTruthy(); expect(rows[1].innerHTML).not.toContain('kept.png')
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Borrar el escudo que tenía Club Seis' }))
+    expect(within(rows[0]).getByRole('group').innerHTML).toContain('6.png')
+  })
   it('is deleted after a question, and never when somebody took it', async () => {
     getDirectoryChanges.mockResolvedValue({ total: 1, rows: [MERGED] })
     files.crestInUse.mockReset().mockResolvedValueOnce(true).mockResolvedValue(false); files.deleteReplacedCrest.mockReset().mockResolvedValue(true)

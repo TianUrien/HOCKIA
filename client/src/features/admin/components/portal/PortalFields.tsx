@@ -45,10 +45,10 @@ export function RadioCard({ name, checked, disabled, onPick, lead, title, detail
 }
 
 /** A question inside the page, before something that changes at once. */
-export function Ask({ text, yes, no = 'No', plain = false, busy, onYes, onNo }: { text: string; yes: string; no?: string; /** Nothing is lost: not in red. */ plain?: boolean; busy: boolean; onYes: () => void; onNo: () => void }) {
+export function Ask({ text, lead, yes, no = 'No', plain = false, busy, onYes, onNo }: { text: string; /** What the question is about, before the words. */ lead?: ReactNode; yes: string; no?: string; /** Nothing is lost: not in red. */ plain?: boolean; busy: boolean; onYes: () => void; onNo: () => void }) {
   return (
     <div role="group" aria-label={text} className="mt-2 rounded-2xl bg-[#F6F6F8] p-4">
-      <p className="text-[16px] leading-[1.4]">{text}</p>
+      <div className="flex items-start gap-3">{lead}<p className="min-w-0 flex-1 text-[16px] leading-[1.4]">{text}</p></div>
       <div className="mt-3 flex flex-wrap gap-3">
         <button type="button" disabled={busy} onClick={onYes} className={plain ? PRIMARY_BUTTON : "inline-flex h-11 items-center rounded-full bg-[#B01818] px-5 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B01818] focus-visible:ring-offset-2 disabled:opacity-50"}>{yes}</button>
         <button type="button" disabled={busy} onClick={onNo} className={TONAL_BUTTON}>{no}</button>

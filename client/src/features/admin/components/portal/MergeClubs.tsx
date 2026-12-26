@@ -47,7 +47,7 @@ export function MergeClubs({ pair, kept: keptId, onClose, onDone }: { pair: Club
           : !plan ? <p role="status" className="py-6 text-[16px] text-[#5B5B66]">Cargando.</p>
             : plan.block ? <p role="alert" className="mt-4 text-[16px]">{mergeBlock(plan.block)}</p> : (
               <>
-                <dl className="mt-4 grid grid-cols-3 gap-2 sm:gap-2.5">
+                <dl className="mt-4 grid grid-cols-[auto_auto_auto] gap-2 sm:grid-cols-3 sm:gap-2.5">
                   {([[plan.counts.profiles, 'perfil', 'perfiles'], [plan.counts.careers, 'trayectoria', 'trayectorias'], [plan.counts.opportunities, 'oportunidad', 'oportunidades']] as const).map(([count, one, many]) => (
                     <div key={many} className="flex min-w-0 flex-col-reverse justify-end rounded-2xl bg-[#F6F6F8] px-2.5 py-3"><dt className="text-[14px] text-[#5B5B66]">{count === 1 ? one : many}</dt><dd className="text-[23px] font-bold leading-tight">{n(count)}</dd></div>
                   ))}
