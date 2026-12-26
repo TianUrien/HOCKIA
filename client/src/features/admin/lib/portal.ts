@@ -40,6 +40,21 @@ export function percent(part: number, whole: number): string | null {
   return value === 0 && part > 0 ? '<1%' : value === 100 && part < whole ? '>99%' : `${value}%`
 }
 
+/** A share, how it reads, and the same one a month earlier. */
+export interface Compared { text: string; tone: Verdict | null; before: string | null }
+
+/**
+ * A share of a base and the same share before. Both are compared as printed,
+ * so two equal numbers never differ in colour. Under 30 cases on either side:
+ * "x de y" there, and no colour. `judged` false: shown, never coloured.
+ */
+export function compare(part: number, whole: number, before: { part: number; whole: number } | null, judged = true): Compared {
+  const say = (p: number, w: number) => (w < MIN_CASES ? `${n(p)} de ${n(w)}` : percent(p, w) ?? '')
+  const now = per100(part, whole)
+  const then = before && per100(before.part, before.whole)
+  return { text: say(part, whole), tone: judged && now != null && then != null ? verdict(now, then) : null, before: before && before.whole > 0 ? say(before.part, before.whole) : null }
+}
+
 // es-AR writes 1.560; plain "es" leaves four digits without the point.
 const nf = new Intl.NumberFormat('es-AR')
 export const n = (value: number) => nf.format(value)
@@ -243,7 +258,7 @@ export const SECTIONS: PortalSection[] = [
   ] },
   { key: 'clubes', label: 'Clubes', detail: 'Clubes, ligas y regiones del mundo', to: '/admin/world', old: [] },
   { key: 'oportunidades', label: 'Oportunidades', detail: 'Del interés al fichaje', to: '/admin/opportunities', old: [] },
-  { key: 'uso', label: 'Uso', detail: 'Qué hacen y si vuelven', to: waiting('uso'), old: [
+  { key: 'uso', label: 'Uso', detail: 'Qué hacen y si vuelven', to: '/admin/usage', old: [
     { path: '/admin/engagement', label: 'Uso por miembro', detail: 'Tiempo y visitas' },
     { path: '/admin/feature-usage', label: 'Uso por función', detail: 'Qué partes se usan' },
     { path: '/admin/product-health', label: 'Embudos y regreso', detail: 'Pasos y regreso' },

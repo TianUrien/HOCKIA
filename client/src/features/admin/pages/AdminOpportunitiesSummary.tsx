@@ -6,17 +6,18 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getGoals, getOpportunitiesSummary, getToday } from '../api/portalApi'
-import { signingsGoal, type GoalsData } from '../lib/goals'
-import { n, type TodayData } from '../lib/portal'
+import { answersGoal, signingsGoal, type GoalsData } from '../lib/goals'
+import { MIN_CASES, n, percent, type TodayData } from '../lib/portal'
 import {
-  OPPORTUNITY_EXPLAIN as WHY, daysText, lastVisit, openLine, pathCard, pushCard, supplyCard, waitedDays, waitingCard, waitingTone,
+  OPPORTUNITY_EXPLAIN as WHY, answersSection, daysText, lastVisit, openLine, pathCard, supplyCard, waitedDays, waitingCard, waitingTone,
   type OpportunitiesData,
 } from '../lib/opportunitiesPage'
 import { OpportunityTabs } from '../components/portal/OpportunityTabs'
-import { Chip, DataTable, Judged, PageState, RowBars, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
+import { Chip, ColourLegend, CompareTable, DataTable, Judged, Meter, PageState, Share, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
 import { usePortalRead } from '../hooks/usePortalRead'
 
 const sub = 'mt-1 text-[16px] leading-[1.45] text-[#5B5B66]'
+const small = 'mt-3 text-[15px] leading-[1.45] text-[#5B5B66]'
 const line = 'mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]'
 
 interface Read { d: OpportunitiesData; today: TodayData | null; goals: GoalsData | null }
@@ -43,39 +44,30 @@ export function AdminOpportunitiesSummary() {
 function Ready({ d, today, goals }: Read) {
   return (
     <div className="grid grid-cols-1 gap-[18px]">
-      <Path p={d.path} signings={today?.signings ?? null} countries={goals?.path?.countries ?? null} />
+      <div className="-mb-[18px]"><ColourLegend /></div>
+      <Path p={d.path} before={d.path_before} signings={today?.signings ?? null} countries={goals?.path?.countries ?? null} />
       <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-2">
         <Waiting d={d} top={today?.answers?.top_publishers} />
         <div className="grid min-w-0 grid-cols-1 gap-[18px]">
+          <Answers a={today?.answers ?? null} d={d} />
           <Supply s={d.supply} />
-          <Push p={d.push} />
         </div>
       </div>
     </div>
   )
 }
 
-function Path({ p, signings, countries }: { p: OpportunitiesData['path']; signings: TodayData['signings']; countries: number | null }) {
+function Path({ p, before, signings, countries }: { p: OpportunitiesData['path']; before: OpportunitiesData['path_before']; signings: TodayData['signings']; countries: number | null }) {
   if (!p) return <Unread label="El camino de una persona" />
-  const card = pathCard(p)
+  const card = pathCard(p, before)
   const goal = signings ? signingsGoal(signings, countries) : null
   return (
     <TitledCard label="El camino de una persona" title={card.title} explanation={WHY.path} chip={goal && <Chip tone={goal.verdict} against="goal" />}>
-      {card.detail && <p className={sub}>{card.detail}</p>}
-      <div className="mt-2">
-        <RowBars rows={card.rows} of={p.viewed} />
-        <dl>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-[9px] text-[16px] sm:flex-nowrap">
-            <dt className="w-full flex-none leading-snug sm:w-[40%]">Ficharon y lo confirmaron</dt>
-            {goal && signings ? (
-              <dd className="flex flex-1 items-center justify-between gap-3">
-                <Judged value={`Meta: ${n(signings.goal)} antes del 31 de marzo`} tone={goal.verdict} />
-                <span className="font-bold">{n(signings.confirmed)}</span>
-              </dd>
-            ) : <dd className="flex-1 text-[#5B5B66]">No se pudo calcular</dd>}
-          </div>
-        </dl>
-      </div>
+      <p className={sub}>Jugadores y entrenadores en 30 días. Cada porcentaje es sobre el paso anterior.</p>
+      <CompareTable caption="Hasta dónde llegaron" unit={['persona', 'personas']} head={['Paso', 'Personas', 'Avanzan', 'El mes anterior']} rows={card.rows} last={goal && signings
+        ? { label: 'Ficharon y lo confirmaron', bar: <Judged value={`Meta: ${n(signings.goal)} antes del 31 de marzo`} tone={goal.verdict} />, n: signings.confirmed }
+        : { label: 'Ficharon y lo confirmaron', bar: <span className="text-[#5B5B66]">No se pudo calcular</span> }} />
+      <p className={small}>Tuvieron respuesta: al menos una, de cualquier club. La meta cuenta postulaciones y está en “Respuestas en 14 días”. Los pasos del club no llevan color porque los que se postularon hace pocos días todavía esperan.</p>
       {card.unknown && <p className={line}><b>Qué falta saber:</b> {card.unknown}</p>}
     </TitledCard>
   )
@@ -86,20 +78,22 @@ function Waiting({ d, top }: { d: OpportunitiesData; top: NonNullable<TodayData[
   if (!d.waiting) return <Unread label="Quién tiene gente esperando" />
   const card = waitingCard(d.waiting, top, d.read_at)
   const rows = all ? d.waiting.rows : card.first
+  const total = d.waiting.total
   return (
     <TitledCard label="Quién tiene gente esperando" title={card.title} explanation={WHY.waiting}>
+      {card.detail && <p className={sub}>{card.detail}</p>}
       {rows.length > 0 && (
         <>
           <DataTable caption="Clubes y entrenadores con postulaciones en espera" head={['Nombre', 'Esperan', 'La más antigua', 'Última visita']} minWidth={440} rows={rows.map((row) => ({
             key: row.id,
             cells: [
               <Link key="name" to={`/admin/directory?profile=${row.id}`} className="-my-1.5 inline-flex min-h-11 items-center break-words font-semibold text-[#17171C] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{row.name}</Link>,
-              n(row.waiting),
+              <Share key="waiting" part={row.waiting} whole={total} stacked />,
               <Judged key="oldest" value={daysText(waitedDays(row, d.read_at))} tone={waitingTone(row, d.read_at)} />,
               <span key="visit" className="font-normal">{lastVisit(row.last_visit, d.today)}</span>,
             ],
           }))} />
-          <p className="mt-3 text-[15px] leading-[1.45] text-[#5B5B66]">Rojo: vence en 3 días o menos. Amarillo: espera hace 4 días o más.</p>
+          <p className={small}>Rojo: vence en 3 días o menos. Amarillo: espera hace 4 días o más.</p>
         </>
       )}
       <Todo text={card.todo} />
@@ -108,25 +102,39 @@ function Waiting({ d, top }: { d: OpportunitiesData; top: NonNullable<TodayData[
   )
 }
 
-function Supply({ s }: { s: OpportunitiesData['supply'] }) {
-  if (!s) return <Unread label="Qué falta en Hockia" />
-  const card = supplyCard(s)
+function Answers({ a, d }: { a: TodayData['answers']; d: OpportunitiesData }) {
+  if (!a) return <Unread label="Respuestas en 14 días" />
+  const card = answersSection(a, d.answers_before, d.push)
+  const goal = answersGoal(a)
   return (
-    <TitledCard label="Qué falta en Hockia" title={card.title} explanation={WHY.supply}>
-      {card.average != null && <><p className={sub}>Postulaciones por cada oportunidad abierta. El promedio es {n(card.average)}.</p><RowBars rows={card.rows} /></>}
-      <Todo text={card.todo} />
+    <TitledCard label="Respuestas en 14 días" title={card.title} explanation={WHY.answers} chip={<Chip tone={goal.verdict} against="goal" />}>
+      {goal.value != null && <Meter value={goal.value} goal={goal.goal} unit="%" whole />}
+      {card.detail && <p className={sub}>{card.detail}</p>}
+      {card.rows.length > 0
+        ? <DataTable caption="Respondidas, con y sin notificaciones" head={['', 'Respondidas']} rows={card.rows.map((row) => ({ key: row.label, cells: [row.label, row.text] }))} />
+        : <p className={small}>No se pudo calcular con y sin notificaciones.</p>}
+      {card.caution && <p className={line}><b>Cuidado:</b> {card.caution}</p>}
     </TitledCard>
   )
 }
 
-function Push({ p }: { p: OpportunitiesData['push'] }) {
-  if (!p) return <Unread label="Notificaciones y respuestas" />
-  const card = pushCard(p)
+function Supply({ s }: { s: OpportunitiesData['supply'] }) {
+  if (!s) return <Unread label="Qué falta en Hockia" />
+  const card = supplyCard(s)
+  // Under 30 in the whole, the plain counts.
+  const share = (part: number, whole: number) => (whole < MIN_CASES ? n(part) : percent(part, whole))
   return (
-    <TitledCard label="Notificaciones y respuestas" title={card.title} explanation={WHY.push}>
-      <p className={sub}>Postulaciones respondidas en 14 días. La meta es {p.goal}%.</p>
-      <RowBars rows={card.rows.map((row) => ({ label: row.label, n: row.rate ?? 0, text: row.text, tone: row.tone ?? 'muted' }))} />
-      {card.caution && <p className={line}><b>Cuidado:</b> {card.caution}</p>}
+    <TitledCard label="Qué falta en Hockia" title={card.title} explanation={WHY.supply} chip={card.chip && <Chip tone="red" against="goal" say={card.chip} />}>
+      {card.average != null && (
+        <>
+          <DataTable caption="Oportunidades y postulaciones de cada grupo" head={['', 'Abiertas', 'Postulaciones', 'Por cada una']} rows={card.rows.map((row) => ({
+            key: row.label,
+            cells: [row.label, share(row.roles, s.roles), share(row.applications, s.applications), <Judged key="each" value={n(row.each)} tone={row.tone} />],
+          }))} />
+          <p className={small}>El promedio de Hockia: {n(card.average)} {card.average === 1 ? 'postulación' : 'postulaciones'} por cada oportunidad abierta.</p>
+        </>
+      )}
+      <Todo text={card.todo} />
     </TitledCard>
   )
 }

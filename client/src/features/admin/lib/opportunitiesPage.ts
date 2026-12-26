@@ -3,17 +3,21 @@
  * cards. Pure functions; every sentence shows only while it is true.
  */
 import type { Explanation } from '../components/portal/PortalParts'
-import { MIN_CASES, dayAndMonth, n, per100, verdict, type TodayData, type Verdict } from './portal'
+import { MIN_CASES, compare, dayAndMonth, n, per100, percent, verdict, type Compared, type TodayData, type Verdict } from './portal'
 
 export interface WaitingRow { id: string; name: string; waiting: number; oldest_at: string; expires_at: string | null; last_visit: string | null; push: boolean }
 export type SupplyGroup = 'men' | 'women' | 'mixed' | 'goalkeepers'
+export interface PathCounts { opened: number; viewed: number; applied: number; answered: number; shortlisted: number; accepted: number }
 export interface PushSide { publishers: number; sent: number; answered: number }
 
 export interface OpportunitiesData {
   read_at: string
   today: string
   open: { roles: number; publishers: number } | null
-  path: { viewed: number; applied: number; answered: number; shortlisted: number; accepted: number } | null
+  path: PathCounts | null
+  path_before: PathCounts | null
+  /** The headline of "Respuestas en 14 días", 30 days earlier. */
+  answers_before: { sent: number; answered: number } | null
   waiting: { total: number; rows: WaitingRow[] } | null
   supply: { roles: number; applications: number; groups: { group: SupplyGroup; roles: number; applications: number }[] } | null
   push: { goal: number; on: PushSide; off: PushSide } | null
@@ -30,27 +34,31 @@ export function openLine(open: OpportunitiesData['open']): string {
 
 // ── The path of a person ────────────────────────────────────────────────────
 
-export function pathCard(p: NonNullable<OpportunitiesData['path']>): { title: string; detail: string | null; unknown: string | null; rows: { label: string; n: number }[] } {
-  const silent = p.applied - p.answered
-  // The club's turn is where it stops while a third or more of the people got no answer.
-  const stops = p.applied >= MIN_CASES && silent * 3 >= p.applied
-  // "Solo": fewer than 1 in 10 of the shortlisted.
-  const few = p.accepted * 10 < p.shortlisted
-  const parts = [
-    silent > 0 ? `${some(silent, 'persona sigue', 'personas siguen')} sin respuesta.` : null,
-    p.shortlisted > 0 ? `De ${p.shortlisted === 1 ? 'la persona preseleccionada' : `las ${n(p.shortlisted)} preseleccionadas`}, ${p.accepted === 0 ? 'ninguna aceptó' : `${few ? 'solo ' : ''}${p.accepted === 1 ? '1 aceptó' : `${n(p.accepted)} aceptaron`}`} una oferta en Hockia.` : null,
+export interface PathRow { label: string; n: number; share: Compared }
+
+/**
+ * Each step against the one before it, and against the same step a month
+ * earlier. The club's steps have no colour: whoever applied days ago has not
+ * had time to be answered, and the month before has.
+ */
+export function pathCard(p: PathCounts, before: PathCounts | null): { title: string; unknown: string | null; rows: PathRow[] } {
+  const step = (label: string, key: keyof PathCounts, from: keyof PathCounts, title: (share: string) => string, judged = false) => ({
+    row: { label, n: p[key], share: compare(p[key], p[from], before && { part: before[key], whole: before[from] }, judged) },
+    from: p[from], ratio: p[from] > 0 ? p[key] / p[from] : 1, title: title(percent(p[key], p[from]) ?? ''),
+  })
+  const steps = [
+    step('Miraron una oportunidad', 'viewed', 'opened', (v) => `El ${v} de los que entran mira una oportunidad`, true),
+    step('Se postularon', 'applied', 'viewed', (v) => `El ${v} de los que miran una oportunidad se postula`, true),
+    step('Tuvieron respuesta', 'answered', 'applied', (v) => `El ${v} de los que se postulan recibe una respuesta`),
+    step('Quedaron preseleccionados', 'shortlisted', 'answered', (v) => `El ${v} de los que reciben respuesta queda preseleccionado`),
+    step('Aceptaron una oferta', 'accepted', 'shortlisted', () => `De ${n(p.shortlisted)} preseleccionados, ${p.accepted === 0 ? 'ninguno aceptó' : p.accepted === 1 ? '1 aceptó' : `${n(p.accepted)} aceptaron`} una oferta en Hockia`),
   ]
+  // The title is the step where most people stay behind, among those with enough people to say it.
+  const worst = steps.filter((x) => x.from >= MIN_CASES).sort((x, y) => x.ratio - y.ratio)[0]
   return {
-    title: p.applied === 0 ? 'Nadie se postuló en 30 días' : stops ? 'Interés hay. Todo se frena cuando le toca al club.' : `${some(p.applied, 'persona se postuló', 'personas se postularon')} en 30 días`,
-    detail: parts.filter(Boolean).join(' ') || null,
-    unknown: p.shortlisted >= 10 && few ? 'si los clubes arreglan con las personas preseleccionadas por fuera de Hockia.' : null,
-    rows: [
-      { label: 'Miraron una oportunidad', n: p.viewed },
-      { label: 'Se postularon', n: p.applied },
-      { label: 'Tuvieron respuesta', n: p.answered },
-      { label: 'Quedaron preseleccionadas', n: p.shortlisted },
-      { label: 'Aceptaron una oferta', n: p.accepted },
-    ],
+    title: worst?.title ?? 'Todavía son muy pocas personas para medir',
+    unknown: p.shortlisted >= 10 && p.accepted * 10 < p.shortlisted ? 'si los clubes arreglan con los preseleccionados por fuera de Hockia.' : null,
+    rows: steps.map((x) => x.row),
   }
 }
 
@@ -73,7 +81,7 @@ export function lastVisit(date: string | null, today: string): string {
 }
 
 /** How many rows show before "Ver los n": the group Hoy names, or the first eight. */
-export function waitingCard(w: NonNullable<OpportunitiesData['waiting']>, top: NonNullable<TodayData['answers']>['top_publishers'] | undefined, readAt: string): { title: string; first: WaitingRow[]; rest: number; todo: string | null } {
+export function waitingCard(w: NonNullable<OpportunitiesData['waiting']>, top: NonNullable<TodayData['answers']>['top_publishers'] | undefined, readAt: string): { title: string; first: WaitingRow[]; rest: number; todo: string | null; detail: string | null } {
   const first = w.rows.slice(0, top?.publishers ?? 8)
   const red = first.filter((row) => waitingTone(row, readAt) === 'red').length
   const silent = first.every((row) => !row.push)
@@ -83,14 +91,15 @@ export function waitingCard(w: NonNullable<OpportunitiesData['waiting']>, top: N
   ].filter((s): s is string => s != null)
   // The sentence follows "Qué hacer:": without anyone in red there is nothing to do first.
   const todo = red > 0 ? sentences.join(' ').replace(/^escribirles primero al/, 'escribirle primero al') : null
+  const who = top && (top.publishers === 1 ? '1 club o entrenador junta' : `${n(top.publishers)} clubes y entrenadores juntan`)
+  const enough = w.total >= MIN_CASES
   return {
     title: w.total === 0
       ? 'Nadie espera una respuesta'
       : top
-        ? top.publishers === 1
-          ? `1 club o entrenador junta ${n(top.waiting)} de las ${n(w.total)} postulaciones en espera`
-          : `${n(top.publishers)} clubes y entrenadores juntan ${n(top.waiting)} de las ${n(w.total)} postulaciones en espera`
-        : `${some(w.total, 'postulación en espera', 'postulaciones en espera')}, de ${some(w.rows.length, 'club o entrenador', 'clubes y entrenadores')}`,
+        ? enough ? `${who} el ${percent(top.waiting, w.total)} de las postulaciones en espera` : `${who} ${n(top.waiting)} de las ${n(w.total)} postulaciones en espera`
+        : `Hay ${some(w.total, 'postulación en espera', 'postulaciones en espera')}`,
+    detail: top && enough ? `${n(top.waiting)} de ${n(w.total)}.` : null,
     first,
     rest: w.rows.length - first.length,
     todo,
@@ -99,59 +108,58 @@ export function waitingCard(w: NonNullable<OpportunitiesData['waiting']>, top: N
 
 // ── What is missing ─────────────────────────────────────────────────────────
 
-const GROUPS: Record<SupplyGroup, { row: string; missing: string; roles: string }> = {
-  men: { row: 'Jugadores de campo', missing: 'jugadores', roles: 'para jugadores de campo' },
-  women: { row: 'Jugadoras de campo', missing: 'jugadoras', roles: 'para jugadoras de campo' },
-  mixed: { row: 'Campo, equipos mixtos', missing: 'personas para equipos mixtos', roles: 'para equipos mixtos' },
-  goalkeepers: { row: 'Arqueros y arqueras', missing: 'arqueros y arqueras', roles: 'para el arco' },
+const GROUPS: Record<SupplyGroup, { row: string; subject: string; missing: string; roles: string }> = {
+  men: { row: 'Jugadores de campo', subject: 'Los jugadores de campo', missing: 'jugadores', roles: 'para jugadores de campo' },
+  women: { row: 'Jugadoras de campo', subject: 'Las jugadoras de campo', missing: 'jugadoras', roles: 'para jugadoras de campo' },
+  goalkeepers: { row: 'Arqueros y arqueras', subject: 'Los arqueros y arqueras', missing: 'arqueros', roles: 'para el arco' },
+  mixed: { row: 'Equipos mixtos', subject: 'Los equipos mixtos', missing: 'personas para equipos mixtos', roles: 'para equipos mixtos' },
 }
 
-export interface SupplyRow { label: string; n: number; tone: Verdict | 'muted' }
+export interface SupplyRow { label: string; roles: number; applications: number; each: number; tone: Verdict | null }
 
 /** Applications per open opportunity, each group against the average of all. Fewer than 2 open: no verdict. */
-export function supplyCard(s: NonNullable<OpportunitiesData['supply']>): { title: string; average: number | null; rows: SupplyRow[]; todo: string | null } {
+export function supplyCard(s: NonNullable<OpportunitiesData['supply']>): { title: string; chip: string | null; average: number | null; rows: SupplyRow[]; todo: string | null } {
   const average = s.roles > 0 ? Math.round(s.applications / s.roles) : null
-  const groups = s.groups.filter((g) => g.roles > 0).map((g) => {
+  const groups = (Object.keys(GROUPS) as SupplyGroup[]).flatMap((key) => s.groups.filter((g) => g.group === key && g.roles > 0)).map((g) => {
     const each = Math.round(g.applications / g.roles)
     return { ...g, each, tone: g.roles < 2 ? null : verdict(each, average) }
   })
   // Mixed teams are not a kind of player to look for: they show, but are never what is missing.
-  const short = groups.filter((g) => g.tone === 'red' && g.group !== 'mixed').sort((a, b) => a.each - b.each)
-  const names = short.map((g) => GROUPS[g.group].missing)
-  // "Sobre todo": the lowest gets 60% or less of what the next one gets.
-  const worst = short.length > 1 && short[0].each <= short[1].each * 0.6
+  const short = groups.filter((g) => g.tone === 'red' && g.group !== 'mixed').sort((a, b) => b.roles - a.roles)
+  const top = short[0]
   return {
     title: average == null
       ? 'No hay oportunidades abiertas para jugadores'
-      : names.length === 0 ? 'Todos los grupos reciben postulaciones'
-        : names.length === 1 ? `Faltan ${names[0]}`
-          : worst ? `Faltan ${names.slice(1).join(' y ')} y, sobre todo, ${names[0]}` : `Faltan ${[...names].reverse().join(' y ')}`,
+      : !top ? 'Ningún grupo está muy por debajo del promedio'
+        : s.roles >= MIN_CASES && s.applications >= MIN_CASES
+          ? `${GROUPS[top.group].subject} tienen el ${percent(top.roles, s.roles)} de las oportunidades y reciben el ${percent(top.applications, s.applications)} de las postulaciones`
+          : `Faltan ${GROUPS[top.group].missing}`,
+    chip: top ? `Faltan ${GROUPS[top.group].missing}` : null,
     average,
-    rows: groups.map((g) => ({ label: GROUPS[g.group].row, n: g.each, tone: g.tone ?? 'muted' })),
-    todo: short.length === 0 ? null : `buscar ${[...names].reverse().join(' y ')}. Hay ${[...short].reverse().map((g, i) => `${i === 0 ? some(g.roles, 'oportunidad', 'oportunidades') : n(g.roles)} ${GROUPS[g.group].roles}`).join(' y ')}.`,
+    rows: groups.map((g) => ({ label: GROUPS[g.group].row, roles: g.roles, applications: g.applications, each: g.each, tone: g.tone })),
+    todo: short.length === 0 ? null : `buscar ${list(short.map((g) => GROUPS[g.group].missing))}. Hay ${list(short.map((g, i) => `${i === 0 ? some(g.roles, 'oportunidad', 'oportunidades') : n(g.roles)} ${GROUPS[g.group].roles}`))}.`,
   }
 }
 
-// ── Notifications and answers ───────────────────────────────────────────────
+const list = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} y ${words[words.length - 1]}`
 
-export interface PushRow { label: string; text: string; rate: number | null; tone: Verdict | null }
+// ── Answers in 14 days ──────────────────────────────────────────────────────
 
-export function pushCard(p: NonNullable<OpportunitiesData['push']>): { title: string; rows: PushRow[]; caution: string | null } {
-  const row = (label: string, side: PushSide): PushRow => {
-    const rate = per100(side.answered, side.sent)
-    return { label, rate, text: rate == null ? `${n(side.answered)} de ${n(side.sent)}` : `${rate}%`, tone: rate == null ? null : verdict(rate, p.goal) }
-  }
-  const on = row('Con notificaciones', p.on)
-  const off = row('Sin notificaciones', p.off)
-  const gap = on.rate == null || off.rate == null ? null : on.rate - off.rate
+/** Hoy's number, with the month before and the two groups behind it. No colour on the groups: they explain, they have no goal. */
+export function answersSection(a: NonNullable<TodayData['answers']>, before: OpportunitiesData['answers_before'], p: OpportunitiesData['push']): { title: string; detail: string | null; rows: { label: string; text: string }[]; caution: string | null } {
+  const rate = per100(a.answered, a.sent)
+  const said = (part: number, whole: number) => (whole < MIN_CASES ? `${n(part)} de ${n(whole)}` : percent(part, whole) ?? '')
   return {
-    title: gap == null
-      ? 'Todavía son muy pocos casos para comparar'
-      : Math.abs(gap) < 5 ? 'Con o sin notificaciones, responden casi lo mismo'
-        : gap > 0 ? `Los que activaron las notificaciones responden ${gap >= 25 ? 'mucho más' : 'más'}` : 'Los que activaron las notificaciones responden menos',
-    rows: [on, off],
-    caution: p.on.publishers < MIN_CASES || p.off.publishers < MIN_CASES
-      ? `${p.on.publishers === 1 && p.off.publishers === 1 ? 'es' : 'son'} ${n(p.on.publishers)} contra ${n(p.off.publishers)} clubes y entrenadores. Es una pista, no una prueba.` : null,
+    title: a.sent === 0
+      ? 'Todavía no hay postulaciones para medir'
+      : rate == null ? `Los clubes respondieron ${n(a.answered)} de ${n(a.sent)} postulaciones` : `Los clubes responden el ${percent(a.answered, a.sent)} de las postulaciones`,
+    detail: a.sent === 0 ? null : [rate == null ? null : `${n(a.answered)} de ${n(a.sent)}.`, before && before.sent > 0 ? `El mes anterior: ${said(before.answered, before.sent)}.` : null].filter(Boolean).join(' ') || null,
+    rows: p ? [
+      { label: 'Con notificaciones activadas', text: said(p.on.answered, p.on.sent) },
+      { label: 'Sin notificaciones', text: said(p.off.answered, p.off.sent) },
+    ] : [],
+    caution: p && (p.on.publishers < MIN_CASES || p.off.publishers < MIN_CASES)
+      ? `${p.on.publishers === 1 ? 'es 1 club o entrenador' : `son ${n(p.on.publishers)} clubes y entrenadores`} contra ${n(p.off.publishers)}. Es una pista, no una prueba.` : null,
   }
 }
 
@@ -162,8 +170,8 @@ export const OPPORTUNITY_EXPLAIN = {
     title: 'El camino de una persona',
     parts: [
       ['Qué mide', 'Cuántas personas miraron una oportunidad en los últimos 30 días y hasta dónde llegaron.'],
-      ['Cómo se calcula', 'Cada persona cuenta una sola vez. Desde “Se postularon”, sigue a quienes se postularon en esos 30 días. Los porcentajes son sobre quienes miraron una oportunidad. Los fichajes son el total desde el inicio, igual que en Objetivos.'],
-      ['Cuándo cambia de color', 'Solo los fichajes tienen meta. Verde: llega a 10, en 3 países o más. Amarillo: 8 o 9, o 10 en menos países. Rojo: menos de 8.'],
+      ['Cómo se calcula', 'Cada persona cuenta una sola vez. Son jugadores y entrenadores. Desde “Se postularon”, sigue a quienes se postularon en esos 30 días. Cada porcentaje es sobre el paso anterior; el primero, sobre los que abrieron Hockia. Los fichajes son el total desde el inicio, igual que en Objetivos.'],
+      ['Cuándo cambia de color', '“Miraron” y “Se postularon” se comparan con el mes anterior. Los pasos del club no llevan color. Fichajes, verde: llega a 10, en 3 países o más. Amarillo: 8 o 9, o 10 en menos países. Rojo: menos de 8.'],
     ],
   },
   waiting: {
@@ -182,11 +190,11 @@ export const OPPORTUNITY_EXPLAIN = {
       ['Cuándo cambia de color', 'Verde: igual o más que el promedio. Amarillo: hasta un cuarto menos. Rojo: menos todavía. Gris: hay menos de 2 oportunidades abiertas.'],
     ],
   },
-  push: {
-    title: 'Notificaciones y respuestas',
+  answers: {
+    title: 'Respuestas en 14 días',
     parts: [
-      ['Qué mide', 'Cuántas postulaciones responden en 14 días los clubes y entrenadores que hoy tienen las notificaciones activadas, y los que no.'],
-      ['Cómo se calcula', 'Postulaciones enviadas hace 14 a 44 días, las mismas de la meta de respuestas.'],
+      ['Qué mide', 'De las postulaciones enviadas hace 14 a 44 días, cuántas tuvieron respuesta antes de los 14 días. Es el mismo número de Hoy y de Objetivos.'],
+      ['Cómo se calcula', 'Una respuesta es una decisión o un mensaje del club. Las notificaciones son las que tiene activadas hoy cada club o entrenador.'],
       ['Qué no demuestra', 'Que las notificaciones sean la causa. Quien usa más Hockia también las activa más.'],
       ['Cuándo cambia de color', 'Verde: llega a 60%. Amarillo: desde 45%. Rojo: menos de 45%.'],
     ],

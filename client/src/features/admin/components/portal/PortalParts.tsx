@@ -5,7 +5,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BottomSheet } from '@/components/ui/BottomSheet'
-import { MIN_CASES, blockLabels, monthName, n, percent, shortMonth, verdictWords, type Verdict } from '../../lib/portal'
+import { MIN_CASES, blockLabels, monthName, n, percent, shortMonth, verdictWords, type Compared, type Verdict } from '../../lib/portal'
 
 const FILL: Record<Verdict, string> = { green: '#15803D', yellow: '#F2B705', red: '#DC2626' }
 
@@ -131,9 +131,10 @@ export function MonthBars({ bars, goal, unit = '' }: { bars: MonthBar[]; goal?: 
  * Horizontal bars with a name and a number. `muted`: we do not know the
  * answer. `of`: the whole the rows are part of; each row then says its share.
  * `text`: what the row says instead of its number ("72%", "9 de 12").
+ * `max`: the longest bar, when the rows are split in two lists.
  */
-export function RowBars({ rows, of }: { rows: { label: string; n: number; text?: string; tone?: 'muted' | Verdict }[]; of?: number }) {
-  const max = Math.max(1, ...rows.map((r) => r.n))
+export function RowBars({ rows, of, max: longest }: { rows: { label: string; n: number; text?: string; tone?: 'muted' | Verdict }[]; of?: number; max?: number }) {
+  const max = longest ?? Math.max(1, ...rows.map((r) => r.n))
   return (
     <dl className="mt-1">
       {rows.map((r) => (
@@ -149,6 +150,84 @@ export function RowBars({ rows, of }: { rows: { label: string; n: number; text?:
         </div>
       ))}
     </dl>
+  )
+}
+
+/**
+ * What people did: a violet bar, the count, its share, and the same share a
+ * month earlier. On a phone the bar goes and the count moves under the name,
+ * so every number stays without scrolling. `noBefore`: what
+ * the last column says when there is nothing earlier. `last`: a row with its
+ * own words where the bar goes.
+ */
+export function CompareTable({ caption, unit, head, rows, last }: {
+  caption: string
+  /** What the count counts: "personas". The phone prints it after the number. */
+  unit: [one: string, many: string]
+  head: [string, string, string, string]
+  rows: { label: string; n: number; share: Compared; noBefore?: string }[]
+  last?: { label: string; bar: ReactNode; n?: number }
+}) {
+  const max = Math.max(1, ...rows.map((row) => row.n))
+  const cell = 'py-2.5 pl-3 text-right'
+  const counted = (x: number) => <span className="mt-0.5 block text-[14.5px] text-[#5B5B66] sm:hidden">{n(x)} {x === 1 ? unit[0] : unit[1]}</span>
+  return (
+    <table className="mt-3 w-full border-collapse text-[16px]">
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr className="border-b border-[#DEDEE4] text-[14.5px] text-[#5B5B66]">
+          <th scope="col" className="pb-2.5 pr-3 text-left align-bottom font-semibold sm:w-[24%]">{head[0] || <span className="sr-only">Qué hicieron</span>}</th>
+          <td className="hidden sm:table-cell" />
+          {head.slice(1).map((h, i) => <th key={h} scope="col" className={`pb-2.5 pl-3 text-right align-bottom font-semibold sm:whitespace-nowrap ${i === 0 ? 'hidden sm:table-cell' : ''}`}>{h}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.label}>
+            <th scope="row" className="py-2.5 pr-3 text-left font-normal leading-snug">{row.label}{counted(row.n)}</th>
+            <td className="hidden w-[42%] sm:table-cell" aria-hidden="true">
+              {row.n > 0 && <span className="block h-[18px] rounded-r-md bg-[#6C2BD9]" style={{ width: `${(row.n / max) * 100}%`, minWidth: 2 }} />}
+            </td>
+            <td className={`${cell} hidden text-[#5B5B66] sm:table-cell`}>{n(row.n)}</td>
+            <td className={`${cell} whitespace-nowrap font-bold`}>{row.share.tone ? <Judged value={row.share.text} tone={row.share.tone} /> : row.share.text}</td>
+            <td className={`${cell} text-[#5B5B66]`}>{row.share.before ?? row.noBefore ?? 'Sin datos'}</td>
+          </tr>
+        ))}
+        {last && (
+          <tr>
+            <th scope="row" colSpan={3} className="py-2.5 text-left font-normal leading-snug sm:hidden">{last.label}{last.n != null && counted(last.n)}<span className="mt-1.5 block">{last.bar}</span></th>
+            <th scope="row" className="hidden py-2.5 pr-3 text-left font-normal leading-snug sm:table-cell">{last.label}</th>
+            <td className="hidden sm:table-cell">{last.bar}</td>
+            {last.n != null && <td className={`${cell} hidden text-[#5B5B66] sm:table-cell`}>{n(last.n)}</td>}
+          </tr>
+        )}
+      </tbody>
+    </table>
+  )
+}
+
+/** Upright bars of percentages: the current one in its colour, the earlier ones in pale violet. A list says the same for screen readers. */
+export function RateBars({ groups }: { groups: { label: string; bars: { rate: number | null; tone: Verdict | null; now?: boolean; said: string }[] }[] }) {
+  const max = Math.max(1, ...groups.flatMap((g) => g.bars.map((b) => b.rate ?? 0)))
+  return (
+    <div>
+      <div className="mt-4 flex h-[176px] items-end gap-2 border-b border-[#DEDEE4] sm:gap-4" aria-hidden="true">
+        {groups.map((g) => (
+          <div key={g.label} className="flex h-full min-w-0 flex-1 items-end justify-center gap-0.5 sm:gap-1.5">
+            {g.bars.map((b, i) => (
+              <div key={i} className="flex h-full min-w-0 max-w-[58px] flex-1 flex-col items-center justify-end">
+                <span className={`mb-1 whitespace-nowrap text-[13px] tracking-tight sm:text-[15.5px] sm:tracking-normal ${b.now ? 'font-bold text-[#17171C]' : 'font-semibold text-[#5B5B66]'}`}>{b.rate == null ? '' : `${b.rate}%`}</span>
+                <span className="w-full rounded-t-md" style={{ height: b.rate == null ? 0 : Math.max(2, (b.rate / max) * 146), background: b.now ? (b.tone ? FILL[b.tone] : '#6C2BD9') : '#D3CBE3' }} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex gap-2 text-center text-[12.5px] tracking-tight text-[#5B5B66] sm:gap-4 sm:text-[14.5px] sm:tracking-normal" aria-hidden="true">
+        {groups.map((g) => <span key={g.label} className="min-w-0 flex-1 whitespace-nowrap">{g.label}</span>)}
+      </div>
+      <ul className="sr-only">{groups.map((g) => <li key={g.label}>{g.label}: {g.bars.map((b) => b.said).join('. ')}</li>)}</ul>
+    </div>
   )
 }
 
@@ -238,8 +317,8 @@ export function DataTable({ head, rows, caption, minWidth }: { head: string[]; r
       <table className="mt-3 w-full border-collapse text-[16px]" style={{ minWidth }}>
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-[#DEDEE4] text-[14.5px] text-[#5B5B66]">
-            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-3 text-left' : 'pl-3 text-right'}`}>{h}</th>)}
+          <tr className="border-b border-[#DEDEE4] text-[13.5px] text-[#5B5B66] sm:text-[14.5px]">
+            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-2 text-left sm:pr-3' : 'pl-2 text-right sm:pl-3'}`}>{h}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -247,8 +326,8 @@ export function DataTable({ head, rows, caption, minWidth }: { head: string[]; r
             <tr key={row.key} className="border-b border-[#ECECF1] last:border-0">
               {row.heading && <th scope="rowgroup" colSpan={head.length} className="pb-2.5 pt-5 text-left text-[16.5px] font-bold">{row.heading}</th>}
               {row.cells?.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className="py-3 pr-3 text-left font-normal leading-snug">{cell}</th>
-                : <td key={i} className="whitespace-nowrap py-2.5 pl-3 text-right font-bold">{cell}</td>)}
+                ? <th key={i} scope="row" className="py-3 pr-2 text-left font-normal leading-snug sm:pr-3">{cell}</th>
+                : <td key={i} className="whitespace-nowrap py-2.5 pl-2 text-right font-bold sm:pl-3">{cell}</td>)}
             </tr>
           ))}
         </tbody>
