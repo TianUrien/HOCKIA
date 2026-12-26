@@ -409,7 +409,7 @@ export function EditWorldClubModal({
                 <input type="checkbox" checked={deleteOldCrest} onChange={(e) => setDeleteOldCrest(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none" />
                 <span>
                   <b className="block">Borrar ahora el archivo del escudo anterior</b>
-                  Márcalo si alguien reclamó por esa imagen, si muestra a una persona o si es ofensiva. Después no se puede deshacer. Si puede ser un delito grave, no lo borres: sigue la guía de casos graves en Seguridad.
+                  Márcalo si alguien se quejó de esa imagen, si muestra a una persona o si es ofensiva. Si una cuenta la usa como foto, el archivo no se borra. No se puede deshacer. Si puede ser un delito grave, no lo borres: sigue la guía de casos graves en Seguridad.
                 </span>
               </label>
             )}
