@@ -169,7 +169,7 @@ export default function PrivacyPolicy() {
                 Authorised Hockia staff can see activity counts for each member, such as how often they use Hockia or how many people they contact, to run the service and keep it safe. These lists do not show message text.
               </p>
               <p>
-                To stop spam, we automatically detect when the same first message is sent to many people. We keep a sample of that text for up to 90 days, and an authorised person at Hockia can review it.
+                To stop spam, we automatically detect when the same first message is sent to many people. We keep a sample of that text for up to 90 days, and an authorised person at Hockia can review it. If it was not spam, we delete it sooner.
               </p>
             </div>
           </section>
@@ -308,6 +308,8 @@ export default function PrivacyPolicy() {
                 <li>Anonymized, aggregated data that cannot identify you may be retained for analytics purposes.</li>
                 <li>If an account that was reported is deleted, we keep the report and the minimum information needed to identify that account for up to 12 months, to protect members and to handle complaints. After that we delete it, unless the law requires us to keep it longer.</li>
                 <li>If the person who made a report deletes their account, we keep the report for the same period without their name or account details.</li>
+                <li>If a report may involve a serious crime, we may keep the report and the files involved, out of view, until the authorities tell us what to do, even if the account is deleted. We keep a record of the case for up to 12 months after that.</li>
+                <li>If a post, video or profile photo that was reported is deleted, we may keep its files while we review the report and for up to 10 days after we close it. If we remove a post, photo or video ourselves, we keep its files for about 30 days, in case we need to undo it, or longer if you ask us to review the decision. Other members do not see it during that time. A deleted video can no longer be opened by new viewers, but someone who already opened it may be able to keep watching for up to an hour.</li>
                 <li>If we review an opportunity before it is published, or remove one that is already published, we keep a copy, our decision and the reason for up to 12 months, even if you delete your account, to handle complaints and prevent abuse.</li>
                 <li>If we block an account for breaking our rules, we keep its email address for as long as it stays blocked, even if the account is deleted, to stop that person from opening another one. We also keep the reason for the block for up to 12 months after the account is deleted or the block is lifted, to handle complaints.</li>
                 <li>Data required to be retained by law or for legal proceedings.</li>
@@ -387,7 +389,7 @@ export default function PrivacyPolicy() {
 
           {/* Last Updated */}
           <div className="pt-8 border-t border-gray-200">
-            <p className="text-sm text-gray-500 text-center">Last updated: December 24, 2026</p>
+            <p className="text-sm text-gray-500 text-center">Last updated: December 28, 2026</p>
           </div>
         </div>
       </div>

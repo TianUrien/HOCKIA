@@ -418,6 +418,11 @@ Push texts live in `send-push`, which must be deployed with the migration.
   **Production order, each step with its own yes:** 1) the Privacy Policy
   sentences live on the web, 2) the notice to members, 3) the secret, the
   migration, then `delete-account` and `admin-actions`. Not before 1 and 2.
+- **Telling members the Privacy Policy changed** (2026-12-28). Section 11
+  promises a notice before a material change. It is a quiet Activity notice,
+  `supabase/ops/policy_notice_2026_12_28.sql`: the policy goes live on the
+  web first, then the notice, then the database. Blocked and frozen accounts
+  do not get it; whoever opens one of them again adds its row by hand.
 - **Taking a whole opportunity down** (2026-12-23; founder decisions of that
   day). Admin, on the opportunity's page: a reason is required, telling the
   publisher is a tick box, applicants are never told. The role becomes closed
