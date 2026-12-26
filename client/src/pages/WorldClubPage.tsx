@@ -11,7 +11,7 @@ import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { countryLabel } from '@/i18n/countryNames'
 import { useWorldT } from '@/i18n/ns/world'
 import { useAuthStore } from '@/lib/auth'
-import { clubRegisterPath } from '@/lib/clubRegistrationLink'
+import { clubRegisterPath, forgetClubToRegister } from '@/lib/clubRegistrationLink'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { logger } from '@/lib/logger'
 import { getShareOrigin } from '@/lib/profileShare'
@@ -37,9 +37,11 @@ export default function WorldClubPage() {
   const addToast = useToastStore((s) => s.addToast)
   const viewer = useAuthStore((s) => s.user?.id ?? null)
   const profile = useAuthStore((s) => s.profile)
+  // Who is looking is known: a visitor, or a member whose profile has arrived.
+  const known = useAuthStore((s) => !s.loading && (!s.user || Boolean(s.profile)))
   const [fromApp] = useState(openedInApp)
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [ownerSheet, setOwnerSheet] = useState(false)
   const canRegister = !viewer || (profile?.role === 'club' && !profile.current_world_club_id)
   const otherRole = Boolean(viewer && profile && profile.role !== 'club')
@@ -60,12 +62,19 @@ export default function WorldClubPage() {
     if (club) document.title = country ? t('worldClub.documentTitleCountry', { club: club.name, country }) : t('worldClub.documentTitle', { club: club.name })
   }, [t, club, country])
 
+  const asked = params.get('register') === '1'
+  const confirming = Boolean(club && viewer && canRegister && asked)
+  // The address says "register" only while that is what the screen shows (the bottom bar follows it).
+  useEffect(() => { if (asked && known && club && !confirming) setParams({}, { replace: true }) }, [asked, known, club, confirming, setParams])
+  // Back on the page without an account: they may join as something else. The button remembers the club again.
+  useEffect(() => { if (known && !viewer) forgetClubToRegister(null) }, [known, viewer])
+
   // A club account that came back here to finish (lib/clubRegistrationLink).
-  if (club && viewer && canRegister && params.get('register') === '1') {
+  if (club && confirming) {
     const page = `/world/clubs/${club.id}`
     return (
       <Suspense fallback={<ScreenLoader />}>
-        <ConfirmClubScreen clubId={club.id} onRegistered={() => navigate('/dashboard/profile', { replace: true })} onNotMine={() => navigate(page, { replace: true })} onBack={() => navigate(page, { replace: true })} />
+        <ConfirmClubScreen clubId={club.id} onRegistered={() => navigate('/dashboard/profile', { replace: true })} onNotMine={() => navigate(page, { replace: true })} onAnother={() => navigate('/dashboard/profile/link', { replace: true })} onBack={() => navigate(page, { replace: true })} />
       </Suspense>
     )
   }

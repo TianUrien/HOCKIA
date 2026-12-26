@@ -4,18 +4,27 @@ import { supabase } from '@/lib/supabase'
 
 export interface CountryLeague { id: number; name: string; region: string | null }
 
-/** Every league of the country, in the directory's order. */
-export async function fetchCountryLeagues(countryId: number): Promise<CountryLeague[]> {
-  const { data, error } = await supabase
-    .from('world_leagues')
-    .select('id, name, province:world_provinces(name)')
-    .eq('country_id', countryId)
+/**
+ * The leagues a club can play in, in the directory's order: those of its
+ * country and, when the club has a region, none of another region
+ * (world_league_fits on the server). A regional league can lack its own
+ * country, so the country's regions are asked for too.
+ */
+export async function fetchLeaguesForClub(club: { countryId: number; provinceId: number | null }): Promise<CountryLeague[]> {
+  const regions = await supabase.from('world_provinces').select('id, name').eq('country_id', club.countryId)
+  if (regions.error) throw regions.error
+  const names = new Map((regions.data ?? []).map((r) => [r.id, r.name]))
+  const query = supabase.from('world_leagues').select('id, name, province_id')
+  const { data, error } = await (names.size > 0
+    ? query.or(`country_id.eq.${club.countryId},province_id.in.(${[...names.keys()].join(',')})`)
+    : query.eq('country_id', club.countryId))
     .order('tier', { ascending: true, nullsFirst: false })
     .order('display_order', { ascending: true, nullsFirst: false })
     .order('name', { ascending: true })
-    .returns<{ id: number; name: string; province: { name: string } | null }[]>()
   if (error) throw error
-  return (data ?? []).map((l) => ({ id: l.id, name: l.name, region: l.province?.name ?? null }))
+  return (data ?? [])
+    .filter((l) => l.province_id === null || club.provinceId === null || l.province_id === club.provinceId)
+    .map((l) => ({ id: l.id, name: l.name, region: (l.province_id !== null && names.get(l.province_id)) || null }))
 }
 
 /** 'taken': someone registered it in the meantime. */

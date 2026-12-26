@@ -4,7 +4,7 @@
  * role cannot be changed later, so nothing is saved before "Register club".
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -30,7 +30,7 @@ vi.mock('@/lib/supabase', () => ({
   },
 }))
 vi.mock('@/lib/worldDirectory', async (load) => ({ ...(await load<object>()), fetchWorldClub: h.fetchClub, fetchClubMemberCount: async () => h.members }))
-vi.mock('@/lib/clubRegistration', async (load) => ({ ...(await load<object>()), fetchCountryLeagues: async () => [{ id: 7, name: 'División B', region: null }, { id: 8, name: 'División A', region: null }] }))
+vi.mock('@/lib/clubRegistration', async (load) => ({ ...(await load<object>()), fetchLeaguesForClub: async () => [{ id: 7, name: 'División B', region: null }, { id: 8, name: 'División A', region: null }] }))
 vi.mock('@/lib/trackDbEvent', () => ({ trackDbEvent: vi.fn(), consumeWallIntent: () => null }))
 vi.mock('@/lib/analytics', () => ({ trackRoleSelected: vi.fn(), trackOnboardingStart: vi.fn(), trackOnboardingComplete: vi.fn(), trackSignUpStart: vi.fn(), trackLogin: vi.fn() }))
 vi.mock('@/lib/attribution', () => ({ getAttributionState: () => null, getAttributionSnapshot: () => null, submitSignupAttribution: vi.fn() }))
@@ -48,7 +48,7 @@ import SignUp from '@/pages/SignUp'
 import WorldClubPage from '@/pages/WorldClubPage'
 
 const club = (over: object = {}) => ({
-  club: { id: ID, name: 'Club Ejemplo', crest: null, womenLeagueId: 7, menLeagueId: null, countryId: 34, profile: null, claimed: false, openOpportunities: 0, ...over },
+  club: { id: ID, name: 'Club Ejemplo', crest: null, womenLeagueId: 7, menLeagueId: null, countryId: 34, provinceId: null, profile: null, claimed: false, openOpportunities: 0, ...over },
   country: { code: 'ES', name: 'Spain', flag: null }, leagues: [{ id: 7, name: 'División B', category: 'women', region: null }],
 })
 const Where = () => { const l = useLocation(); return <output data-testid="at">{l.pathname + l.search}</output> }
@@ -146,6 +146,40 @@ describe('the club page', () => {
     show(PATH)
     expect(await screen.findByText('This club isn’t on Hockia yet')).toBeTruthy()
     expect(screen.queryByTestId('confirm-club-screen')).toBeNull()
+  })
+  it('a player who logged in from the link gets the plain page, so the bottom bar stays', async () => {
+    signedIn({ id: 'u1', role: 'player', onboarding_completed: true })
+    show(PATH)
+    await screen.findByRole('button', { name: 'I run this club' })
+    await waitFor(() => expect(at()).toBe(`/world/clubs/${ID}`))
+  })
+  it('the address waits for the profile before it decides', async () => {
+    h.store.setState({ user: { id: 'u1', user_metadata: {} }, profile: null, profileStatus: 'fetching', loading: false })
+    show(PATH)
+    await screen.findByText('This club isn’t on Hockia yet')
+    expect(at()).toBe(PATH)
+    act(() => signedIn({ id: 'u1', role: 'club', onboarding_completed: true, current_world_club_id: null }))
+    expect(await screen.findByRole('heading', { name: 'Confirm your club' })).toBeTruthy()
+  })
+  it('a club account that finds it taken goes to look for another; "This isn’t my club" stays on the page', async () => {
+    const mine = { id: 'u1', role: 'club', onboarding_completed: true, current_world_club_id: null }
+    signedIn(mine)
+    const { unmount } = show(PATH)
+    fireEvent.click(await screen.findByRole('button', { name: 'This isn’t my club' }))
+    await waitFor(() => expect(at()).toBe(`/world/clubs/${ID}`))
+    unmount()
+    show(PATH)
+    fireEvent.click(await screen.findByRole('checkbox'))
+    h.fetchClub.mockImplementation(async () => club({ claimed: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Register club' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose another club' }))
+    expect(at()).toBe('/dashboard/profile/link')
+  })
+  it('a visitor who went back to the page is not taken to that club later', async () => {
+    sessionStorage.setItem(REDIRECT_INTENT_KEY, PATH)
+    show(`/world/clubs/${ID}`)
+    await screen.findByRole('button', { name: 'Register this club' })
+    expect(sessionStorage.getItem(REDIRECT_INTENT_KEY)).toBeNull()
   })
 })
 

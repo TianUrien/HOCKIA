@@ -12,7 +12,7 @@ import { WorldCrest, WorldLoadError, WorldMessage, WorldSkeleton } from '@/compo
 import { countryLabel } from '@/i18n/countryNames'
 import { useOnboardingT } from '@/i18n/ns/onboarding'
 import { useAuthStore } from '@/lib/auth'
-import { fetchCountryLeagues, registerClub } from '@/lib/clubRegistration'
+import { fetchLeaguesForClub, registerClub } from '@/lib/clubRegistration'
 import { logger } from '@/lib/logger'
 import { qk } from '@/lib/queryKeys'
 import { supabase } from '@/lib/supabase'
@@ -32,6 +32,8 @@ interface ConfirmClubScreenProps {
   onBusy?: (busy: boolean) => void
   onRegistered: (result: ClubClaimResult) => void
   onNotMine: () => void
+  /** "Choose another club", when this one cannot be registered. The same as `onNotMine` if not given. */
+  onAnother?: () => void
   /** A club that finished set-up came from the club's page and can go back. During set-up: Sign out. */
   onBack?: () => void
 }
@@ -43,7 +45,7 @@ type Side = 'women' | 'men'
  * its confirmation window for a person who came from the club's shared page.
  * The role cannot be changed later, so nothing is saved before "Register club".
  */
-export default function ConfirmClubScreen({ clubId, ensureRole, roleError, onSignInAgain, onBusy, onRegistered, onNotMine, onBack }: ConfirmClubScreenProps) {
+export default function ConfirmClubScreen({ clubId, ensureRole, roleError, onSignInAgain, onBusy, onRegistered, onNotMine, onAnother = onNotMine, onBack }: ConfirmClubScreenProps) {
   const t = useOnboardingT()
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
@@ -51,7 +53,8 @@ export default function ConfirmClubScreen({ clubId, ensureRole, roleError, onSig
   const viewer = user?.id ?? null
   const { data, isPending, isError, refetch } = useQuery({ queryKey: qk.worldClub(viewer, clubId), queryFn: () => fetchWorldClub(clubId) })
   const countryId = data?.club.countryId ?? null
-  const leagues = useQuery({ queryKey: ['world', 'leagues', countryId], queryFn: () => fetchCountryLeagues(countryId!), enabled: countryId !== null })
+  const provinceId = data?.club.provinceId ?? null
+  const leagues = useQuery({ queryKey: ['world', 'club-leagues', countryId, provinceId], queryFn: () => fetchLeaguesForClub({ countryId: countryId!, provinceId }), enabled: countryId !== null })
   // undefined: as the directory has it.
   const [changed, setChanged] = useState<Partial<Record<Side, number | null>>>({})
   const [picker, setPicker] = useState<Side | null>(null)
@@ -112,7 +115,7 @@ export default function ConfirmClubScreen({ clubId, ensureRole, roleError, onSig
     }
   }
 
-  const another = <Button variant="ink" onClick={onNotMine}>{t('confirmClub.another')}</Button>
+  const another = <Button variant="ink" onClick={onAnother}>{t('confirmClub.another')}</Button>
   const sideLabel = (side: Side) => t(side === 'women' ? 'confirmClub.womenLeague' : 'confirmClub.menLeague')
 
   return (
