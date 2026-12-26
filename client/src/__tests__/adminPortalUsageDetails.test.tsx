@@ -9,7 +9,7 @@ import { AdminUsageRetention } from '@/features/admin/pages/AdminUsageRetention'
 import { AdminUsageActive } from '@/features/admin/pages/AdminUsageActive'
 import { AdminUsageMessages } from '@/features/admin/pages/AdminUsageMessages'
 import { sectionOf } from '@/features/admin/lib/portal'
-import { DAYS, activeList, answeredTone, daysSection, didLine, everyone, goalNote, join, pairsSection, playersWritten, quartersSection, returnCountries, rolesSection, senderTone, sendersTitle, wantedSection, type ActivePerson, type ChatPerson, type RetentionData } from '@/features/admin/lib/usageDetails'
+import { DAYS, activeDid, activeList, answeredTone, daysSection, didLine, everyone, goalNote, join, pairsSection, playersWritten, quartersSection, returnCountries, rolesSection, senderTone, sendersTitle, wantedSection, type ActivePerson, type ChatPerson, type RetentionData } from '@/features/admin/lib/usageDetails'
 
 type Role = NonNullable<RetentionData['roles']>[number]
 const role = (name: Role['role'], base: number, back: number, base_before: number, back_before: number): Role[] => DAYS.map((day) => ({ role: name, day, base, back, base_before, back_before }))
@@ -43,10 +43,10 @@ describe('return', () => {
   })
   it('by country: the low ones only when together they are 30', () => {
     const card = returnCountries(COUNTRIES)
-    expect(card).toMatchObject({ title: 'De Reino Unido y Sudáfrica casi nadie vuelve: volvió el 6%', detail: 'En todo Hockia vuelve el 31%.', todo: 'preguntarles a algunas personas de esos 2 países por qué no volvieron.' })
+    expect(card).toMatchObject({ title: 'De Reino Unido y Sudáfrica casi nadie vuelve: volvió el 6%', detail: 'En todo Hockia vuelve el 31%.', look: 'en Países, cuántos miembros y clubes hay ahí.' })
     expect(card.rows.map((r) => r.tone)).toEqual(['green', 'red', 'red', null])
     const few = returnCountries({ ...COUNTRIES, rows: COUNTRIES.rows.filter((r) => r.country !== 'ZA') })
-    expect(few).toMatchObject({ title: 'Ningún país está muy por debajo del promedio', todo: null }); expect(few.rows[1].tone).toBeNull()
+    expect(few).toMatchObject({ title: 'Ningún país está muy por debajo del promedio', look: null }); expect(few.rows[1].tone).toBeNull()
   })
   it('says why the goal is another number', () => {
     expect(goalNote(null)).not.toContain('Los de')
@@ -64,7 +64,8 @@ describe('most active', () => {
     expect(activeList(people, null).title).toBe('Los 3 que más entran son jugadores, entrenadores y clubes')
     expect(activeList(people, 'club').title).toBe('Solo 1 entró en estos 30 días')
     expect(activeList([person(1, 'player', 2), person(2, 'player', 1)], null).title).toBe('Los 2 que más entran son todos jugadores')
-    expect([person(1, 'player', 3), person(2, 'club', 3)].map(didLine)).toEqual(['1 postulación. Le escribió a 8 personas', 'Sin postulaciones. No le escribió a nadie'])
+    expect([person(1, 'player', 3), person(2, 'club', 3)].map(didLine)).toEqual(['1 postulación. Le escribió a 8 personas', 'No le escribió a nadie'])
+    expect(activeDid(people, null)).toMatch(/^de estos 3, .* y .*\.$/); expect(activeDid(people, 'club')).not.toContain('postul'); expect(activeDid(people.slice(0, 1), null)).toBeNull()
     expect(join(['jugadoras', 'arqueros y arqueras'])).toBe('jugadoras, arqueros y arqueras')
   })
 })
@@ -78,15 +79,19 @@ describe('messages', () => {
   })
   it('most contacted: red for nobody, green from 4 of 5', () => {
     expect([chat('a', 11, 0), chat('b', 15, 12), chat('c', 15, 11)].map(answeredTone)).toEqual(['red', 'green', null])
-    expect(wantedSection([chat('a', 11, 0), chat('b', 15, 12), chat('c', 6, 0)])).toEqual({ title: '2 de los 3 más buscados no le respondieron a nadie', todo: 'escribirles a esos 2. Hay 17 personas esperando.' })
-    expect(wantedSection([chat('a', 5, 0), chat('b', 9, 9)])).toEqual({ title: '1 de los 2 más buscados no le respondió a nadie', todo: 'escribirle a ese. Hay 5 personas esperando.' })
-    expect(wantedSection([]).todo).toBeNull()
+    expect(wantedSection([chat('a', 11, 0), chat('b', 15, 12), chat('c', 6, 0)], 9)).toMatchObject({ title: '2 de los 3 más buscados no le respondieron a nadie', todo: 'escribirles a esos 2. Hay 9 personas sin respuesta.', first: 8 })
+    expect(wantedSection([chat('a', 5, 0), chat('b', 9, 9)], 1)).toMatchObject({ title: '1 de los 2 más buscados no le respondió a nadie', todo: 'escribirle a ese. Hay 1 persona sin respuesta.' })
+    // Those who answered nobody go first, and none of them stays behind the button.
+    const many = wantedSection([chat('z', 30, 30), ...Array.from({ length: 9 }, (_, i) => chat(`s${i}`, 20 - i, 0))], 12)
+    expect(many.first).toBe(9); expect(many.rows.map((p) => p.id)).toEqual(['s0', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 'z'])
+    expect(wantedSection([], 0).todo).toBeNull()
   })
   it('players and senders', () => {
     expect(playersWritten({ women: 277, men: 595, women_written: 69, men_written: 42, rows: [{ id: 'x', name: 'X', position: null, wrote: 3 }] })).toMatchObject({ title: 'A las jugadoras les escribieron más: al 25%, contra el 7% de los jugadores', list: [{ under: undefined }] })
     expect(playersWritten({ women: 10, men: 595, women_written: 6, men_written: 42, rows: [] }).title).toBe('Todavía son muy pocos para comparar')
     expect([chat('a', 10, 1), chat('b', 10, 2), chat('c', 9, 0)].map(senderTone)).toEqual(['red', null, null])
     expect(sendersTitle([chat('a', 10, 1)])).toBe('A 1 de los que más escriben casi no le responden')
+    expect(sendersTitle([chat('a', 9, 0), chat('b', 8, 8)])).toBe('Los 2 que más escriben')
   })
 })
 
@@ -94,7 +99,7 @@ describe('the pages', () => {
   beforeEach(() => {
     h.retention.mockReset().mockResolvedValue({ today: '2026-12-26', roles: ROLES, quarters: QUARTERS, countries: COUNTRIES }); h.today.mockReset().mockResolvedValue({ return: null })
     h.active.mockReset().mockResolvedValue({ today: '2026-12-26', days: { opened: 862, joined_recently: 600, d1: 347, d2: 313, d5: 123, d10: 64, d20: 15 }, people: [person(1, 'player', 30), person(2, 'coach', 29)] })
-    h.messages.mockReset().mockResolvedValue({ today: '2026-12-26', pairs: [], wanted: Array.from({ length: 10 }, (_, i) => chat(`w${i}`, 20 - i, i)), players: null, senders: [chat('s', 19, 2)] })
+    h.messages.mockReset().mockResolvedValue({ today: '2026-12-26', pairs: [], silent_people: 20, wanted: Array.from({ length: 10 }, (_, i) => chat(`w${i}`, 20 - i, i)), players: null, senders: [chat('s', 19, 2)] })
   })
   it('Retención, also without Hoy', async () => {
     h.today.mockRejectedValue(new Error('x'))
@@ -106,7 +111,7 @@ describe('the pages', () => {
   })
   it('Los que más entran: the filter, and the way to the profile', async () => {
     render(<MemoryRouter><AdminUsageActive /></MemoryRouter>)
-    expect(await screen.findByRole('link', { name: 'Persona 1' })).toHaveAttribute('href', '/admin/directory?profile=p1')
+    expect(await screen.findByRole('link', { name: /^Persona 1/ })).toHaveAttribute('href', '/admin/directory?profile=p1')
     fireEvent.click(screen.getByRole('button', { name: 'Entrenadores' }))
     expect(screen.queryByText('Persona 1')).toBeNull(); expect(screen.getByRole('button', { name: 'Entrenadores' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Clubes' }))

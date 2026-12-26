@@ -94,7 +94,7 @@ export function quartersSection(quarters: NonNullable<RetentionData['quarters']>
 
 export interface CountryLine { label: string; part: number; whole: number; rate: number | null; tone: Verdict | null; plain: boolean }
 
-export function returnCountries(c: NonNullable<RetentionData['countries']>): { title: string; detail: string | null; rows: CountryLine[]; todo: string | null } {
+export function returnCountries(c: NonNullable<RetentionData['countries']>): { title: string; detail: string | null; rows: CountryLine[]; look: string | null } {
   const all = per100(c.back, c.base)
   const top = c.rows.filter((r) => r.base >= 10).slice(0, 7)
   // Countries with less than half of the average: said only when together they are enough people.
@@ -113,7 +113,7 @@ export function returnCountries(c: NonNullable<RetentionData['countries']>): { t
       // Under 30 people: "x de y" in words, and the bar without a colour.
       return { label: countryName(r.country), part: r.back, whole: r.base, rate: rate ?? Math.round((r.back / r.base) * 100), tone, plain: tone == null }
     }),
-    todo: spoken ? `preguntarles a algunas personas de ${low.length === 1 ? 'ese país' : `esos ${low.length} países`} por qué no volvieron.` : null,
+    look: spoken ? 'en Países, cuántos miembros y clubes hay ahí.' : null,
   }
 }
 
@@ -152,10 +152,18 @@ export function activeList(people: ActivePerson[], role: ActiveRole | null): { t
   const kinds = Object.keys(ROLE_MANY).filter((k) => rows.some((r) => r.role === k)).map((k) => ROLE_MANY[k])
   return { title: role ? `Los ${rows.length} ${ROLE_MANY[role]} que más entran` : `Los ${rows.length} que más entran son ${kinds.length === 1 ? 'todos ' : ''}${join(kinds)}`, rows }
 }
-export const times = (count: number) => (count === 0 ? 'Ninguna' : count === 1 ? '1 vez' : `${n(count)} veces`)
+/** What the people shown do. Clubs do not apply. */
+export function activeDid(rows: ActivePerson[], role: ActiveRole | null): string | null {
+  if (rows.length < 2) return null
+  const say = (count: number, one: string, many: string) => (count === 0 ? `ninguno ${one}` : count === 1 ? `1 ${one}` : `${count} ${many}`)
+  const applied = say(rows.filter((p) => p.applied > 0).length, 'se postuló', 'se postularon')
+  const wrote = say(rows.filter((p) => p.wrote_to > 0).length, 'le escribió a alguien', 'le escribieron a alguien')
+  return `de estos ${rows.length}, ${role === 'club' ? '' : `${applied} y `}${wrote}.`
+}
+export const times = (count: number) => (count === 0 ? '0 veces' : count === 1 ? '1 vez' : `${n(count)} veces`)
 export const persons = (count: number) => (count === 0 ? 'Nadie' : count === 1 ? '1 persona' : `${n(count)} personas`)
 /** The same two numbers in one line, for a phone. */
-export const didLine = (p: ActivePerson) => `${p.applied === 0 ? 'Sin postulaciones' : p.applied === 1 ? '1 postulación' : `${n(p.applied)} postulaciones`}. ${p.wrote_to === 0 ? 'No le escribió a nadie' : `Le escribió a ${persons(p.wrote_to)}`}`
+export const didLine = (p: ActivePerson) => `${p.role === 'club' ? '' : `${p.applied === 0 ? 'Sin postulaciones' : p.applied === 1 ? '1 postulación' : `${n(p.applied)} postulaciones`}. `}${p.wrote_to === 0 ? 'No le escribió a nadie' : `Le escribió a ${persons(p.wrote_to)}`}`
 
 // ── Quién le escribe a quién ────────────────────────────────────────────────
 
@@ -164,6 +172,8 @@ export interface MessagesData {
   today: string
   pairs: { from: string; to: string; chats: number; answered: number }[] | null
   wanted: ChatPerson[] | null
+  /** Different people who wrote to someone in `wanted` that answered nobody. */
+  silent_people: number | null
   players: { women: number; men: number; women_written: number; men_written: number; rows: { id: string; name: string; position: string | null; wrote: number }[] } | null
   senders: ChatPerson[] | null
 }
@@ -193,15 +203,16 @@ export function pairsSection(pairs: NonNullable<MessagesData['pairs']>): { title
 /** Red only when nobody got an answer; green from 4 of every 5. */
 export const answeredTone = (p: ChatPerson): Verdict | null => (p.answered === 0 ? 'red' : p.answered * 5 >= p.wrote * 4 ? 'green' : null)
 
-export function wantedSection(wanted: ChatPerson[]): { title: string; todo: string | null } {
+/** Those who answered nobody go first, and `first` always holds all of them. */
+export function wantedSection(wanted: ChatPerson[], people: number | null): { title: string; todo: string | null; rows: ChatPerson[]; first: number } {
   const silent = wanted.filter((p) => p.answered === 0)
-  const waiting = silent.reduce((sum, p) => sum + p.wrote, 0)
   const k = silent.length; const total = wanted.length
   return {
+    rows: [...silent, ...wanted.filter((p) => p.answered > 0)], first: Math.max(8, k),
     title: total === 0 ? 'Ningún club ni entrenador recibió 5 chats nuevos o más'
       : total === 1 ? (k === 1 ? 'El más buscado no le respondió a nadie' : 'El más buscado le respondió a alguien')
         : k === 0 ? `Los ${total} más buscados le respondieron a alguien` : `${k} de los ${total} más buscados no le ${k === 1 ? 'respondió' : 'respondieron'} a nadie`,
-    todo: k === 0 ? null : `${k === 1 ? 'escribirle a ese' : `escribirles a esos ${k}`}. Hay ${n(waiting)} personas esperando.`,
+    todo: k === 0 ? null : `${k === 1 ? 'escribirle a ese' : `escribirles a esos ${k}`}.${people ? ` Hay ${people === 1 ? '1 persona' : `${n(people)} personas`} sin respuesta.` : ''}`,
   }
 }
 
@@ -220,7 +231,7 @@ export function playersWritten(p: NonNullable<MessagesData['players']>): { title
 export const senderTone = (p: ChatPerson): Verdict | null => (p.wrote >= 10 && p.answered * 5 < p.wrote ? 'red' : null)
 export function sendersTitle(senders: ChatPerson[]): string {
   const red = senders.filter((p) => senderTone(p)).length
-  return senders.length === 0 ? 'Nadie le escribió a 5 personas o más' : red === 0 ? 'A los que más escriben les responden' : red === 1 ? 'A 1 de los que más escriben casi no le responden' : `A ${red} de los que más escriben casi no les responden`
+  return senders.length === 0 ? 'Nadie le escribió a 5 personas o más' : red === 0 ? (senders.length === 1 ? '1 miembro le escribió a 5 personas o más' : `Los ${senders.length} que más escriben`) : red === 1 ? 'A 1 de los que más escriben casi no le responden' : `A ${red} de los que más escriben casi no les responden`
 }
 
 // ── The "i" of each card ────────────────────────────────────────────────────
@@ -262,7 +273,7 @@ export const DETAIL_EXPLAIN = {
     ['Cuándo cambia de color', `Se compara con todo Hockia. ${BEHIND}`],
   ] },
   wanted: { title: 'Los clubes y entrenadores más buscados', parts: [
-    ['Qué muestra', 'Los que recibieron chats nuevos de 5 personas o más.'],
+    ['Qué muestra', 'Los que recibieron chats nuevos de 5 personas o más. Primero, los que no le respondieron a nadie.'],
     ['Cómo se calcula', CHATS],
     ['Cuándo cambia de color', 'Rojo: no le respondió a nadie. Verde: respondió 4 de cada 5 o más.'],
   ] },

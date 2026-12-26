@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { getUsageActive } from '../api/portalApi'
 import { MIN_CASES, n } from '../lib/portal'
-import { ACTIVE_FILTERS, DETAIL_EXPLAIN as WHY, activeList, daysSection, didLine, persons, times, type ActiveData, type ActiveRole } from '../lib/usageDetails'
+import { ACTIVE_FILTERS, DETAIL_EXPLAIN as WHY, activeDid, activeList, daysSection, didLine, persons, times, type ActiveData, type ActiveRole } from '../lib/usageDetails'
 import { BackToUsage, DataTable, PageState, PersonName, RowBars, TitledCard, Todo, Unread } from '../components/portal/PortalParts'
 import { usePortalRead } from '../hooks/usePortalRead'
 
@@ -24,7 +24,7 @@ function Days({ d }: { d: ActiveData['days'] }) {
   return (
     <TitledCard label="Cuánto entran" title={card.title} explanation={WHY.days}>
       <p className="mb-2 mt-1 text-[16px] leading-[1.45] text-[#5B5B66]">{card.detail}</p>
-      <RowBars rows={card.rows} of={d.opened >= MIN_CASES ? d.opened : undefined} />
+      <RowBars fit rows={card.rows} of={d.opened >= MIN_CASES ? d.opened : undefined} />
     </TitledCard>
   )
 }
@@ -33,6 +33,8 @@ function People({ people }: { people: ActiveData['people'] }) {
   const [role, setRole] = useState<ActiveRole | null>(null)
   if (!people) return <Unread label="Quiénes son" />
   const card = activeList(people, role)
+  // Clubs do not apply: with their filter, no column for it.
+  const applies = role !== 'club'
   return (
     <TitledCard label="Quiénes son" title={card.title} explanation={WHY.active}>
       <div role="group" aria-label="Ver por rol" className="mt-3.5 flex flex-wrap gap-2.5">
@@ -42,15 +44,15 @@ function People({ people }: { people: ActiveData['people'] }) {
         ))}
       </div>
       {card.rows.length > 0 && (
-        <DataTable caption={card.title} head={['Nombre', 'Días que entró', 'Se postuló', 'Le escribió a']} wideOnly={[2, 3]} rows={card.rows.map((p) => ({
+        <DataTable caption={card.title} head={['Nombre', 'Días que entró', ...(applies ? ['Se postuló'] : []), 'Le escribió a']} wideOnly={[2, 3]} rows={card.rows.map((p) => ({
           key: p.id,
           cells: [
             <PersonName key="name" id={p.id} name={p.name} underOnPhone={didLine(p)} />,
-            n(p.days), <span key="a" className="font-normal">{times(p.applied)}</span>, <span key="w" className="font-normal">{persons(p.wrote_to)}</span>,
+            n(p.days), ...(applies ? [<span key="a" className="font-normal">{times(p.applied)}</span>] : []), <span key="w" className="font-normal">{persons(p.wrote_to)}</span>,
           ],
         }))} />
       )}
-      <Todo text={card.rows.length > 1 ? 'pedirles su opinión. Son los que mejor conocen Hockia y los primeros que notan una falla.' : null} />
+      <Todo label="Qué hacen" text={activeDid(card.rows, role)} />
     </TitledCard>
   )
 }

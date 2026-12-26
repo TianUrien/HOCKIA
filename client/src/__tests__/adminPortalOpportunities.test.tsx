@@ -114,7 +114,7 @@ describe('the page', () => {
     expect(await screen.findByText('De 89 personas preseleccionadas, 2 aceptaron una oferta en Hockia')).toBeInTheDocument()
     expect(screen.getByText('Últimos 30 días. Hoy hay 68 abiertas, de 36 clubes y entrenadores.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Lista de oportunidades' })).toHaveAttribute('href', '/admin/opportunities/list')
-    expect(screen.getByRole('link', { name: 'Club Uno' })).toHaveAttribute('href', '/admin/directory?profile=a')
+    expect(screen.getByRole('link', { name: /^Club Uno/ })).toHaveAttribute('href', '/admin/directory?profile=a')
     expect(screen.queryByText('Club Tres')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ver los 3' }))
     expect(within(screen.getByRole('row', { name: /Club Tres/ })).getAllByText('Sin visitas')[0]).toBeInTheDocument()

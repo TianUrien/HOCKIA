@@ -1,6 +1,6 @@
 -- New admin portal, slice C: the three pages behind Uso.
 --   Retención, Los que más entran, Quién le escribe a quién.
--- Admin only and read only. Numbers, and in two lists the member's name, role
+-- Admin only. Nothing of a member is changed. Numbers, and in two lists the member's name, role
 -- and (for players) position. Never what anyone wrote.
 -- Each block is calculated on its own; one that fails is returned as null.
 
@@ -137,13 +137,13 @@ $$;
 CREATE OR REPLACE FUNCTION public.admin_get_usage_messages()
 RETURNS jsonb
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
   v_today date := (timezone('utc', now()))::date;
-  v_pairs jsonb; v_wanted jsonb; v_players jsonb; v_senders jsonb;
+  v_pairs jsonb; v_wanted jsonb; v_players jsonb; v_senders jsonb; v_silent_people int;
 BEGIN
   IF NOT public.is_platform_admin() THEN
     RAISE EXCEPTION 'Unauthorized: admin access required';
@@ -193,12 +193,19 @@ BEGIN
              'women_written', (SELECT count(*) FROM written WHERE gender = 'Women'), 'men_written', (SELECT count(*) FROM written WHERE gender = 'Men'),
              'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'position', t.position, 'wrote', t.wrote) ORDER BY t.wrote DESC, t.name), '[]')
                         FROM (SELECT * FROM written WHERE wrote >= 2 AND id NOT IN (SELECT id FROM own) ORDER BY wrote DESC, name LIMIT 5) t)),
-           (SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.wrote DESC, t.name), '[]') FROM (SELECT * FROM senders ORDER BY wrote DESC, name LIMIT 10) t)
-      INTO v_pairs, v_wanted, v_players, v_senders;
-  EXCEPTION WHEN OTHERS THEN v_pairs := NULL; v_wanted := NULL; v_players := NULL; v_senders := NULL;
+           (SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.wrote DESC, t.name), '[]') FROM (SELECT * FROM senders ORDER BY wrote DESC, name LIMIT 10) t),
+           -- People, not chats: one person may have written to several of them.
+           (SELECT count(DISTINCT k.sender) FROM k JOIN wanted ON wanted.id = k.receiver WHERE wanted.answered = 0)
+      INTO v_pairs, v_wanted, v_players, v_senders, v_silent_people;
+  EXCEPTION WHEN OTHERS THEN v_pairs := NULL; v_wanted := NULL; v_players := NULL; v_senders := NULL; v_silent_people := NULL;
   END;
 
-  RETURN jsonb_build_object('today', v_today, 'pairs', v_pairs, 'wanted', v_wanted, 'players', v_players, 'senders', v_senders);
+  -- Legal, 2026-12-24 (answer 11): every opening of these lists is written
+  -- down. Who and when; no names of members.
+  INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, metadata)
+  VALUES (auth.uid(), 'open_usage_messages', 'usage', auth.uid(), '{}'::jsonb);
+
+  RETURN jsonb_build_object('today', v_today, 'pairs', v_pairs, 'wanted', v_wanted, 'silent_people', v_silent_people, 'players', v_players, 'senders', v_senders);
 END;
 $$;
 
@@ -212,4 +219,4 @@ GRANT EXECUTE ON FUNCTION public.admin_get_usage_messages() TO authenticated;
 COMMENT ON FUNCTION public.admin_base_own_accounts() IS 'Internal: Hockia''s brand and the accounts that run the admin portal. Left out of lists of names.';
 COMMENT ON FUNCTION public.admin_get_usage_retention() IS 'New admin portal, Uso > Retención. Admin only, counts only.';
 COMMENT ON FUNCTION public.admin_get_usage_active() IS 'New admin portal, Uso > Los que más entran. Admin only. Names of the most active members; no content.';
-COMMENT ON FUNCTION public.admin_get_usage_messages() IS 'New admin portal, Uso > Quién le escribe a quién. Admin only. Who wrote to whom, as counts and names; never message text.';
+COMMENT ON FUNCTION public.admin_get_usage_messages() IS 'New admin portal, Uso > Quién le escribe a quién. Admin only. Who wrote to whom, as counts and names; never message text. Every opening is written to admin_audit_logs.';

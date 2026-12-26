@@ -3,10 +3,10 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 DO $t$
 DECLARE
-  v_admin text := jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text;
+  v_admin text := jsonb_build_object('sub', '5d9a95c4-9d23-41ff-984c-5bf13b3655c1', 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text;
   v_club constant uuid := '38965930-2a53-47bf-85af-a0e9852c257b'; v_player constant uuid := '48111dbd-cce7-4ed3-991d-9d46d2959a48'; v_coach constant uuid := '7b79617d-8968-4bd4-a6bc-19a3eb5f807a';
   v_today date := (timezone('utc', now()))::date;
-  a jsonb; m jsonb; q jsonb; m2 jsonb; k text; e jsonb; c uuid; f text; r text := '';
+  a jsonb; m jsonb; q jsonb; m2 jsonb; n0 int; k text; e jsonb; c uuid; f text; r text := '';
 BEGIN
   UPDATE profiles SET is_test_account = false WHERE id IN (v_club, v_player, v_coach);
   INSERT INTO user_engagement_daily (user_id, date) SELECT v_player, v_today - g FROM generate_series(0, 22) g ON CONFLICT DO NOTHING;
@@ -38,6 +38,13 @@ BEGIN
   UPDATE conversations SET created_at = v_today - 2 WHERE id = c;
   IF public.admin_get_usage_messages()->'pairs' <> m->'pairs' THEN RAISE EXCEPTION 'FAIL: too recent to judge, and counted'; END IF;
   r := r || 'chats, window and no text ok; ';
+
+  -- People without an answer never exceed the chats, and each opening is one row.
+  IF (m->>'silent_people')::int > (SELECT coalesce(sum((x->>'wrote')::int), 0) FROM jsonb_array_elements(m->'wanted') x WHERE (x->>'answered')::int = 0) THEN RAISE EXCEPTION 'FAIL: more people than chats'; END IF;
+  SELECT count(*) INTO n0 FROM admin_audit_logs WHERE action = 'open_usage_messages';
+  PERFORM public.admin_get_usage_messages(); PERFORM public.admin_get_usage_active(); PERFORM public.admin_get_usage_retention();
+  IF (SELECT count(*) FROM admin_audit_logs WHERE action = 'open_usage_messages') <> n0 + 1 OR EXISTS (SELECT 1 FROM admin_audit_logs WHERE action = 'open_usage_messages' AND metadata <> '{}') THEN RAISE EXCEPTION 'FAIL: audit log'; END IF;
+  r := r || 'opening written down, without names; ';
   UPDATE auth.users SET raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"is_admin": true}' WHERE id = v_player;
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(public.admin_get_usage_active()->'people') x WHERE x->>'id' = v_player::text) THEN RAISE EXCEPTION 'FAIL: own account in the list'; END IF;
   r := r || 'own accounts left out; ';

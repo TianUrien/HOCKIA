@@ -124,7 +124,7 @@ function Countries({ c }: { c: RetentionData['countries'] }) {
     <TitledCard label="Por país, a los 30 días" title={card.title} explanation={WHY.countries}>
       <p className={sub}>De los que se sumaron desde enero de 2026, cuántos volvieron.{card.detail && ` ${card.detail}`}</p>
       <ShareBars rows={card.rows} />
-      <Todo text={card.todo} />
+      <Todo label="Qué mirar" text={card.look} />
     </TitledCard>
   )
 }

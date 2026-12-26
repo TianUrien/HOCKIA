@@ -6,7 +6,6 @@ import { DETAIL_EXPLAIN as WHY, answeredTone, pairsSection, playersWritten, send
 import { BackToUsage, ColourLegend, DataTable, Judged, PageState, PersonName, ShareBars, TitledCard, Unread, pillLink } from '../components/portal/PortalParts'
 import { usePortalRead } from '../hooks/usePortalRead'
 
-const FIRST = 8
 const line = 'mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]'
 const small = 'mt-3 text-[15.5px] leading-[1.45] text-[#5B5B66]'
 
@@ -22,7 +21,7 @@ export function AdminUsageMessages() {
         <div className="grid grid-cols-1 gap-[18px]">
           <Pairs pairs={data.pairs} />
           <div className="grid grid-cols-1 items-start gap-[18px] xl:grid-cols-2">
-            <Wanted wanted={data.wanted} />
+            <Wanted wanted={data.wanted} people={data.silent_people} />
             <div className="grid grid-cols-1 gap-[18px]"><Players p={data.players} /><Senders senders={data.senders} /></div>
           </div>
         </div>
@@ -46,19 +45,19 @@ function Pairs({ pairs }: { pairs: MessagesData['pairs'] }) {
 
 const said = (p: ChatPerson) => (p.wrote < MIN_CASES ? `${n(p.answered)} de ${n(p.wrote)}` : percent(p.answered, p.wrote) ?? '')
 
-function Wanted({ wanted }: { wanted: MessagesData['wanted'] }) {
+function Wanted({ wanted, people }: { wanted: MessagesData['wanted']; people: number | null }) {
   const [all, setAll] = useState(false)
   if (!wanted) return <Unread label="Los clubes y entrenadores más buscados" />
-  const card = wantedSection(wanted)
+  const card = wantedSection(wanted, people)
   return (
     <TitledCard label="Los clubes y entrenadores más buscados" title={card.title} explanation={WHY.wanted}>
       {wanted.length > 0 && (
-        <DataTable caption="Clubes y entrenadores que recibieron más chats nuevos" head={['Nombre', 'Les escribieron', 'Respondieron']} rows={(all ? wanted : wanted.slice(0, FIRST)).map((p) => {
+        <DataTable caption="Clubes y entrenadores que recibieron más chats nuevos" head={['Nombre', 'Les escribieron', 'Respondieron']} rows={(all ? card.rows : card.rows.slice(0, card.first)).map((p) => {
           const tone = answeredTone(p)
           return { key: p.id, cells: [<PersonName key="name" id={p.id} name={p.name} />, n(p.wrote), tone ? <Judged key="a" value={p.answered === 0 ? 'A nadie' : said(p)} tone={tone} /> : said(p)] }
         })} />
       )}
-      {wanted.length > FIRST && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className={pillLink}>{all ? 'Ver menos' : `Ver los ${n(wanted.length)}`}</button>}
+      {wanted.length > card.first && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className={pillLink}>{all ? 'Ver menos' : `Ver los ${n(wanted.length)}`}</button>}
       {card.todo && (
         <div className={line}>
           <p><b>Qué hacer:</b> {card.todo}</p>

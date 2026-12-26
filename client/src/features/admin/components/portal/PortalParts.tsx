@@ -131,18 +131,19 @@ export function MonthBars({ bars, goal, unit = '' }: { bars: MonthBar[]; goal?: 
  * answer. `of`: the whole the rows are part of; each row then says its share.
  * `text`: what the row says instead of its number ("72%", "9 de 12").
  * `max`: the longest bar, when the rows are split in two lists.
+ * `fit`: the names take only the width of the longest one.
  */
-export function RowBars({ rows, of, max: longest }: { rows: { label: string; n: number; text?: string; tone?: 'muted' | Verdict }[]; of?: number; max?: number }) {
+export function RowBars({ rows, of, max: longest, fit = false }: { rows: { label: string; n: number; text?: string; tone?: 'muted' | Verdict }[]; of?: number; max?: number; fit?: boolean }) {
   const max = longest ?? Math.max(1, ...rows.map((r) => r.n))
   return (
-    <dl className="mt-1">
+    <dl className={`mt-1 ${fit ? 'grid grid-cols-[max-content_1fr_auto] items-center gap-x-4' : ''}`}>
       {rows.map((r) => (
-        <div key={r.label} className="flex items-center gap-3 py-[9px]">
-          <dt className="w-[42%] flex-none text-[16px] leading-snug sm:w-[40%]">{r.label}</dt>
+        <div key={r.label} className={fit ? 'contents' : 'flex items-center gap-3 py-[9px]'}>
+          <dt className={`text-[16px] leading-snug ${fit ? 'py-[9px]' : 'w-[42%] flex-none sm:w-[40%]'}`}>{r.label}</dt>
           <span className="flex-1" aria-hidden="true">
             {r.n > 0 && <span className={`block h-[18px] rounded-r-md ${r.tone === 'muted' ? 'bg-[#B8B8C1]' : 'bg-[#6C2BD9]'}`} style={{ width: `${(r.n / max) * 100}%`, minWidth: 2, background: r.tone && r.tone !== 'muted' ? TONE_FILL[r.tone] : undefined }} />}
           </span>
-          <dd className="flex flex-none items-baseline text-right text-[16px]">
+          <dd className="flex flex-none items-baseline justify-end text-right text-[16px]">
             <span className={`min-w-12 whitespace-nowrap ${of == null ? 'font-bold' : 'text-[#5B5B66]'}`}>{r.text ?? n(r.n)}</span>
             {of != null && <span className="w-[56px] font-bold">{of < MIN_CASES ? '' : percent(r.n, of)}</span>}
           </dd>
@@ -346,9 +347,9 @@ export function TitledCard({ label, title, explanation, chip, children }: { labe
   )
 }
 
-/** "Qué hacer: ..." under a line. Nothing when there is nothing to do. */
-export function Todo({ text }: { text: string | null }) {
-  return text ? <p className="mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]"><b>Qué hacer:</b> {text}</p> : null
+/** "Qué hacer: ..." under a line, or another `label`. Nothing when there is nothing to say. */
+export function Todo({ text, label = 'Qué hacer' }: { text: string | null; label?: string }) {
+  return text ? <p className="mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]"><b>{label}:</b> {text}</p> : null
 }
 
 export const pillLink = 'mt-4 inline-flex min-h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]'
@@ -379,14 +380,15 @@ export function DataTable({ head, rows, caption, minWidth, wideOnly = [] }: { he
   )
 }
 
-/** A member's name, which opens their profile in the directory. `under`: a second line, in grey. */
+/** A member's name, which opens their profile in the directory. `under`: a second grey line, inside the same link. */
 export function PersonName({ id, name, under, underOnPhone }: { id: string; name: string; under?: string; underOnPhone?: string }) {
+  const second = 'text-[14.5px] font-normal leading-snug text-[#5B5B66]'
   return (
-    <div>
-      <Link to={`/admin/directory?profile=${id}`} className="inline-flex min-h-11 items-center break-words font-semibold leading-snug text-[#17171C] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] sm:-my-1.5">{name}</Link>
-      {under && <span className="block pb-1 text-[14.5px] text-[#5B5B66]">{under}</span>}
-      {underOnPhone && <span className="block pb-1 text-[14.5px] text-[#5B5B66] sm:hidden">{underOnPhone}</span>}
-    </div>
+    <Link to={`/admin/directory?profile=${id}`} className="group -my-1.5 flex min-h-11 flex-col items-start justify-center gap-0.5 py-1 text-[#17171C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">
+      <span className="break-words font-semibold leading-snug underline-offset-2 group-hover:underline">{name}</span>
+      {under && <span className={second}>{under}</span>}
+      {underOnPhone && <span className={`${second} sm:hidden`}>{underOnPhone}</span>}
+    </Link>
   )
 }
 
