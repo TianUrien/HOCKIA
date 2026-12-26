@@ -158,8 +158,8 @@ CREATE INDEX idx_world_crest_notices_profile ON public.world_crest_notices (prof
 CREATE INDEX idx_world_crest_notices_club ON public.world_crest_notices (club_id);
 ALTER TABLE public.world_crest_notices ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.world_crest_notices FROM anon, authenticated;
-COMMENT ON TABLE public.world_crest_notices IS 'Clubs to tell that Hockia removed the crest it had put as their account photo. Server only. Kept 12 months after writing.';
-SELECT cron.schedule('world_crest_notices_purge', '34 3 * * *', $$DELETE FROM public.world_crest_notices WHERE written_at < now() - interval '12 months'$$);
+COMMENT ON TABLE public.world_crest_notices IS 'Clubs to tell that Hockia removed the crest it had put as their account photo. Server only. Kept 12 months from the removal, written or not (Legal, 2026-12-26).';
+SELECT cron.schedule('world_crest_notices_purge', '34 3 * * *', $$DELETE FROM public.world_crest_notices WHERE created_at < now() - interval '12 months'$$);
 
 -- What removing a club's crest for good would touch. 'account': only the account
 -- that runs the club shows it, and an admin uploaded it. 'kept': somebody else

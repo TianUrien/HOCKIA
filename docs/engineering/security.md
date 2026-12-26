@@ -360,7 +360,7 @@ internal note, email on or off, and the report it came from. Everything goes to
   checks `is_platform_admin()`; the inner ones are server only. A crest an admin
   uploaded and only the club's own account shows can be removed for good
   (`admin_remove_crest_for_good`): it leaves the account too, and the club waits in
-  `world_crest_notices` (no API access, 12 months after writing) until an admin
+  `world_crest_notices` (no API access, 12 months from the removal) until an admin
   writes to it. Nothing is sent by itself. With another uploader or another
   account showing it, the file stays. Assigning a league only fills what is empty.
 - `admin_block_user(uuid, text)` stays for older admin pages: its text becomes
