@@ -12,7 +12,7 @@ DROP TRIGGER world_provinces_guard_delete ON public.world_provinces;
 DROP FUNCTION public.admin_undo_world_change(bigint);
 DROP FUNCTION public.admin_get_world_changes(uuid, integer, integer);
 DROP FUNCTION public.world_change_block(public.world_directory_changes);
-DROP FUNCTION public.admin_world_crest_in_use(text);
+DROP FUNCTION public.admin_world_crest_in_use(text, uuid);
 DROP FUNCTION public.world_file_missing(text);
 DROP FUNCTION public.purge_world_directory_changes();
 DROP FUNCTION public.clear_account_from_world_changes();

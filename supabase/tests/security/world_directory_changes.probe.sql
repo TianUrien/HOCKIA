@@ -76,10 +76,11 @@ BEGIN
   -- The owner's own upload afterwards still reaches the club, as always.
   UPDATE profiles SET avatar_url = 'https://example.invalid/own2.png' WHERE id = v_owner;
   IF (SELECT avatar_url FROM world_clubs WHERE id = c1) <> 'https://example.invalid/own2.png' THEN RAISE EXCEPTION 'FAIL: owner''s upload no longer reaches the club'; END IF;
-  UPDATE world_clubs SET avatar_url = NULL WHERE id = c1;
+  UPDATE world_clubs SET avatar_url = 'https://example.invalid/only-club.png' WHERE id = c2;
   UPDATE profiles SET is_blocked = true WHERE id = v_owner;
-  IF NOT public.admin_world_crest_in_use('https://example.invalid/own2.png') OR public.admin_world_crest_in_use('https://example.invalid/nobody.png') THEN RAISE EXCEPTION 'FAIL: crest in use'; END IF;
+  IF NOT public.admin_world_crest_in_use('https://example.invalid/own2.png', c1) OR public.admin_world_crest_in_use('https://example.invalid/only-club.png', c2) OR NOT public.admin_world_crest_in_use('https://example.invalid/only-club.png', c1) THEN RAISE EXCEPTION 'FAIL: crest in use'; END IF;
   UPDATE profiles SET is_blocked = false WHERE id = v_owner;
+  UPDATE world_clubs SET avatar_url = NULL WHERE id = c2;
   r := r || 'owner photo comes back; ';
   r := r || 'undo ok; ';
 
@@ -143,7 +144,7 @@ BEGIN
     PERFORM set_config('request.jwt.claims', t, true);
     BEGIN PERFORM public.admin_get_world_changes(); RAISE EXCEPTION 'FAIL: list open'; EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
     BEGIN PERFORM public.admin_undo_world_change(1); RAISE EXCEPTION 'FAIL: undo open'; EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
-    BEGIN PERFORM public.admin_world_crest_in_use('x'); RAISE EXCEPTION 'FAIL: crest use open'; EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
+    BEGIN PERFORM public.admin_world_crest_in_use('x', NULL); RAISE EXCEPTION 'FAIL: crest use open'; EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
   END LOOP;
   IF has_function_privilege('anon', 'public.admin_get_world_changes(uuid,integer,integer)', 'EXECUTE') OR has_function_privilege('anon', 'public.admin_undo_world_change(bigint)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.purge_world_directory_changes()', 'EXECUTE') OR has_table_privilege('authenticated', 'public.world_directory_changes', 'SELECT') THEN RAISE EXCEPTION 'FAIL: grants'; END IF;

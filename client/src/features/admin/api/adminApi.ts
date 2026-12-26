@@ -803,16 +803,19 @@ export async function updateWorldClub(
 }
 
 /**
- * Deletes the file of a crest that is no longer the club's. Never one that an
- * account still shows as its photo: that is the member's content, and taking it
- * off means telling them why (Legal, 2026-12-26).
+ * Does an account, or another club, show this file? Ask BEFORE saving the new
+ * crest: saving replaces the photo of the account that runs the club. A photo is
+ * the member's content, and taking it off means telling them why (Legal,
+ * 2026-12-26), so a file in use is never deleted.
  */
-export async function deleteReplacedCrest(url: string): Promise<'deleted' | 'in_use' | 'failed'> {
-  const { data: inUse, error } = await adminRpc('admin_world_crest_in_use', { p_url: url })
-  if (error) return 'failed'
-  if (inUse) return 'in_use'
-  return (await deleteStorageObject({ bucket: 'world-club-logos', publicUrl: url, context: 'admin-delete-replaced-crest' })) ? 'deleted' : 'failed'
+export async function crestInUse(url: string, clubId: string): Promise<boolean> {
+  const { data, error } = await adminRpc('admin_world_crest_in_use', { p_url: url, p_club_id: clubId })
+  if (error) throw new Error('Could not check who uses the crest')
+  return Boolean(data)
 }
+
+/** Deletes the file of a crest nobody else was using (see crestInUse). */
+export const deleteReplacedCrest = (url: string) => deleteStorageObject({ bucket: 'world-club-logos', publicUrl: url, context: 'admin-delete-replaced-crest' })
 
 /**
  * Unclaim a world club (admin safety valve)
