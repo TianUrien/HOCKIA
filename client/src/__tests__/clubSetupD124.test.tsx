@@ -165,6 +165,17 @@ describe('ClubSetupFlow (D1.24)', () => {
     expect(db.updates[db.updates.length - 1]).toEqual({ onboarding_completed: true })
   })
 
+  it('a club registered from its shared page has nothing left to link: Continue finishes', async () => {
+    auth.state = { ...auth.state, profile: { ...newClub, current_world_club_id: 'club-1' } }
+    db.rpc.mockImplementation(() => Promise.resolve({ data: { outcome: 'attested' }, error: null }))
+    const onFinished = vi.fn()
+    render(<ClubSetupFlow onFinished={onFinished} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: /18 or over/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(onFinished).toHaveBeenCalled())
+    expect(screen.queryByTestId('link-club-stub')).toBeNull()
+  })
+
   it('linking also completes onboarding; Back returns to step 1', async () => {
     const onFinished = await toStep2()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))

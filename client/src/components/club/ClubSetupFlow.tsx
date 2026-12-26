@@ -147,7 +147,9 @@ export default function ClubSetupFlow({ onFinished }: ClubSetupFlowProps) {
       if (attestError || outcome !== 'attested') throw attestError ?? new Error(`attestation: ${outcome ?? 'no outcome'}`)
       trackDbEvent('onboarding_step', 'profile', user.id, { step: 'form_submitted', role: 'club' })
       await fetchProfile(user.id, { force: true })
-      setStep(2)
+      // Registered from the club's shared page: nothing left to link.
+      if (useAuthStore.getState().profile?.current_world_club_id) await finish()
+      else setStep(2)
     } catch (err) {
       logger.error('[ClubSetup] save failed', err)
       setError(t('clubSetup.errors.saveFailed'))

@@ -36,6 +36,7 @@ import { markOnboardingCompletedOnDevice } from '@/lib/overlaySequence'
 import { legacyWizardDraftKey, parseWizardDraft, serializeWizardDraft, tOnboardingEnglish } from '@/lib/onboardingV2'
 import { Trans } from 'react-i18next'
 import { useOnboardingT } from '@/i18n/ns/onboarding'
+import { clubToRegister, forgetClubToRegister } from '@/lib/clubRegistrationLink'
 import ChooseRoleScreen from '@/components/onboarding/ChooseRoleScreen'
 import { SetupSignOut } from '@/components/onboarding/SetupSignOut'
 import { Button as UiButton } from '@/components/ui/Button'
@@ -51,6 +52,8 @@ import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 // Club set-up (Figma 04 Club D1.24): phone clubs only, in its own chunk.
 const ClubSetupFlow = lazyWithRetry(() => import('@/components/club/ClubSetupFlow'))
+// Confirm your club: only for a person who came from a club's shared page.
+const ConfirmClubScreen = lazyWithRetry(() => import('@/components/onboarding/ConfirmClubScreen'))
 // Player set-up (Figma 04 Player 114:537 / 114:608): own chunk.
 const PlayerSetupFlow = lazyWithRetry(() => import('@/components/onboarding/PlayerSetupFlow'))
 // Coach set-up (Figma New-Hockia D6.5 586:806 / D6.6 586:849): own chunk.
@@ -132,7 +135,14 @@ export default function CompleteProfile() {
   const [creatingProfile, setCreatingProfile] = useState(false)
   
   // Club claim step state (for clubs only)
-  const [showClubClaimStep, setShowClubClaimStep] = useState(true)
+  const [clubStepOpen, setShowClubClaimStep] = useState(true)
+  // An account holds one directory club: once it has it, there is nothing to search.
+  const hasDirectoryClub = profile?.role === 'club' && Boolean(profile.current_world_club_id)
+  const showClubClaimStep = clubStepOpen && !hasDirectoryClub
+  // The club whose shared page this person came from (lib/clubRegistrationLink).
+  const [clubLinkClosed, setClubLinkClosed] = useState(false)
+  const [registeringClub, setRegisteringClub] = useState(false)
+  const linkedClubId = clubLinkClosed ? null : clubToRegister(user)
 
   // Staged wizard state for the umpire flow — splits the single long form into
   // 3 progressive steps (identity → background → role details). Club and brand
@@ -270,16 +280,16 @@ export default function CompleteProfile() {
    * IMPORTANT: Uses mutex ref to prevent race conditions where multiple
    * clicks or re-renders could trigger concurrent profile creation attempts.
    */
-  const handleRoleSelection = async (selectedRole: UserRole) => {
+  const handleRoleSelection = async (selectedRole: UserRole): Promise<boolean> => {
     // Mutex check - prevent concurrent execution
     if (profileCreationMutexRef.current) {
       logger.debug('[COMPLETE_PROFILE] Profile creation already in progress, ignoring duplicate call')
-      return
+      return false
     }
 
     if (!user) {
       setError(t('complete.errors.noSession'))
-      return
+      return false
     }
 
     // Acquire mutex BEFORE any async operation
@@ -305,7 +315,7 @@ export default function CompleteProfile() {
         setSessionExpired(true)
         setError(t('complete.errors.signInExpired'))
         profileCreationMutexRef.current = false
-        return
+        return false
       }
       const createProfile = () => supabase.rpc('create_profile_for_new_user', {
         user_id: user.id,
@@ -321,7 +331,7 @@ export default function CompleteProfile() {
           setSessionExpired(true)
           setError(t('complete.errors.signInExpired'))
           profileCreationMutexRef.current = false
-          return
+          return false
         }
       }
 
@@ -354,8 +364,8 @@ export default function CompleteProfile() {
       if (selectedRole === 'brand') {
         onboardingBreadcrumb('redirect.brand_onboarding', { role: selectedRole })
         navigate('/brands/onboarding')
-        return
       }
+      return true
     } catch (err) {
       captureOnboardingError(err, {
         stage: 'handleRoleSelectionCatch',
@@ -364,6 +374,7 @@ export default function CompleteProfile() {
       setError(err instanceof Error ? err.message : t('complete.errors.createFailed'))
       // Release mutex on error so user can retry
       profileCreationMutexRef.current = false
+      return false
     } finally {
       setCreatingProfile(false)
       // Note: We intentionally do NOT release the mutex on success
@@ -591,6 +602,8 @@ export default function CompleteProfile() {
       mensLeagueDivision: result.menLeagueName || '',
     }))
   }
+
+  const signInAgain = () => { void supabase.auth.signOut().finally(() => navigate('/signin', { replace: true })) }
 
   // Handle club claim step skip
   const handleClubClaimSkip = () => {
@@ -1123,6 +1136,26 @@ export default function CompleteProfile() {
     }
   }
 
+  // Confirm your club takes the place of the role choice and the club search. It
+  // stays on screen while it saves: the profile is read again half way.
+  const profileSettled = !authLoading && !(!profile && (profileStatus === 'fetching' || profileStatus === 'error'))
+  if (user && linkedClubId && !profile?.onboarding_completed && !hasDirectoryClub && (registeringClub || (profileSettled && (!profile || !profile.role || profile.role === 'club')))) {
+    const closeClubLink = () => { forgetClubToRegister(user); setClubLinkClosed(true); setError('') }
+    return (
+      <Suspense fallback={<ScreenLoader />}>
+        <ConfirmClubScreen
+          clubId={linkedClubId}
+          ensureRole={async () => useAuthStore.getState().profile?.role === 'club' || await handleRoleSelection('club')}
+          roleError={error || null}
+          onSignInAgain={sessionExpired ? signInAgain : undefined}
+          onBusy={setRegisteringClub}
+          onRegistered={(result) => { handleClubClaimComplete(result); closeClubLink() }}
+          onNotMine={closeClubLink}
+        />
+      </Suspense>
+    )
+  }
+
   // Show loading while auth is initializing
   if (authLoading || (profileStatus === 'fetching' && !profile)) {
     return (
@@ -1194,10 +1227,10 @@ export default function CompleteProfile() {
     // set-up flow must never run against a row that does not exist.
     return (
       <ChooseRoleScreen
-        onSelect={handleRoleSelection}
+        onSelect={async (role) => { await handleRoleSelection(role) }}
         busy={creatingProfile}
         error={error || null}
-        onSignInAgain={sessionExpired ? () => { void supabase.auth.signOut().finally(() => navigate('/signin', { replace: true })) } : undefined}
+        onSignInAgain={sessionExpired ? signInAgain : undefined}
       />
     )
   }
@@ -1827,7 +1860,7 @@ export default function CompleteProfile() {
             </div>
 
             <div className="flex gap-3 mt-6">
-              {userRole === 'club' && (
+              {userRole === 'club' && !hasDirectoryClub && (
                 <UiButton
                   variant="secondary"
                   onClick={() => setShowClubClaimStep(true)}
