@@ -225,6 +225,16 @@ hold **column-level** SELECT grants on `public.profiles`
   against a table-level grant) and rerun the adversarial read and write
   probes.
 
+### 3.2a An opportunity has no contact email or phone (founder 2026-12-26)
+
+`opportunities.contact_email` and `contact_phone` are retired: anyone could read
+them without an account. They stay, always empty, because installed apps read
+every column in one request and save into them; `ignore_opportunity_contact()`
+keeps nothing of what they send (`20261231100000`). The stored ones were cleared
+without waking the table's triggers (`20261231110000`): copy that pattern for
+any silent change to `opportunities`, since an ordinary UPDATE calls
+`notify-vacancy`. Not to be confused with a profile's own `contact_email`.
+
 ### 3.3 SECURITY DEFINER functions
 
 - 404 migration files define SECURITY DEFINER functions; 455 pin
