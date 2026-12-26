@@ -21,12 +21,12 @@ export const setClubOwner = (club: string, profile: string | null) => call<{ don
 
 /** Takes the crest off for good (see admin_remove_crest_for_good). `delete`: its file has to go now. */
 export const removeCrestForGood = (club: string, old: string, next: string | null, reason: CrestReason | null) => call<{ done: boolean; block?: string; delete?: boolean; notice?: CrestNotice | null }>('admin_remove_crest_for_good', { p_club_id: club, p_old: old, p_new: next, p_reason: reason })
-export const crestNoticeWritten = (id: string) => call<boolean>('admin_crest_notice_written', { p_id: id })
+export const crestNoticeWritten = (id: string) => call<boolean>('admin_crest_notice_written', { p_id: id }, true)
 
 type Done = { done: boolean; block?: string }
 export const listOpenClaims = () => call<OpenClaim[]>('admin_list_open_claims')
 /** How many were marked. */
-export const reviewClaims = (ids: string[]) => call<number>('admin_review_claims', { p_ids: ids })
+export const reviewClaims = (ids: string[]) => call<number>('admin_review_claims', { p_ids: ids }, true)
 export const revokeClaim = (id: string) => call<Done>('admin_revoke_claim', { p_id: id })
 export const listOutsideAccounts = () => call<OutsideAccount[]>('admin_list_outside_accounts')
 /** `apart`: the admin said it is not the similar one. */
@@ -34,11 +34,11 @@ export const addClubForAccount = (profile: string, apart: boolean) => call<Done>
 export const getLeagues = () => call<LeaguesData>('admin_get_leagues')
 export const clubsToAssign = (country: number) => call<ClubToAssign[]>('admin_clubs_to_assign', { p_country_id: country })
 /** How many clubs took it. */
-export const assignLeague = (league: number, women: boolean, men: boolean, clubs: string[]) => call<number>('admin_assign_league', { p_league_id: league, p_women: women, p_men: men, p_club_ids: clubs })
+export const assignLeague = (league: number, women: boolean, men: boolean, clubs: string[]) => call<number>('admin_assign_league', { p_league_id: league, p_women: women, p_men: men, p_club_ids: clubs }, true)
 export const moveLeague = (from: number, to: number) => call<{ done: boolean; clubs?: number }>('admin_move_league', { p_from: from, p_to: to })
 
 export const getClubPairs = () => call<ClubPairs>('admin_get_club_pairs')
-export const setClubsApart = (a: string, b: string, apart: boolean) => call<null>('admin_set_clubs_apart', { p_a: a, p_b: b, p_apart: apart })
+export const setClubsApart = (a: string, b: string, apart: boolean) => call<null>('admin_set_clubs_apart', { p_a: a, p_b: b, p_apart: apart }, true)
 /** `place`: the club whose country and region stay. Null: what the server suggests. */
 export const previewMerge = (kept: string, gone: string, place: string | null) => call<MergePlan>('admin_merge_preview', { p_kept: kept, p_gone: gone, p_place: place })
 export const mergeClubs = (kept: string, gone: string, place: string) => call<Done & { counts?: MergePlan['counts'] }>('admin_merge_clubs', { p_kept: kept, p_gone: gone, p_place: place })
@@ -47,7 +47,7 @@ export interface CrestWithoutColours { kind: 'profile' | 'world_club'; id: strin
 export const listCrestsWithoutColours = () => call<CrestWithoutColours[]>('admin_crest_backfill_candidates', { p_version: CREST_PALETTE_VERSION })
 export const saveCrestColours = (c: CrestWithoutColours, { color, palette }: CrestColors) => {
   const args = { p_crest_url: c.crest_url, p_color: color, p_palette: palette }
-  return c.kind === 'profile' ? call<null>('admin_set_crest_colors', { ...args, p_profile_id: c.id }) : call<null>('admin_set_world_club_crest_colors', { ...args, p_world_club_id: c.id })
+  return c.kind === 'profile' ? call<null>('admin_set_crest_colors', { ...args, p_profile_id: c.id }, true) : call<null>('admin_set_world_club_crest_colors', { ...args, p_world_club_id: c.id }, true)
 }
 
 const SIDE = 1024
