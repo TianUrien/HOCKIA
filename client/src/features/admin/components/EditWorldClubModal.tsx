@@ -14,6 +14,7 @@ import {
   getWorldLeagues,
   createWorldClub,
   updateWorldClub,
+  crestInUse,
   deleteReplacedCrest,
 } from '../api/adminApi'
 import type {
@@ -277,6 +278,8 @@ export function EditWorldClubModal({
           pendingFileRef.current = null
         }
       } else {
+        // Before saving: the new crest replaces the account's photo.
+        const inUse = oldCrest && deleteOldCrest ? await crestInUse(oldCrest, club.id) : false
         // Update existing club
         await updateWorldClub(club.id, {
           club_name: clubName.trim(),
@@ -287,11 +290,10 @@ export function EditWorldClubModal({
           avatar_url: avatarUrl,
         })
         if (oldCrest && deleteOldCrest) {
-          const result = await deleteReplacedCrest(oldCrest)
-          if (result !== 'deleted') {
+          if (inUse || !(await deleteReplacedCrest(oldCrest))) {
             onSaved()
-            setError(result === 'in_use'
-              ? 'El club se guardó, pero el archivo no se borró: una cuenta todavía lo usa como foto. Escríbele para explicarle el motivo y pedirle que la cambie. Si puede ser de un menor o un delito grave, no le escribas y sigue la guía de casos graves en Seguridad.'
+            setError(inUse
+              ? 'El club se guardó, pero el archivo no se borró: una cuenta lo usaba como foto. Escríbele para explicarle el motivo. Si puede ser de un menor o un delito grave, no le escribas y sigue la guía de casos graves en Seguridad.'
               : 'El club se guardó, pero el archivo del escudo anterior no se borró. Prueba otra vez.')
             return
           }
@@ -404,6 +406,9 @@ export function EditWorldClubModal({
                 aria-label="Upload club logo"
               />
             </div>
+            {club?.is_claimed && avatarUrl && avatarUrl !== club.avatar_url && (
+              <p className="mt-3 text-sm text-gray-700">También cambia la foto de la cuenta que lo administra. Al club no se le avisa.</p>
+            )}
             {oldCrest && (
               <label className="mt-3 flex items-start gap-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-900">
                 <input type="checkbox" checked={deleteOldCrest} onChange={(e) => setDeleteOldCrest(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none" />

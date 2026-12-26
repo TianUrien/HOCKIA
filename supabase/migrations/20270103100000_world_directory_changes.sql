@@ -422,9 +422,10 @@ REVOKE ALL ON FUNCTION public.admin_undo_world_change(bigint) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_get_world_changes(uuid, integer, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_undo_world_change(bigint) TO authenticated;
 
--- Does an account or a club still show this file? Definer, so that a hidden
--- account counts too: its photo is not deleted from here without telling it.
-CREATE FUNCTION public.admin_world_crest_in_use(p_url text)
+-- Does an account, or another club, show this file? Asked before the club gets
+-- its new crest: that replaces the account's photo, and the answer would then
+-- always be no. Definer, so that a hidden account counts too.
+CREATE FUNCTION public.admin_world_crest_in_use(p_url text, p_club_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
 STABLE
@@ -434,11 +435,11 @@ AS $$
 BEGIN
   IF NOT public.is_platform_admin() THEN RAISE EXCEPTION 'Unauthorized'; END IF;
   RETURN EXISTS (SELECT 1 FROM profiles WHERE avatar_url = p_url OR avatar_full_url = p_url)
-      OR EXISTS (SELECT 1 FROM world_clubs WHERE avatar_url = p_url);
+      OR EXISTS (SELECT 1 FROM world_clubs WHERE avatar_url = p_url AND id IS DISTINCT FROM p_club_id);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.admin_world_crest_in_use(text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.admin_world_crest_in_use(text) TO authenticated;
+REVOKE ALL ON FUNCTION public.admin_world_crest_in_use(text, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_world_crest_in_use(text, uuid) TO authenticated;
 
 -- The nightly sweep of unused photos, unchanged but for one more source.
 CREATE OR REPLACE FUNCTION public.enqueue_orphaned_storage_objects(p_limit integer DEFAULT 500, p_min_age interval DEFAULT '30 days'::interval)

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorldClub } from '@/features/admin/types'
 
 const api = vi.hoisted(() => ({
-  getAllCountries: vi.fn(), getWorldProvinces: vi.fn(), getWorldLeagues: vi.fn(), createWorldClub: vi.fn(), updateWorldClub: vi.fn(), deleteReplacedCrest: vi.fn(),
+  getAllCountries: vi.fn(), getWorldProvinces: vi.fn(), getWorldLeagues: vi.fn(), createWorldClub: vi.fn(), updateWorldClub: vi.fn(), deleteReplacedCrest: vi.fn(), crestInUse: vi.fn(),
 }))
 vi.mock('@/features/admin/api/adminApi', () => api)
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -80,15 +80,20 @@ describe('the club editor keeps what the club has', () => {
     })
 
     it('is deleted when asked, after saving, and a failure is said', async () => {
-      api.deleteReplacedCrest.mockResolvedValueOnce('failed').mockResolvedValueOnce('in_use')
+      api.crestInUse.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+      api.deleteReplacedCrest.mockResolvedValue(false)
       open()
       fireEvent.click(await screen.findByRole('button', { name: /Remove/ }))
       fireEvent.click(choice()!)
       save()
       expect(await screen.findByText(/el archivo del escudo anterior no se borró/)).toBeInTheDocument()
       expect(api.deleteReplacedCrest).toHaveBeenCalledWith(crest)
+      expect(api.crestInUse).toHaveBeenCalledWith(crest, 'c1')
+      // Asked before saving: saving already changes the account's photo.
+      expect(api.crestInUse.mock.invocationCallOrder[0]).toBeLessThan(api.updateWorldClub.mock.invocationCallOrder[0])
       save()
-      expect(await screen.findByText(/una cuenta todavía lo usa como foto/)).toBeInTheDocument()
+      expect(await screen.findByText(/una cuenta lo usaba como foto/)).toBeInTheDocument()
+      expect(api.deleteReplacedCrest).toHaveBeenCalledTimes(1)
     })
   })
 })
