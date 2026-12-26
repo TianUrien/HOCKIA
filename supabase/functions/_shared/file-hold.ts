@@ -198,7 +198,10 @@ const minorLine = (why: string | null | undefined): string =>
   why === 'age_not_confirmed' ? 'No se le avisa: la cuenta está oculta porque no confirmó su fecha de nacimiento y puede ser de un menor.' : 'No se le avisa: la cuenta está congelada porque puede ser de un menor.'
 /** Said before deciding, in "check". */
 const wouldTell = (hold: Hold): string | undefined => {
-  if (hold.author_minor) return `Si rompe las reglas: ${minorLine(hold.author_minor)} Antes, la autoridad tiene que saberlo: ¿la autoridad sabe que quien lo publicó puede ser menor?`
+  if (hold.author_minor) {
+    const why = hold.author_minor === 'age_not_confirmed' ? 'oculta porque no confirmó su fecha de nacimiento y puede ser de un menor' : 'congelada porque puede ser de un menor'
+    return `La cuenta está ${why}, así que no se le avisa. Antes de decidir: ¿la autoridad sabe que quien lo publicó puede ser menor?`
+  }
   if (hold.author_email === 'both') return 'Si rompe las reglas, recibe un solo email: por el contenido y por su cuenta cerrada.'
   if (hold.author_email === 'content') return 'Si rompe las reglas, recibe un email por el contenido.'
   if (hold.author_email === 'none') return 'Si rompe las reglas, no recibe ningún email: ya lo había quitado, o la cuenta no existe.'

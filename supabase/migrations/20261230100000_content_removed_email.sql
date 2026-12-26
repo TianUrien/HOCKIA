@@ -25,6 +25,10 @@ ALTER TABLE public.file_holds ADD CONSTRAINT file_holds_release_rule CHECK (
 ALTER TABLE public.file_holds DROP CONSTRAINT IF EXISTS file_holds_waiting;
 ALTER TABLE public.file_holds ADD CONSTRAINT file_holds_waiting CHECK (state <> 'waiting' OR breaks_rules IS TRUE);
 
+-- The author may be under 18: the day the authority was told so. Kept with the
+-- case, however it ends.
+ALTER TABLE public.file_holds ADD COLUMN IF NOT EXISTS authority_told_on date;
+
 -- One row per decision. Goes with its hold, 12 months after the answer.
 CREATE TABLE IF NOT EXISTS public.file_hold_notices (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -42,8 +46,6 @@ CREATE TABLE IF NOT EXISTS public.file_hold_notices (
   state            text NOT NULL CHECK (state IN ('later', 'pending', 'sending', 'sent', 'failed', 'refused', 'withheld', 'cancelled')),
   error            text,
   error_at         timestamptz,
-  -- The author may be under 18: the day the authority was told so.
-  authority_told_on date,
   -- The day the founder decided to tell them.
   counted_from     date NOT NULL,
   first_attempt_on date,
@@ -113,9 +115,6 @@ BEGIN
   IF v_section = 9 THEN
     RAISE EXCEPTION 'The section about minors (9) is never named in an email';
   END IF;
-  IF v_later IS NOT NULL AND v_minor IS NOT NULL THEN
-    RAISE EXCEPTION 'Its author may be under 18, so nobody writes to them: leave out notice.later';
-  END IF;
   IF v_later IS NOT NULL AND v_later NOT IN ('authority_silence', 'risk') THEN
     RAISE EXCEPTION 'Telling them later is only for authority_silence or risk';
   END IF;
@@ -125,13 +124,12 @@ BEGIN
   IF v_later = 'risk' AND (v_note IS NULL OR char_length(v_note) NOT BETWEEN 3 AND 1000) THEN
     RAISE EXCEPTION 'Say who is at risk and why (notice.note, internal)';
   END IF;
-  INSERT INTO file_hold_notices (hold_id, profile_id, content, reason_key, terms_section, member_text, language, later_reason, later_asked_on, later_note, state, error, authority_told_on, counted_from)
+  INSERT INTO file_hold_notices (hold_id, profile_id, content, reason_key, terms_section, member_text, language, later_reason, later_asked_on, later_note, state, error, counted_from)
   VALUES (h.id, (SELECT p.id FROM profiles p WHERE p.id = h.account_id),
           CASE WHEN h.subject = 'post' THEN 'post' WHEN h.subject = 'opportunity_cover' THEN 'cover'
                WHEN EXISTS (SELECT 1 FROM file_hold_files f WHERE f.hold_id = h.id AND f.stream_uid IS NOT NULL) THEN 'video' ELSE 'photo' END,
           v_key, v_section, v_text, coalesce(v_lang, 'en'), v_later, (p_notice->>'asked_on')::date, v_note,
-          CASE WHEN v_minor IS NOT NULL THEN 'withheld' WHEN v_later IS NULL THEN 'pending' ELSE 'later' END, v_minor,
-          (p_notice->>'authority_told_on')::date, (now() AT TIME ZONE 'utc')::date);
+          CASE WHEN v_minor IS NOT NULL THEN 'withheld' WHEN v_later IS NULL THEN 'pending' ELSE 'later' END, v_minor, (now() AT TIME ZONE 'utc')::date);
 END;
 $$;
 REVOKE ALL ON FUNCTION public.file_hold_notice_start(uuid, jsonb) FROM PUBLIC, anon, authenticated, service_role;
@@ -152,8 +150,8 @@ BEGIN
   IF h.report_id IS DISTINCT FROM p_report_id THEN RAISE EXCEPTION 'The hold belongs to another report'; END IF;
   IF h.state <> 'waiting' THEN RAISE EXCEPTION 'This hold is %: there is nobody to tell', h.state; END IF;
   UPDATE file_hold_notices
-     SET counted_from = CASE WHEN state = 'later' THEN (now() AT TIME ZONE 'utc')::date ELSE counted_from END,
-         state = CASE WHEN state = 'later' THEN 'pending' ELSE state END
+     SET counted_from = CASE WHEN state IN ('later', 'withheld') THEN (now() AT TIME ZONE 'utc')::date ELSE counted_from END,
+         state = CASE WHEN state IN ('later', 'withheld') THEN 'pending' ELSE state END
    WHERE hold_id = h.id AND (state IN ('later', 'pending', 'failed')
           -- Confirmed as an adult since.
           OR (state = 'withheld' AND profile_id IS NOT NULL AND file_hold_author_minor(profile_id) IS NULL));
@@ -199,7 +197,14 @@ BEGIN
     IF n.state <> 'withheld' THEN
       UPDATE file_hold_notices SET state = 'withheld', error = v_minor, error_at = NULL WHERE id = n.id;
     END IF;
-    IF n.authority_told_on IS NULL THEN UPDATE file_holds SET delete_on = NULL WHERE id = h.id; END IF;
+    IF h.authority_told_on IS NULL THEN UPDATE file_holds SET delete_on = NULL WHERE id = h.id; END IF;
+    RETURN NULL;
+  END IF;
+  -- An adult after all, but the authority asked for silence, or someone is at
+  -- risk: that still holds. No day runs until "notify".
+  IF n.state = 'withheld' AND n.later_reason IS NOT NULL THEN
+    UPDATE file_hold_notices SET state = 'later', error = NULL WHERE id = n.id;
+    UPDATE file_holds SET delete_on = NULL WHERE id = h.id;
     RETURN NULL;
   END IF;
   -- It may have left already: sent again with the same words and the same date.
@@ -454,13 +459,14 @@ BEGIN
     PERFORM file_hold_take_down(h.id, p_admin_id);
     UPDATE file_holds
        SET state = 'waiting', release_result = 'delete', release_reason = p_reason, answer_date = p_answer_date, breaks_rules = true,
+           authority_told_on = coalesce((p_notice->>'authority_told_on')::date, authority_told_on),
            -- Not told yet, on purpose: the 30 days start with the email.
-           delete_on = CASE WHEN p_notice->>'later' IS NULL THEN (now() AT TIME ZONE 'utc')::date + 30 END, case_number = nullif(btrim(p_case_number), ''), released_by = p_admin_id
+           delete_on = CASE WHEN p_notice->>'later' IS NULL OR file_hold_author_minor(h.account_id) IS NOT NULL THEN (now() AT TIME ZONE 'utc')::date + 30 END, case_number = nullif(btrim(p_case_number), ''), released_by = p_admin_id
      WHERE id = h.id;
     PERFORM file_hold_notice_start(h.id, p_notice);
     INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, metadata)
     VALUES (p_admin_id, 'decide_file', 'file_hold', h.id, jsonb_build_object('report_id', h.report_id, 'reason', 'not illegal, breaks our rules', 'answer_date', p_answer_date,
-                                                                               'author', CASE WHEN file_hold_author_minor(h.account_id) IS NOT NULL THEN 'not told: may be under 18' WHEN p_notice->>'later' IS NULL THEN 'told by email' ELSE 'told later: ' || (p_notice->>'later') END));
+                                                                               'author', CASE WHEN file_hold_author_minor(h.account_id) IS NOT NULL THEN 'not told: may be under 18' || coalesce(', and ' || (p_notice->>'later'), '') WHEN p_notice->>'later' IS NULL THEN 'told by email' ELSE 'told later: ' || (p_notice->>'later') END));
     RETURN file_hold_get(h.id);
   END IF;
 
@@ -487,7 +493,7 @@ BEGIN
   END IF;
   UPDATE file_holds
      SET state = 'releasing', release_result = p_result, release_reason = p_reason, answer_date = p_answer_date,
-         breaks_rules = p_breaks_rules,
+         breaks_rules = p_breaks_rules, authority_told_on = coalesce((p_notice->>'authority_told_on')::date, authority_told_on),
          original_gone = CASE WHEN p_result = 'delete' AND p_reason <> 'authority_says_delete' AND v_place = 'gone' THEN true END,
          founder_decided = CASE WHEN p_founder_decided THEN true END,
          case_number = nullif(btrim(p_case_number), ''), released_by = p_admin_id
@@ -543,7 +549,7 @@ BEGIN
   -- until the authority knows it and the founder decides again.
   UPDATE file_holds h SET delete_on = NULL
    WHERE h.state = 'waiting' AND h.breaks_rules AND h.delete_on IS NOT NULL AND file_hold_author_minor(h.account_id) IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM file_hold_notices n WHERE n.hold_id = h.id AND n.state <> 'cancelled' AND n.authority_told_on IS NOT NULL);
+     AND h.authority_told_on IS NULL;
   SELECT array_agg(x.id) INTO v_ids FROM (
     SELECT h.id FROM file_holds h WHERE h.state IN ('waiting', 'releasing') AND h.breaks_rules AND h.delete_on <= (now() AT TIME ZONE 'utc')::date
        -- Never before its author was told, or could not be.

@@ -157,7 +157,7 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
   PERFORM file_hold_undo(h, v_admin, NULL);
   -- the authority was not told, or answered before it was told: refused
-  FOREACH bad IN ARRAY ARRAY['{"reason":"offensive"}', jsonb_build_object('reason', 'offensive', 'authority_told_on', v_today + 1)::text, jsonb_build_object('reason', 'offensive', 'authority_told_on', v_today, 'later', 'risk', 'note', 'probe')::text] LOOP
+  FOREACH bad IN ARRAY ARRAY['{"reason":"offensive"}', jsonb_build_object('reason', 'offensive', 'authority_told_on', v_today + 1)::text] LOOP
     BEGIN PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => bad::jsonb); RAISE EXCEPTION 'FAIL: accepted for a minor %', bad;
     EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
   END LOOP;
@@ -178,6 +178,31 @@ BEGIN
   IF (j->>'delete_on')::date <> v_today + 30 THEN RAISE EXCEPTION 'FAIL: adult %', j; END IF;
   PERFORM file_hold_notice_finish((j->>'notice_id')::uuid, true, NULL, NULL, 'probe-5');
   PERFORM file_hold_undo(h, v_admin, NULL);
+  -- silence asked by the authority about a possible minor: kept once they are an adult
+  UPDATE profiles SET frozen_minor_at = now() WHERE id = v_player;
+  j := file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true,
+                               p_notice => ok || jsonb_build_object('authority_told_on', v_today, 'later', 'authority_silence', 'asked_on', v_today));
+  IF j->'notice'->>'state' <> 'withheld' OR j->'notice'->>'later' <> 'authority_silence' OR (j->>'delete_on')::date <> v_today + 30 THEN RAISE EXCEPTION 'FAIL: silence %', j; END IF;
+  UPDATE profiles SET frozen_minor_at = NULL WHERE id = v_player;
+  j := file_hold_notice_claim(h);
+  IF j IS NOT NULL OR (SELECT delete_on FROM file_holds WHERE id = h) IS NOT NULL OR NOT EXISTS (SELECT 1 FROM file_hold_notices WHERE hold_id = h AND state = 'later') OR file_hold_notices_waiting() <> '{}'::uuid[] THEN RAISE EXCEPTION 'FAIL: the silence was broken'; END IF;
+  PERFORM file_hold_notice_now(h, v_admin, NULL);
+  j := file_hold_notice_claim(h);
+  IF (j->>'delete_on')::date <> v_today + 30 THEN RAISE EXCEPTION 'FAIL: notify after the silence %', j; END IF;
+  PERFORM file_hold_notice_finish((j->>'notice_id')::uuid, true, NULL, NULL, 'probe-7');
+  PERFORM file_hold_undo(h, v_admin, NULL);
+  -- it goes back: the day the authority was told stays with the case
+  UPDATE file_holds SET authority_told_on = NULL WHERE id = h;
+  UPDATE profiles SET frozen_minor_at = now() WHERE id = v_player;
+  BEGIN
+    INSERT INTO gallery_photos (user_id, photo_url, order_index) SELECT v_player, v_url || 'gallery/' || v_player || '/probe-m.jpg', 9 WHERE NOT EXISTS (SELECT 1 FROM gallery_photos WHERE id = v_photo);
+    IF NOT EXISTS (SELECT 1 FROM gallery_photos WHERE id = v_photo) THEN UPDATE gallery_photos SET id = v_photo WHERE user_id = v_player AND photo_url LIKE '%/probe-m.jpg'; END IF;
+    DELETE FROM file_hold_taken t USING file_hold_files f WHERE f.id = t.file_id AND f.hold_id = h;
+    PERFORM file_hold_release_start(h, v_admin, NULL, CASE file_hold_original(h) WHEN 'there' THEN 'return' ELSE 'delete' END, 'authority_says_not_illegal', v_today, false, p_notice => jsonb_build_object('authority_told_on', v_today));
+    IF (SELECT authority_told_on FROM file_holds WHERE id = h) IS DISTINCT FROM v_today THEN RAISE EXCEPTION 'FAIL: the day was forgotten'; END IF;
+    RAISE EXCEPTION 'undo this part';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'undo this part' THEN RAISE; END IF; END;
+  UPDATE profiles SET frozen_minor_at = NULL WHERE id = v_player;
   -- told as an adult, then no birth date in time: nothing is deleted on its day
   PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok);
   j := file_hold_notice_claim(h);

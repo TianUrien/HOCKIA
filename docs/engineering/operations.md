@@ -819,8 +819,9 @@ and goes back. Check the sections again when the Terms are renumbered.
   authority must know it before "not illegal" can be used, because it can change
   its answer. Ask the founder "¿La autoridad sabe que quien lo publicó puede ser
   menor?"; only with a yes, and an answer given after that, add
-  `"authority_told_on":"YYYY-MM-DD"` to `notice`. The 30 days count from the
-  decision. Found out later: the deletion stops by itself, the case is back in
+  `"authority_told_on":"YYYY-MM-DD"` to `notice`: it stays with the case. The 30
+  days count from the decision. If the authority also asked for silence, add
+  `later` as usual: it is kept, and still holds if they turn out to be an adult. Found out later: the deletion stops by itself, the case is back in
   "Conviene mirar", and it needs `undo` and a new decision. Confirmed as an adult
   later: the normal email goes that night, or at once with `notify`, with its 30
   days. An answer from before the account was frozen does not count. Nobody looks
