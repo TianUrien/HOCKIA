@@ -76,44 +76,6 @@ export function EditWorldClubModal({
     }
   }, [])
 
-  const loadProvinces = useCallback(async (cId: number) => {
-    setLoadingProvinces(true)
-    try {
-      const data = await getWorldProvinces(cId)
-      setProvinces(data)
-      // If editing and province doesn't match new country, clear it
-      if (club && club.country_id !== cId) {
-        setProvinceId(null)
-      }
-    } catch (err) {
-      logger.error('[EditWorldClubModal] Failed to load provinces:', err)
-      setProvinces([])
-    } finally {
-      setLoadingProvinces(false)
-    }
-  }, [club])
-
-  const loadLeagues = useCallback(async (cId: number, pId: number | null) => {
-    setLoadingLeagues(true)
-    try {
-      const data = await getWorldLeagues(cId, pId)
-      setLeagues(data)
-      // If leagues don't include current selection, clear it
-      const leagueIds = new Set(data.map(l => l.id))
-      if (menLeagueId && !leagueIds.has(menLeagueId)) {
-        setMenLeagueId(null)
-      }
-      if (womenLeagueId && !leagueIds.has(womenLeagueId)) {
-        setWomenLeagueId(null)
-      }
-    } catch (err) {
-      logger.error('[EditWorldClubModal] Failed to load leagues:', err)
-      setLeagues([])
-    } finally {
-      setLoadingLeagues(false)
-    }
-  }, [menLeagueId, womenLeagueId])
-
   // Initialize form when modal opens or club changes
   useEffect(() => {
     if (isOpen) {
@@ -218,26 +180,44 @@ export function EditWorldClubModal({
     pendingFileRef.current = null
   }
 
-  // Load provinces when country changes
+  // These two only fill the menus. They never touch what is chosen: on the
+  // first render they run before the club's values arrive, and emptying the
+  // region and the leagues there saved the club without them. Choosing another
+  // country or region clears what depends on it, below.
   useEffect(() => {
-    if (countryId) {
-      loadProvinces(countryId)
-    } else {
-      setProvinces([])
-      setProvinceId(null)
-    }
-  }, [countryId, loadProvinces])
+    setProvinces([])
+    if (!countryId) return
+    let current = true
+    setLoadingProvinces(true)
+    getWorldProvinces(countryId)
+      .then((data) => { if (current) setProvinces(data) })
+      .catch((err) => logger.error('[EditWorldClubModal] Failed to load provinces:', err))
+      .finally(() => { if (current) setLoadingProvinces(false) })
+    return () => { current = false }
+  }, [countryId])
 
-  // Load leagues when country/province changes
   useEffect(() => {
-    if (countryId) {
-      loadLeagues(countryId, provinceId)
-    } else {
-      setLeagues([])
-      setMenLeagueId(null)
-      setWomenLeagueId(null)
-    }
-  }, [countryId, provinceId, loadLeagues])
+    setLeagues([])
+    if (!countryId) return
+    let current = true
+    setLoadingLeagues(true)
+    getWorldLeagues(countryId, provinceId)
+      .then((data) => { if (current) setLeagues(data) })
+      .catch((err) => logger.error('[EditWorldClubModal] Failed to load leagues:', err))
+      .finally(() => { if (current) setLoadingLeagues(false) })
+    return () => { current = false }
+  }, [countryId, provinceId])
+
+  // What the club has saved stays in its menu even when the list lacks it (it
+  // did not load, or the league belongs to another region), so the menu never
+  // shows "none" over a value that will be saved.
+  const withSaved = <T extends { id: number; name: string }>(list: T[], chosen: number | null, savedId?: number | null, savedName?: string | null) =>
+    chosen && chosen === savedId && !list.some((o) => o.id === chosen)
+      ? [{ id: chosen, name: savedName ?? 'Current value' } as T, ...list]
+      : list
+  const regionOptions = withSaved(provinces, provinceId, club?.province_id, club?.province_name)
+  const womenLeagueOptions = withSaved(leagues, womenLeagueId, club?.women_league_id, club?.women_league_name)
+  const menLeagueOptions = withSaved(leagues, menLeagueId, club?.men_league_id, club?.men_league_name)
 
   const handleCountryChange = (value: string) => {
     const id = value ? parseInt(value, 10) : null
@@ -334,7 +314,7 @@ export function EditWorldClubModal({
 
   if (!isOpen) return null
 
-  const hasProvinces = provinces.length > 0
+  const hasProvinces = regionOptions.length > 0
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -492,7 +472,7 @@ export function EditWorldClubModal({
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-transparent"
                 >
                   <option value="">No region / National</option>
-                  {provinces.map((p) => (
+                  {regionOptions.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
@@ -519,7 +499,7 @@ export function EditWorldClubModal({
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Loading leagues...
                   </div>
-                ) : leagues.length > 0 ? (
+                ) : womenLeagueOptions.length > 0 ? (
                   <select
                     id="club-women-league"
                     value={womenLeagueId ?? ''}
@@ -527,7 +507,7 @@ export function EditWorldClubModal({
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-transparent"
                   >
                     <option value="">None / Not applicable</option>
-                    {leagues.map((l) => (
+                    {womenLeagueOptions.map((l) => (
                       <option key={l.id} value={l.id}>
                         {l.name} {l.tier ? `(Tier ${l.tier})` : ''}
                       </option>
@@ -550,7 +530,7 @@ export function EditWorldClubModal({
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Loading leagues...
                   </div>
-                ) : leagues.length > 0 ? (
+                ) : menLeagueOptions.length > 0 ? (
                   <select
                     id="club-men-league"
                     value={menLeagueId ?? ''}
@@ -558,7 +538,7 @@ export function EditWorldClubModal({
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-purple-500 focus:border-transparent"
                   >
                     <option value="">None / Not applicable</option>
-                    {leagues.map((l) => (
+                    {menLeagueOptions.map((l) => (
                       <option key={l.id} value={l.id}>
                         {l.name} {l.tier ? `(Tier ${l.tier})` : ''}
                       </option>

@@ -118,9 +118,11 @@
       "title": "Qué puede quedar",
       "item1": "El registro de los emails que te enviamos, con tu dirección",
       "item2": "Si bloqueamos tu cuenta: tu email mientras siga bloqueada, y el motivo hasta 12 meses",
-      "item3": "Copias de seguridad y registros de envío de nuestros proveedores, normalmente hasta 40 días",
-      "item4": "Datos de uso, y tu respuesta si nos contaste por qué te fuiste, sin tu nombre ni tu cuenta",
-      "item5": "Lo que la ley nos obligue a guardar"
+      "item3": "Si alguien reportó tu cuenta: el reporte, hasta 12 meses, o más en casos graves. Si reportaste a alguien: tu reporte, sin tu nombre, por el mismo tiempo",
+      "item4": "Si revisamos o quitamos una oportunidad tuya: una copia, hasta 12 meses",
+      "item5": "Copias de seguridad y registros de envío de nuestros proveedores, normalmente hasta 40 días",
+      "item6": "Datos de uso, y tu respuesta si nos contaste por qué te fuiste, sin tu nombre ni tu cuenta",
+      "item7": "Lo que la ley nos obligue a guardar"
     },
     "some": {
       "title": "¿Solo quieres borrar una parte?",
