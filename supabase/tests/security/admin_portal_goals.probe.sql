@@ -16,6 +16,7 @@ BEGIN
   UPDATE profiles SET is_test_account = false WHERE id IN (v_club, v_player);
   -- The club starts with nothing published.
   UPDATE opportunities SET published_at = NULL WHERE club_id = v_club;
+  DELETE FROM opportunity_first_publications f USING opportunities o WHERE o.id = f.opportunity_id AND o.club_id = v_club;
   PERFORM set_config('request.jwt.claims', v_admin, true);
   j := public.admin_get_goals(); t := public.admin_get_today();
   r := r || 'blocks=' || (SELECT count(*) FROM jsonb_each(j) e WHERE e.key IN ('path','answers','return','publishers') AND e.value <> 'null'::jsonb) || '; ';
@@ -33,7 +34,9 @@ BEGIN
   UPDATE opportunities SET published_at = date_trunc('month', now()) WHERE id = ANY (ids);
   j := public.admin_get_goals();
   IF (j->'publishers'->>'once')::int <> o0 + 1 OR (j->'publishers'->>'twice')::int <> n0 THEN RAISE EXCEPTION 'FAIL: same month twice'; END IF;
-  UPDATE opportunities SET published_at = date_trunc('month', now()) - interval '40 days' WHERE id = ids[2];
+  -- First published 40 days ago and reopened this month: the first date counts.
+  DELETE FROM opportunity_first_publications WHERE opportunity_id = ids[2];
+  INSERT INTO opportunity_first_publications (opportunity_id, first_published_at) VALUES (ids[2], date_trunc('month', now()) - interval '40 days');
   j := public.admin_get_goals();
   IF (j->'publishers'->>'once')::int <> o0 OR (j->'publishers'->>'twice')::int <> n0 + 1 THEN RAISE EXCEPTION 'FAIL: two months'; END IF;
   -- Only the removal function may set the mark: the guard is off inside this transaction.

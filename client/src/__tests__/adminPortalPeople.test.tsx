@@ -21,7 +21,7 @@ const USERS: UsersData = {
   countries: { players: 682, clubs: 76, rows: ([['AR', 149, 2], ['AU', 60, 23], ['GB', 60, 11], ['ZA', 47, 1], ['PK', 35, 2], ['ES', 28, 4], ['IT', 27, 9]] as const).map(([country, players, clubs]) => ({ country, players, clubs })) },
   signup: { now: { started: 585, chose: 544, finished: 474 }, before: { started: 97, chose: 88, finished: 68 } },
   origins: { unknown_ios: 207, google_play: 78, social: 77, unknown_web: 73, search: 28, other: 10 },
-  joined: { now: 473, before: 88, known: 193, known_before: 60 },
+  joined: { now: 473, before: 88, told: 266, known: 193, told_before: 54, known_before: 43 },
   roles: { player: 680, coach: 120, club: 76, brand: 11, umpire: 2 },
   months: [['06', 13], ['07', 39], ['08', 28], ['09', 29], ['10', 50], ['11', 72], ['12', 461]].map(([m, n]) => ({ month: `2026-${m}-01`, n: n as number })),
   unfinished: { total: 93, by_reminders: [13, 15, 37, 28] },
@@ -73,8 +73,9 @@ describe('Usuarios rules', () => {
   })
   it('new members and known origin are judged against the 30 days before', () => {
     expect(joinedCard(USERS.joined!)).toEqual({ title: '473 miembros nuevos en 30 días', before: 'Los 30 días anteriores: 88.', verdict: 'green' })
-    expect(knownOrigin(USERS.joined!)).toEqual({ before: 'Sabemos el origen del 41%. Los 30 días anteriores: 68%.', verdict: 'red' })
-    expect(knownOrigin({ now: 473, before: 20, known: 193, known_before: 10 })).toEqual({ before: null, verdict: null })
+    expect(knownOrigin(USERS.joined!)).toEqual({ title: 'Sin contar iPhone, sabemos de dónde viene el 73%', before: 'Los 30 días anteriores: 80%.', verdict: 'yellow' })
+    expect(knownOrigin({ ...USERS.joined!, told_before: 20, known_before: 10 })).toMatchObject({ before: null, verdict: null })
+    expect(knownOrigin({ ...USERS.joined!, told: 12, known: 3 })).toEqual({ title: null, before: null, verdict: null })
   })
   it('percent never says 0% or 100% when it is not', () => {
     expect([percent(3, 1560), percent(999, 1000), percent(0, 10), percent(10, 10), percent(1, 0)]).toEqual(['<1%', '>99%', '0%', '100%', null])

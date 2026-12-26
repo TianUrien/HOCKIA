@@ -12,8 +12,8 @@ export interface UsersData {
   countries: { players: number; clubs: number; rows: { country: string; players: number; clubs: number }[] } | null
   signup: { now: Signup; before: Signup } | null
   origins: Partial<Record<Origin, number>> | null
-  /** Members of the last 30 days and of the 30 before, and how many of each have a known origin. */
-  joined: { now: number; before: number; known: number; known_before: number } | null
+  /** Members of the last 30 days and of the 30 before. `told`: those not on an iPhone, and of how many we know the origin. */
+  joined: { now: number; before: number; told: number; known: number; told_before: number; known_before: number } | null
   roles: Partial<Record<string, number>> | null
   months: { month: string; n: number }[] | null
   unfinished: { total: number; by_reminders: number[] } | null
@@ -38,7 +38,7 @@ export interface GenderData {
   months: { month: string; men: number; women: number }[]
 }
 
-export interface Row { label: string; n: number; tone?: 'muted' | 'green'; outside?: boolean }
+export interface Row { label: string; n: number; tone?: 'muted' | 'green' }
 
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`)
 const clubs = (k: number) => (k === 1 ? '1 club' : `${n(k)} clubes`)
@@ -99,10 +99,10 @@ export function joinedCard(j: NonNullable<UsersData['joined']>): { title: string
   return { title: j.now === 1 ? '1 miembro nuevo en 30 días' : `${n(j.now)} miembros nuevos en 30 días`, before: `Los 30 días anteriores: ${n(j.before)}.`, verdict: verdict(j.now, j.before) }
 }
 
-/** Share with a known origin: higher is better, against the 30 days before. */
-export function knownOrigin(j: NonNullable<UsersData['joined']>): { before: string | null; verdict: Verdict | null } {
-  const now = per100(j.known, j.now); const before = per100(j.known_before, j.before)
-  return { before: before == null ? null : `Sabemos el origen del ${percent(j.known, j.now)}. Los 30 días anteriores: ${before}%.`, verdict: now == null ? null : verdict(now, before) }
+/** Share with a known origin, iPhone left out (Apple never says): higher is better, against the 30 days before. */
+export function knownOrigin(j: NonNullable<UsersData['joined']>): { title: string | null; before: string | null; verdict: Verdict | null } {
+  const now = per100(j.known, j.told); const before = per100(j.known_before, j.told_before)
+  return { title: now == null ? null : `Sin contar iPhone, sabemos de dónde viene el ${now}%`, before: now == null || before == null ? null : `Los 30 días anteriores: ${before}%.`, verdict: now == null ? null : verdict(now, before) }
 }
 
 export function originsCard(o: NonNullable<UsersData['origins']>): { title: string; total: number; rows: Row[]; todo: string | null } {
@@ -151,7 +151,7 @@ export function devicesCard(d: NonNullable<UsersData['devices']>): { title: stri
   const rate = per100(d.ios, known)
   return {
     title: rate == null ? 'Desde qué dispositivo entran' : `El ${rate}% usa iPhone`,
-    rows: [{ label: 'iPhone', n: d.ios }, { label: 'Android', n: d.android }, { label: 'Computadora', n: d.desktop }, { label: 'Sin dato', n: d.unknown, tone: 'muted', outside: true }],
+    rows: [{ label: 'iPhone', n: d.ios }, { label: 'Android', n: d.android }, { label: 'Computadora', n: d.desktop }],
     known,
     todo: d.browser > 0 ? 'invitar a instalar la app a quienes entran con el navegador.' : null,
   }

@@ -82,11 +82,14 @@ BEGIN
   -- opportunities we removed.
   BEGIN
     WITH published AS MATERIALIZED (
-      SELECT DISTINCT o.club_id, date_trunc('month', timezone('utc', o.published_at))::date AS month
+      -- The first time it was published: published_at is written again each
+      -- time a closed opportunity reopens, and would move past months.
+      SELECT DISTINCT o.club_id, date_trunc('month', timezone('utc', coalesce(f.first_published_at, o.published_at)))::date AS month
         FROM opportunities o JOIN profiles p ON p.id = o.club_id
+        LEFT JOIN opportunity_first_publications f ON f.opportunity_id = o.id
        WHERE p.role IN ('club', 'coach')
          AND NOT coalesce(p.is_test_account, false) AND NOT coalesce(p.is_blocked, false) AND p.frozen_minor_at IS NULL
-         AND o.published_at IS NOT NULL AND o.status IN ('open', 'closed') AND o.taken_down_at IS NULL
+         AND coalesce(f.first_published_at, o.published_at) IS NOT NULL AND o.status IN ('open', 'closed') AND o.taken_down_at IS NULL
     ),
     per AS (SELECT club_id, count(*) AS months FROM published GROUP BY club_id)
     SELECT jsonb_build_object(

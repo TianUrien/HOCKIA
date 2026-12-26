@@ -99,12 +99,15 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN v_origins := NULL;
   END;
 
-  -- The same 30 days against the 30 before: how many, and of how many we know the origin.
+  -- The same 30 days against the 30 before: how many, and of how many we know
+  -- the origin. Sign-ups on iPhone stay out of the second part: Apple never
+  -- says where a download came from, so nobody could improve that number.
   BEGIN
     SELECT jsonb_build_object('now', count(*) FILTER (WHERE recent), 'before', count(*) FILTER (WHERE NOT recent),
-                              'known', count(*) FILTER (WHERE recent AND known), 'known_before', count(*) FILTER (WHERE NOT recent AND known))
+                              'told', count(*) FILTER (WHERE recent AND NOT iphone), 'known', count(*) FILTER (WHERE recent AND NOT iphone AND known),
+                              'told_before', count(*) FILTER (WHERE NOT recent AND NOT iphone), 'known_before', count(*) FILTER (WHERE NOT recent AND NOT iphone AND known))
       INTO v_joined
-      FROM (SELECT (timezone('utc', joined_at))::date >= v_today - 30 AS recent, origin NOT IN ('unknown', 'direct') AS known
+      FROM (SELECT (timezone('utc', joined_at))::date >= v_today - 30 AS recent, origin NOT IN ('unknown', 'direct') AS known, signup_platform IS NOT DISTINCT FROM 'ios' AS iphone
               FROM admin_base_members()
              WHERE (timezone('utc', joined_at))::date >= v_today - 60 AND (timezone('utc', joined_at))::date < v_today) x;
   EXCEPTION WHEN OTHERS THEN v_joined := NULL;

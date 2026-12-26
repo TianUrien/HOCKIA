@@ -107,7 +107,7 @@ function Origins({ o, j }: { o: UsersData['origins']; j: UsersData['joined'] }) 
   const card = originsCard(o)
   const known = j && knownOrigin(j)
   return (
-    <TitledCard label="Cómo llegaron en 30 días" title={card.title} explanation={WHY.origins} chip={known && <Chip tone={known.verdict} against="before" />}>
+    <TitledCard label="Cómo llegaron en 30 días" title={known?.title ?? card.title} explanation={WHY.origins} chip={known && <Chip tone={known.verdict} against="before" />}>
       {known?.before && <p className={sub}>{known.before}</p>}
       <RowBars rows={card.rows} of={card.total} />
       <Todo text={card.todo} />
@@ -138,9 +138,10 @@ function Devices({ v }: { v: UsersData['devices'] }) {
   if (!v) return <Unread label="Desde qué dispositivo entran" />
   const card = devicesCard(v)
   return (
-    <TitledCard label="Desde qué dispositivo entran" title={card.title} explanation={WHY.devices}>
-      <p className={sub}>Entraron {n(v.active)} miembros en 30 días. De {n(card.known)} sabemos el dispositivo. Una persona puede usar más de uno.</p>
+    <TitledCard label="Desde qué dispositivo entran" title={card.title} explanation={WHY.devices} chip={<Chip tone={null} against="before" empty="Sin comparación" />}>
+      <p className={sub}>De los {n(card.known)} que entraron en 30 días y sabemos con qué. Una persona puede usar más de uno.</p>
       <RowBars rows={card.rows} of={card.known} />
+      {v.unknown > 0 && <p className={sub}>{v.unknown === 1 ? 'De otra persona' : `De otros ${n(v.unknown)}`} no sabemos el dispositivo.</p>}
       <h3 className={part}>En el teléfono, la última vez entraron con</h3>
       <SplitBar parts={[{ label: 'La app', n: v.app, color: '#6C2BD9' }, { label: 'El navegador', n: v.browser, color: '#C9B2F2' }]} />
       <Todo text={card.todo} />

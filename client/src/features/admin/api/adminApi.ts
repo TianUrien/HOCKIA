@@ -36,6 +36,7 @@ import type {
   MonthlyReportData,
   DevicePlatformFilter,
   DeviceUsersResult,
+  Ga4FunnelData,
 } from '../types'
 
 // Helper to call RPC functions that aren't in generated types yet
@@ -2739,4 +2740,38 @@ export async function getAuthAttempts(hours: number): Promise<AuthAttemptsSummar
   const { data, error } = await adminRpc('admin_get_auth_attempts', { p_hours: hours })
   if (error) throw new Error(`Failed to get sign-in traffic: ${error.message}`)
   return data as AuthAttemptsSummary
+}
+
+/**
+ * GA4 anonymous top-of-funnel (Phase 1C). Calls the ga4-funnel edge function
+ * (admin-gated). Returns a not-configured sentinel until the GA4 secrets are set.
+ */
+export async function getGa4Funnel(days = 30): Promise<Ga4FunnelData> {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) throw new Error('No active session')
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/ga4-funnel`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${session.access_token}`,
+      'apikey': SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify({ days }),
+  })
+  if (!response.ok) throw new Error(`GA4 funnel request failed: ${response.status}`)
+  return await response.json() as Ga4FunnelData
+}
+
+/** Phase 3E — Notification CTR per notification kind. */
+export interface NotificationCtrRow {
+  kind: string
+  sent_count: number
+  click_count: number
+  ctr_pct: number
+}
+
+export async function getNotificationCtr(days = 30): Promise<NotificationCtrRow[]> {
+  const { data, error } = await adminRpc('admin_get_notification_ctr', { p_days: days })
+  if (error) throw new Error(`Failed to get notification CTR: ${error.message}`)
+  return (data ?? []) as NotificationCtrRow[]
 }

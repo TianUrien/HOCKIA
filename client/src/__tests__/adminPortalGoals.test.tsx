@@ -34,7 +34,8 @@ beforeEach(() => { getToday.mockReset().mockResolvedValue(TODAY); getGoals.mockR
 describe('Objetivos rules', () => {
   it('ten signings are not enough in fewer than three countries', () => {
     const s = { goal: 10, confirmed: 10, accepted_unconfirmed: 0 }
-    expect(signingsGoal(s, 2)).toMatchObject({ verdict: 'yellow', left: 'Faltan países' })
+    expect(signingsGoal(s, 2)).toMatchObject({ verdict: 'yellow', left: 'Falta 1 país' })
+    expect(signingsGoal(s, 1)).toMatchObject({ verdict: 'yellow', left: 'Faltan 2 países' })
     expect(signingsGoal(s, 3)).toMatchObject({ verdict: 'green', left: 'Meta alcanzada' })
     expect(signingsGoal(s, null)).toMatchObject({ verdict: null, left: null })
     expect(signingsGoal({ ...s, confirmed: 9 }, 3)).toMatchObject({ verdict: 'yellow', left: 'Falta 1' })
@@ -81,6 +82,10 @@ describe('Objetivos page', () => {
     expect(within(card).getByText('Faltan 19 puntos')).toBeInTheDocument()
     expect(within(card).getByText(/octubre/i, { selector: 'li' })).toHaveTextContent('octubre: 56% (31 de 55)')
     expect(screen.getAllByText('No empezó')).toHaveLength(2)
+    const line = within(card).getByTestId('bar-detail')
+    expect(line).toBeEmptyDOMElement()
+    fireEvent.click(within(card).getByText('56%'))
+    expect(line).toHaveTextContent('Octubre: 31 de 55')
     fireEvent.click(within(card).getByRole('button', { name: /^Explicación de/ }))
     expect(await screen.findByText('Hoy: 41%. Meta: 60%')).toBeInTheDocument()
     expect(screen.getByText(/8 tienen 453 de las 654 postulaciones en espera/)).toBeInTheDocument()
