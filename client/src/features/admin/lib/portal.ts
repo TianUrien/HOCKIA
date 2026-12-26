@@ -227,9 +227,9 @@ export const SECTIONS: PortalSection[] = [
     { path: '/admin/monthly-report', label: 'Informe mensual', detail: 'El resumen de cada mes' },
   ] },
   { key: 'objetivos', label: 'Objetivos', detail: 'Las metas al 31 de marzo', to: '/admin/goals', old: [] },
-  { key: 'usuarios', label: 'Usuarios', detail: 'Quiénes son, de dónde vienen, dónde se traban', to: waiting('usuarios'), old: [
+  { key: 'usuarios', label: 'Usuarios', detail: 'Quiénes son, de dónde vienen, dónde se traban', to: '/admin/people', old: [
     { path: '/admin/users', label: 'Análisis de oportunidades', detail: 'Jugadores, clubes y marcas' },
-    { path: '/admin/countries', label: 'Países', detail: 'Miembros por país' },
+    { path: '/admin/countries', label: 'Nacionalidades', detail: 'Doble nacionalidad y pasaporte europeo' },
     { path: '/admin/attribution', label: 'Origen', detail: 'De dónde llegan' },
     { path: '/admin/ecosystem', label: 'Alcance', detail: 'Cuánto del hockey del mundo está en Hockia' },
   ] },
@@ -285,6 +285,7 @@ export function sectionOf(pathname: string, search: string): PortalSection['key'
   }
   if (pathname.startsWith('/admin/opportunities')) return 'oportunidades'
   if (pathname.startsWith('/admin/world')) return 'clubes'
+  if (pathname.startsWith('/admin/people')) return 'usuarios'
   for (const section of SECTIONS) {
     if (section.to === pathname || section.old.some((page) => pathname.startsWith(page.path))) return section.key
   }

@@ -319,6 +319,8 @@ export interface ProfileSearchParams {
   onboarding_completed?: boolean
   /** Non-test profiles that signed up >= 7 days ago with zero value-actions. */
   zero_activity?: boolean
+  /** The two lists Usuarios links to. Never under-18s, blocked or test accounts. */
+  group?: 'unfinished' | 'no_birth_date'
   limit?: number
   offset?: number
 }

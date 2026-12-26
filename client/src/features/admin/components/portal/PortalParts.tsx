@@ -3,6 +3,7 @@
  * speaks alone: each status has its own icon and its words.
  */
 import { useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { blockLabels, monthName, n, shortMonth, verdictWords, type Verdict } from '../../lib/portal'
 
@@ -131,6 +132,97 @@ export function RowBars({ rows }: { rows: { label: string; n: number; tone?: 'mu
       ))}
     </dl>
   )
+}
+
+/** One bar split in parts, with its numbers under it. */
+export function SplitBar({ parts }: { parts: { label: string; n: number; color: string }[] }) {
+  return (
+    <div className="mt-3.5">
+      <div className="flex h-[30px] gap-1" aria-hidden="true">
+        {parts.filter((p) => p.n > 0).map((p) => <span key={p.label} className="rounded-md" style={{ flex: `${p.n} 1 0`, minWidth: 8, background: p.color }} />)}
+      </div>
+      <dl className="mt-3 flex flex-wrap gap-x-7 gap-y-2 text-[16px] text-[#3F3F49]">
+        {parts.map((p) => (
+          <div key={p.label} className="flex items-center gap-2">
+            <span className="h-3.5 w-3.5 flex-none rounded" style={{ background: p.color }} aria-hidden="true" />
+            <dt>{p.label}:</dt><dd className="font-bold">{n(p.n)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+/** A number judged inside a table. The icon and a word for screen readers say it too. */
+export function Judged({ value, tone }: { value: string; tone: Verdict | null }) {
+  return (
+    <span className={`inline-flex h-[30px] items-center gap-[7px] whitespace-nowrap rounded-full pr-[13px] text-[15.5px] font-bold ${tone ? `pl-[9px] ${CHIP[tone]}` : 'bg-[#ECECF1] pl-[13px] text-[#4A4A55]'}`}>
+      {tone && <StatusIcon tone={tone} />}
+      {value}
+      {tone && <span className="sr-only">, {tone === 'green' ? 'bien' : tone === 'yellow' ? 'regular' : 'mal'}</span>}
+    </span>
+  )
+}
+
+/** Card with its grey label, a sentence and the "i". */
+export function TitledCard({ label, title, explanation, chip, children }: { label: string; title?: string; explanation: Explanation; chip?: ReactNode; children: ReactNode }) {
+  return (
+    <Card>
+      <div className="flex min-h-[44px] items-center gap-3">
+        <h2 className="flex-1 text-[15.5px] font-semibold leading-snug text-[#5B5B66]">{label}</h2>
+        {chip}
+        <InfoButton explanation={explanation} />
+      </div>
+      {title && <p className="text-[21px] font-bold leading-snug tracking-[-0.015em]">{title}</p>}
+      {children}
+    </Card>
+  )
+}
+
+/** "Qué hacer: ..." under a line. Nothing when there is nothing to do. */
+export function Todo({ text }: { text: string | null }) {
+  return text ? <p className="mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]"><b>Qué hacer:</b> {text}</p> : null
+}
+
+export const pillLink = 'mt-4 inline-flex min-h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]'
+
+/** The first column is left; the rest go right. On a phone the table scrolls inside its card. */
+export function DataTable({ head, rows, caption, minWidth }: { head: string[]; rows: { key: string; cells: ReactNode[] }[]; caption: string; minWidth?: number }) {
+  return (
+    <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0" tabIndex={minWidth ? 0 : undefined} role={minWidth ? 'region' : undefined} aria-label={minWidth ? caption : undefined}>
+      <table className="mt-3 w-full border-collapse text-[16px]" style={{ minWidth }}>
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr className="border-b border-[#DEDEE4] text-[14.5px] text-[#5B5B66]">
+            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-3 text-left' : 'pl-3 text-right'}`}>{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key} className="border-b border-[#ECECF1] last:border-0">
+              {row.cells.map((cell, i) => i === 0
+                ? <th key={i} scope="row" className="py-3 pr-3 text-left font-normal leading-snug">{cell}</th>
+                : <td key={i} className="whitespace-nowrap py-2.5 pl-3 text-right font-bold">{cell}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function BackToPeople() {
+  return <Link to="/admin/people" className="-mt-2 inline-flex min-h-11 items-center text-[16px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]"><span aria-hidden="true">‹&nbsp;</span>Usuarios</Link>
+}
+
+export function PageState({ failed, retry }: { failed: boolean; retry: () => void }) {
+  return failed ? (
+    <Card>
+      <p className="text-[21px] font-bold tracking-[-0.015em]">No se pudo calcular</p>
+      <p className="mt-1 text-[15.5px] text-[#5B5B66]">No se pudieron leer los números. Nada se perdió.</p>
+      <button type="button" onClick={retry} className={pillLink}>Probar de nuevo</button>
+    </Card>
+  ) : <Card><p className="text-[15.5px] text-[#5B5B66]" role="status">Cargando.</p></Card>
 }
 
 /** Seven 7-day blocks; the latest in solid violet. A list says the same for screen readers. */

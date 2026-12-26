@@ -160,6 +160,8 @@ export async function searchProfiles(params: ProfileSearchParams): Promise<{
     p_zero_activity: params.zero_activity ?? null,
     p_limit: params.limit || 50,
     p_offset: params.offset || 0,
+    // Sent only when used: the rest of the directory works without it.
+    ...(params.group ? { p_group: params.group } : {}),
   })
   if (error) throw new Error(`Failed to search profiles: ${error.message}`)
   
