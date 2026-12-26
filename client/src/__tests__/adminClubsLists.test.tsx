@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { assignedText, canTake, missingLeagues, shortDate, splitClaims, whyInUse, type League, type LeaguesData, type OpenClaim, type OutsideAccount } from '@/features/admin/lib/clubsPage'
+import { assignedText, canTake, countryNote, elsewhereText, missingLeagues, shortDate, splitClaims, whyInUse, type League, type LeaguesData, type OpenClaim, type OutsideAccount } from '@/features/admin/lib/clubsPage'
 
 const api = vi.hoisted(() => ({ listOpenClaims: vi.fn(), reviewClaims: vi.fn(), revokeClaim: vi.fn(), setClubOwner: vi.fn(), listOutsideAccounts: vi.fn(), addClubForAccount: vi.fn(), getLeagues: vi.fn(), clubsToAssign: vi.fn(), assignLeague: vi.fn(), moveLeague: vi.fn(), getClub: vi.fn() }))
 const admin = vi.hoisted(() => ({ getAllCountries: vi.fn(), createWorldLeague: vi.fn(), updateWorldLeague: vi.fn(), deleteWorldLeague: vi.fn(), createWorldProvince: vi.fn(), updateWorldProvince: vi.fn(), deleteWorldProvince: vi.fn() }))
@@ -39,11 +39,16 @@ describe('the words of the lists', () => {
     expect(shortDate('2026-12-23T12:00:00Z', new Date('2026-12-26'))).toBe('23 de diciembre')
     expect(shortDate('2025-12-23T12:00:00Z', new Date('2026-12-26'))).toBe('23 de diciembre de 2025')
     const m = missingLeagues(LEAGUES)
-    expect(m.title).toBe('A 52 de 100 clubes les falta la liga'); expect(m.detail).toContain('47 están en países que ya tienen ligas cargadas')
+    expect(m.title).toBe('Al 52% de los clubes le falta la liga'); expect(m.detail).toBe('52 de 100. 47 están en países con ligas cargadas. Puedes asignarlas a varios clubes a la vez.')
+    expect(countryNote(LEAGUES.countries[0], LEAGUES.leagues)).toBe('30 clubes sin liga.')
+    expect(countryNote(LEAGUES.countries[0], [LEAGUES.leagues[2], league(4, { region_id: 9, region: 'Sur' })])).toBe('30 clubes sin liga. Las ligas cargadas son de Norte y Sur.')
     const clubs = [{ id: 'a', name: 'A', crest: null, region_id: null, women: false, men: false }, { id: 'b', name: 'B', crest: null, region_id: 8, women: false, men: false }, { id: 'c', name: 'C', crest: null, region_id: null, women: true, men: false }]
-    expect(canTake(clubs, LEAGUES.leagues[0], true, true).map((c) => c.id)).toEqual(['a'])
-    expect(canTake(clubs, LEAGUES.leagues[0], false, true).map((c) => c.id)).toEqual(['a', 'c'])
-    expect(canTake(clubs, LEAGUES.leagues[2], true, true).map((c) => c.id)).toEqual(['a', 'b'])
+    const ids = (l: League, women: boolean, men: boolean) => { const p = canTake(clubs, l, women, men); return [p.here.map((c) => c.id), p.nowhere.map((c) => c.id), p.elsewhere] }
+    expect(ids(LEAGUES.leagues[0], true, true)).toEqual([['a'], [], 1])
+    expect(ids(LEAGUES.leagues[0], false, true)).toEqual([['a', 'c'], [], 1])
+    expect(ids(LEAGUES.leagues[2], true, true)).toEqual([['b'], ['a'], 0])
+    expect(elsewhereText(12, LEAGUES.leagues[2])).toBe('12 clubes no aparecen porque son de otra región.')
+    expect(elsewhereText(1, LEAGUES.leagues[0])).toBe('1 club no aparece porque tiene una región, y esta liga es de todo el país.')
     expect(assignedText(2, 3, 'Liga 1')).toBe('Listo. 2 clubes en Liga 1. 1 quedó igual: ya tenía liga o hay otro con el mismo nombre en esa región.')
     expect(whyInUse('región', { clubs: 2, others: 0, leagues: 1 })).toBe('No se puede eliminar porque esta región tiene 1 liga y 2 clubes.')
     expect(whyInUse('liga', { clubs: 0, others: 0 })).toBeNull()
@@ -64,7 +69,7 @@ describe('Clubes reclamados', () => {
     api.listOpenClaims.mockResolvedValue([claim('3', { match: 'different' })]); api.revokeClaim.mockResolvedValue({ done: false, block: 'changed_later' })
     show(<AdminClubClaims />)
     fireEvent.click(await screen.findByRole('button', { name: /^Quitar: Club 3/ }))
-    expect(screen.getByText('¿Quitarle Club 3 a Cuenta 3? El club vuelve a quedar sin reclamar. La cuenta no se borra, y puede elegir otro club.')).toBeInTheDocument()
+    expect(screen.getByText('¿Quitarle Club 3 a Cuenta 3? El club vuelve a quedar sin reclamar. La cuenta no se borra, y puede elegir otro club. Hockia no le avisa.')).toBeInTheDocument()
     press('Quitar')
     expect(await screen.findByRole('alert')).toHaveTextContent('Ese reclamo cambió')
     expect(api.revokeClaim).toHaveBeenCalledWith('3')
@@ -102,12 +107,14 @@ describe('Clubes con cuenta, fuera del directorio', () => {
     expect(screen.queryByRole('button', { name: 'Agregar y vincular Cuenta 4' })).toBeNull()
   })
   it('compares the two accounts and changes nothing by itself', async () => {
-    api.listOutsideAccounts.mockResolvedValue([account('1', { kind: 'taken', club: { ...CLUB, owner: { id: 'o', name: 'La otra', photo: null, since: '2026-03-01T12:00:00Z', published: true } } })])
+    api.listOutsideAccounts.mockResolvedValue([account('1', { kind: 'taken', club: { ...CLUB, owner: { id: 'o', name: 'La otra', photo: null, since: '2026-03-01T12:00:00Z', published: true, hidden: true } } })])
     show(<AdminClubAccounts />)
     fireEvent.click(await screen.findByRole('button', { name: 'Comparar las dos cuentas de Cuenta 1' }))
     const p = within(await screen.findByTestId('compare-accounts'))
     expect(p.getByText('La otra')).toBeInTheDocument(); expect(p.getByText(/Ya publicó oportunidades/)).toBeInTheDocument()
     expect(p.getAllByRole('link', { name: /Abrir la cuenta/ })).toHaveLength(2)
+    // The blocked one cannot be written to.
+    expect(p.getAllByRole('link', { name: /Abrir el chat/ }).map((l) => l.getAttribute('href'))).toEqual(['/messages?new=1'])
     expect(api.setClubOwner).not.toHaveBeenCalled()
   })
 })
@@ -128,6 +135,18 @@ describe('Ligas', () => {
     fireEvent.click(p.getByRole('button', { name: 'Asignar a 1 club' }))
     await waitFor(() => expect(api.assignLeague).toHaveBeenCalledWith(1, true, true, ['a']))
     expect(await screen.findByText('Listo. 1 club en Liga 1.')).toBeInTheDocument()
+  })
+  it('a league of a region: clubs without one are never chosen all at once', async () => {
+    api.clubsToAssign.mockResolvedValue(['a', 'b', 'c'].map((id) => ({ id, name: `Club ${id}`, crest: null, region_id: id === 'c' ? null : 8, women: false, men: false }))); api.assignLeague.mockResolvedValue(2)
+    show(<AdminLeagues />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Asignar liga en España' }))
+    const p = within(await screen.findByTestId('assign-league'))
+    fireEvent.change(await p.findByLabelText('Liga'), { target: { value: '3' } })
+    expect(p.getByText('Si eliges uno, queda en Norte. Marca solo los que son de ahí.')).toBeInTheDocument()
+    fireEvent.click(p.getByRole('button', { name: 'Elegir los 2' }))
+    expect(p.getByRole('checkbox', { name: /Club c/ })).not.toBeChecked()
+    fireEvent.click(p.getByRole('button', { name: 'Asignar a 2 clubes' }))
+    await waitFor(() => expect(api.assignLeague).toHaveBeenCalledWith(3, true, true, ['a', 'b']))
   })
   it('one in use is not deleted: first everything goes to another of the same place', async () => {
     api.moveLeague.mockResolvedValue({ done: true, clubs: 9 })

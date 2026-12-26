@@ -70,7 +70,7 @@ export function AdminClubAccounts() {
           <ul className="mt-2">{free.map((a) => row(a, `En la lista: ${a.club!.name}, ${countryName(a.club!.country)}.`, (
             <>
               <button type="button" disabled={busy} onClick={() => setOpen(a.club!.id)} aria-label={`Ver el club ${a.club!.name}`} className={TONAL_BUTTON}>Ver el club</button>
-              <button type="button" disabled={busy} onClick={() => setAsk(a.id)} aria-label={`Vincular ${nameOf(a)}`} className={PRIMARY_BUTTON}>Vincular</button>
+              <button type="button" disabled={busy} onClick={() => setAsk(a.id)} aria-label={`Vincular ${nameOf(a)}`} className={free.length === 1 ? PRIMARY_BUTTON : TONAL_BUTTON}>Vincular</button>
             </>
           ), ask === a.id && <Ask text={`¿Darle ${a.club!.name} a ${nameOf(a)}? Pasa a administrarlo y toma sus ligas y su región. Se cambia en el momento.`} yes="Vincular" plain busy={busy} onYes={() => void link(a)} onNo={() => setAsk(null)} />))}</ul>
         </TitledCard>
@@ -107,12 +107,15 @@ function Compare({ a, onClose, onClub }: { a: OutsideAccount; onClose: () => voi
   return (
     <SidePanel title="Comparar las dos cuentas" onClose={onClose} testId="compare-accounts">
       <p className="mt-1.5 text-[16px] text-[#5B5B66]">Las dos se llaman casi igual. Solo una administra {club.name}.</p>
-      {([['Administra el club', club.owner!], ['Fuera del directorio', a]] as const).map(([label, x]) => (
+      {([['Administra el club', club.owner!, club.owner!.hidden], ['Fuera del directorio', a, false]] as const).map(([label, x, hidden]) => (
         <section key={x.id} className="mt-5 rounded-2xl border border-[#DEDEE4] p-4" aria-label={label}>
           <h3 className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</h3>
           <div className="mt-2 flex items-center gap-3"><WorldCrest src={x.photo} /><b className="min-w-0 flex-1 break-words text-[17px]">{nameOf(x)}</b></div>
           <p className="mt-2 text-[16px]">En Hockia desde el {shortDate(x.since)}. {x.published ? 'Ya publicó oportunidades.' : 'No publicó oportunidades.'}</p>
-          <a href={`/admin/directory?profile=${x.id}`} target="_blank" rel="noopener" aria-label={`Abrir la cuenta: ${label}`} className={`${LINK} mt-1`}>Abrir la cuenta</a>
+          <div className="mt-1 flex flex-wrap gap-x-6">
+            <a href={`/admin/directory?profile=${x.id}`} target="_blank" rel="noopener" aria-label={`Abrir la cuenta: ${label}`} className={LINK}>Abrir la cuenta</a>
+            {hidden ? <span className="flex min-h-11 items-center text-[16px] text-[#5B5B66]">Está bloqueada: no se le puede escribir.</span> : <a href={`/messages?new=${x.id}`} target="_blank" rel="noopener" aria-label={`Abrir el chat: ${label}`} className={LINK}>Abrir el chat</a>}
+          </div>
         </section>
       ))}
       <p className="mt-5 text-[16px] leading-[1.45] text-[#5B5B66]">Si es la misma persona, pregúntale con cuál se queda. Si el club es de la otra cuenta, ábrelo, quítaselo a la primera y dáselo.</p>

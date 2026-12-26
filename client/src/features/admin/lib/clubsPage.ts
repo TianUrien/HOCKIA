@@ -182,7 +182,7 @@ interface AccountFacts { id: string; name: string | null; photo: string | null; 
 export interface OutsideAccount extends AccountFacts {
   country: string | null
   kind: 'taken' | 'free' | 'similar' | 'none'
-  club: { id: string; name: string; country: string; crest: string | null; owner: AccountFacts | null } | null
+  club: { id: string; name: string; country: string; crest: string | null; owner: (AccountFacts & { hidden: boolean }) | null } | null
 }
 export const addBlock = (block: string | undefined) => (block === 'similar' ? 'Ya hay un club parecido en la lista. Míralo antes de agregar otro.'
   : block === 'no_country' ? 'El perfil de esa cuenta no tiene país. Agrega el club a mano.' : 'Esa cuenta cambió desde que abriste la página. Mírala otra vez.')
@@ -209,14 +209,26 @@ export function missingLeagues(d: LeaguesData): { title: string; detail: string;
   const here = ready.reduce((sum, c) => sum + c.without, 0)
   return {
     ready, empty: without.filter((c) => c.leagues === 0),
-    title: total === 0 ? 'Todos los clubes tienen liga' : total === 1 ? `A 1 de ${clubsText(d.clubs)} le falta la liga` : `A ${n(total)} de ${clubsText(d.clubs)} les falta la liga`,
-    detail: here === 0 ? '' : `${here === 1 ? '1 está en un país que ya tiene' : `${n(here)} están en países que ya tienen`} ligas cargadas: solo hay que asignarlas. Puedes elegir varios clubes a la vez.`,
+    title: total === 0 ? 'Todos los clubes tienen liga' : d.clubs < MIN_CASES ? `A ${n(total)} de ${clubsText(d.clubs)} ${total === 1 ? 'le' : 'les'} falta la liga` : `Al ${percent(total, d.clubs)} de los clubes le falta la liga`,
+    detail: total === 0 ? '' : `${n(total)} de ${n(d.clubs)}.${here === 0 ? '' : ` ${here === 1 ? '1 está en un país' : `${n(here)} están en países`} con ligas cargadas. Puedes asignarlas a varios clubes a la vez.`}`,
   }
 }
-export const countryNote = (c: LeagueCountry) => `${clubsText(c.without)} sin liga.${c.leagues > 0 && c.used === 0 ? ` Hay ${some(c.leagues, 'liga', 'ligas')} y ningún club asignado.` : c.leagues === 0 ? ' Todavía no hay ligas cargadas.' : ''}`
+/** Where its leagues are, when none is of the whole country: clubs elsewhere cannot take them. */
+function onlyRegions(c: LeagueCountry, leagues: League[]): string {
+  const here = leagues.filter((l) => l.country_id === c.id)
+  if (here.length === 0 || here.some((l) => l.region == null)) return ''
+  return ` Las ligas cargadas son de ${list([...new Set(here.map((l) => l.region!))].sort((a, b) => a.localeCompare(b, 'es')))}.`
+}
+export const countryNote = (c: LeagueCountry, leagues: League[]) => `${clubsText(c.without)} sin liga.${onlyRegions(c, leagues)}${c.leagues > 0 && c.used === 0 ? ` Hay ${some(c.leagues, 'liga', 'ligas')} y ningún club asignado.` : c.leagues === 0 ? ' Todavía no hay ligas cargadas.' : ''}`
 
 /** The clubs that can take a league: those of its place, or without a region yet, with that part empty. */
-export const canTake = (clubs: ClubToAssign[], league: League, women: boolean, men: boolean) => clubs.filter((c) => (c.region_id == null || c.region_id === league.region_id) && (!women || !c.women) && (!men || !c.men))
+export function canTake(clubs: ClubToAssign[], league: League, women: boolean, men: boolean): { /** Of the league's own place. */ here: ClubToAssign[]; /** Without a region: choosing one puts it in the league's. */ nowhere: ClubToAssign[]; elsewhere: number } {
+  const free = clubs.filter((c) => (!women || !c.women) && (!men || !c.men))
+  const here = free.filter((c) => c.region_id === league.region_id)
+  const nowhere = league.region_id == null ? [] : free.filter((c) => c.region_id == null)
+  return { here, nowhere, elsewhere: free.length - here.length - nowhere.length }
+}
+export const elsewhereText = (count: number, league: League) => `${count === 1 ? '1 club no aparece porque' : `${n(count)} clubes no aparecen porque`} ${league.region_id != null ? `${count === 1 ? 'es' : 'son'} de otra región.` : `${count === 1 ? 'tiene' : 'tienen'} una región, y esta liga es de todo el país.`}`
 export const assignedText = (done: number, asked: number, league: string) => `${done === 0 ? 'Ningún club cambió.' : `Listo. ${clubsText(done)} en ${league}.`}${done < asked ? ` ${asked - done === 1 ? '1 quedó' : `${n(asked - done)} quedaron`} igual: ya ${asked - done === 1 ? 'tenía' : 'tenían'} liga o hay otro con el mismo nombre en esa región.` : ''}`
 
 /** Why a league or region cannot be deleted. Null: nobody uses it. */

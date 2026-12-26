@@ -113,7 +113,7 @@ BEGIN
   IF NOT public.is_platform_admin() THEN RAISE EXCEPTION 'Unauthorized: admin access required'; END IF;
   RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.full_name, 'photo', p.avatar_url, 'country', c.code, 'since', p.created_at, 'published', m.published, 'kind', m.kind,
              'club', CASE WHEN w.id IS NOT NULL THEN jsonb_build_object('id', w.id, 'name', w.club_name, 'country', wc.code, 'crest', w.avatar_url,
-                       'owner', CASE WHEN q.id IS NOT NULL THEN jsonb_build_object('id', q.id, 'name', q.full_name, 'photo', q.avatar_url, 'since', q.created_at,
+                       'owner', CASE WHEN q.id IS NOT NULL THEN jsonb_build_object('id', q.id, 'name', q.full_name, 'photo', q.avatar_url, 'since', q.created_at, 'hidden', public.profile_is_hidden(q.is_blocked, q.frozen_minor_at),
                          'published', EXISTS (SELECT 1 FROM opportunities o WHERE o.club_id = q.id AND o.published_at IS NOT NULL AND o.status IN ('open', 'closed') AND o.taken_down_at IS NULL)) END) END)
              ORDER BY m.published DESC, p.full_name), '[]')
             FROM admin_world_outside_matches() m JOIN profiles p ON p.id = m.id

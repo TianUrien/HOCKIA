@@ -54,7 +54,7 @@ export function AdminLeagues() {
             <ul className="mt-2">
               {waiting.map((c) => (
                 <li key={c.id} className="flex items-center gap-4 border-b border-[#ECECF1] py-3.5 last:border-0">
-                  <div className="min-w-0 flex-1"><b className="block text-[17px] leading-snug">{countryName(c.code)}</b><span className="text-[15.5px] text-[#5B5B66]">{countryNote(c)}</span></div>
+                  <div className="min-w-0 flex-1"><b className="block text-[17px] leading-snug">{countryName(c.code)}</b><span className="text-[15.5px] text-[#5B5B66]">{countryNote(c, data.leagues)}</span></div>
                   {c.leagues > 0 ? <button type="button" onClick={() => setOpen({ kind: 'assign', country: c })} aria-label={`Asignar liga en ${countryName(c.code)}`} className={TONAL_BUTTON}>Asignar</button>
                     : <button type="button" onClick={() => setOpen({ kind: 'league', league: null, country: c.id })} aria-label={`Agregar una liga en ${countryName(c.code)}`} className={TONAL_BUTTON}>Agregar</button>}
                 </li>

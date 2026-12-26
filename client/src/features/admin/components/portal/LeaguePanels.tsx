@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { WorldCrest } from '@/components/world/WorldUi'
 import { createWorldLeague, createWorldProvince, deleteWorldLeague, deleteWorldProvince, updateWorldLeague, updateWorldProvince } from '../../api/adminApi'
 import { assignLeague, clubsToAssign, moveLeague } from '../../api/clubsApi'
-import { assignedText, canTake, clubsText, leaguePlace, placeError, whyInUse, type ClubToAssign, type League, type LeaguesData, type Region } from '../../lib/clubsPage'
+import { assignedText, canTake, clubsText, elsewhereText, leaguePlace, placeError, whyInUse, type ClubToAssign, type League, type LeaguesData, type Region } from '../../lib/clubsPage'
 import { countryName } from '../../lib/people'
 import { n } from '../../lib/portal'
 import { FIELD, LINK_BUTTON as LINK, PRIMARY_BUTTON as PRIMARY, TONAL_BUTTON } from '../../lib/portalStyles'
@@ -44,10 +44,22 @@ export function AssignPanel({ country, leagues, onClose, onDone }: Common & { co
     return () => { live = false }
   }, [country.id, again])
   const women = who !== 'men'; const men = who !== 'women'
-  const list = league && clubs ? canTake(clubs, league, women, men) : []
+  const place = league && clubs ? canTake(clubs, league, women, men) : { here: [], nowhere: [], elsewhere: 0 }
+  const list = [...place.here, ...place.nowhere]
+  const allHere = place.here.every((c) => chosen.has(c.id))
   // Only what is on screen counts: another league or part changes the list.
   const picked = list.filter((c) => chosen.has(c.id)).map((c) => c.id)
   const toggle = (id: string) => setChosen((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next })
+  const setAll = (group: ClubToAssign[], on: boolean) => setChosen((was) => { const next = new Set(was); group.forEach((c) => (on ? next.add(c.id) : next.delete(c.id))); return next })
+  const rows = (group: ClubToAssign[]) => (
+    <ul>
+      {group.map((c) => (
+        <li key={c.id} className="border-b border-[#ECECF1] last:border-0">
+          <label className="flex min-h-[60px] items-center gap-3.5 py-2 text-[16.5px]"><input type="checkbox" checked={chosen.has(c.id)} onChange={() => toggle(c.id)} className="h-5 w-5 flex-none accent-[#6C2BD9]" /><WorldCrest src={c.crest} /><b className="min-w-0 flex-1 break-words">{c.name}</b></label>
+        </li>
+      ))}
+    </ul>
+  )
   const save = async () => {
     if (!league) return
     setBusy(true); setError(null)
@@ -65,19 +77,24 @@ export function AssignPanel({ country, leagues, onClose, onDone }: Common & { co
           {league && (
             <fieldset className="mt-5 border-t border-[#ECECF1] pt-5">
               <legend className="float-left w-full text-[16px] font-bold">Clubes</legend>
-              <p className="clear-both pt-1 text-[16px] text-[#5B5B66]">Solo los que no tienen liga de {who === 'both' ? 'mujeres ni de hombres' : who === 'women' ? 'mujeres' : 'hombres'}.{league.region ? ` Los que no tienen región quedan en ${league.region}.` : ''}</p>
-              {list.length === 0 ? <p className="mt-3 text-[16px]">Ningún club de ese lugar la necesita.</p> : (
+              <p className="clear-both pt-1 text-[16px] text-[#5B5B66]">Solo los que no tienen liga de {who === 'both' ? 'mujeres ni de hombres' : who === 'women' ? 'mujeres' : 'hombres'}.</p>
+              {list.length === 0 && <p className="mt-3 text-[16px]">Ningún club de ese lugar la necesita.</p>}
+              {place.here.length > 0 && (
                 <>
-                  <button type="button" onClick={() => setChosen(picked.length === list.length ? new Set() : new Set(list.map((c) => c.id)))} className={LINK}>{picked.length === list.length ? 'No elegir ninguno' : `Elegir los ${n(list.length)}`}</button>
-                  <ul>
-                    {list.map((c) => (
-                      <li key={c.id} className="border-b border-[#ECECF1] last:border-0">
-                        <label className="flex min-h-[60px] items-center gap-3.5 py-2 text-[16.5px]"><input type="checkbox" checked={chosen.has(c.id)} onChange={() => toggle(c.id)} className="h-5 w-5 flex-none accent-[#6C2BD9]" /><WorldCrest src={c.crest} /><b className="min-w-0 flex-1 break-words">{c.name}</b></label>
-                      </li>
-                    ))}
-                  </ul>
+                  {league.region && <h4 className="mt-4 text-[16px] font-bold">En {league.region}</h4>}
+                  <button type="button" onClick={() => setAll(place.here, !allHere)} className={LINK}>{allHere ? 'No elegir ninguno' : place.here.length === 1 ? 'Elegirlo' : `Elegir los ${n(place.here.length)}`}</button>
+                  {rows(place.here)}
                 </>
               )}
+              {place.nowhere.length > 0 && (
+                <>
+                  <h4 className="mt-5 text-[16px] font-bold">Sin región</h4>
+                  {/* No button for all of them: most may be from the rest of the country. */}
+                  <p className="text-[16px] text-[#5B5B66]">Si eliges uno, queda en {league.region}. Marca solo los que son de ahí.</p>
+                  {rows(place.nowhere)}
+                </>
+              )}
+              {place.elsewhere > 0 && <p className="mt-4 text-[15.5px] text-[#5B5B66]">{elsewhereText(place.elsewhere, league)}</p>}
             </fieldset>
           )}
         </>
