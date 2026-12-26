@@ -55,7 +55,8 @@ export function MergeClubs({ pair, kept: keptId, onClose, onDone }: { pair: Club
                 {plan.choose && (
                   <fieldset className="mt-5" disabled={busy}>
                     <legend className="mb-2 text-[16px] font-bold">{plan.choose === 'country' ? '¿Qué país queda?' : '¿Qué región queda?'}</legend>
-                    <div className="grid grid-cols-2 gap-2.5">
+                    {/* Region names are longer: one under the other on a phone. */}
+                    <div className={`grid gap-2.5 sm:grid-cols-2 ${plan.choose === 'country' ? 'grid-cols-2' : 'grid-cols-1'}`}>
                       {[kept, gone].map((c) => <RadioCard key={c.id} name="merge-place" checked={(chosen ?? plan.place) === c.id} disabled={busy} onPick={() => void read(c.id)} title={plan.choose === 'country' ? countryName(c.country) : c.region ?? 'Sin región'} />)}
                     </div>
                   </fieldset>
