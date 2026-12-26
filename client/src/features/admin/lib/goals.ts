@@ -25,7 +25,7 @@ export interface Goal {
   /** What goes after the number: "de cada 100". */
   unit: string
   verdict: Verdict | null
-  /** "Faltan 19", "Meta alcanzada", "Faltan países". */
+  /** "Faltan 19", "Meta alcanzada", "Falta 1 país". */
   left: string | null
   goal: number
 }
@@ -38,13 +38,14 @@ function left(value: number, goal: number): string {
 export function signingsGoal(s: NonNullable<TodayData['signings']>, countries: number | null): Goal {
   const enough = s.confirmed >= s.goal
   const wide = countries != null && countries >= GOAL_COUNTRIES
+  const more = GOAL_COUNTRIES - (countries ?? 0)
   return {
     value: s.confirmed,
     unit: s.confirmed === 1 ? 'confirmado' : 'confirmados',
     goal: s.goal,
     // Ten in fewer than three countries is close, not reached. Countries not read: no verdict.
     verdict: enough && !wide ? (countries == null ? null : 'yellow') : verdict(s.confirmed, s.goal),
-    left: enough && !wide ? (countries == null ? null : 'Faltan países') : left(s.confirmed, s.goal),
+    left: enough && !wide ? (countries == null ? null : more === 1 ? 'Falta 1 país' : `Faltan ${more} países`) : left(s.confirmed, s.goal),
   }
 }
 

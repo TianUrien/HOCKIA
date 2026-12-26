@@ -75,7 +75,7 @@ function Ready({ today, goals }: { today: TodayData | null; goals: GoalsData | n
                 { label: 'Postulaciones', n: goals.path.applications },
                 { label: 'Preseleccionados hoy', n: goals.path.shortlisted },
                 { label: 'Ofertas aceptadas', n: goals.path.offers_accepted },
-                { label: 'Fichajes confirmados', n: goals.path.signed },
+                { label: 'Fichajes confirmados', n: signings.value ?? 0 },
               ]} />
             )}
           </GoalCard>
@@ -99,7 +99,7 @@ function Ready({ today, goals }: { today: TodayData | null; goals: GoalsData | n
           </GoalCard>
         ) : <Unread label="Clubes y entrenadores que vuelven a publicar" />}
 
-        <NotStarted label="Jugadores con plan pago" goal={10} explanation={PLAYER_PLAN} steps={['Entrevistas de precio', 'Revisión legal', 'Tu aprobación del plan']} />
+        <NotStarted label="Jugadores con plan pago" goal={10} explanation={PLAYER_PLAN} steps={['Precio y contenido del plan', 'Revisión legal', 'Tu aprobación del plan']} />
         <NotStarted label="Marcas que pagan una prueba" goal={2} explanation={BRAND_PILOT} steps={['Una oferta para marcas', 'Revisión legal', 'Tu aprobación']} />
       </div>
     </>

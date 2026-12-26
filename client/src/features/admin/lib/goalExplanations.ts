@@ -25,7 +25,7 @@ export const GOAL_EXPLAIN = {
       ['Qué no demuestra', `Que la respuesta sea positiva. Un “esta vez no” también cuenta. Además, pocos clubes mueven mucho este número${d.answers?.top_publishers ? `: ${n(d.answers.top_publishers.publishers)} ${d.answers.top_publishers.publishers === 1 ? 'tiene' : 'tienen'} ${n(d.answers.top_publishers.waiting)} de las ${n(d.answers.waiting)} postulaciones en espera` : ''}.`],
       ['Por qué 60', 'Para que recibir respuesta sea lo normal.'],
       ['Cuándo cambia de color', colourRule(60)],
-      ['Cómo se calcula', `Postulaciones enviadas hace 14 a 44 días.${d.answers ? ` Hoy: ${n(d.answers.answered)} respondidas de ${n(d.answers.sent)}.` : ''} Los cierres automáticos no cuentan.`],
+      ['Cómo se calcula', `Postulaciones enviadas hace 14 a 44 días.${d.answers ? ` Hoy: ${n(d.answers.answered)} respondidas de ${n(d.answers.sent)}.` : ''} Los cierres automáticos no cuentan. Si alguien elimina su cuenta, deja de contarse, también en los meses anteriores.`],
     ],
   }),
   signings: (d: TodayData): Explanation => ({
@@ -36,8 +36,8 @@ export const GOAL_EXPLAIN = {
       ['Qué valida', 'Que Hockia logra fichajes reales, y no solo visitas o mensajes.'],
       ['Qué no demuestra', 'Que sea fácil de repetir a gran escala. Y si alguien ficha y no lo confirma, no se cuenta.'],
       ['Por qué 10', 'Uno puede ser casualidad. Diez, en 3 países o más, muestran que funciona en lugares distintos.'],
-      ['Cuándo cambia de color', colourRule(10, true)],
-      ['Cómo se calcula', `Total de fichajes confirmados por las dos partes desde el inicio.${d.signings ? ` Hoy: ${n(d.signings.confirmed)}.` : ''}`],
+      ['Cuándo cambia de color', 'Verde: llega a 10, en 3 países o más. Amarillo: 8 o 9, o 10 en menos países. Rojo: menos de 8.'],
+      ['Cómo se calcula', `Total de fichajes confirmados por las dos partes desde el inicio.${d.signings ? ` Hoy: ${n(d.signings.confirmed)}.` : ''} El país es el de la oportunidad.`],
     ],
   }),
   back: (d: TodayData): Explanation => ({
@@ -49,7 +49,7 @@ export const GOAL_EXPLAIN = {
       ['Qué no demuestra', 'Por qué vuelven, ni si seguirán dentro de seis meses.'],
       ['Por qué 40', 'La meta es sostener 40 aunque entre mucha más gente.'],
       ['Cuándo cambia de color', colourRule(40)],
-      ['Cómo se calcula', `Por mes de registro.${d.return?.month && d.return.measurable != null && d.return.returned != null ? ` Hoy: ${n(d.return.returned)} de ${n(d.return.measurable)} personas de ${monthName(d.return.month)}${d.return.month_complete ? '' : ', un mes que todavía no está completo'}.` : ''}`],
+      ['Cómo se calcula', `Por mes de registro.${d.return?.month && d.return.measurable != null && d.return.returned != null ? ` Hoy: ${n(d.return.returned)} de ${n(d.return.measurable)} personas de ${monthName(d.return.month)}${d.return.month_complete ? '' : ', un mes que todavía no está completo'}.` : ''} Si alguien elimina su cuenta, deja de contarse, también en los meses anteriores.`],
     ],
   }),
 }
@@ -81,7 +81,7 @@ export const PLAYER_PLAN: Explanation = {
     ['Qué valida', 'Que algunos jugadores pagan por Hockia, a un precio concreto.'],
     ['Qué no demuestra', 'Que el negocio ya sea rentable, ni que el precio sea el definitivo.'],
     ['Por qué 10', 'Es una primera prueba, no una meta de ingresos. Busca saber si alguien paga, y a qué precio.'],
-    ['Qué falta antes', 'Entrevistas de precio, revisión legal y tu aprobación del plan. Hoy no hay nada en venta.'],
+    ['Qué falta antes', 'Definir el precio y qué incluye, la revisión legal y tu aprobación del plan. Hoy no hay nada en venta.'],
   ],
 }
 

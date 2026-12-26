@@ -81,6 +81,9 @@ const LIGHT: Record<Verdict, string> = { green: '#96D3AB', yellow: '#FADB74', re
 
 /** One bar a month. A month that is not over is lighter and has an asterisk. A list says the same for screen readers. */
 export function MonthBars({ bars, goal }: { bars: MonthBar[]; goal?: number }) {
+  // Pointer or tap: how many cases are behind a bar. The list below says it to screen readers.
+  const [shown, setShown] = useState<number | null>(null)
+  const detail = shown == null ? null : bars[shown]
   const max = Math.max(1, goal ?? 0, ...bars.map((b) => b.value))
   const height = (value: number) => Math.round((value / max) * 140)
   return (
@@ -92,13 +95,13 @@ export function MonthBars({ bars, goal }: { bars: MonthBar[]; goal?: number }) {
             <span className="absolute bottom-0.5 left-0 text-[14.5px] font-bold leading-tight">Meta {n(goal)}</span>
           </div>
         )}
-        {bars.map((b) => {
+        {bars.map((b, i) => {
           const h = Math.max(2, height(b.value))
           // Next to a goal line a tall bar carries its number inside, clear of the line.
           const inside = goal != null && h >= 40
           const white = inside && b.complete && b.tone !== 'yellow'
           return (
-            <div key={b.month} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+            <div key={b.month} onMouseEnter={() => setShown(i)} onMouseLeave={() => setShown(null)} onClick={() => setShown(i)} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
               {!inside && <span className="relative z-10 mb-1 bg-white px-0.5 text-[15.5px] font-bold leading-none">{n(b.value)}</span>}
               <span className={`flex w-full max-w-[62px] items-end justify-center rounded-t-md pb-2 text-[15.5px] font-bold leading-none ${white ? 'text-white' : 'text-[#17171C]'}`} style={{ height: h, padding: inside ? undefined : 0, background: b.tone ? (b.complete ? FILL : LIGHT)[b.tone] : b.complete ? '#6C2BD9' : '#C9B2F2' }}>{inside ? n(b.value) : null}</span>
             </div>
@@ -108,6 +111,11 @@ export function MonthBars({ bars, goal }: { bars: MonthBar[]; goal?: number }) {
       <div className={`mt-1.5 flex gap-2 text-center text-[14.5px] text-[#5B5B66] ${goal != null ? 'pl-[62px]' : ''}`} aria-hidden="true">
         {bars.map((b) => <span key={b.month} className="min-w-0 flex-1">{shortMonth(b.month)}{b.complete ? '' : '*'}</span>)}
       </div>
+      {bars.some((b) => b.detail) && (
+        <p className="mt-1.5 h-5 text-center text-[14.5px] font-semibold leading-5" aria-hidden="true" data-testid="bar-detail">
+          {detail?.detail && `${monthName(detail.month).replace(/^./, (c) => c.toUpperCase())}: ${detail.detail}`}
+        </p>
+      )}
       <ul className="sr-only">
         {bars.map((b) => <li key={b.month}>{monthName(b.month)}{b.complete ? '' : ', sin completar'}: {n(b.value)}{b.detail ? ` (${b.detail})` : ''}</li>)}
       </ul>
