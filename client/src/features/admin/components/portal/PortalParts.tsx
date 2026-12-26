@@ -130,8 +130,9 @@ export function MonthBars({ bars, goal, unit = '' }: { bars: MonthBar[]; goal?: 
 /**
  * Horizontal bars with a name and a number. `muted`: we do not know the
  * answer. `of`: the whole the rows are part of; each row then says its share.
+ * `text`: what the row says instead of its number ("72%", "9 de 12").
  */
-export function RowBars({ rows, of }: { rows: { label: string; n: number; tone?: 'muted' | Verdict }[]; of?: number }) {
+export function RowBars({ rows, of }: { rows: { label: string; n: number; text?: string; tone?: 'muted' | Verdict }[]; of?: number }) {
   const max = Math.max(1, ...rows.map((r) => r.n))
   return (
     <dl className="mt-1">
@@ -142,7 +143,7 @@ export function RowBars({ rows, of }: { rows: { label: string; n: number; tone?:
             {r.n > 0 && <span className={`block h-[18px] rounded-r-md ${r.tone === 'muted' ? 'bg-[#B8B8C1]' : 'bg-[#6C2BD9]'}`} style={{ width: `${(r.n / max) * 100}%`, minWidth: 2, background: r.tone && r.tone !== 'muted' ? FILL[r.tone] : undefined }} />}
           </span>
           <dd className="flex flex-none items-baseline text-right text-[16px]">
-            <span className={`w-12 ${of == null ? 'font-bold' : 'text-[#5B5B66]'}`}>{n(r.n)}</span>
+            <span className={`min-w-12 whitespace-nowrap ${of == null ? 'font-bold' : 'text-[#5B5B66]'}`}>{r.text ?? n(r.n)}</span>
             {of != null && <span className="w-[56px] font-bold">{of < MIN_CASES ? '' : percent(r.n, of)}</span>}
           </dd>
         </div>

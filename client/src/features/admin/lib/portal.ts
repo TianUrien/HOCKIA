@@ -127,7 +127,6 @@ export function attentionRows(a: NonNullable<TodayData['attention']>, readAt: st
       detail: a.expiring_publishers === 1
         ? 'Es de 1 club o entrenador que todavía no respondió.'
         : `Son de ${n(a.expiring_publishers)} clubes y entrenadores que todavía no respondieron.`,
-      // The list of who they are comes with Oportunidades (slice C).
       action: 'Ver oportunidades',
       to: '/admin/opportunities',
     })

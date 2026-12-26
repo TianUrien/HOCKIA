@@ -136,6 +136,7 @@ const AdminDirectory = lazyWithRetry(() => import('@/features/admin/pages/AdminD
 const AdminAuditLog = lazyWithRetry(() => import('@/features/admin/pages/AdminAuditLog').then(m => ({ default: m.AdminAuditLog })))
 const AdminReports = lazyWithRetry(() => import('@/features/admin/pages/AdminReports').then(m => ({ default: m.AdminReports })))
 const AdminSettings = lazyWithRetry(() => import('@/features/admin/pages/AdminSettings').then(m => ({ default: m.AdminSettings })))
+const AdminOpportunitiesSummary = lazyWithRetry(() => import('@/features/admin/pages/AdminOpportunitiesSummary').then(m => ({ default: m.AdminOpportunitiesSummary })))
 const AdminOpportunities = lazyWithRetry(() => import('@/features/admin/pages/AdminOpportunities').then(m => ({ default: m.AdminOpportunities })))
 const AdminOpportunityDetail = lazyWithRetry(() => import('@/features/admin/pages/AdminOpportunityDetail').then(m => ({ default: m.AdminOpportunityDetail })))
 const AdminUsers = lazyWithRetry(() => import('@/features/admin/pages/AdminUsers').then(m => ({ default: m.AdminUsers })))
@@ -657,7 +658,8 @@ function App() {
                 <Route path="/admin" element={<ErrorBoundary fallback={<RouteErrorFallback />}><AdminGuard><AdminLayout /></AdminGuard></ErrorBoundary>}>
                   <Route index element={<Navigate to="/admin/overview" replace />} />
                   <Route path="overview" element={<AdminOverview />} />
-                  <Route path="opportunities" element={<AdminOpportunities />} />
+                  <Route path="opportunities" element={<AdminOpportunitiesSummary />} />
+                  <Route path="opportunities/list" element={<AdminOpportunities />} />
                   <Route path="opportunities/:id" element={<AdminOpportunityDetail />} />
                   {/* Phase 2C: Player / Club / Brand Analytics consolidated
                       into a tabbed Users & Roles page. Old per-role URLs
