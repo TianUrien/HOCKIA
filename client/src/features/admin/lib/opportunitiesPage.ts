@@ -50,14 +50,14 @@ export function pathCard(p: PathCounts, before: PathCounts | null): { title: str
     step('Miraron una oportunidad', 'viewed', 'opened', (v) => `El ${v} de los que entran mira una oportunidad`, true),
     step('Se postularon', 'applied', 'viewed', (v) => `El ${v} de los que miran una oportunidad se postula`, true),
     step('Tuvieron respuesta', 'answered', 'applied', (v) => `El ${v} de los que se postulan recibe una respuesta`),
-    step('Quedaron preseleccionados', 'shortlisted', 'answered', (v) => `El ${v} de los que reciben respuesta queda preseleccionado`),
-    step('Aceptaron una oferta', 'accepted', 'shortlisted', () => `De ${n(p.shortlisted)} preseleccionados, ${p.accepted === 0 ? 'ninguno aceptó' : p.accepted === 1 ? '1 aceptó' : `${n(p.accepted)} aceptaron`} una oferta en Hockia`),
+    step('Quedaron preseleccionadas', 'shortlisted', 'answered', (v) => `El ${v} de los que reciben respuesta queda preseleccionado`),
+    step('Aceptaron una oferta', 'accepted', 'shortlisted', () => `De ${n(p.shortlisted)} personas preseleccionadas, ${p.accepted === 0 ? 'ninguna aceptó' : p.accepted === 1 ? '1 aceptó' : `${n(p.accepted)} aceptaron`} una oferta en Hockia`),
   ]
   // The title is the step where most people stay behind, among those with enough people to say it.
   const worst = steps.filter((x) => x.from >= MIN_CASES).sort((x, y) => x.ratio - y.ratio)[0]
   return {
     title: worst?.title ?? 'Todavía son muy pocas personas para medir',
-    unknown: p.shortlisted >= 10 && p.accepted * 10 < p.shortlisted ? 'si los clubes arreglan con los preseleccionados por fuera de Hockia.' : null,
+    unknown: p.shortlisted >= 10 && p.accepted * 10 < p.shortlisted ? 'si los clubes arreglan con las personas preseleccionadas por fuera de Hockia.' : null,
     rows: steps.map((x) => x.row),
   }
 }
@@ -111,7 +111,7 @@ export function waitingCard(w: NonNullable<OpportunitiesData['waiting']>, top: N
 const GROUPS: Record<SupplyGroup, { row: string; subject: string; missing: string; roles: string }> = {
   men: { row: 'Jugadores de campo', subject: 'Los jugadores de campo', missing: 'jugadores', roles: 'para jugadores de campo' },
   women: { row: 'Jugadoras de campo', subject: 'Las jugadoras de campo', missing: 'jugadoras', roles: 'para jugadoras de campo' },
-  goalkeepers: { row: 'Arqueros y arqueras', subject: 'Los arqueros y arqueras', missing: 'arqueros', roles: 'para el arco' },
+  goalkeepers: { row: 'Arqueros y arqueras', subject: 'Los arqueros y arqueras', missing: 'arqueros y arqueras', roles: 'para el arco' },
   mixed: { row: 'Equipos mixtos', subject: 'Los equipos mixtos', missing: 'personas para equipos mixtos', roles: 'para equipos mixtos' },
 }
 
@@ -141,7 +141,11 @@ export function supplyCard(s: NonNullable<OpportunitiesData['supply']>): { title
   }
 }
 
-const list = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} y ${words[words.length - 1]}`
+/** "a, b y c". A last name that already has its "y" takes a comma: "jugadoras, arqueros y arqueras". */
+function list(words: string[]): string {
+  const last = words[words.length - 1]
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')}${last.includes(' y ') ? ',' : ' y'} ${last}`
+}
 
 // ── Answers in 14 days ──────────────────────────────────────────────────────
 
@@ -170,8 +174,8 @@ export const OPPORTUNITY_EXPLAIN = {
     title: 'El camino de una persona',
     parts: [
       ['Qué mide', 'Cuántas personas miraron una oportunidad en los últimos 30 días y hasta dónde llegaron.'],
-      ['Cómo se calcula', 'Cada persona cuenta una sola vez. Son jugadores y entrenadores. Desde “Se postularon”, sigue a quienes se postularon en esos 30 días. Cada porcentaje es sobre el paso anterior; el primero, sobre los que abrieron Hockia. Los fichajes son el total desde el inicio, igual que en Objetivos.'],
-      ['Cuándo cambia de color', '“Miraron” y “Se postularon” se comparan con el mes anterior. Los pasos del club no llevan color. Fichajes, verde: llega a 10, en 3 países o más. Amarillo: 8 o 9, o 10 en menos países. Rojo: menos de 8.'],
+      ['Cómo se calcula', 'Cada persona cuenta una sola vez. Cada porcentaje es sobre el paso anterior; el primero, sobre los jugadores y entrenadores que entraron. Desde “Se postularon”, sigue a quienes se postularon en esos 30 días. Los fichajes son el total desde el inicio, igual que en Objetivos.'],
+      ['Cuándo cambia de color', '“Miraron” y “Se postularon” se comparan con los 30 días anteriores. Verde: igual o más. Amarillo: hasta un cuarto menos. Rojo: menos todavía. Los fichajes tienen su meta: 10, en 3 países o más.'],
     ],
   },
   waiting: {

@@ -27,7 +27,7 @@ const TODAY = { signings: { goal: 10, confirmed: 0, accepted_unconfirmed: 2 }, a
 describe('the path of a person', () => {
   it('each step over the one before, against the month before; the club has no colour', () => {
     const card = pathCard(DATA.path!, DATA.path_before)
-    expect(card.title).toBe('De 89 preseleccionados, 2 aceptaron una oferta en Hockia')
+    expect(card.title).toBe('De 89 personas preseleccionadas, 2 aceptaron una oferta en Hockia')
     expect(card.rows.map((x) => [x.n, x.share.text, x.share.tone, x.share.before])).toEqual([
       [633, '80%', 'green', '78%'], [241, '38%', 'green', '35%'], [155, '64%', null, '64%'], [89, '57%', null, '22%'], [2, '2%', null, '1 de 7']])
     expect(card.unknown).toContain('por fuera de Hockia')
@@ -36,7 +36,7 @@ describe('the path of a person', () => {
     expect(pathCard({ ...DATA.path!, shortlisted: 29, accepted: 0 }, null).title).toBe('El 19% de los que reciben respuesta queda preseleccionado')
     expect(pathCard({ opened: 100, viewed: 90, applied: 20, answered: 1, shortlisted: 0, accepted: 0 }, null)).toMatchObject({ title: 'El 22% de los que miran una oportunidad se postula', unknown: null })
     expect(pathCard({ opened: 0, viewed: 0, applied: 0, answered: 0, shortlisted: 0, accepted: 0 }, null).title).toBe('Todavía son muy pocas personas para medir')
-    expect(pathCard({ ...DATA.path!, accepted: 0 }, null).title).toBe('De 89 preseleccionados, ninguno aceptó una oferta en Hockia')
+    expect(pathCard({ ...DATA.path!, accepted: 0 }, null).title).toBe('De 89 personas preseleccionadas, ninguna aceptó una oferta en Hockia')
   })
   it('a month before under 30: shown as it is, no colour', () => {
     expect(pathCard(DATA.path!, { opened: 20, viewed: 14, applied: 0, answered: 0, shortlisted: 0, accepted: 0 }).rows.slice(0, 3).map((x) => [x.share.tone, x.share.before])).toEqual([[null, '14 de 20'], [null, '0 de 14'], [null, null]])
@@ -74,7 +74,7 @@ describe('what is missing', () => {
     expect(card.rows.map((x) => [x.label, x.each, x.tone])).toEqual([['Jugadores de campo', 25, 'green'], ['Jugadoras de campo', 9, 'red'], ['Arqueros y arqueras', 5, 'red']])
     expect(card.title).toBe('Las jugadoras de campo tienen el 44% de las oportunidades y reciben el 26% de las postulaciones')
     expect(card.chip).toBe('Faltan jugadoras')
-    expect(card.todo).toBe('buscar jugadoras y arqueros. Hay 30 oportunidades para jugadoras de campo y 8 para el arco.')
+    expect(card.todo).toBe('buscar jugadoras, arqueros y arqueras. Hay 30 oportunidades para jugadoras de campo y 8 para el arco.')
   })
   it('under 30 open: the words without shares; mixed teams are never what is missing', () => {
     expect(supplyCard({ roles: 12, applications: 120, groups: [{ group: 'men', roles: 6, applications: 100 }, { group: 'women', roles: 4, applications: 12 }, { group: 'mixed', roles: 2, applications: 8 }] })).toMatchObject({ title: 'Faltan jugadoras', chip: 'Faltan jugadoras' })
@@ -111,13 +111,13 @@ describe('the page', () => {
 
   it('shows the four cards, and all who wait on request', async () => {
     show()
-    expect(await screen.findByText('De 89 preseleccionados, 2 aceptaron una oferta en Hockia')).toBeInTheDocument()
+    expect(await screen.findByText('De 89 personas preseleccionadas, 2 aceptaron una oferta en Hockia')).toBeInTheDocument()
     expect(screen.getByText('Últimos 30 días. Hoy hay 68 abiertas, de 36 clubes y entrenadores.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Lista de oportunidades' })).toHaveAttribute('href', '/admin/opportunities/list')
     expect(screen.getByRole('link', { name: 'Club Uno' })).toHaveAttribute('href', '/admin/directory?profile=a')
     expect(screen.queryByText('Club Tres')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ver los 3' }))
-    expect(within(screen.getByRole('row', { name: /Club Tres/ })).getByText('Sin visitas')).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /Club Tres/ })).getAllByText('Sin visitas')[0]).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver menos' })).toHaveAttribute('aria-expanded', 'true')
   })
   it('without Hoy: the signings say so, the rest works', async () => {

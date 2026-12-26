@@ -121,7 +121,7 @@ function DoingCard({ d, before }: { d: UsageData['doing']; before: UsageData['do
   return (
     <TitledCard label="Qué hacen cuando entran" title={card.title} explanation={WHY.doing}>
       <p className={sub}>{d.opened === 1 ? 'Del miembro que entró' : `De los ${n(d.opened)} miembros que entraron`} en 30 días.</p>
-      <CompareTable caption="Qué hicieron los miembros que entraron" unit={['miembro', 'miembros']} head={['', 'Miembros', 'Porcentaje', 'El mes anterior']} rows={card.rows} />
+      <CompareTable caption="Qué hicieron los miembros que entraron" head={['', 'Miembros', 'Porcentaje', 'El mes anterior']} rows={card.rows} />
     </TitledCard>
   )
 }

@@ -155,54 +155,72 @@ export function RowBars({ rows, of, max: longest }: { rows: { label: string; n: 
 
 /**
  * What people did: a violet bar, the count, its share, and the same share a
- * month earlier. On a phone the bar goes and the count moves under the name,
- * so every number stays without scrolling. `noBefore`: what
- * the last column says when there is nothing earlier. `last`: a row with its
- * own words where the bar goes.
+ * month earlier. On a phone each row takes two lines: name, count and share,
+ * then the bar and "Antes 78%". `noBefore`: what stands there when there is
+ * nothing earlier. `last`: a row with its own words where the bar goes.
  */
-export function CompareTable({ caption, unit, head, rows, last }: {
+export function CompareTable({ caption, head, rows, last }: {
   caption: string
-  /** What the count counts: "personas". The phone prints it after the number. */
-  unit: [one: string, many: string]
   head: [string, string, string, string]
   rows: { label: string; n: number; share: Compared; noBefore?: string }[]
   last?: { label: string; bar: ReactNode; n?: number }
 }) {
   const max = Math.max(1, ...rows.map((row) => row.n))
   const cell = 'py-2.5 pl-3 text-right'
-  const counted = (x: number) => <span className="mt-0.5 block text-[14.5px] text-[#5B5B66] sm:hidden">{n(x)} {x === 1 ? unit[0] : unit[1]}</span>
+  const bar = (count: number) => count > 0 && <span className="block h-[18px] rounded-r-md bg-[#6C2BD9]" style={{ width: `${(count / max) * 100}%`, minWidth: 2 }} />
+  const share = (s: Compared) => (s.tone ? <Judged value={s.text} tone={s.tone} /> : s.text)
   return (
-    <table className="mt-3 w-full border-collapse text-[16px]">
-      <caption className="sr-only">{caption}</caption>
-      <thead>
-        <tr className="border-b border-[#DEDEE4] text-[14.5px] text-[#5B5B66]">
-          <th scope="col" className="pb-2.5 pr-3 text-left align-bottom font-semibold sm:w-[24%]">{head[0] || <span className="sr-only">Qué hicieron</span>}</th>
-          <td className="hidden sm:table-cell" />
-          {head.slice(1).map((h, i) => <th key={h} scope="col" className={`pb-2.5 pl-3 text-right align-bottom font-semibold sm:whitespace-nowrap ${i === 0 ? 'hidden sm:table-cell' : ''}`}>{h}</th>)}
-        </tr>
-      </thead>
-      <tbody>
+    <>
+      <ul className="mt-2 text-[16px] sm:hidden" aria-label={caption}>
         {rows.map((row) => (
-          <tr key={row.label}>
-            <th scope="row" className="py-2.5 pr-3 text-left font-normal leading-snug">{row.label}{counted(row.n)}</th>
-            <td className="hidden w-[42%] sm:table-cell" aria-hidden="true">
-              {row.n > 0 && <span className="block h-[18px] rounded-r-md bg-[#6C2BD9]" style={{ width: `${(row.n / max) * 100}%`, minWidth: 2 }} />}
-            </td>
-            <td className={`${cell} hidden text-[#5B5B66] sm:table-cell`}>{n(row.n)}</td>
-            <td className={`${cell} whitespace-nowrap font-bold`}>{row.share.tone ? <Judged value={row.share.text} tone={row.share.tone} /> : row.share.text}</td>
-            <td className={`${cell} text-[#5B5B66]`}>{row.share.before ?? row.noBefore ?? 'Sin datos'}</td>
-          </tr>
+          <li key={row.label} className="border-b border-[#ECECF1] py-2.5 last:border-0">
+            <div className="flex min-h-[30px] items-center gap-2.5">
+              <span className="flex-1 leading-snug">{row.label}</span>
+              <span className="text-[#5B5B66]">{n(row.n)}</span>
+              <span className="min-w-[46px] whitespace-nowrap text-right font-bold">{share(row.share)}</span>
+            </div>
+            <div className="mt-1.5 flex items-center gap-3">
+              <span className="flex-1" aria-hidden="true">{bar(row.n)}</span>
+              <span className="min-w-[92px] flex-none whitespace-nowrap text-right text-[14.5px] text-[#5B5B66]">{row.share.before ? `Antes ${row.share.before}` : row.noBefore}</span>
+            </div>
+          </li>
         ))}
         {last && (
-          <tr>
-            <th scope="row" colSpan={3} className="py-2.5 text-left font-normal leading-snug sm:hidden">{last.label}{last.n != null && counted(last.n)}<span className="mt-1.5 block">{last.bar}</span></th>
-            <th scope="row" className="hidden py-2.5 pr-3 text-left font-normal leading-snug sm:table-cell">{last.label}</th>
-            <td className="hidden sm:table-cell">{last.bar}</td>
-            {last.n != null && <td className={`${cell} hidden text-[#5B5B66] sm:table-cell`}>{n(last.n)}</td>}
-          </tr>
+          <li className="py-2.5">
+            <div className="flex min-h-[30px] items-center gap-2.5"><span className="flex-1 leading-snug">{last.label}</span>{last.n != null && <span className="text-[#5B5B66]">{n(last.n)}</span>}</div>
+            <div className="mt-1.5">{last.bar}</div>
+          </li>
         )}
-      </tbody>
-    </table>
+      </ul>
+      <table className="mt-3 hidden w-full border-collapse text-[16px] sm:table">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr className="border-b border-[#DEDEE4] text-[14.5px] text-[#5B5B66]">
+            <th scope="col" className="w-[24%] pb-2.5 pr-3 text-left font-semibold">{head[0] || <span className="sr-only">Qué hicieron</span>}</th>
+            <td />
+            {head.slice(1).map((h) => <th key={h} scope="col" className="whitespace-nowrap pb-2.5 pl-3 text-right font-semibold">{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label}>
+              <th scope="row" className="py-2.5 pr-3 text-left font-normal leading-snug">{row.label}</th>
+              <td className="w-[42%]" aria-hidden="true">{bar(row.n)}</td>
+              <td className={`${cell} text-[#5B5B66]`}>{n(row.n)}</td>
+              <td className={`${cell} whitespace-nowrap font-bold`}>{share(row.share)}</td>
+              <td className={`${cell} text-[#5B5B66]`}>{row.share.before ?? row.noBefore ?? 'Sin datos'}</td>
+            </tr>
+          ))}
+          {last && (
+            <tr>
+              <th scope="row" className="py-2.5 pr-3 text-left font-normal leading-snug">{last.label}</th>
+              <td>{last.bar}</td>
+              {last.n != null && <td className={`${cell} text-[#5B5B66]`}>{n(last.n)}</td>}
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </>
   )
 }
 
@@ -310,15 +328,15 @@ export function Todo({ text }: { text: string | null }) {
 
 export const pillLink = 'mt-4 inline-flex min-h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]'
 
-/** The first column is left; the rest go right. On a phone the table scrolls inside its card. */
-export function DataTable({ head, rows, caption, minWidth }: { head: string[]; rows: { key: string; cells?: ReactNode[]; heading?: string }[]; caption: string; minWidth?: number }) {
+/** The first column is left; the rest go right. On a phone the table scrolls inside its card. `wideOnly`: columns a narrow card leaves out because the row says them elsewhere. */
+export function DataTable({ head, rows, caption, minWidth, wideOnly = [] }: { head: string[]; rows: { key: string; cells?: ReactNode[]; heading?: string }[]; caption: string; minWidth?: number; wideOnly?: number[] }) {
   return (
     <div className="relative -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0" tabIndex={minWidth ? 0 : undefined} role={minWidth ? 'region' : undefined} aria-label={minWidth ? caption : undefined}>
       <table className="mt-3 w-full border-collapse text-[16px]" style={{ minWidth }}>
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-[#DEDEE4] text-[13.5px] text-[#5B5B66] sm:text-[14.5px]">
-            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-2 text-left sm:pr-3' : 'pl-2 text-right sm:pl-3'}`}>{h}</th>)}
+          <tr className="border-b border-[#DEDEE4] text-[13px] text-[#5B5B66] sm:text-[14.5px]">
+            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-1.5 text-left sm:pr-3' : 'pl-1.5 text-right sm:pl-3'} ${wideOnly.includes(i) ? 'hidden xl:table-cell' : ''}`}>{h}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -326,8 +344,8 @@ export function DataTable({ head, rows, caption, minWidth }: { head: string[]; r
             <tr key={row.key} className="border-b border-[#ECECF1] last:border-0">
               {row.heading && <th scope="rowgroup" colSpan={head.length} className="pb-2.5 pt-5 text-left text-[16.5px] font-bold">{row.heading}</th>}
               {row.cells?.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className="py-3 pr-2 text-left font-normal leading-snug sm:pr-3">{cell}</th>
-                : <td key={i} className="whitespace-nowrap py-2.5 pl-2 text-right font-bold sm:pl-3">{cell}</td>)}
+                ? <th key={i} scope="row" className="py-3 pr-1.5 text-left font-normal leading-snug sm:pr-3">{cell}</th>
+                : <td key={i} className={`whitespace-nowrap py-2.5 pl-1.5 text-right font-bold sm:pl-3 ${wideOnly.includes(i) ? 'hidden xl:table-cell' : ''}`}>{cell}</td>)}
             </tr>
           ))}
         </tbody>

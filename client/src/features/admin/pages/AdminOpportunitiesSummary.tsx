@@ -64,7 +64,7 @@ function Path({ p, before, signings, countries }: { p: OpportunitiesData['path']
   return (
     <TitledCard label="El camino de una persona" title={card.title} explanation={WHY.path} chip={goal && <Chip tone={goal.verdict} against="goal" />}>
       <p className={sub}>Jugadores y entrenadores en 30 días. Cada porcentaje es sobre el paso anterior.</p>
-      <CompareTable caption="Hasta dónde llegaron" unit={['persona', 'personas']} head={['Paso', 'Personas', 'Avanzan', 'El mes anterior']} rows={card.rows} last={goal && signings
+      <CompareTable caption="Hasta dónde llegaron" head={['Paso', 'Personas', 'Avanzan', 'El mes anterior']} rows={card.rows} last={goal && signings
         ? { label: 'Ficharon y lo confirmaron', bar: <Judged value={`Meta: ${n(signings.goal)} antes del 31 de marzo`} tone={goal.verdict} />, n: signings.confirmed }
         : { label: 'Ficharon y lo confirmaron', bar: <span className="text-[#5B5B66]">No se pudo calcular</span> }} />
       <p className={small}>Tuvieron respuesta: al menos una, de cualquier club. La meta cuenta postulaciones y está en “Respuestas en 14 días”. Los pasos del club no llevan color porque los que se postularon hace pocos días todavía esperan.</p>
@@ -84,10 +84,10 @@ function Waiting({ d, top }: { d: OpportunitiesData; top: NonNullable<TodayData[
       {card.detail && <p className={sub}>{card.detail}</p>}
       {rows.length > 0 && (
         <>
-          <DataTable caption="Clubes y entrenadores con postulaciones en espera" head={['Nombre', 'Esperan', 'La más antigua', 'Última visita']} minWidth={440} rows={rows.map((row) => ({
+          <DataTable caption="Clubes y entrenadores con postulaciones en espera" head={['Nombre', 'Esperan', 'La más antigua', 'Última visita']} wideOnly={[3]} rows={rows.map((row) => ({
             key: row.id,
             cells: [
-              <Link key="name" to={`/admin/directory?profile=${row.id}`} className="-my-1.5 inline-flex min-h-11 items-center break-words font-semibold text-[#17171C] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{row.name}</Link>,
+              <div key="name"><Link to={`/admin/directory?profile=${row.id}`} className="inline-flex min-h-11 items-center break-words leading-snug xl:-my-1.5 font-semibold text-[#17171C] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{row.name}</Link><span className="block pb-1 text-[14.5px] text-[#5B5B66] xl:hidden">{row.last_visit ? `Última visita: ${lastVisit(row.last_visit, d.today).toLowerCase()}` : 'Sin visitas'}</span></div>,
               <Share key="waiting" part={row.waiting} whole={total} stacked />,
               <Judged key="oldest" value={daysText(waitedDays(row, d.read_at))} tone={waitingTone(row, d.read_at)} />,
               <span key="visit" className="font-normal">{lastVisit(row.last_visit, d.today)}</span>,
