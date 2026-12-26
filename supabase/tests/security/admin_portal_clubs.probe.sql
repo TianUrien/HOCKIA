@@ -7,7 +7,7 @@ DECLARE
   v_player constant uuid := '48111dbd-cce7-4ed3-991d-9d46d2959a48';
   v_admin text := jsonb_build_object('sub', v_player, 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text;
   v_member text := jsonb_build_object('sub', v_player, 'role', 'authenticated')::text;
-  r text := ''; j jsonb; k jsonb; t text; url text := 'https://x.supabase.co/storage/v1/object/public/world-club-logos/zz/probe.png'; v_adm uuid; uk int; eng int; c1 uuid; c2 uuid; c3 uuid; t0 timestamptz;
+  r text := ''; j jsonb; k jsonb; t text; url text := 'https://x.supabase.co/storage/v1/object/public/world-club-logos/zz/probe.png'; v_adm uuid; uk int; eng int; c1 uuid; c2 uuid; c3 uuid; t0 timestamptz; g record;
 BEGIN
   SELECT id INTO uk FROM countries WHERE code = 'GB'; SELECT id INTO eng FROM countries WHERE code = 'GB-ENG';
   UPDATE world_clubs SET is_claimed = false, claimed_profile_id = NULL WHERE claimed_profile_id = v_owner;
@@ -24,6 +24,13 @@ BEGIN
      OR (k->'pairs'->>'n')::int <> (j->'pairs'->>'n')::int + 1 OR (k->'uk'->>'n')::int <> (j->'uk'->>'n')::int + 2 OR (k->'uk'->>'twice')::int <> (j->'uk'->>'twice')::int + 1 THEN
     RAISE EXCEPTION 'FAIL: counts % -> %', j, k; END IF;
   r := r || format('page ok in %s ms; ', round(extract(epoch FROM clock_timestamp() - t0) * 1000));
+
+  -- The crests missing for the goal: with that many it is reached, with one less it is not.
+  SELECT coalesce(sum(n) FILTER (WHERE crest), 0) + coalesce(sum(n) FILTER (WHERE NOT crest AND pos <= need), 0) AS yes,
+         coalesce(sum(n) FILTER (WHERE crest), 0) + coalesce(sum(n) FILTER (WHERE NOT crest AND pos < need), 0) AS no, sum(n) AS whole, max(need) AS need INTO g
+    FROM (SELECT x.n, w.avatar_url IS NOT NULL AS crest, row_number() OVER (PARTITION BY w.avatar_url IS NOT NULL ORDER BY x.n DESC, w.club_name, w.id) AS pos, (k->'crests'->>'need')::int AS need
+            FROM public.admin_world_club_members() x JOIN world_clubs w ON w.id = x.club_id) y;
+  IF g.need > 0 AND NOT (g.yes * 2 >= g.whole AND g.no * 2 < g.whole) THEN RAISE EXCEPTION 'FAIL: goal %', g; END IF;
 
   -- The directory: a search without accents, and each filter.
   IF public.admin_list_clubs('nandu')->'rows'->0->>'name' IS DISTINCT FROM 'Ñandú Zzqw' THEN RAISE EXCEPTION 'FAIL: search'; END IF;
@@ -65,6 +72,9 @@ BEGIN
   IF NOT (j->>'delete')::boolean OR j->'notice'->>'reason' <> 'person' OR (j->'notice'->>'replaced')::boolean
      OR (SELECT avatar_url FROM profiles WHERE id = v_owner) IS NOT NULL OR (SELECT avatar_url FROM world_clubs WHERE id = c1) IS NOT NULL THEN RAISE EXCEPTION 'FAIL: removed %', j; END IF;
   IF jsonb_array_length(public.admin_get_clubs()->'notices') < 1 THEN RAISE EXCEPTION 'FAIL: not waiting'; END IF;
+  UPDATE profiles SET is_blocked = true WHERE id = v_owner;
+  IF public.admin_get_clubs()->'notices' @> jsonb_build_array(jsonb_build_object('account_id', v_owner)) THEN RAISE EXCEPTION 'FAIL: a blocked account waits to be told'; END IF;
+  UPDATE profiles SET is_blocked = false WHERE id = v_owner;
   -- With another crest in its place, asked before it replaces the photo.
   UPDATE world_clubs SET avatar_url = url WHERE id = c1;
   k := public.admin_remove_crest_for_good(c1, url, 'https://example.invalid/new.png', 'offensive');

@@ -356,6 +356,13 @@ internal note, email on or off, and the report it came from. Everything goes to
   those rows, whatever field it is in. Replaced crests keep their file until the
   change expires, so that it can be undone; the editor can delete it at once
   after a complaint or a rights claim (Legal, 2026-12-26).
+- **Admin portal, Clubes** (`20270104100000`, `20270104110000`): every function
+  checks `is_platform_admin()`; the inner ones are server only. A crest an admin
+  uploaded and only the club's own account shows can be removed for good
+  (`admin_remove_crest_for_good`): it leaves the account too, and the club waits in
+  `world_crest_notices` (no API access, 12 months after writing) until an admin
+  writes to it. Nothing is sent by itself. With another uploader or another
+  account showing it, the file stays. Assigning a league only fills what is empty.
 - `admin_block_user(uuid, text)` stays for older admin pages: its text becomes
   the internal note and the email waits.
 - The email is sent by `admin-actions` (`send_block_email`,

@@ -294,8 +294,12 @@ BEGIN
 
   BEGIN
     WITH m AS MATERIALIZED (SELECT x.club_id, x.n, w.avatar_url IS NOT NULL AS crest, w.club_name FROM admin_world_club_members() x JOIN world_clubs w ON w.id = x.club_id),
-    top AS (SELECT * FROM m WHERE NOT crest ORDER BY n DESC, club_name LIMIT 5)
-    SELECT jsonb_build_object('chosen', coalesce(sum(n), 0), 'with', coalesce(sum(n) FILTER (WHERE crest), 0),
+    top AS (SELECT * FROM m WHERE NOT crest ORDER BY n DESC, club_name LIMIT 5),
+    -- Goal of the founder (2026-12-26): half of them by 31 March 2027. `need`:
+    -- the fewest crests that reach it, the clubs with most members first.
+    walk AS (SELECT coalesce(sum(n) OVER (ORDER BY n DESC, club_name, club_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS before FROM m WHERE NOT crest)
+    SELECT jsonb_build_object('chosen', coalesce(sum(n), 0), 'with', coalesce(sum(n) FILTER (WHERE crest), 0), 'goal', 50,
+             'need', (SELECT count(*) FROM walk WHERE before < (SELECT sum(n) * 0.5 - coalesce(sum(n) FILTER (WHERE crest), 0) FROM m)),
              'rows', (SELECT coalesce(jsonb_agg(admin_world_club_row(club_id, n) ORDER BY n DESC, club_name), '[]') FROM top))
       INTO v_crests FROM m;
   EXCEPTION WHEN OTHERS THEN v_crests := NULL; END;
@@ -308,7 +312,10 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN v_invite := NULL; END;
 
   BEGIN
-    SELECT coalesce(jsonb_agg(world_crest_notice(id) ORDER BY created_at), '[]') INTO v_notices FROM world_crest_notices WHERE written_at IS NULL;
+    SELECT coalesce(jsonb_agg(world_crest_notice(id) ORDER BY created_at), '[]') INTO v_notices FROM world_crest_notices x
+     WHERE written_at IS NULL
+       -- A blocked or frozen account cannot be written to: it waits until it is back.
+       AND EXISTS (SELECT 1 FROM profiles p WHERE p.id = x.profile_id AND NOT public.profile_is_hidden(p.is_blocked, p.frozen_minor_at));
   EXCEPTION WHEN OTHERS THEN v_notices := NULL; END;
 
   RETURN jsonb_build_object('notices', v_notices, 'head', v_head, 'claims', v_claims, 'pairs', v_pairs, 'outside', v_outside, 'uk', v_uk, 'crests', v_crests, 'invite', v_invite);

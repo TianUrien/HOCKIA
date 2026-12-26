@@ -15,7 +15,7 @@ import { FIELD, LINK_BUTTON as LINK, PRIMARY_BUTTON as PRIMARY, SELECT, TONAL_BU
 
 const PAGE = 25
 const ALL: ClubFilters = { search: '', country: null, owned: null, crest: null, invite: false }
-const WHERE: Record<Exclude<TodoKey, 'uk' | 'notice'>, string> = { claims: '/admin/world/before?tab=claims', pairs: '/admin/world/before', outside: '/admin/world/before' }
+const WHERE: Record<Exclude<TodoKey, 'uk' | 'notice'>, string> = { claims: '/admin/world/claims', pairs: '/admin/world/before', outside: '/admin/world/accounts' }
 
 export function AdminClubsHome() {
   const [data, setData] = useState<ClubsData | null>(null)
@@ -134,7 +134,7 @@ function Crests({ c, onOpen, onDone, onAll }: { c: ClubsData['crests']; onOpen: 
     } finally { setBusy(null) }
   }
   return (
-    <TitledCard label="Escudos" title={card.title} explanation={WHY.crests}>
+    <TitledCard label="Escudos" title={card.title} explanation={WHY.crests} chip={card.tone && <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1"><Chip tone={card.tone} against="goal" short /><span className="text-[15.5px] font-semibold text-[#5B5B66]">Meta: {n(c.goal)}%</span></span>}>
       {card.detail && <p className="mt-1.5 text-[16px] text-[#5B5B66]">{card.detail}</p>}
       {error && <p role="alert" className="mt-3 text-[15.5px] font-semibold text-[#B01818]">{error}</p>}
       <ul className="mt-2">
@@ -203,7 +203,7 @@ function Directory({ head, filters, onFilters, version, onOpen }: { head: ClubsD
     <Card>
       <div className="flex flex-wrap gap-2.5">
         <span aria-current="page" className="inline-flex h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9]">Clubes{head && <span className="hidden sm:inline">, {n(head.clubs)}</span>}</span>
-        {([['leagues', 'Ligas', head?.leagues], ['regions', 'Regiones', head?.regions]] as const).map(([tab, label, count]) => <Link key={tab} to={`/admin/world/before?tab=${tab}`} className="inline-flex h-11 items-center rounded-full border border-[#DEDEE4] px-5 text-[15.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{label}{count != null && <span className="hidden sm:inline">, {n(count)}</span>}</Link>)}
+        {([['leagues', 'Ligas', head?.leagues], ['leagues#regiones', 'Regiones', head?.regions]] as const).map(([page, label, count]) => <Link key={page} to={`/admin/world/${page}`} className="inline-flex h-11 items-center rounded-full border border-[#DEDEE4] px-5 text-[15.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{label}{count != null && <span className="hidden sm:inline">, {n(count)}</span>}</Link>)}
       </div>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <span className="relative min-w-0 sm:flex-1 sm:basis-[240px]">

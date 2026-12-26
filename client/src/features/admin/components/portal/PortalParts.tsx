@@ -256,8 +256,9 @@ export function DataTable({ head, rows, caption, minWidth }: { head: string[]; r
   )
 }
 
-export function BackToPeople() {
-  return <Link to="/admin/people" className="-mt-2 inline-flex min-h-11 items-center text-[16px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]"><span aria-hidden="true">‹&nbsp;</span>Usuarios</Link>
+export const BackToPeople = () => <BackTo to="/admin/people" label="Usuarios" />
+export function BackTo({ to, label }: { to: string; label: string }) {
+  return <Link to={to} className="-mt-2 inline-flex min-h-11 items-center text-[16px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]"><span aria-hidden="true">‹&nbsp;</span>{label}</Link>
 }
 
 export function PageState({ failed, retry }: { failed: boolean; retry: () => void }) {

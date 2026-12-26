@@ -17,7 +17,7 @@ const DATA: ClubsData = {
   claims: { n: 50, week: 16, different: 1, oldest: '2026-01-01T00:00:00Z' },
   pairs: { n: 32, example: { a: 'Club Dos', b: 'Club Dos', a_country: 'GB-ENG', b_country: 'GB' } },
   outside: { n: 25, published: 3 }, uk: { n: 22, country_id: 2, twice: 3 },
-  crests: { chosen: 480, with: 80, rows: [row({}), row({ id: 'c2', name: 'Club Con Cuenta', members: 5, owned: true })] },
+  crests: { chosen: 480, with: 80, goal: 50, need: 83, rows: [row({}), row({ id: 'c2', name: 'Club Con Cuenta', members: 5, owned: true })] },
   invite: { n: 21, rows: [row({})] },
 }
 const CLUB: ClubDetail = { id: 'c1', name: 'Club Uno', crest: null, crest_use: null, country_id: 1, region_id: null, women_league_id: 5, men_league_id: null, region: null, women: 'Liga A', men: null, members: 6, owner: null, uses: { members: 6, careers: 2, opportunities: 0 } }
@@ -46,7 +46,10 @@ describe('Clubes in words', () => {
       ['22 clubes figuran en Reino Unido', 'Los demás están en Inglaterra, Escocia, Gales o Irlanda del Norte. Por eso 3 clubes están dos veces.'],
     ])
     expect(rows[0].late).toBe(true)
-    expect(crestsCard(DATA.crests!)).toEqual({ title: '17% de los miembros con club tiene su escudo', detail: '80 de 480. Con estos 2 escudos se suman 11 miembros.' })
+    expect(crestsCard(DATA.crests!)).toEqual({ tone: 'red', title: '17% de los miembros con club tiene su escudo', detail: '80 de 480. Con estos 2 escudos se suman 11 miembros. Para la meta faltan 83 escudos.' })
+    expect(crestsCard({ ...DATA.crests!, with: 185, need: 1 })).toMatchObject({ tone: 'yellow', detail: expect.stringContaining('Para la meta falta 1 escudo.') })
+    expect(crestsCard({ ...DATA.crests!, with: 240, need: 0 })).toMatchObject({ tone: 'green', detail: '240 de 480. Con estos 2 escudos se suman 11 miembros.' })
+    expect(crestsCard({ ...DATA.crests!, chosen: 20, with: 2, need: 4 })).toMatchObject({ tone: null, title: '2 de 20 miembros con club tienen su escudo', detail: '2 de 20. Con estos 2 escudos se suman 11 miembros.' })
     expect(inviteTitle(1)).toBe('1 club tiene 3 miembros o más y nadie lo administra')
   })
   it('one of each, nothing, and what could not be read', () => {
@@ -184,6 +187,7 @@ describe('Clubes, a crest that has to go', () => {
     // The crest is changed by that one step only, never by the plain save.
     expect(admin.updateWorldClub.mock.calls[0][1]).not.toHaveProperty('avatar_url')
     expect(screen.queryByTestId('club-panel')).toBeNull()
+    expect(n.getByRole('link', { name: 'Abrir el chat' })).toHaveAttribute('href', '/messages?new=a1')
     expect(n.getByText(/y muestra a una persona\./)).toBeInTheDocument()
     fireEvent.click(n.getByRole('button', { name: 'Inglés' }))
     expect(n.getByText(/and it shows a person\./)).toBeInTheDocument()

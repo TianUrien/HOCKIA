@@ -1,6 +1,5 @@
 /** Clubes: the text to send to a club whose photo Hockia took off. Nothing is sent by itself. */
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { crestNoticeWritten } from '../../api/clubsApi'
 import { crestNoticeText, type CrestNotice } from '../../lib/clubsPage'
 import { LINK_BUTTON, PRIMARY_BUTTON, TONAL_BUTTON } from '../../lib/portalStyles'
@@ -33,7 +32,8 @@ export function CrestNoticePanel({ notice, onLater, onWritten }: { notice: Crest
       <div lang={language} className="mt-4 rounded-2xl bg-[#F6F6F8] p-5 text-[16.5px] leading-[1.45]">{text.map((p, i) => <p key={p} className={i ? 'mt-3' : ''}>{p}</p>)}</div>
       <div className="mt-4 flex flex-wrap gap-3">
         <button type="button" onClick={() => { navigator.clipboard.writeText(text.join('\n\n')).then(() => setCopied(true), () => setCopied(false)) }} className={PRIMARY_BUTTON}>{copied ? 'Copiado' : 'Copiar el texto'}</button>
-        <Link to={`/admin/directory?profile=${notice.account_id}`} className={TONAL_BUTTON}>Abrir la cuenta</Link>
+        {/* Another tab: this panel stays open to mark it as written. */}
+        <a href={`/messages?new=${notice.account_id}`} target="_blank" rel="noopener" className={TONAL_BUTTON}>Abrir el chat</a>
       </div>
       <p role="status" className={copied === false ? 'mt-3 text-[15.5px] text-[#B01818]' : 'sr-only'}>{copied == null ? '' : copied ? 'Texto copiado' : 'No se pudo copiar. Selecciona el texto y cópialo.'}</p>
       <p className="mt-5 text-[16px] text-[#5B5B66]">Nunca digas quién se quejó. Si lo dejas para después, queda en "Para resolver", en Clubes.</p>

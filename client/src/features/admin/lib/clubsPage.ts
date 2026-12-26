@@ -4,7 +4,7 @@
  */
 import type { Explanation } from '../components/portal/PortalParts'
 import { countryName } from './people'
-import { MIN_CASES, n, percent } from './portal'
+import { MIN_CASES, n, per100, percent, verdict, type Verdict } from './portal'
 
 export interface ClubRow { id: string; name: string; country: string; crest: string | null; members: number; owned: boolean; women: string | null; men: string | null }
 export type CrestReason = 'complaint' | 'person' | 'offensive'
@@ -17,7 +17,8 @@ export interface ClubsData {
   pairs: { n: number; example: { a: string; b: string; a_country: string; b_country: string } | null } | null
   outside: { n: number; published: number } | null
   uk: { n: number; country_id: number; twice: number } | null
-  crests: { chosen: number; with: number; rows: ClubRow[] } | null
+  /** `need`: the fewest crests that reach the goal. */
+  crests: { chosen: number; with: number; goal: number; need: number; rows: ClubRow[] } | null
   invite: { n: number; rows: ClubRow[] } | null
 }
 export interface ClubDetail {
@@ -92,14 +93,17 @@ export function todoRows(d: ClubsData, now = Date.now()): { rows: TodoRow[]; fai
 }
 export const couldNotRead = (what: string[]) => `No se pudo calcular: ${list(what)}. Vuelve a intentar en unos minutos.`
 
-export function crestsCard(c: NonNullable<ClubsData['crests']>): { title: string; detail: string } {
+export function crestsCard(c: NonNullable<ClubsData['crests']>): { title: string; detail: string; tone: Verdict | null } {
+  const tone = verdict(per100(c.with, c.chosen), c.goal)
   const more = c.rows.reduce((sum, r) => sum + r.members, 0)
   const base = `${n(c.with)} de ${n(c.chosen)}.`
+  const need = tone && tone !== 'green' && c.need > 0 ? ` Para la meta ${c.need === 1 ? 'falta 1 escudo' : `faltan ${n(c.need)} escudos`}.` : ''
   return {
+    tone,
     title: c.chosen === 0 ? 'Ningún miembro eligió su club todavía' : c.with === c.chosen ? 'Todos los miembros con club tienen su escudo'
       : c.chosen < MIN_CASES ? `${n(c.with)} de ${n(c.chosen)} miembros con club tienen su escudo`
         : `${percent(c.with, c.chosen)} de los miembros con club tiene su escudo`,
-    detail: c.chosen === 0 ? '' : more === 0 ? base : `${base} Con ${c.rows.length === 1 ? 'este escudo' : `estos ${n(c.rows.length)} escudos`} ${more === 1 ? 'se suma 1 miembro' : `se suman ${n(more)} miembros`}.`,
+    detail: c.chosen === 0 ? '' : more === 0 ? base + need : `${base} Con ${c.rows.length === 1 ? 'este escudo' : `estos ${n(c.rows.length)} escudos`} ${more === 1 ? 'se suma 1 miembro' : `se suman ${n(more)} miembros`}.${need}`,
   }
 }
 export const inviteTitle = (count: number) => (count === 0 ? 'Ningún club espera una invitación' : count === 1 ? '1 club tiene 3 miembros o más y nadie lo administra' : `${n(count)} clubes tienen 3 miembros o más y nadie los administra`)
@@ -127,7 +131,7 @@ export const saveError = (error: unknown) => (/duplicate key/i.test(error instan
 const make = (title: string, measures: string, how: string): Explanation => ({ title, parts: [['Qué mide', measures], ['Cómo se calcula', how]] })
 export const CLUBS_EXPLAIN = {
   todo: make('Para resolver', 'Lo que espera una decisión tuya en el directorio.', 'Un reclamo pasa a "Atrasado" cuando el más antiguo espera hace más de 7 días. Dos clubes parecen repetidos cuando su nombre es casi igual en el mismo país. Inglaterra, Escocia, Gales, Irlanda del Norte y Reino Unido se comparan juntos.'),
-  crests: make('Escudos', 'De los miembros que eligieron su club, cuántos ven su escudo en el perfil.', 'Cuenta a jugadores y entrenadores que eligieron un club del directorio. No cuenta cuentas de prueba, bloqueadas ni de menores de 18. La lista muestra los clubes sin escudo con más miembros.'),
+  crests: make('Escudos', 'De los miembros que eligieron su club, cuántos ven su escudo en el perfil.', 'Cuenta a jugadores y entrenadores que eligieron un club del directorio. No cuenta cuentas de prueba, bloqueadas ni de menores de 18. La meta es la mitad para el 31 de marzo de 2027. Verde desde el 50%, amarillo desde el 37,5% y rojo por debajo. La lista muestra los clubes sin escudo con más miembros.'),
   invite: make('Para invitar', 'Clubes que ya tienen gente en Hockia y ninguna cuenta que los administre.', 'Son los que tienen 3 miembros o más. No aparece un club que está dos veces en la lista si el otro ya tiene cuenta: ese hay que unirlo.'),
 }
 
@@ -153,4 +157,79 @@ export function crestNoticeText(x: Pick<CrestNotice, 'reason' | 'replaced'>, lan
     x.replaced ? 'If you prefer another photo, you can change it in Edit profile.' : 'You can add your own photo in Edit profile.',
     'If you think this is a mistake, reply to this message and we will review it again.',
   ]
+}
+
+// ── Claims, accounts outside the directory, leagues ─────────────────────────
+// Server: 20270104110000_admin_portal_clubs_lists.sql.
+/** "23 de diciembre", with the year when it is not this one. */
+export const shortDate = (iso: string, now = new Date()) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', ...(new Date(iso).getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) })
+export interface OpenClaim {
+  id: string; club_id: string; club: string; country: string; crest: string | null; account_id: string; account: string | null; at: string
+  /** It asked for the club and does not have it yet. */
+  pending: boolean
+  /** Blocked or frozen account. */
+  hidden: boolean
+  match: 'same' | 'similar' | 'different'
+}
+/** To look at one by one, and the rest, which can be marked together. */
+export function splitClaims(claims: OpenClaim[]): { first: OpenClaim[]; rest: OpenClaim[] } {
+  const look = (c: OpenClaim) => c.match === 'different' || c.pending || c.hidden
+  return { first: claims.filter(look), rest: claims.filter((c) => !look(c)) }
+}
+export const claimNote = (c: OpenClaim) => (c.hidden ? 'La cuenta está bloqueada.' : c.pending ? 'Todavía no se lo dimos: espera tu respuesta.' : c.match === 'different' ? 'El nombre de la cuenta no se parece al del club.' : '')
+
+interface AccountFacts { id: string; name: string | null; photo: string | null; since: string; published: boolean }
+export interface OutsideAccount extends AccountFacts {
+  country: string | null
+  kind: 'taken' | 'free' | 'similar' | 'none'
+  club: { id: string; name: string; country: string; crest: string | null; owner: AccountFacts | null } | null
+}
+export const addBlock = (block: string | undefined) => (block === 'similar' ? 'Ya hay un club parecido en la lista. Míralo antes de agregar otro.'
+  : block === 'no_country' ? 'El perfil de esa cuenta no tiene país. Agrega el club a mano.' : 'Esa cuenta cambió desde que abriste la página. Mírala otra vez.')
+
+export interface League {
+  id: number; name: string; tier: number | null; country_id: number; country: string; region_id: number | null; region: string | null
+  women: number; men: number; clubs: number
+  /** Profiles and searches that also use it. */
+  others: number
+  /** Leagues below this one. */
+  under: number
+}
+export interface Region { id: number; name: string; country_id: number; country: string; leagues: number; clubs: number; others: number }
+export interface LeagueCountry { id: number; code: string; without: number; leagues: number; used: number }
+export interface LeaguesData { clubs: number; countries: LeagueCountry[]; leagues: League[]; regions: Region[] }
+export interface ClubToAssign { id: string; name: string; crest: string | null; region_id: number | null; women: boolean; men: boolean }
+
+export const clubsText = (count: number) => some(count, 'club', 'clubes')
+export const leaguePlace = (l: { country: string; region: string | null }) => `${countryName(l.country)}${l.region ? `, ${l.region}` : ''}`
+export function missingLeagues(d: LeaguesData): { title: string; detail: string; ready: LeagueCountry[]; empty: LeagueCountry[] } {
+  const without = d.countries.filter((c) => c.without > 0).sort((a, b) => b.without - a.without || countryName(a.code).localeCompare(countryName(b.code), 'es'))
+  const total = without.reduce((sum, c) => sum + c.without, 0)
+  const ready = without.filter((c) => c.leagues > 0)
+  const here = ready.reduce((sum, c) => sum + c.without, 0)
+  return {
+    ready, empty: without.filter((c) => c.leagues === 0),
+    title: total === 0 ? 'Todos los clubes tienen liga' : total === 1 ? `A 1 de ${clubsText(d.clubs)} le falta la liga` : `A ${n(total)} de ${clubsText(d.clubs)} les falta la liga`,
+    detail: here === 0 ? '' : `${here === 1 ? '1 está en un país que ya tiene' : `${n(here)} están en países que ya tienen`} ligas cargadas: solo hay que asignarlas. Puedes elegir varios clubes a la vez.`,
+  }
+}
+export const countryNote = (c: LeagueCountry) => `${clubsText(c.without)} sin liga.${c.leagues > 0 && c.used === 0 ? ` Hay ${some(c.leagues, 'liga', 'ligas')} y ningún club asignado.` : c.leagues === 0 ? ' Todavía no hay ligas cargadas.' : ''}`
+
+/** The clubs that can take a league: those of its place, or without a region yet, with that part empty. */
+export const canTake = (clubs: ClubToAssign[], league: League, women: boolean, men: boolean) => clubs.filter((c) => (c.region_id == null || c.region_id === league.region_id) && (!women || !c.women) && (!men || !c.men))
+export const assignedText = (done: number, asked: number, league: string) => `${done === 0 ? 'Ningún club cambió.' : `Listo. ${clubsText(done)} en ${league}.`}${done < asked ? ` ${asked - done === 1 ? '1 quedó' : `${n(asked - done)} quedaron`} igual: ya ${asked - done === 1 ? 'tenía' : 'tenían'} liga o hay otro con el mismo nombre en esa región.` : ''}`
+
+/** Why a league or region cannot be deleted. Null: nobody uses it. */
+export function whyInUse(what: 'liga' | 'región', x: { clubs: number; others: number; leagues?: number }): string | null {
+  const uses = [x.leagues ? some(x.leagues, 'liga', 'ligas') : null, x.clubs > 0 ? clubsText(x.clubs) : null, x.others > 0 ? some(x.others, 'perfil o búsqueda', 'perfiles o búsquedas') : null].filter((u): u is string => Boolean(u))
+  return uses.length ? `No se puede eliminar porque esta ${what} tiene ${list(uses)}.` : null
+}
+export const placeError = (error: unknown) => (/already exists/i.test(error instanceof Error ? error.message : '') ? 'Ya hay una con ese nombre en ese lugar. No se guardó nada.' : 'No se pudo guardar. No cambió nada. Prueba otra vez.')
+
+export const LISTS_EXPLAIN = {
+  claims: make('Mirar primero', 'Los reclamos que conviene comprobar uno por uno.', 'El nombre de la cuenta y el del club se comparan sin las palabras que todos comparten, como "club" o "hockey". Aquí van los que no se parecen, los que todavía esperan el club y los de cuentas bloqueadas.'),
+  taken: make('Mirar primero', 'Cuentas con el mismo nombre que un club que ya administra otra cuenta.', 'Se compara el nombre sin palabras como "club" o "hockey", en el mismo país. Inglaterra, Escocia, Gales, Irlanda del Norte y Reino Unido se comparan juntos.'),
+  free: make('Listos para vincular', 'Cuentas cuyo club ya está en la lista y no lo administra nadie.', 'Al vincularlo, la cuenta pasa a administrar el club y toma sus ligas y su región.'),
+  add: make('Para agregar', 'Cuentas cuyo club no está en la lista.', 'El club se crea con el nombre, el país y la foto de su perfil, y con las ligas que la cuenta ya eligió. Lo puedes corregir después.'),
+  leagues: make('Para completar', 'Clubes que no tienen liga de mujeres ni de hombres.', 'Se cuentan por país. Asignar solo llena lo que está vacío: nunca cambia una liga que el club ya tiene.'),
 }

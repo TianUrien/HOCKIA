@@ -3,7 +3,7 @@
  * screen. The account that runs the club changes at once, on its own; the rest
  * waits for "Guardar".
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { WorldCrest } from '@/components/world/WorldUi'
 import { createWorldClub, deleteReplacedCrest, deleteWorldClub, getAllCountries, getWorldLeagues, getWorldProvinces, updateWorldClub } from '../../api/adminApi'
@@ -11,13 +11,13 @@ import { crestProblem, dropUnsavedCrest, findClubAccounts, getClub, removeCrestF
 import { CREST_REASONS, members, ownerBlock, saveError, whyNotDelete, type ClubAccount, type ClubDetail, type CrestNotice, type CrestReason, type SimilarClub } from '../../lib/clubsPage'
 import { countryName } from '../../lib/people'
 import { FIELD, LINK_BUTTON as LINK, PRIMARY_BUTTON as PRIMARY, SELECT, TONAL_BUTTON } from '../../lib/portalStyles'
+import { Ask, Labelled, Pick, type Option } from './PortalFields'
 import { PageState } from './PortalParts'
 import { SidePanel } from './SidePanel'
 
 const RED = LINK.replace('text-[#6C2BD9]', 'text-[#B01818]')
 
 interface Form { name: string; country: number | null; region: number | null; women: number | null; men: number | null }
-interface Option { id: number; name: string }
 const EMPTY: Form = { name: '', country: null, region: null, women: null, men: null }
 const formOf = (c: ClubDetail): Form => ({ name: c.name, country: c.country_id, region: c.region_id, women: c.women_league_id, men: c.men_league_id })
 
@@ -291,42 +291,6 @@ export function ClubPanel({ clubId, onClose, onChanged, onNotice }: { /** Null: 
             </>
           )}
     </SidePanel>
-  )
-}
-
-function Labelled({ label, note, children }: { label: string; note?: string; children: (p: { id: string; 'aria-describedby'?: string }) => ReactNode }) {
-  const id = useId()
-  return (
-    <div className="mt-5 min-w-0">
-      <label htmlFor={id} className="mb-1.5 block text-[16px] font-bold">{label}</label>
-      {children({ id, 'aria-describedby': note ? `${id}n` : undefined })}
-      {note && <p id={`${id}n`} className="mt-1.5 text-[15px] text-[#5B5B66]">{note}</p>}
-    </div>
-  )
-}
-
-function Pick({ label, none, empty, value, options, onPick }: { label: string; none: string; /** What to say when there is nothing to choose. */ empty: string; value: number | null; options: Option[] | null; onPick: (id: number | null) => void }) {
-  return (
-    <Labelled label={label}>
-      {(p) => (
-        <select {...p} disabled={!options?.length} value={value ?? ''} onChange={(e) => onPick(e.target.value ? Number(e.target.value) : null)} className={SELECT}>
-          <option value="">{options == null ? 'Cargando' : options.length === 0 ? empty : none}</option>
-          {options?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-        </select>
-      )}
-    </Labelled>
-  )
-}
-
-function Ask({ text, yes, no = 'No', plain = false, busy, onYes, onNo }: { text: string; yes: string; no?: string; /** Nothing is lost: not in red. */ plain?: boolean; busy: boolean; onYes: () => void; onNo: () => void }) {
-  return (
-    <div role="group" aria-label={text} className="mt-2 rounded-2xl bg-[#F6F6F8] p-4">
-      <p className="text-[16px] leading-[1.4]">{text}</p>
-      <div className="mt-3 flex flex-wrap gap-3">
-        <button type="button" disabled={busy} onClick={onYes} className={plain ? PRIMARY : "inline-flex h-11 items-center rounded-full bg-[#B01818] px-5 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B01818] focus-visible:ring-offset-2 disabled:opacity-50"}>{yes}</button>
-        <button type="button" disabled={busy} onClick={onNo} className={TONAL_BUTTON}>{no}</button>
-      </div>
-    </div>
   )
 }
 

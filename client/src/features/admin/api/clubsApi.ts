@@ -1,7 +1,7 @@
 /** Clubes: the page's reads, and saving a crest or who runs a club. */
 import { deleteStorageObject } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
-import type { ClubAccount, ClubDetail, ClubRow, ClubsData, CrestNotice, CrestReason, SimilarClub } from '../lib/clubsPage'
+import type { ClubAccount, ClubDetail, ClubRow, ClubsData, ClubToAssign, CrestNotice, CrestReason, LeaguesData, OpenClaim, OutsideAccount, SimilarClub } from '../lib/clubsPage'
 import { call } from './portalApi'
 
 export interface ClubFilters { search: string; country: number | null; owned: boolean | null; crest: boolean | null; invite: boolean }
@@ -19,6 +19,20 @@ export const setClubOwner = (club: string, profile: string | null) => call<{ don
 /** Takes the crest off for good (see admin_remove_crest_for_good). `delete`: its file has to go now. */
 export const removeCrestForGood = (club: string, old: string, next: string | null, reason: CrestReason | null) => call<{ done: boolean; block?: string; delete?: boolean; notice?: CrestNotice | null }>('admin_remove_crest_for_good', { p_club_id: club, p_old: old, p_new: next, p_reason: reason })
 export const crestNoticeWritten = (id: string) => call<boolean>('admin_crest_notice_written', { p_id: id })
+
+type Done = { done: boolean; block?: string }
+export const listOpenClaims = () => call<OpenClaim[]>('admin_list_open_claims')
+/** How many were marked. */
+export const reviewClaims = (ids: string[]) => call<number>('admin_review_claims', { p_ids: ids })
+export const revokeClaim = (id: string) => call<Done>('admin_revoke_claim', { p_id: id })
+export const listOutsideAccounts = () => call<OutsideAccount[]>('admin_list_outside_accounts')
+/** `apart`: the admin said it is not the similar one. */
+export const addClubForAccount = (profile: string, apart: boolean) => call<Done>('admin_add_club_for_account', { p_profile_id: profile, p_apart: apart })
+export const getLeagues = () => call<LeaguesData>('admin_get_leagues')
+export const clubsToAssign = (country: number) => call<ClubToAssign[]>('admin_clubs_to_assign', { p_country_id: country })
+/** How many clubs took it. */
+export const assignLeague = (league: number, women: boolean, men: boolean, clubs: string[]) => call<number>('admin_assign_league', { p_league_id: league, p_women: women, p_men: men, p_club_ids: clubs })
+export const moveLeague = (from: number, to: number) => call<{ done: boolean; clubs?: number }>('admin_move_league', { p_from: from, p_to: to })
 
 const SIDE = 1024
 /** The whole crest in a square, never cut: what is left around it stays see-through. */
