@@ -127,6 +127,10 @@ const OfferDetailPage = lazyWithRetry(() => import('@/pages/OfferDetailPage'))
 const AdminGuard = lazyWithRetry(() => import('@/features/admin/components/AdminGuard').then(m => ({ default: m.AdminGuard })))
 const AdminLayout = lazyWithRetry(() => import('@/features/admin/components/AdminLayout').then(m => ({ default: m.AdminLayout })))
 const AdminOverview = lazyWithRetry(() => import('@/features/admin/pages/AdminOverview').then(m => ({ default: m.AdminOverview })))
+const AdminGoals = lazyWithRetry(() => import('@/features/admin/pages/AdminGoals').then(m => ({ default: m.AdminGoals })))
+const AdminPeople = lazyWithRetry(() => import('@/features/admin/pages/AdminPeople').then(m => ({ default: m.AdminPeople })))
+const AdminPeopleCountries = lazyWithRetry(() => import('@/features/admin/pages/AdminPeopleCountries').then(m => ({ default: m.AdminPeopleCountries })))
+const AdminPeopleGender = lazyWithRetry(() => import('@/features/admin/pages/AdminPeopleGender').then(m => ({ default: m.AdminPeopleGender })))
 const AdminDataIssues = lazyWithRetry(() => import('@/features/admin/pages/AdminDataIssues').then(m => ({ default: m.AdminDataIssues })))
 const AdminDirectory = lazyWithRetry(() => import('@/features/admin/pages/AdminDirectory').then(m => ({ default: m.AdminDirectory })))
 const AdminAuditLog = lazyWithRetry(() => import('@/features/admin/pages/AdminAuditLog').then(m => ({ default: m.AdminAuditLog })))
@@ -699,6 +703,10 @@ function App() {
                   <Route path="funnels" element={<Navigate to="/admin/product-health/activation" replace />} />
                   <Route path="onboarding" element={<Navigate to="/admin/product-health/onboarding" replace />} />
                   <Route path="churn" element={<Navigate to="/admin/product-health/retention" replace />} />
+                  <Route path="goals" element={<AdminGoals />} />
+                  <Route path="people" element={<AdminPeople />} />
+                  <Route path="people/countries" element={<AdminPeopleCountries />} />
+                  <Route path="people/gender" element={<AdminPeopleGender />} />
                   <Route path="investors" element={<AdminInvestorDashboard />} />
                   <Route path="world" element={<AdminWorld />} />
                   <Route path="data-issues" element={<AdminDataIssues />} />

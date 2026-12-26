@@ -3,8 +3,9 @@
  * speaks alone: each status has its own icon and its words.
  */
 import { useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { BottomSheet } from '@/components/ui/BottomSheet'
-import { blockLabels, n, verdictWords, type Verdict } from '../../lib/portal'
+import { MIN_CASES, blockLabels, monthName, n, percent, shortMonth, verdictWords, type Verdict } from '../../lib/portal'
 
 const FILL: Record<Verdict, string> = { green: '#15803D', yellow: '#F2B705', red: '#DC2626' }
 
@@ -24,11 +25,12 @@ const CHIP: Record<Verdict, string> = {
 }
 
 /** Status chip. `null` = not enough cases or nothing to compare with: grey, no verdict. */
-export function Chip({ tone, against, empty = 'Sin veredicto' }: { tone: Verdict | null; against: 'goal' | 'before'; empty?: string }) {
+export function Chip({ tone, against, empty = 'Sin veredicto', short = false, say }: { tone: Verdict | null; against: 'goal' | 'before'; empty?: string; short?: boolean; say?: string }) {
   if (!tone) {
     return <span className="inline-flex h-[30px] flex-none items-center whitespace-nowrap rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">{empty}</span>
   }
-  const words = verdictWords(tone, against)
+  // `say`: this card has its own words for the verdict.
+  const words = say ? { long: say, short: say } : verdictWords(tone, against)
   const rest = words.long.slice(words.short.length)
   return (
     <span className={`inline-flex h-[30px] flex-none items-center gap-[7px] whitespace-nowrap rounded-full pl-[9px] pr-[13px] text-[14.5px] font-semibold ${CHIP[tone]}`}>
@@ -36,34 +38,236 @@ export function Chip({ tone, against, empty = 'Sin veredicto' }: { tone: Verdict
       <span>
         {words.short}
         {/* Under 1280 the short word; the full phrase stays for screen readers. */}
-        {rest && <><span className="hidden xl:inline">{rest}</span><span className="sr-only xl:hidden">{rest}</span></>}
+        {rest && (short ? <span className="sr-only">{rest}</span> : <><span className="hidden xl:inline">{rest}</span><span className="sr-only xl:hidden">{rest}</span></>)}
       </span>
     </span>
   )
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-[20px] border border-[#E6E6EB] bg-white px-5 py-5 sm:px-6 sm:py-[22px] ${className}`}>{children}</section>
+  return <section className={`min-w-0 rounded-[20px] border border-[#E6E6EB] bg-white px-5 py-5 sm:px-6 sm:py-[22px] ${className}`}>{children}</section>
 }
 
 /**
  * Meter against a goal: red up to three quarters of the goal, yellow up to the
  * goal, green after. The goal sits at 60% of the width; a value past the end
- * stays at the end with its number.
+ * stays at the end with its number. `bare`: the card already prints the number.
+ * `whole`: the bar goes from 0 to 100, so a percentage sits where it is.
  */
-export function Meter({ value, goal }: { value: number; goal: number }) {
-  const at = Math.min(100, Math.max(0.5, (value / goal) * 60))
+export function Meter({ value, goal, bare = false, whole = false, unit = '', goalNote = '' }: { value: number; goal: number; bare?: boolean; whole?: boolean; unit?: string; goalNote?: string }) {
+  const end = whole ? goal : 60
+  const at = Math.min(100, Math.max(0.5, (value / goal) * end))
   const label = Math.min(96, Math.max(2, at))
   return (
-    <div className="relative mb-3 mt-3.5 h-[74px]" role="img" aria-label={`${n(value)}. Meta ${n(goal)}.`}>
-      <div className="absolute left-0 top-[34px] h-3.5 rounded-l-[7px] bg-[#F6B5B5]" style={{ width: 'calc(45% - 2px)' }} />
-      <div className="absolute top-[34px] h-3.5 bg-[#FADB74]" style={{ left: '45%', width: 'calc(15% - 2px)' }} />
-      <div className="absolute right-0 top-[34px] h-3.5 rounded-r-[7px] bg-[#96D3AB]" style={{ left: '60%' }} />
-      <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[19px] font-extrabold" style={{ left: `${label}%` }}>{n(value)}</span>
+    <div className={`relative mb-3 h-[74px] ${bare ? '-mt-3' : 'mt-3.5'}`} role="img" aria-label={`${n(value)}${unit}. Meta ${n(goal)}${unit}${goalNote}.`}>
+      <div className="absolute left-0 top-[34px] h-3.5 rounded-l-[7px] bg-[#F6B5B5]" style={{ width: `calc(${end * 0.75}% - 2px)` }} />
+      <div className="absolute top-[34px] h-3.5 bg-[#FADB74]" style={{ left: `${end * 0.75}%`, width: `calc(${end * 0.25}% - 2px)` }} />
+      {end < 100 && <div className="absolute right-0 top-[34px] h-3.5 rounded-r-[7px] bg-[#96D3AB]" style={{ left: `${end}%` }} />}
+      {!bare && <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-[19px] font-extrabold" style={{ left: `${label}%` }}>{n(value)}{unit}</span>}
       <span className="absolute top-[26px] h-[30px] w-1 -translate-x-1/2 rounded-sm bg-[#17171C] shadow-[0_0_0_2px_#fff]" style={{ left: `${at}%` }} />
-      <span className="absolute top-[56px] -translate-x-1/2 whitespace-nowrap text-[14.5px] text-[#5B5B66]" style={{ left: '60%' }}>Meta {n(goal)}</span>
+      <span className="absolute top-[56px] -translate-x-1/2 whitespace-nowrap text-[14.5px] text-[#5B5B66]" style={{ left: `${Math.min(92, end)}%` }}>Meta {n(goal)}{unit}{goalNote}</span>
     </div>
   )
+}
+
+export interface MonthBar {
+  month: string
+  /** What the bar measures and prints. */
+  value: number
+  /** By the colour rule; null = a plain count, in violet. */
+  tone: Verdict | null
+  complete: boolean
+  /** For screen readers: "31 de 55". */
+  detail?: string
+}
+
+const LIGHT: Record<Verdict, string> = { green: '#96D3AB', yellow: '#FADB74', red: '#F6B5B5' }
+
+/** One bar a month. A month that is not over is lighter and has an asterisk. A list says the same for screen readers. */
+export function MonthBars({ bars, goal, unit = '' }: { bars: MonthBar[]; goal?: number; unit?: string }) {
+  // Pointer or tap: how many cases are behind a bar. The list below says it to screen readers.
+  const [shown, setShown] = useState<number | null>(null)
+  const detail = shown == null ? null : bars[shown]
+  const max = Math.max(1, goal ?? 0, ...bars.map((b) => b.value))
+  const height = (value: number) => Math.round((value / max) * 140)
+  return (
+    <div className="mt-4">
+      {/* With a goal, the bars leave room for its label on the left. */}
+      <div className={`relative flex h-[166px] items-end gap-2 border-b border-[#DEDEE4] ${goal != null ? 'pl-[62px]' : ''}`} aria-hidden="true">
+        {goal != null && (
+          <div className="absolute inset-x-0 z-10 border-t-2 border-dashed border-[#17171C]" style={{ bottom: height(goal) }}>
+            <span className="absolute bottom-0.5 left-0 text-[14.5px] font-bold leading-tight">Meta {n(goal)}{unit}</span>
+          </div>
+        )}
+        {bars.map((b, i) => {
+          const h = Math.max(2, height(b.value))
+          // Next to a goal line a tall bar carries its number inside, clear of the line.
+          const inside = goal != null && h >= 40
+          const white = inside && b.complete && b.tone !== 'yellow'
+          return (
+            <div key={b.month} onMouseEnter={() => setShown(i)} onMouseLeave={() => setShown(null)} onClick={() => setShown(i)} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+              {!inside && <span className="relative z-10 mb-1 bg-white px-0.5 text-[15.5px] font-bold leading-none">{n(b.value)}{unit}</span>}
+              <span className={`flex w-full max-w-[62px] items-end justify-center rounded-t-md pb-2 text-[15.5px] font-bold leading-none ${white ? 'text-white' : 'text-[#17171C]'}`} style={{ height: h, padding: inside ? undefined : 0, background: b.tone ? (b.complete ? FILL : LIGHT)[b.tone] : b.complete ? '#6C2BD9' : '#C9B2F2' }}>{inside ? `${n(b.value)}${unit}` : null}</span>
+            </div>
+          )
+        })}
+      </div>
+      <div className={`mt-1.5 flex gap-2 text-center text-[14.5px] text-[#5B5B66] ${goal != null ? 'pl-[62px]' : ''}`} aria-hidden="true">
+        {bars.map((b) => <span key={b.month} className="min-w-0 flex-1">{shortMonth(b.month)}{b.complete ? '' : '*'}</span>)}
+      </div>
+      {bars.some((b) => b.detail) && (
+        <p className="mt-1.5 h-5 text-center text-[14.5px] font-semibold leading-5" aria-hidden="true" data-testid="bar-detail">
+          {detail?.detail && `${monthName(detail.month).replace(/^./, (c) => c.toUpperCase())}: ${detail.detail}`}
+        </p>
+      )}
+      <ul className="sr-only">
+        {bars.map((b) => <li key={b.month}>{monthName(b.month)}{b.complete ? '' : ', sin completar'}: {n(b.value)}{unit}{b.detail ? ` (${b.detail})` : ''}</li>)}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * Horizontal bars with a name and a number. `muted`: we do not know the
+ * answer. `of`: the whole the rows are part of; each row then says its share.
+ */
+export function RowBars({ rows, of }: { rows: { label: string; n: number; tone?: 'muted' | Verdict }[]; of?: number }) {
+  const max = Math.max(1, ...rows.map((r) => r.n))
+  return (
+    <dl className="mt-1">
+      {rows.map((r) => (
+        <div key={r.label} className="flex items-center gap-3 py-[9px]">
+          <dt className="w-[42%] flex-none text-[16px] leading-snug sm:w-[40%]">{r.label}</dt>
+          <span className="flex-1" aria-hidden="true">
+            {r.n > 0 && <span className={`block h-[18px] rounded-r-md ${r.tone === 'muted' ? 'bg-[#B8B8C1]' : 'bg-[#6C2BD9]'}`} style={{ width: `${(r.n / max) * 100}%`, minWidth: 2, background: r.tone && r.tone !== 'muted' ? FILL[r.tone] : undefined }} />}
+          </span>
+          <dd className="flex flex-none items-baseline text-right text-[16px]">
+            <span className={`w-12 ${of == null ? 'font-bold' : 'text-[#5B5B66]'}`}>{n(r.n)}</span>
+            {of != null && <span className="w-[56px] font-bold">{of < MIN_CASES ? '' : percent(r.n, of)}</span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** One bar split in parts, with its numbers under it. */
+export function SplitBar({ parts }: { parts: { label: string; n: number; color: string }[] }) {
+  const whole = parts.reduce((sum, p) => sum + p.n, 0)
+  return (
+    <div className="mt-3.5">
+      <div className="flex h-[30px] gap-1" aria-hidden="true">
+        {parts.filter((p) => p.n > 0).map((p) => <span key={p.label} className="rounded-md" style={{ flex: `${p.n} 1 0`, minWidth: 8, background: p.color }} />)}
+      </div>
+      <dl className="mt-3 flex flex-wrap gap-x-7 gap-y-2 text-[16px] text-[#3F3F49]">
+        {parts.map((p) => (
+          <div key={p.label} className="flex items-center gap-2">
+            <span className="h-3.5 w-3.5 flex-none rounded" style={{ background: p.color }} aria-hidden="true" />
+            <dt>{p.label}:</dt><dd>{n(p.n)} <b className="ml-1.5 text-[#17171C]">{whole < MIN_CASES ? '' : percent(p.n, whole)}</b></dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+/** `stacked`: on a phone the share goes under the count, so more columns fit.
+ * The count in grey and its share of the whole in bold. Under 30 cases: "11 de 23". */
+export function Share({ part, whole, stacked = false }: { part: number; whole: number; stacked?: boolean }) {
+  if (whole < MIN_CASES) return <>{n(part)} de {n(whole)}</>
+  return <><span className="font-normal text-[#5B5B66]">{n(part)}</span>{whole > 0 && <span className={stacked ? 'block sm:ml-2 sm:inline-block sm:min-w-[38px]' : 'ml-2 inline-block min-w-[38px]'}>{percent(part, whole)}</span>}</>
+}
+
+/** One cell: a plain count, a count with its share, or a rate that may have a colour. */
+export function Cell({ cell }: { cell: { n: number; of?: number } | { text: string; verdict: Verdict | null } }) {
+  if ('text' in cell) return cell.verdict ? <Judged value={cell.text} tone={cell.verdict} /> : <>{cell.text}</>
+  return cell.of == null ? <>{n(cell.n)}</> : <Share part={cell.n} whole={cell.of} stacked />
+}
+
+/** What each colour means, on one line under the page title. */
+export function ColourLegend() {
+  return (
+    <div className="mb-[18px] flex flex-wrap items-center gap-x-7 gap-y-2 rounded-[20px] border border-[#E6E6EB] bg-white px-5 py-3.5 text-[15px] text-[#3F3F49] sm:px-6">
+      <b className="text-[#17171C]">Colores</b>
+      <span className="flex items-center gap-2"><StatusIcon tone="green" />Bien: llega a la meta o mejora</span>
+      <span className="flex items-center gap-2"><StatusIcon tone="yellow" />Regular: falta hasta un cuarto</span>
+      <span className="flex items-center gap-2"><StatusIcon tone="red" />Mal: falta más</span>
+      <span className="flex items-center gap-2"><span className="h-[18px] w-[18px] flex-none rounded-full bg-[#B8B8C1]" aria-hidden="true" />Sin comparación</span>
+    </div>
+  )
+}
+
+/** A number judged inside a table. The icon and a word for screen readers say it too. */
+export function Judged({ value, tone }: { value: string; tone: Verdict | null }) {
+  return (
+    <span className={`inline-flex h-[30px] items-center gap-[7px] whitespace-nowrap rounded-full pr-[13px] text-[15.5px] font-bold ${tone ? `pl-[9px] ${CHIP[tone]}` : 'bg-[#ECECF1] pl-[13px] text-[#4A4A55]'}`}>
+      {tone && <StatusIcon tone={tone} />}
+      {value}
+      {tone && <span className="sr-only">, {tone === 'green' ? 'bien' : tone === 'yellow' ? 'regular' : 'mal'}</span>}
+    </span>
+  )
+}
+
+/** Card with its grey label, a sentence and the "i". */
+export function TitledCard({ label, title, explanation, chip, children }: { label: string; title?: string; explanation: Explanation; chip?: ReactNode; children: ReactNode }) {
+  return (
+    <Card>
+      <div className="flex min-h-[44px] items-center gap-3">
+        <h2 className="flex-1 text-[15.5px] font-semibold leading-snug text-[#5B5B66]">{label}</h2>
+        {chip}
+        <InfoButton explanation={explanation} />
+      </div>
+      {title && <p className="text-[21px] font-bold leading-snug tracking-[-0.015em]">{title}</p>}
+      {children}
+    </Card>
+  )
+}
+
+/** "Qué hacer: ..." under a line. Nothing when there is nothing to do. */
+export function Todo({ text }: { text: string | null }) {
+  return text ? <p className="mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]"><b>Qué hacer:</b> {text}</p> : null
+}
+
+export const pillLink = 'mt-4 inline-flex min-h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]'
+
+/** The first column is left; the rest go right. On a phone the table scrolls inside its card. */
+export function DataTable({ head, rows, caption, minWidth }: { head: string[]; rows: { key: string; cells?: ReactNode[]; heading?: string }[]; caption: string; minWidth?: number }) {
+  return (
+    <div className="relative -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0" tabIndex={minWidth ? 0 : undefined} role={minWidth ? 'region' : undefined} aria-label={minWidth ? caption : undefined}>
+      <table className="mt-3 w-full border-collapse text-[16px]" style={{ minWidth }}>
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr className="border-b border-[#DEDEE4] text-[14.5px] text-[#5B5B66]">
+            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-3 text-left' : 'pl-3 text-right'}`}>{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key} className="border-b border-[#ECECF1] last:border-0">
+              {row.heading && <th scope="rowgroup" colSpan={head.length} className="pb-2.5 pt-5 text-left text-[16.5px] font-bold">{row.heading}</th>}
+              {row.cells?.map((cell, i) => i === 0
+                ? <th key={i} scope="row" className="py-3 pr-3 text-left font-normal leading-snug">{cell}</th>
+                : <td key={i} className="whitespace-nowrap py-2.5 pl-3 text-right font-bold">{cell}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function BackToPeople() {
+  return <Link to="/admin/people" className="-mt-2 inline-flex min-h-11 items-center text-[16px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]"><span aria-hidden="true">‹&nbsp;</span>Usuarios</Link>
+}
+
+export function PageState({ failed, retry }: { failed: boolean; retry: () => void }) {
+  return failed ? (
+    <Card>
+      <p className="text-[21px] font-bold tracking-[-0.015em]">No se pudo calcular</p>
+      <p className="mt-1 text-[15.5px] text-[#5B5B66]">No se pudieron leer los números. Nada se perdió.</p>
+      <button type="button" onClick={retry} className={pillLink}>Probar de nuevo</button>
+    </Card>
+  ) : <Card><p className="text-[15.5px] text-[#5B5B66]" role="status">Cargando.</p></Card>
 }
 
 /** Seven 7-day blocks; the latest in solid violet. A list says the same for screen readers. */

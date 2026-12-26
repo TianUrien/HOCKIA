@@ -4,7 +4,9 @@
  */
 import { supabase } from '@/lib/supabase'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
+import type { GoalsData } from '../lib/goals'
 import type { TodayData } from '../lib/portal'
+import type { CountriesData, GenderData, UsersData } from '../lib/people'
 import type { FileHolds, ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
 
 /** A decision changed what the menu badge counts. */
@@ -46,6 +48,14 @@ export async function call<T>(fn: string, args?: Record<string, unknown>, allowE
   }
   return data as T
 }
+
+/** Objetivos: its charts and the publishing goal. The other headlines come from getToday. */
+export const getGoals = () => call<GoalsData>('admin_get_goals')
+
+/** Usuarios and its two detail pages. */
+export const getUsers = () => call<UsersData>('admin_get_users')
+export const getUsersCountries = () => call<CountriesData>('admin_get_users_countries')
+export const getUsersGender = () => call<GenderData>('admin_get_users_gender')
 
 /** Seguridad. Always read fresh: a decision changes it. */
 export const getSafety = () => call<SafetyData>('admin_get_safety')
