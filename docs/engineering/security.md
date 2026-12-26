@@ -373,7 +373,8 @@ internal note, email on or off, and the report it came from. Everything goes to
   key). To put a merge back, as `service_role`, from the last one backwards:
   `SELECT world_club_merge_undo(<world_club_merges.id>);` it returns how many
   rows went back; the ones somebody changed since stay. `world_club_redirects`
-  (old id, kept id) is the only part members can read. A new column that
+  (old id, kept id) is the only part members can read. A crest left without a
+  club can be deleted before the 12 months from Cambios, after a complaint. A new column that
   points to `world_clubs` has to be added to both functions.
 - `admin_block_user(uuid, text)` stays for older admin pages: its text becomes
   the internal note and the email waits.

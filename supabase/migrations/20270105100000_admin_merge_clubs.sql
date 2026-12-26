@@ -177,6 +177,12 @@ BEGIN
           'crest', (SELECT avatar_url FROM world_clubs WHERE id = p.club_id),
           'old', (SELECT fields FROM shown WHERE shown.id = p.id AND side = 'old'), 'new', (SELECT fields FROM shown WHERE shown.id = p.id AND side = 'new'),
           'merged_into', (SELECT coalesce(w.club_name, m.kept_name) FROM world_club_merges m LEFT JOIN world_clubs w ON w.id = m.kept_id WHERE m.gone_change = p.id),
+          -- The crest a merge left without a club, while its file is there: an
+          -- admin can delete it before the 12 months.
+          'spare_crest', (SELECT p.old_data->>'avatar_url' FROM world_club_merges m
+             WHERE m.gone_change = p.id AND p.old_data->>'avatar_url' LIKE '%/storage/v1/object/public/world-club-logos/%' AND NOT public.world_file_missing(p.old_data->>'avatar_url')
+               AND NOT EXISTS (SELECT 1 FROM world_clubs w WHERE w.avatar_url = p.old_data->>'avatar_url')
+               AND NOT EXISTS (SELECT 1 FROM profiles f WHERE p.old_data->>'avatar_url' IN (f.avatar_url, f.avatar_full_url))),
           'is_undo', p.undo_of IS NOT NULL, 'owner_photo', p.owner_photo IS NOT NULL, 'block', (SELECT public.world_change_block(x) FROM world_directory_changes x WHERE x.id = p.id)) ORDER BY p.id DESC), '[]') FROM page p))
   );
 END;
@@ -475,6 +481,8 @@ BEGIN
 
   INSERT INTO world_clubs SELECT (jsonb_populate_record(NULL::world_clubs, o || jsonb_build_object(
       'claimed_profile_id', NULL, 'is_claimed', false, 'claimed_at', NULL,
+      -- Its crest may have been deleted since.
+      'avatar_url', CASE WHEN NOT public.world_file_missing(o->>'avatar_url') THEN o->>'avatar_url' END,
       'created_by', (SELECT id FROM profiles WHERE id = (o->>'created_by')::uuid), 'verified_by', (SELECT id FROM profiles WHERE id = (o->>'verified_by')::uuid),
       'province_id', (SELECT id FROM world_provinces WHERE id = (o->>'province_id')::int),
       'men_league_id', (SELECT id FROM world_leagues WHERE id = (o->>'men_league_id')::int),

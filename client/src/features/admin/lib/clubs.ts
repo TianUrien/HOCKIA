@@ -24,6 +24,8 @@ export interface DirectoryChange {
   owner_photo: boolean
   /** This club went when it was merged with this other one. */
   merged_into?: string | null
+  /** The crest that merge left without a club, while its file is kept. */
+  spare_crest?: string | null
   /** Why it cannot be taken back. Null: it can. */
   block: string | null
 }

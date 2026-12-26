@@ -64,7 +64,7 @@ export function MergeClubs({ pair, kept: keptId, onClose, onDone }: { pair: Club
                 <h3 className="mt-5 text-[16px] font-bold">Ligas</h3>
                 {leagues && <p className="mt-1 text-[16px] text-[#5B5B66]">{leagues}</p>}
                 {plan.lost.map((l) => <p key={l.name} className="mt-1 text-[16px] font-semibold text-[#B01818]">{lostText(l)}</p>)}
-                {plan.account && <p className="mt-1 text-[16px] text-[#5B5B66]">También cambian en el perfil de la cuenta.</p>}
+                {plan.account && <p className="mt-1 text-[16px] text-[#5B5B66]">También cambian en el perfil de la cuenta. El club no recibe ningún aviso.</p>}
                 {crest && <><h3 className="mt-5 text-[16px] font-bold">Escudo</h3><p className="mt-1 text-[16px] text-[#5B5B66]">{crest}</p></>}
                 <p className="mt-5 rounded-2xl bg-[#FFF4D6] px-4 py-3.5 text-[16px] leading-[1.45]">No hay un botón para deshacerlo. Queda guardado qué se movió: si fue un error, ingeniería lo puede volver atrás.</p>
               </>

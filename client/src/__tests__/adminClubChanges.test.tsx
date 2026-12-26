@@ -6,6 +6,8 @@ import { blockText, changeLines, changeTitle, inUseText, whoAndWhen, type Direct
 const getDirectoryChanges = vi.fn(); const undoDirectoryChange = vi.fn()
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/features/admin/api/portalApi', () => ({ getDirectoryChanges: (...a: unknown[]) => getDirectoryChanges(...a), undoDirectoryChange: (id: number) => undoDirectoryChange(id) }))
+const files = vi.hoisted(() => ({ crestInUse: vi.fn(), deleteReplacedCrest: vi.fn() }))
+vi.mock('@/features/admin/api/adminApi', () => files)
 import { AdminClubChanges } from '@/features/admin/pages/AdminClubChanges'
 
 const change = (over: Partial<DirectoryChange>): DirectoryChange => ({ id: 1, at: '2026-12-26T10:12:00', kind: 'club', action: 'edited', name: 'Club Uno', club_id: 'c', crest: null, mine: true, admin: 'Ana', old: null, new: null, is_undo: false, owner_photo: false, block: null, ...over })
@@ -45,6 +47,22 @@ describe('the words of a change', () => {
     expect(inUseText({ details: 'world_directory_in_use', hint: '{"owner": 1, "members": 4, "careers": 1, "opportunities": 0}' })).toBe('No se puede eliminar: tiene una cuenta que lo administra, 4 miembros y 1 trayectoria.')
     expect(inUseText({ details: 'world_directory_in_use', hint: 'x' })).toBe('No se puede eliminar porque alguien lo usa.')
     expect(inUseText({ details: null })).toBeNull()
+  })
+})
+
+describe('the crest a merge left unused', () => {
+  const MERGED = change({ id: 6, name: 'Club Seis', action: 'deleted', club_id: 'k', merged_into: 'Club Uno', block: 'merged', spare_crest: 'https://x/6.png' })
+  it('is deleted after a question, and never when somebody took it', async () => {
+    getDirectoryChanges.mockResolvedValue({ total: 1, rows: [MERGED] })
+    files.crestInUse.mockReset().mockResolvedValueOnce(true).mockResolvedValue(false); files.deleteReplacedCrest.mockReset().mockResolvedValue(true)
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Borrar el escudo que tenía Club Seis' }))
+    expect(files.deleteReplacedCrest).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar el escudo' }))
+    await screen.findByText('No se borró: ahora alguien lo usa.'); expect(files.deleteReplacedCrest).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar el escudo' }))
+    await screen.findByText('Listo. El escudo que tenía Club Seis se borró.')
+    expect(files.crestInUse).toHaveBeenLastCalledWith('https://x/6.png', '00000000-0000-0000-0000-000000000000'); expect(files.deleteReplacedCrest).toHaveBeenCalledWith('https://x/6.png')
   })
 })
 

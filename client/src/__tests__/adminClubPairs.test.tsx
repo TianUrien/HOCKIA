@@ -62,7 +62,7 @@ describe('Clubes que parecen repetidos', () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Unir Club a y Club b' }))
     const box = await screen.findByTestId('merge-clubs')
-    await within(box).findByText('También cambian en el perfil de la cuenta.')
+    await within(box).findByText('También cambian en el perfil de la cuenta. El club no recibe ningún aviso.')
     expect(api.previewMerge).toHaveBeenLastCalledWith('a', 'b', null)
     fireEvent.click(within(box).getByRole('radio', { name: 'Reino Unido' }))
     await within(box).findByText('Liga 1 no se guarda, porque es de Inglaterra.')

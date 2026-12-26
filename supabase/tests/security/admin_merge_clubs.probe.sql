@@ -9,7 +9,7 @@ DECLARE
   v_admin text := jsonb_build_object('sub', v_player, 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text;
   v_member text := jsonb_build_object('sub', v_player, 'role', 'authenticated')::text;
   u text := 'https://x.supabase.co/storage/v1/object/public/world-club-logos/zz/';
-  r text := ''; j jsonb; t text; uk int; eng int; reg int; lw int; lm int; lr int; a uuid; b uuid; c uuid; d uuid; o uuid; h1 uuid; h2 uuid; p uuid; f uuid; m bigint; ph text; feed0 bigint; n0 bigint; q0 bigint; before jsonb; x record;
+  r text := ''; j jsonb; t text; uk int; eng int; reg int; lw int; lm int; lr int; a uuid; b uuid; c uuid; d uuid; o uuid; e uuid; h1 uuid; h2 uuid; p uuid; f uuid; m bigint; m2 bigint; ph text; feed0 bigint; n0 bigint; q0 bigint; before jsonb; x record;
 BEGIN
   SELECT id INTO uk FROM countries WHERE code = 'GB'; SELECT id INTO eng FROM countries WHERE code = 'GB-ENG';
   UPDATE world_clubs SET is_claimed = false, claimed_profile_id = NULL WHERE claimed_profile_id = v_owner;
@@ -20,6 +20,7 @@ BEGIN
   -- a: in England, with an account, no crest. b: in the United Kingdom, crest and two leagues.
   INSERT INTO world_clubs (club_id, club_name, club_name_normalized, country_id, province_id, created_from) VALUES ('zz1', 'Zzyx Probe', 'zzyx probe', eng, reg, 'admin') RETURNING id INTO a;
   INSERT INTO world_clubs (club_id, club_name, club_name_normalized, country_id, women_league_id, men_league_id, avatar_url, created_from) VALUES ('zz2', 'Zzyx Probe HC', 'zzyx probe hc', uk, lw, lm, u || 'b.png', 'admin') RETURNING id INTO b;
+  INSERT INTO storage.objects (bucket_id, name) VALUES ('world-club-logos', 'zz/b.png'), ('world-club-logos', 'zz/e.png');
   INSERT INTO world_club_crest_colors (world_club_id, crest_url, color, palette) VALUES (b, u || 'b.png', '#112233', '{}');
   IF NOT (public.admin_set_club_owner(a, v_owner)->>'done')::boolean THEN RAISE EXCEPTION 'FAIL: setup owner'; END IF;
   SELECT avatar_url INTO ph FROM profiles WHERE id = v_owner;
@@ -38,7 +39,7 @@ BEGIN
 
   -- The page and the pairs marked as different.
   j := public.admin_get_club_pairs();
-  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'pairs') e WHERE a::text IN (e->'a'->>'id', e->'b'->>'id') AND b::text IN (e->'a'->>'id', e->'b'->>'id')) THEN RAISE EXCEPTION 'FAIL: pair not listed'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'pairs') y WHERE a::text IN (y->'a'->>'id', y->'b'->>'id') AND b::text IN (y->'a'->>'id', y->'b'->>'id')) THEN RAISE EXCEPTION 'FAIL: pair not listed'; END IF;
   PERFORM public.admin_set_clubs_apart(b, a, true);
   IF EXISTS (SELECT 1 FROM public.admin_world_club_pairs() y WHERE a IN (y.a_id, y.b_id) AND b IN (y.a_id, y.b_id)) OR jsonb_array_length(public.admin_get_club_pairs()->'apart') < 1 THEN RAISE EXCEPTION 'FAIL: apart'; END IF;
   PERFORM public.admin_set_clubs_apart(a, b, false);
@@ -55,6 +56,13 @@ BEGIN
   IF j->>'choose' <> 'country' OR (j->>'country_id')::int <> eng OR (j->>'region_id')::int <> reg OR j->'women'->>'from' <> 'other' OR j->'men'->>'name' IS NOT NULL OR j->'lost'->0->>'name' <> 'Zz UK Men' OR jsonb_array_length(j->'lost') <> 1
      OR NOT (j->>'account')::boolean OR j->>'crest' <> 'takes' OR (j->'counts'->>'profiles')::int <> 2 OR (j->'counts'->>'careers')::int <> 2 OR (j->'counts'->>'opportunities')::int <> 1 THEN RAISE EXCEPTION 'FAIL: plan %', j; END IF;
   r := r || 'plan ok; ';
+
+  -- Two accounts: refused, whichever stays.
+  UPDATE world_clubs SET is_claimed = true, claimed_profile_id = v_coach WHERE id = b;
+  IF public.admin_merge_clubs(a, b, a)->>'block' IS DISTINCT FROM 'both_owned' OR public.admin_merge_clubs(b, a, a)->>'block' IS DISTINCT FROM 'both_owned' THEN RAISE EXCEPTION 'FAIL: two accounts'; END IF;
+  UPDATE world_clubs SET is_claimed = false, claimed_profile_id = NULL WHERE id = b;
+  UPDATE profiles SET current_world_club_id = b, current_club = 'My own words' WHERE id = v_coach;
+  SELECT to_jsonb(w) INTO before FROM world_clubs w WHERE id = b;
 
   -- Merge: everything moved, nobody told.
   SELECT count(*), (SELECT count(*) FROM profile_notifications), (SELECT count(*) FROM net.http_request_queue) INTO feed0, n0, q0 FROM home_feed_items;
@@ -77,7 +85,22 @@ BEGIN
 
   -- "Cambios": merged, and not recoverable from there.
   j := public.admin_get_world_changes(a);
-  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'rows') e WHERE e->>'merged_into' = 'Zzyx Probe' AND e->>'name' = 'Zzyx Probe HC' AND e->>'block' = 'merged' AND e->>'action' = 'deleted') THEN RAISE EXCEPTION 'FAIL: changes %', j; END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'rows') y WHERE y->>'merged_into' = 'Zzyx Probe' AND y->>'name' = 'Zzyx Probe HC' AND y->>'block' = 'merged' AND y->>'action' = 'deleted') THEN RAISE EXCEPTION 'FAIL: changes %', j; END IF;
+
+  -- A crest that stays without a club can be deleted at once; one in use cannot.
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(j->'rows') y WHERE y->>'spare_crest' IS NOT NULL) THEN RAISE EXCEPTION 'FAIL: a crest in use is offered'; END IF;
+  INSERT INTO world_clubs (club_id, club_name, club_name_normalized, country_id, province_id, avatar_url, created_by, created_from) VALUES ('zz4', 'Zzyx Probe Two', 'zzyx probe two', eng, reg, u || 'e.png', v_coach, 'admin') RETURNING id INTO e;
+  j := public.admin_merge_clubs(a, e);
+  IF NOT (j->>'done')::boolean THEN RAISE EXCEPTION 'FAIL: two crests %', j; END IF;
+  SELECT id INTO m2 FROM world_club_merges ORDER BY id DESC LIMIT 1;
+  j := public.admin_get_world_changes(a);
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'rows') y WHERE y->>'name' = 'Zzyx Probe Two' AND y->>'spare_crest' = u || 'e.png') THEN RAISE EXCEPTION 'FAIL: the unused crest is not offered'; END IF;
+  PERFORM set_config('storage.allow_delete_query', 'true', true);
+  DELETE FROM storage.objects WHERE bucket_id = 'world-club-logos' AND name = 'zz/e.png';
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(public.admin_get_world_changes(a)->'rows') y WHERE y->>'spare_crest' IS NOT NULL) THEN RAISE EXCEPTION 'FAIL: offered again'; END IF;
+  PERFORM public.world_club_merge_undo(m2);
+  IF (SELECT avatar_url FROM world_clubs WHERE id = e) IS NOT NULL OR (SELECT avatar_url FROM world_clubs WHERE id = a) IS NULL THEN RAISE EXCEPTION 'FAIL: came back with a crest that is gone'; END IF;
+  r := r || 'unused crest ok; ';
 
   -- A third club merged on top: the first cannot be undone before it.
   INSERT INTO world_clubs (club_id, club_name, club_name_normalized, country_id, province_id, created_from) VALUES ('zz3', 'Zzyx Probes', 'zzyx probes', eng, reg, 'admin') RETURNING id INTO d;
