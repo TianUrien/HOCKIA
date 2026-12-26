@@ -37,7 +37,7 @@ describe('the words of a change', () => {
     const now = new Date('2026-12-26T18:00:00')
     expect(whoAndWhen(NAME, now)).toBe('Tú, hoy 10:12')
     expect(whoAndWhen({ at: '2026-12-25T23:05:00', mine: false, admin: 'Ana' }, now)).toBe('Ana, ayer 23:05')
-    expect(whoAndWhen({ at: '2026-11-02T09:00:00', mine: false, admin: null }, now)).toBe('Otra persona del equipo, 2 de noviembre 09:00')
+    expect(whoAndWhen({ at: '2026-11-02T09:00:00', mine: false, admin: null }, now)).toBe('Alguien que ya no está en el equipo, 2 de noviembre 09:00')
   })
   it('a refused deletion says what still points there', () => {
     expect(inUseText({ details: 'world_directory_in_use', hint: '{"owner": 1, "members": 4, "careers": 1, "opportunities": 0}' })).toBe('No se puede eliminar: tiene una cuenta que lo administra, 4 miembros y 1 trayectoria.')

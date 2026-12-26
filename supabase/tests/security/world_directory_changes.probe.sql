@@ -8,7 +8,7 @@ DECLARE
   v_player constant uuid := '48111dbd-cce7-4ed3-991d-9d46d2959a48';
   v_admin text := jsonb_build_object('sub', v_player, 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text;
   v_member text := jsonb_build_object('sub', v_player, 'role', 'authenticated')::text;
-  r text := ''; c1 uuid; c2 uuid; v_country int; v_region int; l1 int; l2 int; j jsonb; v_id bigint; v_opp uuid; n int; t text;
+  r text := ''; c1 uuid; c2 uuid; v_country int; v_region int; l1 int; l2 int; j jsonb; v_id bigint; v_opp uuid; n int; t text; v_gone uuid := gen_random_uuid();
 BEGIN
   UPDATE world_clubs SET is_claimed = false, claimed_profile_id = NULL WHERE claimed_profile_id = v_owner;
   SELECT id INTO v_country FROM countries WHERE code = 'ES';
@@ -82,6 +82,24 @@ BEGIN
   j := public.admin_get_world_changes(c1);
   IF (j->>'total')::int < 5 OR j::text ~ '@|https?://[^"]*none.png' OR j->'rows'->0->'old'->>'avatar_url' <> 'true' THEN RAISE EXCEPTION 'FAIL: the list: %', j; END IF;
   r := r || 'list ok; ';
+
+  -- A deleted account leaves every row; its clubs come back without it.
+  PERFORM set_config('request.jwt.claims', '', true);
+  INSERT INTO auth.users (id, email) VALUES (v_gone, 'zz-probe@example.invalid');
+  INSERT INTO profiles (id, email, full_name, role) VALUES (v_gone, 'zz-probe@example.invalid', 'Zz Gone', 'club') ON CONFLICT (id) DO UPDATE SET role = 'club';
+  PERFORM set_config('request.jwt.claims', v_admin, true);
+  UPDATE world_clubs SET created_by = v_gone, avatar_url = 'https://x.supabase.co/storage/v1/object/public/avatars/' || v_gone || '/a.png' WHERE id = c2;
+  DELETE FROM world_clubs WHERE id = c2;
+  UPDATE world_clubs SET is_claimed = true, claimed_profile_id = v_gone WHERE id = c1;
+  DELETE FROM auth.users WHERE id = v_gone;
+  DELETE FROM profiles WHERE id = v_gone;
+  IF EXISTS (SELECT 1 FROM world_directory_changes WHERE coalesce(old_data::text, '') || coalesce(new_data::text, '') LIKE '%' || v_gone || '%') THEN RAISE EXCEPTION 'FAIL: a deleted account is still there'; END IF;
+  SELECT id INTO v_id FROM world_directory_changes WHERE target_id = c1::text AND new_data ? 'claimed_profile_id' AND account_removed ORDER BY id DESC LIMIT 1;
+  IF v_id IS NULL OR public.admin_undo_world_change(v_id)->>'block' <> 'account_removed' THEN RAISE EXCEPTION 'FAIL: undo towards a deleted account'; END IF;
+  SELECT id INTO v_id FROM world_directory_changes WHERE target_id = c2::text AND action = 'deleted' ORDER BY id DESC LIMIT 1;
+  j := public.admin_undo_world_change(v_id);
+  IF NOT (j->>'done')::boolean OR (SELECT (created_by IS NULL AND claimed_profile_id IS NULL AND NOT is_claimed AND avatar_url IS NULL) FROM world_clubs WHERE id = c2) IS NOT TRUE THEN RAISE EXCEPTION 'FAIL: recovered with the account: %', j; END IF;
+  r := r || 'deleted accounts leave; ';
 
   UPDATE world_directory_changes SET created_at = now() - interval '13 months' WHERE target_id = c1::text;
   n := public.purge_world_directory_changes();

@@ -24,7 +24,9 @@ CREATE TABLE public.world_directory_changes (
   old_data jsonb,
   new_data jsonb,
   undo_of bigint REFERENCES public.world_directory_changes(id) ON DELETE SET NULL,
-  undone_at timestamptz
+  undone_at timestamptz,
+  -- A deleted account was named in this row; its id is no longer here.
+  account_removed boolean NOT NULL DEFAULT false
 );
 COMMENT ON TABLE public.world_directory_changes IS
   'What an admin changed in the club directory. An edit keeps only the fields that changed; a deletion keeps the whole row. Read and undone through admin functions. Purged after 12 months.';
@@ -51,6 +53,12 @@ DECLARE
 BEGIN
   -- Members, owners and jobs have their own trail; this one is the admins'.
   IF NOT coalesce(public.is_platform_admin(), false) THEN RETURN NULL; END IF;
+
+  -- An account that is being deleted empties its club by itself. That is not a
+  -- correction, and its id must not be written down after the account left.
+  IF v_kind = 'club' AND TG_OP = 'UPDATE' AND NOT EXISTS (SELECT 1 FROM profiles WHERE id = (v_old->>'claimed_profile_id')::uuid) THEN
+    v_old := jsonb_set(v_old, '{claimed_profile_id}', 'null');
+  END IF;
 
   IF TG_OP = 'UPDATE' THEN
     SELECT jsonb_object_agg(f, v_old->f), jsonb_object_agg(f, v_new->f) INTO v_before, v_after
@@ -162,6 +170,29 @@ ALTER TABLE public.world_leagues DROP CONSTRAINT world_leagues_province_id_fkey;
 ALTER TABLE public.world_leagues ADD CONSTRAINT world_leagues_province_id_fkey
   FOREIGN KEY (province_id) REFERENCES public.world_provinces(id) ON DELETE RESTRICT;
 
+-- ── A deleted account leaves these rows ─────────────────────────────────────
+-- By the id itself, not by a list of fields: it can also be inside the address
+-- of a crest that was the account's photo. Every way of deleting an account
+-- ends here.
+CREATE FUNCTION public.clear_account_from_world_changes()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE world_directory_changes c
+     SET old_data = (SELECT jsonb_object_agg(e.key, CASE WHEN strpos(e.value::text, OLD.id::text) > 0 THEN 'null'::jsonb ELSE e.value END) FROM jsonb_each(c.old_data) e),
+         new_data = (SELECT jsonb_object_agg(e.key, CASE WHEN strpos(e.value::text, OLD.id::text) > 0 THEN 'null'::jsonb ELSE e.value END) FROM jsonb_each(c.new_data) e),
+         account_removed = true
+   WHERE strpos(coalesce(c.old_data::text, '') || coalesce(c.new_data::text, ''), OLD.id::text) > 0;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.clear_account_from_world_changes() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER trg_clear_account_from_world_changes AFTER DELETE ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.clear_account_from_world_changes();
+
 -- ── Page "Cambios" ──────────────────────────────────────────────────────────
 -- Can this change be taken back? Null when it can; otherwise why not.
 CREATE FUNCTION public.world_change_block(p public.world_directory_changes)
@@ -184,6 +215,8 @@ BEGIN
                  AND coalesce(province_id, 0) = coalesce((p.old_data->>'province_id')::int, 0)) THEN RETURN 'name_taken'; END IF;
     RETURN NULL;
   END IF;
+  -- The value to go back to was an account's and left with it.
+  IF p.account_removed THEN RETURN 'account_removed'; END IF;
   -- Giving a club back to an account is done from the club, not from here.
   IF p.new_data ? 'claimed_profile_id' OR (p.kind = 'claim' AND p.new_data ? 'status') THEN RETURN 'owner'; END IF;
 

@@ -14,6 +14,7 @@ import {
   getWorldLeagues,
   createWorldClub,
   updateWorldClub,
+  deleteReplacedCrest,
 } from '../api/adminApi'
 import type {
   WorldClub,
@@ -61,6 +62,7 @@ export function EditWorldClubModal({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [deleteOldCrest, setDeleteOldCrest] = useState(false)
 
   const loadCountries = useCallback(async () => {
     setLoadingCountries(true)
@@ -95,6 +97,7 @@ export function EditWorldClubModal({
         setAvatarUrl(null)
       }
       setError(null)
+      setDeleteOldCrest(false)
       loadCountries()
     }
   }, [isOpen, club, loadCountries])
@@ -163,8 +166,10 @@ export function EditWorldClubModal({
     }
   }
 
-  // The file stays: "Cambios" can put the crest back. The server deletes
-  // replaced files after 12 months.
+  // The replaced file stays, so that "Cambios" can put the crest back, and the
+  // server deletes it after 12 months. Not when somebody has a right to have it
+  // gone: then it is deleted on saving (Legal, 2026-12-26).
+  const oldCrest = club?.avatar_url && club.avatar_url !== avatarUrl && club.avatar_url.includes('/world-club-logos/') ? club.avatar_url : null
   const handleRemoveAvatar = () => {
     setAvatarUrl(null)
     pendingFileRef.current = null
@@ -281,6 +286,13 @@ export function EditWorldClubModal({
           women_league_id: womenLeagueId,
           avatar_url: avatarUrl,
         })
+        if (oldCrest && deleteOldCrest) {
+          if (!(await deleteReplacedCrest(club, oldCrest))) {
+            onSaved()
+            setError('El club se guardó, pero el archivo del escudo anterior no se borró. Prueba otra vez.')
+            return
+          }
+        }
       }
 
       onSaved()
@@ -389,6 +401,15 @@ export function EditWorldClubModal({
                 aria-label="Upload club logo"
               />
             </div>
+            {oldCrest && (
+              <label className="mt-3 flex items-start gap-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-900">
+                <input type="checkbox" checked={deleteOldCrest} onChange={(e) => setDeleteOldCrest(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none" />
+                <span>
+                  <b className="block">Borrar ahora el archivo del escudo anterior</b>
+                  Márcalo si alguien reclamó por esa imagen, si muestra a una persona o si es ofensiva. Después no se puede deshacer. Si puede ser un delito grave, no lo borres: sigue la guía de casos graves en Seguridad.
+                </span>
+              </label>
+            )}
           </div>
 
           {/* Club Name */}

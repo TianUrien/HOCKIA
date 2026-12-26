@@ -352,8 +352,10 @@ internal note, email on or off, and the report it came from. Everything goes to
   to `world_directory_changes` (no API access, 12 months), a new name or league
   reaches the linked members, and a row in use cannot be deleted by anyone, jobs
   included (`DETAIL = world_directory_in_use`, counts in `HINT`). Move what
-  points to a club before deleting it. Replaced crests keep their file until the
-  change expires, so that it can be undone.
+  points to a club before deleting it. Deleting an account clears its id from
+  those rows, whatever field it is in. Replaced crests keep their file until the
+  change expires, so that it can be undone; the editor can delete it at once
+  after a complaint or a rights claim (Legal, 2026-12-26).
 - `admin_block_user(uuid, text)` stays for older admin pages: its text becomes
   the internal note and the email waits.
 - The email is sent by `admin-actions` (`send_block_email`,

@@ -83,7 +83,7 @@ export function whoAndWhen(c: Pick<DirectoryChange, 'at' | 'mine' | 'admin'>, no
   const at = new Date(c.at)
   const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime()) / 86_400_000)
   const day = days === 0 ? 'hoy' : days === 1 ? 'ayer' : at.toLocaleDateString('es-AR', { day: 'numeric', month: 'long', ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) })
-  return `${c.mine ? 'Tú' : c.admin ?? 'Otra persona del equipo'}, ${day} ${two(at.getHours())}:${two(at.getMinutes())}`
+  return `${c.mine ? 'Tú' : c.admin ?? 'Alguien que ya no está en el equipo'}, ${day} ${two(at.getHours())}:${two(at.getMinutes())}`
 }
 
 /** Why there is no button. Null: nothing to say. */
@@ -94,6 +94,7 @@ export function blockText(block: string | null): string | null {
     case 'name_taken': return 'Ya hay otro club con ese nombre'
     case 'file_gone': return 'El escudo anterior ya no está guardado'
     case 'owner': return 'Se corrige desde el club'
+    case 'account_removed': return 'Era de una cuenta que se eliminó'
     case 'gone': return 'Ya no existe'
     case 'not_kept': return 'No se puede recuperar'
     default: return null

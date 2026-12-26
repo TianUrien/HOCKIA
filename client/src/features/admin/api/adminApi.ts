@@ -9,6 +9,7 @@
  * regenerating types with `supabase gen types typescript`, these can be simplified.
  */
 
+import { deleteStorageObject } from '@/lib/storage'
 import { inUseText } from '../lib/clubs'
 import type { TablesUpdate } from '@/lib/database.types'
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase'
@@ -799,6 +800,19 @@ export async function updateWorldClub(
     .eq('id', clubId)
 
   if (error) throw new Error(`Failed to update world club: ${error.message}`)
+}
+
+/**
+ * Deletes the file of a crest that is no longer the club's. The account that
+ * runs the club may still show that same file as its photo: it is taken off
+ * first, so that nothing points to a file that is gone. False: not deleted.
+ */
+export async function deleteReplacedCrest(club: Pick<WorldClub, 'claimed_profile_id'>, url: string): Promise<boolean> {
+  if (club.claimed_profile_id) {
+    const { error } = await supabase.from('profiles').update({ avatar_url: null }).eq('id', club.claimed_profile_id).eq('avatar_url', url)
+    if (error) return false
+  }
+  return deleteStorageObject({ bucket: 'world-club-logos', publicUrl: url, context: 'admin-delete-replaced-crest' })
 }
 
 /**
