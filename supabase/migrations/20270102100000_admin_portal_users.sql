@@ -190,13 +190,14 @@ BEGIN
   BEGIN
     WITH pl AS MATERIALIZED (SELECT gender, player_position FROM admin_base_people() WHERE role = 'player'),
     open_roles AS (
-      SELECT o.gender::text AS gender FROM opportunities o JOIN profiles p ON p.id = o.club_id
+      SELECT o.gender::text AS gender, coalesce(nullif(o.position::text, ''), 'none') AS pos FROM opportunities o JOIN profiles p ON p.id = o.club_id
        WHERE o.status = 'open' AND o.taken_down_at IS NULL AND o.opportunity_type = 'player' AND NOT coalesce(p.is_test_account, false)
     )
     SELECT jsonb_build_object(
       'men', (SELECT count(*) FROM pl WHERE gender = 'Men'), 'women', (SELECT count(*) FROM pl WHERE gender = 'Women'),
       'no_gender', (SELECT count(*) FROM pl WHERE gender IS NULL OR gender NOT IN ('Men', 'Women')),
       'positions', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT coalesce(player_position, 'none') AS k, count(*) AS n FROM pl GROUP BY 1) x),
+      'open_positions', (SELECT coalesce(jsonb_object_agg(pos, n), '{}') FROM (SELECT pos, count(*) AS n FROM open_roles GROUP BY 1) x),
       'open_roles', (SELECT count(*) FROM open_roles),
       'open_men', (SELECT count(*) FROM open_roles WHERE gender = 'Men'), 'open_women', (SELECT count(*) FROM open_roles WHERE gender = 'Women')
     ) INTO v_players;
@@ -298,13 +299,13 @@ BEGIN
                'month_cases', count(*) FILTER (WHERE measurable), 'month_hits', count(*) FILTER (WHERE measurable AND came_back),
                'applied', count(*) FILTER (WHERE EXISTS (SELECT 1 FROM apps a WHERE a.applicant_id = pl.id AND a.applied_at >= v_today - 30 AND a.applied_at < v_today)),
                'written', count(*) FILTER (WHERE EXISTS (SELECT 1 FROM written w WHERE w.id = pl.id)))
-               FROM pl WHERE pl.g = v.g)
-             || (SELECT jsonb_build_object('roles', count(*), 'applications', coalesce(sum(applications), 0)) FROM roles WHERE roles.g = v.g) AS j
-        FROM (VALUES ('men'), ('women')) v(g)
+               FROM pl WHERE v.g = 'all' OR pl.g = v.g)
+             || (SELECT jsonb_build_object('roles', count(*), 'applications', coalesce(sum(applications), 0)) FROM roles WHERE v.g = 'all' OR roles.g = v.g) AS j
+        FROM (VALUES ('men'), ('women'), ('all')) v(g)
     )
     SELECT jsonb_build_object(
       'today', v_today,
-      'men', (SELECT j FROM sides WHERE g = 'men'), 'women', (SELECT j FROM sides WHERE g = 'women'),
+      'men', (SELECT j FROM sides WHERE g = 'men'), 'women', (SELECT j FROM sides WHERE g = 'women'), 'all', (SELECT j FROM sides WHERE g = 'all'),
       'no_gender', (SELECT count(*) FROM pl WHERE g IS NULL),
       'coaches', (SELECT count(*) FROM people WHERE role = 'coach'), 'coaches_no_gender', (SELECT count(*) FROM people WHERE role = 'coach' AND gender IS NULL),
       'roles', (SELECT count(*) FROM roles), 'applications', (SELECT coalesce(sum(applications), 0) FROM roles),

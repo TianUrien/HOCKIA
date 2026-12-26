@@ -24,6 +24,7 @@ BEGIN
   IF (SELECT sum(value::int) FROM jsonb_array_elements_text(u->'unfinished'->'by_reminders')) <> (u->'groups'->>'unfinished')::int THEN RAISE EXCEPTION 'FAIL: reminders do not add up'; END IF;
   IF (SELECT coalesce(sum((e->>'members')::int), 0) FROM jsonb_array_elements(c->'rows') e) + (c->>'no_country')::int <> (u->'groups'->>'members')::int THEN RAISE EXCEPTION 'FAIL: countries do not add up'; END IF;
   IF g->'women'->>'members' <> u->'players'->>'women' OR g->'men'->>'members' <> u->'players'->>'men' OR g->>'roles' <> u->'players'->>'open_roles' THEN RAISE EXCEPTION 'FAIL: detail page differs from Usuarios'; END IF;
+  IF g->'all'->>'members' <> u->'roles'->>'player' OR g->'all'->>'roles' <> g->>'roles' OR (SELECT coalesce(sum(value::int), 0) FROM jsonb_each_text(u->'players'->'open_positions')) <> (g->>'roles')::int THEN RAISE EXCEPTION 'FAIL: everyone does not add up'; END IF;
   IF jsonb_array_length(g->'positions') <> 4 OR jsonb_array_length(g->'months') <> 5 OR jsonb_array_length(u->'months') <> 7 THEN RAISE EXCEPTION 'FAIL: shape'; END IF;
   IF (SELECT coalesce(sum(value::int), 0) FROM jsonb_each_text(u->'origins')) <> (u->'joined'->>'now')::int THEN RAISE EXCEPTION 'FAIL: origins do not add up to the new members'; END IF;
   r := r || 'sums ok; same as Hoy; ';

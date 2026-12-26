@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { SECTIONS, percent, sectionOf } from '@/features/admin/lib/portal'
 import {
   ageCard, clubsCard, countriesCard, countriesSummary, countryName, demand, devicesCard, genderCard, monthsCard, originsCard, peopleTitle,
-  joinedCard, knownOrigin, playersCard, playersPerClub, positionsTitle, signupCard, type CountriesData, type GenderData, type UsersData,
+  genderRows, joinedCard, knownOrigin, playersCard, rolesCard, playersPerClub, positionsTitle, signupCard, type CountriesData, type GenderData, type UsersData,
 } from '@/features/admin/lib/people'
 
 const getUsers = vi.fn(); const getUsersCountries = vi.fn(); const getUsersGender = vi.fn()
@@ -27,7 +27,7 @@ const USERS: UsersData = {
   unfinished: { total: 93, by_reminders: [13, 15, 37, 28] },
   age: { people: 796, confirmed: 782, missing: { player: 11, coach: 3, umpire: 0 }, hidden: 14 },
   devices: { active: 685, ios: 410, android: 128, desktop: 81, unknown: 125, app: 354, browser: 184 },
-  players: { men: 430, women: 225, no_gender: 27, positions: { midfielder: 214, forward: 187, defender: 172, goalkeeper: 109 }, open_roles: 66, open_men: 26, open_women: 37 },
+  players: { men: 430, women: 225, no_gender: 27, positions: { midfielder: 214, forward: 187, defender: 172, goalkeeper: 109 }, open_roles: 66, open_men: 26, open_women: 37, open_positions: { midfielder: 27, forward: 23, defender: 8, goalkeeper: 8 } },
 }
 const row = (country: string, players: number, coaches: number, clubs: number, clubs_open: number, month_hits: number, month_cases: number) => ({ country, members: players + coaches + clubs, players, coaches, clubs, clubs_open, month_hits, month_cases })
 const COUNTRIES: CountriesData = { no_country: 40, players: 682, clubs: 76, clubs_open: 26, rows: [
@@ -36,7 +36,7 @@ const COUNTRIES: CountriesData = { no_country: 40, players: 682, clubs: 76, club
 const side = (members: number, joined: number, opened: number, month_hits: number, month_cases: number, applied: number, roles: number, applications: number, written: number) => ({ members, joined, opened, month_hits, month_cases, applied, roles, applications, written })
 const pos = (position: string, men: [number, number, number], women: [number, number, number]) => ({ position, men: { players: men[0], roles: men[1], applications: men[2] }, women: { players: women[0], roles: women[1], applications: women[2] } })
 const GENDER: GenderData = {
-  today: '2026-12-24', men: side(430, 286, 360, 45, 100, 113, 26, 626, 25), women: side(225, 93, 163, 39, 100, 57, 37, 311, 59),
+  today: '2026-12-24', men: side(430, 286, 360, 45, 100, 113, 26, 626, 25), women: side(225, 93, 163, 39, 100, 57, 37, 311, 59), all: side(682, 389, 538, 90, 215, 172, 63, 937, 84),
   no_gender: 27, coaches: 121, coaches_no_gender: 100, roles: 63, applications: 937,
   positions: [pos('goalkeeper', [68, 1, 5], [39, 7, 35]), pos('defender', [110, 5, 60], [52, 3, 30]), pos('midfielder', [140, 9, 342], [63, 14, 154]), pos('forward', [112, 10, 200], [71, 13, 91])],
   months: [['08', 11, 5], ['09', 11, 8], ['10', 20, 12], ['11', 33, 24], ['12', 275, 89]].map(([m, men, women]) => ({ month: `2026-${m}-01`, men: men as number, women: women as number })),
@@ -59,21 +59,25 @@ describe('Usuarios rules', () => {
     expect(countriesCard({ players: 0, clubs: 0, rows: [] })).toMatchObject({ average: null, todo: null })
     expect(countryName('GB')).toBe('Reino Unido')
   })
-  it('sign-up is judged against the month before, never with under 30', () => {
-    expect(signupCard(USERS.signup!)).toMatchObject({ title: 'El 81% termina el registro', before: 'Los 30 días anteriores: 70%.', verdict: 'green' })
-    expect(signupCard({ now: { started: 12, chose: 10, finished: 9 }, before: USERS.signup!.before })).toMatchObject({ title: 'Terminaron 9 de 12', verdict: null })
+  it('sign-up is judged against its fixed goal, never with under 30', () => {
+    expect(signupCard(USERS.signup!)).toMatchObject({ title: 'El 81% termina el registro', value: 81, before: 'El mes anterior: 70%.', verdict: 'yellow', todo: 'ayudar a completar el perfil. 70 personas eligieron su rol y no terminaron.' })
+    const of100 = (finished: number) => signupCard({ now: { started: 100, chose: 95, finished }, before: USERS.signup!.before })
+    expect([90, 89, 68, 67].map((f) => of100(f).verdict)).toEqual(['green', 'yellow', 'yellow', 'red'])
+    expect(of100(90).todo).toBeNull()
+    expect(of100(67).rows.at(-1)?.tone).toBe('red')
+    expect(signupCard({ now: { started: 12, chose: 10, finished: 9 }, before: USERS.signup!.before })).toMatchObject({ title: 'Terminaron 9 de 12', value: null, verdict: null, todo: null })
   })
   it('says how many have no known origin, and "Otros" closes the list', () => {
     const card = originsCard({ ...USERS.origins, other: 300 })
     expect(originsCard(USERS.origins!).title).toBe('De 280 de los 473 miembros nuevos no sabemos el origen')
     expect(card.rows.at(-1)?.label).toBe('Otros')
     expect(card.rows.reduce((s, r) => s + r.n, 0)).toBe(763)
-    expect(originsCard({ social: 90, unknown_web: 10 })).toMatchObject({ title: 'Sabemos cómo llegaron 90 de los 100 miembros nuevos', todo: null })
+    expect(originsCard({ social: 90, unknown_web: 10 })).toMatchObject({ title: 'Sabemos cómo llegaron 90 de los 100 miembros nuevos' })
     expect(originsCard({}).title).toBe('No se sumó nadie en 30 días')
   })
   it('new members and known origin are judged against the 30 days before', () => {
-    expect(joinedCard(USERS.joined!)).toEqual({ title: '473 miembros nuevos en 30 días', before: 'Los 30 días anteriores: 88.', verdict: 'green' })
-    expect(knownOrigin(USERS.joined!)).toEqual({ title: 'Sin contar iPhone, sabemos de dónde viene el 73%', before: 'Los 30 días anteriores: 80%.', verdict: 'yellow' })
+    expect(joinedCard(USERS.joined!)).toEqual({ title: '473 en 30 días. En los 30 anteriores, 88', verdict: 'green' })
+    expect(knownOrigin(USERS.joined!)).toEqual({ title: 'Sin contar iPhone, sabemos de dónde viene el 73%', before: 'El mes anterior: 80%. Apple no nos dice de dónde vienen las descargas.', verdict: 'yellow' })
     expect(knownOrigin({ ...USERS.joined!, told_before: 20, known_before: 10 })).toMatchObject({ before: null, verdict: null })
     expect(knownOrigin({ ...USERS.joined!, told: 12, known: 3 })).toEqual({ title: null, before: null, verdict: null })
   })
@@ -85,21 +89,29 @@ describe('Usuarios rules', () => {
     expect(devicesCard({ ...USERS.devices!, active: 130 }).title).toBe('Desde qué dispositivo entran')
     expect(devicesCard({ ...USERS.devices!, browser: 0 }).todo).toBeNull()
   })
-  it('players: the sentence follows the ratio, and the advice only while it holds', () => {
+  it('players: what there is against what clubs look for', () => {
     const p = USERS.players!
-    expect(playersCard(p).title).toBe('Hay casi el doble de jugadores que de jugadoras')
-    expect(playersCard({ ...p, men: 450 }).title).toBe('Hay el doble de jugadores que de jugadoras')
-    expect(playersCard({ ...p, men: 470 }).title).toBe('Hay más del doble de jugadores que de jugadoras')
-    expect(playersCard({ ...p, men: 338 }).title).toBe('Hay 15 jugadores por cada 10 jugadoras')
-    expect(playersCard({ ...p, men: 225 }).title).toBe('Hay casi la misma cantidad de jugadores que de jugadoras')
-    expect(playersCard({ ...p, men: 0 }).title).toBe('Qué jugadores hay')
-    expect(playersCard(p).todo).toContain('De las 66 oportunidades abiertas para jugadores, 37 son para equipos de mujeres.')
-    expect(playersCard({ ...p, open_women: 33 }).todo).toBeNull()
-    expect(playersCard({ ...p, women: 500 }).todo).toBeNull()
+    const card = playersCard(p)
+    expect(card).toMatchObject({ title: 'El 33% son mujeres, y los clubes las buscan en el 56% de sus oportunidades', chip: { tone: 'red', say: 'Faltan jugadoras' }, todo: 'buscar jugadoras.' })
+    expect(card.genders.map((g) => g.verdict)).toEqual(['green', 'red', null])
+    expect(card.positions.map((x) => [x.label, x.wanted, x.verdict])[0]).toEqual(['Mediocampo', 27, null])
+    expect(card.note).toBe('De 66 oportunidades abiertas para jugadores. El 5% es para equipos mixtos.')
+    expect(playersCard({ ...p, men: 100, women: 555, open_men: 50, open_women: 10 })).toMatchObject({ chip: { say: 'Faltan jugadores' }, todo: 'buscar jugadores.' })
+    expect(playersCard({ ...p, men: 300, women: 300, open_women: 26 })).toMatchObject({ chip: { tone: 'green', say: 'Alcanzan' }, todo: null })
+    const few = playersCard({ ...p, open_roles: 29, open_men: 5, open_women: 24 })
+    expect(few).toMatchObject({ title: 'Hay casi el doble de jugadores que de jugadoras', chip: { tone: null, say: 'Sin comparación' }, todo: null })
+    expect(few.genders.every((g) => g.verdict === null)).toBe(true)
   })
-  it('age: nothing missing says so', () => {
-    expect(ageCard(USERS.age!)).toMatchObject({ missing: 14, note: '14 perfiles están ocultos hasta que agreguen su fecha.' })
-    expect(ageCard({ people: 5, confirmed: 5, missing: { player: 0, coach: 0, umpire: 0 }, hidden: 0 })).toEqual({ missing: 0, rows: [], note: null })
+  it('a mix of roles has no colour, only clubs for that many players', () => {
+    expect(rolesCard(USERS.roles!)).toEqual({ title: 'El 76% de los miembros son jugadores', total: 889, perClub: '1 club cada 9' })
+    expect(rolesCard({ player: 5 }).perClub).toBeNull()
+  })
+  it('age: the goal is everyone, and one missing is not green', () => {
+    expect(ageCard(USERS.age!)).toMatchObject({ title: 'El 98% puso su fecha de nacimiento', missing: 14, verdict: 'yellow', line: 'Meta: 100%. Faltan 14 de 796 personas.', note: '14 perfiles están ocultos hasta que agreguen su fecha.' })
+    const of = (people: number, confirmed: number) => ageCard({ people, confirmed, missing: { player: people - confirmed, coach: 0, umpire: 0 }, hidden: 0 })
+    expect(of(1000, 999)).toMatchObject({ verdict: 'yellow', line: 'Meta: 100%. Falta 1 de 1.000 personas.' })
+    expect(of(1000, 1000)).toMatchObject({ title: 'Todos pusieron su fecha de nacimiento', verdict: 'green', line: 'Meta: 100%.' })
+    expect(of(5, 4)).toMatchObject({ title: '4 de 5 pusieron su fecha de nacimiento', value: null, verdict: null })
   })
   it('countries: sentences', () => {
     expect(countriesSummary(COUNTRIES)).toBe('Miembros de 14 países. Hay 40 que todavía no pusieron el suyo.')
@@ -109,6 +121,12 @@ describe('Usuarios rules', () => {
     expect(card.rows).toHaveLength(7)
     expect(card.rows.reduce((s, r) => s + r.clubs, 0)).toBe(76)
     expect(card.todo).toBe('pedirles a los otros 50 clubes que publiquen una oportunidad. Hoy la tienen 26.')
+  })
+  it('gender: everyone is the reference, and only the return rate has a colour', () => {
+    const rows = genderRows(GENDER)
+    expect(rows.find((x) => x.label === 'Vuelven al mes')?.cells).toEqual([{ text: '45%', verdict: 'green' }, { text: '39%', verdict: 'yellow' }, { text: '42%', verdict: null }])
+    expect(rows.find((x) => x.label.startsWith('Un club'))?.cells.every((x) => 'text' in x && x.verdict === null)).toBe(true)
+    expect(rows.find((x) => x.label === 'Entraron en 30 días')?.cells[0]).toEqual({ n: 360, of: 430 })
   })
   it('gender: applications against the average, grey with one opportunity', () => {
     expect(demand({ roles: 1, applications: 5 }, GENDER)).toEqual({ value: 5, verdict: null })
@@ -124,7 +142,9 @@ describe('Usuarios rules', () => {
 describe('Usuarios pages', () => {
   it('shows every card and links to its lists', async () => {
     show(<AdminPeople />)
-    expect(await screen.findByText('889 miembros, de 1.041 registros')).toBeInTheDocument()
+    expect(await screen.findByText('889 miembros: el 85% de los registros')).toBeInTheDocument()
+    expect(screen.getByText('Regular: falta hasta un cuarto')).toBeInTheDocument()
+    expect(screen.getAllByText('Falta poco')).toHaveLength(2)
     const links = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
     expect(links).toEqual(expect.arrayContaining(['/admin/people/countries', '/admin/people/gender', '/admin/directory?status=unfinished', '/admin/directory?status=no_birth_date', '/admin/settings?seccion=usuarios']))
     expect(document.body.textContent).not.toMatch(/—|undefined|NaN/)
@@ -133,13 +153,13 @@ describe('Usuarios pages', () => {
     getUsers.mockResolvedValue({ ...USERS, devices: null })
     show(<AdminPeople />)
     expect((await screen.findByText('Desde qué dispositivo entran')).closest('section')).toHaveTextContent('No se pudo calcular')
-    expect(screen.getByText('889 miembros, de 1.041 registros')).toBeInTheDocument()
+    expect(screen.getByText('889 miembros: el 85% de los registros')).toBeInTheDocument()
   })
   it('nothing read: try again', async () => {
     getUsers.mockRejectedValueOnce(new Error('down'))
     show(<AdminPeople />)
     fireEvent.click(await screen.findByRole('button', { name: 'Probar de nuevo' }))
-    expect(await screen.findByText('889 miembros, de 1.041 registros')).toBeInTheDocument()
+    expect(await screen.findByText('889 miembros: el 85% de los registros')).toBeInTheDocument()
   })
   it('Países shows 11 and then all', async () => {
     show(<AdminPeopleCountries />)

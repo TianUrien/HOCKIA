@@ -12,7 +12,7 @@ import {
   returnGoal, returnNote, signingsGoal, signingsNote, type Goal, type GoalsData,
 } from '../lib/goals'
 import { BRAND_PILOT, GOAL_EXPLAIN, PLAYER_PLAN, publishAgainExplanation } from '../lib/goalExplanations'
-import { Card, Chip, InfoButton, Meter, MonthBars, RowBars, StatusIcon, Unread, type Explanation } from '../components/portal/PortalParts'
+import { Card, Chip, ColourLegend, InfoButton, Meter, MonthBars, RowBars, Unread, type Explanation } from '../components/portal/PortalParts'
 
 type State = { today: TodayData | null; goals: GoalsData | null } | null
 
@@ -58,14 +58,8 @@ function Ready({ today, goals }: { today: TodayData | null; goals: GoalsData | n
 
   return (
     <>
-      <div className="mb-6 mt-1.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="text-[16.5px] text-[#5B5B66]">{goalsSummary([signings, answers, back, publishers].map((g) => g?.verdict ?? null), 2)}</p>
-        <div className="flex items-center gap-5 text-[15px] text-[#3F3F49]">
-          <span className="flex items-center gap-[7px]"><StatusIcon tone="green" />Bien</span>
-          <span className="flex items-center gap-[7px]"><StatusIcon tone="yellow" />Regular</span>
-          <span className="flex items-center gap-[7px]"><StatusIcon tone="red" />Mal</span>
-        </div>
-      </div>
+      <p className="mb-5 mt-1.5 text-[16.5px] text-[#5B5B66]">{goalsSummary([signings, answers, back, publishers].map((g) => g?.verdict ?? null), 2)}</p>
+      <ColourLegend />
 
       <div className="grid gap-[18px] lg:grid-cols-2">
         {signings ? (

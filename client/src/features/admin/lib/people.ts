@@ -3,7 +3,7 @@
  * sentences and rules behind their cards. Pure functions. Every sentence is
  * built from the live numbers, and is left out when they make it false.
  */
-import { monthName, n, per100, percent, verdict, type Verdict } from './portal'
+import { MIN_CASES, monthName, n, per100, percent, verdict, type Verdict } from './portal'
 import type { MonthBar } from '../components/portal/PortalParts'
 
 export interface UsersData {
@@ -19,7 +19,7 @@ export interface UsersData {
   unfinished: { total: number; by_reminders: number[] } | null
   age: { people: number; confirmed: number; missing: { player: number; coach: number; umpire: number }; hidden: number } | null
   devices: { active: number; ios: number; android: number; desktop: number; unknown: number; app: number; browser: number } | null
-  players: { men: number; women: number; no_gender: number; positions: Record<string, number>; open_roles: number; open_men: number; open_women: number } | null
+  players: { men: number; women: number; no_gender: number; positions: Record<string, number>; open_roles: number; open_men: number; open_women: number; open_positions: Record<string, number> } | null
 }
 export interface Signup { started: number; chose: number; finished: number }
 type Origin = 'unknown_ios' | 'unknown_android' | 'unknown_web' | 'google_play' | 'social' | 'search' | 'other'
@@ -32,13 +32,19 @@ interface PositionSide { players: number; roles: number; applications: number }
 export interface GenderData {
   today: string
   men: Side; women: Side
+  /** Everyone, also those who did not say. */
+  all: Side
   no_gender: number; coaches: number; coaches_no_gender: number
   roles: number; applications: number
   positions: { position: string; men: PositionSide; women: PositionSide }[]
   months: { month: string; men: number; women: number }[]
 }
 
-export interface Row { label: string; n: number; tone?: 'muted' | 'green' }
+export interface Row { label: string; n: number; tone?: 'muted' | Verdict }
+
+/** Fixed goals, in percent (founder, 2026-12-26). Everything else compares with the 30 days before. */
+export const SIGNUP_GOAL = 90
+export const AGE_GOAL = 100
 
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`)
 const clubs = (k: number) => (k === 1 ? '1 club' : `${n(k)} clubes`)
@@ -78,14 +84,18 @@ export function countriesCard(c: NonNullable<UsersData['countries']>): { title: 
 
 // ── Sign-up and origin ──────────────────────────────────────────────────────
 
-export function signupCard(s: NonNullable<UsersData['signup']>): { title: string; before: string | null; verdict: Verdict | null; rows: Row[] } {
+export function signupCard(s: NonNullable<UsersData['signup']>): { title: string; value: number | null; before: string | null; verdict: Verdict | null; rows: Row[]; todo: string | null } {
   const now = per100(s.now.finished, s.now.started)
   const before = per100(s.before.finished, s.before.started)
+  const judged = now == null ? null : verdict(now, SIGNUP_GOAL)
+  const stuck = s.now.chose - s.now.finished
   return {
     title: now == null ? `Terminaron ${n(s.now.finished)} de ${n(s.now.started)}` : `El ${now}% termina el registro`,
-    before: before == null ? null : `Los 30 días anteriores: ${before}%.`,
-    verdict: now == null ? null : verdict(now, before),
-    rows: [{ label: 'Empezaron', n: s.now.started }, { label: 'Eligieron su rol', n: s.now.chose }, { label: 'Terminaron', n: s.now.finished, tone: 'green' }],
+    before: before == null ? null : `El mes anterior: ${before}%.`,
+    value: now,
+    verdict: judged,
+    rows: [{ label: 'Empezaron', n: s.now.started }, { label: 'Eligieron su rol', n: s.now.chose }, { label: 'Terminaron', n: s.now.finished, tone: judged ?? undefined }],
+    todo: judged == null || judged === 'green' || stuck <= 0 ? null : `ayudar a completar el perfil. ${stuck === 1 ? '1 persona eligió su rol y no terminó' : `${n(stuck)} personas eligieron su rol y no terminaron`}.`,
   }
 }
 
@@ -95,21 +105,20 @@ const ORIGINS: [Origin, string][] = [
 ]
 
 /** Members of 30 days against the 30 before. */
-export function joinedCard(j: NonNullable<UsersData['joined']>): { title: string; before: string; verdict: Verdict | null } {
-  return { title: j.now === 1 ? '1 miembro nuevo en 30 días' : `${n(j.now)} miembros nuevos en 30 días`, before: `Los 30 días anteriores: ${n(j.before)}.`, verdict: verdict(j.now, j.before) }
+export function joinedCard(j: NonNullable<UsersData['joined']>): { title: string; verdict: Verdict | null } {
+  return { title: `${n(j.now)} en 30 días. En los 30 anteriores, ${n(j.before)}`, verdict: verdict(j.now, j.before) }
 }
 
 /** Share with a known origin, iPhone left out (Apple never says): higher is better, against the 30 days before. */
 export function knownOrigin(j: NonNullable<UsersData['joined']>): { title: string | null; before: string | null; verdict: Verdict | null } {
   const now = per100(j.known, j.told); const before = per100(j.known_before, j.told_before)
-  return { title: now == null ? null : `Sin contar iPhone, sabemos de dónde viene el ${now}%`, before: now == null || before == null ? null : `Los 30 días anteriores: ${before}%.`, verdict: now == null ? null : verdict(now, before) }
+  return { title: now == null ? null : `Sin contar iPhone, sabemos de dónde viene el ${now}%`, before: now == null || before == null ? null : `El mes anterior: ${before}%. Apple no nos dice de dónde vienen las descargas.`, verdict: now == null ? null : verdict(now, before) }
 }
 
-export function originsCard(o: NonNullable<UsersData['origins']>): { title: string; total: number; rows: Row[]; todo: string | null } {
+export function originsCard(o: NonNullable<UsersData['origins']>): { title: string; total: number; rows: Row[] } {
   const rows = ORIGINS.map(([key, label]) => ({ key, label, n: o[key] ?? 0, ...(key.startsWith('unknown') ? { tone: 'muted' as const } : {}) })).filter((r) => r.n > 0)
   const total = rows.reduce((sum, r) => sum + r.n, 0)
   const unknown = rows.filter((r) => r.tone).reduce((sum, r) => sum + r.n, 0)
-  const ios = o.unknown_ios ?? 0
   // "Otros" always closes the list.
   const sorted = rows.sort((a, b) => Number(a.key === 'other') - Number(b.key === 'other') || b.n - a.n)
   return {
@@ -118,7 +127,17 @@ export function originsCard(o: NonNullable<UsersData['origins']>): { title: stri
       : `Sabemos cómo llegaron ${n(total - unknown)} de los ${n(total)} miembros nuevos`,
     total,
     rows: sorted.map(({ label, n: count, tone }) => ({ label, n: count, tone })),
-    todo: ios > 0 && ios * 2 > unknown ? 'mirar en App Store Connect de dónde vienen las descargas. Apple no se lo pasa a Hockia.' : null,
+  }
+}
+
+/** A mix is neither good nor bad; what counts is clubs for that many players. */
+export function rolesCard(r: NonNullable<UsersData['roles']>): { title: string; total: number; perClub: string | null } {
+  const total = Object.values(r).reduce<number>((sum, k) => sum + (k ?? 0), 0)
+  const players = r.player ?? 0; const have = r.club ?? 0
+  return {
+    title: total === 0 ? 'Todavía no hay miembros' : `El ${percent(players, total)} de los miembros son jugadores`,
+    total,
+    perClub: have > 0 && players >= have ? `1 club cada ${n(Math.round(players / have))}` : null,
   }
 }
 
@@ -134,12 +153,16 @@ export function reminderRows(u: NonNullable<UsersData['unfinished']>): Row[] {
   return ['Ninguno', '1 email', '2 emails', '3 emails'].map((label, i) => ({ label, n: u.by_reminders[i] ?? 0 }))
 }
 
-export function ageCard(a: NonNullable<UsersData['age']>): { missing: number; rows: Row[]; note: string | null } {
-  const rows = [{ label: 'Jugadores', n: a.missing.player }, { label: 'Entrenadores', n: a.missing.coach }, { label: 'Árbitros', n: a.missing.umpire }].filter((r) => r.n > 0)
+export function ageCard(a: NonNullable<UsersData['age']>): { title: string; missing: number; value: number | null; verdict: Verdict | null; line: string; note: string | null } {
   const missing = a.people - a.confirmed
+  const measured = per100(a.confirmed, a.people) != null
   return {
+    title: missing === 0 ? 'Todos pusieron su fecha de nacimiento' : measured ? `El ${percent(a.confirmed, a.people)} puso su fecha de nacimiento` : `${n(a.confirmed)} de ${n(a.people)} pusieron su fecha de nacimiento`,
     missing,
-    rows,
+    value: measured ? (a.confirmed / a.people) * 100 : null,
+    // Green only when it is everyone.
+    verdict: measured ? verdict(a.confirmed, a.people) : null,
+    line: `Meta: ${AGE_GOAL}%.${missing === 0 ? '' : missing === 1 ? ` Falta 1 de ${n(a.people)} personas.` : ` Faltan ${n(missing)} de ${n(a.people)} personas.`}`,
     note: a.hidden === 0 ? null : a.hidden === 1 ? '1 perfil está oculto hasta que agregue su fecha.' : `${n(a.hidden)} perfiles están ocultos hasta que agreguen su fecha.`,
   }
 }
@@ -179,16 +202,34 @@ function neededSide(p: { men: number; women: number; all: number; menRoles: numb
   return null
 }
 
-export function playersCard(p: NonNullable<UsersData['players']>): { title: string; genders: Row[]; positions: Row[]; todo: string | null } {
-  const side = neededSide({ men: p.men, women: p.women, all: p.open_roles, menRoles: p.open_men, womenRoles: p.open_women })
-  const title = p.men === 0 || p.women === 0 ? 'Qué jugadores hay' : p.men >= p.women ? comparison(p.men, p.women, 'jugadores', 'jugadoras') : comparison(p.women, p.men, 'jugadoras', 'jugadores')
-  const positions: Row[] = Object.keys(POSITIONS).map((key) => ({ label: POSITIONS[key], n: p.positions[key] ?? 0 })).sort((a, b) => b.n - a.n)
+export interface MixRow { label: string; n: number; wanted: number | null; verdict: Verdict | null }
+
+/** Players against what clubs look for: share of the members and share of the open roles. */
+export function playersCard(p: NonNullable<UsersData['players']>): { title: string; total: number; chip: { tone: Verdict | null; say: string }; genders: MixRow[]; positions: MixRow[]; note: string | null; todo: string | null } {
+  const total = p.men + p.women + p.no_gender
+  const comparable = p.open_roles >= MIN_CASES && total >= MIN_CASES
+  const judge = (have: number, wanted: number) => (comparable && wanted > 0 ? verdict(Math.round((have / total) * 100), Math.round((wanted / p.open_roles) * 100)) : null)
+  const men = judge(p.men, p.open_men); const women = judge(p.women, p.open_women)
+  const short = (v: Verdict | null) => v === 'red' || v === 'yellow'
+  // One side can only be short when the other is not, or both by a little: name the one clubs look for more.
+  const side = short(women) && (!short(men) || p.open_women >= p.open_men) ? 'women' : short(men) ? 'men' : null
+  const who = side === 'men' ? 'jugadores' : 'jugadoras'
+  const mixed = p.open_roles - p.open_men - p.open_women
   const none = p.positions.none ?? 0
+  const row = (label: string, count: number, wanted: number | null, v: Verdict | null = null): MixRow => ({ label, n: count, wanted, verdict: v })
   return {
-    title,
-    genders: [{ label: 'Hombres', n: p.men }, { label: 'Mujeres', n: p.women }, { label: 'Sin dato', n: p.no_gender, tone: 'muted' }],
-    positions: none > 0 ? [...positions, { label: 'Sin dato', n: none, tone: 'muted' }] : positions,
-    todo: side == null ? null : `buscar ${side === 'women' ? 'jugadoras' : 'jugadores'}. De las ${n(p.open_roles)} oportunidades abiertas para jugadores, ${n(side === 'women' ? p.open_women : p.open_men)} son para equipos de ${side === 'women' ? 'mujeres' : 'hombres'}.`,
+    title: side
+      ? `El ${percent(side === 'men' ? p.men : p.women, total)} son ${side === 'men' ? 'hombres' : 'mujeres'}, y los clubes ${side === 'men' ? 'los' : 'las'} buscan en el ${percent(side === 'men' ? p.open_men : p.open_women, p.open_roles)} de sus oportunidades`
+      : p.men === 0 || p.women === 0 ? 'Qué jugadores hay' : p.men >= p.women ? comparison(p.men, p.women, 'jugadores', 'jugadoras') : comparison(p.women, p.men, 'jugadoras', 'jugadores'),
+    total,
+    chip: !comparable ? { tone: null, say: 'Sin comparación' } : side ? { tone: side === 'men' ? men : women, say: `Faltan ${who}` } : { tone: 'green', say: 'Alcanzan' },
+    genders: [row('Hombres', p.men, p.open_men, men), row('Mujeres', p.women, p.open_women, women), ...(p.no_gender > 0 ? [row('Sin dato', p.no_gender, null)] : [])],
+    positions: [
+      ...Object.keys(POSITIONS).map((key) => row(POSITIONS[key], p.positions[key] ?? 0, p.open_positions[key] ?? 0)).sort((a, b) => b.n - a.n),
+      ...(none > 0 ? [row('Sin dato', none, null)] : []),
+    ],
+    note: p.open_roles === 0 ? null : `De ${p.open_roles === 1 ? '1 oportunidad abierta' : `${n(p.open_roles)} oportunidades abiertas`} para jugadores.${mixed > 0 ? ` El ${percent(mixed, p.open_roles)} es para equipos mixtos.` : ''}`,
+    todo: side ? `buscar ${who}.` : null,
   }
 }
 
@@ -238,23 +279,28 @@ export function demand(side: { roles: number; applications: number }, all: { rol
   return { value, verdict: side.roles < 2 || all.roles === 0 ? null : verdict(value, Math.round(all.applications / all.roles)) }
 }
 
-const rate = (hits: number, cases: number) => { const r = per100(hits, cases); return r == null ? `${n(hits)} de ${n(cases)}` : `${r}%` }
+/** A cell of the table: a plain count, a count with its share, or a rate that may have a colour. */
+export type GenderCell = { n: number; of?: number } | { text: string; verdict: Verdict | null }
 
-/** "360 (84%)" */
-const share = (part: number, whole: number) => (whole > 0 ? `${n(part)} (${percent(part, whole)})` : n(part))
+function rate(hits: number, cases: number, all?: { hits: number; cases: number }): GenderCell {
+  const r = per100(hits, cases)
+  return { text: r == null ? `${n(hits)} de ${n(cases)}` : `${r}%`, verdict: r == null || !all ? null : verdict(r, per100(all.hits, all.cases)) }
+}
 
-export function genderRows(g: GenderData): { label: string; men: string; women: string }[] {
-  const both = (label: string, read: (s: Side) => string) => ({ label, men: read(g.men), women: read(g.women) })
+/** Men, women, and everyone: the last column is what the others are compared with. */
+export function genderRows(g: GenderData): { label: string; cells: [GenderCell, GenderCell, GenderCell] }[] {
+  const three = (label: string, read: (s: Side, side: boolean) => GenderCell) => ({ label, cells: [read(g.men, true), read(g.women, true), read(g.all, false)] as [GenderCell, GenderCell, GenderCell] })
+  const everyone = { hits: g.all.month_hits, cases: g.all.month_cases }
   return [
-    both('Miembros', (s) => share(s.members, g.men.members + g.women.members)),
-    both('Se sumaron en 30 días', (s) => share(s.joined, g.men.joined + g.women.joined)),
-    both('Entraron en 30 días', (s) => share(s.opened, s.members)),
-    both('Vuelven al mes', (s) => rate(s.month_hits, s.month_cases)),
-    both('Se postularon en 30 días', (s) => share(s.applied, s.members)),
-    both('Oportunidades abiertas para su equipo', (s) => n(s.roles)),
+    three('Miembros', (s, side) => ({ n: s.members, of: side ? g.all.members : undefined })),
+    three('Se sumaron en 30 días', (s, side) => ({ n: s.joined, of: side ? g.all.joined : undefined })),
+    three('Entraron en 30 días', (s) => ({ n: s.opened, of: s.members })),
+    three('Vuelven al mes', (s, side) => rate(s.month_hits, s.month_cases, side ? everyone : undefined)),
+    three('Se postularon en 30 días', (s) => ({ n: s.applied, of: s.members })),
+    three('Un club o entrenador les escribió', (s) => rate(s.written, s.members)),
+    three('Oportunidades abiertas para su equipo', (s) => ({ n: s.roles })),
   ]
 }
-export const writtenRow = (g: GenderData) => ({ label: 'Un club o entrenador les escribió', men: rate(g.men.written, g.men.members), women: rate(g.women.written, g.women.members) })
 
 export function genderCard(g: GenderData): { title: string; todo: string | null; missing: string } {
   const side = neededSide({ men: g.men.members, women: g.women.members, all: g.roles, menRoles: g.men.roles, womenRoles: g.women.roles })
