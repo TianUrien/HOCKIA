@@ -1,15 +1,22 @@
 /** Clubes > Cambios: what was corrected in the directory, and taking it back. */
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { MapPin, Shield, Trophy } from 'lucide-react'
+import { MapPin, Trophy } from 'lucide-react'
 import { getDirectoryChanges, undoDirectoryChange } from '../api/portalApi'
 import { blockText, changeLines, changeTitle, whoAndWhen, type DirectoryChange, type DirectoryChanges } from '../lib/clubs'
 import { n } from '../lib/portal'
+import { WorldCrest } from '@/components/world/WorldUi'
 import { Card, PageState, pillLink } from '../components/portal/PortalParts'
 
 const PAGE = 25
 const COLUMNS = 'gap-x-4 lg:grid-cols-[44px_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_130px]'
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+/** One list, newest first. A change made meanwhile moves the pages, so each row counts once. */
+function join(parts: DirectoryChanges[]): DirectoryChanges {
+  const rows = new Map(parts.flatMap((p) => p.rows).map((r) => [r.id, r]))
+  return { total: parts[parts.length - 1].total, rows: [...rows.values()].sort((a, b) => b.id - a.id) }
+}
 
 export function AdminClubChanges() {
   const [params] = useSearchParams()
@@ -17,23 +24,33 @@ export function AdminClubChanges() {
   const club = asked && UUID_RE.test(asked) ? asked : null
   const [data, setData] = useState<DirectoryChanges | null>(null)
   const [failed, setFailed] = useState(false)
-  const [size, setSize] = useState(PAGE)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [busy, setBusy] = useState<number | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => { document.title = 'Cambios | Hockia Admin' }, [])
-  const load = useCallback(async () => {
+  // Reads again as many as are on screen. The server gives 100 at most each time.
+  const load = useCallback(async (shown = PAGE) => {
     setFailed(false)
-    try { setData(await getDirectoryChanges(club, size)) } catch { setFailed(true) }
-  }, [club, size])
+    try {
+      const parts = await Promise.all(Array.from({ length: Math.ceil(shown / 100) }, (_, i) => getDirectoryChanges(club, Math.min(shown - i * 100, 100), i * 100)))
+      setData(join(parts))
+    } catch { setFailed(true) }
+  }, [club])
   useEffect(() => { void load() }, [load])
+
+  const more = async () => {
+    if (!data) return
+    setLoadingMore(true); setFailed(false)
+    try { setData(join([data, await getDirectoryChanges(club, PAGE, data.rows.length)])) } catch { setFailed(true) } finally { setLoadingMore(false) }
+  }
 
   const undo = async (c: DirectoryChange) => {
     setBusy(c.id); setNotice(null)
     try {
       const result = await undoDirectoryChange(c.id)
       setNotice(result.done ? `Listo. ${c.name} volvió a como estaba.` : `No se deshizo. ${blockText(result.block ?? null) ?? 'Vuelve a cargar la página'}.`)
-      await load()
+      await load(Math.max(PAGE, data?.rows.length ?? 0))
     } catch {
       setNotice('No se pudo deshacer. No cambió nada. Prueba otra vez.')
     } finally { setBusy(null) }
@@ -55,7 +72,7 @@ export function AdminClubChanges() {
             <ul>{data.rows.map((c) => <Change key={c.id} c={c} busy={busy != null} onUndo={() => void undo(c)} />)}</ul>
             </>
           )}
-          {data.total > data.rows.length && <button type="button" onClick={() => setSize((s) => s + PAGE)} className={pillLink}>Ver más</button>}
+          {data.total > data.rows.length && <button type="button" disabled={loadingMore} onClick={() => void more()} className={`${pillLink} disabled:opacity-50`}>Ver más</button>}
           <p className="mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]"><b>Se guardan 12 meses.</b>{data.total > 0 && ` Hay ${data.total === 1 ? '1 cambio' : `${n(data.total)} cambios`}.`}</p>
         </Card>
       )}
@@ -66,17 +83,18 @@ export function AdminClubChanges() {
 function Change({ c, busy, onUndo }: { c: DirectoryChange; busy: boolean; onUndo: () => void }) {
   const lines = changeLines(c)
   const why = blockText(c.block)
-  const Mark = c.kind === 'league' ? Trophy : c.kind === 'region' ? MapPin : Shield
+  const Mark = c.kind === 'league' ? Trophy : MapPin
   return (
     <li className={`${COLUMNS} grid grid-cols-[44px_minmax(0,1fr)] items-center gap-y-2 border-b border-[#ECECF1] py-4 last:border-0`}>
-      {c.crest
-        ? <img src={c.crest} alt="" className="h-11 w-11 rounded-full border border-[#E6E6EB] bg-white object-contain" />
-        : <span className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-[#9A9AA5] text-[#5B5B66]" aria-hidden="true"><Mark className="h-[18px] w-[18px]" /></span>}
+      {c.kind === 'club' || c.kind === 'claim'
+        ? <WorldCrest src={c.crest} />
+        : <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-surface-muted text-ink-2" aria-hidden="true"><Mark className="h-5 w-5" strokeWidth={1.5} /></span>}
       <div className="min-w-0">
         <p className="break-words text-[16.5px] font-bold">{c.name}</p>
         <p className="text-[15px] text-[#5B5B66]">{changeTitle(c)}</p>
       </div>
       <div className="col-start-2 grid min-w-0 gap-2.5 text-[16px] lg:col-start-auto">
+        {c.action === 'deleted' && <p className="text-[#5B5B66]">No lo usaba nadie</p>}
         {lines.map((l) => (
           <p key={l.label} className="break-words">
             {lines.length > 1 && <span className="block text-[14.5px] text-[#5B5B66]">{l.label}</span>}

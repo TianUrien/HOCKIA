@@ -59,7 +59,7 @@ export const getUsersCountries = () => call<CountriesData>('admin_get_users_coun
 export const getUsersGender = () => call<GenderData>('admin_get_users_gender')
 
 /** Clubes: what was corrected in the directory. */
-export const getDirectoryChanges = (clubId: string | null, limit: number) => call<DirectoryChanges>('admin_get_world_changes', { p_club_id: clubId, p_limit: Math.min(limit, 100) })
+export const getDirectoryChanges = (clubId: string | null, limit: number, offset: number) => call<DirectoryChanges>('admin_get_world_changes', { p_club_id: clubId, p_limit: limit, p_offset: offset })
 export const undoDirectoryChange = (id: number) => call<{ done: boolean; block?: string }>('admin_undo_world_change', { p_change_id: id })
 
 /** Seguridad. Always read fresh: a decision changes it. */

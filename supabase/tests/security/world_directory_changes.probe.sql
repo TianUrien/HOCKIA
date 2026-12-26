@@ -21,7 +21,7 @@ BEGIN
   IF (SELECT count(*) FROM world_directory_changes WHERE action = 'added' AND name LIKE 'Zz%') <> 5 THEN RAISE EXCEPTION 'FAIL: additions not written'; END IF;
 
   -- Two members of the club: one shows its name, the other wrote their own.
-  UPDATE profiles SET current_world_club_id = c1, current_club = 'Zz Old Name' WHERE id = v_player;
+  UPDATE profiles SET current_world_club_id = c1, current_club = ' ZZ old name ' WHERE id = v_player;
   UPDATE profiles SET current_world_club_id = c1, current_club = 'My own words' WHERE id = v_owner;
   UPDATE career_history SET world_club_id = c1, club_name = 'Zz Old Name' WHERE id = (SELECT id FROM career_history WHERE user_id = v_player LIMIT 1);
   SELECT id INTO v_opp FROM opportunities WHERE club_id = v_owner LIMIT 1;
@@ -55,10 +55,32 @@ BEGIN
   IF (SELECT (club_name, club_name_normalized, men_league_id) FROM world_clubs WHERE id = c1) <> ('Zz Old Name'::text, 'zz old name'::text, l1) OR (SELECT current_club FROM profiles WHERE id = v_player) <> 'Zz Old Name' THEN RAISE EXCEPTION 'FAIL: not back'; END IF;
   j := public.admin_undo_world_change(v_id);
   IF j->>'block' <> 'undone' THEN RAISE EXCEPTION 'FAIL: undone twice'; END IF;
+  -- Taking back what was taken back.
+  SELECT id INTO v_id FROM world_directory_changes WHERE undo_of = v_id;
+  j := public.admin_undo_world_change(v_id);
+  IF NOT (j->>'done')::boolean OR (SELECT club_name FROM world_clubs WHERE id = c1) <> 'Zz New Name' OR (SELECT current_club FROM profiles WHERE id = v_player) <> 'Zz New Name' THEN RAISE EXCEPTION 'FAIL: redo: %', j; END IF;
+
+  -- A crest replaces the owner's photo; taking it back returns both, and again.
+  SELECT count(*) INTO n FROM world_directory_changes;
+  UPDATE profiles SET avatar_url = 'https://example.invalid/own.png', avatar_full_url = 'https://example.invalid/own-full.png' WHERE id = v_owner;
+  UPDATE world_clubs SET avatar_url = NULL WHERE id = c1;
+  UPDATE world_clubs SET avatar_url = 'https://example.invalid/crest.png' WHERE id = c1;
+  IF (SELECT avatar_url FROM profiles WHERE id = v_owner) <> 'https://example.invalid/crest.png' THEN RAISE EXCEPTION 'FAIL: the crest did not reach the owner'; END IF;
+  SELECT max(id) INTO v_id FROM world_directory_changes WHERE target_id = c1::text;
+  j := public.admin_undo_world_change(v_id);
+  IF NOT (j->>'done')::boolean OR (SELECT avatar_url FROM world_clubs WHERE id = c1) IS NOT NULL
+     OR (SELECT (avatar_url, avatar_full_url) FROM profiles WHERE id = v_owner) <> ('https://example.invalid/own.png'::text, 'https://example.invalid/own-full.png'::text) THEN RAISE EXCEPTION 'FAIL: the owner''s photo did not come back: %', j; END IF;
+  SELECT id INTO v_id FROM world_directory_changes WHERE undo_of = v_id;
+  j := public.admin_undo_world_change(v_id);
+  IF NOT (j->>'done')::boolean OR (SELECT avatar_url FROM world_clubs WHERE id = c1) <> 'https://example.invalid/crest.png' OR (SELECT avatar_url FROM profiles WHERE id = v_owner) <> 'https://example.invalid/crest.png' THEN RAISE EXCEPTION 'FAIL: the crest did not come back: %', j; END IF;
+  -- The owner's own upload afterwards still reaches the club, as always.
+  UPDATE profiles SET avatar_url = 'https://example.invalid/own2.png' WHERE id = v_owner;
+  IF (SELECT avatar_url FROM world_clubs WHERE id = c1) <> 'https://example.invalid/own2.png' THEN RAISE EXCEPTION 'FAIL: owner''s upload no longer reaches the club'; END IF;
+  r := r || 'owner photo comes back; ';
   r := r || 'undo ok; ';
 
   -- Delete: refused while in use, by anyone, with the counts.
-  FOREACH t IN ARRAY ARRAY[format('DELETE FROM world_clubs WHERE id = %L', c1), format('DELETE FROM world_leagues WHERE id = %s', l1), format('DELETE FROM world_provinces WHERE id = %s', v_region)] LOOP
+  FOREACH t IN ARRAY ARRAY[format('DELETE FROM world_clubs WHERE id = %L', c1), format('DELETE FROM world_leagues WHERE id = %s', l2), format('DELETE FROM world_provinces WHERE id = %s', v_region)] LOOP
     BEGIN EXECUTE t; RAISE EXCEPTION 'FAIL: deleted: %', t;
     EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
   END LOOP;
@@ -67,6 +89,10 @@ BEGIN
   SELECT id INTO v_id FROM world_directory_changes WHERE target_id = c2::text AND action = 'deleted';
   j := public.admin_undo_world_change(v_id);
   IF NOT (j->>'done')::boolean OR (SELECT club_name FROM world_clubs WHERE id = c2) <> 'Zz Empty' THEN RAISE EXCEPTION 'FAIL: not recovered: %', j; END IF;
+  j := public.admin_undo_world_change((SELECT id FROM world_directory_changes WHERE undo_of = v_id));
+  IF NOT (j->>'done')::boolean OR EXISTS (SELECT 1 FROM world_clubs WHERE id = c2) THEN RAISE EXCEPTION 'FAIL: deleted again: %', j; END IF;
+  j := public.admin_undo_world_change((SELECT max(id) FROM world_directory_changes WHERE target_id = c2::text AND action = 'deleted'));
+  IF NOT (j->>'done')::boolean THEN RAISE EXCEPTION 'FAIL: recovered twice: %', j; END IF;
   r := r || 'safe delete and recover; ';
 
   -- Taking the club from the account clears the account's link too.
@@ -101,6 +127,8 @@ BEGIN
   IF NOT (j->>'done')::boolean OR (SELECT (created_by IS NULL AND claimed_profile_id IS NULL AND NOT is_claimed AND avatar_url IS NULL) FROM world_clubs WHERE id = c2) IS NOT TRUE THEN RAISE EXCEPTION 'FAIL: recovered with the account: %', j; END IF;
   r := r || 'deleted accounts leave; ';
 
+  -- The sweep of unused photos also runs, with its new source.
+  PERFORM public.enqueue_orphaned_storage_objects(1);
   UPDATE world_directory_changes SET created_at = now() - interval '13 months' WHERE target_id = c1::text;
   n := public.purge_world_directory_changes();
   IF n < 5 OR NOT EXISTS (SELECT 1 FROM storage_cleanup_queue WHERE object_path = 'zz/none.png') THEN RAISE EXCEPTION 'FAIL: purge %', n; END IF;

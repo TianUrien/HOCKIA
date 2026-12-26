@@ -20,6 +20,8 @@ export interface DirectoryChange {
   old: Record<string, unknown> | null
   new: Record<string, unknown> | null
   is_undo: boolean
+  /** The new crest also became the photo of the account that runs the club. */
+  owner_photo: boolean
   /** Why it cannot be taken back. Null: it can. */
   block: string | null
 }
@@ -71,7 +73,7 @@ export function changeTitle(c: DirectoryChange): string {
   const what = KIND[c.kind]
   if (c.action === 'added') return `${what} ${c.kind === 'club' ? 'agregado' : 'agregada'}${c.is_undo ? ' otra vez' : ''}`
   if (c.action === 'deleted') return `${what} ${c.kind === 'club' ? 'eliminado' : 'eliminada'}`
-  const labels = changeLines(c).map((l) => l.label)
+  const labels = changeLines(c).flatMap((l) => (l.label === 'Escudo' && c.owner_photo ? ['Escudo', 'Foto de la cuenta'] : [l.label]))
   const text = labels.map((l, i) => (i === 0 ? l : l.toLowerCase())).join(', ').replace(/, ([^,]*)$/, ' y $1')
   return `${c.kind === 'league' || c.kind === 'region' ? `${what}: ${text.toLowerCase()}` : text}${c.is_undo ? ' (deshecho)' : ''}`
 }
@@ -93,6 +95,8 @@ export function blockText(block: string | null): string | null {
     case 'changed_later': return 'Después cambió otra vez'
     case 'name_taken': return 'Ya hay otro club con ese nombre'
     case 'file_gone': return 'El escudo anterior ya no está guardado'
+    case 'photo_gone': return 'La foto anterior de la cuenta ya no está guardada'
+    case 'in_use': return 'Ahora alguien lo usa'
     case 'owner': return 'Se corrige desde el club'
     case 'account_removed': return 'Era de una cuenta que se eliminó'
     case 'gone': return 'Ya no existe'

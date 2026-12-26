@@ -7,7 +7,7 @@ const getDirectoryChanges = vi.fn(); const undoDirectoryChange = vi.fn()
 vi.mock('@/features/admin/api/portalApi', () => ({ getDirectoryChanges: (...a: unknown[]) => getDirectoryChanges(...a), undoDirectoryChange: (id: number) => undoDirectoryChange(id) }))
 import { AdminClubChanges } from '@/features/admin/pages/AdminClubChanges'
 
-const change = (over: Partial<DirectoryChange>): DirectoryChange => ({ id: 1, at: '2026-12-26T10:12:00', kind: 'club', action: 'edited', name: 'Club Uno', club_id: 'c', crest: null, mine: true, admin: 'Ana', old: null, new: null, is_undo: false, block: null, ...over })
+const change = (over: Partial<DirectoryChange>): DirectoryChange => ({ id: 1, at: '2026-12-26T10:12:00', kind: 'club', action: 'edited', name: 'Club Uno', club_id: 'c', crest: null, mine: true, admin: 'Ana', old: null, new: null, is_undo: false, owner_photo: false, block: null, ...over })
 const NAME = change({ id: 5, old: { club_name: 'Club 1', men_league_id: null }, new: { men_league_id: 'Primera', club_name: 'Club Uno' } })
 const COUNTRY = change({ id: 4, name: 'Club Dos', old: { country_id: 'DE' }, new: { country_id: 'GB-ENG' }, block: 'changed_later' })
 const GONE = change({ id: 3, name: 'Club Tres', action: 'deleted' })
@@ -25,6 +25,7 @@ describe('the words of a change', () => {
     expect(changeLines(NAME)).toEqual([{ label: 'Nombre', before: 'Club 1', after: 'Club Uno' }, { label: 'Liga de hombres', before: 'Sin liga', after: 'Primera' }])
     expect(changeLines(COUNTRY)[0]).toMatchObject({ before: 'Alemania', after: 'Inglaterra' })
     expect(changeLines(CREST)[0]).toMatchObject({ before: 'Sin escudo', after: 'Con escudo' })
+    expect(changeTitle({ ...CREST, owner_photo: true })).toBe('Escudo y foto de la cuenta')
     expect(changeTitle(change({ kind: 'league', old: { name: 'A' }, new: { name: 'B' } }))).toBe('Liga: nombre')
     expect(changeTitle(change({ kind: 'region', action: 'added' }))).toBe('Región agregada')
     expect(changeTitle(change({ ...NAME, is_undo: true }))).toBe('Nombre y liga de hombres (deshecho)')
@@ -54,6 +55,7 @@ describe('Cambios', () => {
     expect(within(rows[1]).queryByRole('button')).toBeNull()
     expect(rows[1]).toHaveTextContent(blockText('changed_later')!)
     expect(within(rows[2]).getByRole('button', { name: /Recuperar: Club Tres/ })).toBeEnabled()
+    expect(rows[2]).toHaveTextContent('No lo usaba nadie')
     expect(document.body.textContent).not.toMatch(/—|undefined|NaN/)
   })
   it('undoes and reads the list again', async () => {
@@ -62,6 +64,20 @@ describe('Cambios', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Listo. Club Uno volvió a como estaba.'))
     expect(undoDirectoryChange).toHaveBeenCalledWith(5)
     expect(getDirectoryChanges).toHaveBeenCalledTimes(2)
+  })
+  it('reads on past the first hundred, and again after an undo', async () => {
+    const all = Array.from({ length: 130 }, (_, i) => change({ id: 1000 - i, name: `Club ${i}` }))
+    getDirectoryChanges.mockImplementation(async (_c: unknown, limit: number, offset: number) => ({ total: 130, rows: all.slice(offset, offset + limit) }))
+    show()
+    for (const shown of [25, 50, 75, 100, 125]) {
+      await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(shown))
+      fireEvent.click(screen.getByRole('button', { name: 'Ver más' }))
+    }
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(130))
+    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Deshacer: Club 129,/ }))
+    await waitFor(() => expect(getDirectoryChanges).toHaveBeenCalledWith(null, 30, 100))
+    expect(screen.getAllByRole('listitem')).toHaveLength(130)
   })
   it('says why it was refused, and that a failure changed nothing', async () => {
     undoDirectoryChange.mockResolvedValueOnce({ done: false, block: 'changed_later' }).mockRejectedValueOnce(new Error('down'))
@@ -82,9 +98,9 @@ describe('Cambios', () => {
   it('one club only, and never a free text in the call', async () => {
     show('/admin/world/changes?club=2eff2280-a11a-4eec-b7c8-077559e55673')
     await screen.findAllByRole('listitem')
-    expect(getDirectoryChanges).toHaveBeenLastCalledWith('2eff2280-a11a-4eec-b7c8-077559e55673', 25)
+    expect(getDirectoryChanges).toHaveBeenLastCalledWith('2eff2280-a11a-4eec-b7c8-077559e55673', 25, 0)
     getDirectoryChanges.mockClear()
     show('/admin/world/changes?club=nope')
-    await waitFor(() => expect(getDirectoryChanges).toHaveBeenLastCalledWith(null, 25))
+    await waitFor(() => expect(getDirectoryChanges).toHaveBeenLastCalledWith(null, 25, 0))
   })
 })
