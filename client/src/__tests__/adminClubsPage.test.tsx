@@ -5,6 +5,7 @@ import { crestsCard, headLine, inviteTitle, ownerBlock, saveError, todoRows, why
 
 const api = vi.hoisted(() => ({ getClubsPage: vi.fn(), listClubs: vi.fn(), getClub: vi.fn(), similarClubs: vi.fn(), findClubAccounts: vi.fn(), setClubOwner: vi.fn(), uploadCrest: vi.fn(), dropUnsavedCrest: vi.fn(), crestProblem: vi.fn() }))
 const admin = vi.hoisted(() => ({ createWorldClub: vi.fn(), updateWorldClub: vi.fn(), deleteWorldClub: vi.fn(), deleteReplacedCrest: vi.fn(), getAllCountries: vi.fn(), getWorldLeagues: vi.fn(), getWorldProvinces: vi.fn() }))
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/features/admin/api/clubsApi', () => api)
 vi.mock('@/features/admin/api/adminApi', () => admin)
 import { AdminClubsHome } from '@/features/admin/pages/AdminClubsHome'
