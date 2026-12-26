@@ -214,7 +214,7 @@ export function CompareTable({ caption, head, rows, last }: {
           {last && (
             <tr>
               <th scope="row" className="py-2.5 pr-3 text-left font-normal leading-snug">{last.label}</th>
-              <td>{last.bar}</td>
+              <td className="max-w-0 whitespace-nowrap">{last.bar}</td>
               {last.n != null && <td className={`${cell} text-[#5B5B66]`}>{n(last.n)}</td>}
             </tr>
           )}
@@ -335,8 +335,8 @@ export function DataTable({ head, rows, caption, minWidth, wideOnly = [] }: { he
       <table className="mt-3 w-full border-collapse text-[16px]" style={{ minWidth }}>
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-[#DEDEE4] text-[13px] text-[#5B5B66] sm:text-[14.5px]">
-            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-1.5 text-left sm:pr-3' : 'pl-1.5 text-right sm:pl-3'} ${wideOnly.includes(i) ? 'hidden xl:table-cell' : ''}`}>{h}</th>)}
+          <tr className="border-b border-[#DEDEE4] text-[13px] text-[#5B5B66] xl:text-[14.5px]">
+            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-1 text-left xl:pr-3' : 'pl-1 text-right xl:pl-3'} ${wideOnly.includes(i) ? 'hidden xl:table-cell' : ''}`}>{h}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -344,8 +344,8 @@ export function DataTable({ head, rows, caption, minWidth, wideOnly = [] }: { he
             <tr key={row.key} className="border-b border-[#ECECF1] last:border-0">
               {row.heading && <th scope="rowgroup" colSpan={head.length} className="pb-2.5 pt-5 text-left text-[16.5px] font-bold">{row.heading}</th>}
               {row.cells?.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className="py-3 pr-1.5 text-left font-normal leading-snug sm:pr-3">{cell}</th>
-                : <td key={i} className={`whitespace-nowrap py-2.5 pl-1.5 text-right font-bold sm:pl-3 ${wideOnly.includes(i) ? 'hidden xl:table-cell' : ''}`}>{cell}</td>)}
+                ? <th key={i} scope="row" className="py-3 pr-1 text-left font-normal leading-snug xl:pr-3">{cell}</th>
+                : <td key={i} className={`whitespace-nowrap py-2.5 pl-1 text-right font-bold xl:pl-3 ${wideOnly.includes(i) ? 'hidden xl:table-cell' : ''}`}>{cell}</td>)}
             </tr>
           ))}
         </tbody>
