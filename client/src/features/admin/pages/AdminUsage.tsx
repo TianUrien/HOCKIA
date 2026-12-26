@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import { getToday, getUsage } from '../api/portalApi'
 import { MIN_CASES, blockLabels, n, percent, type TodayData, type Verdict } from '../lib/portal'
 import { USAGE_EXPLAIN as WHY, aiSection, chatsSection, deletedSection, doingSection, openedLine, pushSection, returnSection, weeksSection, type UsageData } from '../lib/usagePage'
-import { Chip, ColourLegend, CompareTable, PageState, RateBars, RowBars, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
+import { Chip, ColourLegend, CompareTable, PageState, PhoneRows, RateBars, RowBars, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
 import { usePortalRead } from '../hooks/usePortalRead'
 
 const sub = 'mt-1 text-[16px] leading-[1.45] text-[#5B5B66]'
@@ -49,21 +49,23 @@ function Ready({ d, today }: Read) {
   )
 }
 
-const NoComparison = () => <Chip tone={null} against="before" empty="Sin comparación" />
-const Before = ({ tone }: { tone: Verdict | null }) => (tone ? <Chip tone={tone} against="before" /> : <NoComparison />)
+/** Grey says why: too few cases, or no month before. */
+const Before = ({ card }: { card: { verdict: Verdict | null; few: boolean } }) => <Chip tone={card.verdict} against="before" empty={card.few ? 'Pocos casos' : undefined} />
 const Key = ({ color, children }: { color: string; children: string }) => <span className="flex items-center gap-2"><span className="h-3 w-3 flex-none rounded-[3px]" style={{ background: color }} aria-hidden="true" />{children}</span>
 const TONES: Record<Verdict, string> = { green: '#15803D', yellow: '#F2B705', red: '#DC2626' }
 
 function Return({ rows, pending }: { rows: UsageData['return']; pending: TodayData['return'] }) {
   if (!rows) return <Unread label="Retención" />
   const card = returnSection(rows, pending)
+  const most = Math.max(1, ...card.groups.map((g) => g.now ?? 0))
   return (
-    <TitledCard label="Retención" title={card.title} explanation={WHY.return} chip={<Before tone={card.verdict} />}>
+    <TitledCard label="Retención" title={card.title} explanation={WHY.return} chip={<Before card={card} />}>
       <p className={sub}>De los que se registraron, cuántos abrieron Hockia en la semana que empieza ese día.</p>
-      <div className="mt-3 flex flex-wrap gap-x-7 gap-y-1.5 text-[15.5px] text-[#3F3F49]">
+      <div className="mt-3 hidden flex-wrap gap-x-7 gap-y-1.5 text-[15.5px] sm:flex text-[#3F3F49]">
         <Key color={card.verdict ? TONES[card.verdict] : '#6C2BD9'}>Se sumaron en los últimos 6 meses</Key><Key color="#D3CBE3">Se sumaron en los 6 meses anteriores</Key>
       </div>
-      <RateBars groups={card.groups.map((g) => ({ label: g.label, bars: [{ rate: g.before, tone: null, said: g.saidBefore }, { rate: g.now, tone: g.tone, now: true, said: g.saidNow }] }))} />
+      <PhoneRows caption="Cuántas personas vuelven, y cuántas volvían antes" rows={card.groups.map((g) => ({ label: g.label, share: g.share, size: (g.now ?? 0) / most }))} />
+      <div className="hidden sm:block"><RateBars groups={card.groups.map((g) => ({ label: g.label, bars: [{ rate: g.before, tone: null, said: g.saidBefore }, { rate: g.now, tone: g.tone, now: true, said: g.saidNow }] }))} /></div>
       {(card.good || card.caution) && (
         <div className={line}>
           {card.good && <p><b>Lo bueno:</b> {card.good}</p>}
@@ -80,7 +82,7 @@ function Weeks({ weeks }: { weeks: UsageData['weeks'] }) {
   const card = weeksSection(weeks)
   const labels = blockLabels(weeks.map((w) => w.starts))
   return (
-    <TitledCard label="Cuántos entran cada semana" title={card.title} explanation={WHY.weeks} chip={<Before tone={card.verdict} />}>
+    <TitledCard label="Cuántos entran cada semana" title={card.title} explanation={WHY.weeks} chip={<Before card={card} />}>
       <RateBars groups={weeks.map((w, i) => ({ label: labels[i], bars: [{ rate: card.rates[i], tone: i === weeks.length - 1 ? card.verdict : null, now: i === weeks.length - 1, said: `${n(w.opened)} de ${n(w.members)}` }] }))} />
       {card.average != null && <p className="mt-3 text-[15px] text-[#5B5B66]">El promedio de las 4 semanas anteriores: {card.average}%.</p>}
       <Link to="/admin/engagement" className={pillLink}>Ver los que más entran</Link>
@@ -107,7 +109,7 @@ function Chats({ c }: { c: UsageData['chats'] }) {
   if (!c) return <Unread label="Mensajes" />
   const card = chatsSection(c)
   return (
-    <TitledCard label="Mensajes" title={card.title} explanation={WHY.chats} chip={<Before tone={card.verdict} />}>
+    <TitledCard label="Mensajes" title={card.title} explanation={WHY.chats} chip={<Before card={card} />}>
       <ShareBars rows={card.rows} />
       {card.caution && <p className={line}><b>Cuidado:</b> {card.caution}</p>}
       <Link to="/admin/messaging-health" className={pillLink}>Ver quién le escribe a quién</Link>
@@ -130,7 +132,7 @@ function Push({ p }: { p: UsageData['push'] }) {
   if (!p) return <Unread label="Notificaciones del teléfono" />
   const card = pushSection(p)
   return (
-    <TitledCard label="Notificaciones del teléfono" title={card.title} explanation={WHY.push} chip={card.chip && <Chip tone={card.chip.tone} against="before" say={card.chip.say} />}>
+    <TitledCard label="Notificaciones del teléfono" title={card.title} explanation={WHY.push} chip={card.chip && <Chip tone={card.chip.tone} against="before" say={card.chip.say} brief={card.chip.brief} />}>
       <p className={sub}>De los que usaron la app en 30 días.{card.all != null && ` En todo Hockia: ${card.all}%.`}</p>
       <ShareBars rows={card.rows.map((r) => ({ label: r.name, part: r.part, whole: r.whole, rate: r.rate, tone: r.tone }))} />
       <Todo text={card.todo} />
@@ -142,7 +144,7 @@ function Ai({ a, opened }: { a: UsageData['ai']; opened: number | null }) {
   if (!a) return <Unread label="Hockia AI" />
   const card = aiSection(a, opened)
   return (
-    <TitledCard label="Hockia AI" title={card.title} explanation={WHY.ai} chip={<Before tone={card.verdict} />}>
+    <TitledCard label="Hockia AI" title={card.title} explanation={WHY.ai} chip={<Before card={card} />}>
       {card.detail && <p className={sub}>{card.detail}</p>}
       {card.news && <p className="mt-3 text-[16px] leading-[1.45] text-[#5B5B66]">{card.news}</p>}
     </TitledCard>
@@ -156,7 +158,7 @@ function Deleted({ x }: { x: UsageData['deleted'] }) {
   const max = Math.max(1, ...card.rows.map((r) => r.n))
   const of = x.total >= MIN_CASES ? x.total : undefined
   return (
-    <TitledCard label="Cuentas eliminadas" title={card.title} explanation={WHY.deleted} chip={<NoComparison />}>
+    <TitledCard label="Cuentas eliminadas" title={card.title} explanation={WHY.deleted} chip={<Chip tone={null} against="before" />}>
       <p className={sub}>{card.detail}</p>
       <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
         {[card.rows.slice(0, half), card.rows.slice(half)].map((rows, i) => rows.length > 0 && <RowBars key={i} rows={rows} of={of} max={max} />)}

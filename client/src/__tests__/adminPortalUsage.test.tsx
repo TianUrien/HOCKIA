@@ -67,13 +67,13 @@ describe('what they do', () => {
 })
 
 it('notifications: each phone against all of Hockia', () => {
-  expect(pushSection(DATA.push!)).toMatchObject({ title: 'En Android las tiene activadas el 12%. En iPhone, el 42%', all: 34, chip: { tone: 'red', say: 'Pocas en Android' }, todo: 'revisar cómo pide permiso la app en Android.' })
-  expect(pushSection({ ...DATA.push!, android: { members: 12, on: 1 } })).toMatchObject({ title: 'El 41% tiene activadas las notificaciones', chip: null, todo: null })
+  expect(pushSection(DATA.push!)).toMatchObject({ title: 'En Android las tiene activadas el 12%. En iPhone, el 42%', all: 34, chip: { tone: 'red', say: 'Pocas en Android', brief: 'Pocas' }, todo: 'revisar cómo pide permiso la app en Android.' })
+  expect(pushSection({ ...DATA.push!, android: { members: 12, on: 1 } })).toMatchObject({ title: 'El 41% tiene activadas las notificaciones', all: null, chip: null, todo: null })
   expect(pushSection({ ios: { members: 100, on: 40 }, android: { members: 100, on: 40 }, before: null }).chip).toBeNull()
 })
 
 it('Hockia AI: fewer empty searches is better, once there is a month before', () => {
-  expect(aiSection(DATA.ai!, 354)).toEqual({ title: 'El 28% de las búsquedas no encontró nada', verdict: null, detail: '20 de 72. Le escribieron 50 personas: el 14% de las que la abrieron.', news: 'Es nueva: abrirla se mide desde el 21 de noviembre.' })
+  expect(aiSection(DATA.ai!, 354)).toEqual({ title: 'El 28% de las búsquedas no encontró nada', verdict: null, few: false, detail: '20 de 72. Le escribieron 50 personas: el 14% de las que la abrieron.', news: 'Es nueva: abrirla se mide desde el 21 de noviembre.' })
   expect(aiSection({ ...DATA.ai!, before: { searches: 100, nothing: 20, people: 9 } }, 354)).toMatchObject({ verdict: 'red', news: null })
 })
 
@@ -100,6 +100,13 @@ describe('the page', () => {
     expect(await screen.findAllByText('No se pudo calcular')).toHaveLength(2)
     expect(screen.getByText('Últimos 30 días.')).toBeInTheDocument()
     expect(screen.queryByText(/diciembre todavía casi no/)).toBeNull()
+  })
+  it('a grey chip says why: too few, or nothing before', async () => {
+    h.usage.mockResolvedValue({ ...DATA, chats: { started: 12, answered: 5, started_before: 3, answered_before: 1 } })
+    show()
+    expect(await screen.findAllByText('Pocos casos')).toHaveLength(1)
+    expect(screen.getAllByText('Sin comparación').length).toBeGreaterThan(1)
+    expect(screen.queryByText('Sin veredicto')).toBeNull()
   })
   it('one member, and its place in the menu', () => {
     expect(openedLine({ ...DATA.doing!, opened: 1 })).toBe('Últimos 30 días. 1 miembro entró al menos una vez.')

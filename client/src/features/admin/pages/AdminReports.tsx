@@ -281,7 +281,7 @@ function Spam({ data }: { data: SafetyData }) {
     <Card>
       <CardHead
         label="Spam"
-        chip={<span className="inline-flex h-[30px] items-center whitespace-nowrap rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">{latest < 30 ? 'Pocos casos' : 'Sin veredicto'}</span>}
+        chip={<span className="inline-flex h-[30px] items-center whitespace-nowrap rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">{latest < 30 ? 'Pocos casos' : 'Sin comparación'}</span>}
         explanation={{
           title: 'Señales de spam',
           now: `${n(s.accounts_30d)} cuentas con alguna señal en 30 días`,

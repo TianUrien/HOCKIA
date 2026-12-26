@@ -29,14 +29,14 @@ export const openedLine = (d: DoingCounts | null) => d ? `Últimos 30 días. ${d
 
 // ── Return ──────────────────────────────────────────────────────────────────
 
-export interface ReturnGroup { label: string; before: number | null; now: number | null; tone: Verdict | null; saidBefore: string; saidNow: string }
+export interface ReturnGroup { label: string; share: Compared; before: number | null; now: number | null; tone: Verdict | null; saidBefore: string; saidNow: string }
 
 /** People who joined in the last six months against the six before. The verdict is day 30. */
-export function returnSection(rows: NonNullable<UsageData['return']>, pending: TodayData['return']): { title: string; verdict: Verdict | null; groups: ReturnGroup[]; good: string | null; caution: string | null } {
+export function returnSection(rows: NonNullable<UsageData['return']>, pending: TodayData['return']): { title: string; verdict: Verdict | null; few: boolean; groups: ReturnGroup[]; good: string | null; caution: string | null } {
   const groups = rows.map((r): ReturnGroup => {
     const now = per100(r.back, r.base); const before = per100(r.back_before, r.base_before)
     return {
-      label: `${r.day} días`, now, before, tone: verdict(now, before),
+      label: `${r.day} días`, share: compare(r.back, r.base, { part: r.back_before, whole: r.base_before }), now, before, tone: verdict(now, before),
       saidNow: `últimos 6 meses, ${now == null ? said(r.back, r.base) : `${now}%`}`, saidBefore: `6 meses anteriores, ${before == null ? said(r.back_before, r.base_before) : `${before}%`}`,
     }
   })
@@ -51,7 +51,7 @@ export function returnSection(rows: NonNullable<UsageData['return']>, pending: T
     title: month?.now == null
       ? 'Todavía son muy pocos para medir cuántos vuelven'
       : `Al mes vuelve el ${month.now}% de las personas nuevas${month.before == null ? '' : `. Antes, el ${month.before}%`}`,
-    verdict: month?.tone ?? null,
+    verdict: month?.tone ?? null, few: month?.now == null,
     groups,
     good: month?.now != null && last?.now != null && month.now > 0 && last.now >= month.now * 0.85 ? `después del primer mes casi no baja. A los 90 días todavía vuelve el ${last.now}%.` : null,
     caution: complete ? `los que entraron en ${monthName(pending?.pending_month as string)} todavía casi no cuentan aquí. Su primer mes se verá completo desde el ${dayAndMonth(complete.toISOString().slice(0, 10))}.` : null,
@@ -60,7 +60,7 @@ export function returnSection(rows: NonNullable<UsageData['return']>, pending: T
 
 // ── Each week ───────────────────────────────────────────────────────────────
 
-export function weeksSection(weeks: NonNullable<UsageData['weeks']>): { title: string; verdict: Verdict | null; average: number | null; rates: (number | null)[] } {
+export function weeksSection(weeks: NonNullable<UsageData['weeks']>): { title: string; verdict: Verdict | null; few: boolean; average: number | null; rates: (number | null)[] } {
   const rates = weeks.map((w) => per100(w.opened, w.members))
   const last = weeks[weeks.length - 1]
   const now = rates[rates.length - 1] ?? null
@@ -69,18 +69,18 @@ export function weeksSection(weeks: NonNullable<UsageData['weeks']>): { title: s
   const average = known.length === 4 ? Math.round(known.reduce((sum, r) => sum + r, 0) / 4) : null
   return {
     title: now == null ? `En 7 días ${last ? `entraron ${said(last.opened, last.members)} miembros que ya estaban` : 'todavía no se puede medir'}` : `En 7 días entró el ${now}% de los miembros que ya estaban`,
-    verdict: verdict(now, average), average, rates,
+    verdict: verdict(now, average), few: now == null, average, rates,
   }
 }
 
 // ── Messages ────────────────────────────────────────────────────────────────
 
-export function chatsSection(c: NonNullable<UsageData['chats']>): { title: string; verdict: Verdict | null; rows: { label: string; part: number; whole: number; rate: number | null; tone: Verdict | null }[]; caution: string | null } {
+export function chatsSection(c: NonNullable<UsageData['chats']>): { title: string; verdict: Verdict | null; few: boolean; rows: { label: string; part: number; whole: number; rate: number | null; tone: Verdict | null }[]; caution: string | null } {
   const now = per100(c.answered, c.started); const before = per100(c.answered_before, c.started_before)
   const tone = verdict(now, before)
   return {
     title: c.started === 0 ? 'No hubo chats nuevos para medir' : now == null ? `${said(c.answered, c.started)} chats nuevos recibieron respuesta en 3 días` : `El ${percent(c.answered, c.started)} de los chats nuevos recibe respuesta en 3 días`,
-    verdict: tone,
+    verdict: tone, few: now == null,
     rows: [
       { label: 'Mes anterior', part: c.answered_before, whole: c.started_before, rate: before, tone: null },
       { label: 'Últimos 30 días', part: c.answered, whole: c.started, rate: now, tone },
@@ -127,7 +127,7 @@ export function doingSection(d: DoingCounts, before: DoingCounts | null): { titl
 export interface PushLine { name: 'iPhone' | 'Android'; part: number; whole: number; rate: number | null; tone: Verdict | null }
 
 /** Each platform against all of Hockia: a device that turns them off is deleted, so there is no month before. */
-export function pushSection(p: NonNullable<UsageData['push']>): { title: string; all: number | null; chip: { tone: Verdict; say: string } | null; rows: PushLine[]; todo: string | null } {
+export function pushSection(p: NonNullable<UsageData['push']>): { title: string; all: number | null; chip: { tone: Verdict; say: string; brief: string } | null; rows: PushLine[]; todo: string | null } {
   const all = per100(p.ios.on + p.android.on, p.ios.members + p.android.members)
   const line = (name: PushLine['name'], x: PushPlatform): PushLine => {
     const rate = per100(x.on, x.members)
@@ -140,8 +140,9 @@ export function pushSection(p: NonNullable<UsageData['push']>): { title: string;
     title: measured.length === 2
       ? `En ${low.name} las tiene activadas el ${low.rate}%. En ${measured[1].name}, el ${measured[1].rate}%`
       : all == null ? 'Todavía son muy pocos para medir' : `El ${all}% tiene activadas las notificaciones`,
-    all,
-    chip: low?.tone === 'red' ? { tone: 'red', say: `Pocas en ${low.name}` } : low?.tone === 'yellow' ? { tone: 'yellow', say: `Menos en ${low.name}` } : null,
+    // With one phone measured the title already says it.
+    all: measured.length === 2 ? all : null,
+    chip: low?.tone === 'red' ? { tone: 'red', say: `Pocas en ${low.name}`, brief: 'Pocas' } : low?.tone === 'yellow' ? { tone: 'yellow', say: `Menos en ${low.name}`, brief: 'Menos' } : null,
     rows,
     todo: low?.tone === 'red' ? `revisar cómo pide permiso la app en ${low.name}.` : null,
   }
@@ -149,14 +150,14 @@ export function pushSection(p: NonNullable<UsageData['push']>): { title: string;
 
 // ── Hockia AI ───────────────────────────────────────────────────────────────
 
-export function aiSection(a: NonNullable<UsageData['ai']>, opened: number | null): { title: string; verdict: Verdict | null; detail: string | null; news: string | null } {
+export function aiSection(a: NonNullable<UsageData['ai']>, opened: number | null): { title: string; verdict: Verdict | null; few: boolean; detail: string | null; news: string | null } {
   const now = per100(a.nothing, a.searches)
   const before = a.before && per100(a.before.nothing, a.before.searches)
   const share = opened != null && opened >= MIN_CASES && a.people <= opened ? percent(a.people, opened) : null
   const wrote = a.people === 0 ? 'Nadie le escribió.' : `${a.people === 1 ? 'Le escribió 1 persona' : `Le escribieron ${n(a.people)} personas`}${share ? `: el ${share} de las que la abrieron` : ''}.`
   return {
     title: a.searches === 0 ? 'No hubo búsquedas en 30 días' : now == null ? `${said(a.nothing, a.searches)} búsquedas no encontraron nada` : `El ${percent(a.nothing, a.searches)} de las búsquedas no encontró nada`,
-    verdict: verdict(now, before, true),
+    verdict: verdict(now, before, true), few: now == null,
     detail: [now == null ? null : `${said(a.nothing, a.searches)}.`, before == null ? null : `El mes anterior: ${before}%.`, wrote].filter(Boolean).join(' '),
     news: a.before ? null : `Es nueva: abrirla se mide desde el ${dayAndMonth(a.since)}.`,
   }

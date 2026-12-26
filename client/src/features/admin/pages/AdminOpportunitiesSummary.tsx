@@ -46,7 +46,7 @@ function Ready({ d, today, goals }: Read) {
     <div className="grid grid-cols-1 gap-[18px]">
       <div className="-mb-[18px]"><ColourLegend /></div>
       <Path p={d.path} before={d.path_before} signings={today?.signings ?? null} countries={goals?.path?.countries ?? null} />
-      <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-[18px] xl:grid-cols-2">
         <Waiting d={d} top={today?.answers?.top_publishers} />
         <div className="grid min-w-0 grid-cols-1 gap-[18px]">
           <Answers a={today?.answers ?? null} d={d} />
@@ -87,7 +87,7 @@ function Waiting({ d, top }: { d: OpportunitiesData; top: NonNullable<TodayData[
           <DataTable caption="Clubes y entrenadores con postulaciones en espera" head={['Nombre', 'Esperan', 'La más antigua', 'Última visita']} wideOnly={[3]} rows={rows.map((row) => ({
             key: row.id,
             cells: [
-              <div key="name"><Link to={`/admin/directory?profile=${row.id}`} className="inline-flex min-h-11 items-center break-words leading-snug xl:-my-1.5 font-semibold text-[#17171C] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{row.name}</Link><span className="block pb-1 text-[14.5px] text-[#5B5B66] xl:hidden">{row.last_visit ? `Última visita: ${lastVisit(row.last_visit, d.today).toLowerCase()}` : 'Sin visitas'}</span></div>,
+              <div key="name"><Link to={`/admin/directory?profile=${row.id}`} className="inline-flex min-h-11 items-center break-words leading-snug sm:-my-1.5 font-semibold text-[#17171C] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{row.name}</Link><span className="block pb-1 text-[14.5px] text-[#5B5B66] sm:hidden">{row.last_visit ? `Última visita: ${lastVisit(row.last_visit, d.today).toLowerCase()}` : 'Sin visitas'}</span></div>,
               <Share key="waiting" part={row.waiting} whole={total} stacked />,
               <Judged key="oldest" value={daysText(waitedDays(row, d.read_at))} tone={waitingTone(row, d.read_at)} />,
               <span key="visit" className="font-normal">{lastVisit(row.last_visit, d.today)}</span>,

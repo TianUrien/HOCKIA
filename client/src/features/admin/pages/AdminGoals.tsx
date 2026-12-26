@@ -105,7 +105,7 @@ const EMPTY: TodayData = { read_at: '', today: '', attention: null, answers: nul
 function Head({ label, chip, explanation }: { label: string; chip: ReactNode; explanation: Explanation }) {
   return (
     <div className="flex min-h-[44px] items-center gap-3">
-      <h2 className="flex-1 text-[15.5px] font-semibold leading-snug text-[#5B5B66]">{label}</h2>
+      <h2 className="flex-1 py-2 text-[15.5px] font-semibold leading-snug text-[#5B5B66]">{label}</h2>
       {chip}
       <InfoButton explanation={explanation} />
     </div>

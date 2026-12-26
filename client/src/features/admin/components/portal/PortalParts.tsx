@@ -24,13 +24,13 @@ const CHIP: Record<Verdict, string> = {
   red: 'bg-[#FDE4E4] text-[#B01818]',
 }
 
-/** Status chip. `null` = not enough cases or nothing to compare with: grey, no verdict. */
-export function Chip({ tone, against, empty = 'Sin veredicto', short = false, say }: { tone: Verdict | null; against: 'goal' | 'before'; empty?: string; short?: boolean; say?: string }) {
+/** Status chip. `null` is grey: against a goal there are too few cases; against the month before there is nothing to compare with. */
+export function Chip({ tone, against, empty = against === 'goal' ? 'Pocos casos' : 'Sin comparación', short = false, say, brief }: { tone: Verdict | null; against: 'goal' | 'before'; empty?: string; short?: boolean; say?: string; brief?: string }) {
   if (!tone) {
     return <span className="inline-flex h-[30px] flex-none items-center whitespace-nowrap rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">{empty}</span>
   }
-  // `say`: this card has its own words for the verdict.
-  const words = say ? { long: say, short: say } : verdictWords(tone, against)
+  // `say`: this card has its own words for the verdict. `brief`: how they start, for narrow cards.
+  const words = say ? { long: say, short: brief ?? say } : verdictWords(tone, against)
   const rest = words.long.slice(words.short.length)
   return (
     <span className={`inline-flex h-[30px] flex-none items-center gap-[7px] whitespace-nowrap rounded-full pl-[9px] pr-[13px] text-[14.5px] font-semibold ${CHIP[tone]}`}>
@@ -153,10 +153,43 @@ export function RowBars({ rows, of, max: longest }: { rows: { label: string; n: 
   )
 }
 
+const Rate = ({ share }: { share: Compared }) => (share.tone ? <Judged value={share.text} tone={share.tone} /> : <>{share.text}</>)
+const Bar = ({ size }: { size: number }) => (size > 0 ? <span className="block h-[18px] rounded-r-md bg-[#6C2BD9]" style={{ width: `${size * 100}%`, minWidth: 2 }} /> : null)
+
+/** Phone only. Each row takes two lines: name, count and share, then the bar and "Antes 78%". `size`: the bar, from 0 to 1. */
+export function PhoneRows({ caption, rows, last }: {
+  caption: string
+  rows: { label: string; n?: number; size: number; share: Compared; noBefore?: string }[]
+  last?: { label: string; bar: ReactNode; n?: number }
+}) {
+  return (
+    <ul className="mt-2 text-[16px] sm:hidden" aria-label={caption}>
+      {rows.map((row) => (
+        <li key={row.label} className="border-b border-[#ECECF1] py-2.5 last:border-0">
+          <div className="flex min-h-[30px] items-center gap-2.5">
+            <span className="flex-1 leading-snug">{row.label}</span>
+            {row.n != null && <span className="text-[#5B5B66]">{n(row.n)}</span>}
+            <span className="min-w-[46px] whitespace-nowrap text-right font-bold"><Rate share={row.share} /></span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-3">
+            <span className="flex-1" aria-hidden="true"><Bar size={row.size} /></span>
+            <span className="min-w-[92px] flex-none whitespace-nowrap text-right text-[14.5px] text-[#5B5B66]">{row.share.before ? `Antes ${row.share.before}` : row.noBefore}</span>
+          </div>
+        </li>
+      ))}
+      {last && (
+        <li className="py-2.5">
+          <div className="flex min-h-[30px] items-center gap-2.5"><span className="flex-1 leading-snug">{last.label}</span>{last.n != null && <span className="text-[#5B5B66]">{n(last.n)}</span>}</div>
+          <div className="mt-1.5">{last.bar}</div>
+        </li>
+      )}
+    </ul>
+  )
+}
+
 /**
  * What people did: a violet bar, the count, its share, and the same share a
- * month earlier. On a phone each row takes two lines: name, count and share,
- * then the bar and "Antes 78%". `noBefore`: what stands there when there is
+ * month earlier. On a phone, PhoneRows. `noBefore`: what stands there when there is
  * nothing earlier. `last`: a row with its own words where the bar goes.
  */
 export function CompareTable({ caption, head, rows, last }: {
@@ -167,31 +200,9 @@ export function CompareTable({ caption, head, rows, last }: {
 }) {
   const max = Math.max(1, ...rows.map((row) => row.n))
   const cell = 'py-2.5 pl-3 text-right'
-  const bar = (count: number) => count > 0 && <span className="block h-[18px] rounded-r-md bg-[#6C2BD9]" style={{ width: `${(count / max) * 100}%`, minWidth: 2 }} />
-  const share = (s: Compared) => (s.tone ? <Judged value={s.text} tone={s.tone} /> : s.text)
   return (
     <>
-      <ul className="mt-2 text-[16px] sm:hidden" aria-label={caption}>
-        {rows.map((row) => (
-          <li key={row.label} className="border-b border-[#ECECF1] py-2.5 last:border-0">
-            <div className="flex min-h-[30px] items-center gap-2.5">
-              <span className="flex-1 leading-snug">{row.label}</span>
-              <span className="text-[#5B5B66]">{n(row.n)}</span>
-              <span className="min-w-[46px] whitespace-nowrap text-right font-bold">{share(row.share)}</span>
-            </div>
-            <div className="mt-1.5 flex items-center gap-3">
-              <span className="flex-1" aria-hidden="true">{bar(row.n)}</span>
-              <span className="min-w-[92px] flex-none whitespace-nowrap text-right text-[14.5px] text-[#5B5B66]">{row.share.before ? `Antes ${row.share.before}` : row.noBefore}</span>
-            </div>
-          </li>
-        ))}
-        {last && (
-          <li className="py-2.5">
-            <div className="flex min-h-[30px] items-center gap-2.5"><span className="flex-1 leading-snug">{last.label}</span>{last.n != null && <span className="text-[#5B5B66]">{n(last.n)}</span>}</div>
-            <div className="mt-1.5">{last.bar}</div>
-          </li>
-        )}
-      </ul>
+      <PhoneRows caption={caption} last={last} rows={rows.map((row) => ({ ...row, size: row.n / max }))} />
       <table className="mt-3 hidden w-full border-collapse text-[16px] sm:table">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -205,9 +216,9 @@ export function CompareTable({ caption, head, rows, last }: {
           {rows.map((row) => (
             <tr key={row.label}>
               <th scope="row" className="py-2.5 pr-3 text-left font-normal leading-snug">{row.label}</th>
-              <td className="w-[42%]" aria-hidden="true">{bar(row.n)}</td>
+              <td className="w-[42%]" aria-hidden="true"><Bar size={row.n / max} /></td>
               <td className={`${cell} text-[#5B5B66]`}>{n(row.n)}</td>
-              <td className={`${cell} whitespace-nowrap font-bold`}>{share(row.share)}</td>
+              <td className={`${cell} whitespace-nowrap font-bold`}><Rate share={row.share} /></td>
               <td className={`${cell} text-[#5B5B66]`}>{row.share.before ?? row.noBefore ?? 'Sin datos'}</td>
             </tr>
           ))}
@@ -311,7 +322,7 @@ export function TitledCard({ label, title, explanation, chip, children }: { labe
   return (
     <Card>
       <div className="flex min-h-[44px] items-center gap-3">
-        <h2 className="flex-1 text-[15.5px] font-semibold leading-snug text-[#5B5B66]">{label}</h2>
+        <h2 className="flex-1 py-2 text-[15.5px] font-semibold leading-snug text-[#5B5B66]">{label}</h2>
         {chip}
         <InfoButton explanation={explanation} />
       </div>
@@ -328,15 +339,15 @@ export function Todo({ text }: { text: string | null }) {
 
 export const pillLink = 'mt-4 inline-flex min-h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]'
 
-/** The first column is left; the rest go right. On a phone the table scrolls inside its card. `wideOnly`: columns a narrow card leaves out because the row says them elsewhere. */
+/** The first column is left; the rest go right. On a phone the table scrolls inside its card. `wideOnly`: columns a phone leaves out because the row says them elsewhere. */
 export function DataTable({ head, rows, caption, minWidth, wideOnly = [] }: { head: string[]; rows: { key: string; cells?: ReactNode[]; heading?: string }[]; caption: string; minWidth?: number; wideOnly?: number[] }) {
   return (
     <div className="relative -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0" tabIndex={minWidth ? 0 : undefined} role={minWidth ? 'region' : undefined} aria-label={minWidth ? caption : undefined}>
       <table className="mt-3 w-full border-collapse text-[16px]" style={{ minWidth }}>
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-[#DEDEE4] text-[13px] text-[#5B5B66] xl:text-[14.5px]">
-            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-1 text-left xl:pr-3' : 'pl-1 text-right xl:pl-3'} ${wideOnly.includes(i) ? 'hidden xl:table-cell' : ''}`}>{h}</th>)}
+          <tr className="border-b border-[#DEDEE4] text-[13px] text-[#5B5B66] sm:text-[14.5px]">
+            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-1 text-left sm:pr-3' : 'pl-1 text-right sm:pl-3'} ${wideOnly.includes(i) ? 'hidden sm:table-cell' : ''}`}>{h}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -344,8 +355,8 @@ export function DataTable({ head, rows, caption, minWidth, wideOnly = [] }: { he
             <tr key={row.key} className="border-b border-[#ECECF1] last:border-0">
               {row.heading && <th scope="rowgroup" colSpan={head.length} className="pb-2.5 pt-5 text-left text-[16.5px] font-bold">{row.heading}</th>}
               {row.cells?.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className="py-3 pr-1 text-left font-normal leading-snug xl:pr-3">{cell}</th>
-                : <td key={i} className={`whitespace-nowrap py-2.5 pl-1 text-right font-bold xl:pl-3 ${wideOnly.includes(i) ? 'hidden xl:table-cell' : ''}`}>{cell}</td>)}
+                ? <th key={i} scope="row" className="py-3 pr-1 text-left font-normal leading-snug sm:pr-3">{cell}</th>
+                : <td key={i} className={`whitespace-nowrap py-2.5 pl-1 text-right font-bold sm:pl-3 ${wideOnly.includes(i) ? 'hidden sm:table-cell' : ''}`}>{cell}</td>)}
             </tr>
           ))}
         </tbody>
