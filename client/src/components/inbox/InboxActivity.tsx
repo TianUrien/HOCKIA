@@ -4,7 +4,7 @@ import { ActivityListSkeleton } from '@/components/ScreenSkeletons'
 import { useNotificationStore } from '@/lib/notifications'
 import { useToastStore } from '@/lib/toast'
 import type { NotificationRecord } from '@/lib/api/notifications'
-import { getNotificationConfig, resolveNotificationRoute } from '@/components/notifications/config'
+import { getNotificationConfig, hasPerson, resolveNotificationRoute } from '@/components/notifications/config'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { ActivityIconCircle, ActivityRow } from '@/components/ui/ActivityRow'
 import { buttonClassName } from '@/components/ui/buttonClasses'
@@ -171,8 +171,7 @@ export function InboxActivity({ requestsBlock, requestsLoading = false, hideIds,
                     // "Is this still open?" is about the club's own opportunity: its crest, not a person.
                     role === 'club' && ownAvatar && OWN_OPPORTUNITY_KINDS.has(notification.kind)
                       ? <EntityAvatar src={ownAvatar} name={null} role="club" size={40} />
-                      // Every notice carries an actor object; only one with an id is a person.
-                      : actor?.id
+                      : hasPerson(notification)
                         ? <EntityAvatar src={actor.avatarUrl} name={name} role={actor.role} size={40} />
                         : <ActivityIconCircle icon={config.icon} />
                   }

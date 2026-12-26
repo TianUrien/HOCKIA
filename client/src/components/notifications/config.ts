@@ -575,6 +575,10 @@ const notificationConfigs: Partial<Record<NotificationKind, NotificationRenderCo
 export const getNotificationConfig = (notification: NotificationRecord): NotificationRenderConfig =>
   notificationConfigs[notification.kind] ?? defaultConfig
 
+/** Every notice carries an actor object, empty when Hockia itself is speaking: that one gets its icon, not a person's outline. */
+export const hasPerson = ({ actor }: Pick<NotificationRecord, 'actor'>): boolean =>
+  Boolean(actor && (actor.id || actor.fullName || actor.username || actor.avatarUrl))
+
 export const resolveNotificationRoute = (notification: NotificationRecord): string | null => {
   const config = getNotificationConfig(notification)
   const route = config.getRoute?.(notification)

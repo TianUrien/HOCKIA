@@ -18,10 +18,12 @@ import { InboxActivity } from '@/components/inbox/InboxActivity'
 it('a notice from Hockia shows its icon; one from a person shows the person', async () => {
   rows.list = [
     { ...base, id: 'n1', kind: 'system_announcement', actor: nobody, metadata: { title: 'An announcement', summary: 'All of it' } },
+    { ...base, createdAt: new Date(Date.now() - 120_000).toISOString(), id: 'n3', kind: 'profile_viewed', actor: { ...nobody, fullName: 'Sam' }, metadata: {} },
     { ...base, createdAt: new Date(Date.now() - 60_000).toISOString(), id: 'n2', kind: 'profile_viewed', actor: person, metadata: {} },
   ]
   render(<MemoryRouter><InboxActivity /></MemoryRouter>)
-  const [announcement, view] = await screen.findAllByTestId(/^activity-row-(link|plain)$/)
+  const [announcement, view, unnamed] = await screen.findAllByTestId(/^activity-row-(link|plain)$/)
   expect(within(announcement).getByTestId('activity-row-icon')).toBeInTheDocument()
   expect(within(view).queryByTestId('activity-row-icon')).toBeNull()
+  expect(within(unnamed).queryByTestId('activity-row-icon')).toBeNull()
 })
