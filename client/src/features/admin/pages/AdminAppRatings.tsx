@@ -8,15 +8,14 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   Star, RefreshCw, Eye, TrendingUp, XCircle, Users, MessageSquare,
 } from 'lucide-react'
-import {
-  BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-} from 'recharts'
 import { StatCard } from '../components/StatCard'
 import { getAppRatingsMetrics, getAppRatingsList } from '../api/adminApi'
 import type { AppRatingsMetrics, AppRatingsListPage, AppRatingRow } from '../api/adminApi'
 import { logger } from '@/lib/logger'
 import { formatAdminDate } from '../utils/formatDate'
 import { getRoleBadgeClasses } from '@/lib/roleColors'
+import { GroupBars, TimeBars } from '../components/charts/Bars'
+import { shortDay } from '../lib/adminCharts'
 import { HOCKIA_PRIMARY } from '@/lib/brandTokens'
 
 type DaysFilter = 7 | 30 | 90
@@ -33,10 +32,6 @@ function avgClass(avg: number | null): string {
   if (avg >= 4) return 'text-emerald-600'
   if (avg >= 3) return 'text-amber-600'
   return 'text-rose-600'
-}
-
-function shortDay(d: string): string {
-  return d.slice(5, 10) // MM-DD
 }
 
 export function AdminAppRatings() {
@@ -150,17 +145,7 @@ export function AdminAppRatings() {
           {isLoadingMetrics ? (
             <div className="h-56 bg-gray-50 rounded animate-pulse" />
           ) : (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={metrics?.distribution ?? []} margin={{ top: 5, right: 12, left: -8, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis dataKey="rating" tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={(r) => `${r}★`} />
-                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} allowDecimals={false} />
-                  <Tooltip contentStyle={{ borderRadius: '0.5rem', fontSize: '12px' }} />
-                  <Bar dataKey="count" fill={HOCKIA_PRIMARY} radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <GroupBars rows={(metrics?.distribution ?? []).map((d) => ({ ...d, label: `${d.rating}★` }))} series={[{ key: 'count', label: 'Ratings', color: HOCKIA_PRIMARY }]} />
           )}
         </div>
 
@@ -169,20 +154,11 @@ export function AdminAppRatings() {
           {isLoadingMetrics ? (
             <div className="h-56 bg-gray-50 rounded animate-pulse" />
           ) : (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={metrics?.daily ?? []} margin={{ top: 5, right: 12, left: -8, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#6B7280' }} tickFormatter={shortDay} minTickGap={24} />
-                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} allowDecimals={false} />
-                  <Tooltip contentStyle={{ borderRadius: '0.5rem', fontSize: '12px' }} />
-                  <Legend itemSorter={null} wrapperStyle={{ fontSize: '11px' }} />
-                  <Line type="monotone" dataKey="shown" name="Shown" stroke="#3B82F6" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="submitted" name="Rated" stroke="#10B981" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="dismissed" name="Dismissed" stroke="#F43F5E" strokeWidth={2} dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+            <TimeBars title="Daily prompt funnel" rows={(metrics?.daily ?? []).map((d) => ({ ...d, label: shortDay(d.day) }))} series={[
+              { key: 'shown', label: 'Shown', color: '#3B82F6' },
+              { key: 'submitted', label: 'Rated', color: '#10B981' },
+              { key: 'dismissed', label: 'Dismissed', color: '#F43F5E' },
+            ]} />
           )}
         </div>
       </div>

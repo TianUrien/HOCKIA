@@ -1,4 +1,4 @@
-import { DonutChartCard } from './charts/DonutChartCard'
+import { PartsBarCard } from './charts/PartsBarCard'
 import { shareLabel } from '../lib/adminCharts'
 import { groupOutcomes, summarizeOutcomes } from '../lib/applicationOutcomes'
 import type { ApplicationStatusCount } from '../types'
@@ -32,11 +32,11 @@ export function ApplicationOutcomesCard({ rows, loading, error }: ApplicationOut
 
   return (
     <div data-testid="application-outcomes">
-      <DonutChartCard
+      <PartsBarCard
         title="Applications by outcome"
         hint="Every application to the opportunities that match the filters, not only this page. Hidden accounts are not counted."
-        slices={buckets.map((b) => ({ label: b.label, value: b.count, color: b.color }))}
-        centerLabel="applications"
+        parts={buckets.map((b) => ({ label: b.label, value: b.count, color: b.color }))}
+        totalLabel="applications"
         loading={loading}
         aside={aside}
       />

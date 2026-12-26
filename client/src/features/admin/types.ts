@@ -1,97 +1,4 @@
-/**
- * Admin Portal Types
- * 
- * Type definitions for admin-specific data structures and API responses.
- */
 
-export interface DashboardStats {
-  // User metrics
-  total_users: number
-  total_players: number
-  total_coaches: number
-  total_clubs: number
-  total_umpires: number
-  blocked_users: number
-  test_accounts: number
-
-  // Brand metrics. `total_brands` was realigned in migration
-  // 20260525230000 to count brand-role profiles (matches how
-  // Players/Coaches/Clubs are counted). The previous entity-row
-  // count moved to `total_brand_entities` — only meaningful in
-  // sections that explicitly track brand activity, not in role-
-  // based summaries.
-  total_brands: number
-  total_brand_entities: number
-  brands_7d: number
-  total_brand_products: number
-  total_brand_posts: number
-
-  // Signups
-  signups_7d: number
-  signups_30d: number
-  
-  // Onboarding
-  onboarding_completed: number
-  onboarding_pending: number
-  
-  // Content metrics
-  total_vacancies: number
-  open_vacancies: number
-  closed_vacancies: number
-  draft_vacancies: number
-  vacancies_7d: number
-  
-  // Applications
-  total_applications: number
-  pending_applications: number
-  applications_7d: number
-  
-  // Engagement
-  total_conversations: number
-  total_messages: number
-  messages_7d: number
-  total_friendships: number
-  
-  // Data health
-  auth_orphans: number
-  profile_orphans: number
-
-  // Push & PWA metrics
-  push_subscribers: number
-  push_subscribers_player: number
-  push_subscribers_coach: number
-  push_subscribers_club: number
-  push_subscribers_brand: number
-  pwa_installs: number
-  pwa_installs_ios: number
-  pwa_installs_android: number
-  pwa_installs_desktop: number
-
-  // Device tracking (all logged-in users)
-  device_users_ios: number
-  device_users_android: number
-  device_users_desktop: number
-  device_users_pwa: number
-  device_users_multi_platform: number
-
-  // Meta
-  generated_at: string
-}
-
-export interface SignupTrend {
-  date: string
-  total_signups: number
-  players: number
-  coaches: number
-  clubs: number
-  brands: number
-  umpires: number
-}
-
-export interface TopCountry {
-  country: string
-  user_count: number
-}
 
 // ── Countries / Nationalities analytics (admin_get_country_analytics) ──
 export interface CountrySummary {
@@ -319,6 +226,8 @@ export interface ProfileSearchParams {
   onboarding_completed?: boolean
   /** Non-test profiles that signed up >= 7 days ago with zero value-actions. */
   zero_activity?: boolean
+  /** The two lists Usuarios links to. Never under-18s, blocked or test accounts. */
+  group?: 'unfinished' | 'no_birth_date'
   limit?: number
   offset?: number
 }
@@ -346,135 +255,9 @@ export type AdminAction =
 // FOUNDER COMMAND CENTER TYPES
 // ============================================================================
 
-export interface CommandCenterStats {
-  total_users: number
-  total_users_prev: number
-  mau: number
-  wau: number
-  dau: number
-  /** The day DAU counts: the last complete day (yesterday). */
-  dau_date: string
-  wau_mau_ratio: number | null
-  live_opportunities: number
-  live_opportunities_prev: number
-  applications_period: number
-  applications_prev: number
-  /** Unique (member, role) pairs that viewed a role in the period. */
-  view_pairs: number
-  /** Of those pairs, how many went on to apply to that role. */
-  applied_pairs: number
-  /** applied_pairs ÷ view_pairs × 100; null when nobody viewed a role. */
-  application_conversion: number | null
-  profile_completion_pct: number | null
-  role_distribution: {
-    player: number
-    coach: number
-    club: number
-    umpire: number
-    brand: number
-  }
-  d7_retention: number | null
-  generated_at: string
-}
-
 // ── Recruiting loop funnel (admin_get_recruiting_funnel) ──
-export interface RecruitingFunnelStep {
-  key: 'posted' | 'viewed' | 'applied' | 'shortlisted' | 'invited' | 'offered' | 'signed'
-  label: string
-  /** Things: roles, applications, invites, offers, signings. */
-  count: number
-  /** Distinct people (or clubs) behind the count. */
-  people: number
-  unit: string
-  people_unit: string
-}
-
-export interface RecruitingFunnel {
-  period_days: number
-  steps: RecruitingFunnelStep[]
-  medians: {
-    role_to_first_application_hours: number | null
-    invite_response_hours: number | null
-    offer_response_hours: number | null
-    roles_with_application: number
-    applications_without_reply: number
-  }
-  generated_at: string
-}
 
 // ── Sign-ups by first-touch channel group per week (admin_get_signups_by_channel_week) ──
-export interface ChannelWeekRow {
-  /** ISO date of the Monday that starts the week. */
-  week: string
-  channel_group: string
-  signups: number
-  /** Sign-ups whose channel was measured (UTM, referrer, install referrer, deep link), not inferred. */
-  measured: number
-}
-
-export interface RetentionCohort {
-  signup_month: string
-  cohort_size: number
-  d7_pct: number | null
-  d15_pct: number | null
-  d30_pct: number | null
-  d90_pct: number | null
-}
-
-export interface ActivationFunnelData {
-  signed_up: number
-  profile_complete: number
-  browsed_opportunity: number
-  applied: number
-  messaged: number
-}
-
-/** Web/PWA registration (acquisition) funnel — Supabase source-of-truth,
- *  bot/test excluded. Steps are cumulative-union (monotonic). */
-export interface RegistrationFunnelData {
-  window_days: number | null
-  role: string | null
-  funnel: {
-    account_created: number
-    role_selected: number
-    onboarding_started: number
-    onboarding_completed: number
-    activated: number
-  }
-  by_role: Record<string, {
-    account_created: number
-    onboarding_completed: number
-    completion_rate: number
-  }>
-  by_country: Array<{
-    country: string
-    account_created: number
-    onboarding_completed: number
-  }>
-}
-
-/** GA4 anonymous top-of-funnel (Phase 1C) — an ESTIMATE from the GA4 Data API,
- *  distinct from the exact Supabase RegistrationFunnelData. `configured` is false
- *  until the GA4 service-account secrets are set; `error` is a retryable GA failure. */
-export interface Ga4FunnelData {
-  configured: boolean
-  days?: number
-  freshnessNote?: string
-  error?: string
-  counts: {
-    page_view_landing: number
-    signup_cta_click: number
-    protected_action_blocked: number
-    signup_wall_action_clicked: number
-    sign_up_start: number
-  } | null
-}
-
-export interface UserGrowthPoint {
-  day: string
-  new_users: number
-  cumulative_total: number
-}
 
 // ============================================================================
 // VACANCY ANALYTICS TYPES
@@ -819,42 +602,6 @@ export interface WorldClub {
   created_by_name?: string | null
 }
 
-export interface WorldClubStats {
-  total_clubs: number
-  claimed_clubs: number
-  unclaimed_clubs: number
-}
-
-/** Audit-trail row for a world_clubs ownership claim (World Phase 1).
- *  In auto review mode claims are granted instantly and land here as
- *  'auto_approved' for post-hoc review; in manual mode they arrive as
- *  'pending' and ownership is only granted on admin approval. */
-export interface WorldClubClaim {
-  id: string
-  world_club_id: string
-  profile_id: string | null
-  action: 'claimed_existing' | 'created_and_claimed' | 'legacy_backfill' | 'admin_force_claim'
-  status: 'pending' | 'auto_approved' | 'approved' | 'rejected' | 'revoked'
-  created_at: string
-  reviewed_by: string | null
-  reviewed_at: string | null
-  review_note: string | null
-  // Joined display fields
-  club_name?: string
-  club_country_name?: string | null
-  club_is_claimed?: boolean
-  club_verified_at?: string | null
-  claimant_name?: string | null
-  claimant_email?: string | null
-  claimant_created_at?: string | null
-}
-
-export interface WorldClubClaimFilters {
-  status?: WorldClubClaim['status']
-  /** Only claims no admin has looked at yet (reviewed_at IS NULL). */
-  unreviewed_only?: boolean
-}
-
 // ── Market intelligence (Opportunities → Market tab) ─────────────────────────
 
 export type MarketPosition = 'goalkeeper' | 'defender' | 'midfielder' | 'forward'
@@ -1026,29 +773,6 @@ export interface WorldClubUpdatePayload {
 }
 
 // Admin-enriched league (with joined country/province names)
-export interface WorldLeagueAdmin {
-  id: number
-  name: string
-  slug: string | null
-  tier: number | null
-  logical_id: string | null
-  display_order: number
-  province_id: number | null
-  province_name?: string | null
-  country_id: number | null
-  country_name?: string | null
-  country_code?: string | null
-  country_flag_emoji?: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface WorldLeagueFilters {
-  country_id?: number
-  province_id?: number
-  search?: string
-}
-
 export interface WorldLeagueCreatePayload {
   name: string
   tier?: number | null
@@ -1066,26 +790,6 @@ export interface WorldLeagueUpdatePayload {
 }
 
 // Admin-enriched region (with joined country name)
-export interface WorldProvinceAdmin {
-  id: number
-  country_id: number
-  country_name?: string
-  country_code?: string
-  country_flag_emoji?: string | null
-  name: string
-  slug: string
-  logical_id: string | null
-  description: string | null
-  display_order: number
-  created_at: string
-  updated_at: string
-}
-
-export interface WorldProvinceFilters {
-  country_id?: number
-  search?: string
-}
-
 export interface WorldProvinceCreatePayload {
   name: string
   country_id: number
@@ -2042,30 +1746,20 @@ export interface DeviceUsersResult {
 
 
 // ── P6: cohort retention + response-time stats ──
-export interface CohortRetentionRow {
-  cohort_week: string
-  acquisition_source: string
-  signups: number
-  week2_returners: number
-  week2_pct: number
-}
 
-export interface ResponseTimeStats {
-  median_hours: number | null
-  responses_measured: number
-  publishers_with_badge: number
-  tier_fast: number
-  tier_week: number
-  tier_two_weeks: number
-}
-
-/** One day of member activity (admin_get_activity_series). */
-export interface ActivitySeriesPoint {
-  day: string
-  messages: number
-  conversations: number
-  applications: number
-  opportunities: number
-  friendships: number
-  posts: number
+/** GA4 anonymous top-of-funnel (Phase 1C) — an ESTIMATE from the GA4 Data API,
+ *  distinct from the exact Supabase RegistrationFunnelData. `configured` is false
+ *  until the GA4 service-account secrets are set; `error` is a retryable GA failure. */
+export interface Ga4FunnelData {
+  configured: boolean
+  days?: number
+  freshnessNote?: string
+  error?: string
+  counts: {
+    page_view_landing: number
+    signup_cta_click: number
+    protected_action_blocked: number
+    signup_wall_action_clicked: number
+    sign_up_start: number
+  } | null
 }

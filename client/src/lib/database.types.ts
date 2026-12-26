@@ -6816,6 +6816,12 @@ export type Database = {
           },
         ]
       }
+      world_club_redirects: {
+        Row: { club_id: string; old_id: string }
+        Insert: { club_id: string; old_id: string }
+        Update: { club_id?: string; old_id?: string }
+        Relationships: []
+      }
       world_clubs: {
         Row: {
           avatar_url: string | null
