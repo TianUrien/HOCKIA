@@ -5,6 +5,7 @@
  * Tabbed interface with stats cards, filters, paginated tables, and CRUD modals.
  */
 
+import { Link } from 'react-router-dom'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Globe2,
@@ -93,6 +94,7 @@ export default function AdminWorld() {
   const [verifyingClubId, setVerifyingClubId] = useState<string | null>(null)
 
   // Unclaim confirm dialog
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [unclaimDialogOpen, setUnclaimDialogOpen] = useState(false)
   const [clubToUnclaim, setClubToUnclaim] = useState<WorldClub | null>(null)
   const [isUnclaiming, setIsUnclaiming] = useState(false)
@@ -243,6 +245,7 @@ export default function AdminWorld() {
 
   // Delete handlers
   const handleDeleteClick = (club: WorldClub) => {
+    setDeleteError(null)
     setClubToDelete(club)
     setDeleteDialogOpen(true)
   }
@@ -258,6 +261,7 @@ export default function AdminWorld() {
       loadClubs()
       loadStats()
     } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'No se pudo eliminar.')
       logger.error('[AdminWorld] Failed to delete club:', err)
     } finally {
       setIsDeleting(false)
@@ -320,6 +324,7 @@ export default function AdminWorld() {
             <p className="text-sm text-gray-500">Manage clubs, leagues, and regions</p>
           </div>
         </div>
+        <Link to="/admin/world/changes" className="inline-flex min-h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9]">Ver cambios</Link>
       </div>
 
       {/* Stats Cards */}
@@ -705,14 +710,9 @@ export default function AdminWorld() {
             isOpen={deleteDialogOpen}
             title="Delete Club"
             message={
-              clubToDelete
-                ? clubToDelete.is_claimed
-                  ? `Are you sure you want to permanently delete "${clubToDelete.club_name}"? This club is currently claimed by ${clubToDelete.claimed_profile_name || clubToDelete.claimed_profile_id}. This action cannot be undone. Type DELETE to confirm.`
-                  : `Are you sure you want to permanently delete "${clubToDelete.club_name}"? This action cannot be undone.`
-                : ''
+              deleteError ?? (clubToDelete ? `Are you sure you want to delete "${clubToDelete.club_name}"? It only works when nobody uses it, and you can bring it back from Changes.` : '')
             }
             confirmLabel="Delete"
-            confirmText={clubToDelete?.is_claimed ? 'DELETE' : undefined}
             variant="danger"
             onConfirm={handleDeleteConfirm}
             onClose={() => { setDeleteDialogOpen(false); setClubToDelete(null) }}

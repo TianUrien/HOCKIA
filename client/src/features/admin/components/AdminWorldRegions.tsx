@@ -15,7 +15,6 @@ import {
   getWorldProvincesAdmin,
   getAllCountries,
   deleteWorldProvince,
-  getWorldProvinceRelationCounts,
 } from '../api/adminApi'
 import type {
   WorldProvinceAdmin,
@@ -115,20 +114,9 @@ export function AdminWorldRegions() {
     setEditModalOpen(true)
   }
 
-  const handleDeleteClick = async (region: WorldProvinceAdmin) => {
-    // Fetch counts for the warning message
-    try {
-      const { leagueCount, clubCount } = await getWorldProvinceRelationCounts(region.id)
-      let msg = `Are you sure you want to delete "${region.name}"?`
-      if (leagueCount > 0 || clubCount > 0) {
-        msg += ` This will cascade-delete ${leagueCount} league${leagueCount !== 1 ? 's' : ''}`
-        msg += ` and unlink ${clubCount} club${clubCount !== 1 ? 's' : ''} from this region.`
-      }
-      msg += ' Type DELETE to confirm.'
-      setDeleteMessage(msg)
-    } catch {
-      setDeleteMessage(`Are you sure you want to delete "${region.name}"? This may affect linked leagues and clubs. Type DELETE to confirm.`)
-    }
+  const handleDeleteClick = (region: WorldProvinceAdmin) => {
+    // The server refuses while the region has leagues, clubs or members.
+    setDeleteMessage(`Are you sure you want to delete "${region.name}"? It only works when it has no leagues, clubs or members. Type DELETE to confirm.`)
     setRegionToDelete(region)
     setDeleteDialogOpen(true)
   }
@@ -143,6 +131,7 @@ export function AdminWorldRegions() {
       setRegionToDelete(null)
       loadRegions()
     } catch (err) {
+      setDeleteMessage(err instanceof Error ? err.message : 'No se pudo eliminar.')
       logger.error('[AdminWorldRegions] Failed to delete region:', err)
     } finally {
       setIsDeleting(false)
