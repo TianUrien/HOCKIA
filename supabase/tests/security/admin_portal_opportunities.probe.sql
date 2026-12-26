@@ -1,7 +1,7 @@
 -- Probe: Oportunidades (admin_get_opportunities_summary). Run against staging
--- after 20270106100000. Everything is rolled back. Turns the staging test club
+-- after 20270107100000 (it compares with Uso). Everything is rolled back. Turns the staging test club
 -- 38965930 and player 48111dbd into non-test rows inside the transaction only.
--- Expected: five blocks; the shared numbers equal Hoy and Género y posición;
+-- Expected: five blocks; the first step counts the members Uso counts; the shared numbers equal Hoy and Género y posición;
 -- an application sent now makes the club wait for one more and an answer takes
 -- it away; a blocked club leaves the list but stays in the total; member and
 -- signed out refused; no email, phone or applicant name in the answer.
@@ -10,8 +10,10 @@ DO $t$
 DECLARE
   v_club constant uuid := '38965930-2a53-47bf-85af-a0e9852c257b';
   v_player constant uuid := '48111dbd-cce7-4ed3-991d-9d46d2959a48';
+  v_coach constant uuid := '7b79617d-8968-4bd4-a6bc-19a3eb5f807a';
+  v_today date := (timezone('utc', now()))::date;
   v_admin text := jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated', 'app_metadata', jsonb_build_object('is_admin', true))::text;
-  r text := ''; j jsonb; t jsonb; g jsonb; k jsonb; v_app uuid; n0 int; total0 int;
+  r text := ''; j jsonb; t jsonb; g jsonb; k jsonb; v_app uuid; n0 int; total0 int; o0 int; x0 int;
 BEGIN
   UPDATE profiles SET is_test_account = false WHERE id IN (v_club, v_player);
   PERFORM set_config('request.jwt.claims', v_admin, true);
@@ -31,6 +33,27 @@ BEGIN
     IF NOT ((k->>'opened')::int >= (k->>'viewed')::int AND (k->>'viewed')::int >= (k->>'applied')::int AND (k->>'applied')::int >= (k->>'answered')::int) THEN RAISE EXCEPTION 'FAIL: a step is larger than the one before %', k; END IF;
   END LOOP;
   r := r || 'steps ok; ';
+
+  -- The first step is the members Uso counts: players and coaches who opened
+  -- Hockia (or viewed or applied without a recorded visit).
+  SELECT count(*) INTO n0 FROM (
+    SELECT d.user_id FROM user_engagement_daily d JOIN admin_base_members() m ON m.id = d.user_id WHERE d.date >= v_today - 30 AND d.date < v_today AND m.role IN ('player', 'coach')
+    UNION SELECT e.user_id FROM events e JOIN admin_base_members() m ON m.id = e.user_id WHERE e.event_name = 'vacancy_view' AND e.created_at >= v_today - 30 AND e.created_at < v_today AND m.role IN ('player', 'coach')
+    UNION SELECT a.applicant_id FROM admin_base_applications() a WHERE a.applied_at >= v_today - 30 AND a.applied_at < v_today) x;
+  IF (j->'path'->>'opened')::int <> n0 THEN RAISE EXCEPTION 'FAIL: opened %, members %', j->'path'->>'opened', n0; END IF;
+  -- A coach who only opened Hockia counts on both pages; blocked, or without
+  -- finishing sign-up, on neither.
+  DELETE FROM opportunity_applications WHERE applicant_id = v_coach;
+  UPDATE profiles SET is_test_account = false, is_blocked = true WHERE id = v_coach;
+  INSERT INTO user_engagement_daily (user_id, date) VALUES (v_coach, v_today - 1) ON CONFLICT DO NOTHING;
+  o0 := (public.admin_get_opportunities_summary()->'path'->>'opened')::int; x0 := (public.admin_get_usage_summary()->'doing'->>'opened')::int;
+  UPDATE profiles SET is_blocked = false WHERE id = v_coach;
+  IF (public.admin_get_opportunities_summary()->'path'->>'opened')::int <> o0 + 1 OR (public.admin_get_usage_summary()->'doing'->>'opened')::int <> x0 + 1 THEN RAISE EXCEPTION 'FAIL: the coach should count on both'; END IF;
+  UPDATE profiles SET onboarding_completed = false WHERE id = v_coach;
+  IF (public.admin_get_opportunities_summary()->'path'->>'opened')::int <> o0 OR (public.admin_get_usage_summary()->'doing'->>'opened')::int <> x0 THEN RAISE EXCEPTION 'FAIL: sign-up not finished, and counted'; END IF;
+  UPDATE profiles SET is_test_account = true, onboarding_completed = true WHERE id = v_coach;
+  j := public.admin_get_opportunities_summary();
+  r := r || 'same members as Uso; ';
 
   -- One open application of the test player to the test club, made to wait.
   SELECT a.id INTO v_app FROM opportunity_applications a JOIN opportunities o ON o.id = a.opportunity_id

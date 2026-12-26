@@ -33,7 +33,8 @@ BEGIN
   END;
 
   -- People, not applications: the last 30 complete days, and the 30 before.
-  -- Players and coaches. From "applied" on it follows the people who applied
+  -- Players and coaches among the members (admin_base_members), as on Uso. Who
+  -- applied is counted as on Hoy, and is always part of the steps before. From "applied" on it follows the people who applied
   -- in those days, whatever day the rest came: the month before has had longer
   -- to be answered, so only "viewed" and "applied" can be compared fairly.
   BEGIN
@@ -44,16 +45,16 @@ BEGIN
     ),
     viewers AS MATERIALIZED (
       SELECT DISTINCT e.user_id AS id, CASE WHEN e.created_at >= v_today - 30 THEN 'now' ELSE 'before' END AS w
-        FROM events e JOIN profiles p ON p.id = e.user_id
+        FROM events e JOIN admin_base_members() m ON m.id = e.user_id
        WHERE e.event_name = 'vacancy_view' AND e.created_at >= v_today - 60 AND e.created_at < v_today
-         AND p.role IN ('player', 'coach') AND NOT coalesce(p.is_test_account, false)
+         AND m.role IN ('player', 'coach')
       -- Nobody applies without opening it: a view that was not recorded still counts.
       UNION SELECT applicant_id, w FROM apps
     ),
     opened AS (
       SELECT d.user_id AS id, CASE WHEN d.date >= v_today - 30 THEN 'now' ELSE 'before' END AS w
-        FROM user_engagement_daily d JOIN profiles p ON p.id = d.user_id
-       WHERE d.date >= v_today - 60 AND d.date < v_today AND p.role IN ('player', 'coach') AND NOT coalesce(p.is_test_account, false)
+        FROM user_engagement_daily d JOIN admin_base_members() m ON m.id = d.user_id
+       WHERE d.date >= v_today - 60 AND d.date < v_today AND m.role IN ('player', 'coach')
       -- Each step is part of the one before.
       UNION SELECT id, w FROM viewers
     ),
