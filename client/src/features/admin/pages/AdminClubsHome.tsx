@@ -10,7 +10,7 @@ import { Card, Chip, InfoButton, PageState, TitledCard, Unread, pillLink } from 
 import { CLUBS_EXPLAIN as WHY, couldNotRead, crestsCard, headLine, inviteTitle, members, rangeText, todoRows, type ClubRow, type ClubsData, type TodoKey } from '../lib/clubsPage'
 import { countryName } from '../lib/people'
 import { n } from '../lib/portal'
-import { FIELD, TONAL_BUTTON } from '../lib/portalStyles'
+import { FIELD, SELECT, TONAL_BUTTON } from '../lib/portalStyles'
 
 const PAGE = 25
 const ALL: ClubFilters = { search: '', country: null, owned: null, crest: null, invite: false }
@@ -169,7 +169,7 @@ function Invite({ i, onAll }: { i: ClubsData['invite']; onAll: () => void }) {
 }
 
 const GRID = 'gap-x-4 lg:grid-cols-[40px_minmax(0,1.3fr)_minmax(0,1.4fr)_90px_90px_60px]'
-const PICK = `${FIELD} min-h-12 sm:w-auto sm:flex-none`
+const PICK = `${SELECT} min-h-12 sm:w-auto sm:flex-none`
 const bool = (v: string) => (v === '' ? null : v === 'si')
 const text = (v: boolean | null) => (v == null ? '' : v ? 'si' : 'no')
 
@@ -201,11 +201,11 @@ function Directory({ head, filters, onFilters, version, onOpen }: { head: ClubsD
   return (
     <Card>
       <div className="flex flex-wrap gap-2.5">
-        <span aria-current="page" className="inline-flex h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9]">Clubes{head ? `, ${n(head.clubs)}` : ''}</span>
-        {([['leagues', 'Ligas', head?.leagues], ['regions', 'Regiones', head?.regions]] as const).map(([tab, label, count]) => <Link key={tab} to={`/admin/world/before?tab=${tab}`} className="inline-flex h-11 items-center rounded-full border border-[#DEDEE4] px-5 text-[15.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{label}{count != null ? `, ${n(count)}` : ''}</Link>)}
+        <span aria-current="page" className="inline-flex h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9]">Clubes{head && <span className="hidden sm:inline">, {n(head.clubs)}</span>}</span>
+        {([['leagues', 'Ligas', head?.leagues], ['regions', 'Regiones', head?.regions]] as const).map(([tab, label, count]) => <Link key={tab} to={`/admin/world/before?tab=${tab}`} className="inline-flex h-11 items-center rounded-full border border-[#DEDEE4] px-5 text-[15.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]">{label}{count != null && <span className="hidden sm:inline">, {n(count)}</span>}</Link>)}
       </div>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        <span className="relative min-w-0 flex-1 basis-[240px]">
+        <span className="relative min-w-0 sm:flex-1 sm:basis-[240px]">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#5B5B66]" aria-hidden="true" />
           <input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Buscar un club" aria-label="Buscar un club" className={`${FIELD} pl-11`} />
         </span>

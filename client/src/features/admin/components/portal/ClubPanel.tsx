@@ -13,13 +13,12 @@ import { createWorldClub, deleteReplacedCrest, deleteWorldClub, getAllCountries,
 import { crestProblem, dropUnsavedCrest, findClubAccounts, getClub, setClubOwner, similarClubs, uploadCrest } from '../../api/clubsApi'
 import { members, ownerBlock, saveError, whyNotDelete, type ClubAccount, type ClubDetail, type SimilarClub } from '../../lib/clubsPage'
 import { countryName } from '../../lib/people'
-import { FIELD, TONAL_BUTTON } from '../../lib/portalStyles'
+import { FIELD, SELECT, TONAL_BUTTON } from '../../lib/portalStyles'
 import { PageState } from './PortalParts'
 
 const LINK = 'inline-flex min-h-11 items-center text-[16px] font-semibold text-[#6C2BD9] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] disabled:opacity-50'
 const RED = LINK.replace('#6C2BD9] hover', '#B01818] hover')
 const PRIMARY = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#6C2BD9] px-6 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] focus-visible:ring-offset-2 disabled:opacity-50'
-const SELECT = `${FIELD} appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='20'%20height='20'%20fill='none'%20stroke='%2317171C'%20stroke-width='1.8'%20stroke-linecap='round'%3E%3Cpath%20d='m6%208%204%204%204-4'/%3E%3C/svg%3E")] bg-[position:right_14px_center] bg-no-repeat pr-10 disabled:text-[#8A8A94]`
 
 interface Form { name: string; country: number | null; region: number | null; women: number | null; men: number | null }
 interface Option { id: number; name: string }
@@ -191,7 +190,7 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
               <p className="mt-1 text-[16px] text-[#5B5B66]">{club ? (club.members === 0 ? 'Ningún miembro de Hockia juega o entrena aquí.' : `${members(club.members)} de Hockia ${club.members === 1 ? 'juega o entrena' : 'juegan o entrenan'} aquí.`) : 'Aparece en el directorio de World para todos.'}</p>
 
               <div className="mt-5 flex items-center gap-4">
-                <WorldCrest key={shown ?? 'none'} src={shown} large />
+                <span className={`flex-none rounded-[20px] ${shown ? '' : '[&>*]:bg-[#F1F0F5]'}`}><WorldCrest key={shown ?? 'none'} src={shown} large /></span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                     <button type="button" disabled={busy} onClick={() => pickerRef.current?.click()} className={TONAL_BUTTON}>{shown ? 'Cambiar el escudo' : 'Subir el escudo'}</button>
@@ -274,7 +273,7 @@ export function ClubPanel({ clubId, onClose, onChanged }: { /** Null: add a club
               <Ask text="Hay cambios sin guardar. ¿Salir y perderlos?" yes="Salir sin guardar" busy={busy} onYes={onClose} onNo={() => setAsk(null)} no="Seguir editando" />
             ) : (
               <div className="flex flex-wrap items-center justify-end gap-3">
-                {club && <Link to={`/admin/world/changes?club=${club.id}`} className={`${LINK} mr-auto`}>Ver cambios de este club</Link>}
+                {club && <Link to={`/admin/world/changes?club=${club.id}`} className={`${LINK} basis-full sm:mr-auto sm:basis-auto`}>Ver cambios de este club</Link>}
                 <button type="button" onClick={close} disabled={busy} className={TONAL_BUTTON}>Cancelar</button>
                 <button type="button" onClick={() => void save()} disabled={busy || !dirty} className={PRIMARY}>{busy ? 'Guardando' : adding ? 'Agregar' : 'Guardar'}</button>
               </div>
