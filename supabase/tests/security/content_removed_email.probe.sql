@@ -163,6 +163,9 @@ BEGIN
   END LOOP;
   BEGIN PERFORM file_hold_release_start(h, v_admin, NULL, 'return', 'authority_says_not_illegal', v_today, false); RAISE EXCEPTION 'FAIL: returned without telling the authority';
   EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
+  -- frozen after the authority answered: that answer does not count
+  BEGIN PERFORM file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today - 1, true, p_notice => ok || jsonb_build_object('authority_told_on', v_today - 1)); RAISE EXCEPTION 'FAIL: an answer from before it was frozen';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF; END;
   -- it knew: 30 days from the decision, nobody written, deleted on its day
   j := file_hold_release_start(h, v_admin, NULL, 'delete', 'authority_says_not_illegal', v_today, true, p_notice => ok || jsonb_build_object('authority_told_on', v_today));
   IF j->'notice'->>'state' <> 'withheld' OR (j->>'delete_on')::date <> v_today + 30 OR file_hold_notices_waiting() <> '{}'::uuid[] THEN RAISE EXCEPTION 'FAIL: %', j; END IF;
@@ -170,6 +173,7 @@ BEGIN
   UPDATE profiles SET frozen_minor_at = NULL WHERE id = v_player;
   UPDATE file_holds SET delete_on = v_today WHERE id = h;
   IF file_holds_due() <> '[]'::jsonb OR file_hold_notices_waiting() <> ARRAY[h] THEN RAISE EXCEPTION 'FAIL: an adult deleted without a word'; END IF;
+  PERFORM file_hold_notice_now(h, v_admin, NULL);
   j := file_hold_notice_claim(h);
   IF (j->>'delete_on')::date <> v_today + 30 THEN RAISE EXCEPTION 'FAIL: adult %', j; END IF;
   PERFORM file_hold_notice_finish((j->>'notice_id')::uuid, true, NULL, NULL, 'probe-5');

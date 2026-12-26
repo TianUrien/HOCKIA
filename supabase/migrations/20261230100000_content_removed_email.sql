@@ -154,7 +154,9 @@ BEGIN
   UPDATE file_hold_notices
      SET counted_from = CASE WHEN state = 'later' THEN (now() AT TIME ZONE 'utc')::date ELSE counted_from END,
          state = CASE WHEN state = 'later' THEN 'pending' ELSE state END
-   WHERE hold_id = h.id AND state IN ('later', 'pending', 'failed');
+   WHERE hold_id = h.id AND (state IN ('later', 'pending', 'failed')
+          -- Confirmed as an adult since.
+          OR (state = 'withheld' AND profile_id IS NOT NULL AND file_hold_author_minor(profile_id) IS NULL));
   IF NOT FOUND THEN
     RAISE EXCEPTION '%', CASE WHEN EXISTS (SELECT 1 FROM file_hold_notices WHERE hold_id = h.id AND state = 'withheld')
       THEN 'Its author may be under 18: nobody writes to them' ELSE 'Its author was already told, or cannot be told' END;
@@ -429,7 +431,9 @@ BEGIN
   END IF;
   -- It can change the authority's answer, so it has to know first (Legal, 2026-12-26).
   IF p_reason = 'authority_says_not_illegal' AND file_hold_author_minor(h.account_id) IS NOT NULL
-     AND (p_notice->>'authority_told_on' IS NULL OR (p_notice->>'authority_told_on')::date > p_answer_date) THEN
+     AND (p_notice->>'authority_told_on' IS NULL OR (p_notice->>'authority_told_on')::date > p_answer_date
+          -- Frozen after the answer: that answer did not count with it.
+          OR (SELECT (p.frozen_minor_at AT TIME ZONE 'utc')::date FROM profiles p WHERE p.id = h.account_id) > p_answer_date) THEN
     RAISE EXCEPTION 'Its author may be under 18 (%). Ask the founder: does the authority know it? Only then, with an answer given after it was told, add notice.authority_told_on. If not, it stays held and the founder writes to the authority again', file_hold_author_minor(h.account_id);
   END IF;
   IF v_breaks AND p_result <> 'delete' THEN RAISE EXCEPTION 'It breaks our rules, so it does not go back: the result is delete'; END IF;

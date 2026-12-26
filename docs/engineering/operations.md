@@ -822,7 +822,10 @@ and goes back. Check the sections again when the Terms are renumbered.
   `"authority_told_on":"YYYY-MM-DD"` to `notice`. The 30 days count from the
   decision. Found out later: the deletion stops by itself, the case is back in
   "Conviene mirar", and it needs `undo` and a new decision. Confirmed as an adult
-  later: the normal email goes, with its 30 days. Never write to a guardian.
+  later: the normal email goes that night, or at once with `notify`, with its 30
+  days. An answer from before the account was frozen does not count. Nobody looks
+  for a guardian or writes to one; if one writes, tell the founder, who asks
+  Legal before answering.
 - If it goes back (`return`) after the person was told, no email goes: the
   founder writes to them.
 
