@@ -11,7 +11,7 @@ import type { PermissionState } from '@capacitor/core'
  */
 const BLOCKED_KEY = 'hockia-android-push-blocked'
 /** Nobody can read and close the dialog this fast: the system answered by itself. */
-const NO_DIALOG_MS = 500
+const NO_DIALOG_MS = 1000
 
 function isBlocked(): boolean {
   try { return localStorage.getItem(BLOCKED_KEY) === '1' } catch { return false }

@@ -26,7 +26,7 @@ describe('the phone answers', () => {
   })
 
   it('no dialog at all: blocked, until the phone allows it', async () => {
-    expect(await askAndroid('denied', system('denied', 80))).toBe('denied')
+    expect(await askAndroid('denied', system('denied', 900))).toBe('denied')
     expect(androidPermission('granted')).toBe('granted')
     expect(androidPermission('denied')).toBe('default')
   })
