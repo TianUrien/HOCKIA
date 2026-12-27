@@ -511,7 +511,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const outcome = announcementSendOutcome(emailResult.stats, recipientsError)
-    if (outcome !== 'ok') {
+    if (emailResult.held) {
+      // Dropped on purpose by the quota guard (_shared/email-quota.ts): the
+      // founder was told when the hold began, so this is not a failure to report.
+      logger.info('Opening email not sent: bulk email is on hold for the rest of the cycle', { vacancyId: vacancy.id })
+    } else if (outcome !== 'ok') {
       reportAnnouncementFailure(captureException, {
         opportunityId: vacancy.id,
         clubId: vacancy.club_id,

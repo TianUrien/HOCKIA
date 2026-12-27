@@ -19,6 +19,8 @@ declare const Deno: { env: { get(key: string): string | undefined } }
 // @ts-ignore: Deno URL imports are resolved at runtime in Supabase Edge Functions.
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { captureException } from './sentry.ts'
+import { accountMailRefusal, getSuppressedSet, isSuppressed, type AccountMailRefusal } from './suppression.ts'
+import { isHeldByQuota } from './email-quota.ts'
 
 // ============================================================================
 // Constants
@@ -76,6 +78,15 @@ export interface SendResult {
   success: boolean
   resendEmailId?: string
   error?: string
+  /** True when the email was dropped by the quota guard (see ./email-quota.ts). */
+  held?: boolean
+  /** Set when nothing was sent on purpose, so a caller that must know can tell
+   *  "sent" from "skipped": not on the test whitelist, or a suppressed address. */
+  skipped?: 'whitelist' | 'suppressed'
+  /** With accountNotice and 'suppressed': the cause and its date. */
+  refusal?: AccountMailRefusal
+  /** The mail service never gave a clear answer: the email may have left. */
+  uncertain?: boolean
 }
 
 export interface BatchSendResult {
@@ -90,6 +101,8 @@ export interface BatchSendResult {
     durationMs: number
     batchApiCalls: number
   }
+  /** True when the whole batch was dropped by the quota guard (see ./email-quota.ts). */
+  held?: boolean
 }
 
 export interface RecipientInfo {
@@ -110,6 +123,9 @@ function delay(ms: number): Promise<void> {
 }
 
 function isRecipientAllowed(to: string, logger: Logger): boolean {
+  // A member who signed in with Apple may have no address (''). In a batch, one
+  // empty recipient makes Resend refuse the whole request.
+  if (!to?.trim()) return false
   const allowedRecipients = Deno.env.get('EMAIL_ALLOWED_RECIPIENTS')
   if (!allowedRecipients || allowedRecipients.trim() === '') return true
   const allowedList = allowedRecipients.split(',').map(e => e.trim().toLowerCase())
@@ -131,44 +147,8 @@ function isRecipientAllowed(to: string, logger: Logger): boolean {
 // spam-complainers tanks sender reputation (and deliverability for ALL mail,
 // including auth/magic-link) and is a CAN-SPAM/GDPR problem. resend-webhook
 // already records these statuses onto email_sends.status.
-const SUPPRESSED_STATUSES = ['bounced', 'complained', 'unsubscribed']
-
-// Match on exact + lowercased address (emails are normally stored lowercase;
-// we avoid ILIKE because an underscore in a local-part would act as a wildcard).
-function recipientVariants(email: string): string[] {
-  return Array.from(new Set([email, email.toLowerCase()]))
-}
-
-async function isSuppressed(supabase: SupabaseClient, to: string, logger: Logger): Promise<boolean> {
-  const { data, error } = await supabase
-    .from('email_sends')
-    .select('id')
-    .in('status', SUPPRESSED_STATUSES)
-    .in('recipient_email', recipientVariants(to))
-    .limit(1)
-  if (error) {
-    // Fail OPEN: a suppression-lookup failure must not silently drop
-    // transactional mail (incl. auth). The whitelist guard still applies.
-    logger.warn('Suppression check failed; allowing send', { error: error.message, recipient: to })
-    return false
-  }
-  return (data?.length ?? 0) > 0
-}
-
-async function getSuppressedSet(supabase: SupabaseClient, emails: string[], logger: Logger): Promise<Set<string>> {
-  if (emails.length === 0) return new Set()
-  const variants = Array.from(new Set(emails.flatMap(recipientVariants)))
-  const { data, error } = await supabase
-    .from('email_sends')
-    .select('recipient_email')
-    .in('status', SUPPRESSED_STATUSES)
-    .in('recipient_email', variants)
-  if (error) {
-    logger.warn('Batch suppression check failed; allowing all', { error: error.message })
-    return new Set()
-  }
-  return new Set((data ?? []).map((r: { recipient_email: string }) => r.recipient_email.toLowerCase()))
-}
+// The rule, its lookups and the one-time release of a bounce live in
+// ./suppression.ts, shared by single sends and batches.
 
 // ============================================================================
 // Record send to database
@@ -252,20 +232,34 @@ export async function sendTrackedEmail(params: {
    *  { digest, publisher_id, week_start }) instead of fuzzy subject matching.
    *  Omitted → {} (unchanged for existing callers). */
   metadata?: Record<string, unknown>
+  /** About the person's own account (closed, open again): only a permanent
+   *  bounce or a spam complaint stops it, and it carries no unsubscribe link. */
+  accountNotice?: boolean
+  /** The mail service sends one email per key in 24 hours, whatever is retried. */
+  idempotencyKey?: string
 }): Promise<SendResult> {
   const { supabase, resendApiKey, to, subject, html, text, templateKey,
-    campaignId, recipientId, recipientRole, recipientCountry, logger, isTest, metadata } = params
+    campaignId, recipientId, recipientRole, recipientCountry, logger, isTest, metadata, accountNotice = false, idempotencyKey } = params
 
   if (!isRecipientAllowed(to, logger)) {
-    return { success: true }
+    return { success: true, skipped: 'whitelist' }
   }
 
-  if (await isSuppressed(supabase, to, logger)) {
+  // Near the monthly allowance, bulk email gives way to sign-in email. Not an
+  // error and not retried: the email is dropped.
+  if (await isHeldByQuota(supabase, templateKey, false, logger)) {
+    return { success: false, held: true, error: 'quota_hold' }
+  }
+
+  if (accountNotice) {
+    const refusal = await accountMailRefusal(supabase, to, logger)
+    if (refusal) return { success: true, skipped: 'suppressed', refusal }
+  } else if (await isSuppressed(supabase, to, logger)) {
     logger.info('Recipient suppressed (bounced/complained/unsubscribed), skipping email', {
       recipient: to,
       templateKey,
     })
-    return { success: true }
+    return { success: true, skipped: 'suppressed' }
   }
 
   const tags = [
@@ -286,6 +280,7 @@ export async function sendTrackedEmail(params: {
         headers: {
           'Authorization': `Bearer ${resendApiKey}`,
           'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         },
         body: JSON.stringify({
           from: SENDER_EMAIL,
@@ -295,10 +290,12 @@ export async function sendTrackedEmail(params: {
           html,
           text,
           tags,
-          headers: {
-            'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>, <${UNSUBSCRIBE_MAILTO}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          },
+          ...(accountNotice ? {} : {
+            headers: {
+              'List-Unsubscribe': `<${UNSUBSCRIBE_URL}>, <${UNSUBSCRIBE_MAILTO}>`,
+              'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+            },
+          }),
         }),
       })
 
@@ -332,7 +329,8 @@ export async function sendTrackedEmail(params: {
           recipientEmail: to, recipientId, recipientRole, recipientCountry,
           subject, status: 'failed', metadata: { error: lastError },
         }, logger)
-        return { success: false, error: lastError }
+        // 409: this key is already in use, so an email may be on its way.
+        return { success: false, error: lastError, ...(response.status >= 500 || response.status === 409 ? { uncertain: true } : {}) }
       }
 
       const result = await response.json()
@@ -372,7 +370,7 @@ export async function sendTrackedEmail(params: {
     recipientEmail: to, recipientId, recipientRole, recipientCountry,
     subject, status: 'failed', metadata: { error: lastError },
   }, logger)
-  return { success: false, error: lastError }
+  return { success: false, error: lastError, uncertain: true }
 }
 
 // ============================================================================
@@ -520,6 +518,19 @@ export async function sendTrackedBatch(params: {
   const allSent: string[] = []
   const allFailed: string[] = []
   const allResendIds: string[] = []
+
+  // A batch is always bulk (openings, campaigns). Near the monthly allowance
+  // it is dropped whole, before any lookup, so sign-in email keeps its room.
+  if (await isHeldByQuota(supabase, templateKey, true, logger)) {
+    return {
+      success: false,
+      held: true,
+      sent: [],
+      failed: recipients.map(r => r.email),
+      resendEmailIds: [],
+      stats: { totalRecipients: recipients.length, sent: 0, failed: recipients.length, durationMs: Date.now() - startTime, batchApiCalls: 0 },
+    }
+  }
 
   // Filter through whitelist, then drop suppressed recipients
   // (bounced/complained/unsubscribed) so we never re-mail addresses that

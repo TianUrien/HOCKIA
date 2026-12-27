@@ -347,6 +347,15 @@ Deno.serve(async (req: Request) => {
     // Mark queue row as processed regardless of email success
     await markQueueProcessed(supabase, queueRecord.id, logger)
 
+    // Dropped on purpose by the quota guard (_shared/email-quota.ts): not a
+    // failure, nothing to retry, and no send is recorded.
+    if (result.held) {
+      logger.info('Onboarding reminder not sent: bulk email is on hold', { reminderNumber })
+      return new Response(JSON.stringify({ success: true, held: true, reminderNumber }), {
+        status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     if (!result.success) {
       logger.error('Failed to send onboarding reminder email', { error: result.error, reminderNumber })
       return new Response(

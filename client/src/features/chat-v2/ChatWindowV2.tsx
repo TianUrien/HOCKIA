@@ -194,6 +194,16 @@ export default function ChatWindowV2({
   // are being prepended. A ResizeObserver fires once on observe() and on
   // every shrink too; acting on those scrolled the reader back down after
   // every wheel tick in a short thread (the "can't scroll up" bug, 2026-10-14).
+  // Fault 81: the field locks while a chat is not ready, so nothing is typed
+  // into a chat that is not there yet. Once it took text for this person
+  // (a new chat is ready at once), it stays open while the same person's real
+  // chat loads: locking it then took the focus away, and the Enter that should
+  // have sent the message went nowhere.
+  const composerPersonId = conversation.otherParticipant?.id ?? null
+  const [composerOpenFor, setComposerOpenFor] = useState<string | null>(null)
+  if (!loading && composerPersonId && composerOpenFor !== composerPersonId) setComposerOpenFor(composerPersonId)
+  const composerLocked = loading && (composerPersonId === null || composerOpenFor !== composerPersonId)
+
   const threadMounted = !loading && messages.length > 0
   // The grey bubbles only after 300 ms of loading (iPhone review 2026-12-22).
   const [slowLoad, setSlowLoad] = useState(false)
@@ -485,7 +495,7 @@ export default function ChatWindowV2({
       <Composer
         value={newMessage}
         sending={sending}
-        locked={loading}
+        locked={composerLocked}
         disabled={!newMessage.trim() || sending || newMessage.length > 1000}
         onChange={setNewMessage}
         onSubmit={handleSendMessage}

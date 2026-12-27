@@ -51,7 +51,9 @@ describe('scrubUrl', () => {
     expect(scrubUrl('/home')).toBe('/home')
   })
   it('redacts emails in URLs', () => {
-    expect(scrubUrl('/signin?email=jane.doe@example.com')).toBe('/signin?email=[REDACTED_EMAIL]')
+    // `email` leaves whole (fault 85); an address under any other name is redacted.
+    expect(scrubUrl('/signin?email=jane.doe@example.com')).toBe('/signin')
+    expect(scrubUrl('/signin?to=jane.doe@example.com')).toBe('/signin?to=[REDACTED_EMAIL]')
   })
 })
 
@@ -137,7 +139,7 @@ describe('scrubUrl encoding', () => {
     // `q` is typed text and is dropped since fault 78 (typedTextStaysHome.test.ts); any other name is kept as written.
     expect(scrubUrl('/s?tab=a+b%20c&x=1&code=2')).toBe('/s?tab=a+b%20c&x=1')
     expect(scrubUrl('/s?q=a+b%20c&x=1&code=2')).toBe('/s?x=1')
-    expect(scrubUrl('/signin?email=jane%40example.com&code=1')).toBe('/signin?email=[REDACTED_EMAIL]')
+    expect(scrubUrl('/signin?to=jane%40example.com&code=1')).toBe('/signin?to=[REDACTED_EMAIL]')
     expect(scrubUrl('/a?access%5Ftoken=t&b=1')).toBe('/a?b=1')
   })
 })

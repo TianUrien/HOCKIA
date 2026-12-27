@@ -112,7 +112,7 @@ checks(status, name, detail) AS (
          'C1 cron jobs scheduled', string_agg(jobname || ' ' || schedule, ', ')
     FROM cron.job WHERE jobname IN ('club_reminders_hourly', 'club_new_applications')
   UNION ALL
-  SELECT CASE WHEN pg_get_functiondef(to_regprocedure('public.club_reminder_candidates(text, timestamp with time zone)')) ILIKE '%profile_is_hidden(ap.is_blocked, ap.frozen_minor_at)%'
+  SELECT CASE WHEN pg_get_functiondef(to_regprocedure('public.club_reminder_candidates(text, timestamp with time zone)')) ILIKE '%profile_is_uncontactable(ap.is_blocked, ap.frozen_minor_at, ap.role, ap.date_of_birth, ap.dob_required_since)%'
                AND pg_get_functiondef(to_regprocedure('public.club_reminder_candidates(text, timestamp with time zone)')) ILIKE '%profile_is_adult(ap.date_of_birth)%'
                AND pg_get_functiondef(to_regprocedure('public.club_reminder_candidates(text, timestamp with time zone)')) ILIKE '%is_blocked_pair(%'
                AND pg_get_functiondef(to_regprocedure('public.club_reminder_candidates(text, timestamp with time zone)')) ILIKE '%is_test_account%'

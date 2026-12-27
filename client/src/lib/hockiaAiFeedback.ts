@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 
 export type AiFeedbackRating = 'up' | 'down'
-export const AI_FEEDBACK_REASONS = ['wrong', 'not_asked', 'vague', 'other'] as const
+export const AI_FEEDBACK_REASONS = ['wrong', 'not_asked', 'vague', 'offensive', 'other'] as const
 export type AiFeedbackReason = (typeof AI_FEEDBACK_REASONS)[number]
 
 export interface AiFeedbackGiven { rating: AiFeedbackRating; detailSent: boolean }

@@ -70,6 +70,6 @@ export function relationshipLabels(): Record<string, string> {
  */
 export function relationshipText(value: string | null | undefined): string | null {
   if (!value) return null
-  if (!isEnglish() && Object.hasOwn(RELATIONSHIP_KEYS, value)) return tMedia(`references.relationship.${RELATIONSHIP_KEYS[value as StoredRelationship]}`)
+  if (!isEnglish() && Object.prototype.hasOwnProperty.call(RELATIONSHIP_KEYS, value)) return tMedia(`references.relationship.${RELATIONSHIP_KEYS[value as StoredRelationship]}`)
   return humanizeToken(value)
 }

@@ -72,7 +72,7 @@ BEGIN
   -- D1 policy shape
   SELECT pg_get_expr(polqual, polrelid) INTO v_txt FROM pg_policy
    WHERE polrelid = 'public.opportunity_applications'::regclass AND polname = 'Publishers can view applications to their opportunities';
-  v_out := v_out || E'\n' || format('%s D1 publisher policy no longer filters withdrawn', CASE WHEN v_txt NOT LIKE '%withdrawn%' AND v_txt LIKE '%profile_is_hidden%' THEN 'PASS' ELSE 'FAIL' END);
+  v_out := v_out || E'\n' || format('%s D1 publisher policy no longer filters withdrawn', CASE WHEN v_txt NOT LIKE '%withdrawn%' AND v_txt LIKE '%profile_id_is_uncontactable%' THEN 'PASS' ELSE 'FAIL' END);
 
   RAISE EXCEPTION 'PROBE RESULTS:%', v_out;
 END

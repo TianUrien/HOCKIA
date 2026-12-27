@@ -21,6 +21,9 @@ const SENSITIVE_PARAMS = new Set([
   'search',
   'search_term',
   'term',
+  // An email address; `e` carries it encoded, so the address pattern misses it.
+  'e',
+  'email',
   'access_token',
   'refresh_token',
   'provider_token',

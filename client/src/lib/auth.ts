@@ -125,8 +125,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // Native: drop this device's push row while the session can still write
     // it, so the next account on this phone never gets this account's pushes.
     // Bounded so a slow network never holds up signing out.
+    // Same window for the files of an unfinished post, when there is one.
+    const userId = get().user?.id
+    const hasDraft = localStorageAvailable() && window.localStorage.getItem(`hockia-composer-draft:${userId}:post`)
     await Promise.race([
-      removeThisDevicePushSubscription(get().user?.id),
+      Promise.allSettled([
+        removeThisDevicePushSubscription(userId),
+        hasDraft && userId ? import('@/lib/composerDraft').then((m) => m.discardDraftOnSignOut(userId)) : null,
+      ]),
       new Promise<void>((resolve) => setTimeout(resolve, 3000)),
     ])
     const { error } = await supabase.auth.signOut({ scope: 'global' })
@@ -665,7 +671,12 @@ const runSessionEffects = async (session: Session | null) => {
     }
     const role = resolvedRole ?? (typeof user.user_metadata?.role === 'string' ? (user.user_metadata.role as string) : null)
     Sentry.setUser({ id: user.id, role: role ?? undefined })
-    trackUserDevice()
+    // Only once the profile row exists: user_devices references it, and a
+    // call made earlier fails (a brand-new account has no row until
+    // fetchProfile has created its placeholder).
+    if (useAuthStore.getState().profile) {
+      trackUserDevice(user.id)
+    }
   } else {
     useAuthStore.setState({ profile: null, profileStatus: 'idle', profileFetchedAt: null })
     Sentry.setUser(null)
@@ -741,7 +752,10 @@ export const initializeAuth = () => {
       return
     }
 
-    setLoading(true)
+    // Changing the account (language, email) keeps the screen: loading here
+    // replaced the whole page, and closed the sheet the change was made in.
+    const ownUpdate = event === 'USER_UPDATED' && currentUser && session?.user?.id === currentUser.id && useAuthStore.getState().profile
+    if (!ownUpdate) setLoading(true)
 
     if (!session && event === 'SIGNED_OUT') {
       clearLocalSession('onAuthStateChange-signed-out', { skipSupabaseSignOut: true })
@@ -772,7 +786,8 @@ export const initializeAuth = () => {
         lastLoginTrackedUserId = session.user.id
         trackLogin(method)
         trackDbEvent('login', undefined, undefined, { method, platform: detectPlatform() })
-        trackUserDevice()
+        // The device is recorded in runSessionEffects, after the profile has
+        // loaded: here the profile row may not exist yet.
       }
     }
 

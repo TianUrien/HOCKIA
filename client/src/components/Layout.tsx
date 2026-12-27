@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import MobileBottomNav from './MobileBottomNav'
 import NotificationBridge from './NotificationBridge'
-import NotificationsDrawer from './NotificationsDrawer'
+import NotificationsDrawerLoader from './NotificationsDrawerLoader'
 import NavDrawer from './nav/NavDrawer'
 
 // The swipe is the iPhone app's alone: nobody else downloads it.
@@ -21,7 +21,7 @@ export default function Layout({ children, className = '' }: LayoutProps) {
   return (
     <div className="flex min-h-screen-dvh flex-col">
       <NotificationBridge />
-      {!IS_PRERENDER && <NotificationsDrawer />}
+      {!IS_PRERENDER && <NotificationsDrawerLoader />}
       {!IS_PRERENDER && <NavDrawer />}
       {Capacitor.getPlatform() === 'ios' && <Suspense fallback={null}><IosEdgeBack /></Suspense>}
       {/* Main content area */}

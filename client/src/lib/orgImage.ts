@@ -15,6 +15,9 @@ const FIT_MARK = '_fit_'
 const ORIGINAL_MARK = '_orig_'
 const FITTED = /\/(crest|logo)_fit_\d+\.(png|jpe?g)$/i
 
+/** Hockia's own icon: a finished square too. */
+export const HOCKIA_LOGO = '/brand/app-icons/hockia-pwa-192.png'
+
 export type OrgImageKind = 'crest' | 'logo'
 
 function pathOf(url: string): string {
@@ -50,7 +53,7 @@ export const ORG_SHAPE = 'rounded-[25%]'
  * Older upload: inside the tile, whole, with rounded corners of its own.
  */
 export function orgImageClass(url: string | null | undefined): string {
-  return isFittedOrgImage(url)
+  return url === HOCKIA_LOGO || isFittedOrgImage(url)
     ? 'absolute inset-0 h-full w-full object-cover'
     : 'absolute inset-[8%] h-[84%] w-[84%] rounded-[18%] object-contain'
 }

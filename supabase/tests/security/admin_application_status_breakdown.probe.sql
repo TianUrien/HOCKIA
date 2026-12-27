@@ -24,7 +24,7 @@ BEGIN
   -- D a hidden applicant drops out of the count
   SELECT oa.applicant_id, count(*) INTO v_applicant, v_own
   FROM opportunity_applications oa JOIN profiles p ON p.id = oa.applicant_id
-  WHERE NOT public.profile_is_hidden(p.is_blocked, p.frozen_minor_at)
+  WHERE NOT public.profile_is_uncontactable(p.is_blocked, p.frozen_minor_at, p.role, p.date_of_birth, p.dob_required_since)
   GROUP BY oa.applicant_id ORDER BY count(*) DESC LIMIT 1;
   UPDATE profiles SET is_blocked = true WHERE id = v_applicant;
   EXECUTE 'SET LOCAL ROLE authenticated';

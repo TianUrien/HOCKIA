@@ -17,7 +17,7 @@ import PublishConfirmationModal from './PublishConfirmationModal'
 import DeleteOpportunityModal from './DeleteOpportunityModal'
 import Skeleton, { OpportunityCardSkeleton } from './Skeleton'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
-import { isRoleHasSigningError, reopenRoleToast, reopenRolePatch, roleHasSigningMessage } from '@/lib/roleLifecycle'
+import { isRoleHasSigningError, isRoleTakenDownError, reopenRoleToast, reopenRolePatch, roleHasSigningMessage, roleTakenDownMessage } from '@/lib/roleLifecycle'
 import { CloseRoleSheet } from '@/components/club/CloseRoleSheet'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
 import { fetchRolesWithSigning } from '@/lib/roleWaiting'
@@ -569,6 +569,11 @@ export default function VacanciesTab({ profileId, readOnly = false, triggerCreat
       setStatusFilter('open')
       addToast(reopenRoleToast(), 'success')
     } catch (error) {
+      // Taken down by Hockia: an expected refusal with its own words, not a fault.
+      if (isRoleTakenDownError(error)) {
+        addToast(roleTakenDownMessage(), 'error')
+        return
+      }
       logger.error('Error reopening vacancy:', error)
       reportSupabaseError('vacancies.reopen', error, {
         vacancyId: vacancy.id

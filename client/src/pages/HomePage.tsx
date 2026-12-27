@@ -16,9 +16,13 @@ import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import type { HomeFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
+import { useAuthStore } from '@/lib/auth'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { usePostDraftHandoff } from '@/lib/postDraft'
 import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
+
+// Only members Apple signed in without an email load it.
+const AddEmailCard = lazyWithRetry(() => import('@/components/home/v1/AddEmailCard'))
 
 // The composer is only needed after a tap on "+" (spec: lazy-loaded).
 const PostComposerModal = lazyWithRetry(() => import('@/components/home/PostComposerModal').then((m) => ({ default: m.PostComposerModal })))
@@ -45,6 +49,7 @@ export default function HomePage() {
   // Decided once per visit, when the profile is first there (it can arrive after Home is drawn):
   // after the nationality is saved, the country card waits for a later visit.
   const askNationality = useAskNationalityOnce()
+  const noEmail = useAuthStore((st) => Boolean(st.user) && !st.user?.email)
   const prependItemRef = useRef<((item: HomeFeedItem) => void) | null>(null)
   const [composing, setComposing] = useState(false)
   // "Write a post with me" (Hockia AI): the post it wrote opens here, filled; empty for "Write it myself".
@@ -74,6 +79,8 @@ export default function HomePage() {
   const openComposer = () => { setWrittenPost(null); setSeedPhotos(undefined); setComposing(true) }
   const composeWithPhotos = (files: File[]) => { setWrittenPost(null); setSeedPhotos(files); setComposing(true) }
 
+  const question = askNationality === null ? null : askNationality ? <NationalityCard /> : <CountryConfirmCard />
+
   return (
     <div className="min-h-screen bg-white">
       <Header onNewPost={openComposer} hideOnScroll />
@@ -99,7 +106,7 @@ export default function HomePage() {
                 <PostEntry onCompose={openComposer} onPhotos={composeWithPhotos} />
                 {/* No country on the profile: ask first, everything below picks by place (2026-11-07). */}
                 {/* One question at a time: a player's nationality first, the country on a later visit (fault 57). */}
-                {askNationality === null ? null : askNationality ? <NationalityCard /> : <CountryConfirmCard />}
+                {noEmail ? <Suspense fallback={null}><AddEmailCard>{question}</AddEmailCard></Suspense> : question}
                 {/* Brands: their own results first, the feed below (2026-11-07). Desktop
                     only since nav v2: on phones it opens Activity (decision 7). */}
                 <div className="hidden pt-3 lg:block"><BrandHomeSummary /></div>

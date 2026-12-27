@@ -218,6 +218,7 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
             <li>{t('deleteAccount.loseApplications')}</li>
             <li>{t('deleteAccount.loseCareer')}</li>
           </ul>
+          <p className="mt-3 text-sm text-gray-600">{t('deleteAccount.keepsRecords')}</p>
         </div>
 
         {/* Optional reason */}
@@ -305,7 +306,10 @@ export default function DeleteAccountModal({ isOpen, onClose, userEmail }: Delet
 
         {/* Additional info */}
         <p className="text-xs text-gray-500 text-center mt-4">
-          <Trans t={t} i18nKey="deleteAccount.signedInAs" values={{ email: userEmail }} components={{ email: <span className="font-medium" /> }} />
+          {userEmail
+            ? <Trans t={t} i18nKey="deleteAccount.signedInAs" values={{ email: userEmail }} components={{ email: <span className="font-medium" /> }} />
+            // Only Apple signs a member in without an email.
+            : t('hub.signedInWith', { provider: 'Apple' })}
         </p>
       </div>
     </div>

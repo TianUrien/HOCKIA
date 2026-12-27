@@ -74,7 +74,9 @@ export function chatSummary(messages: DiscoverChatMessage[]): string | null {
     default: {
       // First line, then its first sentence; "…a lot:" before a list reads "…a lot".
       const line = last.content.trim().split(/\n/)[0] ?? ''
-      const sentence = (line.split(/(?<=[.!?])\s/)[0] ?? '').replace(/[:;,\s]+$/, '')
+      // No lookbehind: before iOS 16.4 it does not parse, and this file is in
+      // the first load, so the whole app stayed blank (fault 79).
+      const sentence = (line.match(/^[\s\S]*?[.!?](?=\s)/) ?? [line])[0].replace(/[:;,\s]+$/, '')
       return sentence ? clip(sentence, SUMMARY_MAX) : null
     }
   }

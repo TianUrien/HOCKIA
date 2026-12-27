@@ -82,7 +82,8 @@ export default function AuthScreen() {
     return () => observer.disconnect()
   }, [passwordMode])
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Signed out by the server because the account was closed (lib/accountBlocked).
+  const [error, setError] = useState<string | null>(() => (new URLSearchParams(location.search).get('closed') ? accountUnavailableMessage() : null))
   const [userNotFound, setUserNotFound] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [inApp] = useState(() => detectInAppBrowser().isInAppBrowser)
@@ -198,7 +199,7 @@ export default function AuthScreen() {
         }
         if (signInError.message.toLowerCase().includes('email not confirmed')) {
           trackLoginFailed('password', 'unverified')
-          navigate(`/verify-email?email=${encodeURIComponent(email)}&reason=unverified_signin`)
+          navigate('/verify-email?reason=unverified_signin', { state: { email } })
           return
         }
         trackLoginFailed('password', 'bad_credentials')

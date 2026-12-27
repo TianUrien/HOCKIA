@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+{{- /* Changing the account's email, or adding the first one (Apple can sign a member in without any: .Email is empty). Goes to the new address, and to the old one when there is one. English, or Spanish when the user metadata has ui_language "es"; printf keeps a missing key safe. The auth server removes HTML comments, so Outlook hides the white logo by mso-hide. The hidden piece at the end is different in every email: without it Gmail folds a second one (Send again) into three dots, button included. The addresses are links only so that mail apps do not paint them blue. The look is supabase/functions/_shared/email-shell.ts, light and dark: email-change-template.test.ts keeps them equal. */ -}}
+{{- $es := eq (printf "%v" .Data.ui_language) "es" -}}
+{{- $first := eq .Email "" -}}
+<html lang="{{ if $es }}es{{ else }}en{{ end }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  @media (prefers-color-scheme: dark) {
+    .bg { background: #0B0912 !important; background-color: #0B0912 !important; }
+    .ink { color: #F7F5FC !important; }
+    .mut { color: #B3AEC4 !important; }
+    .link { color: #C4B5FD !important; }
+    .logo-light { display: none !important; }
+    .logo-dark { display: block !important; max-height: none !important; }
+  }
+</style>
+</head>
+<body class="bg" bgcolor="#F6F4FA" style="margin:0;padding:0;background:#F6F4FA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">{{ if $es }}El enlace funciona durante 1 hora{{ else }}The link works for 1 hour{{ end }}</div>
+  <table role="presentation" class="bg" bgcolor="#F6F4FA" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F4FA;"><tr><td align="center" style="padding:28px 16px;">
+    <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%;"><tr><td align="left">
+      <img class="logo-light" src="{{ .SiteURL }}/brand/email/hockia-lockup-ink-outline-96h.png" alt="HOCKIA" width="140" height="32" style="display:block;height:32px;width:140px;border:0;">
+      <img class="logo-dark" src="{{ .SiteURL }}/brand/email/hockia-lockup-white-96h.png" alt="HOCKIA" width="140" height="32" style="display:none;max-height:0;height:32px;width:140px;border:0;mso-hide:all;">
+      <h1 class="ink" style="margin:28px 4px 0;font-size:28px;line-height:36px;font-weight:700;letter-spacing:-0.02em;color:#0E0B1A;">{{ if $first }}{{ if $es }}Confirma tu email{{ else }}Confirm your email{{ end }}{{ else }}{{ if $es }}Confirma tu nuevo email{{ else }}Confirm your new email{{ end }}{{ end }}</h1>
+      <p class="mut" style="margin:8px 4px 0;font-size:16px;line-height:23px;color:#5F5B6E;">{{ if $first }}{{ if $es }}Así podemos avisarte de mensajes, respuestas y novedades de tu cuenta en <a class="ink" href="mailto:{{ .NewEmail }}" style="color:#0E0B1A;font-weight:600;text-decoration:none;word-break:break-word;">{{ .NewEmail }}</a>.{{ else }}So we can tell you about messages, replies and news about your account at <a class="ink" href="mailto:{{ .NewEmail }}" style="color:#0E0B1A;font-weight:600;text-decoration:none;word-break:break-word;">{{ .NewEmail }}</a>.{{ end }}{{ else }}{{ if $es }}Tu email de Hockia va a cambiar de <a class="ink" href="mailto:{{ .Email }}" style="color:#0E0B1A;font-weight:600;text-decoration:none;word-break:break-word;">{{ .Email }}</a> a <a class="ink" href="mailto:{{ .NewEmail }}" style="color:#0E0B1A;font-weight:600;text-decoration:none;word-break:break-word;">{{ .NewEmail }}</a>. Abre el enlace en los dos emails para terminar.{{ else }}Your Hockia email will change from <a class="ink" href="mailto:{{ .Email }}" style="color:#0E0B1A;font-weight:600;text-decoration:none;word-break:break-word;">{{ .Email }}</a> to <a class="ink" href="mailto:{{ .NewEmail }}" style="color:#0E0B1A;font-weight:600;text-decoration:none;word-break:break-word;">{{ .NewEmail }}</a>. Open the link in both emails to finish.{{ end }}{{ end }}</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;"><tr><td align="center" bgcolor="#7C3AED" style="background:#7C3AED;border-radius:26px;">
+        <a href="{{ .ConfirmationURL }}" style="display:block;padding:15px 24px;font-size:17px;line-height:22px;font-weight:600;color:#FFFFFF;text-decoration:none;">{{ if $es }}Confirmar email{{ else }}Confirm email{{ end }}</a>
+      </td></tr></table>
+      <p class="mut" style="margin:18px 0 0;text-align:center;font-size:15px;line-height:21px;color:#5F5B6E;">{{ if $es }}El enlace funciona durante 1 hora.{{ else }}The link works for 1 hour.{{ end }}</p>
+      <p class="mut" style="margin:26px 0 0;text-align:center;font-size:13px;line-height:19px;color:#5F5B6E;">{{ if $es }}¿No lo pediste? No abras el enlace y escríbenos a{{ else }}Didn’t ask for this? Don’t open the link, and write to{{ end }} <a class="link" href="mailto:team@inhockia.com" style="color:#6C2BD9;font-weight:600;text-decoration:none;">team@inhockia.com</a></p>
+    </td></tr></table>
+  </td></tr></table>
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">{{ printf "%.12s" .TokenHash }}</div>
+</body>
+</html>

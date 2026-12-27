@@ -13,6 +13,6 @@ export const MATCH_FORMAT_TEXT: Readonly<Record<string, () => string>> = {
 /** A stored match format as a member reads it (fault 58). English keeps the stored words. */
 export function matchFormatText(value: string | null | undefined): string | null {
   if (!value) return null
-  if (!isEnglish() && Object.hasOwn(MATCH_FORMAT_TEXT, value)) return MATCH_FORMAT_TEXT[value]()
+  if (!isEnglish() && Object.prototype.hasOwnProperty.call(MATCH_FORMAT_TEXT, value)) return MATCH_FORMAT_TEXT[value]()
   return humanizeToken(value)
 }

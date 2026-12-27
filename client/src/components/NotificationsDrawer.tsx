@@ -10,7 +10,10 @@ import { cn } from '@/lib/utils'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import type { NotificationKind, NotificationRecord } from '@/lib/api/notifications'
-import { getNotificationConfig, resolveNotificationRoute } from './notifications/config'
+import { getNotificationConfig, noticePicture, resolveNotificationRoute } from './notifications/config'
+import { HOCKIA_LOGO } from '@/lib/orgImage'
+import { ActivityIconCircle } from './ui/ActivityRow'
+import { OrgLogo } from './ui/OrgLogo'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { friendRequestToastType } from '@/lib/friendshipErrors'
 import { useRespondToClubInvite } from '@/hooks/useRespondToClubInvite'
@@ -324,6 +327,7 @@ export default function NotificationsDrawer() {
     }
 
     const targetRoute = resolveNotificationRoute(notification)
+    const picture = noticePicture(notification)
     const isInteractive = Boolean(targetRoute)
     const interactiveProps = isInteractive
       ? {
@@ -345,18 +349,27 @@ export default function NotificationsDrawer() {
             : 'border-transparent bg-white/60 opacity-75 hover:opacity-100 hover:shadow-sm'
         )}
       >
-        <button
-          type="button"
-          onClick={profileRoute ? onAvatarClick : undefined}
-          disabled={!profileRoute}
-          className="relative h-fit focus-visible:outline-none"
-          aria-label={profileRoute ? t('drawer.viewProfile', { name: fullName }) : undefined}
-        >
-          <Avatar src={actor.avatarUrl ?? undefined} initials={initials} size="lg" className="shadow-sm" role={actor.role ?? undefined} />
-          <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[#0866FF] shadow-md">
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-        </button>
+        {picture === 'actor' ? (
+          <button
+            type="button"
+            onClick={profileRoute ? onAvatarClick : undefined}
+            disabled={!profileRoute}
+            className="relative h-fit focus-visible:outline-none"
+            aria-label={profileRoute ? t('drawer.viewProfile', { name: fullName }) : undefined}
+          >
+            <Avatar src={actor.avatarUrl ?? undefined} initials={initials} size="lg" className="shadow-sm" role={actor.role ?? undefined} />
+            {/* Hockia's own notice, signed by its account: nothing covers the logo. */}
+            {notification.kind !== 'system_announcement' && (
+              <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[#0866FF] shadow-md">
+                <Icon className="h-3.5 w-3.5" />
+              </span>
+            )}
+          </button>
+        ) : picture === 'hockia' ? (
+          <OrgLogo src={HOCKIA_LOGO} alt="Hockia" role="brand" className="h-16 w-16 shadow-sm" />
+        ) : (
+          <span className="flex w-16 shrink-0 justify-center self-start"><ActivityIconCircle icon={Icon} /></span>
+        )}
         <div className="flex-1">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">

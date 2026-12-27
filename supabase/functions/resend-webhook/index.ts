@@ -9,6 +9,7 @@ import { getServiceClient } from '../_shared/supabase-client.ts'
 import type { Database } from '../_shared/database.types.ts'
 import { captureException } from '../_shared/sentry.ts'
 import { Webhook } from 'https://esm.sh/svix@1.64.1'
+import { tellInApp } from '../_shared/content-removed-email.ts'
 
 /**
  * Resend Webhook Handler
@@ -141,7 +142,7 @@ Deno.serve(async (req: Request) => {
     // ========================================================================
     const { data: sendRow, error: lookupError } = await supabase
       .from('email_sends')
-      .select('id, status, delivered_at, opened_at, clicked_at, bounced_at')
+      .select('id, status, delivered_at, opened_at, clicked_at, bounced_at, template_key, recipient_id')
       .eq('resend_email_id', resendEmailId)
       .maybeSingle()
 
@@ -193,6 +194,38 @@ Deno.serve(async (req: Request) => {
           log('error', 'Failed to update email_sends', { error: updateError.message, sendId: sendRow.id })
         } else {
           log('info', 'Updated email_sends status', { sendId: sendRow.id, from: sendRow.status, to: eventType })
+        }
+
+        // An email about a closed or reopened account that did not arrive:
+        // the admin portal must not keep saying it was sent.
+        const accountKind = ({ account_closed: 'closed', account_reopened: 'reopened' } as Record<string, string>)[sendRow.template_key]
+        if (eventType === 'bounced' && accountKind && sendRow.recipient_id) {
+          const { error: noticeError } = await supabase.rpc('record_block_email_bounce', {
+            p_profile_id: sendRow.recipient_id, p_kind: accountKind,
+            p_permanent: data.bounce?.type === 'Permanent', p_at: updates.bounced_at ?? new Date().toISOString(),
+          })
+          if (noticeError) {
+            log('error', 'Failed to record an account email bounce', { error: noticeError.message, sendId: sendRow.id })
+            captureException(new Error(`record_block_email_bounce failed: ${noticeError.message}`), { functionName: 'resend-webhook', correlationId })
+          }
+        }
+
+        // The same for "we removed your post": the days still count, and an open account reads it in Activity.
+        if (eventType === 'bounced' && sendRow.template_key === 'content_removed') {
+          const rpc = async (name: string, args: Record<string, unknown>) => {
+            const { data: value, error } = await supabase.rpc(name as never, args as never)
+            return { data: value as unknown, error }
+          }
+          try {
+            const { data: refused, error } = await rpc('file_hold_notice_bounced', {
+              p_resend_email_id: resendEmailId, p_permanent: data.bounce?.type === 'Permanent', p_at: updates.bounced_at ?? new Date().toISOString(),
+            })
+            if (error) throw new Error(`file_hold_notice_bounced: ${error.message}`)
+            if (typeof refused === 'string') await tellInApp(rpc, refused)
+          } catch (err) {
+            log('error', 'Failed to record a removal email bounce', { error: err instanceof Error ? err.message : 'unknown', sendId: sendRow.id })
+            captureException(err, { functionName: 'resend-webhook', correlationId })
+          }
         }
       } else {
         log('info', 'Skipping status update (no progression)', {

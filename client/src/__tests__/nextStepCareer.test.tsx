@@ -15,8 +15,8 @@ const state = vi.hoisted(() => ({
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: vi.fn(async () => ({ data: null, error: null })) } }))
 vi.mock('@/lib/auth', () => ({
   useAuthStore: Object.assign(
-    (sel: (s: unknown) => unknown) => sel({ profile: state.profile, user: { id: 'u1' }, setProfile: vi.fn() }),
-    { getState: () => ({ profile: state.profile, user: { id: 'u1' } }) },
+    (sel: (s: unknown) => unknown) => sel({ profile: state.profile, user: { id: 'u1', email: 'a@b.co' }, setProfile: vi.fn() }),
+    { getState: () => ({ profile: state.profile, user: { id: 'u1', email: 'a@b.co' } }) },
   ),
 }))
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }))

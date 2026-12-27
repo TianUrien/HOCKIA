@@ -41,7 +41,7 @@ export default function DeleteAccountPage() {
   const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('deleteAccount.email.subject'))}`
   const lists = [
     { key: 'deleted', title: t('deleteAccount.deleted.title'), items: [t('deleteAccount.deleted.item1'), t('deleteAccount.deleted.item2'), t('deleteAccount.deleted.item3'), t('deleteAccount.deleted.item4')] },
-    { key: 'kept', title: t('deleteAccount.kept.title'), items: [t('deleteAccount.kept.item1'), t('deleteAccount.kept.item2'), t('deleteAccount.kept.item3'), t('deleteAccount.kept.item4'), t('deleteAccount.kept.item5')] },
+    { key: 'kept', title: t('deleteAccount.kept.title'), items: [t('deleteAccount.kept.item1'), t('deleteAccount.kept.item2'), t('deleteAccount.kept.item3'), t('deleteAccount.kept.item4'), t('deleteAccount.kept.item5'), t('deleteAccount.kept.item6'), t('deleteAccount.kept.item7')] },
   ]
 
   return (

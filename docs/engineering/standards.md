@@ -49,6 +49,9 @@ Supporting conventions in `client/vite.config.ts`:
 
 - Route-level code splitting: pages are imported with `lazyWithRetry` in
   `App.tsx`; Club v2 phone screens are all lazy.
+- The bell panel is not in the initial load: `NotificationsDrawerLoader` brings it
+  right after the first screen, signed-in members only. Import the loader, never
+  the drawer, from anything `app.html` loads.
 - `LAZY_ONLY_DEPS` keeps `posthog-js`, `recharts`, `papaparse`,
   `tus-js-client` and friends out of the eager `vendor` chunk.
 - Admin chart chunks are stripped from the HTML modulepreload list.

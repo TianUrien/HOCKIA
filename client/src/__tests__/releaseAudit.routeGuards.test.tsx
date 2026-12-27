@@ -58,6 +58,8 @@ const MEANT_TO_BE_PUBLIC = [
   '/', '/es', '/signup', '/signin', '/auth/callback', '/verify-email', '/forgot-password', '/reset-password',
   '/privacy-policy', '/terms', '/delete-account', '/developers', '/about', '/faq', '/offline',
   '/world', '/post', '/marketplace', '/brands', '/investors', '/invite', '/email-action', '/juniors-waitlist',
+  // Assistant connector consent: shows its own sign-in prompt and keeps the
+  // authorization_id across sign-in, which ProtectedRoute's redirect would drop.
   '/community', '/opportunities',
   '/members', '/players', '/coaches', '/clubs', '/umpires',
 ]

@@ -14,9 +14,23 @@
  * Contract (mirrors the SQL function it replaces):
  *  - only rows queued for at least GRACE_DAYS are eligible (time to catch a
  *    wrong enqueue before a file is gone for good);
+ *  - the database decides which rows are eligible
+ *    (public.storage_cleanup_eligible): a photo of a post is kept back while
+ *    the post is live, while an admin takedown of it can still be undone, and
+ *    while a report about it is open. If that function cannot be read, this
+ *    run deletes nothing;
  *  - rows that failed MAX_ATTEMPTS times are left alone for a human;
  *  - each object is removed via storage.from(bucket).remove([path]);
  *    "not found" counts as success (the goal is "gone", not "deleted by us");
+ *  - videos live in Cloudflare, not in Storage: they are drained apart
+ *    (_shared/video-cleanup.ts) and counted under `videos`;
+ *  - held files whose 30 days are over (not illegal, but against our rules) are
+ *    deleted last and counted under `holds` (_shared/file-hold.ts);
+ *  - `{"only":"holds"}` runs just that last part and touches nothing else; any
+ *    other `only`, or a body that is not a JSON object, is refused, never read
+ *    as "everything". An empty body, or `{}`, is everything (the nightly job);
+ *  - before that, whoever is still to be told that their content came down gets
+ *    the email (content-removed-email.ts), counted under `holds.told`;
  *  - success → processed_at set, last_error cleared; failure → attempts+1,
  *    last_error set. Never throws for a single bad row.
  *
@@ -27,6 +41,11 @@ import { getServiceClient } from '../_shared/supabase-client.ts'
 import { corsHeaders } from '../_shared/cors.ts'
 import { assertServiceRole } from '../_shared/webhook-auth.ts'
 import { captureException } from '../_shared/sentry.ts'
+import { cleanUpVideos } from '../_shared/video-cleanup.ts'
+import { deleteDueHolds } from '../_shared/file-hold.ts'
+import { tellAuthorWith } from '../_shared/removal-notice-server.ts'
+import { readOnly } from './request.ts'
+import { deleteStreamAsset } from '../_shared/cloudflare-stream.ts'
 
 const GRACE_DAYS = 7
 const MAX_ATTEMPTS = 200
@@ -44,18 +63,18 @@ Deno.serve(async (req: Request) => {
   const unauthorized = assertServiceRole(req)
   if (unauthorized) return unauthorized
 
-  const supabase = getServiceClient()
-  const nowIso = new Date().toISOString()
-  const cutoff = new Date(Date.now() - GRACE_DAYS * 86_400_000).toISOString()
+  const asked = readOnly(await req.text())
+  if ('error' in asked) return json(asked, 400)
 
-  const { data: rows, error: selectError } = await supabase
-    .from('storage_cleanup_queue')
-    .select('id, bucket_id, object_path, attempts')
-    .is('processed_at', null)
-    .lt('queued_at', cutoff)
-    .lt('attempts', MAX_ATTEMPTS)
-    .order('queued_at', { ascending: true })
-    .limit(BATCH)
+  const supabase = getServiceClient()
+  if (asked.only === 'holds') return json({ holds: await endDueHolds(supabase) })
+  const nowIso = new Date().toISOString()
+
+  const { data: rows, error: selectError } = await supabase.rpc('storage_cleanup_eligible', {
+    p_grace: `${GRACE_DAYS} days`,
+    p_max_attempts: MAX_ATTEMPTS,
+    p_limit: BATCH,
+  })
 
   if (selectError) {
     captureException(selectError, { tags: { fn: 'storage-cleanup', step: 'select' } })
@@ -84,8 +103,26 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return json({ eligible: rows?.length ?? 0, removed, failed })
+  // deno-lint-ignore no-explicit-any
+  const videos = await cleanUpVideos({ rpc: (name, args) => (supabase.rpc as any)(name, args) })
+  if (videos.error) captureException(new Error(videos.error), { tags: { fn: 'storage-cleanup', step: 'videos' } })
+
+  const holds = await endDueHolds(supabase)
+
+  return json({ eligible: rows?.length ?? 0, removed, failed, videos, holds })
 })
+
+async function endDueHolds(supabase: ReturnType<typeof getServiceClient>) {
+  const holds = await deleteDueHolds({
+    // deno-lint-ignore no-explicit-any
+    rpc: (name, args) => (supabase.rpc as any)(name, args),
+    remove: async (bucket, paths) => ({ error: (await supabase.storage.from(bucket).remove(paths)).error }),
+    deleteVideo: (uid) => deleteStreamAsset(uid, '[storage-cleanup]', { releasingHold: true }),
+    tellAuthor: tellAuthorWith(supabase, 'storage-cleanup'),
+  })
+  if (holds.error) captureException(new Error(holds.error), { tags: { fn: 'storage-cleanup', step: 'holds' } })
+  return holds
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

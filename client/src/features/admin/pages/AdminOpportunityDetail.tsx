@@ -25,6 +25,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { DataTable } from '../components/DataTable'
+import { ListingTakedownPanel } from '../components/ListingTakedownPanel'
 import type { Column } from '../components/DataTable'
 import { getVacancyDetail, getVacancyApplicants } from '../api/adminApi'
 import type { VacancyDetail, VacancyApplicant, ApplicationStatus } from '../types'
@@ -276,6 +277,8 @@ export function AdminOpportunityDetail() {
           Refresh
         </button>
       </div>
+
+      {id && <ListingTakedownPanel opportunityId={id} onChanged={() => void fetchData()} />}
 
       {/* Info Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

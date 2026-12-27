@@ -248,6 +248,19 @@ export function isStaleChunkRecoveryRunning(): boolean {
   return recovering
 }
 
+let backgroundImports = 0
+
+/** True while `importInBackground` waits: a failed download then must not reload a page that works. */
+export function isBackgroundImportRunning(): boolean {
+  return backgroundImports > 0
+}
+
+/** An import nobody asked for yet. If it fails the caller hears about it and nothing else happens. */
+export async function importInBackground<T>(load: () => Promise<T>): Promise<T> {
+  backgroundImports += 1
+  try { return await load() } finally { backgroundImports -= 1 }
+}
+
 /** Claims an automatic recovery unless one started within the retry window. */
 export function claimStaleChunkRecovery(now = Date.now()): boolean {
   try {

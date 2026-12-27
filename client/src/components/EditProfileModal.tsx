@@ -889,13 +889,13 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">{t('modal.contactHeading')}</p>
             </div>
 
-            <div>
+            {profile.email && <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">{t('modal.accountEmail')}</label>
               <div className="px-4 py-3 border border-gray-200 rounded-lg bg-gray-50 text-sm text-gray-700">
                 {profile.email}
               </div>
               <p className="text-xs text-gray-500 mt-1">{t('modal.accountEmailHint')}</p>
-            </div>
+            </div>}
 
             <div>
               <Input
