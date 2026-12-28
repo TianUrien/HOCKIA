@@ -132,7 +132,9 @@ const scoresOf = (words: string[], typed: string[]) => typed.map((t) => Math.max
 
 /**
  * The pages for what was typed, at most 4. If none has every word, the ones
- * with the most (`every` is false then, and when only old pages have them).
+ * with the most. `every`: the first page has them all as typed and is not an
+ * old one, so it can be opened before people are read ("marcos" is a person, not
+ * "marcas").
  * Order: the name exactly as typed, the
  * words as typed before their beginning only, the name before the rest, and
  * the old pages last.
@@ -148,14 +150,14 @@ export function searchPlaces(typed: string, most = 4): { places: PortalPlace[]; 
     const named = scores.every((s, i) => !s || inName[i] >= s)
     // Outside the name, "jugadoras" goes to the page that says it, not "jugadores".
     const asTyped = words.every((w, i) => !scores[i] || entry.all.some((word) => word.startsWith(w)))
-    return { entry, words: scores.filter(Boolean).length, order: [entry.place.old ? 1 : 0, entry.whole === asked ? 0 : 1, loose, named ? 0 : asTyped ? 1 : 2] }
+    return { entry, words: scores.filter(Boolean).length, asTyped, order: [entry.place.old ? 1 : 0, entry.whole === asked ? 0 : 1, loose, named ? 0 : asTyped ? 1 : 2] }
   })
   const best = Math.max(...found.map((f) => f.words))
   if (best === 0) return { places: [], every: false }
-  const places = found.filter((f) => f.words === best)
+  const first = found.filter((f) => f.words === best)
     .sort((a, b) => a.order.map((v, i) => v - b.order[i]).find(Boolean) ?? 0)
-    .slice(0, most).map((f) => f.entry.place)
-  return { places, every: best === words.length && !places[0].old }
+    .slice(0, most)
+  return { places: first.map((f) => f.entry.place), every: best === words.length && first[0].asTyped && !first[0].entry.place.old }
 }
 
 /** The text in pieces, with the ones that match what was typed. */

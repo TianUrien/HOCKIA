@@ -102,6 +102,10 @@ describe('finding', () => {
     // A person's name that only an old page begins with.
     expect(searchPlaces('ana').every).toBe(false)
   })
+  it('is sure of a page only with the words as typed: these may be people', () => {
+    for (const typed of ['marcos', 'marco', 'campos', 'costa']) expect(searchPlaces(typed).every, typed).toBe(false)
+    for (const typed of ['eliminadas', 'reportes', 'gastos']) expect(searchPlaces(typed).every, typed).toBe(true)
+  })
   it('ignores accents and capitals, and starts at any word', () => {
     expect(names('PAIS')[0]).toBe('Países')
     expect(names('retención')).toContain('Cuántos vuelven')
