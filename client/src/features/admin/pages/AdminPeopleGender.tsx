@@ -38,7 +38,7 @@ function Ready({ g }: { g: GenderData }) {
   return (
     <div className="grid grid-cols-1 gap-[18px]">
       <TitledCard label="Hombres y mujeres" title={card.title} explanation={WHY.gender}>
-        <DataTable caption="Hombres y mujeres" minWidth={370} head={['', 'Hombres', 'Mujeres', 'Todos']} rows={[
+        <DataTable stack caption="Hombres y mujeres" head={['', 'Hombres', 'Mujeres', 'Todos']} rows={[
           ...genderRows(g).map((r) => ({ key: r.label, cells: [r.label, ...r.cells.map((cell, i) => <Cell key={i} cell={cell} />)] })),
           { key: 'demand', cells: ['Postulaciones por oportunidad abierta', <Demand key="m" side={g.men} all={g} />, <Demand key="w" side={g.women} all={g} />, g.roles > 0 ? n(Math.round(g.applications / g.roles)) : ''] },
         ]} />
@@ -48,7 +48,7 @@ function Ready({ g }: { g: GenderData }) {
 
       <TitledCard label="Por posición" title={positionsTitle(g)} explanation={WHY.positions}>
         <p className={sub}>Cuántas postulaciones recibe cada oportunidad abierta, y cuántos hay de cada posición.{g.roles > 0 ? ` El promedio de Hockia es ${n(Math.round(g.applications / g.roles))}.` : ''}</p>
-        <DataTable caption="Postulaciones por oportunidad y jugadores, por posición" head={['Posición', 'Hombres', 'Mujeres']}
+        <DataTable stack caption="Postulaciones por oportunidad y jugadores, por posición" head={['Posición', 'Hombres', 'Mujeres']}
           rows={g.positions.map((p) => ({ key: p.position, cells: [positionName(p.position), <Position key="m" side={p.men} all={g} one="jugador" many="jugadores" />, <Position key="w" side={p.women} all={g} one="jugadora" many="jugadoras" />] }))} />
         {single && <p className={`${sub} mt-3`}>En gris: hay una sola oportunidad abierta, no alcanza para comparar.</p>}
       </TitledCard>
