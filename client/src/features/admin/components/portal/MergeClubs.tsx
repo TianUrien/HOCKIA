@@ -1,12 +1,12 @@
 /** The question before two clubs become one: what moves, what stays, what is lost. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BottomSheet } from '@/components/ui/BottomSheet'
 import { mergeClubs, previewMerge } from '../../api/clubsApi'
 import { crestText, goneText, leaguesText, lostText, mergeBlock, mergedText, type ClubPair, type MergePlan } from '../../lib/clubPairs'
 import { countryName } from '../../lib/people'
 import { n } from '../../lib/portal'
 import { LINK_BUTTON, PRIMARY_BUTTON, TONAL_BUTTON } from '../../lib/portalStyles'
 import { RadioCard } from './PortalFields'
+import { PortalSheet } from './PortalSheet'
 
 export function MergeClubs({ pair, kept: keptId, onClose, onDone }: { pair: ClubPair; kept: string; onClose: () => void; onDone: (text: string) => void }) {
   const [kept, gone] = pair.a.id === keptId ? [pair.a, pair.b] : [pair.b, pair.a]
@@ -39,10 +39,24 @@ export function MergeClubs({ pair, kept: keptId, onClose, onDone }: { pair: Club
   const leagues = plan && !plan.block ? leaguesText(plan, kept) : null
   const crest = plan && !plan.block ? crestText(plan) : null
   return (
-    <BottomSheet open onClose={() => { if (!busy) onClose() }} ariaLabel={`Unir ${kept.name}`} initialFocus="panel">
-      <div className="px-6 pb-6 pt-1 text-[#17171C] sm:px-8" data-testid="merge-clubs">
-        <h2 className="break-words text-[23px] font-bold leading-tight tracking-[-0.02em]">Unir {kept.name}</h2>
-        <p className="mt-1.5 text-[16px] text-[#5B5B66]">{kept.owned ? 'Queda el que tiene cuenta. ' : ''}{goneText(kept, gone)}</p>
+    <PortalSheet
+      open
+      title={`Unir ${kept.name}`}
+      busy={busy}
+      onClose={onClose}
+      footer={(
+        <>
+          {error && <p role="alert" className="mb-3 text-[16px] font-semibold text-[#B01818]">{error}</p>}
+          {plan && !plan.block && !failed && <p className="mb-3 text-[15.5px] leading-snug">No hay un botón para deshacerlo. Si fue un error, ingeniería lo puede volver atrás.</p>}
+          <div className="flex flex-wrap justify-end gap-3">
+            <button type="button" disabled={busy} onClick={onClose} className={TONAL_BUTTON}>Cancelar</button>
+            <button type="button" disabled={busy || reading || failed || !plan || Boolean(plan.block)} onClick={() => void go()} className={PRIMARY_BUTTON}>{busy ? 'Uniendo' : 'Unir los dos'}</button>
+          </div>
+        </>
+      )}
+    >
+      <div data-testid="merge-clubs">
+        <p className="text-[16px] text-[#5B5B66]">{kept.owned ? 'Queda el que tiene cuenta. ' : ''}{goneText(kept, gone)}</p>
         {failed ? <p role="alert" className="mt-4 text-[16px]">No se pudo leer qué se mueve. <button type="button" onClick={() => void read(chosen)} className={LINK_BUTTON}>Probar de nuevo</button></p>
           : !plan ? <p role="status" className="py-6 text-[16px] text-[#5B5B66]">Cargando.</p>
             : plan.block ? <p role="alert" className="mt-4 text-[16px]">{mergeBlock(plan.block)}</p> : (
@@ -66,15 +80,9 @@ export function MergeClubs({ pair, kept: keptId, onClose, onDone }: { pair: Club
                 {plan.lost.map((l) => <p key={l.name} className="mt-1 text-[16px] font-semibold text-[#B01818]">{lostText(l)}</p>)}
                 {plan.account && <p className="mt-1 text-[16px] text-[#5B5B66]">También cambian en el perfil de la cuenta. El club no recibe ningún aviso.</p>}
                 {crest && <><h3 className="mt-5 text-[16px] font-bold">Escudo</h3><p className="mt-1 text-[16px] text-[#5B5B66]">{crest}</p></>}
-                <p className="mt-5 rounded-2xl bg-[#FFF4D6] px-4 py-3.5 text-[16px] leading-[1.45]">No hay un botón para deshacerlo. Queda guardado qué se movió: si fue un error, ingeniería lo puede volver atrás.</p>
               </>
             )}
-        {error && <p role="alert" className="mt-4 text-[16px] font-semibold text-[#B01818]">{error}</p>}
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <button type="button" disabled={busy} onClick={onClose} className={TONAL_BUTTON}>Cancelar</button>
-          <button type="button" disabled={busy || reading || failed || !plan || Boolean(plan.block)} onClick={() => void go()} className={PRIMARY_BUTTON}>{busy ? 'Uniendo' : 'Unir los dos'}</button>
-        </div>
       </div>
-    </BottomSheet>
+    </PortalSheet>
   )
 }
