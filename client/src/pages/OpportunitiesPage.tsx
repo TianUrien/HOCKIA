@@ -31,6 +31,7 @@ import { RoleCard } from '@/components/opportunities/RoleCard'
 import { FeaturedRoleCard } from '@/components/opportunities/FeaturedRoleCard'
 import { RailCard, RoleRailDesktop } from '@/components/opportunities/RoleRail'
 import { roleIdentity, type RoleIdentity } from '@/lib/opportunityIdentity'
+import { roleLeague } from '@/lib/roleLeague'
 import { buildRails, pickFeatured, type RailKey } from '@/lib/opportunityRails'
 import { useClubCrestPalettes, useWorldClubCrestPalettes } from '@/hooks/useClubCrestColors'
 import { CATEGORY_DOT_CLASSES } from '@/lib/opportunityCopy'
@@ -123,7 +124,7 @@ function filtersFromParams(searchParams: URLSearchParams): FiltersState {
 const vacancyFilterKey = (f: FiltersState) => `${f.role}-${f.gender}-${f.position}-${f.euPassport}`
 
 type ClubSummary = { id: string; full_name: string; avatar_url: string | null; role: string | null; current_club: string | null; coach_current_role?: string | null; womens_league_division: string | null; mens_league_division: string | null }
-type WorldClubSummary = { id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagueName: string | null }
+type WorldClubSummary = { id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagues: { men: string | null; women: string | null } }
 type OpenFeed = { vacanciesData: Vacancy[]; clubsMap: Record<string, ClubSummary>; wcMap: Record<string, WorldClubSummary> }
 type AppliedRow = { opportunity_id: string; status: string | null; applied_at: string | null; opportunities: { status: string | null } | null }
 
@@ -447,7 +448,7 @@ export default function OpportunitiesPage() {
             }
 
             const clubsMap: Record<string, { id: string; full_name: string; avatar_url: string | null; role: string | null; current_club: string | null; coach_current_role?: string | null; womens_league_division: string | null; mens_league_division: string | null }> = {}
-            const wcMap: Record<string, { id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagueName: string | null }> = {}
+            const wcMap: Record<string, { id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagues: { men: string | null; women: string | null } }> = {}
 
             filteredVacancies.forEach((vacancy) => {
               if (vacancy.club?.id) {
@@ -469,7 +470,7 @@ export default function OpportunitiesPage() {
                   avatarUrl: vacancy.world_club.avatar_url || vacancy.world_club.claimed_profile?.avatar_url || null,
                   countryName: vacancy.world_club.country?.name ?? null,
                   flagEmoji: vacancy.world_club.country?.flag_emoji ?? null,
-                  leagueName: vacancy.world_club.men_league?.name ?? vacancy.world_club.women_league?.name ?? null,
+                  leagues: { men: vacancy.world_club.men_league?.name ?? null, women: vacancy.world_club.women_league?.name ?? null },
                 }
               }
             })
@@ -652,9 +653,7 @@ export default function OpportunitiesPage() {
   const leagueFor = useCallback((v: Vacancy) => {
     const wc = v.world_club_id ? worldClubsMap[v.world_club_id] : null
     const club = clubs[v.club_id]
-    if (wc?.leagueName) return wc.leagueName
-    const womens = v.gender === 'Women' || v.gender === 'Girls'
-    return (womens ? club?.womens_league_division ?? club?.mens_league_division : club?.mens_league_division ?? club?.womens_league_division) ?? null
+    return roleLeague(v.gender, wc?.leagues, { men: club?.mens_league_division, women: club?.womens_league_division })
   }, [worldClubsMap, clubs])
 
   // ── Opportunities v2 (phone + desktop): covers in the club's crest colours,
