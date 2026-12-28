@@ -412,6 +412,7 @@
     "keepOpen": "Keep Hockia open until it finishes. If you leave for a moment, the upload continues when you come back.",
     "cutTitle": "Connection lost",
     "cutBody": "What you've uploaded so far is saved. You can continue from there.",
+    "cutBodyNothing": "Check your connection, then tap Keep uploading.",
     "restarted": "We had to start this upload again.",
     "keepUploading": "Keep uploading",
     "stopTitle": "Stop uploading the video?",

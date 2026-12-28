@@ -425,6 +425,7 @@
     "keepOpen": "Deja Hockia abierta hasta que termine. Si sales un momento, la subida sigue cuando vuelves.",
     "cutTitle": "Se cortó la conexión",
     "cutBody": "Lo que ya se subió está guardado. Puedes seguir desde ahí.",
+    "cutBodyNothing": "Revisa tu conexión y toca Seguir subiendo.",
     "restarted": "Tuvimos que empezar esta subida de nuevo.",
     "keepUploading": "Seguir subiendo",
     "stopTitle": "¿Dejar de subir el video?",

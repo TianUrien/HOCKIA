@@ -84,7 +84,7 @@ export function VideoUploadSheet({ heading, name, bytes, phase, progress, saved,
     )
   }
 
-  const note = cut ? (saved ? t('uploadVideo.cutBody') : null) : restarted ? t('uploadVideo.restarted') : null
+  const note = cut ? (saved ? t('uploadVideo.cutBody') : t('uploadVideo.cutBodyNothing')) : restarted ? t('uploadVideo.restarted') : null
   return (
     <BottomSheet open onClose={leave} ariaLabel={heading} initialFocus="panel">
       <div className={`px-5 pt-3 ${cut ? 'pb-3' : 'pb-5'}`}>
@@ -93,7 +93,7 @@ export function VideoUploadSheet({ heading, name, bytes, phase, progress, saved,
           <IconButton variant="muted" className="!h-11 !w-11 shrink-0" label={t('uploadVideo.close')} onClick={leave}><X className="h-5 w-5" aria-hidden="true" /></IconButton>
         </div>
         <div className="mt-4 flex items-center gap-3">
-          <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-xl text-white" style={{ background: 'var(--gradient-role-player)' }}><Play className="h-5 w-5 fill-current" aria-hidden="true" /></span>
+          <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-xl bg-hockia-soft text-brand-text"><Play className="h-5 w-5 fill-current" aria-hidden="true" /></span>
           <span className="min-w-0">
             <span className="line-clamp-2 break-words text-[16px] font-semibold leading-[21px] text-ink-1">{name}</span>
             <span className="block text-[14px] leading-[20px] text-ink-2">{t('uploadVideo.fileSize', { mb: Math.max(1, Math.round(bytes / 1_000_000)) })}</span>

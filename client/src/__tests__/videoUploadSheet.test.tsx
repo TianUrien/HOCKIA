@@ -109,6 +109,24 @@ describe('a profile video on its way', () => {
     await begin()
     cut(0, { saved: 0, expired: false })
     expect(screen.queryByText(/is saved/)).toBeNull()
+    expect(screen.getByText('Check your connection, then tap Keep uploading.')).toBeInTheDocument()
+  })
+
+  it('keeps the screen awake only while the file goes up', async () => {
+    const release = vi.fn().mockResolvedValue(undefined)
+    const request = vi.fn().mockResolvedValue({ released: false, release })
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true })
+    try {
+      await begin()
+      expect(request).toHaveBeenCalledTimes(1)
+      cut(0, { saved: 0, expired: false })
+      expect(release).toHaveBeenCalledTimes(1)
+      act(() => on().onResumed())
+      await act(async () => {})
+      expect(request).toHaveBeenCalledTimes(2)
+      await act(async () => { on().onDone() })
+      expect(release).toHaveBeenCalledTimes(2)
+    } finally { Reflect.deleteProperty(navigator, 'wakeLock') }
   })
 
   it('an expired link begins again once, and says so', async () => {

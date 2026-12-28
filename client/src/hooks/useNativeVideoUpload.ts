@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { videoUploadLimitMessage } from '@/lib/uploadManager'
 import { startResumableUpload, type ResumableUpload } from '@/lib/resumableUpload'
+import { useKeepScreenAwake } from '@/hooks/useKeepScreenAwake'
 import { tCommon } from '@/i18n/ns/common'
 
 /**
@@ -102,6 +103,9 @@ export function useNativeVideoUpload(onProcessed?: () => void) {
   const runRef = useRef<Run | null>(null)
   const processedRef = useRef(onProcessed)
   useEffect(() => { processedRef.current = onProcessed })
+
+  // Only while bytes are going: not when it is cut, and not while it is prepared.
+  useKeepScreenAwake(phase === 'uploading')
 
   const reset = useCallback(() => {
     runRef.current = null
