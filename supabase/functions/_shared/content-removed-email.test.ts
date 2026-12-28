@@ -106,6 +106,7 @@ Deno.test('sending: when it can never arrive, the same words go to Activity', as
 Deno.test('storage-cleanup: a request it cannot read is refused, never everything', () => {
   assertEquals([readOnly(''), readOnly(' \n'), readOnly('{}')], [{ only: null }, { only: null }, { only: null }])
   assertEquals(readOnly('{"only":"holds"}'), { only: 'holds' })
+  assertEquals(readOnly('{"only":"uploads"}'), { only: 'uploads' })
   for (const bad of ['{only:holds}', "'{}'", 'null', '[]', '"holds"', '1', '{"only":"test"}', '{"only":null}', '{"onyl":"holds"}']) assert('error' in readOnly(bad), bad)
   const code = Deno.readTextFileSync(new URL('../storage-cleanup/index.ts', import.meta.url))
   assert(code.indexOf('readOnly(') < code.indexOf("rpc('storage_cleanup_eligible'"))

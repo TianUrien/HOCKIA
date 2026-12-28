@@ -26,7 +26,10 @@
  *    (_shared/video-cleanup.ts) and counted under `videos`;
  *  - held files whose 30 days are over (not illegal, but against our rules) are
  *    deleted last and counted under `holds` (_shared/file-hold.ts);
- *  - `{"only":"holds"}` runs just that last part and touches nothing else; any
+ *  - videos whose file never arrived are removed two days after they were
+ *    started, once Cloudflare says it has nothing (_shared/unfinished-uploads.ts),
+ *    and counted under `uploads`;
+ *  - `{"only":"holds"}` or `{"only":"uploads"}` runs just that part; any
  *    other `only`, or a body that is not a JSON object, is refused, never read
  *    as "everything". An empty body, or `{}`, is everything (the nightly job);
  *  - before that, whoever is still to be told that their content came down gets
@@ -40,8 +43,9 @@
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import { corsHeaders } from '../_shared/cors.ts'
 import { assertServiceRole } from '../_shared/webhook-auth.ts'
-import { captureException } from '../_shared/sentry.ts'
+import { captureException, captureMessage } from '../_shared/sentry.ts'
 import { cleanUpVideos } from '../_shared/video-cleanup.ts'
+import { removeUnfinishedUploads } from '../_shared/unfinished-uploads.ts'
 import { deleteDueHolds } from '../_shared/file-hold.ts'
 import { tellAuthorWith } from '../_shared/removal-notice-server.ts'
 import { readOnly } from './request.ts'
@@ -68,6 +72,7 @@ Deno.serve(async (req: Request) => {
 
   const supabase = getServiceClient()
   if (asked.only === 'holds') return json({ holds: await endDueHolds(supabase) })
+  if (asked.only === 'uploads') return json({ uploads: await endUnfinishedUploads(supabase) })
   const nowIso = new Date().toISOString()
 
   const { data: rows, error: selectError } = await supabase.rpc('storage_cleanup_eligible', {
@@ -109,8 +114,19 @@ Deno.serve(async (req: Request) => {
 
   const holds = await endDueHolds(supabase)
 
-  return json({ eligible: rows?.length ?? 0, removed, failed, videos, holds })
+  const uploads = await endUnfinishedUploads(supabase)
+
+  return json({ eligible: rows?.length ?? 0, removed, failed, videos, holds, uploads })
 })
+
+async function endUnfinishedUploads(supabase: ReturnType<typeof getServiceClient>) {
+  // deno-lint-ignore no-explicit-any
+  const uploads = await removeUnfinishedUploads({ rpc: (name, args) => (supabase.rpc as any)(name, args) })
+  if (uploads.error) captureException(new Error(uploads.error), { tags: { fn: 'storage-cleanup', step: 'uploads' } })
+  // Their notice was lost: the member sees "Processing" and a person has to look.
+  if (uploads.arrived > 0) captureMessage('Videos arrived at Cloudflare but still say they are waiting', 'warning', { functionName: 'storage-cleanup', extra: { videos: uploads.arrived } })
+  return uploads
+}
 
 async function endDueHolds(supabase: ReturnType<typeof getServiceClient>) {
   const holds = await deleteDueHolds({

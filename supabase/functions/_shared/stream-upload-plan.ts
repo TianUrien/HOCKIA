@@ -13,9 +13,11 @@
  */
 const LOWEST_BITS_PER_SECOND = 300_000
 const MIN_HOLD_SECONDS = 60
-/** A slow phone: 0.5 Mbit/s up. */
-const SLOW_UPLOAD_BITS_PER_SECOND = 500_000
-const MIN_LINK_SECONDS = 3600
+/** A slow phone, or one that stops for a while: 0.25 Mbit/s up. */
+const SLOW_UPLOAD_BITS_PER_SECOND = 250_000
+const MIN_LINK_SECONDS = 7200
+/** Six hours. Unfinished uploads are hidden and removed counting on it (unfinished-uploads.test.ts). */
+const MAX_LINK_SECONDS = 21600
 
 export interface UploadPlan { maxDurationSeconds: number; expiry: string }
 
@@ -26,7 +28,7 @@ export function planStreamUpload(
   const known = typeof durationSeconds === 'number' && Number.isFinite(durationSeconds) && durationSeconds > 0
   // A margin over the length: phones and Cloudflare do not round it alike.
   const needed = known ? durationSeconds * 1.05 + 10 : (fileSize * 8) / LOWEST_BITS_PER_SECOND
-  const linkSeconds = Math.max(MIN_LINK_SECONDS, Math.ceil((fileSize * 8) / SLOW_UPLOAD_BITS_PER_SECOND))
+  const linkSeconds = Math.min(MAX_LINK_SECONDS, Math.max(MIN_LINK_SECONDS, Math.ceil((fileSize * 8) / SLOW_UPLOAD_BITS_PER_SECOND)))
   return {
     maxDurationSeconds: Math.min(limitSeconds, Math.max(MIN_HOLD_SECONDS, Math.ceil(needed))),
     // Without milliseconds, as in Cloudflare's own example.

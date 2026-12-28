@@ -16,6 +16,7 @@ import { optimizeImage, type OptimizeOptions, validateImage, validateVideoFull, 
 import { useNativeVideoUpload } from '@/hooks/useNativeVideoUpload'
 import { useSignedVideoThumbnail } from '@/hooks/useSignedVideoThumbnail'
 import { lazyTextRecord, withLazyText } from '@/lib/opportunityLazyText'
+import { neverArrived } from '@/lib/unfinishedVideo'
 import { tMedia, useMediaT } from '@/i18n/ns/media'
 import { intlLocale, isEnglish } from '@/i18n/format'
 
@@ -291,7 +292,7 @@ export default function GalleryManager({
       // rows come back regardless of status — and "readOnly && own profile" is
       // Network View, where the owner is previewing what a visitor sees.
       const videos = ((videoRes?.data ?? []) as unknown as GalleryVideoRow[])
-        .filter((v) => !readOnly || v.status === 'ready')
+        .filter((v) => (!readOnly || v.status === 'ready') && !neverArrived(v))
         .map(normalizeVideo)
 
       // One grid, NEWEST FIRST: higher order value = higher in the grid. New
