@@ -69,20 +69,22 @@ describe('Objetivos rules', () => {
     expect(signingsNote(0)).toBeNull()
   })
   it('says how the goals stand', () => {
-    expect(goalsSummary(['red', 'red', 'yellow', 'red'], 2)).toBe('Antes del 31 de marzo. 1 está cerca, 3 están lejos y 2 no empezaron.')
-    expect(goalsSummary(['green', null, 'green', 'red'], 2)).toBe('Antes del 31 de marzo. 2 están cumplidos, 1 está lejos, 1 no se puede medir y 2 no empezaron.')
+    expect(goalsSummary(['red', 'red', 'yellow', 'red'])).toBe('Antes del 31 de marzo. 1 está cerca y 3 están lejos.')
+    expect(goalsSummary(['green', null, 'green', 'red'])).toBe('Antes del 31 de marzo. 2 están cumplidos, 1 está lejos y 1 no se puede medir.')
   })
 })
 
 describe('Objetivos page', () => {
-  it('shows the six goals, with the same number as Hoy', async () => {
+  it('shows the four goals, with the same number as Hoy', async () => {
     page()
     const card = (await screen.findByRole('heading', { name: 'Postulaciones respondidas en 14 días' })).closest('section')!
     expect(within(card).getByText('41%')).toBeInTheDocument()
     expect(answersCard(TODAY.answers!).value).toBe(41)
     expect(within(card).getByText('Faltan 19 puntos')).toBeInTheDocument()
     expect(within(card).getByText(/octubre/i, { selector: 'li' })).toHaveTextContent('octubre: 56% (31 de 55)')
-    expect(screen.getAllByText('No empezó')).toHaveLength(2)
+    // Nobody pays for now (founder, 2026-12-28): no payment goals.
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(4)
+    expect(screen.queryByText(/plan pago|pagan una prueba|No empezó/)).toBeNull()
     const line = within(card).getByTestId('bar-detail')
     expect(line).toBeEmptyDOMElement()
     fireEvent.click(within(card).getByText('56%'))

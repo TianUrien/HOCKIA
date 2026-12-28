@@ -71,29 +71,3 @@ export function publishAgainExplanation(p: GoalsData['publishers']): Explanation
     ],
   }
 }
-
-export const PLAYER_PLAN: Explanation = {
-  title: 'Jugadores con plan pago',
-  now: 'Todavía no se vende. Meta: 10',
-  parts: [
-    ['Qué mide', 'Jugadores con un plan activo y pagado. Las pruebas gratis y los reembolsos no cuentan.'],
-    ['Por qué importa', 'Decir “yo lo pagaría” es fácil. Pagar es la prueba real de que algo vale.'],
-    ['Qué valida', 'Que algunos jugadores pagan por Hockia, a un precio concreto.'],
-    ['Qué no demuestra', 'Que el negocio ya sea rentable, ni que el precio sea el definitivo.'],
-    ['Por qué 10', 'Es una primera prueba, no una meta de ingresos. Busca saber si alguien paga, y a qué precio.'],
-    ['Qué falta antes', 'Definir el precio y qué incluye, la revisión legal y tu aprobación del plan. Hoy no hay nada en venta.'],
-  ],
-}
-
-export const BRAND_PILOT: Explanation = {
-  title: 'Marcas que pagan una prueba',
-  now: 'Todavía no se vende. Meta: 2',
-  parts: [
-    ['Qué mide', 'Marcas que hicieron un pago real por una prueba en Hockia.'],
-    ['Por qué importa', 'Si las marcas pagan, los ingresos no dependen solo de los jugadores.'],
-    ['Qué valida', 'Que al menos dos marcas ven suficiente valor como para pagar una prueba.'],
-    ['Qué no demuestra', 'Que vayan a renovar, ni que sus campañas funcionen.'],
-    ['Por qué 2', 'Una puede ser un favor. Dos marcas distintas muestran un interés más serio.'],
-    ['Qué falta antes', 'Una oferta aprobada por ti y la revisión de Legal sobre publicidad y privacidad.'],
-  ],
-}

@@ -134,8 +134,8 @@ export function signingsNote(waiting: number): string | null {
     : `Hay ${n(waiting)} ofertas aceptadas que pueden convertirse en fichajes.`
 }
 
-/** "Antes del 31 de marzo. 1 está cerca, 3 están lejos y 2 no empezaron." */
-export function goalsSummary(verdicts: (Verdict | null)[], notStarted: number): string {
+/** "Antes del 31 de marzo. 1 está cerca y 3 están lejos." */
+export function goalsSummary(verdicts: (Verdict | null)[]): string {
   const count = (v: Verdict | null) => verdicts.filter((x) => x === v).length
   const say = (k: number, one: string, many: string) => (k === 0 ? null : `${n(k)} ${k === 1 ? one : many}`)
   const parts = [
@@ -143,7 +143,6 @@ export function goalsSummary(verdicts: (Verdict | null)[], notStarted: number): 
     say(count('yellow'), 'está cerca', 'están cerca'),
     say(count('red'), 'está lejos', 'están lejos'),
     say(count(null), 'no se puede medir', 'no se pueden medir'),
-    say(notStarted, 'no empezó', 'no empezaron'),
   ].filter((x): x is string => x != null)
   const last = parts.pop()
   return `Antes del 31 de marzo. ${parts.length ? `${parts.join(', ')} y ` : ''}${last}.`

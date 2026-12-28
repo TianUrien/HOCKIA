@@ -11,7 +11,7 @@ import {
   GOAL_COUNTRIES, answersGoal, answersNote, goalsSummary, publishersBars, publishersGoal, publishersNote, rateBars,
   returnGoal, returnNote, signingsGoal, signingsNote, type Goal, type GoalsData,
 } from '../lib/goals'
-import { BRAND_PILOT, GOAL_EXPLAIN, PLAYER_PLAN, publishAgainExplanation } from '../lib/goalExplanations'
+import { GOAL_EXPLAIN, publishAgainExplanation } from '../lib/goalExplanations'
 import { Card, Chip, ColourLegend, InfoButton, Meter, MonthBars, RowBars, Unread, type Explanation } from '../components/portal/PortalParts'
 
 type State = { today: TodayData | null; goals: GoalsData | null } | null
@@ -58,7 +58,7 @@ function Ready({ today, goals }: { today: TodayData | null; goals: GoalsData | n
 
   return (
     <>
-      <p className="mb-5 mt-1.5 text-[16.5px] text-[#5B5B66]">{goalsSummary([signings, answers, back, publishers].map((g) => g?.verdict ?? null), 2)}</p>
+      <p className="mb-5 mt-1.5 text-[16.5px] text-[#5B5B66]">{goalsSummary([signings, answers, back, publishers].map((g) => g?.verdict ?? null))}</p>
       <ColourLegend />
 
       <div className="grid gap-[18px] lg:grid-cols-2">
@@ -92,9 +92,6 @@ function Ready({ today, goals }: { today: TodayData | null; goals: GoalsData | n
             <MonthBars bars={publishersBars(goals.publishers, goals.today)} />
           </GoalCard>
         ) : <Unread label="Clubes y entrenadores que vuelven a publicar" />}
-
-        <NotStarted label="Jugadores con plan pago" goal={10} explanation={PLAYER_PLAN} steps={['Precio y contenido del plan', 'Revisión legal', 'Tu aprobación del plan']} />
-        <NotStarted label="Marcas que pagan una prueba" goal={2} explanation={BRAND_PILOT} steps={['Una oferta para marcas', 'Revisión legal', 'Tu aprobación']} />
       </div>
     </>
   )
@@ -135,20 +132,6 @@ function GoalCard({ label, goal, goalNote, explanation, chart, note, children }:
         {children || <p className="mt-2 text-[15.5px] text-[#5B5B66]">No se pudo calcular. Vuelve a intentar en unos minutos.</p>}
         {children && note && <p className="mt-3 text-[15.5px] leading-[1.45] text-[#5B5B66]">{note}</p>}
       </div>
-    </Card>
-  )
-}
-
-function NotStarted({ label, goal, explanation, steps }: { label: string; goal: number; explanation: Explanation; steps: string[] }) {
-  return (
-    <Card>
-      <Head label={label} chip={<Chip tone={null} against="goal" empty="No empezó" />} explanation={explanation} />
-      <p className="mt-1 text-[21px] font-bold tracking-[-0.015em]">Todavía no se vende. Meta: {n(goal)}</p>
-      <ul className="mt-2" aria-label="Qué falta antes">
-        {steps.map((step) => (
-          <li key={step} className="flex items-center gap-3 py-2 text-[16px]"><span className="h-5 w-5 flex-none rounded-full border-2 border-[#B8B8C1]" aria-hidden="true" />{step}</li>
-        ))}
-      </ul>
     </Card>
   )
 }
