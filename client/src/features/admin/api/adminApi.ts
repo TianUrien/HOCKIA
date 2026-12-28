@@ -555,22 +555,15 @@ export async function getUserEngagementDetail(
 
 import type {
   WorldClub,
-  WorldClubStats,
   WorldClubFilters,
-  WorldClubClaim,
-  WorldClubClaimFilters,
   MarketIntelligence,
   WorldCountry,
   WorldProvince,
   WorldLeague,
   WorldClubCreatePayload,
   WorldClubUpdatePayload,
-  WorldLeagueAdmin,
-  WorldLeagueFilters,
   WorldLeagueCreatePayload,
   WorldLeagueUpdatePayload,
-  WorldProvinceAdmin,
-  WorldProvinceFilters,
   WorldProvinceCreatePayload,
   WorldProvinceUpdatePayload,
   InvestorMetrics,
@@ -654,30 +647,6 @@ export async function getWorldClubs(
   }))
 
   return { clubs, totalCount: count ?? 0 }
-}
-
-/**
- * Get world club statistics
- */
-export async function getWorldClubStats(): Promise<WorldClubStats> {
-  const { count: total, error: totalError } = await supabase
-    .from('world_clubs')
-    .select('*', { count: 'exact', head: true })
-
-  if (totalError) throw new Error(`Failed to get world club stats: ${totalError.message}`)
-
-  const { count: claimed, error: claimedError } = await supabase
-    .from('world_clubs')
-    .select('*', { count: 'exact', head: true })
-    .eq('is_claimed', true)
-
-  if (claimedError) throw new Error(`Failed to get claimed count: ${claimedError.message}`)
-
-  return {
-    total_clubs: total ?? 0,
-    claimed_clubs: claimed ?? 0,
-    unclaimed_clubs: (total ?? 0) - (claimed ?? 0),
-  }
 }
 
 /**
@@ -818,22 +787,6 @@ export async function crestInUse(url: string, clubId: string): Promise<boolean> 
 export const deleteReplacedCrest = (url: string) => deleteStorageObject({ bucket: 'world-club-logos', publicUrl: url, context: 'admin-delete-replaced-crest' })
 
 /**
- * Unclaim a world club (admin safety valve)
- */
-export async function unclaimWorldClub(clubId: string): Promise<void> {
-  const { error } = await supabase
-    .from('world_clubs')
-    .update({
-      is_claimed: false,
-      claimed_profile_id: null,
-      claimed_at: null,
-    })
-    .eq('id', clubId)
-
-  if (error) throw new Error(`Failed to unclaim world club: ${error.message}`)
-}
-
-/**
  * Delete a world club (admin only)
  */
 export async function deleteWorldClub(clubId: string): Promise<void> {
@@ -843,209 +796,6 @@ export async function deleteWorldClub(clubId: string): Promise<void> {
     .eq('id', clubId)
 
   if (error) throw new Error(inUseText(error) ?? `Failed to delete world club: ${error.message}`)
-}
-
-/**
- * Force claim a world club to a specific profile (admin only)
- */
-export async function forceClaimWorldClub(
-  clubId: string,
-  profileId: string
-): Promise<void> {
-  // Validate that the profile exists and is a club
-  const { data: targetProfile, error: profileError } = await supabase
-    .from('profiles')
-    .select('id, role')
-    .eq('id', profileId)
-    .single()
-
-  if (profileError || !targetProfile) {
-    throw new Error('Profile not found. Please check the profile ID.')
-  }
-  if (targetProfile.role !== 'club') {
-    throw new Error(`Profile has role "${targetProfile.role}". Only club profiles can claim world clubs.`)
-  }
-
-  const { data: club, error: clubError } = await supabase
-    .from('world_clubs')
-    .select('id, men_league_id, women_league_id, province_id, avatar_url')
-    .eq('id', clubId)
-    .single()
-  if (clubError || !club) throw new Error('World club not found.')
-
-  const { error } = await supabase
-    .from('world_clubs')
-    .update({
-      is_claimed: true,
-      claimed_profile_id: profileId,
-      claimed_at: new Date().toISOString(),
-    })
-    .eq('id', clubId)
-
-  if (error) throw new Error(`Failed to force claim club: ${error.message}`)
-
-  // The profile side of the link — exactly what claim_world_club writes for a
-  // self-service claim. Without it compute_club_fit reads a null
-  // current_world_club_id and the club's level scores 0 forever (Kilkenny,
-  // Jul 17 — Figma DEV NOTE · Club & league, data fix 1).
-  const leagueIds = [club.men_league_id, club.women_league_id].filter((id): id is number => typeof id === 'number')
-  const { data: leagues } = leagueIds.length
-    ? await supabase.from('world_leagues').select('id, name').in('id', leagueIds)
-    : { data: [] as { id: number; name: string }[] }
-  const leagueName = (id: number | null) => leagues?.find((l) => l.id === id)?.name ?? null
-  const { error: profileLinkError } = await supabase
-    .from('profiles')
-    .update({
-      current_world_club_id: clubId,
-      mens_league_id: club.men_league_id,
-      womens_league_id: club.women_league_id,
-      mens_league_division: leagueName(club.men_league_id),
-      womens_league_division: leagueName(club.women_league_id),
-      world_region_id: club.province_id,
-    })
-    .eq('id', profileId)
-  if (profileLinkError) throw new Error(`Club linked, but the profile could not be updated: ${profileLinkError.message}`)
-
-  // Audit trail: force-claims land in the same ledger as self-service claims.
-  // Non-fatal — the claim itself succeeded; a missing audit row is repairable.
-  const { data: auth } = await supabase.auth.getUser()
-  await supabase.from('world_club_claims').insert({
-    world_club_id: clubId,
-    profile_id: profileId,
-    action: 'admin_force_claim',
-    status: 'auto_approved',
-    reviewed_by: auth?.user?.id ?? null,
-    reviewed_at: new Date().toISOString(),
-  })
-}
-
-// ============================================================================
-// Hockey World — Claim audit trail (World Phase 1)
-// ============================================================================
-
-/**
- * List claim-audit rows for the admin review queue, newest first.
- * Joins the club (+country) and the claimant profile for display.
- */
-export async function getWorldClubClaims(
-  filters: WorldClubClaimFilters = {},
-  limit = 50,
-  offset = 0
-): Promise<{ claims: WorldClubClaim[]; totalCount: number }> {
-  let query = supabase
-    .from('world_club_claims')
-    .select(`
-      *,
-      club:world_clubs!world_club_claims_world_club_id_fkey(
-        id, club_name, is_claimed, verified_at,
-        country:countries!world_clubs_country_id_fkey(name)
-      ),
-      claimant:profiles!world_club_claims_profile_id_fkey(id, full_name, created_at)
-    `, { count: 'exact' })
-
-  if (filters.status) {
-    query = query.eq('status', filters.status)
-  }
-  if (filters.unreviewed_only) {
-    query = query.is('reviewed_at', null)
-  }
-
-  query = query.order('created_at', { ascending: false }).range(offset, offset + limit - 1)
-
-  const { data, error, count } = await query
-
-  if (error) throw new Error(`Failed to get world club claims: ${error.message}`)
-
-  // Account emails come from an admin-only function, never from the
-  // profiles table: other members' emails are not readable through it.
-  const emails = new Map<string, string | null>()
-  const claimantIds = [...new Set((data || []).map((row) => row.profile_id).filter((id): id is string => Boolean(id)))]
-  if (claimantIds.length > 0) {
-    const { data: emailRows, error: emailError } = await adminRpc('admin_get_profile_emails', { p_ids: claimantIds })
-    if (emailError) throw new Error(`Failed to get claimant emails: ${emailError.message}`)
-    for (const r of (emailRows || []) as Array<{ profile_id: string; email: string | null }>) emails.set(r.profile_id, r.email)
-  }
-
-  const claims: WorldClubClaim[] = (data || []).map((row) => ({
-    id: row.id,
-    world_club_id: row.world_club_id,
-    profile_id: row.profile_id,
-    action: row.action as WorldClubClaim['action'],
-    status: row.status as WorldClubClaim['status'],
-    created_at: row.created_at,
-    reviewed_by: row.reviewed_by,
-    reviewed_at: row.reviewed_at,
-    review_note: row.review_note,
-    club_name: row.club?.club_name ?? undefined,
-    club_country_name: row.club?.country?.name ?? null,
-    club_is_claimed: row.club?.is_claimed ?? undefined,
-    club_verified_at: row.club?.verified_at ?? null,
-    claimant_name: row.claimant?.full_name ?? null,
-    claimant_email: row.profile_id ? emails.get(row.profile_id) ?? null : null,
-    claimant_created_at: row.claimant?.created_at ?? null,
-  }))
-
-  return { claims, totalCount: count ?? 0 }
-}
-
-/**
- * Stamp a claim as reviewed (post-hoc OK — status is left as-is).
- */
-export async function markClaimReviewed(claimId: string, note?: string): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser()
-  const { error } = await supabase
-    .from('world_club_claims')
-    .update({
-      reviewed_by: auth?.user?.id ?? null,
-      reviewed_at: new Date().toISOString(),
-      ...(note ? { review_note: note } : {}),
-    })
-    .eq('id', claimId)
-
-  if (error) throw new Error(`Failed to mark claim reviewed: ${error.message}`)
-}
-
-/**
- * Revoke a granted claim: audit row → 'revoked', the club is unclaimed, and
- * the claimant's profile link is cleared (the plain unclaim tool leaves the
- * reverse profiles.current_world_club_id pointer stale — don't repeat that).
- */
-export async function revokeWorldClubClaim(claim: WorldClubClaim, note?: string): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser()
-
-  const { error: claimError } = await supabase
-    .from('world_club_claims')
-    .update({
-      status: 'revoked',
-      reviewed_by: auth?.user?.id ?? null,
-      reviewed_at: new Date().toISOString(),
-      ...(note ? { review_note: note } : {}),
-    })
-    .eq('id', claim.id)
-
-  if (claimError) throw new Error(`Failed to revoke claim: ${claimError.message}`)
-
-  // A deleted claimant account (profile_id null) was already unclaimed by the
-  // FK SET NULL + auto-unclaim trigger — nothing left to strip.
-  if (!claim.profile_id) return
-
-  // Only strip ownership if this claimant actually holds the club right now
-  // (a legacy/superseded audit row must not unclaim someone else's grant).
-  const { error: clubError } = await supabase
-    .from('world_clubs')
-    .update({ is_claimed: false, claimed_profile_id: null, claimed_at: null })
-    .eq('id', claim.world_club_id)
-    .eq('claimed_profile_id', claim.profile_id)
-
-  if (clubError) throw new Error(`Claim marked revoked, but unclaiming the club failed: ${clubError.message}`)
-
-  const { error: profileError } = await supabase
-    .from('profiles')
-    .update({ current_world_club_id: null })
-    .eq('id', claim.profile_id)
-    .eq('current_world_club_id', claim.world_club_id)
-
-  if (profileError) throw new Error(`Club unclaimed, but clearing the profile link failed: ${profileError.message}`)
 }
 
 /**
@@ -1060,24 +810,6 @@ export async function getMarketIntelligence(demandDays = 90): Promise<MarketInte
 
   if (error) throw new Error(`Failed to get market intelligence: ${error.message}`)
   return data as unknown as MarketIntelligence
-}
-
-/**
- * Set / clear the admin "verified" mark on a world club (independent of
- * claiming — the founder's manual review stamp).
- */
-export async function setWorldClubVerified(clubId: string, verified: boolean): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser()
-  const { error } = await supabase
-    .from('world_clubs')
-    .update(
-      verified
-        ? { verified_at: new Date().toISOString(), verified_by: auth?.user?.id ?? null }
-        : { verified_at: null, verified_by: null }
-    )
-    .eq('id', clubId)
-
-  if (error) throw new Error(`Failed to update verified mark: ${error.message}`)
 }
 
 // ============================================================================
@@ -1121,68 +853,6 @@ function generateSlug(name: string): string {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .trim()
-}
-
-/**
- * Get leagues with filters, pagination, and joined country/province names
- */
-export async function getWorldLeaguesAdmin(
-  filters: WorldLeagueFilters = {},
-  limit = 50,
-  offset = 0
-): Promise<{ leagues: WorldLeagueAdmin[]; totalCount: number }> {
-  let query = supabase
-    .from('world_leagues')
-    .select(`
-      *,
-      country:countries(id, code, name, flag_emoji),
-      province:world_provinces(id, name, country_id)
-    `, { count: 'exact' })
-
-  if (filters.province_id) {
-    query = query.eq('province_id', filters.province_id)
-  } else if (filters.country_id) {
-    // Leagues can be directly under a country (province_id IS NULL) or under a province
-    // belonging to that country. We need to find province IDs for this country first.
-    const provinces = await getWorldProvinces(filters.country_id)
-    const provinceIds = provinces.map(p => p.id)
-    if (provinceIds.length > 0) {
-      query = query.or(
-        `country_id.eq.${filters.country_id},province_id.in.(${provinceIds.join(',')})`
-      )
-    } else {
-      query = query.eq('country_id', filters.country_id)
-    }
-  }
-  if (filters.search) {
-    query = query.ilike('name', `%${filters.search}%`)
-  }
-
-  query = query.order('name').range(offset, offset + limit - 1)
-
-  const { data, error, count } = await query
-
-  if (error) throw new Error(`Failed to get world leagues: ${error.message}`)
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const leagues: WorldLeagueAdmin[] = (data || []).map((row: any) => ({
-    id: row.id,
-    name: row.name,
-    slug: row.slug,
-    tier: row.tier,
-    logical_id: row.logical_id,
-    display_order: row.display_order,
-    province_id: row.province_id,
-    province_name: row.province?.name ?? null,
-    country_id: row.country_id ?? row.province?.country_id ?? null,
-    country_name: row.country?.name ?? undefined,
-    country_code: row.country?.code ?? undefined,
-    country_flag_emoji: row.country?.flag_emoji ?? null,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  }))
-
-  return { leagues, totalCount: count ?? 0 }
 }
 
 /**
@@ -1265,53 +935,6 @@ export async function deleteWorldLeague(leagueId: number): Promise<void> {
 // ============================================================================
 // Hockey World — Regions/Provinces CRUD
 // ============================================================================
-
-/**
- * Get provinces with filters, pagination, and joined country names
- */
-export async function getWorldProvincesAdmin(
-  filters: WorldProvinceFilters = {},
-  limit = 50,
-  offset = 0
-): Promise<{ provinces: WorldProvinceAdmin[]; totalCount: number }> {
-  let query = supabase
-    .from('world_provinces')
-    .select(`
-      *,
-      country:countries(id, code, name, flag_emoji)
-    `, { count: 'exact' })
-
-  if (filters.country_id) {
-    query = query.eq('country_id', filters.country_id)
-  }
-  if (filters.search) {
-    query = query.ilike('name', `%${filters.search}%`)
-  }
-
-  query = query.order('country_id').order('display_order').range(offset, offset + limit - 1)
-
-  const { data, error, count } = await query
-
-  if (error) throw new Error(`Failed to get world provinces: ${error.message}`)
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const provinces: WorldProvinceAdmin[] = (data || []).map((row: any) => ({
-    id: row.id,
-    country_id: row.country_id,
-    country_name: row.country?.name ?? undefined,
-    country_code: row.country?.code ?? undefined,
-    country_flag_emoji: row.country?.flag_emoji ?? null,
-    name: row.name,
-    slug: row.slug,
-    logical_id: row.logical_id,
-    description: row.description,
-    display_order: row.display_order,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  }))
-
-  return { provinces, totalCount: count ?? 0 }
-}
 
 /**
  * Create a new province/region (admin only)

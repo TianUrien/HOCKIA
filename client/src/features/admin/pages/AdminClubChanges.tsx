@@ -2,14 +2,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MapPin, Trophy } from 'lucide-react'
+import { crestInUse, deleteReplacedCrest } from '../api/adminApi'
 import { getDirectoryChanges, undoDirectoryChange } from '../api/portalApi'
 import { blockText, changeLines, changeTitle, whoAndWhen, type DirectoryChange, type DirectoryChanges } from '../lib/clubs'
 import { n } from '../lib/portal'
 import { WorldCrest } from '@/components/world/WorldUi'
+import { Ask } from '../components/portal/PortalFields'
 import { Card, PageState, pillLink } from '../components/portal/PortalParts'
 
 const PAGE = 25
-const COLUMNS = 'gap-x-4 lg:grid-cols-[44px_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_130px]'
+const NO_CLUB = '00000000-0000-0000-0000-000000000000'
+const COLUMNS = 'gap-x-4 lg:grid-cols-[44px_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_150px]'
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 /** One list, newest first. A change made meanwhile moves the pages, so each row counts once. */
@@ -56,6 +59,19 @@ export function AdminClubChanges() {
     } finally { setBusy(null) }
   }
 
+  /** Legal, 2026-12-26: after a complaint the unused crest does not wait 12 months. */
+  const dropCrest = async (c: DirectoryChange) => {
+    setBusy(c.id); setNotice(null)
+    try {
+      // Somebody may have taken it since the page was read, the club that stayed
+      // too: no club is left out of the question.
+      if (await crestInUse(c.spare_crest!, NO_CLUB)) { setNotice('No se borró: ahora alguien lo usa.'); return }
+      if (!(await deleteReplacedCrest(c.spare_crest!))) throw new Error('not deleted')
+      setNotice(`Listo. El escudo que tenía ${c.name} se borró.`)
+      await load(Math.max(PAGE, data?.rows.length ?? 0))
+    } catch { setNotice('No se pudo borrar el escudo. Prueba otra vez.') } finally { setBusy(null) }
+  }
+
   return (
     <div className="text-[#17171C]" data-testid="admin-club-changes">
       <Link to="/admin/world" className="mb-3 inline-flex min-h-11 items-center text-[16px] font-semibold text-[#6C2BD9] hover:underline">‹ Clubes</Link>
@@ -69,7 +85,7 @@ export function AdminClubChanges() {
           {data.rows.length === 0 ? <p className="py-6 text-[16.5px]">Todavía no hay cambios anotados.</p> : (
             <>
             <div className={`${COLUMNS} hidden border-b border-[#DEDEE4] pb-2.5 pt-3 text-[14.5px] font-semibold text-[#5B5B66] lg:grid`} aria-hidden="true"><span className="col-span-2">Qué</span><span>Antes y después</span><span>Quién y cuándo</span></div>
-            <ul>{data.rows.map((c) => <Change key={c.id} c={c} busy={busy != null} onUndo={() => void undo(c)} />)}</ul>
+            <ul>{data.rows.map((c) => <Change key={c.id} c={c} busy={busy != null} onUndo={() => void undo(c)} onDropCrest={() => void dropCrest(c)} />)}</ul>
             </>
           )}
           {data.total > data.rows.length && <button type="button" disabled={loadingMore} onClick={() => void more()} className={`${pillLink} disabled:opacity-50`}>Ver más</button>}
@@ -80,21 +96,24 @@ export function AdminClubChanges() {
   )
 }
 
-function Change({ c, busy, onUndo }: { c: DirectoryChange; busy: boolean; onUndo: () => void }) {
+function Change({ c, busy, onUndo, onDropCrest }: { c: DirectoryChange; busy: boolean; onUndo: () => void; onDropCrest: () => void }) {
+  const [asking, setAsking] = useState(false)
   const lines = changeLines(c)
   const why = blockText(c.block)
+  // A club that went: its own crest, the one that can be deleted. Never the one of the club that stayed.
+  const crest = c.merged_into ? c.spare_crest ?? null : c.crest
   const Mark = c.kind === 'league' ? Trophy : MapPin
   return (
     <li className={`${COLUMNS} grid grid-cols-[44px_minmax(0,1fr)] items-center gap-y-2 border-b border-[#ECECF1] py-4 last:border-0`}>
       {c.kind === 'club' || c.kind === 'claim'
-        ? <WorldCrest src={c.crest} />
+        ? <WorldCrest key={crest ?? 'none'} src={crest} />
         : <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-surface-muted text-ink-2" aria-hidden="true"><Mark className="h-5 w-5" strokeWidth={1.5} /></span>}
       <div className="min-w-0">
         <p className="break-words text-[16.5px] font-bold">{c.name}</p>
         <p className="text-[15px] text-[#5B5B66]">{changeTitle(c)}</p>
       </div>
       <div className="col-start-2 grid min-w-0 gap-2.5 text-[16px] lg:col-start-auto">
-        {c.action === 'deleted' && <p className="text-[#5B5B66]">No lo usaba nadie</p>}
+        {c.action === 'deleted' && <p className="text-[#5B5B66]">{c.merged_into ? 'Todo lo suyo pasó al otro club' : 'No lo usaba nadie'}</p>}
         {lines.map((l) => (
           <p key={l.label} className="break-words">
             {lines.length > 1 && <span className="block text-[14.5px] text-[#5B5B66]">{l.label}</span>}
@@ -108,7 +127,14 @@ function Change({ c, busy, onUndo }: { c: DirectoryChange; busy: boolean; onUndo
         {c.block == null
           ? <button type="button" disabled={busy} onClick={onUndo} aria-label={`${c.action === 'deleted' ? 'Recuperar' : 'Deshacer'}: ${c.name}, ${changeTitle(c)}`} className="min-h-11 text-[16px] font-semibold text-[#6C2BD9] hover:underline disabled:opacity-50">{c.action === 'deleted' ? 'Recuperar' : 'Deshacer'}</button>
           : why && <span className="text-[15px] text-[#5B5B66]">{why}</span>}
+        {c.spare_crest && !asking && <button type="button" disabled={busy} onClick={() => setAsking(true)} aria-label={`Borrar el escudo que tenía ${c.name}`} className="block min-h-11 whitespace-nowrap text-left text-[16px] font-semibold text-[#6C2BD9] hover:underline disabled:opacity-50 lg:ml-auto lg:text-right">Borrar su escudo</button>}
       </div>
+      {c.merged_from && c.block == null && <p className="col-start-2 text-[15px] leading-snug text-[#5B5B66] lg:col-span-4 lg:col-start-2 lg:text-right">Vuelven solo estos datos. Los perfiles se quedan en este club.</p>}
+      {c.spare_crest && asking && (
+        <div className="col-start-2 lg:col-span-4 lg:col-start-2">
+          <Ask text="El escudo que quedó sin usar se guarda 12 meses. Bórralo ahora si alguien se quejó, si muestra a una persona o si puede resultar ofensivo. No se puede recuperar. Si puede ser un delito grave, no lo borres: sigue la guía de casos graves." lead={<WorldCrest src={crest} />} yes="Borrar el escudo" no="Dejarlo" busy={busy} onYes={onDropCrest} onNo={() => setAsking(false)} />
+        </div>
+      )}
     </li>
   )
 }

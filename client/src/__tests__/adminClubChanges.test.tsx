@@ -6,6 +6,8 @@ import { blockText, changeLines, changeTitle, inUseText, whoAndWhen, type Direct
 const getDirectoryChanges = vi.fn(); const undoDirectoryChange = vi.fn()
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/features/admin/api/portalApi', () => ({ getDirectoryChanges: (...a: unknown[]) => getDirectoryChanges(...a), undoDirectoryChange: (id: number) => undoDirectoryChange(id) }))
+const files = vi.hoisted(() => ({ crestInUse: vi.fn(), deleteReplacedCrest: vi.fn() }))
+vi.mock('@/features/admin/api/adminApi', () => files)
 import { AdminClubChanges } from '@/features/admin/pages/AdminClubChanges'
 
 const change = (over: Partial<DirectoryChange>): DirectoryChange => ({ id: 1, at: '2026-12-26T10:12:00', kind: 'club', action: 'edited', name: 'Club Uno', club_id: 'c', crest: null, mine: true, admin: 'Ana', old: null, new: null, is_undo: false, owner_photo: false, block: null, ...over })
@@ -48,6 +50,31 @@ describe('the words of a change', () => {
   })
 })
 
+describe('the crest a merge left unused', () => {
+  const MERGED = change({ id: 6, name: 'Club Seis', action: 'deleted', club_id: 'k', merged_into: 'Club Uno', block: 'merged', spare_crest: 'https://x/6.png' })
+  it('shows its own crest, never the one of the club that stayed', async () => {
+    getDirectoryChanges.mockResolvedValue({ total: 2, rows: [{ ...MERGED, crest: 'https://x/kept.png' }, { ...MERGED, id: 5, name: 'Club Siete', crest: 'https://x/kept.png', spare_crest: null }] })
+    show()
+    const rows = await screen.findAllByRole('listitem')
+    expect(rows[0].innerHTML).toContain('6.png'); expect(rows[0].innerHTML).not.toContain('kept.png')
+    expect(within(rows[1]).getByTestId('world-crest-shield')).toBeTruthy(); expect(rows[1].innerHTML).not.toContain('kept.png')
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Borrar el escudo que tenía Club Seis' }))
+    expect(within(rows[0]).getByRole('group').innerHTML).toContain('6.png')
+  })
+  it('is deleted after a question, and never when somebody took it', async () => {
+    getDirectoryChanges.mockResolvedValue({ total: 1, rows: [MERGED] })
+    files.crestInUse.mockReset().mockResolvedValueOnce(true).mockResolvedValue(false); files.deleteReplacedCrest.mockReset().mockResolvedValue(true)
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Borrar el escudo que tenía Club Seis' }))
+    expect(files.deleteReplacedCrest).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar el escudo' }))
+    await screen.findByText('No se borró: ahora alguien lo usa.'); expect(files.deleteReplacedCrest).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar el escudo' }))
+    await screen.findByText('Listo. El escudo que tenía Club Seis se borró.')
+    expect(files.crestInUse).toHaveBeenLastCalledWith('https://x/6.png', '00000000-0000-0000-0000-000000000000'); expect(files.deleteReplacedCrest).toHaveBeenCalledWith('https://x/6.png')
+  })
+})
+
 describe('Cambios', () => {
   it('offers to take back only what can be', async () => {
     show()
@@ -70,15 +97,17 @@ describe('Cambios', () => {
     const all = Array.from({ length: 130 }, (_, i) => change({ id: 1000 - i, name: `Club ${i}` }))
     getDirectoryChanges.mockImplementation(async (_c: unknown, limit: number, offset: number) => ({ total: 130, rows: all.slice(offset, offset + limit) }))
     show()
+    // By tag and text, not by role: roles over 130 rows took more than 5 s on GitHub.
+    const rows = () => document.querySelectorAll('li')
     for (const shown of [25, 50, 75, 100, 125]) {
-      await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(shown))
-      fireEvent.click(screen.getByRole('button', { name: 'Ver más' }))
+      await waitFor(() => expect(rows()).toHaveLength(shown))
+      fireEvent.click(screen.getByText('Ver más'))
     }
-    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(130))
-    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Deshacer: Club 129,/ }))
+    await waitFor(() => expect(rows()).toHaveLength(130))
+    expect(screen.queryByText('Ver más')).toBeNull()
+    fireEvent.click(screen.getByLabelText(/Deshacer: Club 129,/))
     await waitFor(() => expect(getDirectoryChanges).toHaveBeenCalledWith(null, 30, 100))
-    expect(screen.getAllByRole('listitem')).toHaveLength(130)
+    expect(rows()).toHaveLength(130)
   })
   it('says why it was refused, and that a failure changed nothing', async () => {
     undoDirectoryChange.mockResolvedValueOnce({ done: false, block: 'changed_later' }).mockRejectedValueOnce(new Error('down'))

@@ -365,7 +365,6 @@
       "chooseCountry": "Choose a country",
       "placeholder": "Club name",
       "label": "Club name",
-      "clear": "Clear",
       "in": "In",
       "clubsIn": "Clubs in {{country}}",
       "alreadyLinkedRow": "Already linked to another account",

@@ -327,16 +327,6 @@
     "cta": "View snapshot"
   },
   "yourWeek": {
-    "rolesLabel_one": "opportunity for you",
-    "rolesLabel_other": "opportunities for you",
-    "viewsLabel_one": "profile view",
-    "viewsLabel_other": "profile views",
-    "repliesLabel_one": "club reply",
-    "repliesLabel_other": "club replies",
-    "fitLabel": "fit your search",
-    "applicantsLabel_one": "new applicant",
-    "applicantsLabel_other": "new applicants",
-    "ariaLabel": "Your week: open Pulse",
     "title": "Your week"
   },
   "shareSheet": {
@@ -579,7 +569,6 @@
     "ask": {
       "saveFailed": "Could not save your goal. Please try again.",
       "ariaLabel": "What's your goal?",
-      "eyebrow": "Your goal",
       "title": "What’s your goal?",
       "body": "Pick up to three, or say it in your words. We use it to show you what helps. Only you see it.",
       "other": "Other…",
@@ -604,8 +593,6 @@
   "applicantsReview": {
     "title_one": "{{count}} applicant waiting for a reply",
     "title_other": "{{count}} applicants waiting for a reply",
-    "newBadge_one": "{{count}} new",
-    "newBadge_other": "{{count}} new",
     "hint": "Answer every applicant."
   },
   "yourApplications": {

@@ -54,6 +54,7 @@ export default function WorldClubPage() {
       </WorldScreen>
     )
   }
+  if (club.id !== id.toLowerCase()) return <Navigate to={`/world/clubs/${club.id}`} replace />
   if (club.profile && fromApp) return <Navigate to={worldClubPath(club)} replace />
 
   const url = `${getShareOrigin()}/world/clubs/${club.id}`

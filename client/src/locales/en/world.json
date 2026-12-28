@@ -199,8 +199,7 @@
     "seeAllMembers_other": "See all {{count}} members"
   },
   "searchBar": {
-    "placeholder": "Search posts, people, clubs...",
-    "clear": "Clear search"
+    "placeholder": "Search posts, people, clubs..."
   },
   "searchResults": {
     "verifiedBrand": "Verified brand",
