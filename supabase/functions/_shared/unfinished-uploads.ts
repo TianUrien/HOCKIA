@@ -56,15 +56,16 @@ export async function streamState(uid: string, request: typeof fetch = fetch): P
   }
 }
 
-/** Waiting only when it says so and its link has ended. */
+/**
+ * Waiting only when it says so and its link has ended. `uploaded` says nothing:
+ * Cloudflare sets it when the link is made (all 701 videos of 28 December 2026,
+ * arrived or not).
+ */
 export function readStreamState(body: string, now: number): StreamState {
   try {
-    const video = (JSON.parse(body) as { result?: { status?: { state?: string }; uploaded?: string | null; uploadExpiry?: string | null } }).result
+    const video = (JSON.parse(body) as { result?: { status?: { state?: string }; uploadExpiry?: string | null } }).result
     const state = video?.status?.state
-    if (state === 'pendingupload') {
-      if (video?.uploaded) return 'unknown'
-      return video?.uploadExpiry && !(Date.parse(video.uploadExpiry) < now) ? 'unknown' : 'waiting'
-    }
+    if (state === 'pendingupload') return Date.parse(video?.uploadExpiry ?? '') < now ? 'waiting' : 'unknown'
     return state ? 'arrived' : 'unknown'
   } catch {
     return 'unknown'
