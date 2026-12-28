@@ -59,6 +59,25 @@ describe('the list of the portal', () => {
   })
 })
 
+describe('the old pages', () => {
+  const old = PLACES.filter((p) => p.old)
+  it('are found only by the search, and say what they are', () => {
+    expect(old.length).toBeGreaterThan(10)
+    expect(old.filter((p) => !p.searchOnly || p.detail !== 'Página anterior, en inglés.')).toEqual([])
+    const page = PLACES.filter((p) => !p.searchOnly).map((p) => p.name)
+    expect(page).toContain('Clubes con cuenta, fuera del directorio')
+    expect(page).toContain('Cuentas sin perfil y datos por corregir')
+    expect(page).not.toContain('Colores de los escudos')
+  })
+  it('come after every other result', () => {
+    for (const typed of ['mensajes', 'spam', 'hockia', 'dispositivos', 'nacionalidad', 'co']) {
+      const flags = findPlaces(typed, 99).map((p) => !!p.old)
+      expect(flags, typed).toEqual([...flags].sort((a, b) => Number(a) - Number(b)))
+    }
+    expect(findPlaces('origen', 99).at(-1)).toMatchObject({ name: 'Origen', old: true })
+  })
+})
+
 describe('finding', () => {
   it('finds the accounts that were deleted, with the words people use', () => {
     expect(names('elimin')).toEqual(['Cuentas eliminadas', 'Cuentas eliminadas, una por una'])

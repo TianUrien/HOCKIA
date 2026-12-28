@@ -14,7 +14,7 @@ export function AdminMap() {
   return (
     <div className="text-[#17171C]" data-testid="admin-map">
       <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">{MAP_NAME}</h1>
-      <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">Todo lo que puedes ver y hacer en el portal. Toca para ir directo.</p>
+      <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">Lo principal del portal. Toca para ir directo. El resto aparece en el buscador.</p>
       <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-3">
         {COLUMNS.map((sections) => (
           <div key={sections[0].key} className="grid min-w-0 grid-cols-1 gap-[18px]">

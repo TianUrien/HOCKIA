@@ -20,6 +20,8 @@ export interface PortalPlace {
   words?: string
   /** Not on the page "Dónde está cada cosa". */
   searchOnly?: true
+  /** A page of the old portal: after every other result. Goes away when its new page replaces it. */
+  old?: true
 }
 
 const NAMED: PortalPlace[] = [
@@ -46,7 +48,7 @@ const NAMED: PortalPlace[] = [
   { section: 'clubes', name: 'Ligas y regiones', detail: 'Las de cada país', words: 'torneos provincias', to: '/admin/world/leagues' },
   { section: 'clubes', name: 'Deshacer un cambio', detail: 'Los últimos cambios del directorio', words: 'historial de clubes', to: '/admin/world/changes' },
   { section: 'clubes', name: 'Clubes con cuenta, fuera del directorio', detail: 'No eligieron su lugar en World', to: '/admin/world/accounts' },
-  { section: 'clubes', name: 'Colores de los escudos', detail: 'Los de la portada de cada oportunidad', to: '/admin/world/colours' },
+  { section: 'clubes', name: 'Colores de los escudos', detail: 'Los de la portada de cada oportunidad', to: '/admin/world/colours', searchOnly: true },
 
   { section: 'oportunidades', name: 'Si los clubes responden', detail: 'Las postulaciones con respuesta', words: 'respuestas 14 días', to: '/admin/opportunities', spot: 'respuestas' },
   { section: 'oportunidades', name: 'Quién tiene gente esperando', detail: 'Clubes y entrenadores que no contestaron', words: 'postulaciones sin respuesta', to: '/admin/opportunities', spot: 'esperando' },
@@ -78,14 +80,15 @@ const NAMED: PortalPlace[] = [
   { section: 'herramientas', name: 'Contactos externos', detail: 'Clubes y personas fuera de Hockia', words: 'outreach', to: '/admin/outreach' },
   { section: 'herramientas', name: 'Ofertas de marcas', detail: 'Revisar y bajar ofertas', words: 'promociones', to: '/admin/offers' },
   { section: 'herramientas', name: 'Historial de cambios', detail: 'Todo lo que se hizo desde este portal', words: 'auditoría', to: '/admin/audit-log' },
+  { section: 'herramientas', name: 'Cuentas sin perfil y datos por corregir', detail: 'Personas que entraron y no eligieron su rol', to: '/admin/data-issues' },
 ]
 
 const named = new Set(NAMED.map((place) => place.to))
-/** The other pages keep the name they have in lib/portal.ts. */
+/** The old pages, all in English: only in the search, with the name they have in lib/portal.ts. */
 const OTHERS: PortalPlace[] = [
   ...SECTIONS.flatMap((section) => section.old.map((page) => ({ page, section: section.key }))),
   ...TOOL_GROUPS.flatMap((group) => group.items.map((page) => ({ page, section: 'herramientas' as const }))),
-].filter(({ page }) => !named.has(page.path)).map(({ page, section }) => ({ section, name: page.label, detail: page.detail, to: page.path }))
+].filter(({ page }) => !named.has(page.path)).map(({ page, section }) => ({ section, name: page.label, detail: 'Página anterior, en inglés.', words: page.detail, to: page.path, searchOnly: true, old: true }))
 
 /** The entries of the menu: found by their own name, never listed twice. */
 const MENU: PortalPlace[] = SECTIONS.map((s) => ({ section: s.key, name: s.label, detail: s.detail, to: s.to, searchOnly: true }))
@@ -118,13 +121,14 @@ function starts(text: string, typed: string[]): [number, number][] | null {
 
 export const MIN_LETTERS = 2
 
-/** At most 4: first the ones whose name matches, then the rest, each in the list's order. */
+/** At most 4: the ones whose name matches, then the rest, each in the list's order. Old pages go last. */
 export function findPlaces(typed: string, most = 4): PortalPlace[] {
   const words = wordsOf(typed)
   if (typed.trim().length < MIN_LETTERS || words.length === 0) return []
   const byName = PLACES.filter((p) => starts(p.name, words))
   const rest = PLACES.filter((p) => !byName.includes(p) && starts(`${p.name} ${p.detail} ${p.words ?? ''}`, words))
-  return [...byName, ...rest].slice(0, most)
+  const found = [...byName, ...rest]
+  return [...found.filter((p) => !p.old), ...found.filter((p) => p.old)].slice(0, most)
 }
 
 /** The text in pieces, with the ones that match what was typed. */
