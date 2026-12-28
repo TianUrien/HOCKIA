@@ -8,6 +8,7 @@ import NativeVideoPlayer from './NativeVideoPlayer'
 import UploadVideoModal from './UploadVideoModal'
 import { ShareToHomePrompt } from '../home/ShareToHomePrompt'
 import { shareableVideo } from '@/lib/shareToHome'
+import { neverArrived } from '@/lib/unfinishedVideo'
 import ConfirmActionModal from '../ConfirmActionModal'
 import { useMediaT } from '@/i18n/ns/media'
 
@@ -31,6 +32,7 @@ interface PlayerVideoRow {
   playback_id: string | null
   thumbnail_url: string | null
   duration_seconds: number | null
+  created_at: string
 }
 
 interface NativeVideosSectionProps {
@@ -61,7 +63,7 @@ export default function NativeVideosSection({ playerUserId, readOnly, hasLegacyH
     try {
       const { data, error } = await supabase
         .from('player_videos')
-        .select('id, title, description, visibility, status, playback_id, thumbnail_url, duration_seconds')
+        .select('id, title, description, visibility, status, playback_id, thumbnail_url, duration_seconds, created_at')
         .eq('user_id', playerUserId)
         // RECRUITMENT evidence only. Home video posts (kind='post') and Gallery
         // videos (kind='reel') are different products — neither may ever appear
@@ -69,7 +71,7 @@ export default function NativeVideosSection({ playerUserId, readOnly, hasLegacyH
         .in('kind', ['highlight', 'full_match'])
         .order('created_at', { ascending: false })
       if (error) throw error
-      setVideos((data ?? []) as unknown as PlayerVideoRow[])
+      setVideos(((data ?? []) as unknown as PlayerVideoRow[]).filter((v) => !neverArrived(v)))
     } catch (err) {
       logger.error('[NativeVideosSection] fetch failed', err)
       setVideos([])

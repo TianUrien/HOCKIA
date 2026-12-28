@@ -671,6 +671,7 @@ nothing else a person has is frozen by a report. "Open" is `report_still_open()`
 | Reported video its owner deletes | `kept_videos`; the video's own row goes at once, so no list and no new link | same job, from Cloudflare |
 | Video we took down, alone or in a post | its takedown | 30 days after it |
 | Video of a post its owner deleted | nothing | the next night |
+| Video whose file never arrived | a report or a hold | two days after it was started, if Cloudflare says it has nothing (`uploads`, see `supabase/functions/CLOUDFLARE_STREAM.md`) |
 
 `storage-cleanup` answers with `videos: { eligible, removed, failed, skipped }`.
 `failed` is tried again the next night (`kept_videos.attempts`, `last_error`);

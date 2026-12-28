@@ -152,8 +152,10 @@ export function useNativeVideoUpload(onProcessed?: (result: ProcessedResult) => 
       videoId: null,
       transfer: null,
       giveUp: () => {},
-      // Counts only: never the title or the file's name.
-      track: (step) => trackDbEvent('profile_video_upload', 'video', run.videoId ?? undefined, { step, kind }),
+      // Counts and the rounded size only: never the title or the file's name.
+      track: (step) => trackDbEvent('profile_video_upload', 'video', run.videoId ?? undefined, {
+        step, kind, ...(step === 'started' || step === 'finished' ? { mb: Math.max(1, Math.round(file.size / 1024 / 1024)) } : {}),
+      }),
     }
     runRef.current = run
     setPhase('creating')
