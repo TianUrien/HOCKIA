@@ -83,7 +83,7 @@ describe('Hoy', () => {
   it('a red limit, a yearly payment within 30 days, and the monthly look from the 2nd', () => {
     expect(costAttention(data())).toEqual([])
     const d = data({ today: '2027-02-20', limits: [limit(95, 100, { reviewed_on: '2027-02-20' })] })
-    expect(costAttention(d).map((r) => [r.tone, r.title])).toEqual([['red', 'Uno: pedidos: 95 de 100'], ['yellow', 'Gama se renueva el 20 de marzo'], ['yellow', 'Falta confirmar los gastos de febrero']])
+    expect(costAttention(d).map((r) => [r.tone, r.title])).toEqual([['red', 'Uno: pedidos, 95 de 100'], ['yellow', 'Gama se renueva el 20 de marzo'], ['yellow', 'Falta confirmar los gastos de febrero']])
     expect(costAttention(data({ today: '2027-02-01' }))).toEqual([])
     expect(costAttention(data({ costs: [], confirmed_on: null }))).toEqual([])
   })
