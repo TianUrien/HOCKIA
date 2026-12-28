@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { completeDaysOnly, share, shareLabel, shortDay, toWeekly, weekStart } from '@/features/admin/lib/adminCharts'
-import { DonutChartCard } from '@/features/admin/components/charts/DonutChartCard'
+import { GroupBars, TimeBars } from '@/features/admin/components/charts/Bars'
+import { PartsBarCard } from '@/features/admin/components/charts/PartsBarCard'
 import { RankedBarsCard } from '@/features/admin/components/charts/RankedBarsCard'
 
 describe('adminCharts helpers', () => {
@@ -34,15 +35,15 @@ describe('adminCharts helpers', () => {
 })
 
 describe('chart cards', () => {
-  it('DonutChartCard keeps zero slices in the legend and shows the total in the middle', () => {
-    render(<DonutChartCard title="Members by role" slices={[{ label: 'Players', value: 3, color: '#000' }, { label: 'Umpires', value: 0, color: '#111' }]} centerLabel="members" total={4} />)
+  it('PartsBarCard keeps zero slices in the list and shows the total', () => {
+    render(<PartsBarCard title="Members by role" parts={[{ label: 'Players', value: 3, color: '#000' }, { label: 'Umpires', value: 0, color: '#111' }]} totalLabel="members" total={4} />)
     expect(screen.getByText('4')).toBeInTheDocument()
     expect(screen.getByText('Umpires')).toBeInTheDocument()
     expect(screen.getByText('75%')).toBeInTheDocument()
   })
 
-  it('DonutChartCard shows the empty state when everything is zero', () => {
-    render(<DonutChartCard title="Roles" slices={[{ label: 'Open', value: 0, color: '#000' }]} centerLabel="roles" />)
+  it('PartsBarCard shows the empty state when everything is zero', () => {
+    render(<PartsBarCard title="Roles" parts={[{ label: 'Open', value: 0, color: '#000' }]} totalLabel="roles" />)
     expect(screen.getByTestId('chart-empty')).toBeInTheDocument()
   })
 
@@ -53,5 +54,16 @@ describe('chart cards', () => {
     expect(items[0]).toMatch(/^C010/)
     expect(items).toHaveLength(4)
     expect(items[3]).toMatch(/^Other/)
+  })
+
+  it('TimeBars writes every number with its date, newest first, and says when a period is not over', () => {
+    render(<TimeBars title="Sessions" rows={[{ label: '5 Oct', a: 7, b: 1200 }, { label: '12 Oct', a: 0, b: 3, partial: true }]} series={[{ key: 'a', label: 'Up', color: '#000' }, { key: 'b', label: 'Down', color: '#111' }]} />)
+    const region = screen.getByRole('region', { name: 'Sessions, numbers' })
+    expect(within(region).getAllByRole('row').map((r) => r.textContent)).toEqual(['DateUpDown', '12 Oct (in progress)03', '5 Oct71,200'])
+  })
+
+  it('GroupBars writes each number next to its bar', () => {
+    render(<GroupBars rows={[{ label: 'v2', up: 6, down: 1 }]} series={[{ key: 'up', label: 'Yes', color: '#000' }, { key: 'down', label: 'No', color: '#111' }]} />)
+    expect(screen.getByRole('listitem').textContent).toBe('v2Yes6No1')
   })
 })

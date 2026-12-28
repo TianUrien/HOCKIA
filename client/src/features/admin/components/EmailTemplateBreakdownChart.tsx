@@ -1,4 +1,4 @@
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import { GroupBars } from './charts/Bars'
 import { HOCKIA_PRIMARY } from '@/lib/brandTokens'
 
 interface TemplateBreakdown {
@@ -47,20 +47,11 @@ export function EmailTemplateBreakdownChart({ data, loading }: EmailTemplateBrea
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-6">
       <h3 className="text-sm font-semibold text-gray-700 mb-4">Per-Template Breakdown</h3>
-      <ResponsiveContainer width="100%" height={300}>
-        <BarChart data={formatted} layout="vertical">
-          <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-          <XAxis type="number" tick={{ fontSize: 12, fill: '#9ca3af' }} />
-          <YAxis type="category" dataKey="label" width={120} tick={{ fontSize: 12, fill: '#6b7280' }} />
-          <Tooltip
-            contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '13px' }}
-          />
-          <Legend itemSorter={null} wrapperStyle={{ fontSize: '12px' }} />
-          <Bar dataKey="sent" name="Sent" fill={HOCKIA_PRIMARY} radius={[0, 4, 4, 0]} />
-          <Bar dataKey="opened" name="Opened" fill="#3b82f6" radius={[0, 4, 4, 0]} />
-          <Bar dataKey="clicked" name="Clicked" fill="#10b981" radius={[0, 4, 4, 0]} />
-        </BarChart>
-      </ResponsiveContainer>
+      <GroupBars rows={formatted} series={[
+        { key: 'sent', label: 'Sent', color: HOCKIA_PRIMARY },
+        { key: 'opened', label: 'Opened', color: '#3b82f6' },
+        { key: 'clicked', label: 'Clicked', color: '#10b981' },
+      ]} />
     </div>
   )
 }

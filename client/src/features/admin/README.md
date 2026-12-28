@@ -155,7 +155,7 @@ Make sure to set your local user's `app_metadata.is_admin = true` in the local S
 
 ## Opportunities: applications by outcome (2026-12-14)
 
-Admin › Opportunities shows an "Applications by outcome" donut above the table:
+Admin › Opportunities shows an "Applications by outcome" bar above the table:
 Fit (top pick), Offer or signed, Maybe, Not a fit, Waiting for the club, No reply
 (expired), Withdrawn, Role filled. It uses the page filters (status, period,
 country, type, gender, has applications) and counts every matching opportunity,

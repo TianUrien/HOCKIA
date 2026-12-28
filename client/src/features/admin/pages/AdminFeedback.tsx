@@ -19,15 +19,6 @@ import {
   MessageSquare,
   Users,
 } from 'lucide-react'
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from 'recharts'
 import { StatCard } from '../components/StatCard'
 import {
   getFeedbackMetrics,
@@ -44,6 +35,8 @@ import type {
 import { logger } from '@/lib/logger'
 import { formatAdminDate } from '../utils/formatDate'
 import { getRoleBadgeClasses } from '@/lib/roleColors'
+import { TimeBars } from '../components/charts/Bars'
+import { shortDay } from '../lib/adminCharts'
 import { HOCKIA_PRIMARY } from '@/lib/brandTokens'
 
 type DaysFilter = 7 | 30 | 90
@@ -265,23 +258,7 @@ export function AdminFeedback() {
             No feedback in this window.
           </div>
         ) : (
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={metrics.daily} margin={{ top: 5, right: 12, left: -8, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} allowDecimals={false} />
-                <Tooltip contentStyle={{ borderRadius: '0.5rem', fontSize: '12px' }} />
-                <Line
-                  type="monotone"
-                  dataKey="submissions"
-                  stroke={HOCKIA_PRIMARY}
-                  strokeWidth={2}
-                  dot={{ fill: HOCKIA_PRIMARY, r: 3 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <TimeBars title="Daily submissions" rows={metrics.daily.map((d) => ({ ...d, label: shortDay(d.day) }))} series={[{ key: 'submissions', label: 'Submissions', color: HOCKIA_PRIMARY }]} />
         )}
       </div>
 
