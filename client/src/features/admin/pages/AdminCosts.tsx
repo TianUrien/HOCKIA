@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { confirmCosts, getCosts } from '../api/costsApi'
 import { CostPanel } from '../components/portal/CostPanel'
+import { GoToSpot } from '../components/portal/GoToSpot'
 import { LimitPanel } from '../components/portal/LimitPanel'
 import { Card, RowBars, StatusIcon, TitledCard } from '../components/portal/PortalParts'
 import { COSTS_EXPLAIN, aboutUsd, limitRows, monthCard, monthly, needsConfirming, nextText, sourceLabel, usd, type Cost, type CostLimit, type CostsData, type LimitRow } from '../lib/costs'
@@ -38,6 +39,7 @@ export function AdminCosts() {
           </div>
           {data && <button type="button" onClick={() => setOpen({ what: 'cost', cost: null })} className={COST_PRIMARY}>Agregar un gasto</button>}
         </div>
+        <GoToSpot read={state.status} />
         {state.status === 'loading' && <Card><p className="text-[15.5px] text-[#5B5B66]" role="status">Cargando los gastos.</p></Card>}
         {state.status === 'failed' && (
           <Card>
@@ -68,7 +70,7 @@ function Ready({ data, onOpen, reload }: { data: CostsData; onOpen: (open: Open)
           <p className="mt-1 text-[16px] text-[#5B5B66]">Agrega el primero para ver cuánto cuesta Hockia por mes.</p>
         </Card>
       ) : (
-        <TitledCard label="Por mes" explanation={COSTS_EXPLAIN.month}>
+        <TitledCard spot="por-mes" label="Por mes" explanation={COSTS_EXPLAIN.month}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <p><span className="text-[42px] font-extrabold leading-[1.05] tracking-[-0.03em]">{n(Math.round(card.total))}</span> <span className="ml-1 text-[16.5px] text-[#5B5B66]">USD por mes</span></p>
             <p className="text-[16.5px] font-semibold">{card.year}</p>
@@ -81,7 +83,7 @@ function Ready({ data, onOpen, reload }: { data: CostsData; onOpen: (open: Open)
         </TitledCard>
       )}
 
-      <div className="mb-3.5 mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div data-portal-spot="limites" className="mb-3.5 mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <h2 className="text-xl font-bold tracking-[-0.01em]">Límites de cada plan</h2>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] text-[#3F3F49]">
           {(['green', 'yellow', 'red'] as Verdict[]).map((t) => <span key={t} className="flex items-center gap-[7px]"><StatusIcon tone={t} />{t === 'green' ? 'Bien' : t === 'yellow' ? 'Regular' : 'Mal'}</span>)}

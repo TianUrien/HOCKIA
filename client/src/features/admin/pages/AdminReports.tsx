@@ -22,6 +22,7 @@ import {
   type FileHolds, type SafetyData, type SharedDevices,
 } from '../lib/safety'
 import { BlockBars, Card, InfoButton, StatusIcon, type Explanation } from '../components/portal/PortalParts'
+import { GoToSpot } from '../components/portal/GoToSpot'
 import { ReportReview } from '../components/portal/ReportReview'
 
 const Legacy = lazyWithRetry(() => import('./AdminReportsLegacy').then((m) => ({ default: m.AdminReportsLegacy })))
@@ -115,6 +116,8 @@ function Safety() {
         )}
       </div>
 
+      <GoToSpot read={state.status} />
+
       {state.status === 'loading' && <Card><p className="text-[15.5px] text-[#5B5B66]" role="status">Cargando Seguridad.</p></Card>}
 
       {state.status === 'failed' && (
@@ -154,10 +157,10 @@ function Safety() {
   )
 }
 
-function Unreadable({ label }: { label: string }) {
+function Unreadable({ label, spot }: { label: string; spot?: string }) {
   return (
-    <Card>
-      <div className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</div>
+    <Card spot={spot}>
+      <h2 className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</h2>
       <p className="mt-2 text-[19px] font-bold tracking-[-0.01em]">{UNREAD}</p>
       <p className="mt-1 text-[15.5px] text-[#5B5B66]">Vuelve a intentar en unos minutos.</p>
     </Card>
@@ -165,10 +168,10 @@ function Unreadable({ label }: { label: string }) {
 }
 
 function Reports({ data, onReview }: { data: SafetyData; onReview: (id: string) => void }) {
-  if (!data.reports) return <Unreadable label="Reportes sin revisar" />
+  if (!data.reports) return <Unreadable label="Reportes sin revisar" spot="reportes" />
   const { pending, rows } = data.reports
   return (
-    <Card>
+    <Card spot="reportes">
       <h2 className="text-[19px] font-bold tracking-[-0.01em]">{reportsTitle(pending)}</h2>
       {pending === 0 ? (
         <p className="mt-1.5 text-[15.5px] text-[#5B5B66]">Cuando llegue uno, aparece aquí con su plazo.</p>
@@ -249,7 +252,7 @@ function Watch({ data, waiting, holds, onReview }: { data: SafetyData; waiting: 
 function CardHead({ label, explanation, chip }: { label: string; explanation: Explanation; chip?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <div className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</div>
+      <h2 className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</h2>
       <div className="flex items-center gap-3">{chip}<InfoButton explanation={explanation} /></div>
     </div>
   )
@@ -274,11 +277,11 @@ function Bars({ rows }: { rows: { key: string; label: string; n: number; grey?: 
 }
 
 function Spam({ data }: { data: SafetyData }) {
-  if (!data.spam) return <Unreadable label="Spam" />
+  if (!data.spam) return <Unreadable label="Spam" spot="spam" />
   const s = data.spam
   const latest = s.blocks[s.blocks.length - 1]?.n ?? 0
   return (
-    <Card>
+    <Card spot="spam">
       <CardHead
         label="Spam"
         chip={<span className="inline-flex h-[30px] items-center whitespace-nowrap rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">{latest < 30 ? 'Pocos casos' : 'Sin comparación'}</span>}
@@ -361,11 +364,11 @@ function Row({ title, detail, value, to, arrows = false }: { title: string; deta
 }
 
 function Blocks({ data }: { data: SafetyData }) {
-  if (!data.blocks) return <Unreadable label="Bloqueos" />
+  if (!data.blocks) return <Unreadable label="Bloqueos" spot="bloqueos" />
   const b = data.blocks
   const reasons = blockReasons(b.reasons)
   return (
-    <Card>
+    <Card spot="bloqueos">
       <CardHead label="Bloqueos" explanation={{
         title: 'Bloqueos',
         parts: [
@@ -415,10 +418,10 @@ function OtherTotals({ data }: { data: SafetyData }) {
 }
 
 function Controls({ data, shared }: { data: SafetyData; shared: SharedDevices | null | undefined }) {
-  if (!data.controls) return <Unreadable label="Otros controles" />
+  if (!data.controls) return <Unreadable label="Otros controles" spot="controles" />
   const c = data.controls
   return (
-    <Card>
+    <Card spot="controles">
       <CardHead label="Otros controles" explanation={{
         title: 'Otros controles',
         parts: [
