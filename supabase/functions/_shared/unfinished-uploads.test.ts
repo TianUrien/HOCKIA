@@ -7,11 +7,12 @@ const video = (result: unknown) => JSON.stringify({ success: true, result })
 Deno.test('waiting only when Cloudflare says so and the link has ended', () => {
   const past = '2026-12-28T10:00:00Z'
   assertEquals(readStreamState(video({ status: { state: 'pendingupload' }, uploaded: null, uploadExpiry: past }), now), 'waiting')
-  assertEquals(readStreamState(video({ status: { state: 'pendingupload' } }), now), 'waiting')
-  // The link still works, or something arrived, or a date nobody can read: left alone.
+  // As Cloudflare really answers: `uploaded` is the moment the link was made.
+  assertEquals(readStreamState(video({ status: { state: 'pendingupload' }, uploaded: '2026-12-28T09:00:00Z', uploadExpiry: past }), now), 'waiting')
+  // The link still works, or no date, or one nobody can read: left alone.
+  assertEquals(readStreamState(video({ status: { state: 'pendingupload' } }), now), 'unknown')
   assertEquals(readStreamState(video({ status: { state: 'pendingupload' }, uploadExpiry: '2026-12-30T09:00:00Z' }), now), 'unknown')
   assertEquals(readStreamState(video({ status: { state: 'pendingupload' }, uploadExpiry: 'soon' }), now), 'unknown')
-  assertEquals(readStreamState(video({ status: { state: 'pendingupload' }, uploaded: past, uploadExpiry: past }), now), 'unknown')
   for (const state of ['ready', 'queued', 'inprogress', 'downloading', 'error', 'a new one']) {
     assertEquals(readStreamState(video({ status: { state } }), now), 'arrived')
   }
