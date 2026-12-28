@@ -6,7 +6,8 @@
  * A phone that leaves the app cuts the upload: it pauses when the page hides
  * and goes on when it shows again. After the automatic retries fail it is
  * "cut": `resume()` continues from what Cloudflare already has, and so does
- * the phone getting its connection back.
+ * the phone getting its connection back, also while the app was hidden (someone
+ * went to Settings to turn the Wi-Fi on).
  */
 import type { DetailedError, Upload } from 'tus-js-client'
 
@@ -52,7 +53,7 @@ function bindPage() {
   document.addEventListener('visibilitychange', () => {
     for (const one of live) {
       if (document.visibilityState === 'hidden' && one.state() === 'running') one.pause()
-      else if (document.visibilityState === 'visible' && one.state() === 'paused') one.resume()
+      else if (document.visibilityState === 'visible' && (one.state() === 'paused' || (one.state() === 'cut' && navigator.onLine))) one.resume()
     }
   })
   window.addEventListener('online', () => {

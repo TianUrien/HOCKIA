@@ -52,7 +52,10 @@ Point the new account's Stream webhook at `https://ivjkdaylalhsteyyclvl.supabase
 
 - Pieces of 5 MiB (10 MiB above 250 MiB): Cloudflare wants at least 5 MiB and a multiple of 256 KiB.
 - It pauses when the app is hidden and goes on when it is back. After a lost connection it asks
-  Cloudflare what arrived and continues from there, on a tap or when the phone is online again.
+  Cloudflare what arrived and continues from there: on a tap, when the phone is online again, or when
+  the app is opened again with a connection.
+- The link lasts one hour, or longer for a large file (`_shared/stream-upload-plan.ts`: about five hours for 1 GB).
+- After "Done" the phone's media list shows the video as processing until it is ready (`ManageMediaScreen`).
 - A link that expired is asked for again once (profile videos), and the unfinished row is removed.
 - `VideoUploadSheet` asks before it stops. An overlay that answers Back or Escape with a question calls
   `noteBackAnswered()` (`lib/nativeBack.ts`); without it Android's Back would leave the screen.

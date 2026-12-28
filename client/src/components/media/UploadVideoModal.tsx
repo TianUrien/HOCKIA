@@ -5,7 +5,7 @@ import { useAuthStore } from '@/lib/auth'
 import Input from '../Input'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
 import { useKeepFocusedFieldInside } from '@/hooks/useKeyboardInset'
-import { useNativeVideoUpload } from '@/hooks/useNativeVideoUpload'
+import { useNativeVideoUpload, type ProcessedResult } from '@/hooks/useNativeVideoUpload'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { fullMatchVisibilityOf } from '@/lib/recruiter'
@@ -19,6 +19,7 @@ import { VideoUploadSheet } from './VideoUploadSheet'
  * the video has arrived, closing calls onUploaded with its id.
  */
 export interface UploadedVideoInfo {
+  title: string
   file: File
   kind: 'highlight' | 'full_match'
   visibility: 'public' | 'recruiters'
@@ -31,7 +32,7 @@ interface UploadVideoModalProps {
   onUploaded: (videoId: string, info: UploadedVideoInfo) => void
   kind?: 'highlight' | 'full_match'
   /** It is ready, or failed, maybe long after the window was closed: read the list again. */
-  onProcessed?: () => void
+  onProcessed?: (result: ProcessedResult) => void
 }
 
 export default function UploadVideoModal({ isOpen, onClose, onUploaded, onProcessed, kind = 'highlight' }: UploadVideoModalProps) {
@@ -100,7 +101,7 @@ export default function UploadVideoModal({ isOpen, onClose, onUploaded, onProces
     const id = arrivedRef.current
     arrivedRef.current = null
     onClose()
-    if (id && file) onUploaded(id, { file, kind, visibility })
+    if (id && file) onUploaded(id, { title: title.trim(), file, kind, visibility })
   }
 
   if (uploading) {

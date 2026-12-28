@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ExternalLink, Film, Lock, Trash2, Upload, Video, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, Clock, ExternalLink, Film, Lock, Trash2, Upload, Video, X } from 'lucide-react'
 import { DetailNavBar } from '@/components/ui/DetailNavBar'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { buttonClassName } from '@/components/ui/buttonClasses'
@@ -69,6 +69,23 @@ function VideoCard({ video, onPlay, onVisibility, onDelete }: { video: ProfileVi
   )
 }
 
+/** Uploaded, not playable yet (or it could not be prepared). */
+function PreparingCard({ video, failed, onDelete }: { video: ProfileVideo; failed: boolean; onDelete: () => void }) {
+  const t = useMediaT()
+  return (
+    <div className="flex gap-3">
+      <span className="flex h-[72px] w-[120px] shrink-0 items-center justify-center rounded-card bg-surface-grouped text-ink-3"><Clock className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-row font-semibold text-ink-1">{video.title}</p>
+        <p className="text-secondary text-ink-2" role="status">{failed ? t('nativeVideos.processingFailed') : t('nativeVideos.processing')}</p>
+      </div>
+      <button type="button" onClick={onDelete} aria-label={t('manageMedia.deleteVideo', { title: video.title })} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 before:absolute before:-inset-1 before:content-['']">
+        <Trash2 className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
 function Section({ title, count, action, onAction, secondary, onSecondary, children }: { title: string; count?: number; action?: string; onAction?: () => void; secondary?: string; onSecondary?: () => void; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
@@ -105,6 +122,8 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
   // Photos just added: offered once for a Home post (founder 2026-11-18).
   const [shareFiles, setShareFiles] = useState<File[]>([])
   const [shareVideo, setShareVideo] = useState<File | null>(null)
+  // The video just sent: it is not in the list until Cloudflare has prepared it.
+  const [sent, setSent] = useState<(ProfileVideo & { failed: boolean }) | null>(null)
   const [reordering, setReordering] = useState(false)
   const [draftOrder, setDraftOrder] = useState<GalleryPhoto[] | null>(null)
   // Reorder mode stages EVERYTHING — moves and deletes — until Done; Cancel
@@ -118,6 +137,8 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
   const highlights = useMemo(() => videos.videos.filter((v) => v.kind === 'highlight').flatMap((v) => (localVideos[v.id] === null ? [] : [{ ...v, ...(localVideos[v.id] ?? {}) }])), [videos.videos, localVideos])
   const fullMatches = useMemo(() => videos.videos.filter((v) => v.kind === 'full_match').flatMap((v) => (localVideos[v.id] === null ? [] : [{ ...v, ...(localVideos[v.id] ?? {}) }])), [videos.videos, localVideos])
   const legacyHighlight = profile?.highlight_video_url ?? null
+  const preparing = sent && localVideos[sent.id] !== null && !videos.videos.some((v) => v.id === sent.id) ? sent : null
+  const preparingRow = preparing && <PreparingCard video={preparing} failed={preparing.failed} onDelete={() => setPending({ kind: 'video', video: preparing })} />
   const shownPhotos = draftOrder ?? gallery.photos
 
   const setVisibility = async (video: ProfileVideo, visibility: 'public' | 'recruiters') => {
@@ -205,12 +226,13 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
 
       <div className="flex flex-col gap-7 px-5 pt-2">
         {!photosOnly && <>
-        <Section title={t('manageMedia.highlightSection')} action={highlights.length || legacyHighlight ? t('manageMedia.highlightAdd') : undefined} onAction={() => setUploadKind('highlight')}>
+        <Section title={t('manageMedia.highlightSection')} action={highlights.length || legacyHighlight || preparing?.kind === 'highlight' ? t('manageMedia.highlightAdd') : undefined} onAction={() => setUploadKind('highlight')}>
           <ShareToHomePrompt video={shareVideo} onDone={() => setShareVideo(null)} />
           {videos.loading ? (
             <div className="h-[72px] animate-pulse rounded-card bg-surface-grouped" />
           ) : (
             <>
+              {preparing?.kind === 'highlight' && preparingRow}
               {highlights.map((v) => <VideoCard key={v.id} video={v} onPlay={() => setPlaying(v)} onVisibility={() => setVisibilityFor(v)} onDelete={() => setPending({ kind: 'video', video: v })} />)}
               {legacyHighlight && (
                 <div className="flex items-center gap-3">
@@ -219,7 +241,7 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
                   <button type="button" onClick={() => setPending({ kind: 'legacy' })} aria-label={t('manageMedia.removeLinked')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 before:absolute before:-inset-1 before:content-['']"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
                 </div>
               )}
-              {!highlights.length && !legacyHighlight && (
+              {!highlights.length && !legacyHighlight && preparing?.kind !== 'highlight' && (
                 <button type="button" onClick={() => setUploadKind('highlight')} className="flex items-center gap-3.5 rounded-card border border-dashed border-line p-4 text-left">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-grouped text-ink-2"><Film className="h-5 w-5" strokeWidth={1.8} /></span>
                   <span className="min-w-0"><span className="block text-row font-semibold text-ink-1">{t('manageMedia.uploadHighlight')}</span><span className="block text-secondary text-ink-2">{t('manageMedia.uploadHighlightHint')}</span></span>
@@ -229,7 +251,7 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
           )}
         </Section>
 
-        <Section title={t('manageMedia.fullMatchSection')} action={fullMatches.length || fullGames.videos.length ? t('manageMedia.fullMatchAdd') : undefined} onAction={() => setFullMatchChoice(true)}>
+        <Section title={t('manageMedia.fullMatchSection')} action={fullMatches.length || fullGames.videos.length || preparing?.kind === 'full_match' ? t('manageMedia.fullMatchAdd') : undefined} onAction={() => setFullMatchChoice(true)}>
           {/* The player's master switch (profiles.full_match_visibility) —
               one place to change who can watch every full match. */}
           <button type="button" onClick={() => navigate('/settings/privacy')} className="flex min-h-11 w-full items-center gap-2.5 rounded-card bg-surface-grouped px-3.5 py-2.5 text-left" data-testid="manage-media-full-match-audience">
@@ -240,6 +262,7 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" strokeWidth={2} aria-hidden="true" />
           </button>
+          {preparing?.kind === 'full_match' && preparingRow}
           {fullMatches.map((v) => <VideoCard key={v.id} video={v} onPlay={() => setPlaying(v)} onVisibility={() => setVisibilityFor(v)} onDelete={() => setPending({ kind: 'video', video: v })} />)}
           {fullGames.videos.map((l) => (
             <div key={l.id} className="flex items-center gap-3">
@@ -248,7 +271,7 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
               <button type="button" onClick={() => setPending({ kind: 'link', link: l })} aria-label={l.match_title ? t('manageMedia.deleteLinkNamed', { title: l.match_title }) : t('manageMedia.deleteLink')} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 before:absolute before:-inset-1 before:content-['']"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
             </div>
           ))}
-          {!fullMatches.length && !fullGames.videos.length && !videos.loading && (
+          {!fullMatches.length && !fullGames.videos.length && !videos.loading && preparing?.kind !== 'full_match' && (
             // The one highlighted empty slot (Figma 145:758): dashed, brand soft.
             <button type="button" onClick={() => setFullMatchChoice(true)} className="flex items-center gap-3.5 rounded-card border border-dashed border-brand-primary bg-brand-soft p-4 text-left" data-testid="media-full-match-empty">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-white text-brand-primary"><Upload className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" /></span>
@@ -295,7 +318,7 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
         </Section>
       </div>
 
-      <UploadVideoModal isOpen={uploadKind !== null} kind={uploadKind ?? 'highlight'} onClose={() => setUploadKind(null)} onUploaded={(_id, info) => { setUploadKind(null); setShareVideo(shareableVideo(info)); clearProfileScrollCache(profileId); void videos.reload() }} onProcessed={() => { clearProfileScrollCache(profileId); void videos.reload() }} />
+      <UploadVideoModal isOpen={uploadKind !== null} kind={uploadKind ?? 'highlight'} onClose={() => setUploadKind(null)} onUploaded={(id, info) => { setUploadKind(null); setSent({ id, title: info.title, kind: info.kind, visibility: info.visibility, durationSeconds: null, failed: false }); setShareVideo(shareableVideo(info)); clearProfileScrollCache(profileId); void videos.reload() }} onProcessed={({ videoId, status }) => { if (status === 'errored') setSent((v) => (v?.id === videoId ? { ...v, failed: true } : v)); clearProfileScrollCache(profileId); void videos.reload() }} />
       <FullGameVideoFormModal
         isOpen={linkForm.open}
         initialValue={linkForm.edit}

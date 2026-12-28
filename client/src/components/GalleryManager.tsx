@@ -814,14 +814,11 @@ export default function GalleryManager({
                 {(videoPhase === 'uploading' || videoPhase === 'cut') && (
                   <span className="flex items-center gap-3">
                     <span className="text-sm text-gray-500">{t('galleryManager.percent', { progress: videoProgress })}</span>
-                    {videoPhase === 'cut' && (
-                      <button type="button" onClick={resumeVideo} className="text-sm font-semibold text-brand-text">
-                        {t('uploadVideo.keepUploading')}
+                    {videoPhase === 'uploading' && (
+                      <button type="button" onClick={cancelVideo} className="text-sm font-medium text-gray-500 hover:text-gray-700">
+                        {t('galleryManager.cancelVideo')}
                       </button>
                     )}
-                    <button type="button" onClick={cancelVideo} className="text-sm font-medium text-gray-500 hover:text-gray-700">
-                      {t('galleryManager.cancelVideo')}
-                    </button>
                   </span>
                 )}
               </div>
@@ -832,6 +829,12 @@ export default function GalleryManager({
                   className="progress-bar h-2 w-full rounded-full text-hockia-primary"
                 />
               </div>
+              {videoPhase === 'cut' && (
+                <div className="mt-1 flex items-center justify-between gap-3">
+                  <button type="button" onClick={resumeVideo} className="min-h-11 text-sm font-semibold text-brand-text">{t('uploadVideo.keepUploading')}</button>
+                  <button type="button" onClick={cancelVideo} className="min-h-11 text-sm font-medium text-gray-500 hover:text-gray-700">{t('galleryManager.cancelVideo')}</button>
+                </div>
+              )}
             </>
           )}
         </div>

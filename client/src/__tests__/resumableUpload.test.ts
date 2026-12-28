@@ -77,6 +77,22 @@ describe('a lost connection', () => {
     expect(made).toHaveLength(3)
   })
 
+  it('goes on when the connection came back while the app was hidden, and only if it did', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const { upload } = await start()
+    made[0].opts.onError(lost('PATCH', 0))
+    page('hidden'); page('visible')
+    expect(made).toHaveLength(1)
+    page('hidden')
+    online.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    expect(made).toHaveLength(1)
+    page('visible')
+    await vi.waitFor(() => expect(made).toHaveLength(2))
+    upload.stop()
+    online.mockRestore()
+  })
+
   it('tells an expired link from a bad connection', async () => {
     for (const [status, method, expired] of [[404, 'HEAD', true], [400, 'HEAD', true], [429, 'HEAD', false], [503, 'HEAD', false], [404, 'PATCH', false]] as const) {
       made.length = 0

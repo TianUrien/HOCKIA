@@ -92,7 +92,10 @@ interface Run {
   track: (step: string) => void
 }
 
-export function useNativeVideoUpload(onProcessed?: () => void) {
+/** What became of a video after it arrived. */
+export type ProcessedResult = { videoId: string; status: 'ready' | 'errored' }
+
+export function useNativeVideoUpload(onProcessed?: (result: ProcessedResult) => void) {
   const [phase, setPhase] = useState<UploadPhase>('idle')
   const [progress, setProgress] = useState(0) // 0..100
   /** Cut with something already kept by Cloudflare. */
@@ -129,7 +132,7 @@ export function useNativeVideoUpload(onProcessed?: () => void) {
         if (status === 'errored') setError(tCommon('upload.errors.processingFailed'))
         setPhase(status === 'ready' ? 'ready' : 'error')
       }
-      processedRef.current?.()
+      processedRef.current?.({ videoId, status })
       return status
     }
     return 'slow'
