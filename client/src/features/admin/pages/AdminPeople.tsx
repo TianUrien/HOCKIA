@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { getUsers } from '../api/portalApi'
-import { MIN_CASES, n, percent } from '../lib/portal'
+import { MIN_CASES, n, noColour, percent } from '../lib/portal'
 import {
   SIGNUP_GOAL, ageCard, countriesCard, countryName, devicesCard, joinedCard, knownOrigin, memberMonths, originsCard, playersCard, playersPerClub, reminderRows, roleRows,
   rolesCard, signupCard, type MixRow, type UsersData,
@@ -95,7 +95,7 @@ function Joined({ months, j, today }: { months: UsersData['months']; j: UsersDat
   if (!months) return <Unread label="Miembros nuevos" />
   const card = j && joinedCard(j)
   return (
-    <TitledCard label="Miembros nuevos" title={card?.title} explanation={WHY.months} chip={card && <Chip tone={card.verdict} against="before" empty="Sin comparación" />}>
+    <TitledCard label="Miembros nuevos" title={card?.title} explanation={WHY.months} chip={card && <Chip tone={card.verdict} against="before" empty={noColour(j?.before)} />}>
       <MonthBars bars={memberMonths(months, today)} />
       <p className={`${sub} mt-3`}>* Hasta hoy.</p>
     </TitledCard>
@@ -184,8 +184,8 @@ function Players({ p }: { p: UsersData['players'] }) {
   const card = playersCard(p)
   const row = (r: MixRow) => ({ key: r.label, cells: [
     r.label,
-    <span key="n" className="font-normal text-[#5B5B66]">{n(r.n)}</span>,
-    r.verdict ? <Judged key="h" value={percent(r.n, card.total) ?? ''} tone={r.verdict} /> : percent(r.n, card.total),
+    card.few ? '' : <span key="n" className="font-normal text-[#5B5B66]">{n(r.n)}</span>,
+    card.few ? n(r.n) : r.verdict ? <Judged key="h" value={percent(r.n, card.total) ?? ''} tone={r.verdict} /> : percent(r.n, card.total),
     r.wanted == null || p.open_roles < MIN_CASES ? '' : percent(r.wanted, p.open_roles),
   ] })
   return (
