@@ -163,7 +163,7 @@ export default function UploadVideoModal({ isOpen, onClose, onUploaded, kind = '
                 <span className="text-sm font-semibold text-gray-900">
                   {file ? file.name : t('uploadVideo.chooseFile')}
                 </span>
-                <span className="text-xs text-gray-500">{t('uploadVideo.fileLimits')}</span>
+                <span className="text-xs text-gray-500">{kind === 'full_match' ? t('uploadVideo.limitsFullMatch') : t('uploadVideo.limitsHighlight')}</span>
               </button>
               <input ref={fileInputRef} type="file" accept="video/mp4,video/quicktime,video/webm,video/x-m4v" className="hidden" onChange={onPickFile} />
 
