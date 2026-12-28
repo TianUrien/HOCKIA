@@ -12,7 +12,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { toWithTypedText } from '@/lib/typedTextParams'
 import { ArrowLeft, Menu, X, Search, Loader2 } from 'lucide-react'
 import { searchProfiles } from '../api/adminApi'
-import { getToday } from '../api/portalApi'
+import { getToday, onTodayChanged } from '../api/portalApi'
 import { SECTIONS, sectionOf } from '../lib/portal'
 import type { AdminProfileListItem } from '../types'
 import RolePlaceholder from '@/components/RolePlaceholder'
@@ -42,15 +42,21 @@ export function AdminLayout() {
   }, [])
 
   // Reports waiting for review, for the badge on Seguridad. Read again on each
-  // page change (one shared answer per minute); a failed read shows no badge.
+  // page change (one shared answer per minute) and after each decision; a failed
+  // read shows no badge.
   const [reportsPending, setReportsPending] = useState(0)
   useEffect(() => {
     let live = true
-    getToday().then(
-      (today) => { if (live) setReportsPending(today.attention?.reports_pending ?? 0) },
-      () => { if (live) setReportsPending(0) },
-    )
-    return () => { live = false }
+    let latest: ReturnType<typeof getToday>
+    const read = () => {
+      const asked = latest = getToday()
+      // An answer from before the decision may arrive last: it is ignored.
+      const show = (count: number) => { if (live && asked === latest) setReportsPending(count) }
+      asked.then((today) => show(today.attention?.reports_pending ?? 0), () => show(0))
+    }
+    read()
+    const stop = onTodayChanged(read)
+    return () => { live = false; stop() }
   }, [location.pathname])
 
   const [searchQuery, setSearchQuery] = useState('')

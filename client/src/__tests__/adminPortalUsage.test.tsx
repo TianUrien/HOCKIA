@@ -57,7 +57,7 @@ describe('what they do', () => {
     const card = doingSection(DATA.doing!, DATA.doing_before)
     expect(card.title).toBe('Escriben menos: el 26% mandó un mensaje. El mes anterior, el 31%')
     expect(card.rows.map((r) => [r.label, r.share.text, r.share.tone])).toEqual([['Miraron una oportunidad', '75%', 'green'], ['Miraron perfiles', '60%', 'green'], ['Abrieron Hockia AI', '41%', null],
-      ['Se postularon', '28%', 'green'], ['Mandaron un mensaje', '26%', 'yellow'], ['Pidieron una amistad', '14%', 'green'], ['Publicaron en Home', '10%', 'green']])
+      ['Se postularon', '28%', 'green'], ['Mandaron un mensaje', '26%', 'yellow'], ['Pidieron una amistad', '14%', 'green'], ['Publicaron en Inicio', '10%', 'green']])
     expect(card.rows[2].noBefore).toBe('Es nueva')
   })
   it('nothing worse, and too few', () => {

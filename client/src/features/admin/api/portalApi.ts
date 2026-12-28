@@ -13,10 +13,20 @@ import type { TodayData } from '../lib/portal'
 import type { CountriesData, GenderData, UsersData } from '../lib/people'
 import type { FileHolds, ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
 
-/** A decision changed what the menu badge counts. */
-export function clearTodayCache(): void { cached = null }
-
 let cached: { at: number; value: Promise<TodayData> } | null = null
+const watchers = new Set<() => void>()
+
+/** A decision changed what the menu badge counts: whoever shows it reads again. */
+export function clearTodayCache(): void {
+  cached = null
+  watchers.forEach((read) => read())
+}
+
+/** Calls `read` after each decision, until the returned function is called. */
+export function onTodayChanged(read: () => void): () => void {
+  watchers.add(read)
+  return () => { watchers.delete(read) }
+}
 
 /**
  * Hoy's numbers. The menu badge and the page ask in the same second, so one
@@ -92,7 +102,7 @@ export const getReportDetail = (reportId: string) => call<ReportDetail>('admin_g
 
 export async function actOnReport(reportId: string, action: ReportAction, reason: string): Promise<void> {
   await call('admin_act_on_report', { p_report_id: reportId, p_action: action, p_reason: reason })
-  cached = null // the menu badge counts waiting reports
+  clearTodayCache() // the menu badge counts waiting reports
 }
 
 export const markWatchAccount = (profileId: string, verdict: 'not_spam' | 'looked', note: string) =>
