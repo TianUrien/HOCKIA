@@ -13,6 +13,7 @@ import {
 } from '../lib/people'
 import { PEOPLE_EXPLAIN as WHY } from '../lib/peopleExplanations'
 import { Chip, ColourLegend, DataTable, Judged, Meter, MonthBars, PageState, RowBars, Share, SplitBar, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
+import { GoToSpot } from '../components/portal/GoToSpot'
 import { usePortalRead } from '../hooks/usePortalRead'
 
 const sub = 'mt-1 text-[16px] leading-[1.45] text-[#5B5B66]'
@@ -24,6 +25,7 @@ export function AdminPeople() {
     <div className="text-[#17171C]" data-testid="admin-people">
       <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">Usuarios</h1>
       <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">Todas las personas y clubes que se registraron en Hockia.</p>
+      <GoToSpot read={data ? 'ready' : failed ? 'failed' : 'loading'} />
       <ColourLegend />
       {data ? <Ready d={data} /> : <PageState failed={failed} retry={retry} />}
       <p className="mt-6 text-[15.5px] text-[#5B5B66]">
@@ -52,12 +54,12 @@ function Ready({ d }: { d: UsersData }) {
           <>
             <SignUp s={d.signup} />
             {unfinished ? (
-              <TitledCard label="Registro sin terminar" title={unfinished.total === 1 ? '1 persona o club' : `${n(unfinished.total)} personas y clubes`} explanation={WHY.unfinished}>
+              <TitledCard spot="sin-terminar" label="Registro sin terminar" title={unfinished.total === 1 ? '1 persona o club' : `${n(unfinished.total)} personas y clubes`} explanation={WHY.unfinished}>
                 <h3 className="mt-3 text-[16.5px] font-bold">Recordatorios que recibió cada uno</h3>
                 <RowBars rows={reminderRows(unfinished)} of={unfinished.total} />
                 {unfinished.total > 0 && <Link to="/admin/directory?status=unfinished" className={pillLink}>Ver quiénes son</Link>}
               </TitledCard>
-            ) : <Unread label="Registro sin terminar" />}
+            ) : <Unread label="Registro sin terminar" spot="sin-terminar" />}
             <Origins o={d.origins} j={d.joined} />
             <Joined months={d.months} j={d.joined} today={d.today} />
             <Players p={d.players} />
@@ -79,10 +81,10 @@ function Columns({ left, right }: { left: ReactNode; right: ReactNode }) {
 }
 
 function Roles({ r }: { r: UsersData['roles'] }) {
-  if (!r) return <Unread label="Por rol" />
+  if (!r) return <Unread label="Por rol" spot="roles" />
   const card = rolesCard(r)
   return (
-    <TitledCard label="Por rol" title={card.title} explanation={WHY.roles}>
+    <TitledCard spot="roles" label="Por rol" title={card.title} explanation={WHY.roles}>
       <RowBars rows={roleRows(r)} of={card.total} />
       <p className="mt-4 border-t border-[#ECECF1] pt-4 text-[16px] leading-[1.45]">
         Es una mezcla: ningún porcentaje es bueno ni malo solo.{card.perClub && <> Lo que cuenta es que haya clubes para tantos jugadores: hoy hay <b>{card.perClub}</b>.</>}
@@ -134,11 +136,11 @@ function SignUp({ s }: { s: UsersData['signup'] }) {
 }
 
 function Origins({ o, j }: { o: UsersData['origins']; j: UsersData['joined'] }) {
-  if (!o) return <Unread label="Cómo llegaron en 30 días" />
+  if (!o) return <Unread label="Cómo llegaron en 30 días" spot="como-llegaron" />
   const card = originsCard(o)
   const known = j && knownOrigin(j)
   return (
-    <TitledCard label="Cómo llegaron en 30 días" title={known?.title ?? card.title} explanation={WHY.origins} chip={known && <Chip tone={known.verdict} against="before" empty="Sin comparación" />}>
+    <TitledCard spot="como-llegaron" label="Cómo llegaron en 30 días" title={known?.title ?? card.title} explanation={WHY.origins} chip={known && <Chip tone={known.verdict} against="before" empty="Sin comparación" />}>
       {known?.before && <p className={sub}>{known.before}</p>}
       <RowBars rows={card.rows} of={card.total} />
       <Todo text={card.todo} />
@@ -147,10 +149,10 @@ function Origins({ o, j }: { o: UsersData['origins']; j: UsersData['joined'] }) 
 }
 
 function Age({ a }: { a: UsersData['age'] }) {
-  if (!a) return <Unread label="Edad confirmada" />
+  if (!a) return <Unread label="Edad confirmada" spot="edad" />
   const card = ageCard(a)
   return (
-    <TitledCard label="Edad confirmada" title={card.title} explanation={WHY.age} chip={<Chip tone={card.verdict} against="goal" say={card.verdict ? GOAL_WORDS[card.verdict] : undefined} />}>
+    <TitledCard spot="edad" label="Edad confirmada" title={card.title} explanation={WHY.age} chip={<Chip tone={card.verdict} against="goal" say={card.verdict ? GOAL_WORDS[card.verdict] : undefined} />}>
       {card.value != null && (
         <div className="relative mt-3 h-[30px]" aria-hidden="true">
           <div className="absolute left-0 top-2 h-3.5 rounded-l-[7px] bg-[#F6B5B5]" style={{ width: 'calc(75% - 2px)' }} />
@@ -165,10 +167,10 @@ function Age({ a }: { a: UsersData['age'] }) {
 }
 
 function Devices({ v }: { v: UsersData['devices'] }) {
-  if (!v) return <Unread label="Desde qué dispositivo entran" />
+  if (!v) return <Unread label="Desde qué dispositivo entran" spot="dispositivos" />
   const card = devicesCard(v)
   return (
-    <TitledCard label="Desde qué dispositivo entran" title={card.title} explanation={WHY.devices} chip={<Chip tone={null} against="before" empty="Sin comparación" />}>
+    <TitledCard spot="dispositivos" label="Desde qué dispositivo entran" title={card.title} explanation={WHY.devices} chip={<Chip tone={null} against="before" empty="Sin comparación" />}>
       <p className={sub}>De los {n(card.known)} que entraron en 30 días y sabemos con qué. Una persona puede usar más de uno.</p>
       <RowBars rows={card.rows} of={card.known} />
       {v.unknown > 0 && <p className={sub}>{v.unknown === 1 ? 'De otra persona' : `De otros ${n(v.unknown)}`} no sabemos el dispositivo.</p>}

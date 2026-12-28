@@ -12,6 +12,7 @@ import {
   returnGoal, returnNote, signingsGoal, signingsNote, type Goal, type GoalsData,
 } from '../lib/goals'
 import { BRAND_PILOT, GOAL_EXPLAIN, PLAYER_PLAN, publishAgainExplanation } from '../lib/goalExplanations'
+import { GoToSpot } from '../components/portal/GoToSpot'
 import { Card, Chip, ColourLegend, InfoButton, Meter, MonthBars, RowBars, Unread, type Explanation } from '../components/portal/PortalParts'
 
 type State = { today: TodayData | null; goals: GoalsData | null } | null
@@ -59,11 +60,12 @@ function Ready({ today, goals }: { today: TodayData | null; goals: GoalsData | n
   return (
     <>
       <p className="mb-5 mt-1.5 text-[16.5px] text-[#5B5B66]">{goalsSummary([signings, answers, back, publishers].map((g) => g?.verdict ?? null), 2)}</p>
+      <GoToSpot read="ready" />
       <ColourLegend />
 
       <div className="grid gap-[18px] lg:grid-cols-2">
         {signings ? (
-          <GoalCard label="Jugadores que ficharon por un club" goal={signings} goalNote={`, en ${GOAL_COUNTRIES} países`} explanation={GOAL_EXPLAIN.signings(live)} chart="El camino hasta un fichaje" note={signingsNote(today?.signings?.accepted_unconfirmed ?? 0)}>
+          <GoalCard spot="fichajes" label="Jugadores que ficharon por un club" goal={signings} goalNote={`, en ${GOAL_COUNTRIES} países`} explanation={GOAL_EXPLAIN.signings(live)} chart="El camino hasta un fichaje" note={signingsNote(today?.signings?.accepted_unconfirmed ?? 0)}>
             {goals?.path && (
               <RowBars of={goals.path.applications} rows={[
                 { label: 'Postulaciones', n: goals.path.applications },
@@ -73,7 +75,7 @@ function Ready({ today, goals }: { today: TodayData | null; goals: GoalsData | n
               ]} />
             )}
           </GoalCard>
-        ) : <Unread label="Jugadores que ficharon por un club" />}
+        ) : <Unread label="Jugadores que ficharon por un club" spot="fichajes" />}
 
         {answers ? (
           <GoalCard label="Postulaciones respondidas en 14 días" goal={answers} explanation={GOAL_EXPLAIN.answers(live)} chart="Porcentaje de respondidas, por mes" note={answerBars && answersNote(answerBars)}>
@@ -117,11 +119,11 @@ function FewCases() {
 }
 
 /** `children`: the chart. Missing when only its own read failed: the headline still shows. */
-function GoalCard({ label, goal, goalNote, explanation, chart, note, children }: { label: string; goal: Goal; goalNote?: string; explanation: Explanation; chart: string; note: string | null; children: ReactNode }) {
+function GoalCard({ spot, label, goal, goalNote, explanation, chart, note, children }: { spot?: string; label: string; goal: Goal; goalNote?: string; explanation: Explanation; chart: string; note: string | null; children: ReactNode }) {
   const sign = goal.percent ? '%' : ''
   const now = `Hoy: ${goal.value == null ? goal.unit : `${n(goal.value)}${sign}`}. Meta: ${n(goal.goal)}${sign}`
   return (
-    <Card>
+    <Card spot={spot}>
       <Head label={label} chip={<Chip tone={goal.verdict} against="goal" short />} explanation={{ ...explanation, now }} />
       <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
         {goal.value != null && <span className="text-[46px] font-extrabold leading-[1.1] tracking-[-0.03em]">{n(goal.value)}{sign}</span>}

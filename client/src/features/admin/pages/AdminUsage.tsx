@@ -9,6 +9,7 @@ import { MIN_CASES, blockLabels, n, type TodayData } from '../lib/portal'
 import { USAGE_EXPLAIN as WHY, aiSection, chatsSection, deletedSection, doingSection, openedLine, pushSection, weeksSection, type UsageData } from '../lib/usagePage'
 import { Chip, ColourLegend, CompareTable, PageState, RateBars, RowBars, ShareBars, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
 import { Before, ReturnCard } from '../components/portal/ReturnCard'
+import { GoToSpot } from '../components/portal/GoToSpot'
 import { usePortalRead } from '../hooks/usePortalRead'
 
 const sub = 'mt-1 text-[16px] leading-[1.45] text-[#5B5B66]'
@@ -28,6 +29,7 @@ export function AdminUsage() {
     <div className="text-[#17171C]" data-testid="admin-usage">
       <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">Uso</h1>
       <p className="mb-5 mt-1.5 text-[16.5px] text-[#5B5B66]">{openedLine(data?.d.doing ?? null)}</p>
+      <GoToSpot read={data ? 'ready' : failed ? 'failed' : 'loading'} />
       {data ? <Ready {...data} /> : <PageState failed={failed} retry={retry} />}
     </div>
   )
@@ -87,10 +89,10 @@ function DoingCard({ d, before }: { d: UsageData['doing']; before: UsageData['do
 }
 
 function Push({ p }: { p: UsageData['push'] }) {
-  if (!p) return <Unread label="Notificaciones del teléfono" />
+  if (!p) return <Unread label="Notificaciones del teléfono" spot="notificaciones" />
   const card = pushSection(p)
   return (
-    <TitledCard label="Notificaciones del teléfono" title={card.title} explanation={WHY.push} chip={card.chip && <Chip tone={card.chip.tone} against="before" say={card.chip.say} brief={card.chip.brief} />}>
+    <TitledCard spot="notificaciones" label="Notificaciones del teléfono" title={card.title} explanation={WHY.push} chip={card.chip && <Chip tone={card.chip.tone} against="before" say={card.chip.say} brief={card.chip.brief} />}>
       <p className={sub}>De los que usaron la app en 30 días.{card.all != null && ` En todo Hockia: ${card.all}%.`}</p>
       <ShareBars rows={card.rows.map((r) => ({ label: r.name, part: r.part, whole: r.whole, rate: r.rate, tone: r.tone }))} />
       <Todo text={card.todo} />
@@ -99,10 +101,10 @@ function Push({ p }: { p: UsageData['push'] }) {
 }
 
 function Ai({ a, opened }: { a: UsageData['ai']; opened: number | null }) {
-  if (!a) return <Unread label="Hockia AI" />
+  if (!a) return <Unread label="Hockia AI" spot="hockia-ai" />
   const card = aiSection(a, opened)
   return (
-    <TitledCard label="Hockia AI" title={card.title} explanation={WHY.ai} chip={<Before card={card} />}>
+    <TitledCard spot="hockia-ai" label="Hockia AI" title={card.title} explanation={WHY.ai} chip={<Before card={card} />}>
       {card.detail && <p className={sub}>{card.detail}</p>}
       {card.news && <p className="mt-3 text-[16px] leading-[1.45] text-[#5B5B66]">{card.news}</p>}
     </TitledCard>
@@ -110,13 +112,13 @@ function Ai({ a, opened }: { a: UsageData['ai']; opened: number | null }) {
 }
 
 function Deleted({ x }: { x: UsageData['deleted'] }) {
-  if (!x) return <Unread label="Cuentas eliminadas" />
+  if (!x) return <Unread label="Cuentas eliminadas" spot="eliminadas" />
   const card = deletedSection(x)
   const half = Math.ceil(card.rows.length / 2)
   const max = Math.max(1, ...card.rows.map((r) => r.n))
   const of = x.total >= MIN_CASES ? x.total : undefined
   return (
-    <TitledCard label="Cuentas eliminadas" title={card.title} explanation={WHY.deleted} chip={<Chip tone={null} against="before" />}>
+    <TitledCard spot="eliminadas" label="Cuentas eliminadas" title={card.title} explanation={WHY.deleted} chip={<Chip tone={null} against="before" />}>
       <p className={sub}>{card.detail}</p>
       <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
         {[card.rows.slice(0, half), card.rows.slice(half)].map((rows, i) => rows.length > 0 && <RowBars key={i} rows={rows} of={of} max={max} />)}
