@@ -327,7 +327,8 @@ export function ColourLegend() {
 export function Judged({ value, tone }: { value: string; tone: Verdict | null }) {
   return (
     <span className={`inline-flex h-[30px] items-center gap-[7px] whitespace-nowrap rounded-full pr-[13px] text-[15.5px] font-bold ${tone ? `pl-[9px] ${CHIP[tone]}` : 'bg-[#ECECF1] pl-[13px] text-[#4A4A55]'}`}>
-      {tone && <StatusIcon tone={tone} />}
+      {/* The empty space gives the chip the baseline of its number, not of its icon. */}
+      {tone && <span className="inline-flex items-center before:w-0 before:whitespace-pre before:content-['_']"><StatusIcon tone={tone} /></span>}
       {value}
       {tone && <span className="sr-only">, {tone === 'green' ? 'bien' : tone === 'yellow' ? 'regular' : 'mal'}</span>}
     </span>
@@ -357,16 +358,18 @@ export function Todo({ text, label = 'Qué hacer' }: { text: string | null; labe
 export const pillLink = 'mt-4 inline-flex min-h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]'
 
 /**
- * A table too wide for a phone: it scrolls inside its card, and a fade on the
- * right says there is more until the end is reached.
+ * A table too wide for a phone: it scrolls inside its card. A fade on the right
+ * says there is more until the end is reached; once scrolled, a line and a fade
+ * beside the fixed column say the rest goes under it.
  */
 function SideScroll({ caption, children }: { caption: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
+  const [moved, setMoved] = useState(false)
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const read = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    const read = () => { setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1); setMoved(el.scrollLeft > 0) }
     read()
     el.addEventListener('scroll', read, { passive: true })
     window.addEventListener('resize', read)
@@ -374,11 +377,13 @@ function SideScroll({ caption, children }: { caption: string; children: ReactNod
   })
   return (
     <div className="relative -mr-5 sm:mr-0">
-      <div ref={box} className="relative overflow-x-auto pr-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] sm:pr-0" tabIndex={0} role="region" aria-label={caption}>{children}</div>
-      <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 right-0 w-12 rounded-r-[20px] bg-gradient-to-l from-white to-white/0 transition-opacity ${more ? 'opacity-100' : 'opacity-0'}`} />
+      <div ref={box} data-moved={moved} className="group/scroll relative overflow-x-auto pr-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] sm:pr-0" tabIndex={0} role="region" aria-label={caption}>{children}</div>
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 right-0 w-6 rounded-r-[20px] bg-gradient-to-l from-white to-white/0 transition-opacity ${more ? 'opacity-100' : 'opacity-0'}`} />
     </div>
   )
 }
+
+const EDGE = "after:pointer-events-none after:absolute after:inset-y-0 after:left-full after:w-4 after:border-l after:border-[#DEDEE4] after:bg-gradient-to-r after:from-white after:to-white/0 after:opacity-0 after:transition-opacity after:content-[''] group-data-[moved=true]/scroll:after:opacity-100"
 
 const STACKED = { 2: 'grid grid-cols-2', 3: 'grid grid-cols-3' } as const
 
@@ -390,11 +395,11 @@ const STACKED = { 2: 'grid grid-cols-2', 3: 'grid grid-cols-3' } as const
  * under it. The roles keep it a table for screen readers when it is stacked.
  */
 export function DataTable({ head, rows, caption, minWidth, stack = false, wideOnly = [] }: { head: string[]; rows: { key: string; cells?: ReactNode[]; heading?: string }[]; caption: string; minWidth?: number; stack?: boolean; wideOnly?: number[] }) {
-  const line = stack ? `${STACKED[head.length === 3 ? 2 : 3]} items-center gap-x-3 sm:table-row` : ''
+  const line = stack ? `${STACKED[head.length === 3 ? 2 : 3]} items-baseline gap-x-3 sm:table-row` : ''
   const role = (name: string) => (stack ? name : undefined)
   const gap = minWidth ? 'pl-4' : stack ? 'pl-0 sm:pl-3' : 'pl-1 sm:pl-3'
   const side = stack ? 'text-left sm:text-right' : 'text-right'
-  const fixed = minWidth ? 'sticky left-0 z-[1] bg-white pr-3' : stack ? 'sm:pr-3' : 'pr-1 sm:pr-3'
+  const fixed = minWidth ? `sticky left-0 z-[1] bg-white pr-3 ${EDGE}` : stack ? 'sm:pr-3' : 'pr-1 sm:pr-3'
   const table = (
     <table role={role('table')} className={`mt-3 w-full border-collapse text-[16px] ${stack ? 'block sm:table' : ''}`} style={{ minWidth }}>
       <caption className="sr-only">{caption}</caption>
