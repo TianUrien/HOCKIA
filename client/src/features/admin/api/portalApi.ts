@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import type { DirectoryChanges } from '../lib/clubs'
 import type { GoalsData } from '../lib/goals'
+import type { OpportunitiesData } from '../lib/opportunitiesPage'
+import type { UsageData } from '../lib/usagePage'
 import type { TodayData } from '../lib/portal'
 import type { CountriesData, GenderData, UsersData } from '../lib/people'
 import type { FileHolds, ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
@@ -57,6 +59,12 @@ export const getGoals = () => call<GoalsData>('admin_get_goals')
 export const getUsers = () => call<UsersData>('admin_get_users')
 export const getUsersCountries = () => call<CountriesData>('admin_get_users_countries')
 export const getUsersGender = () => call<GenderData>('admin_get_users_gender')
+
+/** Oportunidades: its summary. Always read fresh: who waits changes by the hour. */
+export const getOpportunitiesSummary = () => call<OpportunitiesData>('admin_get_opportunities_summary')
+
+/** Uso: counts only. */
+export const getUsage = () => call<UsageData>('admin_get_usage_summary')
 
 /** Clubes: what was corrected in the directory. */
 export const getDirectoryChanges = (clubId: string | null, limit: number, offset: number) => call<DirectoryChanges>('admin_get_world_changes', { p_club_id: clubId, p_limit: limit, p_offset: offset })
