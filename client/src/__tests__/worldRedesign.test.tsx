@@ -275,7 +275,8 @@ describe('World: club', () => {
     const share = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     open(`/world/clubs/${uuid(2)}`)
-    expect(await screen.findByText('This club isn’t on Hockia yet')).toBeInTheDocument()
+    // A visitor can also register it (clubRegisterFromLink.test.tsx).
+    expect(await screen.findByText('Is this your club?')).toBeInTheDocument()
     expect(screen.getByTestId('world-crest-shield')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Share this club' }))
     expect(share).toHaveBeenCalledWith({ title: 'Alpha HC', url: `${window.location.origin}/world/clubs/${uuid(2)}` })

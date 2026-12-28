@@ -404,5 +404,21 @@
     "title": "Te damos la bienvenida a Hockia",
     "body": "Arma tu perfil de hockey, aparece ante clubes y cuerpos técnicos, y comparte tu perfil fuera de Hockia.",
     "dismiss": "Cerrar mensaje de bienvenida"
+  },
+  "confirmClub": {
+    "title": "Confirma tu club",
+    "subtitle": "Revisa que sea el tuyo antes de registrarlo.",
+    "womenLeague": "Liga de Damas",
+    "menLeague": "Liga de Caballeros",
+    "noLeague": "Sin liga",
+    "agree": "Represento a este club y tengo autorización para administrar su cuenta.",
+    "review": "Hockia puede revisar el registro y quitarlo si no representas al club.",
+    "register": "Registrar el club",
+    "notMine": "No es mi club",
+    "taken": "Este club ya está registrado. Si lo representas, escribe a <mail>team@inhockia.com</mail>.",
+    "another": "Elegir otro club",
+    "notFound": "Este club ya no está en el directorio",
+    "failed": "No se registró el club. Inténtalo de nuevo.",
+    "back": "Volver al club"
   }
 }

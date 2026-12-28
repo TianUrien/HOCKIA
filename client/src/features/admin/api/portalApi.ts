@@ -4,13 +4,29 @@
  */
 import { supabase } from '@/lib/supabase'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
+import type { DirectoryChanges } from '../lib/clubs'
+import type { GoalsData } from '../lib/goals'
+import type { OpportunitiesData } from '../lib/opportunitiesPage'
+import type { UsageData } from '../lib/usagePage'
+import type { ActiveData, MessagesData, RetentionData } from '../lib/usageDetails'
 import type { TodayData } from '../lib/portal'
+import type { CountriesData, GenderData, UsersData } from '../lib/people'
 import type { FileHolds, ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
 
-/** A decision changed what the menu badge counts. */
-export function clearTodayCache(): void { cached = null }
-
 let cached: { at: number; value: Promise<TodayData> } | null = null
+const watchers = new Set<() => void>()
+
+/** A decision changed what the menu badge counts: whoever shows it reads again. */
+export function clearTodayCache(): void {
+  cached = null
+  watchers.forEach((read) => read())
+}
+
+/** Calls `read` after each decision, until the returned function is called. */
+export function onTodayChanged(read: () => void): () => void {
+  watchers.add(read)
+  return () => { watchers.delete(read) }
+}
 
 /**
  * Hoy's numbers. The menu badge and the page ask in the same second, so one
@@ -47,6 +63,28 @@ export async function call<T>(fn: string, args?: Record<string, unknown>, allowE
   return data as T
 }
 
+/** Objetivos: its charts and the publishing goal. The other headlines come from getToday. */
+export const getGoals = () => call<GoalsData>('admin_get_goals')
+
+/** Usuarios and its two detail pages. */
+export const getUsers = () => call<UsersData>('admin_get_users')
+export const getUsersCountries = () => call<CountriesData>('admin_get_users_countries')
+export const getUsersGender = () => call<GenderData>('admin_get_users_gender')
+
+/** Oportunidades: its summary. Always read fresh: who waits changes by the hour. */
+export const getOpportunitiesSummary = () => call<OpportunitiesData>('admin_get_opportunities_summary')
+
+/** Uso: counts only. */
+export const getUsage = () => call<UsageData>('admin_get_usage_summary')
+/** The three pages behind Uso. */
+export const getUsageRetention = () => call<RetentionData>('admin_get_usage_retention')
+export const getUsageActive = () => call<ActiveData>('admin_get_usage_active')
+export const getUsageMessages = () => call<MessagesData>('admin_get_usage_messages')
+
+/** Clubes: what was corrected in the directory. */
+export const getDirectoryChanges = (clubId: string | null, limit: number, offset: number) => call<DirectoryChanges>('admin_get_world_changes', { p_club_id: clubId, p_limit: limit, p_offset: offset })
+export const undoDirectoryChange = (id: number) => call<{ done: boolean; block?: string }>('admin_undo_world_change', { p_change_id: id })
+
 /** Seguridad. Always read fresh: a decision changes it. */
 export const getSafety = () => call<SafetyData>('admin_get_safety')
 
@@ -64,7 +102,7 @@ export const getReportDetail = (reportId: string) => call<ReportDetail>('admin_g
 
 export async function actOnReport(reportId: string, action: ReportAction, reason: string): Promise<void> {
   await call('admin_act_on_report', { p_report_id: reportId, p_action: action, p_reason: reason })
-  cached = null // the menu badge counts waiting reports
+  clearTodayCache() // the menu badge counts waiting reports
 }
 
 export const markWatchAccount = (profileId: string, verdict: 'not_spam' | 'looked', note: string) =>

@@ -191,6 +191,7 @@ export const useUploadManager = create<UploadManagerState>((set, get) => {
               kind: 'post',
               visibility: 'public',
               fileSize: file.size,
+              durationSeconds: validation.duration,
             },
           })
           if (fnErr) {

@@ -781,20 +781,7 @@
     "fromBrands": "De marcas"
   },
   "gearRail": {
-    "title": "Equipamiento y ofertas en tu zona",
-    "seeAll": "Ver todo",
-    "fromBrandsIn": "De marcas que venden en {{country}}",
-    "fromBrandsNear": "De marcas que venden en tu país",
-    "optionsLabel": "Opciones de equipamiento y ofertas",
-    "showFewer": "Mostrar menos de esto",
-    "whyMenu": "¿Por qué veo esto?",
-    "whySheetLabel": "¿Por qué veo esto?",
-    "whyTitle": "¿Por qué veo esto?",
-    "whyBody": "Marcas que venden en tu país. Las ofertas se eligen según tu país y tu rol. Las marcas nunca ven quién eres.",
-    "tileOptions": "Opciones de la tarjeta",
-    "notUseful": "No es útil",
-    "hideBrand": "Ocultar esta marca",
-    "optionsFor": "Opciones de {{title}}"
+    "title": "Equipamiento y ofertas en tu zona"
   },
   "idRedirect": {
     "loading": "Cargando marca"

@@ -223,5 +223,21 @@
       "claiming": "Claiming…",
       "confirm": "Confirm and claim"
     }
+  },
+  "confirmClub": {
+    "title": "Confirm your club",
+    "subtitle": "Check that it’s yours before you register it.",
+    "womenLeague": "Women’s league",
+    "menLeague": "Men’s league",
+    "noLeague": "No league",
+    "agree": "I represent this club and I’m authorised to manage its account.",
+    "review": "Hockia may review this and remove it if you don’t represent the club.",
+    "register": "Register club",
+    "notMine": "This isn’t my club",
+    "taken": "This club is already registered. If you represent it, write to <mail>team@inhockia.com</mail>.",
+    "another": "Choose another club",
+    "notFound": "This club isn’t in the directory any more",
+    "failed": "The club wasn’t registered. Try again.",
+    "back": "Back to the club"
   }
 }

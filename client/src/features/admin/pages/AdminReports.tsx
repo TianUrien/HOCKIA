@@ -281,7 +281,7 @@ function Spam({ data }: { data: SafetyData }) {
     <Card>
       <CardHead
         label="Spam"
-        chip={<span className="inline-flex h-[30px] items-center whitespace-nowrap rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">{latest < 30 ? 'Pocos casos' : 'Sin veredicto'}</span>}
+        chip={<span className="inline-flex h-[30px] items-center whitespace-nowrap rounded-full bg-[#ECECF1] px-[13px] text-[14.5px] font-semibold text-[#4A4A55]">{latest < 30 ? 'Pocos casos' : 'Sin comparación'}</span>}
         explanation={{
           title: 'Señales de spam',
           now: `${n(s.accounts_30d)} cuentas con alguna señal en 30 días`,
@@ -296,7 +296,7 @@ function Spam({ data }: { data: SafetyData }) {
         {spamTitle(latest)}
       </p>
       <BlockBars blocks={s.blocks} />
-      <p className="mt-3 text-[15.5px] text-[#5B5B66]">En esos 7 días escribieron mensajes {n(s.writers_7d)} personas.</p>
+      <p className="mt-3 text-[15.5px] text-[#5B5B66]">En esos 7 días {s.writers_7d === 1 ? 'escribió mensajes 1 persona' : `escribieron mensajes ${n(s.writers_7d)} personas`}.</p>
       <div className="mt-4 border-t border-[#ECECF1] pt-3.5">
         <div className="text-[16px] font-bold">Por qué se marcaron, en 30 días</div>
         <Bars rows={[

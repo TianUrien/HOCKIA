@@ -21,18 +21,6 @@ import {
   ThumbsDown,
   Clock,
 } from 'lucide-react'
-import {
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from 'recharts'
 import { StatCard } from '../components/StatCard'
 import {
   getAIOpinionMetrics,
@@ -46,6 +34,8 @@ import type {
 import { logger } from '@/lib/logger'
 import { formatAdminDate } from '../utils/formatDate'
 import { getRoleBadgeClasses } from '@/lib/roleColors'
+import { GroupBars, TimeBars } from '../components/charts/Bars'
+import { shortDay } from '../lib/adminCharts'
 import { HOCKIA_PRIMARY } from '@/lib/brandTokens'
 
 type DaysFilter = 7 | 30 | 90
@@ -268,27 +258,7 @@ export function AdminAIOpinions() {
             No data in this window.
           </div>
         ) : (
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={metrics.daily} margin={{ top: 5, right: 12, left: -8, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} allowDecimals={false} />
-                <Tooltip
-                  contentStyle={{ borderRadius: '0.5rem', fontSize: '12px' }}
-                  labelStyle={{ color: '#374151' }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="generations"
-                  stroke={HOCKIA_PRIMARY}
-                  strokeWidth={2}
-                  dot={{ fill: HOCKIA_PRIMARY, r: 3 }}
-                  activeDot={{ r: 5 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <TimeBars title="Daily fresh generations" rows={metrics.daily.map((d) => ({ ...d, label: shortDay(d.day) }))} series={[{ key: 'generations', label: 'Generations', color: HOCKIA_PRIMARY }]} />
         )}
       </div>
 
@@ -305,17 +275,7 @@ export function AdminAIOpinions() {
               No data in this window.
             </div>
           ) : (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={metrics.by_version} margin={{ top: 5, right: 12, left: -8, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis dataKey="prompt_version" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} allowDecimals={false} />
-                  <Tooltip contentStyle={{ borderRadius: '0.5rem', fontSize: '12px' }} />
-                  <Bar dataKey="generations" fill={HOCKIA_PRIMARY} radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <GroupBars rows={metrics.by_version.map((v) => ({ ...v, label: v.prompt_version }))} series={[{ key: 'generations', label: 'Generations', color: HOCKIA_PRIMARY }]} />
           )}
         </div>
 
@@ -330,19 +290,7 @@ export function AdminAIOpinions() {
               No feedback recorded in this window.
             </div>
           ) : (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={metrics.feedback.by_version} margin={{ top: 5, right: 12, left: -8, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis dataKey="prompt_version" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} allowDecimals={false} />
-                  <Tooltip contentStyle={{ borderRadius: '0.5rem', fontSize: '12px' }} />
-                  <Legend itemSorter={null} wrapperStyle={{ fontSize: '12px' }} />
-                  <Bar dataKey="up_count" name="👍" fill="#10B981" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="down_count" name="👎" fill="#EF4444" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <GroupBars rows={metrics.feedback.by_version.map((v) => ({ ...v, label: v.prompt_version }))} series={[{ key: 'up_count', label: '👍', color: '#10B981' }, { key: 'down_count', label: '👎', color: '#EF4444' }]} />
           )}
         </div>
       </div>

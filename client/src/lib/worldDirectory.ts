@@ -21,8 +21,11 @@ export interface WorldClub {
   womenLeagueId: number | null
   menLeagueId: number | null
   countryId: number | null
+  provinceId: number | null
   /** The profile to open; null when the club is not on Hockia. */
   profile: { id: string; username: string | null } | null
+  /** An account registered it, also when that account cannot be read by this viewer. */
+  claimed: boolean
   openOpportunities: number
 }
 
@@ -39,6 +42,7 @@ interface ClubRow {
   club_name: string
   avatar_url: string | null
   country_id: number | null
+  province_id: number | null
   men_league_id: number | null
   women_league_id: number | null
   claimed_profile_id: string | null
@@ -46,7 +50,7 @@ interface ClubRow {
 }
 
 const CLUB_COLUMNS =
-  'id, club_name, avatar_url, country_id, men_league_id, women_league_id, claimed_profile_id, claimed_profile:profiles!world_clubs_claimed_profile_id_fkey(id, username, avatar_url)'
+  'id, club_name, avatar_url, country_id, province_id, men_league_id, women_league_id, claimed_profile_id, claimed_profile:profiles!world_clubs_claimed_profile_id_fkey(id, username, avatar_url)'
 
 function toClub(row: ClubRow): WorldClub {
   const hiddenClaimant = Boolean(row.claimed_profile_id) && !row.claimed_profile
@@ -57,7 +61,9 @@ function toClub(row: ClubRow): WorldClub {
     womenLeagueId: row.women_league_id,
     menLeagueId: row.men_league_id,
     countryId: row.country_id,
+    provinceId: row.province_id ?? null,
     profile: row.claimed_profile ? { id: row.claimed_profile.id, username: row.claimed_profile.username } : null,
+    claimed: Boolean(row.claimed_profile_id),
     openOpportunities: 0,
   }
 }
@@ -222,12 +228,29 @@ export interface WorldClubDetail {
   leagues: { id: number; name: string; category: WorldCategory; region: string | null }[]
 }
 
+/** Players and coaches who say they are at this club. Row security leaves hidden members out. */
+export async function fetchClubMemberCount(clubId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('profiles')
+    .select('id', { count: 'exact', head: true })
+    .eq('current_world_club_id', clubId)
+    .in('role', ['player', 'coach'])
+    .eq('onboarding_completed', true)
+    .not('is_test_account', 'is', true)
+  if (error) throw error
+  return count ?? 0
+}
+
 export async function fetchWorldClub(id: string): Promise<WorldClubDetail | null> {
   // Not an id: the database would answer with an error, not "no such club".
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null
   const { data, error } = await supabase.from('world_clubs').select(CLUB_COLUMNS).eq('id', id).maybeSingle().returns<ClubRow | null>()
   if (error) throw error
-  if (!data) return null
+  if (!data) {
+    // Merged with another one: the old link opens the club that stayed.
+    const { data: moved } = await supabase.from('world_club_redirects').select('club_id').eq('old_id', id).maybeSingle()
+    return moved ? fetchWorldClub(moved.club_id) : null
+  }
   const club = toClub(data)
   const ids = [club.womenLeagueId, club.menLeagueId].filter((v): v is number => v !== null)
   const [country, leagues] = await Promise.all([

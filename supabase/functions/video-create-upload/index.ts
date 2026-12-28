@@ -6,7 +6,7 @@
 //
 // Flow:
 //   - Caller (an authenticated PLAYER) POSTs { title, description?,
-//     kind?, visibility?, maxDurationSeconds? }.
+//     kind?, visibility?, fileSize, durationSeconds? }.
 //   - We verify the JWT + that the caller's role is 'player'.
 //   - We ask Cloudflare for a one-shot direct-upload URL (tus/resumable),
 //     tagged with our own row id so the webhook can correlate it back.
@@ -29,8 +29,9 @@
 
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
-import { setSentryUser, withSentry } from '../_shared/sentry.ts'
+import { captureMessage, setSentryUser, withSentry } from '../_shared/sentry.ts'
 import { checkUserRateLimit } from '../_shared/rate-limit.ts'
+import { cloudflareErrors, planStreamUpload } from '../_shared/stream-upload-plan.ts'
 
 // Upload URLs per member per hour (check_rate_limit, action 'video_upload').
 const UPLOADS_PER_HOUR = 10
@@ -129,10 +130,11 @@ Deno.serve(withSentry('video-create-upload', async (req) => {
   }
   const kind: Kind = requested
   const visibility = body.visibility === 'recruiters' ? 'recruiters' : 'public'
-  const maxDurationSeconds = LIMITS[kind].maxDurationSeconds
   // tus requires the total byte length up front (Upload-Length).
   const fileSize = typeof body.fileSize === 'number' && body.fileSize > 0 ? Math.floor(body.fileSize) : 0
   if (!fileSize || fileSize > 1_073_741_824) return json({ error: 'invalid_file_size' }, 400)
+  // What this upload holds of the storage every member shares, and until when.
+  const plan = planStreamUpload({ limitSeconds: LIMITS[kind].maxDurationSeconds, fileSize, durationSeconds: body.durationSeconds })
 
   // 4) Create our row first (status pending_upload) so we have an id to
   //    correlate the Cloudflare asset back to via webhook meta.
@@ -167,7 +169,8 @@ Deno.serve(withSentry('video-create-upload', async (req) => {
   const b64 = (s: string) => btoa(unescape(encodeURIComponent(s)))
   const uploadMetadata = [
     `requiresignedurls`, // key with no value = boolean true (CF convention)
-    `maxdurationseconds ${b64(String(maxDurationSeconds))}`,
+    `maxdurationseconds ${b64(String(plan.maxDurationSeconds))}`,
+    `expiry ${b64(plan.expiry)}`,
     `hockiavideoid ${b64(videoId)}`,
     `hockiauserid ${b64(userId)}`,
     `name ${b64(title)}`,
@@ -191,6 +194,10 @@ Deno.serve(withSentry('video-create-upload', async (req) => {
     // Roll the row back so we don't leave an orphan pending_upload.
     await supabase.from('player_videos').delete().eq('id', videoId)
     const detail = await cfRes.text().catch(() => '')
+    // Why Cloudflare refused: a full storage and a bad token look the same outside.
+    captureMessage(`Cloudflare refused a new video: ${cfRes.status} ${cloudflareErrors(detail)}`, 'error', {
+      functionName: 'video-create-upload', tags: { cloudflare_status: String(cfRes.status), kind },
+    })
     return json({ error: 'cloudflare_upload_init_failed', status: cfRes.status, detail: detail.slice(0, 300) }, 502)
   }
 
