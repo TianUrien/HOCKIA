@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 
 /** The server holds shared storage by the length the app sends. */
@@ -18,6 +18,7 @@ const start = async () => {
 
 describe('native video upload', () => {
   beforeEach(() => { vi.clearAllMocks(); m.invoke.mockResolvedValue({ data: null, error: new Error('stop here') }) })
+  afterEach(() => { vi.useRealTimers() })
 
   it('sends the length of the video', async () => {
     m.duration.mockResolvedValue(50.4)
@@ -33,8 +34,11 @@ describe('native video upload', () => {
     vi.useFakeTimers()
     m.duration.mockReturnValue(new Promise(() => {}))
     const { result } = renderHook(() => useNativeVideoUpload())
-    await act(async () => { void result.current.upload(file, { title: 'Match' }); await vi.advanceTimersByTimeAsync(3100) })
-    vi.useRealTimers()
-    await vi.waitFor(() => expect(m.invoke).toHaveBeenCalledTimes(1))
+    act(() => { void result.current.upload(file, { title: 'Match' }) })
+    // The reader is loaded on demand: the clock moves only once it is waiting.
+    await vi.waitFor(() => expect(m.duration).toHaveBeenCalledTimes(1))
+    expect(m.invoke).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(3100) })
+    expect(m.invoke).toHaveBeenCalledTimes(1)
   })
 })
