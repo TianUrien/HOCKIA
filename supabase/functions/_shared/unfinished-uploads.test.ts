@@ -60,5 +60,6 @@ Deno.test('no link outlives the two days the database waits', () => {
   const longest = Number(/MAX_LINK_SECONDS = (\d+)/.exec(plan)?.[1])
   assert(longest > 0 && longest <= 24 * 3600)
   const client = Deno.readTextFileSync(new URL('../../../client/src/lib/unfinishedVideo.ts', import.meta.url))
-  assertEquals(Number(/LONGEST_LINK_HOURS = (\d+)/.exec(client)?.[1]) * 3600, longest)
+  // Two hours to prepare a video that arrived at the last minute.
+  assert(Number(/HIDDEN_AFTER_HOURS = (\d+)/.exec(client)?.[1]) * 3600 >= longest + 2 * 3600)
 })

@@ -18,9 +18,9 @@ vi.mock('@/components/media/NativeVideoPlayer', () => ({ default: () => <div dat
 vi.mock('@/components/media/UploadVideoModal', () => ({ default: () => null }))
 
 describe('a video whose file never arrived', () => {
-  it('is only one still waiting after the longest link', () => {
-    expect(neverArrived(video('a', 'pending_upload', 6.1))).toBe(true)
-    expect(neverArrived(video('a', 'pending_upload', 5.9))).toBe(false)
+  it('is only one still waiting two hours after the longest link', () => {
+    expect(neverArrived(video('a', 'pending_upload', 8.1))).toBe(true)
+    expect(neverArrived(video('a', 'pending_upload', 7.9))).toBe(false)
     for (const status of ['uploaded', 'processing', 'ready', 'errored', 'removed']) expect(neverArrived(video('a', status, 900)), status).toBe(false)
     expect(neverArrived({ status: 'pending_upload', created_at: null })).toBe(false)
     expect(neverArrived({ status: null, created_at: hoursAgo(900) })).toBe(false)

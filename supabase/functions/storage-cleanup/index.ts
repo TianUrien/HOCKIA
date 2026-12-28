@@ -123,8 +123,10 @@ async function endUnfinishedUploads(supabase: ReturnType<typeof getServiceClient
   // deno-lint-ignore no-explicit-any
   const uploads = await removeUnfinishedUploads({ rpc: (name, args) => (supabase.rpc as any)(name, args) })
   if (uploads.error) captureException(new Error(uploads.error), { tags: { fn: 'storage-cleanup', step: 'uploads' } })
-  // Their notice was lost: the member sees "Processing" and a person has to look.
-  if (uploads.arrived > 0) captureMessage('Videos arrived at Cloudflare but still say they are waiting', 'warning', { functionName: 'storage-cleanup', extra: { videos: uploads.arrived } })
+  // All of them failed: Cloudflare is down, or its answer is not the one we read.
+  if (uploads.due > 0 && uploads.failed === uploads.due) captureMessage('No unfinished upload could be removed', 'warning', { functionName: 'storage-cleanup', extra: { videos: uploads.due } })
+  // A real video its owner cannot see: its notice was lost. Repair it the same day.
+  if (uploads.arrived > 0) captureMessage('Videos arrived at Cloudflare and their owners cannot see them', 'warning', { functionName: 'storage-cleanup', extra: { videos: uploads.arrived } })
   return uploads
 }
 
