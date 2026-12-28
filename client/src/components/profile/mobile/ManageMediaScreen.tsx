@@ -80,7 +80,7 @@ function PreparingCard({ video, failed, onDelete }: { video: ProfileVideo; faile
         <p className="text-secondary text-ink-2" role="status">{failed ? t('nativeVideos.processingFailed') : t('nativeVideos.processing')}</p>
       </div>
       <button type="button" onClick={onDelete} aria-label={t('manageMedia.deleteVideo', { title: video.title })} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 before:absolute before:-inset-1 before:content-['']">
-        <Trash2 className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+        <Trash2 className="h-4 w-4" strokeWidth={1.8} />
       </button>
     </div>
   )

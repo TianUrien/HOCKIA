@@ -826,7 +826,7 @@ export default function GalleryManager({
                 <progress
                   value={videoPhase === 'processing' ? 100 : videoProgress}
                   max={100}
-                  className="progress-bar h-2 w-full rounded-full text-hockia-primary"
+                  className="block h-2 w-full appearance-none [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-current [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-current bg-transparent rounded-full text-hockia-primary"
                 />
               </div>
               {videoPhase === 'cut' && (
@@ -860,7 +860,7 @@ export default function GalleryManager({
                 <progress
                   value={item.progress}
                   max={100}
-                  className={`progress-bar h-2 w-full rounded-full ${
+                  className={`block h-2 w-full appearance-none [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-current [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-current bg-transparent rounded-full ${
                     item.status === 'success'
                       ? 'text-green-500'
                       : item.status === 'error'
