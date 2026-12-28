@@ -27,7 +27,9 @@ import { type MemberLanguage, readMemberLanguage } from '../_shared/member-langu
  * 1. Re-checks onboarding_completed at send time (may have completed since enqueue)
  * 2. Skips test accounts
  * 3. Skips recipients with no email
- * 4. Marks queue processed on ALL exit paths
+ * 4. Never writes to an account that is frozen (possible under-18) or blocked:
+ *    it cannot finish the profile this email asks for (fault 87)
+ * 5. Marks queue processed on ALL exit paths
  *
  * Webhook configuration:
  * - Trigger on: INSERT on onboarding_reminder_queue table
@@ -189,7 +191,7 @@ Deno.serve(async (req: Request) => {
     // Fetch recipient profile
     const { data: recipient, error: recipientError } = await supabase
       .from('profiles')
-      .select('id, email, full_name, is_test_account, onboarding_completed')
+      .select('id, email, full_name, is_test_account, onboarding_completed, is_blocked, frozen_minor_at')
       .eq('id', queueRecord.recipient_id)
       .single()
 
@@ -218,6 +220,15 @@ Deno.serve(async (req: Request) => {
       await markQueueProcessed(supabase, queueRecord.id, logger)
       return new Response(
         JSON.stringify({ message: 'Ignored - recipient is a test account' }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (recipient.is_blocked || recipient.frozen_minor_at) {
+      logger.info('Ignoring - the account is frozen or blocked', { recipientId: recipient.id })
+      await markQueueProcessed(supabase, queueRecord.id, logger)
+      return new Response(
+        JSON.stringify({ message: 'Ignored - the account is frozen or blocked' }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
