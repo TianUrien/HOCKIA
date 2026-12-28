@@ -48,12 +48,16 @@ describe('Usuarios rules', () => {
   it('compares players per club as shown, lower is better, and no clubs is red', () => {
     const all = { players: 682, clubs: 76 }
     expect(playersPerClub(149, 2, all)).toEqual({ value: 75, verdict: 'red' })
-    expect(playersPerClub(18, 2, all)).toEqual({ value: 9, verdict: 'green' })
-    expect(playersPerClub(21, 2, all)).toEqual({ value: 11, verdict: 'yellow' })
-    expect(playersPerClub(23, 2, all)).toEqual({ value: 12, verdict: 'red' })
-    expect(playersPerClub(25, 0, all)).toEqual({ value: null, verdict: 'red' })
+    expect(playersPerClub(36, 4, all)).toEqual({ value: 9, verdict: 'green' })
+    expect(playersPerClub(42, 4, all)).toEqual({ value: 11, verdict: 'yellow' })
+    expect(playersPerClub(46, 4, all)).toEqual({ value: 12, verdict: 'red' })
+    expect(playersPerClub(30, 0, all)).toEqual({ value: null, verdict: 'red' })
+    // Under 30 players there is a number and no colour.
+    expect(playersPerClub(29, 1, all)).toEqual({ value: 29, verdict: null })
+    expect(playersPerClub(29, 0, all)).toEqual({ value: null, verdict: null })
   })
   it('names the countries with hardly a club, or nobody', () => {
+    expect(countriesCard({ players: 24, clubs: 4, rows: [{ country: 'ES', players: 24, clubs: 0 }] }).todo).toBeNull()
     expect(countriesCard(USERS.countries!)).toEqual({ title: 'En Argentina y Sudáfrica hay muchos jugadores y casi ningún club', average: 9, todo: 'buscar clubes en Argentina y Sudáfrica. Hay 196 jugadores y solo 3 clubes.' })
     expect(countriesCard({ players: 20, clubs: 2, rows: [{ country: 'ES', players: 20, clubs: 2 }] }).todo).toBeNull()
     expect(countriesCard({ players: 0, clubs: 0, rows: [] })).toMatchObject({ average: null, todo: null })
@@ -77,6 +81,7 @@ describe('Usuarios rules', () => {
   })
   it('new members and known origin are judged against the 30 days before', () => {
     expect(joinedCard(USERS.joined!)).toEqual({ title: '473 en 30 días. En los 30 anteriores, 88', verdict: 'green' })
+    expect(joinedCard({ ...USERS.joined!, now: 0, before: 1 })).toMatchObject({ verdict: null })
     expect(knownOrigin(USERS.joined!)).toEqual({ title: 'Sin contar iPhone, sabemos de dónde viene el 73%', before: 'El mes anterior: 80%.', verdict: 'yellow' })
     expect(knownOrigin({ ...USERS.joined!, told_before: 20, known_before: 10 })).toMatchObject({ before: null, verdict: null })
     expect(knownOrigin({ ...USERS.joined!, told: 12, known: 3 })).toEqual({ title: null, before: null, verdict: null })
@@ -101,6 +106,9 @@ describe('Usuarios rules', () => {
     const few = playersCard({ ...p, open_roles: 29, open_men: 5, open_women: 24 })
     expect(few).toMatchObject({ title: 'Hay casi el doble de jugadores que de jugadoras', chip: { tone: null, say: 'Sin comparación' }, todo: null })
     expect(few.genders.every((g) => g.verdict === null)).toBe(true)
+    expect(few.few).toBe(false)
+    expect(playersCard({ ...p, men: 7, women: 4, no_gender: 0 })).toMatchObject({ few: true, title: 'Hay 7 jugadores y 4 jugadoras', chip: { tone: null }, todo: null })
+    expect(playersCard({ ...p, men: 1, women: 1, no_gender: 0 }).title).toBe('Hay 1 jugador y 1 jugadora')
   })
   it('a mix of roles has no colour, only clubs for that many players', () => {
     expect(rolesCard(USERS.roles!)).toEqual({ title: 'El 76% de los miembros son jugadores', total: 889, perClub: '1 club cada 9' })
@@ -139,6 +147,10 @@ describe('Usuarios rules', () => {
     expect(demand({ roles: 0, applications: 0 }, GENDER)).toEqual({ value: null, verdict: null })
     expect(demand(GENDER.positions[1].men, GENDER)).toEqual({ value: 12, verdict: 'yellow' })
     expect(genderCard(GENDER)).toMatchObject({ title: 'Los clubes buscan más jugadoras, pero se suman muchos más jugadores', todo: 'traer más jugadoras. Hay 37 oportunidades para ellas: cada una recibe 8 postulaciones, y las de hombres, 24.' })
+    // With under 30 new players the two sides are not compared, nor one opportunity said in plural.
+    const joined = (men: number, women: number) => genderCard({ ...GENDER, men: { ...GENDER.men, joined: men }, women: { ...GENDER.women, joined: women } }).title
+    expect([joined(0, 0), joined(20, 9), joined(20, 10)]).toEqual(['Los clubes buscan más jugadoras de las que hay', 'Los clubes buscan más jugadoras de las que hay', 'Los clubes buscan más jugadoras, pero se suman muchos más jugadores'])
+    expect(genderCard({ ...GENDER, roles: 1, men: { ...GENDER.men, roles: 0, applications: 0 }, women: { ...GENDER.women, roles: 1, applications: 5 } }).todo).toBe('traer más jugadoras. Hay 1 oportunidad para ellas.')
     expect(positionsTitle(GENDER)).toBe('Faltan jugadoras en todas las posiciones')
     expect(monthsCard(GENDER)).toEqual({ title: 'En diciembre, el 24% de los jugadores nuevos fueron mujeres', before: 'De agosto a noviembre, el 38%.', verdict: 'red' })
     expect(monthsCard({ ...GENDER, months: [...GENDER.months.slice(0, 4), { month: '2027-01-01', all: 4, men: 3, women: 1 }] })).toEqual({ title: 'En enero, 1 de 4 jugadores nuevos fue mujer', before: null, verdict: null })

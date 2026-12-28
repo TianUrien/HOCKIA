@@ -35,7 +35,7 @@ describe('the path of a person', () => {
   it('the title is the step where most stay behind, with 30 or more before it', () => {
     expect(pathCard({ ...DATA.path!, shortlisted: 29, accepted: 0 }, null).title).toBe('El 19% de los que reciben respuesta queda preseleccionado')
     expect(pathCard({ opened: 100, viewed: 90, applied: 20, answered: 1, shortlisted: 0, accepted: 0 }, null)).toMatchObject({ title: 'El 22% de los que miran una oportunidad se postula', unknown: null })
-    expect(pathCard({ opened: 0, viewed: 0, applied: 0, answered: 0, shortlisted: 0, accepted: 0 }, null).title).toBe('Todavía son muy pocas personas para medir')
+    expect(pathCard({ opened: 0, viewed: 0, applied: 0, answered: 0, shortlisted: 0, accepted: 0 }, null)).toMatchObject({ title: 'Todavía son muy pocas personas para medir', few: true })
     expect(pathCard({ ...DATA.path!, accepted: 0 }, null).title).toBe('De 89 personas preseleccionadas, ninguna aceptó una oferta en Hockia')
   })
   it('a month before under 30: shown as it is, no colour', () => {
@@ -96,6 +96,8 @@ describe('answers in 14 days', () => {
   })
   it('few cases, no month before, no groups', () => {
     expect(answersSection({ ...ANSWERS, sent: 24, answered: 10 }, { sent: 0, answered: 0 }, null)).toEqual({ title: 'Los clubes respondieron 10 de 24 postulaciones', detail: null, rows: [], caution: null })
+    // Nobody on one side: there is nothing to be careful about.
+    expect(answersSection(ANSWERS, null, { goal: 60, on: { publishers: 0, sent: 0, answered: 0 }, off: { publishers: 15, sent: 173, answered: 61 } }).caution).toBeNull()
     expect(answersSection({ ...ANSWERS, sent: 0, answered: 0 }, null, null).title).toBe('Todavía no hay postulaciones para medir')
   })
 })

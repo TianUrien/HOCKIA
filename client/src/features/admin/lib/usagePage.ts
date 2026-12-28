@@ -98,7 +98,7 @@ const DOING: { key: Doing; label: string; did: string; less: string }[] = [
   { key: 'applied', label: 'Se postularon', did: 'se postuló', less: 'Se postulan menos' },
   { key: 'messages', label: 'Mandaron un mensaje', did: 'mandó un mensaje', less: 'Escriben menos' },
   { key: 'friends', label: 'Pidieron una amistad', did: 'pidió una amistad', less: 'Piden menos amistades' },
-  { key: 'posts', label: 'Publicaron en Home', did: 'publicó en Home', less: 'Publican menos' },
+  { key: 'posts', label: 'Publicaron en Inicio', did: 'publicó en Inicio', less: 'Publican menos' },
 ]
 
 export interface DoingRow { label: string; n: number; share: Compared; noBefore?: string }

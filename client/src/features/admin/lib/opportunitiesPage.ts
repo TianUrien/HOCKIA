@@ -41,7 +41,7 @@ export interface PathRow { label: string; n: number; share: Compared }
  * earlier. The club's steps have no colour: whoever applied days ago has not
  * had time to be answered, and the month before has.
  */
-export function pathCard(p: PathCounts, before: PathCounts | null): { title: string; unknown: string | null; rows: PathRow[] } {
+export function pathCard(p: PathCounts, before: PathCounts | null): { title: string; few: boolean; unknown: string | null; rows: PathRow[] } {
   const step = (label: string, key: keyof PathCounts, from: keyof PathCounts, title: (share: string) => string, judged = false) => ({
     row: { label, n: p[key], share: compare(p[key], p[from], before && { part: before[key], whole: before[from] }, judged) },
     from: p[from], ratio: p[from] > 0 ? p[key] / p[from] : 1, title: title(percent(p[key], p[from]) ?? ''),
@@ -57,6 +57,7 @@ export function pathCard(p: PathCounts, before: PathCounts | null): { title: str
   const worst = steps.filter((x) => x.from >= MIN_CASES).sort((x, y) => x.ratio - y.ratio)[0]
   return {
     title: worst?.title ?? 'Todavía son muy pocas personas para medir',
+    few: !worst,
     unknown: p.shortlisted >= 10 && p.accepted * 10 < p.shortlisted ? 'si los clubes arreglan con las personas preseleccionadas por fuera de Hockia.' : null,
     rows: steps.map((x) => x.row),
   }
@@ -162,7 +163,7 @@ export function answersSection(a: NonNullable<TodayData['answers']>, before: Opp
       { label: 'Con notificaciones activadas', text: said(p.on.answered, p.on.sent) },
       { label: 'Sin notificaciones', text: said(p.off.answered, p.off.sent) },
     ] : [],
-    caution: p && (p.on.publishers < MIN_CASES || p.off.publishers < MIN_CASES)
+    caution: p && p.on.publishers > 0 && p.off.publishers > 0 && (p.on.publishers < MIN_CASES || p.off.publishers < MIN_CASES)
       ? `${p.on.publishers === 1 ? 'es 1 club o entrenador' : `son ${n(p.on.publishers)} clubes y entrenadores`} contra ${n(p.off.publishers)}. Es una pista, no una prueba.` : null,
   }
 }

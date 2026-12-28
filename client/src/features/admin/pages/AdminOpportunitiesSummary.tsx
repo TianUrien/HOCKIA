@@ -61,7 +61,7 @@ function Path({ p, before, signings, countries }: { p: OpportunitiesData['path']
   const card = pathCard(p, before)
   const goal = signings ? signingsGoal(signings, countries) : null
   return (
-    <TitledCard label="El camino de una persona" title={card.title} explanation={WHY.path} chip={goal && <Chip tone={goal.verdict} against="goal" />}>
+    <TitledCard label="El camino de una persona" title={card.title} explanation={WHY.path} chip={card.few ? <Chip tone={null} against="goal" /> : goal && <Chip tone={goal.verdict} against="goal" />}>
       <p className={sub}>Jugadores y entrenadores en 30 días. Cada porcentaje es sobre el paso anterior.</p>
       <CompareTable caption="Hasta dónde llegaron" head={['Paso', 'Personas', 'Avanzan', 'El mes anterior']} rows={card.rows} last={goal && signings
         ? { label: 'Ficharon y lo confirmaron', bar: <Judged value={`Meta: ${n(signings.goal)} antes del 31 de marzo`} tone={goal.verdict} />, n: signings.confirmed }
