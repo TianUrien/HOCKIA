@@ -553,7 +553,7 @@ security.md section 6.
 
 Never run `supabase config push` against a hosted project: `config.toml` holds local-development values, and the push would replace the hosted auth settings with them (site URL, redirect URLs, password rules, email confirmation, MFA, Apple sign-in). Source: its own diff against staging, 2026-11-18, declined before anything changed.
 
-`email_change.html` is on staging since 2026-12-25 and on production since 2026-12-28 (saved by hand, read back identical). Its two logos are asked for on the project's own Site URL: publish the web first and check both answer `image/png`.
+`email_change.html` is on staging since 2026-12-25 and on production since 2026-12-28 (saved by hand, read back identical). Its two logos are asked for on the project's own Site URL: publish the web first and check both answer `image/png`. Its text "Open the link in both emails" depends on "Secure email change", which was on in production on 2026-12-25.
 
 A saved template takes minutes to be used: the auth server kept sending the previous one for at least a minute after the save and its own reload (staging, 2026-12-25). Check a real email about ten minutes later, in Resend, before calling it done.
 
