@@ -228,7 +228,8 @@ export default function GalleryManager({
     progress: videoProgress,
     error: videoError,
     upload: uploadVideo,
-    cancel: cancelVideo,
+    stop: cancelVideo,
+    resume: resumeVideo,
     reset: resetVideo,
   } = useNativeVideoUpload()
 
@@ -476,6 +477,7 @@ export default function GalleryManager({
       title: deriveVideoTitle(file),
       kind: 'reel',
       visibility: 'public',
+      waitUntilReady: true,
     })
     // The hook renders its own error state; bail quietly.
     if (!videoId) return
@@ -726,7 +728,7 @@ export default function GalleryManager({
   const resolvedAddButtonLabel = addButtonLabel ?? config.addButtonLabel
 
   const canAddVideo = config.supportsVideo && !readOnly && targetEntityId === user?.id
-  const videoBusy = videoPhase === 'creating' || videoPhase === 'uploading' || videoPhase === 'processing'
+  const videoBusy = videoPhase === 'creating' || videoPhase === 'uploading' || videoPhase === 'cut' || videoPhase === 'processing'
 
   return (
     <div className="space-y-6">
@@ -803,14 +805,20 @@ export default function GalleryManager({
             <>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                  <Loader2 className="h-4 w-4 animate-spin text-hockia-primary" />
+                  {videoPhase !== 'cut' && <Loader2 className="h-4 w-4 animate-spin text-hockia-primary" />}
+                  {videoPhase === 'cut' && t('uploadVideo.cutTitle')}
                   {videoPhase === 'creating' && t('galleryManager.videoPreparing')}
                   {videoPhase === 'uploading' && t('galleryManager.videoUploading')}
                   {videoPhase === 'processing' && t('galleryManager.videoProcessing')}
                 </span>
-                {videoPhase === 'uploading' && (
+                {(videoPhase === 'uploading' || videoPhase === 'cut') && (
                   <span className="flex items-center gap-3">
                     <span className="text-sm text-gray-500">{t('galleryManager.percent', { progress: videoProgress })}</span>
+                    {videoPhase === 'cut' && (
+                      <button type="button" onClick={resumeVideo} className="text-sm font-semibold text-brand-text">
+                        {t('uploadVideo.keepUploading')}
+                      </button>
+                    )}
                     <button type="button" onClick={cancelVideo} className="text-sm font-medium text-gray-500 hover:text-gray-700">
                       {t('galleryManager.cancelVideo')}
                     </button>

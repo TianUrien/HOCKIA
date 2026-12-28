@@ -1,9 +1,9 @@
 import { create } from 'zustand'
-// Type-only: tus-js-client (+ its node polyfills) is loaded on demand in step 3 so it
-// stays out of the first-load bundle (auth.ts → uploadManager is on the eager path).
-import type { Upload as TusUpload } from 'tus-js-client'
 import { supabase } from './supabase'
 import { logger } from './logger'
+// Type-only: loaded on demand in step 3, with tus-js-client, so it stays out of
+// the first-load bundle (auth.ts → uploadManager is on the eager path).
+import type { ResumableUpload } from './resumableUpload'
 import { tCommon } from '@/i18n/ns/common'
 
 
@@ -24,7 +24,6 @@ import { tCommon } from '@/i18n/ns/common'
 
 const POLL_MS = 4000
 const POLL_TIMEOUT_MS = 10 * 60 * 1000 // 10 min ceiling
-const CF_CHUNK_SIZE = 50 * 1024 * 1024 // Cloudflare tus requires a fixed chunk size
 
 // ---------------------------------------------------------------------------
 // Types
@@ -54,8 +53,8 @@ export interface UploadEntry {
   progress: number // 0-100
   error: string | null
   result: VideoUploadResult | null
-  /** Internal — TUS instance for pause/resume/cancel */
-  tusUpload: TusUpload | null
+  /** Internal — for pause/resume/cancel. It also pauses itself while the app is hidden. */
+  transfer: ResumableUpload | null
   /** Callback invoked on success (set by the dispatching component) */
   onComplete: ((result: VideoUploadResult) => void) | null
 }
@@ -122,34 +121,10 @@ export const useUploadManager = create<UploadManagerState>((set, get) => {
     })
   }
 
-  // --- Visibility change: pause/resume TUS on tab hide/show ---
-  let visibilityBound = false
-  const bindVisibility = () => {
-    if (visibilityBound || typeof document === 'undefined') return
-    visibilityBound = true
-
-    document.addEventListener('visibilitychange', () => {
-      const { uploads } = get()
-      for (const entry of Object.values(uploads)) {
-        if (document.visibilityState === 'hidden' && entry.status === 'uploading' && entry.tusUpload) {
-          entry.tusUpload.abort(false)
-          updateUpload(entry.id, { status: 'paused' })
-          logger.info('[UploadManager] Paused upload (tab hidden):', entry.id)
-        } else if (document.visibilityState === 'visible' && entry.status === 'paused' && entry.tusUpload) {
-          entry.tusUpload.start()
-          updateUpload(entry.id, { status: 'uploading' })
-          logger.info('[UploadManager] Resumed upload (tab visible):', entry.id)
-        }
-      }
-    })
-  }
-
   return {
     uploads: {},
 
     startVideoUpload: ({ file, onComplete }) => {
-      bindVisibility()
-
       const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
 
       const entry: UploadEntry = {
@@ -159,7 +134,7 @@ export const useUploadManager = create<UploadManagerState>((set, get) => {
         progress: 0,
         error: null,
         result: null,
-        tusUpload: null,
+        transfer: null,
         onComplete,
       }
 
@@ -213,29 +188,20 @@ export const useUploadManager = create<UploadManagerState>((set, get) => {
           if (isCancelled()) return
 
           // Step 3 — push bytes straight to Cloudflare (never through our server)
-          const { Upload: TusUploadCtor } = await import('tus-js-client')
+          const { startResumableUpload } = await import('./resumableUpload')
           if (isCancelled()) return
           await new Promise<void>((resolve, reject) => {
-            const tus = new TusUploadCtor(file, {
-              uploadUrl: created.tusUploadUrl,
-              chunkSize: CF_CHUNK_SIZE,
-              retryDelays: [0, 3000, 6000, 12000],
-              metadata: { filename: file.name, filetype: file.type },
-              onProgress: (sent, total) => {
-                updateUpload(id, { progress: Math.round((sent / total) * 100) })
-              },
-              onError: (err) => reject(err),
-              onSuccess: () => resolve(),
+            const transfer = startResumableUpload(file, created.tusUploadUrl!, {
+              onProgress: (sent, total) => updateUpload(id, { progress: Math.round((sent / total) * 100) }),
+              onPaused: () => updateUpload(id, { status: 'paused' }),
+              onResumed: () => updateUpload(id, { status: 'uploading' }),
+              onCut: (_cut, error) => { transfer?.stop(); reject(error) },
+              onDone: resolve,
             })
-            updateUpload(id, { tusUpload: tus })
-            if (isCancelled()) {
-              reject(new Error('Cancelled'))
-              return
-            }
-            tus.start()
+            updateUpload(id, { transfer })
           })
           if (isCancelled()) return
-          updateUpload(id, { progress: 100, status: 'processing', tusUpload: null })
+          updateUpload(id, { progress: 100, status: 'processing', transfer: null })
 
           // Step 4 — Cloudflare transcodes; the webhook flips player_videos to
           // 'ready'. Poll so we only hand the composer a PLAYABLE video.
@@ -265,7 +231,7 @@ export const useUploadManager = create<UploadManagerState>((set, get) => {
             duration: validation.duration ?? null,
           }
 
-          updateUpload(id, { status: 'completed', progress: 100, result, tusUpload: null })
+          updateUpload(id, { status: 'completed', progress: 100, result, transfer: null })
           get().uploads[id]?.onComplete?.(result)
         } catch (err) {
           if (isCancelled()) return
@@ -274,7 +240,7 @@ export const useUploadManager = create<UploadManagerState>((set, get) => {
           updateUpload(id, {
             status: 'error',
             error: formatUploadError(message),
-            tusUpload: null,
+            transfer: null,
           })
         }
       })()
@@ -285,22 +251,18 @@ export const useUploadManager = create<UploadManagerState>((set, get) => {
     cancelUpload: (uploadId) => {
       const entry = get().uploads[uploadId]
       if (!entry) return
-      if (entry.tusUpload) entry.tusUpload.abort(true)
-      updateUpload(uploadId, { status: 'cancelled', tusUpload: null })
+      entry.transfer?.stop()
+      updateUpload(uploadId, { status: 'cancelled', transfer: null })
     },
 
     pauseUpload: (uploadId) => {
       const entry = get().uploads[uploadId]
-      if (!entry || entry.status !== 'uploading' || !entry.tusUpload) return
-      entry.tusUpload.abort(false)
-      updateUpload(uploadId, { status: 'paused' })
+      if (entry?.status === 'uploading') entry.transfer?.pause()
     },
 
     resumeUpload: (uploadId) => {
       const entry = get().uploads[uploadId]
-      if (!entry || entry.status !== 'paused' || !entry.tusUpload) return
-      entry.tusUpload.start()
-      updateUpload(uploadId, { status: 'uploading' })
+      if (entry?.status === 'paused') entry.transfer?.resume()
     },
 
     dismissUpload: (uploadId) => {

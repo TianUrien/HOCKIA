@@ -295,7 +295,7 @@ export default function ManageMediaScreen({ profileId, onBack, photosOnly = fals
         </Section>
       </div>
 
-      <UploadVideoModal isOpen={uploadKind !== null} kind={uploadKind ?? 'highlight'} onClose={() => setUploadKind(null)} onUploaded={(_id, info) => { setUploadKind(null); setShareVideo(shareableVideo(info)); clearProfileScrollCache(profileId); void videos.reload() }} />
+      <UploadVideoModal isOpen={uploadKind !== null} kind={uploadKind ?? 'highlight'} onClose={() => setUploadKind(null)} onUploaded={(_id, info) => { setUploadKind(null); setShareVideo(shareableVideo(info)); clearProfileScrollCache(profileId); void videos.reload() }} onProcessed={() => { clearProfileScrollCache(profileId); void videos.reload() }} />
       <FullGameVideoFormModal
         isOpen={linkForm.open}
         initialValue={linkForm.edit}
