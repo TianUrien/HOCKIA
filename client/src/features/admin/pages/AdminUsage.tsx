@@ -5,9 +5,10 @@
  */
 import { Link } from 'react-router-dom'
 import { getToday, getUsage } from '../api/portalApi'
-import { MIN_CASES, blockLabels, n, percent, type TodayData, type Verdict } from '../lib/portal'
-import { USAGE_EXPLAIN as WHY, aiSection, chatsSection, deletedSection, doingSection, openedLine, pushSection, returnSection, weeksSection, type UsageData } from '../lib/usagePage'
-import { Chip, ColourLegend, CompareTable, PageState, PhoneRows, RateBars, RowBars, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
+import { MIN_CASES, blockLabels, n, type TodayData } from '../lib/portal'
+import { USAGE_EXPLAIN as WHY, aiSection, chatsSection, deletedSection, doingSection, openedLine, pushSection, weeksSection, type UsageData } from '../lib/usagePage'
+import { Chip, ColourLegend, CompareTable, PageState, RateBars, RowBars, ShareBars, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
+import { Before, ReturnCard } from '../components/portal/ReturnCard'
 import { usePortalRead } from '../hooks/usePortalRead'
 
 const sub = 'mt-1 text-[16px] leading-[1.45] text-[#5B5B66]'
@@ -38,7 +39,7 @@ function Ready({ d, today }: Read) {
     <>
       <ColourLegend />
       <div className="grid grid-cols-1 gap-[18px]">
-        <Return rows={d.return} pending={today?.return ?? null} />
+        <ReturnCard rows={d.return} pending={today?.return ?? null} more="/admin/usage/retention" />
         <div className={pair}><Weeks weeks={d.weeks} /><Chats c={d.chats} /></div>
         <DoingCard d={d.doing} before={d.doing_before} />
         <div className={pair}><Push p={d.push} /><Ai a={d.ai} opened={d.doing?.ai ?? null} /></div>
@@ -46,34 +47,6 @@ function Ready({ d, today }: Read) {
       </div>
       <Link to="/admin/settings?seccion=uso" className={pillLink}>Ver las páginas anteriores</Link>
     </>
-  )
-}
-
-/** Grey says why: too few cases, or no month before. */
-const Before = ({ card }: { card: { verdict: Verdict | null; few: boolean } }) => <Chip tone={card.verdict} against="before" empty={card.few ? 'Pocos casos' : undefined} />
-const Key = ({ color, children }: { color: string; children: string }) => <span className="flex items-center gap-2"><span className="h-3 w-3 flex-none rounded-[3px]" style={{ background: color }} aria-hidden="true" />{children}</span>
-const TONES: Record<Verdict, string> = { green: '#15803D', yellow: '#F2B705', red: '#DC2626' }
-
-function Return({ rows, pending }: { rows: UsageData['return']; pending: TodayData['return'] }) {
-  if (!rows) return <Unread label="Retención" />
-  const card = returnSection(rows, pending)
-  const most = Math.max(1, ...card.groups.map((g) => g.now ?? 0))
-  return (
-    <TitledCard label="Retención" title={card.title} explanation={WHY.return} chip={<Before card={card} />}>
-      <p className={sub}>De los que se registraron, cuántos abrieron Hockia en la semana que empieza ese día.</p>
-      <div className="mt-3 hidden flex-wrap gap-x-7 gap-y-1.5 text-[15.5px] sm:flex text-[#3F3F49]">
-        <Key color={card.verdict ? TONES[card.verdict] : '#6C2BD9'}>Se sumaron en los últimos 6 meses</Key><Key color="#D3CBE3">Se sumaron en los 6 meses anteriores</Key>
-      </div>
-      <PhoneRows caption="Cuántas personas vuelven, y cuántas volvían antes" rows={card.groups.map((g) => ({ label: g.label, share: g.share, size: (g.now ?? 0) / most }))} />
-      <div className="hidden sm:block"><RateBars groups={card.groups.map((g) => ({ label: g.label, bars: [{ rate: g.before, tone: null, said: g.saidBefore }, { rate: g.now, tone: g.tone, now: true, said: g.saidNow }] }))} /></div>
-      {(card.good || card.caution) && (
-        <div className={line}>
-          {card.good && <p><b>Lo bueno:</b> {card.good}</p>}
-          {card.caution && <p><b>Cuidado:</b> {card.caution}</p>}
-        </div>
-      )}
-      <Link to="/admin/product-health/retention" className={pillLink}>Ver por rol, país y fecha</Link>
-    </TitledCard>
   )
 }
 
@@ -85,23 +58,8 @@ function Weeks({ weeks }: { weeks: UsageData['weeks'] }) {
     <TitledCard label="Cuántos entran cada semana" title={card.title} explanation={WHY.weeks} chip={<Before card={card} />}>
       <RateBars groups={weeks.map((w, i) => ({ label: labels[i], bars: [{ rate: card.rates[i], tone: i === weeks.length - 1 ? card.verdict : null, now: i === weeks.length - 1, said: `${n(w.opened)} de ${n(w.members)}` }] }))} />
       {card.average != null && <p className="mt-3 text-[15px] text-[#5B5B66]">El promedio de las 4 semanas anteriores: {card.average}%.</p>}
-      <Link to="/admin/engagement" className={pillLink}>Ver los que más entran</Link>
+      <Link to="/admin/usage/active" className={pillLink}>Ver los que más entran</Link>
     </TitledCard>
-  )
-}
-
-/** A bar whose width is the share, "x de y" and the share. */
-function ShareBars({ rows }: { rows: { label: string; part: number; whole: number; rate: number | null; tone: Verdict | null }[] }) {
-  return (
-    <dl className="mt-2">
-      {rows.map((r) => (
-        <div key={r.label} className="flex items-center gap-3 py-[9px] text-[16px]">
-          <dt className="w-[30%] flex-none leading-snug">{r.label}</dt>
-          <span className="flex-1" aria-hidden="true">{r.rate != null && <span className="block h-[18px] rounded-r-md" style={{ width: `${r.rate}%`, minWidth: 2, background: r.tone ? TONES[r.tone] : '#D3CBE3' }} />}</span>
-          <dd className="flex-none whitespace-nowrap text-right"><span className={r.rate == null ? 'font-bold' : 'text-[#5B5B66]'}>{n(r.part)} de {n(r.whole)}</span>{r.rate != null && <span className="inline-block w-[52px] font-bold">{percent(r.part, r.whole)}</span>}</dd>
-        </div>
-      ))}
-    </dl>
   )
 }
 
@@ -112,7 +70,7 @@ function Chats({ c }: { c: UsageData['chats'] }) {
     <TitledCard label="Mensajes" title={card.title} explanation={WHY.chats} chip={<Before card={card} />}>
       <ShareBars rows={card.rows} />
       {card.caution && <p className={line}><b>Cuidado:</b> {card.caution}</p>}
-      <Link to="/admin/messaging-health" className={pillLink}>Ver quién le escribe a quién</Link>
+      <Link to="/admin/usage/messages" className={pillLink}>Ver quién le escribe a quién</Link>
     </TitledCard>
   )
 }

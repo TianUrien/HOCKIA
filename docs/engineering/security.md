@@ -254,6 +254,13 @@ any silent change to `opportunities`, since an ordinary UPDATE calls
   requires a reason and refuses a second decision. A chat report never returns
   chat messages: only the reporter's own words. Probe:
   `supabase/tests/security/admin_portal_safety.probe.sql`.
+- Admin portal, Uso (`20270108100000_admin_portal_usage_details.sql`): lists of
+  the most active members and of who writes to whom show a name, a role and
+  counts, never message text. Hockia's own accounts (`admin_base_own_accounts`)
+  are left out of lists of names and still count in totals. Every opening of
+  who writes to whom (`admin_get_usage_messages`) is written to
+  `admin_audit_logs`, without names (Legal, 2026-12-24). No export. Probe:
+  `supabase/tests/security/admin_portal_usage_details.probe.sql`.
 
 ### 3.4 Hidden, blocked and frozen profiles
 
