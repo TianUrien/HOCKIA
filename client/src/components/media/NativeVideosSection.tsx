@@ -234,6 +234,7 @@ export default function NativeVideosSection({ playerUserId, readOnly, hasLegacyH
         isOpen={uploadOpen}
         onClose={() => setUploadOpen(false)}
         onUploaded={(_id, info) => { setShareVideo(shareableVideo(info)); void fetchVideos() }}
+        onProcessed={() => void fetchVideos()}
       />
       <ConfirmActionModal
         isOpen={!!deleteTarget}

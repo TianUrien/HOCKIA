@@ -26,6 +26,8 @@ export interface BackDeps {
   guard?: () => boolean
   /** Ask the top overlay to close (an Escape key press). */
   pressEscape: () => void
+  /** How many times an overlay answered by asking something first (see noteBackAnswered). */
+  answers?: () => number
   goBack: () => void
   leaveApp: () => void
   wait: (ms: number) => Promise<void>
@@ -40,14 +42,25 @@ export async function handleNativeBack(canGoBack: boolean, deps: BackDeps): Prom
   if (deps.guard?.()) return 'answered'
   const open = deps.overlayCount()
   if (open > 0) {
+    const before = deps.answers?.() ?? 0
     deps.pressEscape()
     await deps.wait(CLOSE_GRACE_MS)
     if (deps.overlayCount() < open) return 'closed-overlay'
+    if ((deps.answers?.() ?? 0) > before) return 'answered'
   }
   if (canGoBack) { deps.goBack(); return 'navigated' }
   deps.leaveApp()
   return 'left-app'
 }
+
+let backAnswers = 0
+
+/**
+ * An overlay that stays open on Escape because it asks first (a video still
+ * uploading) says so here. Without it Back would think the overlay is stuck
+ * and leave the screen.
+ */
+export function noteBackAnswered(): void { backAnswers += 1 }
 
 let overlaysWithoutTrap = 0
 
@@ -133,6 +146,7 @@ export function initNativeBack(): void {
           overlayCount: backOverlayCount,
           guard: runBackGuard,
           pressEscape,
+          answers: () => backAnswers,
           goBack: () => window.history.back(),
           leaveApp: () => { void App.minimizeApp() },
           wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

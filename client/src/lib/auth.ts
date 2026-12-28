@@ -431,7 +431,7 @@ const clearLocalSession = async (reason: string, options?: ClearSessionOptions) 
     const uploads = useUploadManager.getState().uploads
     for (const entry of Object.values(uploads)) {
       try {
-        entry.tusUpload?.abort(true)
+        entry.transfer?.stop()
       } catch {
         /* best-effort */
       }
