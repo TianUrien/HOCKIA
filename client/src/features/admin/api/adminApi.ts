@@ -15,11 +15,6 @@ import { logger } from '@/lib/logger'
 import { normalizeEmailCampaign } from '../utils/campaigns'
 import type {
   ApplicationStatusCount,
-  RecruitingFunnel,
-  ChannelWeekRow,
-  DashboardStats,
-  SignupTrend,
-  TopCountry,
   AuthOrphan,
   ProfileOrphan,
   BrokenReferences,
@@ -38,17 +33,11 @@ import type {
   ReferenceMetrics,
   FeatureUsageMetrics,
   DiscoveryAnalyticsData,
-  CommandCenterStats,
-  RetentionCohort,
-  ActivationFunnelData,
-  RegistrationFunnelData,
-  Ga4FunnelData,
-  UserGrowthPoint,
   MonthlyReportData,
   DevicePlatformFilter,
   DeviceUsersResult,
-  CohortRetentionRow,
-  ResponseTimeStats, ActivitySeriesPoint } from '../types'
+  Ga4FunnelData,
+} from '../types'
 
 // Helper to call RPC functions that aren't in generated types yet
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,15 +53,6 @@ export async function checkIsAdmin(): Promise<boolean> {
     return false
   }
   return data === true
-}
-
-/**
- * Get dashboard statistics
- */
-export async function getDashboardStats(): Promise<DashboardStats> {
-  const { data, error } = await adminRpc('admin_get_dashboard_stats')
-  if (error) throw new Error(`Failed to get dashboard stats: ${error.message}`)
-  return data as DashboardStats
 }
 
 /**
@@ -93,28 +73,6 @@ export async function getDeviceUsers(params: {
   })
   if (error) throw new Error(`Failed to get device users: ${error.message}`)
   return data as DeviceUsersResult
-}
-
-/**
- * Get signup trends for charts
- */
-export async function getSignupTrends(days: number = 30): Promise<SignupTrend[]> {
-  const { data, error } = await adminRpc('admin_get_signup_trends', {
-    p_days: days,
-  })
-  if (error) throw new Error(`Failed to get signup trends: ${error.message}`)
-  return data as SignupTrend[]
-}
-
-/**
- * Get top countries by user count
- */
-export async function getTopCountries(limit: number = 10): Promise<TopCountry[]> {
-  const { data, error } = await adminRpc('admin_get_top_countries', {
-    p_limit: limit,
-  })
-  if (error) throw new Error(`Failed to get top countries: ${error.message}`)
-  return data as TopCountry[]
 }
 
 /**
@@ -160,6 +118,8 @@ export async function searchProfiles(params: ProfileSearchParams): Promise<{
     p_zero_activity: params.zero_activity ?? null,
     p_limit: params.limit || 50,
     p_offset: params.offset || 0,
+    // Sent only when used: the rest of the directory works without it.
+    ...(params.group ? { p_group: params.group } : {}),
   })
   if (error) throw new Error(`Failed to search profiles: ${error.message}`)
   
@@ -2059,126 +2019,6 @@ export async function getDiscoveryAnalytics(
 // FOUNDER COMMAND CENTER
 // ============================================================================
 
-export async function getCommandCenterStats(days = 30): Promise<CommandCenterStats> {
-  const { data, error } = await adminRpc('admin_get_command_center', { p_days: days })
-  if (error) throw new Error(`Failed to get command center stats: ${error.message}`)
-  return data as CommandCenterStats
-}
-
-export interface EngagementOverview {
-  new_users_period: number
-  new_users_prev: number
-  activation_cohort: number
-  activation_activated: number
-  activation_pct: number
-  profiles_complete: number
-  profiles_total: number
-  profile_completion_pct: number
-  wau: number
-  contributors_7d: number
-  contributor_pct: number
-  content_7d: {
-    photos: number
-    videos: number
-    posts: number
-    opportunities: number
-    comments: number
-    messages: number
-  }
-  north_star: {
-    players_contacted: number
-    club_conversations: number
-    applications: number
-    shortlists: number
-    invites_sent: number
-    invite_joins: number
-    filled_period: number
-    filled_all_time: number
-    /** D4: applications confirmed as signed by both sides (non-test). */
-    signings_period?: number
-    signings_all_time?: number
-  }
-  generated_at: string
-}
-
-export async function getEngagementOverview(days = 30): Promise<EngagementOverview> {
-  const { data, error } = await adminRpc('admin_get_engagement_overview', { p_days: days })
-  if (error) throw new Error(`Failed to get engagement overview: ${error.message}`)
-  return data as EngagementOverview
-}
-
-export async function getRetentionCohorts(months = 3): Promise<RetentionCohort[]> {
-  const { data, error } = await adminRpc('admin_get_retention_cohorts', { p_months: months })
-  if (error) throw new Error(`Failed to get retention cohorts: ${error.message}`)
-  return (data ?? []) as RetentionCohort[]
-}
-
-export async function getActivationFunnel(days?: number): Promise<ActivationFunnelData> {
-  const { data, error } = await adminRpc('admin_get_activation_funnel', { p_days: days ?? null })
-  if (error) throw new Error(`Failed to get activation funnel: ${error.message}`)
-  return data as ActivationFunnelData
-}
-
-/**
- * Web/PWA registration funnel: account created → role selected → onboarding
- * started → onboarding completed → activated (first real action). Supabase
- * source-of-truth, bot/test excluded. days NULL = all time, role NULL = all.
- */
-export async function getRegistrationFunnel(
-  days?: number | null,
-  role?: string | null,
-): Promise<RegistrationFunnelData> {
-  const { data, error } = await adminRpc('admin_get_registration_funnel', {
-    p_days: days ?? null,
-    p_role: role ?? null,
-  })
-  if (error) throw new Error(`Failed to get registration funnel: ${error.message}`)
-  return data as RegistrationFunnelData
-}
-
-/**
- * GA4 anonymous top-of-funnel (Phase 1C). Calls the ga4-funnel edge function
- * (admin-gated). Returns a not-configured sentinel until the GA4 secrets are set.
- */
-export async function getGa4Funnel(days = 30): Promise<Ga4FunnelData> {
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) throw new Error('No active session')
-  const response = await fetch(`${SUPABASE_URL}/functions/v1/ga4-funnel`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session.access_token}`,
-      'apikey': SUPABASE_ANON_KEY,
-    },
-    body: JSON.stringify({ days }),
-  })
-  if (!response.ok) throw new Error(`GA4 funnel request failed: ${response.status}`)
-  return await response.json() as Ga4FunnelData
-}
-
-export async function getUserGrowthChart(days = 30): Promise<UserGrowthPoint[]> {
-  const { data, error } = await adminRpc('admin_get_user_growth_chart', { p_days: days })
-  if (error) throw new Error(`Failed to get user growth chart: ${error.message}`)
-  return (data ?? []) as UserGrowthPoint[]
-}
-
-/** Phase 3A — Zero-Activity Users metric. Returns one row with the
- *  total signups older than `days` AND the subset who've done zero
- *  value-actions (apply / message / post / friend request / reference /
- *  profile update). Powers the Overview Zero-Activity tile. */
-export interface ZeroActivityUsersResult {
-  total_signups: number
-  zero_activity_count: number
-}
-
-export async function getZeroActivityUsers(days = 7): Promise<ZeroActivityUsersResult> {
-  const { data, error } = await adminRpc('admin_get_zero_activity_users', { p_days_threshold: days })
-  if (error) throw new Error(`Failed to get zero-activity users: ${error.message}`)
-  // TABLE-returning RPC → array of one row.
-  const rows = (data ?? []) as ZeroActivityUsersResult[]
-  return rows[0] ?? { total_signups: 0, zero_activity_count: 0 }
-}
-
 /** Phase 3C — per-role missing-field breakdown. Returns top fields by
  *  null_count for the given role, so each Users & Roles tab can show
  *  "78% of coaches are missing experience" without re-querying. */
@@ -2211,35 +2051,6 @@ export async function getFeatureAdoption(days = 30): Promise<FeatureAdoptionRow[
   const { data, error } = await adminRpc('admin_get_feature_adoption', { p_days: days })
   if (error) throw new Error(`Failed to get feature adoption: ${error.message}`)
   return (data ?? []) as FeatureAdoptionRow[]
-}
-
-/** Phase 3E — median time from signup to first value-action, per role.
- *  Plus the activation rate (activated_count / cohort_size). */
-export interface TimeToFirstValueRow {
-  role: string
-  cohort_size: number
-  activated_count: number
-  median_minutes_to_first_action: number | null
-}
-
-export async function getTimeToFirstValue(days = 90): Promise<TimeToFirstValueRow[]> {
-  const { data, error } = await adminRpc('admin_get_time_to_first_value', { p_days: days })
-  if (error) throw new Error(`Failed to get time-to-first-value: ${error.message}`)
-  return (data ?? []) as TimeToFirstValueRow[]
-}
-
-/** Phase 3E — Notification CTR per notification kind. */
-export interface NotificationCtrRow {
-  kind: string
-  sent_count: number
-  click_count: number
-  ctr_pct: number
-}
-
-export async function getNotificationCtr(days = 30): Promise<NotificationCtrRow[]> {
-  const { data, error } = await adminRpc('admin_get_notification_ctr', { p_days: days })
-  if (error) throw new Error(`Failed to get notification CTR: ${error.message}`)
-  return (data ?? []) as NotificationCtrRow[]
 }
 
 // ============================================================================
@@ -2664,24 +2475,6 @@ export async function getAppRatingsList(opts: {
   return data as AppRatingsListPage
 }
 
-/**
- * P6 — week-2 return per signup-week cohort × acquisition source.
- * Exact (Supabase events; test accounts excluded).
- */
-export async function getSignupCohortRetention(weeks = 12): Promise<CohortRetentionRow[]> {
-  const { data, error } = await adminRpc('admin_get_signup_cohort_retention', { p_weeks: weeks })
-  if (error) throw new Error(`Failed to get cohort retention: ${error.message}`)
-  return (data ?? []) as CohortRetentionRow[]
-}
-
-/** P6 — global median time-to-first-response + badge tier counts. */
-export async function getResponseTimeStats(): Promise<ResponseTimeStats> {
-  const { data, error } = await adminRpc('admin_get_response_time_stats')
-  if (error) throw new Error(`Failed to get response time stats: ${error.message}`)
-  const row = Array.isArray(data) ? data[0] : data
-  return row as ResponseTimeStats
-}
-
 // ── Spam signals + removed-account notice (20261004300000) ─────────────────
 
 export type SpamSignalKind = 'daily_limit' | 'repeated_first_message'
@@ -2826,51 +2619,6 @@ export async function sendRemovedAccountNotice(profileId: string): Promise<numbe
   return typeof data === 'number' ? data : 0
 }
 
-/**
- * Daily member activity for the admin charts: messages, conversations
- * started, applications, roles posted, friendships, posts (test accounts
- * excluded). `days` is clamped server-side to 1–365.
- */
-export async function getActivitySeries(days = 30): Promise<ActivitySeriesPoint[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.rpc as any)('admin_get_activity_series', { p_days: days })
-  if (error) throw new Error(error.message)
-  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
-    day: String(r.day),
-    messages: Number(r.messages) || 0,
-    conversations: Number(r.conversations) || 0,
-    applications: Number(r.applications) || 0,
-    opportunities: Number(r.opportunities) || 0,
-    friendships: Number(r.friendships) || 0,
-    posts: Number(r.posts) || 0,
-  }))
-}
-
-/** The recruiting loop as a funnel: roles posted → viewed → applied → shortlisted → invited → offered → signed. */
-export async function getRecruitingFunnel(days = 30): Promise<RecruitingFunnel> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.rpc as any)('admin_get_recruiting_funnel', { p_days: days })
-  if (error) throw new Error(error.message)
-  const raw = data as RecruitingFunnel
-  return {
-    ...raw,
-    steps: (raw?.steps ?? []).map((s) => ({ ...s, count: Number(s.count) || 0, people: Number(s.people) || 0 })),
-  }
-}
-
-/** Sign-ups per Monday-start week by first-touch channel group. */
-export async function getSignupsByChannelWeek(days = 91): Promise<ChannelWeekRow[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.rpc as any)('admin_get_signups_by_channel_week', { p_days: days })
-  if (error) throw new Error(error.message)
-  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
-    week: String(r.week),
-    channel_group: String(r.channel_group ?? 'unknown'),
-    signups: Number(r.signups) || 0,
-    measured: Number(r.measured) || 0,
-  }))
-}
-
 export interface EcosystemCountry {
   country_code: string
   country_name: string
@@ -2992,4 +2740,38 @@ export async function getAuthAttempts(hours: number): Promise<AuthAttemptsSummar
   const { data, error } = await adminRpc('admin_get_auth_attempts', { p_hours: hours })
   if (error) throw new Error(`Failed to get sign-in traffic: ${error.message}`)
   return data as AuthAttemptsSummary
+}
+
+/**
+ * GA4 anonymous top-of-funnel (Phase 1C). Calls the ga4-funnel edge function
+ * (admin-gated). Returns a not-configured sentinel until the GA4 secrets are set.
+ */
+export async function getGa4Funnel(days = 30): Promise<Ga4FunnelData> {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) throw new Error('No active session')
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/ga4-funnel`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${session.access_token}`,
+      'apikey': SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify({ days }),
+  })
+  if (!response.ok) throw new Error(`GA4 funnel request failed: ${response.status}`)
+  return await response.json() as Ga4FunnelData
+}
+
+/** Phase 3E — Notification CTR per notification kind. */
+export interface NotificationCtrRow {
+  kind: string
+  sent_count: number
+  click_count: number
+  ctr_pct: number
+}
+
+export async function getNotificationCtr(days = 30): Promise<NotificationCtrRow[]> {
+  const { data, error } = await adminRpc('admin_get_notification_ctr', { p_days: days })
+  if (error) throw new Error(`Failed to get notification CTR: ${error.message}`)
+  return (data ?? []) as NotificationCtrRow[]
 }

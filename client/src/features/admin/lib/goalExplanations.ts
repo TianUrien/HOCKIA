@@ -7,7 +7,7 @@ import type { GoalsData } from './goals'
 import { monthName, n, type TodayData } from './portal'
 
 /** The colour rule said with the goal's own numbers. */
-export function colourRule(goal: number, counted = false): string {
+function colourRule(goal: number, counted = false): string {
   if (!counted) return `Verde: llega a ${n(goal)}. Amarillo: le falta hasta un cuarto, desde ${n(goal * 0.75)}. Rojo: menos de ${n(goal * 0.75)}.`
   // Things that are counted one by one: whole numbers only.
   const from = Math.ceil(goal * 0.75)
