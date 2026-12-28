@@ -17,7 +17,8 @@ Source: Cloudflare's Stream pricing page, read 2026-12-28, and SUPABASE-EDGE-FUN
 - `_shared/stream-upload-plan.ts` decides what each upload holds: the video's length when the app sends `durationSeconds`, otherwise an estimate from the file's size (the installed apps), never above the kind's limit. The link lasts one hour, longer for a large file.
 - Sentry now says why Cloudflare refused: "Cloudflare refused a new video: <status> <code> <message>".
 - Look at the minutes used and bought: Cloudflare dashboard, Images & Stream, Hosted videos. More is bought there, by the founder.
-- Staging uploads use the same storage (below).
+- A link without an expiry lives 24 hours, so four abandoned full matches a day were enough (read from Cloudflare's own list, 2026-12-28).
+- Staging has its own Stream account since some day before 2026-12-28: a staging video is not in production's account. The note below is older.
 
 ## ⚠ KNOWN ISSUE (found 2026-07-09): staging shares PROD's Cloudflare account
 
