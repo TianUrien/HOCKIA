@@ -56,7 +56,8 @@ Point the new account's Stream webhook at `https://ivjkdaylalhsteyyclvl.supabase
   the app is opened again with a connection.
 - The link lasts one hour, or longer for a large file (`_shared/stream-upload-plan.ts`: about five hours for 1 GB).
 - After "Done" the phone's media list shows the video as processing until it is ready (`ManageMediaScreen`).
-- A link that expired is asked for again once (profile videos), and the unfinished row is removed.
+- When the link ends Cloudflare refuses the next piece (400, code 10017) and forgets what had arrived. The app
+  asks for a new link once (profile videos), says it had to start again, and removes the unfinished row.
 - `VideoUploadSheet` asks before it stops. An overlay that answers Back or Escape with a question calls
   `noteBackAnswered()` (`lib/nativeBack.ts`); without it Android's Back would leave the screen.
 - Steps are counted in `events` as `profile_video_upload` (`started`, `left`, `cut`, `resumed`, `restarted`,

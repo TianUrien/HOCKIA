@@ -61,12 +61,17 @@ function bindPage() {
   })
 }
 
-/** Asking where the upload was, Cloudflare no longer knew the link. */
+/**
+ * The link no longer works, so what had arrived is lost and "saved" would not
+ * be true. Asking where the upload was: any refusal but "busy" or "too many".
+ * Sending a piece: gone (404, 410), or Cloudflare's own "Expiration for
+ * upload" (400, code 10017; measured on staging, 2026-12-28).
+ */
 function linkIsGone(error: Error): boolean {
   const { originalRequest, originalResponse } = error as Partial<DetailedError>
-  if (originalRequest?.getMethod() !== 'HEAD') return false
   const status = originalResponse?.getStatus() ?? 0
-  return status >= 400 && status < 500 && status !== 409 && status !== 423 && status !== 429
+  if (originalRequest?.getMethod() === 'HEAD') return status >= 400 && status < 500 && status !== 409 && status !== 423 && status !== 429
+  return status === 404 || status === 410 || (status === 400 && /\b10017\b|expiration for upload/i.test(originalResponse?.getBody() ?? ''))
 }
 
 export function startResumableUpload(file: File, uploadUrl: string, on: Handlers): ResumableUpload {

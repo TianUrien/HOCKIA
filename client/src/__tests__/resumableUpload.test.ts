@@ -20,7 +20,7 @@ const page = (state: 'hidden' | 'visible') => {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
   document.dispatchEvent(new Event('visibilitychange'))
 }
-const lost = (method: string, status: number) => Object.assign(new Error('lost'), { originalRequest: { getMethod: () => method }, originalResponse: status ? { getStatus: () => status } : null })
+const lost = (method: string, status: number, body = '') => Object.assign(new Error('lost'), { originalRequest: { getMethod: () => method }, originalResponse: status ? { getStatus: () => status, getBody: () => body } : null })
 const start = async () => {
   const on = { onProgress: vi.fn(), onPaused: vi.fn(), onResumed: vi.fn(), onCut: vi.fn(), onDone: vi.fn() }
   const upload = startResumableUpload(file, 'https://upload.test/1', on)
@@ -94,10 +94,11 @@ describe('a lost connection', () => {
   })
 
   it('tells an expired link from a bad connection', async () => {
-    for (const [status, method, expired] of [[404, 'HEAD', true], [400, 'HEAD', true], [429, 'HEAD', false], [503, 'HEAD', false], [404, 'PATCH', false]] as const) {
+    const ended = '{"errors":[{"code":10017,"message":"Expiration for upload"}]}'
+    for (const [status, method, expired, body] of [[404, 'HEAD', true], [400, 'HEAD', true], [429, 'HEAD', false], [503, 'HEAD', false], [404, 'PATCH', true], [400, 'PATCH', true, ended], [400, 'PATCH', false, 'bad piece'], [409, 'PATCH', false], [500, 'PATCH', false, ended]] as const) {
       made.length = 0
       const { on, upload } = await start()
-      made[0].opts.onError(lost(method, status))
+      made[0].opts.onError(lost(method, status, body))
       expect(on.onCut).toHaveBeenCalledWith({ saved: 0, expired }, expect.any(Error))
       upload.stop()
     }
