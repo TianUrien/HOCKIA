@@ -43,7 +43,18 @@ interface UploadOptions {
 const MAX_BYTES = 1_073_741_824 // 1 GB
 const ALLOWED = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v']
 const POLL_MS = 4000
+const DURATION_WAIT_MS = 3000
 const POLL_TIMEOUT_MS = 10 * 60 * 1000 // 10 min ceiling
+
+/** The video's length, so the server holds only that much storage. Some phones
+ *  cannot read it: then the server goes by the file's size. Never blocks. */
+async function readDuration(file: File): Promise<number | undefined> {
+  const { getVideoDuration } = await import('@/lib/imageOptimization')
+  return Promise.race([
+    getVideoDuration(file).catch(() => undefined),
+    new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), DURATION_WAIT_MS)),
+  ])
+}
 
 export function useNativeVideoUpload() {
   const [phase, setPhase] = useState<UploadPhase>('idle')
@@ -82,6 +93,8 @@ export function useNativeVideoUpload() {
     setPhase('creating')
     let createData: { videoId: string; tusUploadUrl: string } | null = null
     try {
+      const durationSeconds = await readDuration(file).catch(() => undefined)
+      if (cancelRef.current) { setPhase('idle'); return null }
       const { data, error: fnErr } = await supabase.functions.invoke('video-create-upload', {
         body: {
           title: opts.title,
@@ -89,6 +102,7 @@ export function useNativeVideoUpload() {
           visibility: opts.visibility ?? 'public',
           kind: opts.kind ?? 'highlight',
           fileSize: file.size,
+          durationSeconds,
         },
       })
       if (fnErr) throw fnErr
