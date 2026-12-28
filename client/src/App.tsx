@@ -140,6 +140,7 @@ const AdminOpportunitiesSummary = lazyWithRetry(() => import('@/features/admin/p
 const AdminUsage = lazyWithRetry(() => import('@/features/admin/pages/AdminUsage').then(m => ({ default: m.AdminUsage })))
 const AdminUsageRetention = lazyWithRetry(() => import('@/features/admin/pages/AdminUsageRetention').then(m => ({ default: m.AdminUsageRetention })))
 const AdminUsageActive = lazyWithRetry(() => import('@/features/admin/pages/AdminUsageActive').then(m => ({ default: m.AdminUsageActive })))
+const AdminCosts = lazyWithRetry(() => import('@/features/admin/pages/AdminCosts').then(m => ({ default: m.AdminCosts })))
 const AdminUsageMessages = lazyWithRetry(() => import('@/features/admin/pages/AdminUsageMessages').then(m => ({ default: m.AdminUsageMessages })))
 const AdminOpportunities = lazyWithRetry(() => import('@/features/admin/pages/AdminOpportunities').then(m => ({ default: m.AdminOpportunities })))
 const AdminOpportunityDetail = lazyWithRetry(() => import('@/features/admin/pages/AdminOpportunityDetail').then(m => ({ default: m.AdminOpportunityDetail })))
@@ -666,6 +667,7 @@ function App() {
                   <Route path="usage" element={<AdminUsage />} />
                   <Route path="usage/retention" element={<AdminUsageRetention />} />
                   <Route path="usage/active" element={<AdminUsageActive />} />
+                  <Route path="costs" element={<AdminCosts />} />
                   <Route path="usage/messages" element={<AdminUsageMessages />} />
                   <Route path="opportunities/list" element={<AdminOpportunities />} />
                   <Route path="opportunities/:id" element={<AdminOpportunityDetail />} />

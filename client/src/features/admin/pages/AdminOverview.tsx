@@ -5,10 +5,12 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { getCosts } from '../api/costsApi'
 import { getToday } from '../api/portalApi'
+import { costAttention } from '../lib/costs'
 import {
   answersCard, attentionRows, growthCard, longDay, n, returnCard, signingsCard, verdict,
-  type CardText, type TodayData,
+  type AttentionRow, type CardText, type TodayData,
 } from '../lib/portal'
 import { GOAL_EXPLAIN } from '../lib/goalExplanations'
 import { BlockBars, Card, Chip, InfoButton, Meter, StatusIcon, Unread, type Explanation } from '../components/portal/PortalParts'
@@ -99,12 +101,21 @@ function Ready({ data }: { data: TodayData }) {
 }
 
 function Attention({ data }: { data: TodayData }) {
+  // Gastos adds its own rows. Its own call: a failure must not hide the rest.
+  const [costs, setCosts] = useState<AttentionRow[] | 'failed' | null>(null)
+  useEffect(() => {
+    let live = true
+    getCosts().then((d) => { if (live) setCosts(costAttention(d)) }, () => { if (live) setCosts('failed') })
+    return () => { live = false }
+  }, [data])
   if (!data.attention) return <Unread label="Necesita tu atención" />
-  const rows = attentionRows(data.attention, data.read_at)
+  const all = [...attentionRows(data.attention, data.read_at), ...(Array.isArray(costs) ? costs : [])]
+  const rows = [...all.filter((r) => r.tone === 'red'), ...all.filter((r) => r.tone !== 'red')]
   return (
     <Card>
       <h2 className="mb-3.5 text-lg font-bold">Necesita tu atención</h2>
-      {rows.length === 0 && <p className="text-[15.5px] text-[#5B5B66]">No hay nada pendiente.</p>}
+      {rows.length === 0 && Array.isArray(costs) && <p className="text-[15.5px] text-[#5B5B66]">No hay nada pendiente.</p>}
+      {costs === 'failed' && <p className="mb-3 text-[15.5px] text-[#5B5B66]">No pudimos leer los gastos.</p>}
       {rows.map((row, i) => (
         <div key={row.key} className={`flex flex-wrap items-center gap-x-4 gap-y-3 py-3.5 ${i === 0 ? 'pt-0' : 'border-t border-[#ECECF1]'} ${i === rows.length - 1 ? 'pb-0' : ''}`}>
           <StatusIcon tone={row.tone} size={26} />

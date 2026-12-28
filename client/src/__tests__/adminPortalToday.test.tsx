@@ -8,6 +8,9 @@ import {
 
 const getToday = vi.fn()
 vi.mock('@/features/admin/api/portalApi', () => ({ getToday: () => getToday() }))
+const NO_COSTS = { today: '2026-12-24', costs: [], limits: [], moves: null, emails: null, active: null, confirmed_on: null }
+const getCosts = vi.fn()
+vi.mock('@/features/admin/api/costsApi', () => ({ getCosts: () => getCosts() }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 import { AdminOverview } from '@/features/admin/pages/AdminOverview'
@@ -122,7 +125,7 @@ describe('the menu sections', () => {
 
 describe('Hoy page', () => {
   // Braces matter: a hook that returns a function gets it called as a cleanup.
-  beforeEach(() => { getToday.mockReset() })
+  beforeEach(() => { getToday.mockReset(); getCosts.mockReset().mockResolvedValue(NO_COSTS) })
   const show = () => render(<MemoryRouter initialEntries={['/admin/overview']}><AdminOverview /></MemoryRouter>)
 
   it('shows the four cards with their words, not only colour', async () => {
@@ -158,6 +161,22 @@ describe('Hoy page', () => {
     getToday.mockResolvedValue({ ...READY, attention: { reports_pending: 0, reports_oldest_at: null, expiring: 0, expiring_publishers: 0 } })
     show()
     await waitFor(() => expect(screen.getByText('No hay nada pendiente.')).toBeInTheDocument())
+  })
+
+  it('puts a plan limit that can stop Hockia with the other red rows, before the yellow ones', async () => {
+    getToday.mockResolvedValue({ ...READY, attention: { ...READY.attention!, reports_pending: 0 } })
+    getCosts.mockResolvedValue({ ...NO_COSTS, limits: [{ id: 'l', name: 'Servidor', kind: 'usage', used: 95, allowance: 100, passed: 'stops', cycle_start: null, renews_on: null, detail: '', todo: '', reviewed_on: '2026-12-24' }] })
+    show()
+    const limit = await screen.findByText('Servidor: 95 de 100')
+    expect(limit.compareDocumentPosition(screen.getByText(/postulaciones vencen/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Ver gastos' })).toHaveAttribute('href', '/admin/costs')
+  })
+
+  it('says when the costs could not be read, and keeps the rest', async () => {
+    getToday.mockResolvedValue(READY); getCosts.mockRejectedValue(new Error('x'))
+    show()
+    expect(await screen.findByText('No pudimos leer los gastos.')).toBeInTheDocument()
+    expect(screen.getByText('3 reportes sin revisar')).toBeInTheDocument()
   })
 })
 

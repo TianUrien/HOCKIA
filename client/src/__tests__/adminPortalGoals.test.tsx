@@ -10,6 +10,7 @@ import {
 const getToday = vi.fn()
 const getGoals = vi.fn()
 vi.mock('@/features/admin/api/portalApi', () => ({ getToday: () => getToday(), getGoals: () => getGoals() }))
+vi.mock('@/features/admin/api/costsApi', () => ({ getCosts: () => Promise.resolve({ today: '2026-12-24', costs: [], limits: [], moves: null, emails: null, active: null, confirmed_on: null }) }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 import { AdminGoals } from '@/features/admin/pages/AdminGoals'
 import { AdminOverview } from '@/features/admin/pages/AdminOverview'
