@@ -32,6 +32,7 @@ export function AdminWorldLeagues() {
   const [leagues, setLeagues] = useState<WorldLeagueAdmin[]>([])
   const [countries, setCountries] = useState<WorldCountry[]>([])
   const [provinces, setProvinces] = useState<WorldProvince[]>([])
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [totalCount, setTotalCount] = useState(0)
 
   // Filter state
@@ -141,6 +142,7 @@ export function AdminWorldLeagues() {
   }
 
   const handleDeleteClick = (league: WorldLeagueAdmin) => {
+    setDeleteError(null)
     setLeagueToDelete(league)
     setDeleteDialogOpen(true)
   }
@@ -155,6 +157,7 @@ export function AdminWorldLeagues() {
       setLeagueToDelete(null)
       loadLeagues()
     } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'No se pudo eliminar.')
       logger.error('[AdminWorldLeagues] Failed to delete league:', err)
     } finally {
       setIsDeleting(false)
@@ -388,9 +391,7 @@ export function AdminWorldLeagues() {
         isOpen={deleteDialogOpen}
         title="Delete League"
         message={
-          leagueToDelete
-            ? `Are you sure you want to delete "${leagueToDelete.name}"? Clubs referencing this league will have their league field set to null.`
-            : ''
+          deleteError ?? (leagueToDelete ? `Are you sure you want to delete "${leagueToDelete.name}"? It only works when no club or member uses it.` : '')
         }
         confirmLabel="Delete"
         variant="danger"

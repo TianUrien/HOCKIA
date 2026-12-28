@@ -3,11 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorldClub } from '@/features/admin/types'
 
 const api = vi.hoisted(() => ({
-  getAllCountries: vi.fn(), getWorldProvinces: vi.fn(), getWorldLeagues: vi.fn(), createWorldClub: vi.fn(), updateWorldClub: vi.fn(),
+  getAllCountries: vi.fn(), getWorldProvinces: vi.fn(), getWorldLeagues: vi.fn(), createWorldClub: vi.fn(), updateWorldClub: vi.fn(), deleteReplacedCrest: vi.fn(), crestInUse: vi.fn(),
 }))
 vi.mock('@/features/admin/api/adminApi', () => api)
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
-vi.mock('@/lib/storage', () => ({ deleteStorageObject: vi.fn() }))
 import { EditWorldClubModal } from '@/features/admin/components/EditWorldClubModal'
 
 const club = {
@@ -63,5 +62,38 @@ describe('the club editor keeps what the club has', () => {
     save()
     await waitFor(() => expect(api.updateWorldClub).toHaveBeenCalled())
     expect(saved()).toMatchObject({ country_id: 2, province_id: null, men_league_id: null, women_league_id: null })
+  })
+
+  describe('the crest that is replaced', () => {
+    const crest = 'https://x.supabase.co/storage/v1/object/public/world-club-logos/c1/1.png'
+    const open = () => render(<EditWorldClubModal isOpen onClose={vi.fn()} onSaved={vi.fn()} club={{ ...club, avatar_url: crest } as WorldClub} />)
+    const choice = () => screen.queryByRole('checkbox', { name: /Borrar ahora el archivo/ })
+
+    it('keeps its file unless the admin asks', async () => {
+      open()
+      expect(choice()).toBeNull()
+      fireEvent.click(await screen.findByRole('button', { name: /Remove/ }))
+      expect(choice()).not.toBeChecked()
+      save()
+      await waitFor(() => expect(saved()).toMatchObject({ avatar_url: null }))
+      expect(api.deleteReplacedCrest).not.toHaveBeenCalled()
+    })
+
+    it('is deleted when asked, after saving, and a failure is said', async () => {
+      api.crestInUse.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+      api.deleteReplacedCrest.mockResolvedValue(false)
+      open()
+      fireEvent.click(await screen.findByRole('button', { name: /Remove/ }))
+      fireEvent.click(choice()!)
+      save()
+      expect(await screen.findByText(/el archivo del escudo anterior no se borró/)).toBeInTheDocument()
+      expect(api.deleteReplacedCrest).toHaveBeenCalledWith(crest)
+      expect(api.crestInUse).toHaveBeenCalledWith(crest, 'c1')
+      // Asked before saving: saving already changes the account's photo.
+      expect(api.crestInUse.mock.invocationCallOrder[0]).toBeLessThan(api.updateWorldClub.mock.invocationCallOrder[0])
+      save()
+      expect(await screen.findByText(/una cuenta lo usaba como foto/)).toBeInTheDocument()
+      expect(api.deleteReplacedCrest).toHaveBeenCalledTimes(1)
+    })
   })
 })

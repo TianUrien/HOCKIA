@@ -14,6 +14,8 @@ import {
   getWorldLeagues,
   createWorldClub,
   updateWorldClub,
+  crestInUse,
+  deleteReplacedCrest,
 } from '../api/adminApi'
 import type {
   WorldClub,
@@ -23,7 +25,6 @@ import type {
 } from '../types'
 import { logger } from '@/lib/logger'
 import { supabase } from '@/lib/supabase'
-import { deleteStorageObject } from '@/lib/storage'
 import { optimizeAvatarImage } from '@/lib/imageOptimization'
 
 interface EditWorldClubModalProps {
@@ -49,7 +50,6 @@ export function EditWorldClubModal({
   const [menLeagueId, setMenLeagueId] = useState<number | null>(null)
   const [womenLeagueId, setWomenLeagueId] = useState<number | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
-  const [originalAvatarUrl, setOriginalAvatarUrl] = useState<string | null>(null)
 
   // Dropdown data
   const [countries, setCountries] = useState<WorldCountry[]>([])
@@ -63,6 +63,7 @@ export function EditWorldClubModal({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [deleteOldCrest, setDeleteOldCrest] = useState(false)
 
   const loadCountries = useCallback(async () => {
     setLoadingCountries(true)
@@ -87,7 +88,6 @@ export function EditWorldClubModal({
         setMenLeagueId(club.men_league_id)
         setWomenLeagueId(club.women_league_id)
         setAvatarUrl(club.avatar_url ?? null)
-        setOriginalAvatarUrl(club.avatar_url ?? null)
       } else {
         // Creating new club
         setClubName('')
@@ -96,9 +96,9 @@ export function EditWorldClubModal({
         setMenLeagueId(null)
         setWomenLeagueId(null)
         setAvatarUrl(null)
-        setOriginalAvatarUrl(null)
       }
       setError(null)
+      setDeleteOldCrest(false)
       loadCountries()
     }
   }, [isOpen, club, loadCountries])
@@ -167,15 +167,11 @@ export function EditWorldClubModal({
     }
   }
 
-  const handleRemoveAvatar = async () => {
-    if (avatarUrl && !avatarUrl.startsWith('blob:')) {
-      // Delete from storage
-      await deleteStorageObject({
-        bucket: 'world-club-logos',
-        publicUrl: avatarUrl,
-        context: 'admin-remove-club-logo',
-      })
-    }
+  // The replaced file stays, so that "Cambios" can put the crest back, and the
+  // server deletes it after 12 months. Not when somebody has a right to have it
+  // gone: then it is deleted on saving (Legal, 2026-12-26).
+  const oldCrest = club?.avatar_url && club.avatar_url !== avatarUrl && club.avatar_url.includes('/world-club-logos/') ? club.avatar_url : null
+  const handleRemoveAvatar = () => {
     setAvatarUrl(null)
     pendingFileRef.current = null
   }
@@ -282,15 +278,8 @@ export function EditWorldClubModal({
           pendingFileRef.current = null
         }
       } else {
-        // Delete old avatar from storage if it was replaced or removed
-        if (originalAvatarUrl && originalAvatarUrl !== avatarUrl) {
-          await deleteStorageObject({
-            bucket: 'world-club-logos',
-            publicUrl: originalAvatarUrl,
-            context: 'admin-replace-club-logo',
-          })
-        }
-
+        // Before saving: the new crest replaces the account's photo.
+        const inUse = oldCrest && deleteOldCrest ? await crestInUse(oldCrest, club.id) : false
         // Update existing club
         await updateWorldClub(club.id, {
           club_name: clubName.trim(),
@@ -300,6 +289,15 @@ export function EditWorldClubModal({
           women_league_id: womenLeagueId,
           avatar_url: avatarUrl,
         })
+        if (oldCrest && deleteOldCrest) {
+          if (inUse || !(await deleteReplacedCrest(oldCrest))) {
+            onSaved()
+            setError(inUse
+              ? 'El club se guardó, pero el archivo no se borró: una cuenta lo usaba como foto. Escríbele para explicarle el motivo. Si puede ser de un menor o un delito grave, no le escribas y sigue la guía de casos graves en Seguridad.'
+              : 'El club se guardó, pero el archivo del escudo anterior no se borró. Prueba otra vez.')
+            return
+          }
+        }
       }
 
       onSaved()
@@ -408,6 +406,18 @@ export function EditWorldClubModal({
                 aria-label="Upload club logo"
               />
             </div>
+            {club?.is_claimed && avatarUrl && avatarUrl !== club.avatar_url && (
+              <p className="mt-3 text-sm text-gray-700">También cambia la foto de la cuenta que lo administra. Al club no se le avisa.</p>
+            )}
+            {oldCrest && (
+              <label className="mt-3 flex items-start gap-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-900">
+                <input type="checkbox" checked={deleteOldCrest} onChange={(e) => setDeleteOldCrest(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none" />
+                <span>
+                  <b className="block">Borrar ahora el archivo del escudo anterior</b>
+                  Márcalo si alguien se quejó de esa imagen, si muestra a una persona o si es ofensiva. Si una cuenta la usa como foto, el archivo no se borra. No se puede deshacer. Si puede ser un delito grave, no lo borres: sigue la guía de casos graves en Seguridad.
+                </span>
+              </label>
+            )}
           </div>
 
           {/* Club Name */}

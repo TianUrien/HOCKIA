@@ -51,7 +51,11 @@ const clubs = (k: number) => (k === 1 ? '1 club' : `${n(k)} clubes`)
 
 let regions: Intl.DisplayNames | null = null
 /** "Reino Unido" for GB. A code nobody knows is shown as it is. */
+// The browser only names whole countries; the directory also has these four.
+const NATIONS: Record<string, string> = { 'GB-ENG': 'Inglaterra', 'GB-SCT': 'Escocia', 'GB-WLS': 'Gales', 'GB-NIR': 'Irlanda del Norte' }
+
 export function countryName(code: string): string {
+  if (NATIONS[code]) return NATIONS[code]
   try {
     regions ??= new Intl.DisplayNames(['es'], { type: 'region' })
     return regions.of(code) ?? code
