@@ -45,32 +45,13 @@ function createMockSupabase(
   insertError: { message: string } | null = null,
   suppressedEmails: string[] = [],
 ) {
-  // email-sender's suppression checks issue chainable reads —
-  //   .select('id').in(...).in(...).limit(1)          (single send)
-  //   .select('recipient_email').in(...).in(...)      (batch, NO limit)
-  // — and AWAIT the chain at either depth, so the chain object itself must
-  // be thenable. The original mock only implemented .insert, which is how
-  // this file rotted out of CI (found 2026-07-29 when wiring deno tests in).
-  const makeSelectChain = () => {
-    const result = {
-      data: suppressedEmails.map((e) => ({ id: 'sup', recipient_email: e })),
-      error: null,
-    }
-    const chain: any = {
-      in: () => chain,
-      limit: () => Promise.resolve(result),
-      then: (onFulfilled: any, onRejected: any) =>
-        Promise.resolve(result).then(onFulfilled, onRejected),
-    }
-    return chain
-  }
   return {
+    rpc: (_fn: string, args: { p_emails: string[] }) => Promise.resolve({ data: suppressedEmails.filter((e) => args.p_emails?.some((a) => a.toLowerCase() === e.toLowerCase())), error: null }),
     from: (_table: string) => ({
       insert: (_rows: any) => Promise.resolve({
         error: insertError,
         data: null,
       }),
-      select: (_cols: string) => makeSelectChain(),
     }),
   } as any
 }
@@ -204,6 +185,25 @@ Deno.test('sendTrackedBatch — batch API error triggers Sentry', async () => {
   console.log(`  ✓ Sentry fired for batch error (${sentryFetchCalls.length} call(s))`)
 })
 
+Deno.test('sendTrackedBatch — a recipient without an address is left out, the rest still go', async () => {
+  resetState()
+  const bodies: string[] = []
+  fetchStub = (_url, init?: RequestInit) => {
+    bodies.push(String(init?.body ?? ''))
+    return Promise.resolve(new Response(JSON.stringify({ data: [{ id: 'r1' }] }), { status: 200 }))
+  }
+  const { logger } = createMockLogger()
+  const result = await sendTrackedBatch({
+    supabase: createMockSupabase(),
+    resendApiKey: 'test-key',
+    recipients: [{ email: '', recipientRole: 'player' }, { email: 'a@test.com', recipientRole: 'player' }],
+    subject: 'Batch', html: '<p>Test</p>', text: 'Test', templateKey: 'test_batch_blank', logger,
+  })
+  if (result.stats.failed !== 0) throw new Error('Expected no failures')
+  if (!bodies.some((b) => b.includes('a@test.com'))) throw new Error('Expected the real address to be mailed')
+  if (bodies.some((b) => /"to":\s*(\[\s*)?""/.test(b))) throw new Error('An empty address reached Resend')
+})
+
 Deno.test('sendTrackedBatch — DB batch recording failure triggers Sentry', async () => {
   resetState()
   fetchStub = makeFetchStub(200, { data: [{ id: 'b-1' }, { id: 'b-2' }] })
@@ -247,4 +247,59 @@ Deno.test('sendTrackedEmail — success does NOT trigger Sentry', async () => {
   if (!result.success) throw new Error('Expected success')
   if (sentryFetchCalls.length > 0) throw new Error(`Sentry should NOT fire on success (got ${sentryFetchCalls.length})`)
   console.log('  ✓ No Sentry on success')
+})
+
+/** A client that answers the suppression question; `failWhenAsked` makes any chunk with that address fail. */
+function createLookupSupabase(stopped: string[], failWhenAsked?: string) {
+  const client = {
+    rpc: (_fn: string, args: { p_emails: string[] }) => failWhenAsked && args.p_emails.includes(failWhenAsked)
+      ? Promise.resolve({ data: null, error: { message: 'error sending request' } })
+      : Promise.resolve({ data: stopped.filter((e) => args.p_emails.includes(e)), error: null }),
+    from: () => ({ insert: () => Promise.resolve({ error: null, data: null }) }),
+  } as any
+  return { client }
+}
+
+/** Sends to the given addresses with Resend stubbed; returns who was mailed. */
+async function batchTo(client: any, emails: string[]): Promise<string[]> {
+  fetchStub = async (input, init) => {
+    // Compare the host itself: a substring test would also match other hosts.
+    const host = new URL(getUrl(input)).hostname
+    if (host === 'sentry.io' || host.endsWith('.sentry.io')) {
+      sentryFetchCalls.push(getUrl(input))
+      return new Response('ok', { status: 200 })
+    }
+    const payload = JSON.parse(String(init?.body)) as unknown[]
+    return new Response(JSON.stringify({ data: payload.map((_, i) => ({ id: `r-${i}` })) }), { status: 200 })
+  }
+  const { logger } = createMockLogger()
+  const result = await sendTrackedBatch({
+    supabase: client,
+    resendApiKey: 'test-key',
+    recipients: emails.map((email) => ({ email })),
+    subject: 'T', html: '<p>T</p>', text: 'T',
+    templateKey: 'test_suppression',
+    logger,
+  })
+  return result.sent
+}
+
+Deno.test('sendTrackedBatch: a bounced address is left out of a large audience', async () => {
+  resetState()
+  const emails = Array.from({ length: 260 }, (_, i) => `member-with-a-long-address-${i}@privaterelay.example.com`)
+  const { client } = createLookupSupabase([emails[3], emails[255]])
+  const sent = await batchTo(client, emails)
+  if (sent.length !== 258) throw new Error(`Expected 258 sends, got ${sent.length}`)
+  if (sent.includes(emails[3]) || sent.includes(emails[255])) throw new Error('A bounced address was mailed')
+  if (sentryFetchCalls.length > 0) throw new Error('No Sentry expected')
+})
+
+Deno.test('sendTrackedBatch: a failed lookup opens its own chunk only and is reported', async () => {
+  resetState()
+  const emails = Array.from({ length: 600 }, (_, i) => `m${i}@test.com`)
+  const { client } = createLookupSupabase([emails[0], emails[599]], emails[0])
+  const sent = await batchTo(client, emails)
+  if (!sent.includes(emails[0])) throw new Error('The failed chunk fails open')
+  if (sent.includes(emails[599])) throw new Error('The other chunk must still be checked')
+  if (sentryFetchCalls.length !== 1) throw new Error(`Expected 1 Sentry call, got ${sentryFetchCalls.length}`)
 })

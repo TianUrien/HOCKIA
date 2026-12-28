@@ -3,7 +3,6 @@ import { create } from 'zustand'
 // stays out of the first-load bundle (auth.ts → uploadManager is on the eager path).
 import type { Upload as TusUpload } from 'tus-js-client'
 import { supabase } from './supabase'
-import { validateVideoFull } from './imageOptimization'
 import { logger } from './logger'
 import { tCommon } from '@/i18n/ns/common'
 
@@ -172,6 +171,8 @@ export const useUploadManager = create<UploadManagerState>((set, get) => {
       ;(async () => {
         try {
           // Step 1 — client-side validation (size / type / duration)
+          // Loaded on demand: this store is on the first load (auth.ts), the media code is not.
+          const { validateVideoFull } = await import('./imageOptimization')
           const validation = await validateVideoFull(file)
           if (!validation.valid) {
             updateUpload(id, { status: 'error', error: validation.error || tCommon('upload.errors.invalidVideo') })

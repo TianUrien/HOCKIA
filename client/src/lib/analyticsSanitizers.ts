@@ -42,13 +42,13 @@ export function sanitizePath(path: string): string {
   // What a member typed never leaves for an analytics provider: the Privacy
   // Policy says the text of searches is deleted within 90 days, and a copy at
   // a third party would outlive that. The parameter goes, name and value.
-  const kept = query.split('&').filter((pair) => !TYPED_TEXT_PARAMS.has(decodeParamName(pair)))
+  const kept = query.split('&').filter((pair) => !PRIVATE_PARAMS.has(decodeParamName(pair)))
   if (kept.length === 0) return cleanPath
   return `${cleanPath}?${kept.join('&').replace(UUID_PATTERN, ':id')}`
 }
 
-/** Address parameters that carry what a member typed (Search, Community, a Hockia AI prompt). */
-const TYPED_TEXT_PARAMS = new Set(['q', 'query', 'search', 'search_term', 'term'])
+/** Address parameters that never leave: what a member typed (Search, Community, a Hockia AI prompt), and an email address (`e` is one, encoded). */
+const PRIVATE_PARAMS = new Set(['q', 'query', 'search', 'search_term', 'term', 'e', 'email'])
 
 function decodeParamName(pair: string): string {
   const name = pair.split('=')[0] ?? ''

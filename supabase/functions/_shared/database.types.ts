@@ -3198,6 +3198,8 @@ export type Database = {
           start_date: string | null
           status: Database["public"]["Enums"]["opportunity_status"]
           still_open_confirmed_at: string | null
+          taken_down_at: string | null
+          taken_down_by: string | null
           title: string
           updated_at: string
           version: number
@@ -3243,6 +3245,8 @@ export type Database = {
           start_date?: string | null
           status?: Database["public"]["Enums"]["opportunity_status"]
           still_open_confirmed_at?: string | null
+          taken_down_at?: string | null
+          taken_down_by?: string | null
           title: string
           updated_at?: string
           version?: number
@@ -3288,6 +3292,8 @@ export type Database = {
           start_date?: string | null
           status?: Database["public"]["Enums"]["opportunity_status"]
           still_open_confirmed_at?: string | null
+          taken_down_at?: string | null
+          taken_down_by?: string | null
           title?: string
           updated_at?: string
           version?: number
@@ -8234,10 +8240,6 @@ export type Database = {
           total_role_users: number
         }[]
       }
-      admin_get_search_quality: {
-        Args: { p_days?: number; p_exclude_test?: boolean }
-        Returns: Json
-      }
       admin_get_signup_cohort_retention: {
         Args: { p_weeks?: number }
         Returns: {
@@ -9811,6 +9813,10 @@ export type Database = {
       }
       is_user_blocked: { Args: { p_other_id: string }; Returns: boolean }
       join_club_via_link: { Args: { p_token: string }; Returns: Json }
+      keep_reported_video: {
+        Args: { p_video_id: string }
+        Returns: boolean
+      }
       leave_brand_ambassadorship: {
         Args: { p_brand_ambassador_id: string }
         Returns: Json
@@ -9933,6 +9939,10 @@ export type Database = {
           match_type: string
         }[]
       }
+      note_owner_removed_held_video: {
+        Args: { p_video_id: string }
+        Returns: undefined
+      }
       outreach_status_priority: { Args: { p_status: string }; Returns: number }
       player_completeness_parts: {
         Args: { p: Database["public"]["Tables"]["profiles"]["Row"] }
@@ -10005,6 +10015,15 @@ export type Database = {
           players: number
           total_signups: number
         }[]
+      }
+      record_block_email_bounce: {
+        Args: {
+          p_at: string
+          p_kind: string
+          p_permanent: boolean
+          p_profile_id: string
+        }
+        Returns: undefined
       }
       record_app_rating_prompt_dismissed: { Args: never; Returns: undefined }
       record_app_rating_prompt_shown: { Args: never; Returns: undefined }
@@ -10294,6 +10313,15 @@ export type Database = {
       snapshot_product_health_score: { Args: never; Returns: undefined }
       snapshot_publisher_responsiveness: { Args: never; Returns: undefined }
       staging_reset_onboarding: { Args: never; Returns: undefined }
+      storage_cleanup_eligible: {
+        Args: { p_grace?: unknown; p_limit?: number; p_max_attempts?: number }
+        Returns: {
+          attempts: number
+          bucket_id: string
+          id: string
+          object_path: string
+        }[]
+      }
       submit_app_rating: {
         Args: {
           p_app_version?: string

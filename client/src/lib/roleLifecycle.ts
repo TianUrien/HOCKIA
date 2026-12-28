@@ -74,6 +74,22 @@ export function closeRoleToldToast(told: number, failed: number): string {
   return failed > 0 ? tOpportunities('roleLifecycle.closedSomeTold', { count: told, failed }) : tOpportunities('roleLifecycle.closedAllTold', { count: told })
 }
 
+/**
+ * An admin took this role down (migration 20261223230000): the database
+ * refuses the reopen with the hint `opportunity_taken_down`.
+ */
+export function isRoleTakenDownError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const e = error as { hint?: unknown; message?: unknown }
+  return e.hint === 'opportunity_taken_down'
+    || (typeof e.message === 'string' && e.message.includes('removed by Hockia'))
+}
+
+/** What the publisher reads when they try to reopen a role that was taken down. */
+export function roleTakenDownMessage(): string {
+  return tOpportunities('roleLifecycle.reopenTakenDown')
+}
+
 /** Reopen toast — phone and desktop share it. */
 export function reopenRoleToast(): string {
   return tOpportunities('roleLifecycle.reopened')

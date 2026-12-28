@@ -154,13 +154,20 @@ Deno.serve(async (req: Request) => {
     //    already renewed/reopened it by any path) ──
     const { data: opp, error: oppError } = await supabase
       .from('opportunities')
-      .select('id, title, status, application_deadline, auto_closed_at')
+      .select('id, title, status, application_deadline, auto_closed_at, taken_down_at')
       .eq('id', queueRecord.opportunity_id)
       .single()
 
     if (oppError || !opp) {
       await recordFailure(`opportunity fetch failed: ${oppError?.message}`)
       return json(500, { error: 'Failed to fetch opportunity' })
+    }
+    if (opp.taken_down_at) {
+      // Taken down by an admin after it auto-closed: its publisher cannot
+      // renew it, so they are not invited to.
+      logger.info('Opportunity was taken down, skipping', { opportunityId: opp.id })
+      await markProcessed()
+      return json(200, { message: 'Ignored - taken down' })
     }
     if (opp.status !== 'closed' || !opp.auto_closed_at) {
       logger.info('Opportunity no longer hygiene-closed, skipping', { opportunityId: opp.id })

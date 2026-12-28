@@ -605,8 +605,26 @@ export default function MessagesPage() {
   // data stands in, so the chat's header is there at once (never a grey one).
   const chatSeed = useMemo(() => readChatSeed(location.state, selectedConversationId), [location.state, selectedConversationId])
   const selectedConversation = useMemo(
-    () => combinedConversations.find((conv) => conv.id === selectedConversationId)
-      ?? (loading && chatSeed && user?.id ? seedConversation(chatSeed, user.id) : undefined),
+    () => {
+      const found = combinedConversations.find((conv) => conv.id === selectedConversationId)
+      if (found) return found
+      // Fault 81: the list arrived and already has a chat with the person of
+      // the pending one. The pending row is gone from the list, and the effect
+      // that selects the real chat runs after this render. Without this, no
+      // chat was selected for one render: the window closed and reopened, and
+      // what the member was typing was lost.
+      if (selectedConversationId?.startsWith('pending-') && user?.id) {
+        const otherId = selectedConversationId.slice('pending-'.length)
+        const real = combinedConversations.find(
+          (conv) =>
+            !conv.isPending &&
+            ((conv.participant_one_id === user.id && conv.participant_two_id === otherId) ||
+              (conv.participant_two_id === user.id && conv.participant_one_id === otherId)),
+        )
+        if (real) return real
+      }
+      return loading && chatSeed && user?.id ? seedConversation(chatSeed, user.id) : undefined
+    },
     [combinedConversations, selectedConversationId, loading, chatSeed, user?.id],
   )
   // Club v2 Chat (Figma D1.20 / D1.21): the application card on top, a useful

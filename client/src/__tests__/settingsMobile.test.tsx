@@ -87,7 +87,7 @@ describe('SettingsMobile · hub', () => {
     }
     expect(screen.getByText('Club & league')).toBeTruthy()
     expect(screen.getByText('Squad & invites')).toBeTruthy()
-    expect(screen.getByText('Email & sign-in')).toBeTruthy()
+    expect(screen.getByText('Sign-in')).toBeTruthy()
   })
 })
 

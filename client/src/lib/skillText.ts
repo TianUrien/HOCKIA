@@ -20,5 +20,5 @@ export const SKILL_TEXT: Readonly<Record<string, () => string>> = {
  */
 export function skillText(value: string | null | undefined): string | null {
   if (!value) return null
-  return Object.hasOwn(SKILL_TEXT, value) ? SKILL_TEXT[value]() : humanizeToken(value)
+  return Object.prototype.hasOwnProperty.call(SKILL_TEXT, value) ? SKILL_TEXT[value]() : humanizeToken(value)
 }

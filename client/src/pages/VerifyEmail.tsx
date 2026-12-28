@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Trans } from 'react-i18next'
 import { AuthShell } from '@/components/auth/authUi'
 import { AlertTriangle, Mail } from 'lucide-react'
@@ -24,10 +24,13 @@ export default function VerifyEmail() {
   const [browserInfo] = useState(() => detectInAppBrowser())
 
   const error = searchParams.get('error')
-  const emailParam = searchParams.get('email')
+  // The sign-in page passes the address in the history entry, never in the
+  // page address, where it would reach logs and analytics.
+  const passed = (useLocation().state as { email?: unknown } | null)?.email
+  const emailParam = typeof passed === 'string' ? passed : searchParams.get('email')
 
   useEffect(() => {
-    // Get email from URL param or localStorage (from signup)
+    // From the sign-in page, an older link, or localStorage (from signup)
     const storedEmail = emailParam || localStorage.getItem('pending_email')
     if (storedEmail) {
       setEmail(storedEmail)

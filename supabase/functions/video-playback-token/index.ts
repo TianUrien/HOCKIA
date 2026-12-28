@@ -30,6 +30,7 @@
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { withSentry } from '../_shared/sentry.ts'
+import { heldStreamUids } from '../_shared/cloudflare-stream.ts'
 import { localSigningConfig, signStreamToken } from '../_shared/stream-signing.ts'
 
 const TOKEN_TTL_SECONDS = 60 * 60 // 1h — long enough to watch, short enough to not be a durable link
@@ -169,15 +170,15 @@ Deno.serve(withSentry('video-playback-token', async (req) => {
       supabase.from('player_videos').select('id, user_id, visibility, status, cf_uid, playback_id, thumbnail_url, duration_seconds').in('id', ids),
     ])
     const videos = (rows ?? []) as VideoRow[]
-    const fence = await ownerFence([...new Set(videos.map((v) => v.user_id))])
-    return decide(videos, viewer, fence)
+    const [fence, held] = await Promise.all([ownerFence([...new Set(videos.map((v) => v.user_id))]), heldStreamUids()])
+    return decide(videos, viewer, fence, held)
   }
 
   /** A profile's first tiles, as the profile shows them: highlights first,
    *  then full matches, newest display order first. One owner, so every read
    *  runs at once. */
   async function resolveProfileVideos(ownerId: string, limit: number): Promise<Map<string, VideoRow | Denied>> {
-    const [viewer, { data: rows }, fence] = await Promise.all([
+    const [viewer, { data: rows }, fence, held] = await Promise.all([
       viewerPromise,
       supabase
         .from('player_videos')
@@ -188,6 +189,7 @@ Deno.serve(withSentry('video-playback-token', async (req) => {
         .order('created_at', { ascending: false })
         .limit(limit * 2),
       ownerFence([ownerId]),
+      heldStreamUids(),
     ])
     const all = ((rows ?? []) as (VideoRow & { kind: string })[]).filter((v) => v.status === 'ready')
     const half = Math.ceil(limit / 2)
@@ -195,7 +197,7 @@ Deno.serve(withSentry('video-playback-token', async (req) => {
       ...all.filter((v) => v.kind === 'highlight').slice(0, half),
       ...all.filter((v) => v.kind === 'full_match').slice(0, half),
     ].slice(0, limit)
-    return decide(picked, viewer, fence)
+    return decide(picked, viewer, fence, held)
   }
 
   // ── Hidden-profile fence (CLAUDE.md standing invariant) ──
@@ -229,16 +231,19 @@ Deno.serve(withSentry('video-playback-token', async (req) => {
     return { visibleOwners, blockedOwners }
   }
 
+  // A held video (migration 20261227100000) reads as deleted for everyone, its
+  // owner included. If the holds cannot be read, no link is issued.
   function decide(
     videos: VideoRow[],
     viewer: Viewer,
     fence: { visibleOwners: Set<string>; blockedOwners: Set<string> },
+    held: Set<string>,
   ): Map<string, VideoRow | Denied> {
     const out = new Map<string, VideoRow | Denied>()
     const isRecruiter = viewer.recruiter
     for (const v of videos) {
       if (v.status !== 'ready' || !v.cf_uid) { out.set(v.id, { error: 'not_ready', status: 409 }); continue }
-      if (!fence.visibleOwners.has(v.user_id) || fence.blockedOwners.has(v.user_id)) { out.set(v.id, { error: 'not_found', status: 404 }); continue }
+      if (held.has(v.cf_uid) || !fence.visibleOwners.has(v.user_id) || fence.blockedOwners.has(v.user_id)) { out.set(v.id, { error: 'not_found', status: 404 }); continue }
       // ── Access control ──
       const isOwner = viewer.id !== null && viewer.id === v.user_id
       const allowed = v.visibility === 'public' || isOwner || (v.visibility === 'recruiters' && isRecruiter)

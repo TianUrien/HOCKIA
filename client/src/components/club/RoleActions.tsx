@@ -8,7 +8,7 @@ import { useToastStore } from '@/lib/toast'
 import { useFindForRole } from '@/hooks/useFindForRole'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
 import { patchKeptRole } from '@/hooks/useClubRoles'
-import { reopenRoleToast, reopenRolePatch } from '@/lib/roleLifecycle'
+import { isRoleTakenDownError, reopenRoleToast, reopenRolePatch, roleTakenDownMessage } from '@/lib/roleLifecycle'
 import { CloseRoleSheet } from './CloseRoleSheet'
 import { roleTitle } from '@/lib/opportunityCopy'
 import { useAuthStore } from '@/lib/auth'
@@ -87,6 +87,10 @@ export function RoleActions({ role, onChanged, className, onEdit, onPostAgain }:
       addToast(reopenRoleToast(), 'success')
       onChanged()
     } catch (err) {
+      if (isRoleTakenDownError(err)) {
+        addToast(roleTakenDownMessage(), 'error')
+        return
+      }
       logger.error('[RoleActions] reopen failed', err)
       addToast(t('roleActions.reopenFailed'), 'error')
     } finally {

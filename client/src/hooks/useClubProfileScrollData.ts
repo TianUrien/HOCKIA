@@ -106,8 +106,11 @@ export function useClubProfileScrollData(clubId: string | null | undefined, worl
           .from('club_media')
           .select('id, file_url, caption')
           .eq('club_id', clubId)
+          // Same order as the owner's photo screen (useClubMedia): the first
+          // photo there is the cover here (fault 83).
           .order('is_featured', { ascending: false })
-          .order('order_index', { ascending: true })
+          .order('order_index', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(6),
         supabase.rpc('get_club_members', { p_profile_id: clubId, p_limit: 12, p_offset: 0 }),
         supabase

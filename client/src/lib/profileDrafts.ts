@@ -77,7 +77,7 @@ export function clearAllProfileDraftsForUser(userId: string) {
  * so on a shared device an abandoned draft never stays for the next person
  * (CodeQL "clear-text storage", 2026-10-23).
  */
-const PERSONAL_DRAFT_PREFIXES = [`${PROFILE_DRAFT_PREFIX}:`, 'hockia-onboarding-v2:', 'hockia-onboarding-draft:', 'vacancyDraft:']
+const PERSONAL_DRAFT_PREFIXES = [`${PROFILE_DRAFT_PREFIX}:`, 'hockia-onboarding-v2:', 'hockia-onboarding-draft:', 'vacancyDraft:', 'hockia-composer-draft:']
 
 export function clearPersonalDraftsOnDevice() {
   if (!hasWindow()) return

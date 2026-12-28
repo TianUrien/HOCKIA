@@ -79,6 +79,12 @@ with a dashboard editor and not with an MCP `apply_migration` tool
 
 ### 2.3 Edge functions
 
+**Email images: the web goes first.** Emails load their logos from the website
+(`/brand/email/`). An address that does not exist there yet answers 200 with the
+web page, so the image is broken in every email already sent. When a function
+uses a new image, publish the web first, open the image's address, then deploy
+the function. Staging and production alike (2026-12-25, block emails).
+
 Deploy only the functions whose source changed, with the correct gateway
 flag:
 
@@ -193,7 +199,14 @@ redeployed.
   before destructive migrations.
 - Storage objects are not covered by database backups; the
   `storage-cleanup` queue deletes orphaned objects after a 7-day grace
-  measured from first sighting.
+  measured from first sighting. Since 2026-12-25 the database decides which
+  queued files may go (`storage_cleanup_eligible`): a post's photo is kept
+  while the post is live, while an admin takedown of it can still be undone
+  (30 days) and while a report about it is open or closed less than 7 days
+  ago. A restored post drops its
+  queue rows. If that function cannot be read the run deletes nothing, so
+  deploy the migration before the function, and on rollback the function
+  before the migration.
 
 ## 5. Monitoring
 
@@ -253,6 +266,82 @@ Push texts live in `send-push`, which must be deployed with the migration.
 - **Migration history drift**: `migration repair` before `db push`.
 - **Deleted storage objects** can keep serving from CDN cache for a long
   time; swap the DB reference before deleting the old object.
+- **Bounced addresses kept being mailed** (2026-12-23, source: production
+  `email_sends`, `email_events` and function logs, read only). The batch
+  suppression lookup put every address in one URL; with a full audience the
+  request failed and the code allowed everyone, so 2,176 opportunity emails
+  went out after a first bounce. `getSuppressedSet` (now in
+  `_shared/suppression.ts`) reads in chunks and pages, and a failed chunk
+  reaches Sentry. It is used by `notify-vacancy` and `admin-send-campaign`.
+  Measured the same day: production's API answers that lookup for 400
+  addresses and refuses it for 600, so it failed for the old audiences of
+  about 640 and works for the audiences of slice 1.
+- **A member may have no email** (2026-12-25). Apple can sign a person in without
+  giving one; the profile then holds `''`, never NULL. `profiles_email_unique`
+  covers real addresses only, so any number of such members can exist. They get
+  no email at all: every sender must skip an empty address, and the shared
+  sender does. In a batch, one empty recipient would make Resend refuse all.
+- **`profiles.email` follows the account's email** (2026-12-25). A trigger on
+  `auth.users`, `trg_sync_profile_email_from_auth`, copies a confirmed change to
+  the profile, which is what every sender reads. It never blocks the change; if
+  it cannot copy, Postgres logs a warning that starts with
+  `sync_profile_email_from_auth`. It is our only trigger on `auth.users`.
+- **Apple private relay needs the sender registered** (2026-12-23, same
+  source). Mail to `@privaterelay.appleid.com` bounced with `550 5.1.1
+  unauthorized sender`, on days with one send as on days with hundreds, so
+  volume is not the cause. The sending domain and address (`inhockia.com`,
+  `team@inhockia.com`, and the return-path domain `send.inhockia.com`) must be
+  listed in the Apple Developer account under Certificates, Identifiers &
+  Profiles, Services, Sign in with Apple for Email Communication. Resend calls
+  this bounce transient, but it repeats until Apple accepts the sender. The SPF, DKIM and
+  DMARC records were present in DNS that day. The founder's account registered
+  the domains and the address at Apple on 2026-12-23 at about 16:02 UTC. One
+  relay email was delivered at 17:47 UTC and none bounced after the
+  registration; that is one email, so read the next sends before calling it
+  fixed.
+  Two days later, production showed 20 relay emails delivered after the
+  registration and none bounced (counts only, 2026-12-25).
+- **Which bounces stop an address** (founder, 2026-12-25). A spam complaint, an
+  unsubscribe or a permanent bounce stops it at once. 3 temporary bounces in a
+  row, by send date, pause it for 30 days from the last one; then it is tried
+  again, and one more bounce pauses it again. An email that arrives starts the
+  count again. The rule is one database function, `email_stopped_addresses`, asked by
+  `_shared/suppression.ts` for single sends and batches; addresses travel in the
+  request body. No answer after a second try: the email goes and Sentry hears.
+  Before this, any bounce stopped an address for good. On that day 134 of 136
+  bounced addresses on production had only temporary bounces.
+- **Spam samples are cleared at 90 days** (2026-12-24). `spam_signals.sample_text`
+  holds up to 300 characters of a first message sent to many people. The
+  Privacy Policy says it is kept for up to 90 days: `clear_expired_spam_samples()`
+  (daily, 03:29 UTC) sets it to NULL once `first_seen_at`, the day the sample
+  was stored (repeats do not rewrite it), is 89 days old, and keeps the row and
+  its counts. It is 89 and not 90 because the job runs once a day: clearing at
+  90 would let a sample live up to a day past the promise. Cron or an admin may run it. Deleting a sample sooner when a signal
+  turns out not to be spam does not exist yet, and the policy does not promise it.
+- **Hockia AI conversations are deleted at 89 days** (2026-12-24). The Privacy
+  Policy says up to 90 days from the last message. `prune_hockia_ai_chats`
+  runs once a day (04:05 UTC), so its schedule passes 89: deleting at 90 let a
+  conversation live up to a day past the promise.
+- **Old iPhones: nothing newer than iOS 15.4 in the shipped files** (2026-12-24,
+  fault 79). A regular expression with lookbehind (iOS 16.4) sat in the first
+  file the app opens from 1.3.24 to 1.3.30: on older iPhones the whole file
+  failed to parse, the screen stayed blank and no error was reported, because
+  the reporter is in that file. Rules now: no lookbehind, no class static
+  block, no `Object.hasOwn` (use `Object.prototype.hasOwnProperty.call`), ids
+  only through `lib/uuid` (never a bare `crypto.randomUUID()`).
+  `oldIphones.test.ts` scans `client/src`; `scripts/check-old-safari.mjs` scans
+  the built files in CI and in `npm run cap:build`. `build.target` in
+  `vite.config.ts` names Safari 15.4 so a tool upgrade cannot raise the floor
+  unnoticed. `overflow-x: clip` (iOS 16) falls back to `hidden` in
+  `globals.css`. Not covered: `inert` (15.5) and `:has()`, which fail softly.
+  No simulator below iOS 26 exists on the build Mac and Playwright's old
+  WebKit builds do not start on it, so this was proven from the files only.
+- **Sentry removes typed text on arrival** (2026-12-24, design, founder's yes).
+  Four Advanced Data Scrubbing rules in the `javascript-react` project drop
+  `extra.query`, `extra.email` and everything after `?` in addresses
+  (breadcrumbs, the event's own address, requests, navigation spans). When a
+  report lacks a request's parameters, this is why. The client already sends
+  none of it (fault 78); the rules cover app builds from before that.
 - **Typed text never sits in the page address** (2026-12-24, fault 78).
   Google Analytics builds its own events from the address and Sentry's visit
   recordings store it, with no hook for either. So what is typed in Search,
@@ -266,6 +355,17 @@ Push texts live in `send-push`, which must be deployed with the migration.
   screen with `navigate(...toWithTypedText(path, text))`. A test fails if any
   file builds `?q=<value>` again. Screen-only helpers live in
   `lib/typedTextParams` so they stay out of the first-load file.
+- **No admin report returns what members typed in Search** (2026-12-24).
+  `admin_get_search_quality` was removed: no page called it, it listed the
+  typed search terms, and its click figures were counted from that text, so
+  they moved when the text is cleared at 89 days. Search figures, if wanted,
+  are designed without the text.
+- **Deleting an account empties `user_id` on all its events** (2026-12-24,
+  read on staging and production). The foreign key does it row by row: a
+  staging test account with 537,491 events could not be deleted inside the
+  120 s statement limit. Production's largest member had 8,110 events that
+  day (99th percentile 2,278, median 128), so real deletions are far from
+  it. Look again if events per member grow by an order of magnitude.
 - **Typed text never goes to an outside provider** (2026-12-24, fault 78).
   What a member types in Search or asks Hockia AI stays in our database, on
   its own clock. `trackSearch` sends the kind of search only; `sanitizePath`
@@ -283,6 +383,137 @@ Push texts live in `send-push`, which must be deployed with the migration.
   `before_send` and carries the first address of the visit). Every
   `gtag('config')` passes `send_page_view: false`. A new event property or error
   extra that holds typed text must be added to those lists, not sent.
+- **The stored text of Hockia AI questions is cleared, the rows stay** (2026-12-24,
+  fault 77). `discovery_events` keeps each question for the admin quality
+  reports. Its free text (`query_text`, `parsed_filters.text_query` and
+  `.summary`, the router's matched words in `_meta`, `error_message`) is
+  cleared by `clear_expired_ai_question_text()` (daily, 03:41 UTC) once the row
+  is 89 days old, or at any age when it has no member (the same run clears
+  what members typed in Search, `search_term` and `query`, at 89 days, while
+  `prune_old_logs` still deletes the events at 90); by a trigger when the
+  account is deleted, before `user_id` is emptied, together with the typed
+  text of that member's `search` and `search_result_click` events; and by a
+  trigger when a chat is deleted, matched by member and the chat's time span
+  (it can clear another chat's copy inside that span: sooner, never later).
+  `hockia_ai_feedback` loses question, answer and comment the same way.
+  Cleared rows keep `query_text = ''` and `text_cleared_at`; markers
+  `(cleared)` stand in for `text_query` and `error_message` so the admin
+  counts do not move. A new free-text field logged by nl-search must be added
+  to `discovery_filters_without_text` or to the three UPDATEs.
+- **Reports kept after an account is deleted** (2026-12-23; founder decisions
+  of that day, recorded in `docs/design-handoff/decisions.md`). A report
+  survives the deletion of either account for 12 months from the first of the
+  two deletions, then `purge_expired_reports()` (daily, 03:17 UTC) deletes it.
+  A deleted reporter leaves no name or id. A deleted reported account leaves
+  display name, role and a keyed hash of its email in
+  `deleted_reported_accounts`, which nothing can read through the API. The
+  hash is computed by `delete-account` and `admin-actions` with the secret
+  `HOCKIA_IDENTITY_HMAC_KEY` (32 characters or more, set per project in the
+  functions' secrets, never in the database or the repository). Without the
+  secret the deletion still goes through and Sentry gets an error for each
+  reported account deleted without a hash. Never rotate the secret while
+  kept hashes exist: old hashes would stop matching. An account removed from
+  the Supabase dashboard by hand, or with `admin_delete_orphan_profile`,
+  keeps its reports but gets no hash.
+  **Production order, each step with its own yes:** 1) the Privacy Policy
+  sentences live on the web, 2) the notice to members, 3) the secret, the
+  migration, then `delete-account` and `admin-actions`. Not before 1 and 2.
+- **Telling members the Privacy Policy changed** (2026-12-28). Section 11
+  promises a notice before a material change. It is a quiet Activity notice,
+  `supabase/ops/policy_notice_2026_12_28.sql`: the policy goes live on the
+  web first, then the notice, then the database. Blocked and frozen accounts
+  do not get it; whoever opens one of them again adds its row by hand.
+- **Taking a whole opportunity down** (2026-12-23; founder decisions of that
+  day). Admin, on the opportunity's page: a reason is required, telling the
+  publisher is a tick box, applicants are never told. The role becomes closed
+  and is marked (`taken_down_at`): only its publisher, its applicants and
+  admins can read it, and its publisher cannot reopen it. Closing has its
+  usual effects (feed item removed, sent invites expired, no new
+  applications); applications are untouched. Undo is possible for 30 days and
+  gives the role back as closed (or as a draft if it was one); it is never
+  reopened by the undo, because reopening announces it to members again, so
+  the publisher reopens it. Sent invites that expired are not brought back.
+  The publisher's notice is a `system_announcement` with its own words
+  (installed apps would show `content_removed` as "your comment was removed").
+  When the publisher is told, the admin writes a second text, the reason the
+  publisher reads; the internal reason stays in the audit log. Undoing a
+  takedown of a role that was open can tell its publisher it is theirs to
+  reopen (ticked by default). The takedown record keeps a copy of what the
+  listing said (`content_takedowns.prior.snapshot`), because the publisher can
+  still edit or delete the row; how long that copy is kept is legal's call,
+  planned as 12 months, and no purge exists yet. A publisher who tries to
+  reopen reads a clear line (web now, phones from the next build).
+  The older `opportunity` takedown type still removes only the cover photo.
+  A takedown that hides nothing no longer resolves the reports on it.
+  Trap found while building it: recreating an RLS policy with DROP and CREATE
+  loses its `TO authenticated`; signed-out reads then evaluate a function they
+  may not execute and every public read of the table fails. Use ALTER POLICY.
+- **Email quota guard** (2026-12-23; source: the sending account's usage page
+  read that day, 15,872 of 50,000 with the cycle resetting on the 16th at
+  15:21 UTC). One account sends everything, sign-in, confirmation and password
+  emails included, so bulk email can lock members out by using the allowance.
+  `email_quota_status()` counts the current cycle (our sends plus the sign-in
+  emails we only see as provider events). At 80% the founder gets one email;
+  at 95% a second one, and from then until the reset the senders drop bulk
+  email: opening emails, campaigns (every batch), `profile_view_digest`,
+  `application_digest`, `admin_market_digest`, `onboarding_reminder`,
+  `reference_reminder`, `club_reminder`. Everything else goes, and so do
+  in-app notices and pushes. Dropped email is not queued. The lists are in
+  `_shared/email-quota.ts`; an unplaced template is treated as essential, and
+  a status that cannot be read holds nothing. Limit, reset moment and levels
+  are `app_settings` keys starting with `email_quota_`; when the plan changes,
+  update `email_quota_monthly_limit`. To lift a hold early, raise
+  `email_quota_hold_pct`; the senders pick it up within a minute. Not known on
+  that date: whether the provider refuses or bills sends above the allowance.
+  A held email returns `held: true` from the sender: callers answer 200,
+  report nothing to Sentry and record no send, so it is never counted as
+  delivered (club reminders release their claim and look again next hour).
+  **The count reads `email_sends` rows and `email_events.resend_email_id` of
+  the current cycle. Any clean-up of those tables (account deletion, the
+  90-day and 12-month periods) must not remove or blank rows of the open
+  cycle, or the guard reads too low:** keep the row or an anonymous count
+  until the cycle closes. New templates: block email, opportunity review
+  emails and birth date emails are essential; sign-up reminders are bulk.
+- **Releasing an address from a bounce** (2026-12-23): insert one row in
+  `email_suppression_releases` (lowercased address, the member's profile,
+  `released_at`, reason), service role only, with the founder's OK.
+  `released_at` has no default: set it to the moment the cause was fixed (for
+  the Apple relay addresses, 2026-12-23 16:02 UTC), never to the time of the
+  insert, or a bounce that proves the fix failed would be forgiven too. Only a
+  member's address can be released, and the row is deleted with the account.
+  Bounces of sends made up to `released_at` stop
+  counting; `email_sends` is not changed, so the admin's bounce numbers stay
+  exact. A send after the release that bounces suppresses the address again by
+  itself, and there is no second release: one row per address, no update, no
+  delete. Complaints and unsubscribes are never released. The rule is
+  `email_stopped_addresses` (see "Which bounces stop an address"). Every
+  function that sends tracked email reads it, so all of these are deployed
+  together: admin-market-digest, admin-send-campaign, club-reminders,
+  notify-age-gate, notify-application, notify-application-digest,
+  notify-application-expiry, notify-application-status, notify-friend-request,
+  notify-message-digest, notify-onboarding-reminder,
+  notify-opportunity-renewal, notify-profile-views, notify-reference-reminder,
+  notify-reference-request, notify-reference-response, notify-vacancy (and admin-send-test-email,
+  notify-feedback-submitted, notify-test-application, notify-test-vacancy).
+  Production order, all in one release: 1) the migrations
+  `20261223200000_email_suppression_releases` and
+  `20261226130000_email_stopped_addresses`; 2) these functions, because without
+  the migration their check gets no answer and lets every email go; 3) the
+  Apple release below. Never the batch fix alone: it would also stop members who
+  do receive our email today. Then read the first single email and the first
+  batch to a released address. The Apple release (83 members counted on
+  2026-12-25; run it once, with the founder's OK, and compare the count first):
+
+  ```sql
+  INSERT INTO email_suppression_releases (email, profile_id, released_at, reason)
+  SELECT lower(p.email), p.id, '2026-12-23T16:02:00Z', 'Apple relay: our sender was not registered'
+    FROM profiles p
+   WHERE lower(p.email) LIKE '%@privaterelay.appleid.com'
+     AND EXISTS (SELECT 1 FROM email_sends s
+                  WHERE lower(s.recipient_email) = lower(p.email)
+                    AND s.status = 'bounced' AND s.created_at <= '2026-12-23T16:02:00Z')
+  ON CONFLICT (email) DO NOTHING;
+  ```
 - **Cloudflare delivery host**: signed Stream URLs must use the customer
   subdomain, never `videodelivery.net` (ISP blocking; ADR-0005).
 - **Stream signing secrets**: a trailing newline in the JWK secret makes
@@ -318,11 +549,21 @@ security.md section 6.
 
 ## Auth email templates are applied by hand (2026-11-18)
 
-`supabase/templates/confirmation.html`, `recovery.html` and their subjects in `supabase/config.toml` are the source of truth for the sign-up confirmation and password reset emails, but no deploy applies them to a hosted project. After changing them, copy the subject and body into the project's Authentication, Emails settings (dashboard, or the Management API's `mailer_subjects_*` and `mailer_templates_*_content` fields only). Staging was updated on 2026-11-18 and verified with a real reset email read in Resend; check production before a release.
+`supabase/templates/confirmation.html`, `recovery.html`, `email_change.html` (since 2026-12-25: adding a first email, or changing it) and their subjects in `supabase/config.toml` are the source of truth for the sign-up confirmation, password reset and email change emails, but no deploy applies them to a hosted project. After changing them, copy the subject and body into the project's Authentication, Emails settings (dashboard, or the Management API's `mailer_subjects_*` and `mailer_templates_*_content` fields only). Staging was updated on 2026-11-18 and verified with a real reset email read in Resend; check production before a release.
 
 Never run `supabase config push` against a hosted project: `config.toml` holds local-development values, and the push would replace the hosted auth settings with them (site URL, redirect URLs, password rules, email confirmation, MFA, Apple sign-in). Source: its own diff against staging, 2026-11-18, declined before anything changed.
 
-The link in both emails lasts as long as the project's email OTP expiry (3600 seconds on staging), so the templates say one hour.
+`email_change.html` is on staging since 2026-12-25 and not on production yet. Its two logos (`hockia-lockup-ink-outline-96h.png`, `hockia-lockup-white-96h.png`) were not on inhockia.com that day, only on staging: publish the web first, check both answer `image/png`, then apply the template; the template asks for them on the project's own Site URL, so staging shows staging's. Until production has it, the member gets the provider's own mail, in English and without a logo. Its text "Open the link in both emails" depends on "Secure email change", which was on in production on 2026-12-25.
+
+A saved template takes minutes to be used: the auth server kept sending the previous one for at least a minute after the save and its own reload (staging, 2026-12-25). Check a real email about ten minutes later, in Resend, before calling it done.
+
+Gmail joins emails with the same subject and hides the end of a message when it repeats the one before. An auth email that can be asked for twice needs something unique in its last lines, hidden or not: `email_change.html` ends with a hidden piece of the token, `confirmation.html` shows its link (both seen in Gmail, 2026-12-25). `recovery.html` was not tested.
+
+The sender name of these emails is in the project's SMTP settings, not in the repo: "Hockia" on staging and production since 2026-12-25.
+
+Asking again, or for another address, cancels the link sent before, but only once a minute has passed: before that the server answers `over_email_send_rate_limit` and the first link keeps working (staging, 2026-12-25).
+
+The link in these emails lasts as long as the project's email OTP expiry (3600 seconds on staging), so the templates say one hour.
 
 ## IndexNow pings for role pages (2026-11-18)
 
@@ -418,3 +659,202 @@ Measured from Argentina. The cost is the first trip from the CDN location to Sup
 
 What works is having the photo in the browser before the tap: the Community grid downloads the full-screen photo of each card on screen (`lib/imageWarm.ts` `preloadAhead`, `lib/memberAhead.ts`). The next step, if the first photo of a session still matters, is serving photos from storage that is distributed worldwide instead of one European region; that has a monthly cost and needs the founder's decision.
 
+## Reported files, and videos that must go (2026-12-25, source: migration 20261228120000)
+
+What was reported stays while the report is open and 7 days after it closes;
+nothing else a person has is frozen by a report. "Open" is `report_still_open()`.
+
+| What | Kept by | Goes |
+|---|---|---|
+| Photos of a reported post | the post itself | `storage-cleanup`, by night |
+| Profile photo of a report about a member, even if changed since | `reported_profile_photos`, written when the report is made | same |
+| Reported video its owner deletes | `kept_videos`; the video's own row goes at once, so no list and no new link | same job, from Cloudflare |
+| Video we took down, alone or in a post | its takedown | 30 days after it |
+| Video of a post its owner deleted | nothing | the next night |
+
+`storage-cleanup` answers with `videos: { eligible, removed, failed, skipped }`.
+`failed` is tried again the next night (`kept_videos.attempts`, `last_error`);
+`skipped` means held, or no Cloudflare keys in that environment. Deleting an
+account waits for nothing except a hold. A permit already given plays for up to
+an hour. A held file is never deleted from here.
+
+**Release order: the migration before `video-delete`, `storage-cleanup`,
+`delete-account` and `admin-actions`.** Before it, `video-delete` refuses every
+deletion, on purpose.
+
+## Hold one file (2026-12-25, source: migrations 20261227100000, 20261228100000 and 20261229100000)
+
+Hides what was reported without deleting it, for a serious case. First
+version: suspected sexual content of a minor only; any other use, ask the
+founder first. The founder decides and gives the report number; engineering
+runs it. **Nobody opens, downloads, copies or sends a file**, and the steps
+below never need it. There is no button in the portal, on purpose.
+
+One hold is one case: a post, one photo, a video or an opportunity cover. One
+photo can be several files (large, small, the original of a crest), found from
+the report and held together, all or nothing.
+
+**Order: block the account first**, from Seguridad. Until the block, the person
+can still delete the file. Do not take the post down.
+
+1. Hold: `select run_file_hold('{"action":"hold","admin_id":"<founder id>","report_id":"<report id>"}');`
+   **A report about a profile does not say which photo or video.** The answer is
+   409 and lists what the profile has: kind, position, upload date and id, never
+   an address. Send the founder that list. They say which one, by kind and
+   position ("la tercera foto de la galería"; each kind is counted apart, in the
+   order the profile shows it). Engineering does not look. The founder counts
+   from the profile's own gallery, not from a card in Home, which shows the
+   photos of one day oldest first. In doubt between two, hold both: the wrong
+   one goes back as `wrong_file`.
+   Then add `"subject":"gallery_photo"` and `"subject_id":"<id>"`. Subjects:
+   `post`, `profile_photo` (id of the profile), `reported_photo` (id of the report: the
+   photo it was about, when the list says `changed_since_the_report`), `gallery_photo`, `club_photo`,
+   `journey_photo`, `video`, `opportunity_cover`.
+   Last resort, exact addresses: `"files":[{"bucket":"user-posts","path":"<path>"}]`.
+2. Read the answer by the number it returned:
+   `select status_code, content from net._http_response where id = <number>;`
+   - `ok: true`, state `held`: every file is in the private bucket.
+   - state `failed`: nothing is held, `error` names the file. Ask again.
+   - state `holding`: some files moved and some did not. They stay protected.
+     Ask again: it moves only what is missing.
+3. **Not finished until `complete` is true**, which takes at least two minutes.
+   Supabase keeps copies in servers around the world; the function tells them to
+   go, which takes up to 60 seconds, and asks from our server only
+   (`checked_from`). `copies_elsewhere` says whether that was accepted; asking
+   again repeats it for whatever still opens. `still_public` names any file of
+   the same content that was left out: hold it too. `copies` lists, for each file, the
+   original and the resized copies that still open (`open`), that our storage no
+   longer has (`not_in_our_storage`) or that gave no answer (`unknown`), and
+   `seconds` since the hold. The answer never says "closed": our storage lets go
+   of a file at once, and the provider's own copy was seen to open for about 4
+   seconds more, which HEAD does not show (measured on staging, 2026-12-25). Ask
+   again with `select run_file_hold('{"action":"check","hold_id":"<hold id>"}');`
+   and give the founder `note` word for word: it is the sentence they can pass on
+   to the authority, and it says what we cannot check. A video may be open for
+   an hour, the life of a permit already given (`permits_may_be_open`). The addresses are asked for
+   with HEAD, which sends no content. **Never open one in a browser and never
+   GET it**: that downloads the material.
+4. Tell the founder that copies already saved in someone's phone or browser
+   cannot be recalled, and cannot be checked from here.
+
+A photo moves to the private bucket `held-files`, under the hold's own id. A
+video stays in Cloudflare: no new link is issued and no deletion path removes
+it. The nightly clean-up, account deletion and the report's 12-month purge all
+leave held files and their reports alone. The **case** stays open, not the
+report: the hold has its own state and does not touch the report's.
+
+**Ending a hold.** Only these, refused by the database otherwise:
+
+| `reason` | `result` | Needs |
+|---|---|---|
+| `authority_says_delete` | `delete` | `answer_date` of the written answer |
+| `authority_says_not_illegal` | `return` | `answer_date`, and `"breaks_rules":false`: the founder's own answer |
+| `wrong_file` | `return` | ids and paths compared, never the file |
+| `authority_says_not_illegal` or `wrong_file` | `delete` | nowhere to return it (below), and the founder's yes for that case |
+| `authority_says_not_illegal` | `delete` | `answer_date`, and `"breaks_rules":true`: not illegal, but it breaks our rules (below) |
+
+`select run_file_hold('{"action":"release","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>","result":"return","reason":"wrong_file"}');`
+`case_number` is optional. No free text, and no document is uploaded.
+
+A return is never automatic, because it makes the file public again at its old
+address. It is refused, and the file stays held, when the content breaks our
+rules or when nothing shows every one of its files any more.
+
+**Nowhere to return it.** If the owner removed the post, photo or video while it
+was held, or the account is gone, a refused return says so. Ask the founder; on
+their yes, ask again with `"result":"delete"`. The record says why
+(`original_gone`). Deleting is refused when some of its files are still shown,
+and when the database cannot tell that the owner removed it: who did is written
+at that moment (`file_hold_files.owner_removed_at`), never guessed. A reported
+video or profile photo its owner removed before the hold is known from the start. Our own
+takedown does not count as the owner's.
+
+A takedown cannot be undone in the portal while its files are held, and the
+report's sheet offers neither to take the content down nor to open it.
+
+**How long the record is kept:** 12 months from the authority's answer (a wrong
+file, from the decision; an attempt that held nothing, from the attempt), then
+`purge_file_hold_records()` deletes it every night with its lines in
+`admin_audit_logs`. Never while a held copy exists. The report is kept as long
+as its record, except for a wrong file, where it keeps its own date.
+
+**Not illegal, but it breaks our rules.** The founder's decision starts 30 days.
+That day everything that shows the files comes down and **its author is told by
+email** (next paragraph): a post, a video or a cover with its usual takedown; a profile, gallery, club or
+journey photo by leaving its place. The answer says `waiting` and the day
+(`delete_on`); the report's sheet says it too. From that day `storage-cleanup`
+deletes the files, a video in Cloudflare as well, and answers with
+`holds: { due, deleted, failed }`. `failed` is tried again the next night.
+Posting `{"only":"holds"}` to it runs just this part, for a test. A body it
+cannot read answers 400; an empty body or `{}` is the whole nightly job.
+Until then: `select run_file_hold('{"action":"undo","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>"}');`
+It goes back to `held` and **publishes nothing**: the content stays down until
+the hold ends with `return`, which puts back what was taken down (not over a
+newer profile photo). No reminder is sent while the days run.
+If its owner had already removed it (`place: gone`), there is nothing to undo:
+it is deleted in the same request, with no 30 days.
+
+**Telling its author** (`content-removed-email.ts`, founder 2026-12-26). The
+founder gives the reason with the decision, and the release needs it:
+`"notice":{"reason":"violence"}`. Reasons: `sexual`, `violence`, `hate`,
+`harassment` (section 5), `offensive` (section 4), or `other` with `"text"` (in
+the person's language; the refusal says which) and `"section"`. `sexual` only
+when it is sexually explicit: **an ordinary photo of a minor never gets it**. If
+no reason fits, use `other` with concrete words, or it does not break the rules
+and goes back. Check the sections again when the Terms are renumbered.
+- The email goes out in the same request, with the exact day. A blocked account
+  that was not told yet gets one email about both.
+- The 30 days count from the email. Nothing is deleted while it is still to be
+  sent: `storage-cleanup` tries again every night (`holds.told`), up to 7 days.
+  An address that refuses it is written down (`refused`) and the days count from
+  the attempt, or from the decision if it was already stopped. If the account is
+  open, the same words go to Activity.
+- Later only for two reasons, with no day running and the case still in
+  "Conviene mirar": `"later":"authority_silence","asked_on":"YYYY-MM-DD"` or
+  `"later":"risk","note":"…"` (internal). When it can go:
+  `select run_file_hold('{"action":"notify","admin_id":"<founder id>","report_id":"<report id>","hold_id":"<hold id>"}');`
+- **If the person writes before that day, undo it that same day.** Nothing is
+  deleted until the founder answers. A new decision writes to them again, with
+  the new day.
+- Nobody is written to when its owner had already removed it.
+- `check` says beforehand which email goes: about the content, about both, or
+  none. One about both only when the account was closed without telling them.
+- **An author who may be under 18 is never written to**, by email or in Activity
+  (account frozen, or hidden without a birth date; Legal, 2026-12-26). And the
+  authority must know it before "not illegal" can be used, because it can change
+  its answer. Ask the founder "¿La autoridad sabe que quien lo publicó puede ser
+  menor?"; only with a yes, and an answer given after that, add
+  `"authority_told_on":"YYYY-MM-DD"` to `notice`: it stays with the case. The 30
+  days count from the decision. If the authority also asked for silence, add
+  `later` as usual: it is kept, and still holds if they turn out to be an adult. Found out later: the deletion stops by itself, the case is back in
+  "Conviene mirar", and it needs `undo` and a new decision. Confirmed as an adult
+  later: the normal email goes that night, or at once with `notify`, with its 30
+  days. An answer from before the account was frozen does not count. Nobody looks
+  for a guardian or writes to one; if one writes, tell the founder, who asks
+  Legal before answering.
+- If it goes back (`return`) after the person was told, no email goes: the
+  founder writes to them.
+
+**The database cannot tell who removed it** (`place: unclear` in the answer to
+`check`): ask the founder. If they say to delete it, add `"founder_decided":true`;
+the record keeps that mark.
+
+**Only some files are still shown** (some `there`, some not, in `files`): end each
+group by its own rule, naming it with `"file_ids":["<id>", …]`. The named files
+become a hold of their own, with the same report and date.
+
+No date ends a hold. The founder gets an email after 30 days and every 30 days
+(`admin_digest_email`), which says how many days, and whose button opens the report. Seguridad says how many
+cases there are and since when.
+
+**Release order: the migration before the functions, and the web before the first
+reminder (its button needs the new page).**
+`video-playback-token` reads `file_hold_files`; deployed first, it would issue
+no video link to anyone. Functions: `file-hold`, `video-playback-token`,
+`video-delete`, `delete-account`, `admin-actions`, `admin-market-digest`,
+`storage-cleanup`, `resend-webhook` (deployed with `--no-verify-jwt`).
+Rollback is the reverse, and refuses to run while a file is held or once a hold used one of the newer endings. On staging,
+2026-12-25: an invented video was held (a permit given before the hold stopped
+at 60 minutes) and a report about a test profile answered with its list. The
+nightly deletion has not run live yet; see it work before production. Before the first real hold, the Privacy
+Policy needs its line about held files.

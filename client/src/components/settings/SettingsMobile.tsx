@@ -27,6 +27,7 @@ import { logger } from '@/lib/logger'
 import { usePushSubscription } from '@/hooks/usePushSubscription'
 import { usePushStatePending } from '@/hooks/usePushStatePending'
 import { useProfileWriter, type ProfileBoolColumn as BoolColumn } from '@/hooks/useProfileWriter'
+import { useAccountEmail } from '@/hooks/useAccountEmail'
 import { useFullMatchPrivacyNotice } from '@/hooks/useFullMatchPrivacyNotice'
 import { useBlockedUsers } from '@/hooks/useBlockedUsers'
 import { roleLabel } from '@/lib/identity'
@@ -42,6 +43,7 @@ import { squadSettingsSubtitle } from '@/lib/clubSquadCopy'
 import { CLUB_EDIT_PATH, clubGroupFooter, contactEmailIntro, clubLeagueSubtitle, contactEmailSubtitle, isValidContactEmail } from '@/lib/clubSettingsCopy'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
+const AddEmailSheet = lazyWithRetry(() => import('@/components/settings/AddEmailSheet'))
 const FeedbackModal = lazyWithRetry(() => import('@/components/FeedbackModal'))
 
 /** Club → Squad & invites (Figma D1.22 353:1078) → Squad — own (D1.15). */
@@ -176,6 +178,8 @@ function Hub({ go, back }: { go: (s: SettingsSection | 'account') => void; back:
   const [feedback, setFeedback] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [addingEmail, setAddingEmail] = useState(false)
+  const email = useAccountEmail()
   const [contactEmail, setContactEmail] = useState(false)
 
   const providerName = PROVIDER[(user?.app_metadata?.provider as string | undefined) ?? 'email']
@@ -206,8 +210,8 @@ function Hub({ go, back }: { go: (s: SettingsSection | 'account') => void; back:
           ) : (
             <span className="min-w-0 flex-1">
               <span className="block truncate text-body font-semibold text-ink-1">{name}</span>
-              <span className="block truncate text-secondary text-ink-2">{user?.email}</span>
-              <span className="block truncate text-secondary text-ink-3">{t('hub.roleSignedIn', { role: roleLabel(profile?.role), provider })}</span>
+              <span className="block truncate text-secondary text-ink-2">{user?.email || t('hub.signedInWith', { provider })}</span>
+              <span className="block truncate text-secondary text-ink-3">{email.missing ? roleLabel(profile?.role) : t('hub.roleSignedIn', { role: roleLabel(profile?.role), provider })}</span>
             </span>
           )}
           {isClub && <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" strokeWidth={2} aria-hidden="true" />}
@@ -249,8 +253,11 @@ function Hub({ go, back }: { go: (s: SettingsSection | 'account') => void; back:
         </div>
       </SettingsGroup>
 
-      <SettingsGroup label={t('accountGroup.label')} footer={!isClub && dob ? dobFooter(isPlayer) : undefined}>
-        <SettingsRow title={t('accountGroup.emailSignIn')} value={providerName ?? t('accountGroup.emailValue')} onClick={() => go('account')} />
+      <SettingsGroup label={t('accountGroup.label')} footer={email.missing ? t('accountGroup.emailFooter') : !isClub && dob ? dobFooter(isPlayer) : undefined}>
+        {email.missing
+          ? <SettingsRow title={t('accountGroup.email')} subtitle={email.pending ? t('accountGroup.emailPending', { email: email.pending }) : undefined} value={email.pending ? undefined : <span className="font-semibold text-hockia-primary">{t('accountGroup.emailAdd')}</span>} onClick={() => setAddingEmail(true)} />
+          : <SettingsRow title={t('accountGroup.email')} subtitle={<span className="block break-all">{user?.email}</span>} onClick={() => go('account')} />}
+        <SettingsRow title={t('accountGroup.signIn')} value={providerName ?? t('accountGroup.emailValue')} onClick={() => go('account')} />
         {!isClub && languages.length > 0 && <SettingsRow title={t('accountGroup.languages')} subtitle={languageList} />}
         {/* Last: the group's note is about it. */}
         {!isClub && dob && <SettingsRow title={t('accountGroup.dob')} value={dob} />}
@@ -311,6 +318,7 @@ function Hub({ go, back }: { go: (s: SettingsSection | 'account') => void; back:
         </div>
       </BottomSheet>
 
+      {addingEmail && <Suspense fallback={null}><AddEmailSheet open surface="settings" onClose={() => setAddingEmail(false)} /></Suspense>}
       {feedback && <Suspense fallback={null}><FeedbackModal open={feedback} onClose={() => setFeedback(false)} /></Suspense>}
       <DeleteAccountModal isOpen={deleting} onClose={() => setDeleting(false)} userEmail={user?.email ?? ''} />
     </Screen>

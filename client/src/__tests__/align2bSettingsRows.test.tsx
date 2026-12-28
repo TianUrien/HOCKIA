@@ -74,7 +74,7 @@ describe('Settings · hub rows', () => {
     // The interface language switch is back as its own group (Spanish beta, 2026-11-16); "Languages" spoken stays.
     expect(screen.getByText('Language')).toBeTruthy()
     expect(screen.getByTestId('language-switch')).toBeTruthy()
-    const account = rowOf('Email & sign-in')
+    const account = rowOf('Sign-in')
     expect(account.textContent).toContain('Google')
     expect(account.querySelector('svg.lucide-chevron-right')).not.toBeNull()
   })

@@ -48,7 +48,18 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: true, // Automatically detect and exchange tokens from URL
     storage: typeof window !== 'undefined' ? window.localStorage : undefined,
     storageKey: AUTH_STORAGE_KEY,
-  }
+  },
+  global: {
+    fetch: async (input, init) => {
+      const res = await fetch(input, init)
+      // The server refuses every write of a blocked account with this status.
+      if (res.status === 403) {
+        const copy = res.clone()
+        void import('./accountBlocked').then((m) => m.onForbidden(copy)).catch(() => {})
+      }
+      return res
+    },
+  },
 })
 
 // ── Native session keep-alive ──────────────────────────────────────────────

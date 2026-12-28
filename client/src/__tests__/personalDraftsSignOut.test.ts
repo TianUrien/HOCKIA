@@ -10,7 +10,7 @@ import { resolve } from 'node:path'
 describe('clearPersonalDraftsOnDevice', () => {
   beforeEach(() => localStorage.clear())
   it('removes profile, onboarding and role drafts for any user, and nothing else', () => {
-    const personal = ['profileDraft:player:u1', 'hockia-onboarding-v2:player:u1', 'hockia-onboarding-v2:coach:u2', 'hockia-onboarding-draft:umpire:u3', 'vacancyDraft:new:c1']
+    const personal = ['profileDraft:player:u1', 'hockia-onboarding-v2:player:u1', 'hockia-onboarding-v2:coach:u2', 'hockia-onboarding-draft:umpire:u3', 'vacancyDraft:new:c1', 'hockia-composer-draft:u1:post']
     const kept = ['sb-auth-token', 'hockia-ai-tip-seen', 'messageDraft:abc']
     for (const k of [...personal, ...kept]) localStorage.setItem(k, '{}')
     clearPersonalDraftsOnDevice()

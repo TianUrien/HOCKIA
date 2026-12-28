@@ -17,7 +17,8 @@ import { ageGateEmailEs } from '../_shared/age-gate-email-es.ts'
  *   goodbye      — frozen minor. Sends the warm goodbye AND applies the auth
  *                  ban in the same processing step: the freeze arrives WITH
  *                  the email, never before. Carries the logged-out waitlist
- *                  link (/juniors-waitlist page).
+ *                  link (/juniors-waitlist page; the address goes after a
+ *                  hash, which no server or log receives).
  *   welcome_back — 18th-birthday unfreeze. Lifts the auth ban + fresh
  *                  opportunity suggestions (old withdrawn apps stay closed).
  *   dob_request  — enforcement ask for unknown-age person accounts. Sets
@@ -194,7 +195,7 @@ Deno.serve(async (req: Request) => {
         firstName: person.full_name?.split(' ')[0]?.trim() || '',
         baseUrl: HOCKIA_BASE_URL,
         waitlistUrl: kind === 'goodbye'
-          ? `${HOCKIA_BASE_URL}/juniors-waitlist?e=${encodeURIComponent(btoa(person.email))}`
+          ? `${HOCKIA_BASE_URL}/juniors-waitlist#e=${encodeURIComponent(btoa(person.email))}`
           : undefined,
         deadline: person.dob_required_since
           ? new Date(new Date(person.dob_required_since).getTime() + 14 * 86_400_000)
@@ -208,7 +209,7 @@ Deno.serve(async (req: Request) => {
       html = shell(email.inner, 'es')
       text = email.text
     } else if (queueRecord.kind === 'goodbye') {
-      const waitlistUrl = `${HOCKIA_BASE_URL}/juniors-waitlist?e=${encodeURIComponent(btoa(person.email))}`
+      const waitlistUrl = `${HOCKIA_BASE_URL}/juniors-waitlist#e=${encodeURIComponent(btoa(person.email))}`
       subject = 'Your Hockia profile is saved for you'
       html = shell(`
         <div style="font-size:20px;font-weight:700;color:#0e0b1a;">Hi ${escapeHtml(firstName)},</div>

@@ -2,14 +2,17 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getServiceClient } from '../_shared/supabase-client.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
-import { captureException } from '../_shared/sentry.ts'
-import { deleteStreamAssets } from '../_shared/cloudflare-stream.ts'
+import { captureException, captureMessage } from '../_shared/sentry.ts'
+import { stageDeletedAccountIdentity } from '../_shared/identity-hash.ts'
+import { deleteStreamAssets, streamUidsOfAccount } from '../_shared/cloudflare-stream.ts'
+import { sendTrackedEmail } from '../_shared/email-sender.ts'
+import { sendBlockEmail } from '../_shared/block-email.ts'
 
 // UUID format validation
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 interface AdminActionRequest {
-  action: 'delete_auth_user' | 'set_admin_status'
+  action: 'delete_auth_user' | 'set_admin_status' | 'send_block_email' | 'send_reopen_email'
   target_id: string
   params?: Record<string, any>
 }
@@ -165,19 +168,23 @@ Deno.serve(async (req) => {
         // Cloudflare Stream assets first: removing the auth user cascades the
         // player_videos rows that carry the uids. Best-effort, never blocks.
         try {
-          const { data: videos, error: videosError } = await adminClient
-            .from('player_videos')
-            .select('cf_uid')
-            .eq('user_id', target_id)
-            .not('cf_uid', 'is', null)
-          if (videosError) throw videosError
-          const uids = (videos ?? []).map((v: { cf_uid: string | null }) => v.cf_uid)
+          const uids = await streamUidsOfAccount(target_id, adminClient)
           if (uids.length > 0) {
             const counts = await deleteStreamAssets(uids, '[admin-actions]')
             logger.info('Cloudflare Stream cleanup', { targetId: target_id, ...counts })
           }
         } catch (streamError) {
           logger.warn('Cloudflare Stream cleanup failed', { targetId: target_id, error: String(streamError) })
+        }
+
+        // Reports against this account are kept for 12 months after it is
+        // deleted (migration 20261223220000), with a keyed hash of the email.
+        const staged = await stageDeletedAccountIdentity(adminClient, target_id, targetUser.user.email)
+        if (staged === 'staged_without_hash' || staged === 'failed') {
+          logger.warn('Reported account deleted without an identity hash', { targetId: target_id, outcome: staged })
+          captureMessage('admin-actions: reported account deleted without an identity hash', 'error', {
+            functionName: 'admin-actions', extra: { outcome: staged },
+          })
         }
 
         // Delete the user
@@ -247,6 +254,34 @@ Deno.serve(async (req) => {
             email: updatedUser.user.email
           } 
         }
+        break
+      }
+
+      // The account was closed, or is open again. The block or unblock already
+      // happened in the database; this only tells the person, and answers with
+      // what really happened to the email.
+      case 'send_block_email':
+      case 'send_reopen_email': {
+        const resendApiKey = Deno.env.get('RESEND_API_KEY')
+        if (!resendApiKey) {
+          logger.error('RESEND_API_KEY not configured')
+          result = { success: false, error: 'Email is not configured' }
+          break
+        }
+        const outcome = await sendBlockEmail({
+          client: adminClient,
+          profileId: target_id,
+          kind: action === 'send_block_email' ? 'closed' : 'reopened',
+          send: (mail) => sendTrackedEmail({ supabase: adminClient, resendApiKey, logger, accountNotice: true, ...mail }),
+        })
+        logger.info('Block email', { targetId: target_id, action, state: outcome.state, reason: outcome.error })
+        if (outcome.state !== 'nothing_to_send') {
+          await userClient.rpc('admin_log_action', {
+            p_action: action, p_target_type: 'profile', p_target_id: target_id,
+            p_old_data: null, p_new_data: null, p_metadata: { state: outcome.state },
+          })
+        }
+        result = { success: true, data: outcome }
         break
       }
 
