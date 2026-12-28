@@ -131,6 +131,9 @@ Principles the code follows:
 - 100+ migration files create or replace policies; new tables get RLS and
   policies in the same migration as the table.
 - Views use `security_invoker = true` (15 files) so RLS applies through them.
+- `home_feed_items` is read only by server functions (since `20261231120000`): a
+  new card type that names a member under another key must be added to
+  `cleanup_feed_on_profile_delete()`.
 - Explicit grants on every new object (`REVOKE ALL FROM PUBLIC`, then per-role
   grants). From 2026-10-30 Supabase stops providing default ACLs for new
   objects, which makes this mandatory (see standards.md and the open
