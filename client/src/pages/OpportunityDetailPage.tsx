@@ -15,6 +15,7 @@ import OpportunityJsonLd from '../components/OpportunityJsonLd'
 import { OpportunityDetailMobile } from '../components/opportunities/OpportunityDetailMobile'
 import { OpportunityDetailDesktop } from '../components/opportunities/OpportunityDetailDesktop'
 import { roleIdentity } from '@/lib/opportunityIdentity'
+import { roleLeague } from '@/lib/roleLeague'
 import { useClubCrestPalettes, useWorldClubCrestPalettes } from '@/hooks/useClubCrestColors'
 import OwnApplicationRoad from '../components/opportunities/OwnApplicationRoad'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -79,7 +80,7 @@ export default function OpportunityDetailPage() {
   const [opportunity, setOpportunity] = useState<Opportunity | null>(null)
   const [club, setClub] = useState<{ id: string; full_name: string | null; avatar_url: string | null; role: string | null; current_club: string | null; coach_current_role?: string | null; womens_league_division: string | null; mens_league_division: string | null } | null>(null)
   const { countries } = useCountries()
-  const [worldClub, setWorldClub] = useState<{ id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagueName: string | null } | null>(null)
+  const [worldClub, setWorldClub] = useState<{ id: string; clubName: string; avatarUrl: string | null; countryName: string | null; flagEmoji: string | null; leagues: { men: string | null; women: string | null } } | null>(null)
   const [hasApplied, setHasApplied] = useState(false)
   const [applicationStatus, setApplicationStatus] = useState<string | null>(null)
   const [applicationId, setApplicationId] = useState<string | null>(null)
@@ -201,7 +202,7 @@ export default function OpportunityDetailPage() {
           avatarUrl: wc.avatar_url,
           countryName: wc.country?.name ?? null,
           flagEmoji: wc.country?.flag_emoji ?? null,
-          leagueName: wc.men_league?.name ?? wc.women_league?.name ?? null,
+          leagues: { men: wc.men_league?.name ?? null, women: wc.women_league?.name ?? null },
         })
       } else {
         setWorldClub(null)
@@ -430,13 +431,7 @@ export default function OpportunityDetailPage() {
       state: { from: location.pathname, anchor: seeOffer ? 'offer' : undefined, anchorApplicationId: seeOffer ? applicationId ?? null : undefined },
     })
   }
-  const leagueForPhone = (() => {
-    if (worldClub?.leagueName) return worldClub.leagueName
-    const womensFamily = opportunity.gender === 'Women' || opportunity.gender === 'Girls'
-    return (womensFamily
-      ? club.womens_league_division ?? club.mens_league_division
-      : club.mens_league_division ?? club.womens_league_division) ?? null
-  })()
+  const league = roleLeague(opportunity.gender, worldClub?.leagues, { men: club.mens_league_division, women: club.womens_league_division })
   // The flag of the opportunity's own country, not of the linked directory club (fault 58).
   const placeFlag = flagForCountryName(countries, opportunity.location_country)
   const identity = roleIdentity({ publisherRole: club.role, publisherName: club.full_name, publisherAvatar: club.avatar_url, organizationName: opportunity.organization_name, publisherCurrentClub: club.current_club, publisherCoachRole: club.coach_current_role, worldClub: worldClub ? { name: worldClub.clubName, avatarUrl: worldClub.avatarUrl } : null })
@@ -477,7 +472,7 @@ export default function OpportunityDetailPage() {
             palette={coverPalette}
             onClose={handleClose}
             countryFlag={placeFlag}
-            league={leagueForPhone}
+            league={league}
             hasApplied={hasApplied}
             applicationStatus={applicationStatus}
             canApply={canShowApplyButton}
@@ -504,7 +499,7 @@ export default function OpportunityDetailPage() {
             palette={coverPalette}
             onClose={handleClose}
             countryFlag={placeFlag}
-            league={leagueForPhone}
+            league={league}
             hasApplied={hasApplied}
             applicationStatus={applicationStatus}
             canApply={canShowApplyButton}
@@ -538,7 +533,7 @@ export default function OpportunityDetailPage() {
           clubName={worldClub?.clubName || club.full_name}
           clubLogo={worldClub?.avatarUrl || club.avatar_url}
           publisherRole={club.role}
-          league={leagueForPhone}
+          league={league}
           identity={identity}
           source={navSource}
           onSuccess={(vacancyId) => {
