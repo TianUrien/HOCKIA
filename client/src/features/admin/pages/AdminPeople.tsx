@@ -182,15 +182,17 @@ function Devices({ v }: { v: UsersData['devices'] }) {
 function Players({ p }: { p: UsersData['players'] }) {
   if (!p) return <Unread label="Qué jugadores hay" />
   const card = playersCard(p)
+  // With few open roles there is no share to show, so no column.
+  const looked = p.open_roles >= MIN_CASES
   const row = (r: MixRow) => ({ key: r.label, cells: [
     r.label,
     card.few ? '' : <span key="n" className="font-normal text-[#5B5B66]">{n(r.n)}</span>,
     card.few ? n(r.n) : r.verdict ? <Judged key="h" value={percent(r.n, card.total) ?? ''} tone={r.verdict} /> : percent(r.n, card.total),
-    r.wanted == null || p.open_roles < MIN_CASES ? '' : percent(r.wanted, p.open_roles),
+    ...(looked ? [r.wanted == null ? '' : percent(r.wanted, p.open_roles)] : []),
   ] })
   return (
     <TitledCard label="Qué jugadores hay" title={card.title} explanation={WHY.players} chip={<Chip tone={card.chip.tone} against="goal" empty={card.chip.say} say={card.chip.say} />}>
-      <DataTable caption="Jugadores por género y posición, y qué buscan los clubes" head={['', '', 'Hay', 'Buscan los clubes']} rows={[...card.genders.map((r) => ({ ...row(r), key: `g ${r.label}` })), { key: 'positions', heading: 'Por posición' }, ...card.positions.map(row)]} />
+      <DataTable caption={looked ? 'Jugadores por género y posición, y qué buscan los clubes' : 'Jugadores por género y posición'} head={['', '', 'Hay', ...(looked ? ['Buscan los clubes'] : [])]} rows={[...card.genders.map((r) => ({ ...row(r), key: `g ${r.label}` })), { key: 'positions', heading: 'Por posición' }, ...card.positions.map(row)]} />
       {card.note && <p className={`${sub} mt-3`}>{card.note}</p>}
       <Todo text={card.todo} />
       <Link to="/admin/people/gender" className={pillLink}>Ver por género y posición</Link>

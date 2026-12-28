@@ -2,7 +2,7 @@
  * New admin portal: the pieces every page draws the same way. Colour never
  * speaks alone: each status has its own icon and its words.
  */
-import { useContext, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { PortalAccent } from '../../lib/portalAccent'
@@ -356,30 +356,67 @@ export function Todo({ text, label = 'Qué hacer' }: { text: string | null; labe
 
 export const pillLink = 'mt-4 inline-flex min-h-11 items-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]'
 
-/** The first column is left; the rest go right. On a phone the table scrolls inside its card. `wideOnly`: columns a phone leaves out because the row says them elsewhere. */
-export function DataTable({ head, rows, caption, minWidth, wideOnly = [] }: { head: string[]; rows: { key: string; cells?: ReactNode[]; heading?: string }[]; caption: string; minWidth?: number; wideOnly?: number[] }) {
+/**
+ * A table too wide for a phone: it scrolls inside its card, and a fade on the
+ * right says there is more until the end is reached.
+ */
+function SideScroll({ caption, children }: { caption: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const read = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    read()
+    el.addEventListener('scroll', read, { passive: true })
+    window.addEventListener('resize', read)
+    return () => { el.removeEventListener('scroll', read); window.removeEventListener('resize', read) }
+  })
   return (
-    <div className="relative -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0" tabIndex={minWidth ? 0 : undefined} role={minWidth ? 'region' : undefined} aria-label={minWidth ? caption : undefined}>
-      <table className="mt-3 w-full border-collapse text-[16px]" style={{ minWidth }}>
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr className="border-b border-[#DEDEE4] text-[13px] text-[#5B5B66] sm:text-[14.5px]">
-            {head.map((h, i) => <th key={h || i} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? 'pr-1 text-left sm:pr-3' : 'pl-1 text-right sm:pl-3'} ${wideOnly.includes(i) ? 'hidden sm:table-cell' : ''}`}>{h}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key} className="border-b border-[#ECECF1] last:border-0">
-              {row.heading && <th scope="rowgroup" colSpan={head.length} className="pb-2.5 pt-5 text-left text-[16.5px] font-bold">{row.heading}</th>}
-              {row.cells?.map((cell, i) => i === 0
-                ? <th key={i} scope="row" className="py-3 pr-1 text-left font-normal leading-snug sm:pr-3">{cell}</th>
-                : <td key={i} className={`whitespace-nowrap py-2.5 pl-1 text-right font-bold sm:pl-3 ${wideOnly.includes(i) ? 'hidden sm:table-cell' : ''}`}>{cell}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="relative -mr-5 sm:mr-0">
+      <div ref={box} className="relative overflow-x-auto pr-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] sm:pr-0" tabIndex={0} role="region" aria-label={caption}>{children}</div>
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 right-0 w-12 rounded-r-[20px] bg-gradient-to-l from-white to-white/0 transition-opacity ${more ? 'opacity-100' : 'opacity-0'}`} />
     </div>
   )
+}
+
+const STACKED = { 2: 'grid grid-cols-2', 3: 'grid grid-cols-3' } as const
+
+/**
+ * The first column is left; the rest go right. `wideOnly`: columns a phone
+ * leaves out because the row says them elsewhere. For what does not fit a
+ * phone: `minWidth` scrolls sideways with the first column fixed; `stack` puts
+ * the row's label on its own line and its two or three values in equal columns
+ * under it. The roles keep it a table for screen readers when it is stacked.
+ */
+export function DataTable({ head, rows, caption, minWidth, stack = false, wideOnly = [] }: { head: string[]; rows: { key: string; cells?: ReactNode[]; heading?: string }[]; caption: string; minWidth?: number; stack?: boolean; wideOnly?: number[] }) {
+  const line = stack ? `${STACKED[head.length === 3 ? 2 : 3]} items-center gap-x-3 sm:table-row` : ''
+  const role = (name: string) => (stack ? name : undefined)
+  const gap = minWidth ? 'pl-4' : stack ? 'pl-0 sm:pl-3' : 'pl-1 sm:pl-3'
+  const side = stack ? 'text-left sm:text-right' : 'text-right'
+  const fixed = minWidth ? 'sticky left-0 z-[1] bg-white pr-3' : stack ? 'sm:pr-3' : 'pr-1 sm:pr-3'
+  const table = (
+    <table role={role('table')} className={`mt-3 w-full border-collapse text-[16px] ${stack ? 'block sm:table' : ''}`} style={{ minWidth }}>
+      <caption className="sr-only">{caption}</caption>
+      <thead role={role('rowgroup')} className={stack ? 'block sm:table-header-group' : ''}>
+        <tr role={role('row')} className={`border-b border-[#DEDEE4] text-[13px] text-[#5B5B66] sm:text-[14.5px] ${line}`}>
+          {head.map((h, i) => <th key={h || i} role={role('columnheader')} scope="col" className={`pb-2.5 align-bottom font-semibold ${i === 0 ? `text-left ${fixed} ${stack ? 'sr-only sm:not-sr-only sm:!pb-2.5 sm:!pr-3' : ''}` : `${gap} ${side}`} ${wideOnly.includes(i) ? 'hidden sm:table-cell' : ''}`}>{h}</th>)}
+        </tr>
+      </thead>
+      <tbody role={role('rowgroup')} className={stack ? 'block sm:table-row-group' : ''}>
+        {rows.map((row) => (
+          <tr key={row.key} role={role('row')} className={`border-b border-[#ECECF1] last:border-0 ${line}`}>
+            {row.heading && <th scope="rowgroup" colSpan={head.length} className="pb-2.5 pt-5 text-left text-[16.5px] font-bold">{row.heading}</th>}
+            {row.cells?.map((cell, i) => i === 0
+              ? <th key={i} role={role('rowheader')} scope="row" className={`text-left font-normal leading-snug ${fixed} ${stack ? 'col-span-full pb-1 pt-3 sm:py-3' : 'py-3'}`}>{cell}</th>
+              : <td key={i} role={role('cell')} className={`whitespace-nowrap font-bold ${gap} ${side} ${stack ? 'pb-3 sm:py-2.5' : 'py-2.5'} ${wideOnly.includes(i) ? 'hidden sm:table-cell' : ''}`}>{cell}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+  if (minWidth) return <SideScroll caption={caption}>{table}</SideScroll>
+  return stack ? table : <div className="relative -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">{table}</div>
 }
 
 /** A member's name, which opens their profile in the directory. `under`: a second grey line, inside the same link. */
