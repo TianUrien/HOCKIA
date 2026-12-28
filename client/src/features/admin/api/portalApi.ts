@@ -4,6 +4,7 @@
  */
 import { supabase } from '@/lib/supabase'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
+import type { GoalsData } from '../lib/goals'
 import type { TodayData } from '../lib/portal'
 import type { FileHolds, ReportAction, ReportDetail, SafetyData, SharedDevices, WatchAccount } from '../lib/safety'
 
@@ -46,6 +47,9 @@ export async function call<T>(fn: string, args?: Record<string, unknown>, allowE
   }
   return data as T
 }
+
+/** Objetivos: its charts and the publishing goal. The other headlines come from getToday. */
+export const getGoals = () => call<GoalsData>('admin_get_goals')
 
 /** Seguridad. Always read fresh: a decision changes it. */
 export const getSafety = () => call<SafetyData>('admin_get_safety')

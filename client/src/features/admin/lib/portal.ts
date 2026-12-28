@@ -6,7 +6,7 @@
 export type Verdict = 'green' | 'yellow' | 'red'
 
 /** Fewer cases than this: no rate and no verdict. */
-const MIN_CASES = 30
+export const MIN_CASES = 30
 
 /**
  * One colour rule everywhere. Green reaches the reference, yellow is short by
@@ -33,7 +33,8 @@ export function per100(part: number, whole: number): number | null {
   return Math.round((part / whole) * 100)
 }
 
-const nf = new Intl.NumberFormat('es')
+// es-AR writes 1.560; plain "es" leaves four digits without the point.
+const nf = new Intl.NumberFormat('es-AR')
 export const n = (value: number) => nf.format(value)
 
 /** "Jueves 24 de diciembre" from a date-only string, read as that calendar day. */
@@ -46,7 +47,13 @@ export function monthName(isoDate: string): string {
   return new Intl.DateTimeFormat('es', { month: 'long', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`))
 }
 
-function dayAndMonth(isoDate: string): string {
+/** "Dic" */
+export function shortMonth(isoDate: string): string {
+  const m = new Intl.DateTimeFormat('es', { month: 'short', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`)).replace('.', '').slice(0, 3)
+  return m[0].toUpperCase() + m.slice(1)
+}
+
+export function dayAndMonth(isoDate: string): string {
   return new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`))
 }
 
@@ -219,7 +226,7 @@ export const SECTIONS: PortalSection[] = [
   { key: 'hoy', label: 'Hoy', detail: 'Lo que tienes que mirar primero', to: '/admin/overview', old: [
     { path: '/admin/monthly-report', label: 'Informe mensual', detail: 'El resumen de cada mes' },
   ] },
-  { key: 'objetivos', label: 'Objetivos', detail: 'Las metas al 31 de marzo', to: waiting('objetivos'), old: [] },
+  { key: 'objetivos', label: 'Objetivos', detail: 'Las metas al 31 de marzo', to: '/admin/goals', old: [] },
   { key: 'usuarios', label: 'Usuarios', detail: 'Quiénes son, de dónde vienen, dónde se traban', to: waiting('usuarios'), old: [
     { path: '/admin/users', label: 'Análisis de oportunidades', detail: 'Jugadores, clubes y marcas' },
     { path: '/admin/countries', label: 'Países', detail: 'Miembros por país' },
