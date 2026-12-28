@@ -11,11 +11,11 @@ vi.mock('@/features/admin/api/adminApi', () => ({ searchProfiles }))
 import { GoToSpot } from '@/features/admin/components/portal/GoToSpot'
 import { PortalSearch } from '@/features/admin/components/portal/PortalSearch'
 import { SECTIONS, TOOL_GROUPS } from '@/features/admin/lib/portal'
-import { MAP_PATH, PLACES, findPlaces, matchedPieces, placeState } from '@/features/admin/lib/portalMap'
+import { MAP_PATH, PLACES, matchedPieces, placeState, searchPlaces } from '@/features/admin/lib/portalMap'
 import { AdminMap } from '@/features/admin/pages/AdminMap'
 
 const SRC = join(process.cwd(), 'src')
-const names = (typed: string) => findPlaces(typed).map((p) => p.name)
+const names = (typed: string) => searchPlaces(typed).places.map((p) => p.name)
 
 describe('the list of the portal', () => {
   it('has every page of the menu, of the old portal and of the tools', () => {
@@ -71,18 +71,36 @@ describe('the old pages', () => {
   })
   it('come after every other result', () => {
     for (const typed of ['mensajes', 'spam', 'hockia', 'dispositivos', 'nacionalidad', 'co']) {
-      const flags = findPlaces(typed, 99).map((p) => !!p.old)
+      const flags = searchPlaces(typed, 99).places.map((p) => !!p.old)
       expect(flags, typed).toEqual([...flags].sort((a, b) => Number(a) - Number(b)))
     }
-    expect(findPlaces('origen', 99).at(-1)).toMatchObject({ name: 'Origen', old: true })
+    expect(searchPlaces('origen', 99).places.at(-1)).toMatchObject({ name: 'Origen', old: true })
   })
 })
 
 describe('finding', () => {
   it('finds the accounts that were deleted, with the words people use', () => {
     expect(names('elimin')).toEqual(['Cuentas eliminadas', 'Cuentas eliminadas, una por una'])
-    expect(names('bajas')).toEqual(['Cuentas eliminadas'])
-    expect(names('se fueron')).toEqual(['Cuentas eliminadas'])
+    expect(names('bajas')[0]).toBe('Cuentas eliminadas')
+    expect(names('se fueron')[0]).toBe('Cuentas eliminadas')
+  })
+  it.each([
+    ['usuarios que eliminaron su cuenta', 'Cuentas eliminadas'], ['eliminar', 'Cuentas eliminadas'], ['borraron su cuenta', 'Cuentas eliminadas'],
+    ['donde veo los reportes', 'Reportes sin revisar'], ['jugadoras', 'Género y posición'], ['cuanto gasto', 'Cuánto se paga por mes'],
+    ['bloqueadas', 'Cuentas que bloqueaste'], ['ia', 'Hockia AI'], ['clubes', 'Clubes'], ['correo', 'Emails y campañas'], ['spam', 'Spam'],
+  ])('understands "%s"', (typed, first) => { expect(names(typed)[0]).toBe(first) })
+  it('offers to add a club to who types clubs, and a crest to who types crests', () => {
+    expect(names('clubes')).toContain('Agregar o corregir un club')
+    expect(names('escudos')).toContain('Subir un escudo')
+  })
+  it('puts what only begins the same last, and a page with some of the words is not sure', () => {
+    const all = searchPlaces('correo', 99).places.map((p) => p.name)
+    expect(all.indexOf('Agregar o corregir un club')).toBeGreaterThan(0)
+    expect(searchPlaces('cuentas eliminadas').every).toBe(true)
+    expect(searchPlaces('cuentas zzz')).toMatchObject({ every: false })
+    expect(names('cuentas zzz')).not.toEqual([])
+    // A person's name that only an old page begins with.
+    expect(searchPlaces('ana').every).toBe(false)
   })
   it('ignores accents and capitals, and starts at any word', () => {
     expect(names('PAIS')[0]).toBe('Países')
@@ -101,6 +119,7 @@ describe('finding', () => {
   })
   it('marks the part that matches, with its accents', () => {
     expect(matchedPieces('Género y posición', 'posicion')).toEqual([{ text: 'Género y ', match: false }, { text: 'posición', match: true }])
+    expect(matchedPieces('Subir un escudo', 'los escudos')).toEqual([{ text: 'Subir un ', match: false }, { text: 'escudo', match: true }])
     expect(matchedPieces('Spam', 'molestan')).toEqual([{ text: 'Spam', match: false }])
   })
 })
@@ -123,6 +142,16 @@ describe('the search', () => {
     render(<MemoryRouter initialEntries={['/admin/overview']}><PortalSearch /><Where /></MemoryRouter>)
   })
   afterEach(() => { vi.useRealTimers() })
+
+  it('puts a person before a page that has only some of the words', async () => {
+    searchProfiles.mockResolvedValue({ profiles: [person('p1', 'Mariana Clubes')], totalCount: 1 })
+    type('mariana clubes')
+    expect(screen.getAllByRole('option').every((o) => o.getAttribute('aria-selected') === 'false')).toBe(true)
+    await wait()
+    expect(marked()).toContain('Mariana Clubes')
+    key('Enter')
+    expect(where().at).toBe('/admin/directory?profile=p1')
+  })
 
   it('shows the pages at once, and says when nobody has that name', async () => {
     type('elimin')

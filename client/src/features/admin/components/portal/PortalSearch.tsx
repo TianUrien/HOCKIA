@@ -10,7 +10,7 @@ import RolePlaceholder from '@/components/RolePlaceholder'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
 import { toWithTypedText } from '@/lib/typedTextParams'
 import { searchProfiles } from '../../api/adminApi'
-import { MAP_NAME, MAP_PATH, MIN_LETTERS, findPlaces, matchedPieces, placePrefix, placeState } from '../../lib/portalMap'
+import { MAP_NAME, MAP_PATH, MIN_LETTERS, matchedPieces, placePrefix, placeState, searchPlaces } from '../../lib/portalMap'
 import { roleLabel } from '../../lib/safety'
 import type { AdminProfileListItem } from '../../types'
 
@@ -72,7 +72,7 @@ export function PortalSearch() {
   }, [asked, enough])
 
   const answer = people?.for === asked ? people : null
-  const places = findPlaces(typed)
+  const { places, every } = searchPlaces(typed)
   const found = answer?.rows ?? []
   const message = !answer ? null : answer.rows === null ? UNREAD : found.length === 0 ? NOBODY : null
 
@@ -83,9 +83,10 @@ export function PortalSearch() {
     ...(found.length > 0 ? [{ id: 'all', go: () => navigate(...toWithTypedText('/admin/directory', asked, { param: 'query' })) }] : []),
     { id: 'map', go: () => navigate(MAP_PATH) },
   ]
-  // While people are still being read and no page matches, nothing is marked:
-  // Enter must not open the last row instead of the person about to appear.
-  const first = places.length === 0 && !answer ? null : rows[0].id
+  // While people are still being read and no page has every word, nothing is
+  // marked: Enter must not open another row instead of the person about to
+  // appear. That person then goes before a page that has only some words.
+  const first = every ? rows[0].id : !answer ? null : found.length > 0 ? `person-${found[0].id}` : rows[0].id
   const active = rows.some((row) => row.id === marked) ? marked : first
   const shown = open && enough
 
