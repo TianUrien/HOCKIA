@@ -65,9 +65,11 @@ describe('Clubes que parecen repetidos', () => {
     api.mergeClubs.mockResolvedValueOnce({ done: false, block: 'name_taken' }).mockResolvedValueOnce({ done: true, counts: { profiles: 9, careers: 0, opportunities: 0 } })
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Unir Club a y Club b' }))
-    const box = await screen.findByTestId('merge-clubs')
+    // The whole sheet: the warning and the two buttons live in its footer.
+    const box = (await screen.findByTestId('merge-clubs')).closest<HTMLElement>('[role="dialog"]')!
     await within(box).findByText('También cambian en el perfil de la cuenta. El club no recibe ningún aviso.')
     expect(api.previewMerge).toHaveBeenLastCalledWith('a', 'b', null)
+    expect(within(box).getByText('No hay un botón para deshacerlo. Si fue un error, ingeniería lo puede volver atrás.')).toBeTruthy()
     fireEvent.click(within(box).getByRole('radio', { name: 'Reino Unido' }))
     await within(box).findByText('Liga 1 no se guarda, porque es de Inglaterra.')
     const go = within(box).getByRole('button', { name: 'Unir los dos' })
