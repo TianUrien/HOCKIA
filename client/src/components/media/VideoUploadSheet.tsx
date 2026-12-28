@@ -54,7 +54,7 @@ export function VideoUploadSheet({ heading, name, bytes, phase, progress, saved,
   }
   const goOn = () => { setAsking(false); if (cut) onResume() }
 
-  const title = 'text-[20px] font-bold leading-[26px] tracking-[-0.01em] text-ink-1 focus:outline-none'
+  const title = 'text-title text-ink-1 focus:outline-none'
   const body = 'text-[15px] leading-[22px] text-ink-2'
 
   if (arrived) {
@@ -62,7 +62,7 @@ export function VideoUploadSheet({ heading, name, bytes, phase, progress, saved,
     return (
       <BottomSheet open onClose={leave} ariaLabel={ready ? t('uploadVideo.readyTitle') : t('uploadVideo.processingTitle')} initialFocus="panel">
         <div className="px-5 pb-5 pt-4 text-center" role="status">
-          <span className="mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-full bg-status-success-soft text-status-success"><Check className="h-8 w-8" strokeWidth={2.5} aria-hidden="true" /></span>
+          <span className="mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-full bg-positive-soft text-positive"><Check className="h-8 w-8" strokeWidth={2.5} aria-hidden="true" /></span>
           <h2 ref={titleRef} tabIndex={-1} className={`mt-4 ${title}`}>{ready ? t('uploadVideo.readyTitle') : t('uploadVideo.processingTitle')}</h2>
           <p className={`mt-1.5 ${body}`}>{ready ? t('uploadVideo.readyBody') : t('uploadVideo.processingBody')}</p>
           <Button block className="mt-5" onClick={onClose}>{t('uploadVideo.done')}</Button>

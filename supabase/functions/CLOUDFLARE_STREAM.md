@@ -45,3 +45,17 @@ supabase secrets set CF_ACCOUNT_ID=<staging> CF_STREAM_API_TOKEN=<staging> \
 Point the new account's Stream webhook at `https://ivjkdaylalhsteyyclvl.supabase.co/functions/v1/video-webhook`.
 
 **Never repoint the PROD Cloudflare webhook to staging** — it would orphan live prod uploads.
+
+## How the app sends a video (2026-12-28)
+
+`client/src/lib/resumableUpload.ts` is the one piece for profile, gallery and Home videos.
+
+- Pieces of 5 MiB (10 MiB above 250 MiB): Cloudflare wants at least 5 MiB and a multiple of 256 KiB.
+- It pauses when the app is hidden and goes on when it is back. After a lost connection it asks
+  Cloudflare what arrived and continues from there, on a tap or when the phone is online again.
+- A link that expired is asked for again once (profile videos), and the unfinished row is removed.
+- `VideoUploadSheet` asks before it stops. An overlay that answers Back or Escape with a question calls
+  `noteBackAnswered()` (`lib/nativeBack.ts`); without it Android's Back would leave the screen.
+- Steps are counted in `events` as `profile_video_upload` (`started`, `left`, `cut`, `resumed`, `restarted`,
+  `stopped`, `finished`, `failed`), only with the member's consent, never with titles or file names.
+- A local build must run on port 5173 or 3000 to upload: `_shared/cors.ts` accepts no other local port.
