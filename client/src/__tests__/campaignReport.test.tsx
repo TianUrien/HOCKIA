@@ -8,7 +8,7 @@ vi.mock('@/hooks/useBrandOffers', () => ({ useMyBrandOffers: () => ({ offers: []
 
 import { Report } from '@/pages/CampaignReportPage'
 import { CampaignPreview } from '@/components/brands/offers/CampaignPreview'
-import { EMPTY_OFFER, campaignCount, campaignHeadline, campaignRanDays, closingLine, offerCountsLine, offerStatusLine, type BrandOffer } from '@/lib/brandOffers'
+import { EMPTY_OFFER, campaignCount, campaignHeadline, campaignRanDays, closingLine, offerCountsLine, offerShortLine, offerStatusLine, type BrandOffer } from '@/lib/brandOffers'
 
 /**
  * The per-campaign report and the three-place preview (founder 2026-11-21):
@@ -62,7 +62,7 @@ describe('campaign report', () => {
     expect(rows.querySelector('[data-row="store"]')).toBeNull()
     expect(within(rows).getByText('Shown to')).toBeTruthy()
     // 2 members marked it not useful: a total from 1 to 4 is never exact.
-    expect(rows.querySelector('[data-row="notUseful"]')?.textContent).toBe('Marked not usefulFewer than 5')
+    expect(rows.querySelector('[data-row="notUseful"]')?.textContent).toBe('Not interestedFewer than 5')
     expect(screen.queryByTestId('campaign-report-small')).toBeNull()
     expect(screen.queryByTestId('campaign-report-closing')).toBeNull()
   })
@@ -88,7 +88,7 @@ describe('campaign report', () => {
     expect(rows.querySelector('[data-row="opened"]')?.textContent).toBe('OpenedFewer than 5')
     expect(rows.querySelector('[data-row="contacted"]')?.textContent).toBe('Wrote to youFewer than 5')
     // A zero beside an audience of five or more cannot be traced to a person.
-    expect(rows.querySelector('[data-row="notUseful"]')?.textContent).toBe('Marked not useful0')
+    expect(rows.querySelector('[data-row="notUseful"]')?.textContent).toBe('Not interested0')
     expect(offerCountsLine({ shown: 40, opened: 4, contacted: 3, store_visits: 0, objective: 'ask' })).toBe('40 shown, fewer than 5 opened, fewer than 5 contacted')
     expect(closingLine({ shown: 40, opened: 4 }, 14, { key: 'asked', n: 3 })).toBe('It ran 14 days. It was shown to 40 members and fewer than 5 opened it. Fewer than 5 wrote to you.')
     expect(closingLine({ shown: 40, opened: 12 }, 14, { key: 'store', n: 2 })).toBe('It ran 14 days. It was shown to 40 members and 12 opened it. Fewer than 5 went to your website.')
@@ -233,5 +233,26 @@ describe('campaign preview in the three places a member meets it', () => {
     render(<CampaignPreview fields={{ ...fields, objective: 'ask' }} brandName="Northline" />)
     expect(screen.getByTestId('offer-preview')).toBeTruthy()
     expect(screen.getByTestId('campaign-preview-note').textContent).toBe('On Home, after a few posts, for members it is for.')
+  })
+})
+
+/** Their main button is the chat (design 2026-12-29). */
+describe('a camp or a scholarship is judged by who wrote', () => {
+  for (const kind of ['camp', 'scholarship', 'scholarship_advice'] as const) {
+    it(`${kind}: the first number is who wrote, whatever the goal, and the other rows stay`, () => {
+      renderReport(campaign({ kind, objective: 'offer', contacted: 5, store_visits: 12 }))
+      expect(screen.getByTestId('campaign-report-number').textContent).toBe('5')
+      expect(screen.getByTestId('campaign-report-headline').textContent).toContain('members wrote to you')
+      expect(screen.getByTestId('campaign-report-rows').querySelector('[data-row="store"]')?.textContent).toContain('12')
+    })
+  }
+  it('its list line puts who wrote before the website; a brand campaign keeps its own', () => {
+    const o = campaign({ objective: 'offer', shown: 158, contacted: 5, store_visits: 12 })
+    expect(offerShortLine({ ...o, kind: 'camp' })).toBe('158 shown, 5 wrote to you. 5 days left')
+    expect(offerShortLine({ ...o, kind: 'camp', contacted: 2 })).toContain('fewer than 5 wrote to you')
+    expect(offerShortLine({ ...o, kind: null })).toBe('158 shown, 12 went to your website. 5 days left')
+  })
+  it('says "Applied" only when that is the number', () => {
+    expect(campaignHeadline({ objective: 'ambassador', kind: 'camp', contacted: 6, store_visits: 0 })).toEqual({ key: 'asked', n: 6 })
   })
 })

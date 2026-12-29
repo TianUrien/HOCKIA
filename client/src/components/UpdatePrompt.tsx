@@ -20,7 +20,8 @@ const PORTAL = { ready: 'Hay una nueva versión de Hockia lista', reload: 'Recar
  * banner at the top; the page never reloads on its own — only the Reload tap
  * applies the update (lib/swUpdate.ts). Dismiss hides it for this page; the
  * next load shows it again while the new version is still waiting. In the admin
- * portal it sits at the bottom: at the top it covered the search (2026-12-29).
+ * portal it sits at the bottom, above the phone's floating menu: at the top it
+ * covered the search (2026-12-29).
  */
 export default function UpdatePrompt({ onReload, onDismiss }: UpdatePromptProps) {
   const t = useCommonT()
@@ -31,7 +32,7 @@ export default function UpdatePrompt({ onReload, onDismiss }: UpdatePromptProps)
   if (hidden) return null
 
   return (
-    <div className={cn('pointer-events-none fixed inset-x-0 z-[100] flex justify-center px-4', inPortal ? 'bottom-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'top-0 pt-[max(0.75rem,env(safe-area-inset-top))]')} lang={inPortal ? 'es' : undefined}>
+    <div className={cn('pointer-events-none fixed inset-x-0 z-[100] flex justify-center px-4', inPortal ? 'bottom-0 pb-[calc(max(env(safe-area-inset-bottom),12px)+5rem)] lg:pb-3' : 'top-0 pt-[max(0.75rem,env(safe-area-inset-top))]')} lang={inPortal ? 'es' : undefined}>
       <div
         role="status"
         aria-live="polite"

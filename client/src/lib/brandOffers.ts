@@ -154,6 +154,8 @@ export interface BrandOffer extends OfferFields {
   store_visits: number
   /** Members who copied the offer's code. */
   code_copies?: number
+  /** A camp or a scholarship; read apart (fetchMyCampaignKinds). Empty = the brand's own campaign, or not read. */
+  kind?: 'camp' | 'scholarship' | 'scholarship_advice' | null
 }
 
 // ── Grouping and status words (B1-all) ─────────────────────────────────────
@@ -230,7 +232,7 @@ export function offerCountsLine(o: Pick<BrandOffer, 'shown' | 'opened' | 'contac
   ].filter(Boolean).join(', ')
 }
 
-function countPart(key: 'shown' | 'opened' | 'storeVisits' | 'codeCopies' | 'contacted' | 'notUseful', n: number): string {
+function countPart(key: 'shown' | 'opened' | 'storeVisits' | 'codeCopies' | 'contacted' | 'wrote' | 'notUseful', n: number): string {
   // "fewer than 5 opened": the masked form takes the plural.
   return tBrands(`offers.counts.${key}`, { count: isFewer(n) ? SMALL_AUDIENCE : n, n: countInLine(n) })
 }
@@ -291,7 +293,9 @@ export type CampaignHeadline = 'asked' | 'applied' | 'store'
  * wrote (a question), players who applied (ambassadors), or members who went
  * to the store (a product or an offer).
  */
-export function campaignHeadline(o: Pick<BrandOffer, 'contacted' | 'store_visits'> & { objective?: OfferObjective | null }): { key: CampaignHeadline; n: number } {
+export function campaignHeadline(o: Pick<BrandOffer, 'contacted' | 'store_visits' | 'kind'> & { objective?: OfferObjective | null }): { key: CampaignHeadline; n: number } {
+  // A camp's or a scholarship's main button is the chat (design 2026-12-29).
+  if (o.kind) return { key: 'asked', n: o.contacted }
   if (o.objective === 'ask') return { key: 'asked', n: o.contacted }
   if (o.objective === 'ambassador') return { key: 'applied', n: o.contacted }
   return { key: 'store', n: o.store_visits ?? 0 }
@@ -414,9 +418,11 @@ export function offerShortLine(o: BrandOffer, now: Date = new Date()): string {
       ? [tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })]
       : ([
           { key: 'shown', n: o.shown },
+          // A camp or a scholarship is judged by who wrote (design 2026-12-29).
+          ...(o.kind ? [{ key: 'wrote', n: o.contacted }] : []),
           { key: 'storeVisits', n: o.store_visits ?? 0 },
-          { key: 'contacted', n: o.contacted },
-        ] as { key: 'shown' | 'storeVisits' | 'contacted'; n: number }[])
+          ...(o.kind ? [] : [{ key: 'contacted', n: o.contacted }]),
+        ] as { key: 'shown' | 'storeVisits' | 'contacted' | 'wrote'; n: number }[])
           .filter((p) => p.n > 0)
           .slice(0, 2)
           .map((p) => countPart(p.key, p.n))

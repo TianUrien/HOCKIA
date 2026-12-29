@@ -46,6 +46,9 @@
       "contacted_one": "{{n}} contacto",
       "contacted_other": "{{n}} contactos",
       "contacted_many": "{{n}} contactos",
+      "wrote_one": "{{n}} te escribió",
+      "wrote_other": "{{n}} te escribieron",
+      "wrote_many": "{{n}} te escribieron",
       "notUseful_one": "{{n}} no útil",
       "notUseful_other": "{{n}} no útiles",
       "notUseful_many": "{{n}} no útiles",
@@ -287,7 +290,9 @@
     },
     "products": {
       "title": "Productos",
-      "line": "{{seen}} vistas, {{store}} al sitio web"
+      "line_one": "{{seen}} vista, {{store}} al sitio web",
+      "line_other": "{{seen}} vistas, {{store}} al sitio web",
+      "line_many": "{{seen}} vistas, {{store}} al sitio web"
     },
     "community": {
       "title": "Embajadores/as y seguidores/as",
@@ -1188,7 +1193,7 @@
       "codes": "Copiaron el código",
       "contacted": "Te escribieron",
       "applied": "Se postularon",
-      "notUseful": "La marcaron como no útil"
+      "notUseful": "No les interesa"
     },
     "rowsNote": "Cada número cuenta integrantes distintos, en toda la campaña. Un total de 1 a 4 dice “Menos de 5”, y nunca ves quiénes.",
     "closingEyebrow": "Cómo le fue",

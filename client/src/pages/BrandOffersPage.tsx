@@ -84,7 +84,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   })
   const [needDraft, setNeedDraft] = useState<Need | null>(null)
   // What each campaign promotes (Camps & brands). A new one must answer; a saved one waits until its kind is read.
-  const { data: kinds, isError: kindsFailed, refetch: refetchKinds } = useQuery({ queryKey: ['my-campaign-kinds'], queryFn: fetchMyCampaignKinds, enabled: Boolean(brand), staleTime: 60_000, retry: 1 })
+  const { data: kinds, isError: kindsFailed, isLoading: kindsLoading, refetch: refetchKinds } = useQuery({ queryKey: ['my-campaign-kinds'], queryFn: fetchMyCampaignKinds, enabled: Boolean(brand), staleTime: 60_000, retry: 1 })
   const [kindDraft, setKindDraft] = useState<PostKind | undefined>(undefined)
   const savedKinds = useRef(new Map<string, CampaignKind>())
   /** A draft made on the way to publishing that then failed: the next try goes on with it. */
@@ -391,7 +391,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   if (isPhone) {
     return (
       <>
-        <CampaignsAndResults offers={offers} loading={loading} empty={empty} onOpen={openRow} onMenu={setMenuFor} onNew={openNew} />
+        <CampaignsAndResults offers={kinds ? offers.map((o) => ({ ...o, kind: savedKind(o.id) })) : offers} loading={loading || kindsLoading} empty={empty} onOpen={openRow} onMenu={setMenuFor} onNew={openNew} />
         {sheets}
       </>
     )

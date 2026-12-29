@@ -215,8 +215,8 @@ function ResultsBody({ r, countryName, onGo }: { r: BrandResults; countryName: (
           <ul className="mt-2 divide-y divide-line">
             {r.products.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-row">
-                <span className="min-w-0 truncate text-ink-1">{p.name}</span>
-                <span className="shrink-0 tabular-nums text-ink-2">{t('results.products.line', { seen: brandCount(p.seen), store: brandCount(p.store_taps) })}</span>
+                <span className="min-w-0 break-words text-ink-1">{p.name}</span>
+                <span className="shrink-0 tabular-nums text-ink-2">{t('results.products.line', { count: p.seen, seen: brandCount(p.seen), store: brandCount(p.store_taps) })}</span>
               </li>
             ))}
           </ul>
