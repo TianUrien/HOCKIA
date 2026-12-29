@@ -18,7 +18,7 @@ function renderEditor(over: { openToPartners?: boolean; onSave?: (f: OfferFields
   const onSave = over.onSave ?? vi.fn()
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <OfferEditor offer={null} initial={EMPTY_OFFER} brandName="Northline" openToPartners={over.openToPartners} userId="u1" saving={null} onSave={onSave} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
+      <OfferEditor offer={null} initial={EMPTY_OFFER} brandName="Northline" openToPartners={over.openToPartners} userId="u1" saving={null} kind={{ status: 'ok', value: 'brand' }} onKindChange={() => undefined} onSave={onSave} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
     </QueryClientProvider>,
   )
   return onSave
@@ -84,7 +84,7 @@ describe('campaign editor', () => {
   })
   const renderExisting = (offer: BrandOffer) => render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <OfferEditor offer={offer} initial={offerShownFields(offer)} brandName="Northline" userId="u1" saving={null} onSave={vi.fn()} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
+      <OfferEditor offer={offer} initial={offerShownFields(offer)} brandName="Northline" userId="u1" saving={null} kind={{ status: 'ok', value: 'brand' }} onKindChange={() => undefined} onSave={vi.fn()} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
     </QueryClientProvider>,
   )
   const ago = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()

@@ -27,16 +27,17 @@ import type { Need } from '@/lib/marketplace'
 
 export type CampaignStep = 1 | 2 | 3
 /** The field a missing item belongs to, so the step can mark it. */
-export type StepField = 'objective' | 'card' | 'perk' | 'code' | 'link' | 'where' | 'who' | 'runs' | 'partners' | 'need'
+export type StepField = 'objective' | 'card' | 'perk' | 'code' | 'link' | 'where' | 'who' | 'runs' | 'partners' | 'need' | 'kind'
 export interface StepProblem { field: StepField; message: string }
 
 /** Every missing item of one step, in the order the step shows them. */
-export function stepProblems(f: OfferFields, step: CampaignStep, opts: { liveAt?: string | null; openToPartners?: boolean; need?: Need | null } = {}): StepProblem[] {
+export function stepProblems(f: OfferFields, step: CampaignStep, opts: { liveAt?: string | null; openToPartners?: boolean; need?: Need | null; /** What stops it on "What are you promoting?" (kindProblem). */ kind?: string | null } = {}): StepProblem[] {
   const out: StepProblem[] = []
   // Keys are checked by the locale tests; the typed overloads don't take a built key.
   const tr = tBrands as unknown as (key: string, vars?: Record<string, unknown>) => string
   const add = (field: StepField, key: string, vars?: Record<string, unknown>) => out.push({ field, message: tr(key, vars) })
   if (step === 1) {
+    if (opts.kind) out.push({ field: 'kind', message: opts.kind })
     if (!f.objective) add('objective', 'offers.missing.objective')
     return out
   }

@@ -18,6 +18,8 @@ import { logger } from '@/lib/logger'
 import { useOpportunityNotifications } from '@/hooks/useOpportunityNotifications'
 import { useCountries, isEuCountryCode, type Country } from '@/hooks/useCountries'
 import { isEuEligible } from '@/lib/euEligibility'
+import { bellPointerDue, bellPointerThisVisit } from '@/lib/campsSwitch'
+import { HeaderBell } from '@/components/nav/HeaderBell'
 import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
 import { usePassedTop } from '@/hooks/usePassedTop'
 import { VisitorBar } from '@/components/public/VisitorBar'
@@ -304,7 +306,9 @@ export default function OpportunitiesPage() {
   const [aiTip, setAiTip] = useState(() => { try { return !localStorage.getItem('hockia-ai-tip-seen') } catch { return false } })
   const dismissAiTip = useCallback(() => setAiTip(false), [])
   // Shown once: marked seen as soon as it appears, and it leaves on its own after 6 s.
-  const aiTipVisible = aiTip && !!user && !showMyRoles
+  // One pointer at a time: the bell's goes first, this one waits for a later visit (design 2026-12-29).
+  const [bellFirst] = useState(() => bellPointerThisVisit() || bellPointerDue(user?.created_at))
+  const aiTipVisible = aiTip && !!user && !showMyRoles && !bellFirst
   useEffect(() => {
     if (!aiTipVisible) return
     try { localStorage.setItem('hockia-ai-tip-seen', '1') } catch { /* private mode */ }
@@ -777,15 +781,16 @@ export default function OpportunitiesPage() {
           {isPhone && (
             <CompactBar ref={compactRef} shown={passedControls} hidden={barHidden} testId="opportunities-compact-header">
               <p className="flex-1 text-center text-[17px] font-semibold text-ink-1">{t('list.title')}</p>
-              {showFiltersChip && (
-                <div className="absolute right-4 top-1">
+              <div className="absolute right-4 top-1 flex items-center">
+                <HeaderBell compact />
+                {showFiltersChip && (
                 <FiltersButton
                   count={shownFilterCount}
                   label={shownFilterCount > 0 ? t('list.filtersCount', { count: shownFilterCount }) : t('list.filters')}
                   onClick={() => setFiltersOpen(true)}
                 />
-                </div>
-              )}
+                )}
+              </div>
             </CompactBar>
           )}
           {isPhone && (
@@ -794,13 +799,15 @@ export default function OpportunitiesPage() {
               title={t('list.title')}
               className={showFiltersChip && profile?.role !== 'player' && profile?.role !== 'coach' ? 'pb-3' : undefined /* 12 above the chips where no tabs sit between */}
               leading={user ? <DrawerAvatarButton /> : undefined}
-              trailing={showMyRoles ? (
+              trailing={showMyRoles ? (<span className="mr-[4px] flex items-center">
+                <HeaderBell />
                 <IconButton label={t('list.postOpportunity')} onClick={postNew}>
                   <Plus className="h-6 w-6" strokeWidth={2} />
                 </IconButton>
-              ) : user ? (
+              </span>) : user ? (
                 /* Hockia AI header button (Figma B1 178:26); Filters moved to the first quick chip. */
-                <span className="relative mr-1">
+                <span className="relative mr-[4px] flex items-center">
+                  <HeaderBell />
                   <HockiaAiButton onClick={openAi} />
                 </span>
               ) : undefined /* Signed out: the Filters chip is the one way into the sheet (design review 2026-12-11). */}

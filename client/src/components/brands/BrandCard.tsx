@@ -1,16 +1,15 @@
 /**
  * BrandCard Component
  *
- * Displays a brand in a card format for the directory grid.
+ * Displays a brand in a card format for the directory grid. No activity
+ * signal on cards (founder 2026-10-12).
  */
 
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { Link } from 'react-router-dom'
 import { Store, ExternalLink, CheckCircle } from 'lucide-react'
-import { dayFirst } from '@/lib/dayFirst'
 import type { Brand } from '@/hooks/useBrands'
 import { useEnumsT } from '@/i18n/ns/enums'
-import { tBrands } from '@/i18n/ns/brands'
 
 interface BrandCardProps {
   brand: Brand
@@ -63,30 +62,9 @@ export function BrandCard({ brand }: BrandCardProps) {
           </p>
         )}
 
-        {formatActivity(brand.last_activity_at) && (
-          <p className="mt-2 text-xs text-gray-400">
-            {formatActivity(brand.last_activity_at)}
-          </p>
-        )}
       </div>
     </Link>
   )
-}
-
-function formatActivity(dateString: string | undefined | null): string {
-  if (!dateString) return ''
-  const now = new Date()
-  const date = new Date(dateString)
-  if (isNaN(date.getTime())) return ''
-  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000)
-
-  if (seconds < 3600) return tBrands('brandCard.activeNow')
-  if (seconds < 86400) return tBrands('brandCard.activeToday')
-  if (seconds < 172800) return tBrands('brandCard.activeYesterday')
-  if (seconds < 604800) return tBrands('brandCard.activeDaysAgo', { count: Math.floor(seconds / 86400) })
-
-  // "Active 3 Oct" — day first (lib/dayFirst).
-  return tBrands('brandCard.activeOn', { date: dayFirst(date) })
 }
 
 export default BrandCard

@@ -9,14 +9,14 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 import { AdminBrandOffers } from '@/features/admin/pages/AdminBrandOffers'
 import {
   TAKEDOWN_REASONS, campaignAttention, datesText, howLong, reasonFor, stateText, webAddress, whereText, whoText,
-  type Campaign, type CampaignAlert,
-} from '@/features/admin/lib/campaigns'
+  type Campaign, type CampaignAlert, checksFor, kindText } from '@/features/admin/lib/campaigns'
 
 const NOW = '2027-01-05T12:00:00Z'
 const alert = (over: Partial<NonNullable<CampaignAlert['oldest']>> = {}, waiting = 1): CampaignAlert => ({
   read_at: NOW, waiting, oldest: { title: 'Camp de verano', brand: 'Camp Norte', since: '2027-01-05T10:00:00Z', why: 'new', visible: true, ...over },
 })
 const campaign = (over: Partial<Campaign> = {}): Campaign => ({
+  kind: null,
   id: 'c1', version: '2027-01-05T10:00:00.123456+00:00', title: 'Camp de verano', body: '450 £ en total.', image_url: null, link_url: 'https://campnorte.example/',
   perk: null, promo_code: null, everywhere: false, regions: [], countries: ['GB', 'IE', 'BE'], area: null, roles: ['player'],
   starts_at: '2027-01-05T00:00:00Z', ends_at: '2027-01-19T00:00:00Z', since: '2027-01-05T10:00:00Z', why: 'new', looked_at: null, looked_by: null,
@@ -24,6 +24,15 @@ const campaign = (over: Partial<Campaign> = {}): Campaign => ({
 })
 const answer = (over: object = {}) => ({ read_at: NOW, review: [], live: [], down: [], ...over })
 const page = () => render(<MemoryRouter><AdminBrandOffers /></MemoryRouter>)
+
+describe('what a campaign promotes', () => {
+  it('is said first, and scholarship advice has one more thing to look at', () => {
+    expect(kindText({ kind: null })).toBe('Marca o productos')
+    expect(kindText({ kind: 'scholarship_advice' })).toBe('Asesoría de becas')
+    expect(checksFor({ kind: 'camp' })).toHaveLength(5)
+    expect(checksFor({ kind: 'scholarship_advice' })).toContain('Que haya respondido por escrito las preguntas de Legal')
+  })
+})
 
 describe('the row in Hoy', () => {
   it('names the one campaign, says members see it, and opens the page', () => {

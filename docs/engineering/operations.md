@@ -871,6 +871,39 @@ at 60 minutes) and a report about a test profile answered with its list. The
 nightly deletion has not run live yet; see it work before production. Before the first real hold, the Privacy
 Policy needs its line about held files.
 
+## Camps & brands (the page and its switch)
+
+Added 2026-12-29 (source: founder approval 2026-12-28, migration
+`20270113100000_camps_and_brands.sql`). Phones only. On, the fourth place of the
+bottom menu is Camps & brands (`/marketplace`), Notifications is a bell in the
+top bar of the five main pages, and Activity is an inner page with an arrow
+back. Off, or with no row, the menu is the one with Activity.
+
+    -- on
+    INSERT INTO app_settings (key, value) VALUES ('camps_page_enabled', 'true')
+    ON CONFLICT (key) DO UPDATE SET value = 'true';
+    -- off
+    UPDATE app_settings SET value = 'false' WHERE key = 'camps_page_enabled';
+
+The app remembers the answer (`lib/campsSwitch.ts`) and applies it from the next
+time it opens, never in the middle of a visit, so allow two openings. Installed
+versions from before this one do not know the switch and keep `/marketplace` on
+Community, Brands.
+
+Before turning it on in production (Legal, 2026-12-28): the policy sentence on
+campaigns is live, the rules line above Publish and the campaign alert are live,
+and the App Store submission that carries the page declares third-party
+advertising.
+
+`brand_offers.kind` is what a campaign promotes: camp, scholarship,
+scholarship_advice, or empty for a brand. The editor saves it before the campaign
+goes live; if that fails nothing is published. It decides the label ("Camp,
+promoted"), the chip and the safety line on the detail. If the kind cannot be
+read, the detail keeps the safety line. The word "promoted" lives in one place,
+`camps.promoted` in the brands catalog. Totals to read later: events
+`camps_page_view`, `camps_chip`, `bell_open` (with the page), and the campaign
+events with surface `camps_page`.
+
 ## Brand campaigns to look at
 
 Added 2026-12-29. A brand's campaign is live the moment it is published. Hoy

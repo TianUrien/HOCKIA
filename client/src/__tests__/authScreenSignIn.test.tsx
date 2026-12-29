@@ -83,7 +83,7 @@ describe('AuthScreen — Log in (Figma 114:477)', () => {
     expect(screen.getByLabelText('Password')).toHaveClass('h-[52px]', 'rounded-[14px]', 'bg-surface-muted')
     expect(screen.getByRole('button', { name: /show password/i })).toHaveTextContent('Show')
     // Phone top bar: back = Ghost icon button 44 with the chevron; centred logo.
-    expect(screen.getByRole('button', { name: /back to start/i })).toHaveClass('h-11', 'w-11', 'rounded-full')
+    expect(screen.getByRole('button', { name: /back to start/i })).toHaveClass('h-[44px]', 'w-[44px]', 'rounded-full')
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
     // Rebrand page 26: no subtitle under "Welcome back".

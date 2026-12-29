@@ -40,6 +40,8 @@ import {
 import { OfferThumb, OfferPill } from './OfferParts'
 import { CampaignPreview } from './CampaignPreview'
 import { useCountryNames } from '@/hooks/useCountryNames'
+import { KindPicker } from '@/components/camps/KindPicker'
+import { kindProblem, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { NeedPicker } from '@/components/marketplace/NeedPicker'
 import type { Need } from '@/lib/marketplace'
 import { offerRegionLabel } from '@/lib/memberOffers'
@@ -62,6 +64,9 @@ interface OfferEditorProps {
   /** The Marketplace need (Figma P6); saved after the offer by the page. */
   need: Need | null
   onNeedChange: (need: Need) => void
+  /** What it promotes; saved before it goes live. */
+  kind: KindState
+  onKindChange: (kind: PostKind) => void
   onCancel: () => void
   layout: 'phone' | 'desktop'
 }
@@ -74,7 +79,7 @@ interface OfferEditorProps {
  * apply at once. Anything not live can also be saved as a draft. A campaign
  * runs 7 to 15 days and stops by itself.
  */
-export function OfferEditor({ offer, initial, brandName, openToPartners = false, userId, saving, onSave, onCancel, layout, need, onNeedChange }: OfferEditorProps) {
+export function OfferEditor({ offer, initial, brandName, openToPartners = false, userId, saving, onSave, onCancel, layout, need, onNeedChange, kind, onKindChange }: OfferEditorProps) {
   const t = useBrandsT()
   const [f, setF] = useState<OfferFields>(() => freshWindow(initial, offer?.status === 'live' || offer?.status === 'paused'))
   const [tried, setTried] = useState(false)
@@ -92,7 +97,9 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
   // date keeps its window; anything going live starts a new one today.
   const anchor = isChange && offer?.ends_at ? offer.starts_at ?? offer.live_at : null
   const starts = anchor ? f.starts_at ?? anchor : f.starts_at && new Date(f.starts_at).getTime() > Date.now() ? f.starts_at : null
-  const missing = needsOpen ? t('offerEditor.ambassadorNeedsOpen') : offerMissing({ ...f, starts_at: starts }, anchor)
+  const kindMissing = kindProblem(kind)
+  const kindRef = useRef<HTMLDivElement>(null)
+  const missing = kindMissing ?? (needsOpen ? t('offerEditor.ambassadorNeedsOpen') : offerMissing({ ...f, starts_at: starts }, anchor))
   const start = campaignStart({ starts_at: starts }, anchor)
   const pickObjective = (o: OfferObjective) => setF((prev) => ({
     ...prev,
@@ -109,6 +116,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
 
   const submit = () => {
     setTried(true)
+    if (kindMissing) kindRef.current?.scrollIntoView({ block: 'center' })
     if (missing) return
     onSave(f, true)
   }
@@ -173,6 +181,8 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
           <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-caption text-ink-3">{(f.title ?? '').length}/{OFFER_TITLE_MAX}</span>
         </div>
       </div>
+
+      <div ref={kindRef} className="scroll-mt-24"><KindPicker kind={kind} invalid={tried && kindMissing !== null} onChange={onKindChange} /></div>
 
       <NeedPicker value={need} onChange={onNeedChange} idPrefix="offer-need" />
 

@@ -18,6 +18,7 @@ vi.mock('@/hooks/useCountries', () => ({ useCountries: () => ({ countries: [], l
 vi.mock('@/hooks/useMyBrand', () => ({ useMyBrand: () => ({ brand: { name: 'Northline', open_to_partners: false }, isLoading: false }) }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: () => ({ user: { id: 'u1' }, profile: { role: 'brand' } }) }))
 vi.mock('@/lib/marketplace', async (orig) => ({ ...(await orig<typeof import('@/lib/marketplace')>()), fetchMyItemNeeds: () => Promise.resolve(new Map([['d1', 'gear'], ['l1', 'gear'], ['p1', 'gear']])) , setOfferNeed: () => Promise.resolve() }))
+vi.mock('@/lib/campsAndBrands', async (orig) => ({ ...(await orig<typeof import('@/lib/campsAndBrands')>()), fetchMyCampaignKinds: () => Promise.resolve(new Map([['d1', 'camp'], ['l1', 'camp'], ['p1', 'camp']])), setCampaignKind: () => Promise.resolve() }))
 vi.mock('@/lib/campaignSteps', async (orig) => ({ ...(await orig<typeof import('@/lib/campaignSteps')>()), inferCampaignNeed: () => Promise.resolve({ need: 'gear' }) }))
 
 const soon = new Date(Date.now() + 5 * 86_400_000).toISOString()
@@ -179,7 +180,7 @@ describe('desktop editor', () => {
     const offer = row('o1', status) as unknown as BrandOffer
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <OfferEditor offer={offer} initial={offerShownFields(offer)} brandName="Northline" userId="u1" saving={null} onSave={vi.fn()} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
+        <OfferEditor offer={offer} initial={offerShownFields(offer)} brandName="Northline" userId="u1" saving={null} kind={{ status: 'ok', value: 'brand' }} onKindChange={() => undefined} onSave={vi.fn()} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
       </QueryClientProvider>,
     )
     return screen.getByTestId('offer-send')

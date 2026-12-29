@@ -23,7 +23,7 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const STYLES: Record<IconButtonStyle, string> = {
-  ghost: 'h-11 w-11 active:bg-surface-muted',
+  ghost: 'h-[44px] w-[44px] active:bg-surface-muted',
   muted: "relative h-9 w-9 bg-surface-muted before:absolute before:-inset-1 before:content-[''] active:bg-surface-muted-pressed",
   tonal: "relative h-9 w-9 bg-hockia-soft before:absolute before:-inset-1 before:content-[''] active:bg-surface-muted-pressed",
   glass: "relative h-9 w-9 bg-black/40 backdrop-blur-md before:absolute before:-inset-1 before:content-[''] active:bg-black/55",

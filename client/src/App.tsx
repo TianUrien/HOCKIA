@@ -49,6 +49,7 @@ import Terms from '@/pages/Terms'
 import OfflinePage from '@/pages/OfflinePage'
 import TermsGate from '@/components/TermsGate'
 import ShortLinkGate from '@/components/ShortLinkGate'
+import { MarketplaceEntry } from '@/components/camps/MarketplaceEntry'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { useContactModal } from '@/lib/contact'
 import { useGetReady } from '@/components/marketplace/getReadyStore'
@@ -515,7 +516,8 @@ function App() {
 
                 {/* Marketplace (canonical brand discovery surface — products + brand directory) */}
                 {/* Marketplace by need and place (founder 2026-10-25): the hub is Community › Brands. */}
-                <Route path="/marketplace" element={<Navigate to="/community/brands" replace />} />
+                {/* Phones, with the switch on: Camps & brands (founder 2026-12-28). */}
+                <Route path="/marketplace" element={<MarketplaceEntry />} />
 
                 {/* Legacy brand routes — redirect to canonical marketplace.
                     Note: /community/brands is NOT redirected here — it's

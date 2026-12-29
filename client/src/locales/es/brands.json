@@ -708,13 +708,6 @@
     "learnMore": "Ver más"
   },
   "brandCard": {
-    "activeNow": "Activa hace un momento",
-    "activeToday": "Activa hoy",
-    "activeYesterday": "Activa ayer",
-    "activeDaysAgo_one": "Activa hace {{count}} día",
-    "activeDaysAgo_many": "Activa hace {{count}} días",
-    "activeDaysAgo_other": "Activa hace {{count}} días",
-    "activeOn": "Activa el {{date}}"
   },
   "categoryFilter": {
     "all": "Todas"
@@ -1316,6 +1309,77 @@
       "missingBoth": "Añade una foto y el enlace para publicar.",
       "ownDoneTwo": "Foto y enlace",
       "ownDoneOne": "Foto"
+    }
+  },
+  "camps": {
+    "title": "Camps y marcas",
+    "show": "Mostrar",
+    "chip": {
+      "all": "Todo",
+      "camps": "Camps",
+      "scholarships": "Becas",
+      "brands": "Marcas"
+    },
+    "promoted": {
+      "unknown": "Promocionado",
+      "camp": "Camp, promocionado",
+      "scholarship": "Beca, promocionada",
+      "scholarship_advice": "Asesoría de becas, promocionada",
+      "brand": "Marca, promocionada"
+    },
+    "action": {
+      "camp": "Ver el camp",
+      "scholarship": "Ver la beca",
+      "scholarship_advice": "Ver el servicio",
+      "offer": "Ver la oferta",
+      "product": "Ver el producto",
+      "ambassador": "Ver qué piden",
+      "ask": "Hacer una pregunta"
+    },
+    "forYou": "Camps y marcas para ti",
+    "seeAll": "Ver todo",
+    "moreFor": "Opciones para {{title}}",
+    "notInterested": "No me interesa",
+    "hideBrand": "Ocultar esta marca",
+    "whyTitle": "¿Por qué veo esto?",
+    "privacyPolicy": "Política de privacidad",
+    "why": {
+      "liveIn": "{{who}} que viven en {{where}}",
+      "near": "{{who}} que viven en {{area}} o cerca",
+      "anywhere": "{{who}} de cualquier país",
+      "byRoleAndPlace": "{{brand}} eligió mostrar esto a {{audience}}. Usamos el rol y el lugar de tu perfil. {{brand}} no recibe tu nombre ni tu perfil por esto.",
+      "byRole": "{{brand}} eligió mostrar esto a {{audience}}. Usamos el rol de tu perfil. {{brand}} no recibe tu nombre ni tu perfil por esto.",
+      "direct": "Abriste un enlace a esto. {{brand}} eligió mostrarlo a {{audience}}. {{brand}} no recibe tu nombre ni tu perfil por esto."
+    },
+    "share": "Compartir {{title}}",
+    "linkCopied": "Enlace copiado",
+    "copyFailed": "No se pudo copiar el enlace. Intenta de nuevo.",
+    "undoFailed": "No se pudo deshacer. Intenta de nuevo.",
+    "empty": "Todavía no hay nada cerca de ti. Los camps y las marcas nuevas aparecerán aquí.",
+    "loadFailed": "No se pudo cargar esta página. Revisa tu conexión e intenta de nuevo.",
+    "tryAgain": "Intentar de nuevo",
+    "end": "Ya viste todo por ahora.",
+    "brandsTitle": "Marcas en Hockia",
+    "seeAllBrands": "Ver todas las marcas",
+    "addCountry": "Agrega dónde vives para ver camps cerca de ti",
+    "yourCampaigns": "Tus campañas",
+    "firstTitle": "Publica tu primera campaña",
+    "firstBody": "Un camp, una oferta o una convocatoria de embajadores/as. Gratis por ahora.",
+    "create": "Crear una campaña",
+    "safety": "Hockia no organiza ni garantiza esto. Antes de pagar o viajar, revisa quién lo organiza, el precio total y las condiciones de devolución. Nunca pagues solo por postularte o para que te elijan. ¿Algo no está bien?",
+    "reportIt": "Repórtalo",
+    "adviceLead": "Esto es un servicio de asesoría pago, no una beca.",
+    "adviceBody": "Antes de pagar, consulta las reglas de elegibilidad con la universidad o la NCAA.",
+    "kindMissing": "Elige qué quieres promocionar",
+    "kindUnread": "No se pudo leer qué promociona esta campaña, así que todavía no se pueden publicar cambios.",
+    "nextTitle": "Publica otra campaña",
+    "kindFailed": "No se pudo guardar qué quieres promocionar, así que no se publicó nada. Intenta de nuevo.",
+    "kindLegend": "¿Qué quieres promocionar?",
+    "kind": {
+      "camp": "Un camp o una clínica",
+      "scholarship": "Una beca",
+      "scholarship_advice": "Ayuda para conseguir una beca",
+      "brand": "Mi marca o mis productos"
     }
   }
 }
