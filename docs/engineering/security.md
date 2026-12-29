@@ -154,7 +154,10 @@ hold **column-level** SELECT grants on `public.profiles`
   server-computed age via `get_profile_ages`. Never re-grant DOB.
 - A column `REVOKE` is a silent no-op against a table-level grant; audit with
   `information_schema.column_privileges`.
-- **Open as of 2026-12-08:** the revoke is not in force. The P0 mitigation
+- **Closed by `20270118100000`** (`email`, `contact_email` and `date_of_birth`,
+  SELECT only). The count of 25 December was repeated on 29 December over three
+  days: no iOS or Android app sends a request it would break. History:
+- **Open from 2026-07-07 until that migration:** the revoke was not in force. The P0 mitigation
   `20260707230000_temp_dob_regrant_native_compat.sql` restored
   `authenticated`'s SELECT and UPDATE on `date_of_birth`, and its revert
   condition (minimum required native build carrying the `profiles_self`
@@ -247,6 +250,9 @@ any silent change to `opportunities`, since an ordinary UPDATE calls
 - Functions that must not be callable by clients revoke EXECUTE from `anon`
   and `authenticated` and grant it to `service_role` only (example:
   `is_minor`).
+- Scheduled jobs (`enqueue_*`, `send_profile_view_notifications`,
+  `snapshot_*`) belong to that group since `20270117100000`: pg_cron runs them
+  as `postgres`. A new job revokes EXECUTE in the migration that creates it.
 
 - Admin portal safety reads (2026-12-25, `20261225120000_admin_portal_safety.sql`):
   `admin_get_safety` returns counts only (no names, no message text, never
