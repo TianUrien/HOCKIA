@@ -41,11 +41,13 @@ interface CardProps {
   onOpen?: () => void
   /** "Camp, promoted": replaces "From brands" while Camps & brands is on. */
   promoted?: string
+  /** The button's words on the Camps & brands page, for the same campaign: replaces "See details" while it is on. */
+  seeLabel?: string
   /** Passed to the detail, so its label is there from the first frame. */
   kind?: CampaignKind
 }
 
-export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen, promoted, kind }: CardProps) {
+export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen, promoted, seeLabel, kind }: CardProps) {
   const t = useBrandsT()
   const navigate = useNavigate()
   const names = useCountryNames()
@@ -120,8 +122,8 @@ export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen
   )
   const actions = (
     <div className="mt-3 flex items-center justify-between">
-      <button type="button" onClick={open} className="inline-flex h-11 items-center rounded-full bg-brand-soft px-5 text-body font-semibold text-brand-primary" data-testid="member-offer-see">{t('memberOfferCard.seeOffer')}</button>
-      <button type="button" onClick={() => void notUseful()} className="flex h-11 items-center px-1 text-body text-ink-2" data-testid="member-offer-not-useful">{t('memberOfferCard.notUseful')}</button>
+      <button type="button" onClick={open} className="inline-flex h-11 items-center rounded-full bg-brand-soft px-5 text-body font-semibold text-brand-primary" data-testid="member-offer-see">{seeLabel ?? t('memberOfferCard.seeOffer')}</button>
+      <button type="button" onClick={() => void notUseful()} className="flex h-11 items-center px-1 text-body text-ink-2" data-testid="member-offer-not-useful">{promoted ? t('camps.notInterested') : t('memberOfferCard.notUseful')}</button>
     </div>
   )
 

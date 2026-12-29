@@ -96,8 +96,9 @@ export default function OfferDetailPage() {
   const needsSafety = kindRead !== undefined && kind !== null
   const showAmbassador = offer.brand_open_to_partners && profile?.role === 'player'
   // The conversation is the main action when the brand asked for questions,
-  // and whenever the campaign has no link to open.
-  const askFirst = objective === 'ask' || !link
+  // whenever the campaign has no link to open, and always on a camp or a
+  // scholarship: nobody buys those from a store (design 2026-12-29).
+  const askFirst = needsSafety || objective === 'ask' || !link
 
   const goToStore = async () => {
     if (!link) return
@@ -186,7 +187,7 @@ export default function OfferDetailPage() {
         <dt className="text-ink-2">{t('offerDetail.forLabel')}</dt>
         <dd className="text-ink-1">{offerForLine(offer.roles, countries, { everywhere: offer.everywhere, regions: offer.regions })}{offer.area ? ` (${offer.area})` : ''}</dd>
         {offer.ends_at ? (<><dt className="text-ink-2">{t('offerDetail.untilLabel')}</dt><dd className="text-ink-1">{isEnglish() ? `${shortDate(offer.ends_at)} ${new Date(offer.ends_at).getUTCFullYear()}` : dayFirst(offer.ends_at, { year: 'always' })}</dd></>) : null}
-        {link ? (<><dt className="text-ink-2">{t('offerDetail.storeLabel')}</dt><dd className="min-w-0 break-all text-ink-1">{storeLabel(link)}</dd></>) : null}
+        {link ? (<><dt className="text-ink-2">{needsSafety ? t('offerDetail.websiteLabel') : t('offerDetail.storeLabel')}</dt><dd className="min-w-0 break-all text-ink-1">{storeLabel(link)}</dd></>) : null}
       </dl>
 
       {profile?.role === 'brand' ? null : (

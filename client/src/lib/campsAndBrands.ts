@@ -3,6 +3,7 @@ import { countryInSentence, type OfferObjective, type OfferRole } from '@/lib/br
 import { offerRegionLabel, type MemberOffer } from '@/lib/memberOffers'
 import { formatList, isEnglish } from '@/i18n/format'
 import { tBrands } from '@/i18n/ns/brands'
+import type { Need } from '@/lib/marketplace'
 
 /**
  * Camps & brands (founder approved 2026-12-28): the page's own read of the
@@ -64,6 +65,9 @@ export const promotedLabel = (kind: CampaignKind | undefined): string => tBrands
  * 'failed' = a saved campaign whose kind could not be read: nothing is published until it is.
  */
 export interface KindState { status: 'ok' | 'loading' | 'failed'; value?: PostKind; retry?: () => void }
+
+/** Where members find it, by what it is (design 2026-12-29). Before Hockia AI's guess, after the brand's own choice. */
+export const needByKind = (kind: PostKind | null | undefined): Need | null => (kind === 'camp' ? 'training_recovery' : kind === 'scholarship' || kind === 'scholarship_advice' ? 'moving_abroad' : null)
 
 /** What stops publishing, in the brand's words; null when nothing does. */
 export const kindProblem = (k: KindState): string | null => (k.status !== 'ok' ? tBrands('camps.kindUnread') : k.value ? null : tBrands('camps.kindMissing'))

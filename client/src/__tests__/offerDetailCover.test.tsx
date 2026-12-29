@@ -14,7 +14,8 @@ vi.mock('@/hooks/useFollowBrand', () => ({ useFollowBrand: () => ({ isFollowing:
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: () => ({ user: { id: 'u1' }, profile: { role: 'player' } }) }))
-const h = vi.hoisted(() => ({ image: null as string | null }))
+const h = vi.hoisted(() => ({ image: null as string | null, link: null as string | null, kind: null as string | null | undefined }))
+vi.mock('@/lib/campsAndBrands', async (orig) => ({ ...(await orig<typeof import('@/lib/campsAndBrands')>()), fetchCampaignKind: () => Promise.resolve(h.kind) }))
 vi.mock('@/lib/memberOffers', async (orig) => ({ ...(await orig<typeof import('@/lib/memberOffers')>()), fetchOfferObjective: () => Promise.resolve('offer') }))
 vi.mock('@/hooks/useMemberOffers', () => ({
   useVisitId: () => 'v1',
@@ -22,7 +23,7 @@ vi.mock('@/hooks/useMemberOffers', () => ({
     isLoading: false, isError: false,
     data: {
       id: 'o1', brand_id: 'b1', title: 'Health insurance for players moving to Europe', body: 'Cover from day one.', image_url: h.image,
-      link_url: null, country_ids: [], area: null, roles: ['player'], ends_at: null, everywhere: true,
+      link_url: h.link, country_ids: [], area: null, roles: ['player'], ends_at: null, everywhere: true,
       brand_name: 'Northline', brand_slug: 'northline', brand_logo_url: null, brand_category: 'Services', brand_country_id: 46,
       brand_profile_id: 'p-brand', brand_open_to_partners: true, member_country_id: 46,
     },
@@ -62,4 +63,25 @@ describe('campaign page on a phone: the clock over the cover', () => {
       expect(statusBar).toHaveBeenLastCalledWith('light-bg')
     })
   }
+})
+
+/** Nobody buys a camp or a scholarship from a store (design 2026-12-29). */
+describe('campaign page: the main button by what it is', () => {
+  afterEach(() => { h.link = null; h.kind = null })
+  for (const kind of ['camp', 'scholarship', 'scholarship_advice']) {
+    it(`${kind}: the chat first, the link second, and no store`, async () => {
+      h.link = 'https://example.test/camp'; h.kind = kind
+      draw()
+      expect(await screen.findByText('Ask Northline')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open link' })).toBeInTheDocument()
+      expect(screen.getByText('Website')).toBeInTheDocument()
+      expect(screen.queryByText(/store/i)).toBeNull()
+    })
+  }
+  it('a brand and its products keep the store', async () => {
+    h.link = 'https://example.test/shop'; h.kind = null
+    draw()
+    expect(await screen.findByText('Go to store')).toBeInTheDocument()
+    expect(screen.getByText('Store')).toBeInTheDocument()
+  })
 })

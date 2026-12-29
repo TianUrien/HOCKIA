@@ -35,8 +35,8 @@
       "shown_other": "{{n}} shown",
       "opened_one": "{{n}} opened",
       "opened_other": "{{n}} opened",
-      "storeVisits_one": "{{n}} went to your store",
-      "storeVisits_other": "{{n}} went to your store",
+      "storeVisits_one": "{{n}} went to your website",
+      "storeVisits_other": "{{n}} went to your website",
       "codeCopies_one": "{{n}} copied the code",
       "codeCopies_other": "{{n}} copied the code",
       "contacted_one": "{{n}} contacted",
@@ -132,7 +132,7 @@
       },
       "offer": {
         "label": "Use an offer",
-        "hint": "A perk or a code for members, with a link to your store."
+        "hint": "A perk or a code for members, with a link to your website."
       },
       "ambassador": {
         "label": "Become an ambassador",
@@ -212,7 +212,7 @@
     "funnel": {
       "shown": "Shown to",
       "opened": "Opened",
-      "store": "To your store",
+      "store": "To your website",
       "code": "Copied the code"
     },
     "nextStep": "Next step",
@@ -222,7 +222,7 @@
       "ended": "Ended",
       "shown": "Shown",
       "opened": "Opened",
-      "store": "To store",
+      "store": "To website",
       "code": "Code",
       "contacted": "Contacted",
       "notUseful": "Not useful",
@@ -264,7 +264,7 @@
     },
     "products": {
       "title": "Products",
-      "line": "{{seen}} seen, {{store}} to store"
+      "line": "{{seen}} seen, {{store}} to website"
     },
     "community": {
       "title": "Ambassadors and followers",
@@ -765,7 +765,7 @@
     "subtitleWithDrafts": "{{live}}, {{drafts}}",
     "tileShown": "Shown to",
     "tileOpened": "Opened",
-    "tileStore": "To your store",
+    "tileStore": "To your website",
     "tileContacted": "Contacted",
     "openOffers": "Open campaigns ›",
     "tilesLabel": "Campaign results, last 30 days",
@@ -807,7 +807,7 @@
     "perkPlaceholder": "15% off",
     "perkHint": "Shown on the card, so members see the deal at a glance.",
     "codeLabel": "Code",
-    "codeHint": "Members copy it on the campaign page. Use a code only for Hockia to count sales in your store.",
+    "codeHint": "Members copy it on the campaign page. Use a code only for Hockia to count the sales it brings.",
     "linkLabel": "Link",
     "linkPlaceholder": "yourbrand.com/hockia",
     "linkHint": "Members open this page from the campaign.",
@@ -873,6 +873,7 @@
     "forLabel": "For",
     "untilLabel": "Until",
     "storeLabel": "Store",
+    "websiteLabel": "Website",
     "ambassadorTitle": "{{brand}} is looking for ambassadors",
     "ambassadorBody": "Applying sends a message to the brand from your profile.",
     "ambassadorDraft": "I'd like to be an ambassador for {{brand}}.",
@@ -899,8 +900,8 @@
       "profileViews_one": "profile view",
       "profileViews_other": "profile views",
       "inSearches": "in searches",
-      "storeTaps_one": "tap to your store",
-      "storeTaps_other": "taps to your store",
+      "storeTaps_one": "tap to your website",
+      "storeTaps_other": "taps to your website",
       "title": "Reach this week",
       "seeViewers": "Only you see this. Last 7 days. See who viewed",
       "searches_one": "Your brand appeared in {{n}} search in the last 7 days.",
@@ -1139,15 +1140,15 @@
       "asked_other": "members wrote to you",
       "applied_one": "player applied",
       "applied_other": "players applied",
-      "store_one": "member went to your store",
-      "store_other": "members went to your store"
+      "store_one": "member went to your website",
+      "store_other": "members went to your website"
     },
     "small": "Fewer than {{n}} members have seen it so far. Counts appear once {{n}} have, so nobody’s actions can be told apart.",
     "didEyebrow": "What members did",
     "rows": {
       "shown": "Shown to",
       "opened": "Opened",
-      "store": "Went to your store",
+      "store": "Went to your website",
       "codes": "Copied the code",
       "contacted": "Wrote to you",
       "applied": "Applied",
@@ -1160,8 +1161,8 @@
       "asked_other": "{{n}} wrote to you.",
       "applied_one": "{{n}} applied.",
       "applied_other": "{{n}} applied.",
-      "store_one": "{{n}} went to your store.",
-      "store_other": "{{n}} went to your store."
+      "store_one": "{{n}} went to your website.",
+      "store_other": "{{n}} went to your website."
     },
     "fewer": "Fewer than {{n}}",
     "nobody": "Nobody has seen it yet.",
@@ -1182,7 +1183,7 @@
     "closingHeadlineFewer": {
       "asked": "Fewer than {{n}} wrote to you.",
       "applied": "Fewer than {{n}} applied.",
-      "store": "Fewer than {{n}} went to your store."
+      "store": "Fewer than {{n}} went to your website."
     },
     "smallEnded": "Fewer than {{n}} members saw it, so its counts are not shown.",
     "nobodyEnded": "Nobody saw it.",
@@ -1221,6 +1222,7 @@
     "missingTitle_one": "{{count}} thing to add",
     "missingTitle_other": "{{count}} things to add",
     "linkLabel": "Link to your store",
+    "websiteLabel": "Link to the website",
     "linkLabelOptional": "Link",
     "edit": "Edit",
     "withCode": "code {{code}}",

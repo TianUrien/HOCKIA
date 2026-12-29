@@ -41,7 +41,7 @@ describe('the one number follows the objective', () => {
 
   it('the list row of a question campaign does not talk about a store', () => {
     expect(offerCountsLine({ shown: 8, opened: 6, contacted: 5, store_visits: 0, objective: 'ask' })).toBe('8 shown, 6 opened, 5 contacted')
-    expect(offerCountsLine({ shown: 8, opened: 6, contacted: 5, store_visits: 0, objective: 'offer' })).toBe('8 shown, 6 opened, 0 went to your store, 5 contacted')
+    expect(offerCountsLine({ shown: 8, opened: 6, contacted: 5, store_visits: 0, objective: 'offer' })).toBe('8 shown, 6 opened, 0 went to your website, 5 contacted')
   })
 
   it('counts the days it ran from the day it went live', () => {
@@ -91,7 +91,7 @@ describe('campaign report', () => {
     expect(rows.querySelector('[data-row="notUseful"]')?.textContent).toBe('Marked not useful0')
     expect(offerCountsLine({ shown: 40, opened: 4, contacted: 3, store_visits: 0, objective: 'ask' })).toBe('40 shown, fewer than 5 opened, fewer than 5 contacted')
     expect(closingLine({ shown: 40, opened: 4 }, 14, { key: 'asked', n: 3 })).toBe('It ran 14 days. It was shown to 40 members and fewer than 5 opened it. Fewer than 5 wrote to you.')
-    expect(closingLine({ shown: 40, opened: 12 }, 14, { key: 'store', n: 2 })).toBe('It ran 14 days. It was shown to 40 members and 12 opened it. Fewer than 5 went to your store.')
+    expect(closingLine({ shown: 40, opened: 12 }, 14, { key: 'store', n: 2 })).toBe('It ran 14 days. It was shown to 40 members and 12 opened it. Fewer than 5 went to your website.')
   })
 
   it('opened only from a shared link: it never says "Nobody has seen it" above people who opened it and wrote', () => {
@@ -132,9 +132,9 @@ describe('campaign report', () => {
   it('an offer shows the store and the code', () => {
     renderReport(campaign({ objective: 'offer', link_url: 'https://shop.example.com', promo_code: 'HOCKIA15', store_visits: 12, code_copies: 4 }), { waiting: 2 })
     expect(screen.getByTestId('campaign-report-number').textContent).toBe('12')
-    expect(screen.getByTestId('campaign-report-headline').textContent).toContain('members went to your store')
+    expect(screen.getByTestId('campaign-report-headline').textContent).toContain('members went to your website')
     const rows = screen.getByTestId('campaign-report-rows')
-    expect(rows.querySelector('[data-row="store"]')?.textContent).toBe('Went to your store12')
+    expect(rows.querySelector('[data-row="store"]')?.textContent).toBe('Went to your website12')
     expect(rows.querySelector('[data-row="codes"]')?.textContent).toBe('Copied the codeFewer than 5')
   })
 
@@ -204,6 +204,19 @@ describe('campaign preview in the three places a member meets it', () => {
 
     rerender(<CampaignPreview fields={{ ...fields, objective: 'ambassador', link_url: '' }} brandName="Northline" />)
     expect(screen.getByTestId('campaign-preview-actions').textContent).toBe('Apply as ambassador')
+  })
+
+  it('a camp puts the chat first whatever the goal; a product keeps the store (design 2026-12-29)', () => {
+    for (const objective of ['offer', 'product', 'ambassador'] as const) {
+      const view = render(<CampaignPreview fields={{ ...fields, objective, link_url: 'camp.example.com' }} brandName="Northline" kind="camp" />)
+      fireEvent.click(screen.getByRole('tab', { name: 'Page' }))
+      const actions = screen.getByTestId('campaign-preview-actions')
+      expect(actions.textContent).toBe('Ask NorthlineOpen link')
+      view.unmount()
+    }
+    render(<CampaignPreview fields={{ ...fields, objective: 'product', link_url: 'shop.example.com' }} brandName="Northline" kind="brand" />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }))
+    expect(screen.getByTestId('campaign-preview-actions').textContent).toContain('Go to store')
   })
 
   it('under Hockia AI it says the answer never changes and when the card appears', () => {
