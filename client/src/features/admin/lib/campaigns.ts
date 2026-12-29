@@ -91,7 +91,9 @@ const REGION: Record<string, string> = {
 }
 const ROLE: Record<string, string> = { player: 'Jugadores/as', coach: 'Entrenadores/as', club: 'Clubes', umpire: 'Árbitros/as' }
 
-const join = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`)
+/** "y", or "e" before the sound i: "Reino Unido e Irlanda". */
+const and = (next: string) => (/^h?i(?![aeou])/i.test(next.normalize('NFD').replace(/\p{M}/gu, '')) ? 'e' : 'y')
+const join = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${and(names[names.length - 1])} ${names[names.length - 1]}`)
 
 export function whereText(c: Pick<Campaign, 'everywhere' | 'regions' | 'countries' | 'area'>): string {
   const places = [...c.regions.map((r) => REGION[r] ?? r), ...c.countries.map(countryName)]

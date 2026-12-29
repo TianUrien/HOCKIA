@@ -21,7 +21,7 @@ import { FIELD, PRIMARY_BUTTON, RED_BUTTON } from '../lib/portalStyles'
 const TABS: { key: CampaignTab; label: string; empty: string; detail: string }[] = [
   { key: 'review', label: 'Por revisar', empty: 'No hay campañas por revisar', detail: 'Cuando una marca publique una, aparece aquí y en Hoy.' },
   { key: 'live', label: 'Publicadas', empty: 'No hay campañas publicadas', detail: 'Aquí están todas las que los miembros ven ahora, revisadas o no.' },
-  { key: 'down', label: 'Quitadas', empty: 'No hay campañas quitadas', detail: 'Las que quites quedan aquí hasta que la marca las publique de nuevo.' },
+  { key: 'down', label: 'Quitadas', empty: 'No hay campañas quitadas', detail: 'Las que quites quedan aquí hasta que la marca las cambie.' },
 ]
 
 type State = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; data: CampaignsData }
