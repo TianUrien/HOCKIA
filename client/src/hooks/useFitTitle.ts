@@ -1,24 +1,26 @@
-import { useLayoutEffect, type RefObject } from 'react'
+import { useLayoutEffect, useState } from 'react'
 
 /** Below this a root title would read as a section title; then it truncates. */
 const MIN_TITLE_PX = 24
 
 /**
  * A root page's title too long for the space between its buttons shrinks to
- * fit, never cut. The title sits two levels inside its bar.
+ * fit, never cut. The title sits two levels inside its bar. Returns the
+ * title's ref: a page can draw it after its first render, and it is fitted then.
  */
-export function useFitTitle(ref: RefObject<HTMLElement | null>, title: string, enabled = true): void {
+export function useFitTitle(title: string, enabled = true): (el: HTMLElement | null) => void {
+  const [el, setEl] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => {
-    const el = ref.current
     if (!enabled) return
     const bar = el?.parentElement?.parentElement
     if (!el || !bar) return
-    // Sub-pixel: scrollWidth rounds, and half a pixel is enough to cut the last letter.
+    // Sub-pixel: scrollWidth rounds, and 0.06 px was enough to cut "Comunidad"
+    // (2026-12-29). 0.02 is one step of the browser's own layout rounding.
     const cut = () => {
       const range = document.createRange()
       range.selectNodeContents(el)
       const text = typeof range.getBoundingClientRect === 'function' ? range.getBoundingClientRect().width : 0
-      return el.scrollWidth > el.clientWidth || text > el.getBoundingClientRect().width + 0.1
+      return el.scrollWidth > el.clientWidth || text > el.getBoundingClientRect().width + 0.02
     }
     const fit = () => {
       el.style.fontSize = ''
@@ -30,7 +32,13 @@ export function useFitTitle(ref: RefObject<HTMLElement | null>, title: string, e
     // The display font can arrive after the first paint and is wider.
     void document.fonts?.ready.then(() => { if (live) fit() })
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
-    observer?.observe(bar)
-    return () => { live = false; observer?.disconnect() }
-  }, [ref, title, enabled])
+    const watch = () => { observer?.observe(bar); for (const part of bar.children) observer?.observe(part) }
+    watch()
+    // The photo, the bell or a button can arrive after the first fit, and the
+    // bar keeps its width: look again when a piece beside the title comes or goes.
+    const pieces = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { watch(); fit() })
+    pieces?.observe(bar, { childList: true, subtree: true })
+    return () => { live = false; observer?.disconnect(); pieces?.disconnect() }
+  }, [el, title, enabled])
+  return setEl
 }

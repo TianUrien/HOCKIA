@@ -180,6 +180,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   const kindMissing = kindProblem(kind)
   const problems = useMemo(() => stepProblems(f, step, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing }), [f, step, anchor, openToPartners, needForCheck, kindMissing])
   const shownProblems: StepProblem[] = shown[step] ? problems : []
+  // A kind that could not be read is not something to add: its own box says it.
+  const listed = shownProblems.filter((p) => p.field !== 'kind' || kind.status === 'ok')
   const errorFor = (field: StepField) => shownProblems.filter((p) => p.field === field).map((p) => p.message)
   const next = () => {
     if (problems.length) { setShown((s) => ({ ...s, [step]: true })); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
@@ -205,7 +207,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     onPublish(draftId, fields, need.need)
   }
 
-  const kindQuestion = <KindPicker kind={kind} invalid={errorFor('kind').length > 0} onChange={(k) => onKindChange(k, isChange ? null : draftId)} />
+  const kindQuestion = (legend: 'section' | 'hidden') => <KindPicker kind={kind} legend={legend} invalid={errorFor('kind').length > 0} onChange={(k) => onKindChange(k, isChange ? null : draftId)} />
 
   // ── Fields ────────────────────────────────────────────────────────────────
   const pickObjective = (o: OfferObjective) => setF((prev) => ({
@@ -376,7 +378,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   )
   const focusProps = (id: string) => ({ onFocus: () => setFocus(id), onBlur: () => setFocus((x) => (x === id ? null : x)) })
   const headTitle = isChange ? t('offerEditor.titleEdit') : t('offerEditor.titleNew')
-  const stepTitle = checkView ? t('campaignSteps.check.title') : { 1: t('campaignSteps.step1Title'), 2: t('campaignSteps.step2Title'), 3: t('campaignSteps.step3Title') }[step]
+  const stepTitle = checkView ? t('campaignSteps.check.title') : { 1: t('camps.kindLegend'), 2: t('campaignSteps.step2Title'), 3: t('campaignSteps.step3Title') }[step]
   const countryNames = names(f.country_ids)
 
   return (
@@ -414,13 +416,12 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.02em] text-ink-1">{stepTitle}</h1>
 
         {aiBanner && aiBanner.step === step && !checkView ? <AiFilledBanner count={aiBanner.count} here={aiBanner.here} kept={aiBanner.kept} /> : null}
-        {step === 1 && filledNow.has('objective') ? <AiFilledMark /> : null}
 
-        {shownProblems.length ? (
+        {listed.length ? (
           <div role="alert" className="rounded-[14px] bg-status-danger-soft px-4 py-3" data-testid="campaign-missing">
-            <p className="text-row font-semibold text-status-danger">{t('campaignSteps.missingTitle', { count: shownProblems.length })}</p>
+            <p className="text-row font-semibold text-status-danger">{t('campaignSteps.missingTitle', { count: listed.length })}</p>
             <ul className="mt-1 list-disc pl-5 text-row text-ink-1">
-              {shownProblems.map((p) => <li key={p.message}>{p.message}</li>)}
+              {listed.map((p) => <li key={p.message}>{p.message}</li>)}
             </ul>
           </div>
         ) : null}
@@ -431,7 +432,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
               <Sparkles className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
               {t('campaignSteps.check.pill')}
             </span>
-            {kindQuestion}
+            {kindQuestion('section')}
             <CheckCard title={t('campaignSteps.check.campaignCard')} edit={t('campaignSteps.edit')} onEdit={() => { setChecking(false); setStep(2) }} testId="campaign-check-campaign">
               <CheckRow label={t('campaignSteps.check.goal')} value={cardSummary(f)} />
               <CheckRow label={t('offerEditor.titleLabel')} value={f.title ?? ''} />
@@ -466,7 +467,9 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
 
         {step === 1 ? (
           <div className="space-y-3">
-            <div className="pb-3">{kindQuestion}</div>
+            {kindQuestion('hidden')}
+            <h2 className="pt-5 font-display text-[28px] font-bold leading-[1.15] tracking-[-0.02em] text-ink-1">{t('campaignSteps.step1Title')}</h2>
+            {filledNow.has('objective') ? <AiFilledMark /> : null}
             <div role="radiogroup" aria-label={t('offerEditor.objectiveLabel')} className="space-y-3">
               {OFFER_OBJECTIVES.map((o) => {
                 const on = f.objective === o.value

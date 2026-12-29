@@ -82,7 +82,7 @@ describe('publishing a camp: what it is goes first', () => {
 
 describe('what stops publishing', () => {
   it('no answer, or a saved kind that could not be read', () => {
-    expect(kindProblem({ status: 'ok' })).toBe('Choose what you are promoting.')
+    expect(kindProblem({ status: 'ok' })).toBe('Choose what you are promoting')
     expect(kindProblem({ status: 'failed' })).toContain('could not read')
     expect(kindProblem({ status: 'loading' })).toBeTruthy()
     expect(kindProblem({ status: 'ok', value: 'brand' })).toBeNull()

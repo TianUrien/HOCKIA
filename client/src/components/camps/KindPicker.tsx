@@ -7,11 +7,11 @@ import { useBrandsT } from '@/i18n/ns/brands'
 const KINDS = ['camp', 'scholarship', 'scholarship_advice', 'brand'] as const
 
 /** "What are you promoting?": decides the label, the chip and the safety line members see. */
-export function KindPicker({ kind, invalid = false, onChange }: { kind: KindState; invalid?: boolean; onChange: (kind: PostKind) => void }) {
+export function KindPicker({ kind, invalid = false, legend = 'label', onChange }: { kind: KindState; invalid?: boolean; /** 'hidden' where the question is already the title above. */ legend?: 'label' | 'section' | 'hidden'; onChange: (kind: PostKind) => void }) {
   const t = useBrandsT()
   return (
     <fieldset data-testid="campaign-kind" data-state={kind.status} className="scroll-mt-24">
-      <legend className={fieldLabel}>{t('camps.kindLegend')}</legend>
+      <legend className={legend === 'hidden' ? 'sr-only' : legend === 'section' ? 'mb-2 text-body font-semibold text-ink-1' : fieldLabel}>{t('camps.kindLegend')}</legend>
       {kind.status === 'failed' ? (
         <div role="alert" className="rounded-[14px] bg-surface-subtle p-3">
           <p className="text-row text-ink-2">{t('camps.kindUnread')}</p>

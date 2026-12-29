@@ -363,8 +363,9 @@ export default function CommunityPage() {
   // Phone: the large title collapses into a compact centred bar once it has
   // scrolled away (Figma Community P2 — inset + 44, blur, 1 px hairline).
   // On scroll up it brings the search field and the filters back with it.
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  useFitTitle(titleRef, t('page.title'), isPhone)
+  const titleRef = useRef<HTMLHeadingElement | null>(null)
+  const fitTitle = useFitTitle(t('page.title'), isPhone)
+  const setTitle = useCallback((el: HTMLHeadingElement | null) => { titleRef.current = el; fitTitle(el) }, [fitTitle])
   const searchRef = useRef<HTMLDivElement>(null)
   const compactRef = useRef<HTMLDivElement>(null)
   const [barFocused, setBarFocused] = useState(false)
@@ -437,7 +438,7 @@ export default function CommunityPage() {
           <div className={`mb-2 flex items-center justify-between lg:mb-3 ${barFocused ? 'invisible' : ''}`}>
             <div className="flex min-w-0 items-center gap-2">
               {isPhone && viewerProfile && <DrawerAvatarButton className="-ml-1.5" />}
-              <h1 ref={titleRef} className="min-w-0 truncate text-large-title max-lg:-mb-1.5 max-lg:pb-1.5 text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
+              <h1 ref={setTitle} className="min-w-0 truncate text-large-title max-lg:-mb-1.5 max-lg:pb-1.5 text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
             </div>
             {isPhone && <span className="-mr-[4px] ml-auto flex shrink-0 items-center pl-2"><HeaderBell />{isMembers && <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />}</span>}
             {isMembers && !isPhone && (

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { useFitTitle } from '@/hooks/useFitTitle'
 import { cn } from '@/lib/utils'
 
@@ -19,8 +19,7 @@ interface LargeTitleBarProps {
  * ("Oportunidades" at 375) shrinks to fit on the same line height.
  */
 export function LargeTitleBar({ title, trailing, leading, className }: LargeTitleBarProps) {
-  const ref = useRef<HTMLHeadingElement>(null)
-  useFitTitle(ref, title)
+  const ref = useFitTitle(title)
 
   return (
     <div className={cn('flex items-center justify-between py-1 pr-2 lg:hidden', leading ? 'pl-2.5' : 'pl-5', className)}>
