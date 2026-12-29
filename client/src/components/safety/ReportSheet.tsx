@@ -105,8 +105,23 @@ export function ReportSheet({ open, onClose, targetId, subject, contentId, offer
     )
   }
 
+  // The list is longer than a phone: the buttons stay in sight, the list scrolls.
+  const buttons = (
+    <>
+      <button
+        type="button"
+        disabled={!reason || sending}
+        onClick={() => void submit()}
+        className="flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white disabled:opacity-40"
+      >
+        {sending ? t('safety.report.sending') : t('safety.report.send')}
+      </button>
+      <button type="button" onClick={onClose} className="mt-1 flex min-h-[44px] w-full items-center justify-center text-body font-semibold text-hockia-primary">{t('safety.report.cancel')}</button>
+    </>
+  )
+
   return (
-    <BottomSheet open={open} onClose={onClose} ariaLabel={title}>
+    <BottomSheet open={open} onClose={onClose} ariaLabel={title} footer={buttons}>
       <div className="flex flex-col gap-3.5 px-5 pb-5 pt-1" data-testid="report-sheet">
         <div className="pt-1">
           <h2 className="text-[20px] font-bold leading-7 text-ink-1">{title}</h2>
@@ -122,7 +137,7 @@ export function ReportSheet({ open, onClose, targetId, subject, contentId, offer
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setReason(r.value)}
-                className="flex min-h-[48px] w-full items-center justify-between gap-3 px-4 text-left text-body text-ink-1"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-2 text-left text-body text-ink-1"
               >
                 {reportReasonLabel(r.value)}
                 <span
@@ -149,15 +164,6 @@ export function ReportSheet({ open, onClose, targetId, subject, contentId, offer
             className="w-full resize-none rounded-card bg-surface-grouped px-3.5 py-3 text-[15px] leading-[21px] text-ink-1 outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-hockia-primary/40"
           />
         </label>
-        <button
-          type="button"
-          disabled={!reason || sending}
-          onClick={() => void submit()}
-          className="flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white disabled:opacity-40"
-        >
-          {sending ? t('safety.report.sending') : t('safety.report.send')}
-        </button>
-        <button type="button" onClick={onClose} className="py-1 text-body font-semibold text-hockia-primary">{t('safety.report.cancel')}</button>
       </div>
     </BottomSheet>
   )

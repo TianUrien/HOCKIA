@@ -83,8 +83,24 @@ describe('1 · Report', () => {
   })
 
   it('every reason is a category the user_reports CHECK accepts', () => {
-    const allowed = ['harassment', 'spam', 'inappropriate_content', 'impersonation', 'hate_speech', 'violence', 'misinformation', 'other']
+    const allowed = ['harassment', 'spam', 'inappropriate_content', 'impersonation', 'hate_speech', 'violence', 'misinformation', 'other', 'money_request', 'minor_involved']
     for (const r of REPORT_REASONS) expect(allowed).toContain(r.value)
+  })
+
+  it('money and minors have their own reason, beside their neighbours; the buttons stay out of the list', async () => {
+    h.rpc.mockResolvedValue({ error: null })
+    render(<ReportSheet open onClose={vi.fn()} targetId="u2" subject="profile" />)
+    const names = screen.getAllByRole('radio').map((r) => r.textContent)
+    expect(names).toHaveLength(10)
+    expect(names[names.indexOf('Spam or scam') + 1]).toBe('Asked for money')
+    expect(names[names.indexOf('Violence or threats') + 1]).toBe('Someone under 18 is involved')
+    const footer = document.querySelector('[data-sheet-footer]')!
+    expect(footer.contains(screen.getByRole('button', { name: 'Send report' }))).toBe(true)
+    expect(footer.contains(screen.getByRole('button', { name: 'Cancel' }))).toBe(true)
+    expect(footer.contains(screen.getAllByRole('radio')[9])).toBe(false)
+    fireEvent.click(screen.getByRole('radio', { name: 'Someone under 18 is involved' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('report_user', expect.objectContaining({ p_category: 'minor_involved', p_reason: 'Someone under 18 is involved' })))
   })
 
   it('never offers Report on your own things', () => {

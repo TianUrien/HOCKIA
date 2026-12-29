@@ -37,7 +37,7 @@ export function usePreloadCover(url: string | null | undefined) {
  * (or, with `dropSmall`, one too narrow for a cover) is never put up and then
  * taken away. The first photo loads alone; the others follow it.
  */
-export function useCoverPhotos(urls: string[], { dropSmall = false }: { dropSmall?: boolean } = {}) {
+export function useCoverPhotos(urls: string[], { dropSmall = false, onlyFirst = false }: { dropSmall?: boolean; onlyFirst?: boolean } = {}) {
   const [results, setResults] = useState<ReadonlyMap<string, Photo>>(() => new Map(known))
   const usable = (url: string) => {
     const result = results.get(url)
@@ -52,7 +52,7 @@ export function useCoverPhotos(urls: string[], { dropSmall = false }: { dropSmal
 
   useEffect(() => {
     let cancelled = false
-    const todo = (firstReady ? photos : photos.slice(0, 1)).filter((url) => !results.has(url))
+    const todo = (firstReady ? (onlyFirst ? [] : photos) : photos.slice(0, 1)).filter((url) => !results.has(url))
     for (const url of todo) {
       load(url, (result) => {
         if (!cancelled) setResults((prev) => (prev.get(url) === result ? prev : new Map(prev).set(url, result)))
@@ -65,4 +65,17 @@ export function useCoverPhotos(urls: string[], { dropSmall = false }: { dropSmal
   }, [key, first, firstReady])
 
   return { photos, settled, isReady: (url: string | null | undefined) => Boolean(url && results.has(url) && usable(url)) }
+}
+
+/**
+ * What the club is told in its own photo screen when its first photo is too
+ * narrow for the cover (fault 84): 'next' = the cover shows a later photo,
+ * 'none' = no photo is wide enough and the cover shows the club's colours.
+ * Null while the photos are still being measured, or when nothing is wrong.
+ */
+export function useCoverTooSmall(urls: string[]): 'next' | 'none' | null {
+  const { photos, isReady } = useCoverPhotos(urls, { dropSmall: true, onlyFirst: true })
+  if (!urls.length || known.get(urls[0]) !== 'small') return null
+  if (photos.length === 0) return 'none'
+  return isReady(photos[0]) ? 'next' : null
 }

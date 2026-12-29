@@ -17,6 +17,7 @@ import { useNativeVideoUpload } from '@/hooks/useNativeVideoUpload'
 import { useSignedVideoThumbnail } from '@/hooks/useSignedVideoThumbnail'
 import { lazyTextRecord, withLazyText } from '@/lib/opportunityLazyText'
 import { neverArrived } from '@/lib/unfinishedVideo'
+import { CoverTooSmallLine } from '@/components/club/CoverTooSmallLine'
 import { tMedia, useMediaT } from '@/i18n/ns/media'
 import { intlLocale, isEnglish } from '@/i18n/format'
 
@@ -742,6 +743,7 @@ export default function GalleryManager({
           {!readOnly && (
             <p className="mt-1 text-gray-600 sm:mt-0 sm:text-sm">{resolvedDescription}</p>
           )}
+          {mode === 'club' && !readOnly && <div className="mt-1.5"><CoverTooSmallLine urls={media.flatMap((m) => (m.url ? [m.url] : []))} /></div>}
         </div>
         {!readOnly && (
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">

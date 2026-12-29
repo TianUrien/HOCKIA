@@ -18,6 +18,8 @@ interface BottomSheetProps {
   onClose: () => void
   ariaLabel: string
   children: ReactNode
+  /** Buttons that stay in sight at the bottom while the content scrolls. */
+  footer?: ReactNode
   className?: string
   /** 'panel': focus the sheet itself on open, not its first button — for
    *  sheets that open by themselves (no tap), so no focus ring shows on the
@@ -32,7 +34,7 @@ interface BottomSheetProps {
  * phones; on wider screens it floats centred with the same shape so desktop
  * keeps one visual language.
  */
-export function BottomSheet({ open, onClose, ariaLabel, children, className, initialFocus = 'first' }: BottomSheetProps) {
+export function BottomSheet({ open, onClose, ariaLabel, children, footer, className, initialFocus = 'first' }: BottomSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   // Closing slides down (UX lead, 2026-12-13): after `open` turns false the
   // sheet stays mounted, with the children it last had, until the close
@@ -43,6 +45,8 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
   openRef.current = open
   const lastChildren = useRef(children)
   if (open) lastChildren.current = children
+  const lastFooter = useRef(footer)
+  if (open) lastFooter.current = footer
   /** Where the panel sits now, px below its rest position. */
   const offsetRef = useRef(0)
   /** The drag already moved it off screen: unmount without a second slide. */
@@ -422,6 +426,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, className, ini
           <span className="h-[5px] w-9 rounded-full bg-ink-4 lg:hidden" />
         </div>
         <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto"><InSheetContext.Provider value>{open ? children : lastChildren.current}</InSheetContext.Provider></div>
+        {(open ? footer : lastFooter.current) ? <div className="shrink-0 border-t border-line px-5 pb-1 pt-3" data-sheet-footer="">{open ? footer : lastFooter.current}</div> : null}
       </div>
     </div>,
     document.body,
