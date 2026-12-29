@@ -39,10 +39,10 @@
       "storeVisits_other": "{{n}} went to your website",
       "codeCopies_one": "{{n}} copied the code",
       "codeCopies_other": "{{n}} copied the code",
-      "contacted_one": "{{n}} contacted",
-      "contacted_other": "{{n}} contacted",
-      "notUseful_one": "{{n}} not useful",
-      "notUseful_other": "{{n}} not useful",
+      "contacted_one": "{{n}} wrote to you",
+      "contacted_other": "{{n}} wrote to you",
+      "notUseful_one": "{{n}} not interested",
+      "notUseful_other": "{{n}} not interested",
       "fewer": "Fewer than {{n}} members have seen it",
       "fewerN": "fewer than {{n}}"
     },
@@ -225,7 +225,7 @@
       "store": "To website",
       "code": "Code",
       "contacted": "Contacted",
-      "notUseful": "Not useful",
+      "notUseful": "Not interested",
       "empty": "No campaigns yet. Results start when members see your first campaign.",
       "create": "Create a campaign"
     },
@@ -264,7 +264,8 @@
     },
     "products": {
       "title": "Products",
-      "line": "{{seen}} seen, {{store}} to website"
+      "line_one": "{{seen}} seen, {{store}} to website",
+      "line_other": "{{seen}} seen, {{store}} to website"
     },
     "community": {
       "title": "Ambassadors and followers",
@@ -1152,7 +1153,7 @@
       "codes": "Copied the code",
       "contacted": "Wrote to you",
       "applied": "Applied",
-      "notUseful": "Marked not useful"
+      "notUseful": "Not interested"
     },
     "rowsNote": "Each number counts different members, for the whole campaign. A count from 1 to 4 reads “Fewer than 5”, and you never see who.",
     "closingEyebrow": "How it went",

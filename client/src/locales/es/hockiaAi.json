@@ -638,7 +638,7 @@
     "leadLive_many": "Tienes {{count}} campañas publicadas.",
     "leadEnded": "Ahora no hay nada publicado. Así les fue a tus últimas campañas.",
     "endedOn": "Terminó el {{date}}",
-    "notUseful": "No útil",
+    "notUseful": "No les interesa",
     "report": "Ver informe",
     "new": "Nueva campaña",
     "all": "Todas las campañas",

@@ -28,6 +28,8 @@ describe('UpdatePrompt', () => {
     expect(box).toHaveTextContent('Hay una nueva versión de Hockia lista')
     expect(screen.getByRole('button', { name: 'Recargar' })).toBeInTheDocument()
     expect(box.parentElement?.className).toContain('bottom-0')
+    // On a phone it clears the floating menu; on a computer there is none.
+    expect(box.parentElement?.className).toContain('+5rem)] lg:pb-3')
     window.history.replaceState({}, '', '/')
   })
 

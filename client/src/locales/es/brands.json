@@ -43,12 +43,12 @@
       "codeCopies_one": "{{n}} copió el código",
       "codeCopies_other": "{{n}} copiaron el código",
       "codeCopies_many": "{{n}} copiaron el código",
-      "contacted_one": "{{n}} contacto",
-      "contacted_other": "{{n}} contactos",
-      "contacted_many": "{{n}} contactos",
-      "notUseful_one": "{{n}} no útil",
-      "notUseful_other": "{{n}} no útiles",
-      "notUseful_many": "{{n}} no útiles",
+      "contacted_one": "{{n}} te escribió",
+      "contacted_other": "{{n}} te escribieron",
+      "contacted_many": "{{n}} te escribieron",
+      "notUseful_one": "a {{n}} no le interesa",
+      "notUseful_other": "a {{n}} no les interesa",
+      "notUseful_many": "a {{n}} no les interesa",
       "fewer": "La vieron menos de {{n}} integrantes",
       "fewerN": "menos de {{n}}"
     },
@@ -246,7 +246,7 @@
       "store": "Al sitio web",
       "code": "Código",
       "contacted": "Contactos",
-      "notUseful": "No útil",
+      "notUseful": "No les interesa",
       "empty": "Todavía no hay campañas. Los resultados empiezan cuando la comunidad ve tu primera campaña.",
       "create": "Crear una campaña"
     },
@@ -287,7 +287,9 @@
     },
     "products": {
       "title": "Productos",
-      "line": "{{seen}} vistas, {{store}} al sitio web"
+      "line_one": "{{seen}} vista, {{store}} al sitio web",
+      "line_other": "{{seen}} vistas, {{store}} al sitio web",
+      "line_many": "{{seen}} vistas, {{store}} al sitio web"
     },
     "community": {
       "title": "Embajadores/as y seguidores/as",
@@ -1188,7 +1190,7 @@
       "codes": "Copiaron el código",
       "contacted": "Te escribieron",
       "applied": "Se postularon",
-      "notUseful": "La marcaron como no útil"
+      "notUseful": "No les interesa"
     },
     "rowsNote": "Cada número cuenta integrantes distintos, en toda la campaña. Un total de 1 a 4 dice “Menos de 5”, y nunca ves quiénes.",
     "closingEyebrow": "Cómo le fue",

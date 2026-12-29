@@ -154,6 +154,8 @@ export interface BrandOffer extends OfferFields {
   store_visits: number
   /** Members who copied the offer's code. */
   code_copies?: number
+  /** A camp or a scholarship; read apart (fetchMyCampaignKinds). Empty = the brand's own campaign, or not read. */
+  kind?: 'camp' | 'scholarship' | 'scholarship_advice' | null
 }
 
 // ── Grouping and status words (B1-all) ─────────────────────────────────────
@@ -215,7 +217,7 @@ export function liveLimitLine(offers: Pick<BrandOffer, 'status'>[]): string {
   return tBrands('offers.liveLimitLine', { live: brandCount(liveCount(offers)), limit: OFFER_LIVE_LIMIT })
 }
 
-/** "158 shown · 31 opened · 12 went to your website · 5 contacted" (+ "· 2 not useful" when any). */
+/** "158 shown · 31 opened · 12 went to your website · 5 wrote to you" (+ "· 6 not interested" when any). */
 export function offerCountsLine(o: Pick<BrandOffer, 'shown' | 'opened' | 'contacted'> & Partial<Pick<BrandOffer, 'store_visits' | 'not_useful' | 'code_copies' | 'objective'>>): string {
   // Under five members, exact counts would say what one person did (founder 2026-11-21).
   if (isSmallAudience(o)) return tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })
@@ -291,7 +293,9 @@ export type CampaignHeadline = 'asked' | 'applied' | 'store'
  * wrote (a question), players who applied (ambassadors), or members who went
  * to the store (a product or an offer).
  */
-export function campaignHeadline(o: Pick<BrandOffer, 'contacted' | 'store_visits'> & { objective?: OfferObjective | null }): { key: CampaignHeadline; n: number } {
+export function campaignHeadline(o: Pick<BrandOffer, 'contacted' | 'store_visits' | 'kind'> & { objective?: OfferObjective | null }): { key: CampaignHeadline; n: number } {
+  // A camp's or a scholarship's main button is the chat (design 2026-12-29).
+  if (o.kind) return { key: 'asked', n: o.contacted }
   if (o.objective === 'ask') return { key: 'asked', n: o.contacted }
   if (o.objective === 'ambassador') return { key: 'applied', n: o.contacted }
   return { key: 'store', n: o.store_visits ?? 0 }
@@ -414,8 +418,10 @@ export function offerShortLine(o: BrandOffer, now: Date = new Date()): string {
       ? [tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })]
       : ([
           { key: 'shown', n: o.shown },
+          // A camp or a scholarship is judged by who wrote (design 2026-12-29).
+          ...(o.kind ? [{ key: 'contacted', n: o.contacted }] : []),
           { key: 'storeVisits', n: o.store_visits ?? 0 },
-          { key: 'contacted', n: o.contacted },
+          ...(o.kind ? [] : [{ key: 'contacted', n: o.contacted }]),
         ] as { key: 'shown' | 'storeVisits' | 'contacted'; n: number }[])
           .filter((p) => p.n > 0)
           .slice(0, 2)

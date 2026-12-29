@@ -59,14 +59,14 @@ export default function OfferDetailPage() {
   const { data: offer, isLoading, isError } = useOfferDetail(offerId)
   // What it promotes, for its label and the lines under it. Undefined = could not be read.
   const passed = (location.state as { kind?: CampaignKind } | null)?.kind
-  const { data: kindRead } = useQuery({ initialData: passed === undefined ? undefined : { kind: passed as CampaignKind | undefined }, initialDataUpdatedAt: 0, queryKey: ['campaign-kind', offerId], queryFn: async () => ({ kind: await fetchCampaignKind(offerId as string) }), enabled: Boolean(offerId), staleTime: 300_000, retry: false })
+  const { data: kindRead, isLoading: kindLoading } = useQuery({ initialData: passed === undefined ? undefined : { kind: passed as CampaignKind | undefined }, initialDataUpdatedAt: 0, queryKey: ['campaign-kind', offerId], queryFn: async () => ({ kind: await fetchCampaignKind(offerId as string) }), enabled: Boolean(offerId), staleTime: 300_000, retry: false })
   const [why, setWhy] = useState(false)
   const names = useCountryNames()
   const follow = useFollowBrand(offer?.brand_id)
   const report = useReportAction({ targetId: offer?.brand_profile_id, subject: 'offer', contentId: offer?.id })
   const opened = useRef(false)
   // What the brand asks for: "ask" puts the conversation first, not the store.
-  const { data: objective = 'offer' } = useQuery({ queryKey: ['brand-offer-objective', offerId], queryFn: () => fetchOfferObjective(offerId as string), enabled: Boolean(offerId), staleTime: 300_000 })
+  const { data: objective = 'offer', isLoading: objectiveLoading } = useQuery({ queryKey: ['brand-offer-objective', offerId], queryFn: () => fetchOfferObjective(offerId as string), enabled: Boolean(offerId), staleTime: 300_000, retry: false })
 
   // A direct visit (shared link, notification) counts as an open from the detail itself.
   useEffect(() => {
@@ -77,7 +77,8 @@ export default function OfferDetailPage() {
 
   const close = () => (window.history.length > 1 ? navigate(-1) : navigate('/home'))
 
-  if (isLoading) return <div className="min-h-screen bg-surface-subtle" aria-busy="true" />
+  // The buttons depend on what it is and what it asks for: drawn once, so nothing changes under the finger (design 2026-12-29).
+  if (isLoading || ((kindLoading || objectiveLoading) && offer)) return <div className="min-h-screen bg-surface-subtle" aria-busy="true" />
   if (isError || !offer) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-surface-subtle px-6 text-center" data-testid="offer-detail-missing">

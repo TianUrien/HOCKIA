@@ -618,7 +618,7 @@
     "leadLive_other": "You have {{count}} live campaigns.",
     "leadEnded": "Nothing is live right now. Here is how your last campaigns went.",
     "endedOn": "Ended {{date}}",
-    "notUseful": "Not useful",
+    "notUseful": "Not interested",
     "report": "See report",
     "new": "New campaign",
     "all": "All campaigns",

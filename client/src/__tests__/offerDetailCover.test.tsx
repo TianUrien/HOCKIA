@@ -14,8 +14,8 @@ vi.mock('@/hooks/useFollowBrand', () => ({ useFollowBrand: () => ({ isFollowing:
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: () => ({ user: { id: 'u1' }, profile: { role: 'player' } }) }))
-const h = vi.hoisted(() => ({ image: null as string | null, link: null as string | null, kind: null as string | null | undefined }))
-vi.mock('@/lib/campsAndBrands', async (orig) => ({ ...(await orig<typeof import('@/lib/campsAndBrands')>()), fetchCampaignKind: () => Promise.resolve(h.kind) }))
+const h = vi.hoisted(() => ({ image: null as string | null, link: null as string | null, kind: null as string | null | undefined, wait: Promise.resolve() as Promise<void> }))
+vi.mock('@/lib/campsAndBrands', async (orig) => ({ ...(await orig<typeof import('@/lib/campsAndBrands')>()), fetchCampaignKind: () => h.wait.then(() => h.kind) }))
 vi.mock('@/lib/memberOffers', async (orig) => ({ ...(await orig<typeof import('@/lib/memberOffers')>()), fetchOfferObjective: () => Promise.resolve('offer') }))
 vi.mock('@/hooks/useMemberOffers', () => ({
   useVisitId: () => 'v1',
@@ -83,5 +83,21 @@ describe('campaign page: the main button by what it is', () => {
     draw()
     expect(await screen.findByText('Go to store')).toBeInTheDocument()
     expect(screen.getByText('Store')).toBeInTheDocument()
+  })
+})
+
+/** Opened from a shared link nothing is known yet: the buttons must not change under the finger. */
+describe('campaign page from a shared link', () => {
+  afterEach(() => { h.link = null; h.kind = null; h.wait = Promise.resolve() })
+  it('draws nothing until it knows what it is, then the chat first', async () => {
+    let known = () => {}
+    h.wait = new Promise<void>((r) => { known = r }); h.link = 'https://example.test/camp'; h.kind = 'camp'
+    draw()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(screen.queryByTestId('offer-detail')).toBeNull()
+    expect(screen.queryByText('Go to store')).toBeNull()
+    known()
+    expect(await screen.findByText('Ask Northline')).toBeInTheDocument()
+    expect(screen.queryByText('Go to store')).toBeNull()
   })
 })
