@@ -6,6 +6,7 @@ import { midSentence } from '@/lib/midSentence'
 import { GlassChip, RoleCover } from '@/components/opportunities/RoleCover'
 import { useOwnerCrest, type OwnerCrest } from '@/hooks/useOwnerCrest'
 import { usePressSpring } from '@/hooks/usePressSpring'
+import { HeaderBell } from '@/components/nav/HeaderBell'
 import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
 import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
@@ -455,11 +456,12 @@ export default function ClubOpportunitiesScreen() {
       <LargeTitleBar
         title={t('clubRoles.opportunities')}
         leading={<DrawerAvatarButton />}
-        trailing={(
+        trailing={(<>
+          <HeaderBell />
           <button type="button" onClick={postRole} aria-label={t('clubRoles.postOpportunity')} className={cn('mr-2 flex h-11 w-11 items-center justify-center rounded-full active:opacity-90', plusTonal ? 'bg-brand-soft text-brand-primary' : 'bg-brand-primary text-white')} data-testid="club-post-plus" data-emphasis={plusTonal ? 'tonal' : 'primary'}>
             <Plus className="h-6 w-6" strokeWidth={2.2} />
           </button>
-        )}
+        </>)}
       />
       <RecruiterRoles data={data} onPostRole={postRole} />
     </div>

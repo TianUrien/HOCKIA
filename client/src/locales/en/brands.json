@@ -1268,5 +1268,72 @@
       "ownDoneTwo": "Photo and link",
       "ownDoneOne": "Photo"
     }
+  },
+  "camps": {
+    "title": "Camps & brands",
+    "show": "Show",
+    "chip": {
+      "all": "All",
+      "camps": "Camps",
+      "scholarships": "Scholarships",
+      "brands": "Brands"
+    },
+    "promoted": {
+      "camp": "Camp, promoted",
+      "scholarship": "Scholarship, promoted",
+      "scholarship_advice": "Scholarship advice, promoted",
+      "brand": "Brand, promoted"
+    },
+    "action": {
+      "camp": "See the camp",
+      "scholarship": "See the scholarship",
+      "scholarship_advice": "See the offer",
+      "offer": "See the offer",
+      "product": "See the product",
+      "ambassador": "See what they ask for",
+      "ask": "Ask a question"
+    },
+    "forYou": "Camps & brands for you",
+    "seeAll": "See all",
+    "moreFor": "Options for {{title}}",
+    "notInterested": "Not interested",
+    "hideBrand": "Hide this brand",
+    "whyTitle": "Why am I seeing this?",
+    "privacyPolicy": "Privacy policy",
+    "why": {
+      "liveIn": "{{who}} who live in {{where}}",
+      "near": "{{who}} who live in or near {{area}}",
+      "anywhere": "{{who}} in any country",
+      "byRoleAndPlace": "{{brand}} chose to show this to {{audience}}. We used the role and the place in your profile. {{brand}} does not receive your name or your profile from this.",
+      "byRole": "{{brand}} chose to show this to {{audience}}. We used the role in your profile. {{brand}} does not receive your name or your profile from this.",
+      "direct": "You opened a link to this. {{brand}} chose to show it to {{audience}}. {{brand}} does not receive your name or your profile from this."
+    },
+    "share": "Share {{title}}",
+    "linkCopied": "Link copied",
+    "copyFailed": "Could not copy the link. Try again.",
+    "undoFailed": "Could not undo. Try again.",
+    "empty": "Nothing near you yet. New camps and brands will appear here.",
+    "loadFailed": "This page could not load. Check your connection and try again.",
+    "tryAgain": "Try again",
+    "end": "You've seen everything for now.",
+    "brandsTitle": "Brands on Hockia",
+    "seeAllBrands": "See all brands",
+    "addCountry": "Add where you live to see camps near you",
+    "yourCampaigns": "Your campaigns",
+    "firstTitle": "Publish your first campaign",
+    "firstBody": "A camp, an offer or a call for ambassadors. Free for now.",
+    "create": "Create a campaign",
+    "safety": "Hockia does not organise or guarantee this. Before you pay or travel, check the organiser, the total price and the refund terms. Never pay just to apply or to be selected. Something wrong?",
+    "reportIt": "Report it",
+    "adviceLead": "This is a paid advice service, not a scholarship.",
+    "adviceBody": "Check the eligibility rules with the university or the NCAA before you pay.",
+    "kindFailed": "We could not save what you are promoting, so nothing was published. Try again.",
+    "kindLegend": "What are you promoting?",
+    "kind": {
+      "camp": "A camp or clinic",
+      "scholarship": "A scholarship",
+      "scholarship_advice": "Help to get a scholarship",
+      "brand": "My brand or products"
+    }
   }
 }

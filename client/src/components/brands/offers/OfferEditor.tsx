@@ -40,6 +40,8 @@ import {
 import { OfferThumb, OfferPill } from './OfferParts'
 import { CampaignPreview } from './CampaignPreview'
 import { useCountryNames } from '@/hooks/useCountryNames'
+import { KindPicker } from '@/components/camps/KindPicker'
+import type { CampaignKind } from '@/lib/campsAndBrands'
 import { NeedPicker } from '@/components/marketplace/NeedPicker'
 import type { Need } from '@/lib/marketplace'
 import { offerRegionLabel } from '@/lib/memberOffers'
@@ -62,6 +64,9 @@ interface OfferEditorProps {
   /** The Marketplace need (Figma P6); saved after the offer by the page. */
   need: Need | null
   onNeedChange: (need: Need) => void
+  /** What it promotes; saved before it goes live. Undefined hides the question. */
+  kind?: CampaignKind
+  onKindChange?: (kind: CampaignKind) => void
   onCancel: () => void
   layout: 'phone' | 'desktop'
 }
@@ -74,7 +79,7 @@ interface OfferEditorProps {
  * apply at once. Anything not live can also be saved as a draft. A campaign
  * runs 7 to 15 days and stops by itself.
  */
-export function OfferEditor({ offer, initial, brandName, openToPartners = false, userId, saving, onSave, onCancel, layout, need, onNeedChange }: OfferEditorProps) {
+export function OfferEditor({ offer, initial, brandName, openToPartners = false, userId, saving, onSave, onCancel, layout, need, onNeedChange, kind, onKindChange }: OfferEditorProps) {
   const t = useBrandsT()
   const [f, setF] = useState<OfferFields>(() => freshWindow(initial, offer?.status === 'live' || offer?.status === 'paused'))
   const [tried, setTried] = useState(false)
@@ -173,6 +178,8 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
           <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-caption text-ink-3">{(f.title ?? '').length}/{OFFER_TITLE_MAX}</span>
         </div>
       </div>
+
+      {kind !== undefined && onKindChange ? <KindPicker value={kind} onChange={onKindChange} /> : null}
 
       <NeedPicker value={need} onChange={onNeedChange} idPrefix="offer-need" />
 

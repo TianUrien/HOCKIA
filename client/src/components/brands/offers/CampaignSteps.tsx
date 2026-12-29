@@ -34,6 +34,8 @@ import {
 } from '@/lib/brandOffers'
 import { draftCampaign } from '@/lib/campaignDraft'
 import { formFillToast } from '@/lib/postRoleAi'
+import { KindPicker } from '@/components/camps/KindPicker'
+import type { CampaignKind } from '@/lib/campsAndBrands'
 import { NEEDS, needLabel, type Need } from '@/lib/marketplace'
 import {
   audienceEmpty,
@@ -84,6 +86,9 @@ interface CampaignStepsProps {
   /** Publish (or publish changes); the page shows the limit sheet and the toast. */
   onPublish: (id: string | null, fields: OfferFields, need: Need | null) => void
   onCancel: () => void
+  /** What it promotes; undefined hides the question (not read yet). */
+  kind?: CampaignKind
+  onKindChange?: (kind: CampaignKind, draftId: string | null) => void
   /** A campaign Hockia AI drafted: opens on "Check your campaign" (slice 6, export 7). */
   aiCheck?: boolean
 }
@@ -101,7 +106,7 @@ const AUTOSAVE_MS = 1200
 const CAMPAIGN_STEP_OF: Partial<Record<keyof OfferFields, CampaignStep>> = { objective: 1, title: 2, body: 2, perk: 2, promo_code: 2, roles: 3, everywhere: 3, country_ids: 3 }
 const CAMPAIGN_FILL_KEYS: (keyof OfferFields)[] = ['objective', 'title', 'body', 'perk', 'promo_code', 'roles', 'everywhere', 'country_ids']
 
-export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, userId, offers, savedNeed, publishing, saveDraft, onPublish, onCancel, aiCheck = false }: CampaignStepsProps) {
+export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, userId, offers, savedNeed, publishing, saveDraft, onPublish, onCancel, kind, onKindChange, aiCheck = false }: CampaignStepsProps) {
   const t = useBrandsT()
   const addToast = useToastStore((s) => s.addToast)
   const showAi = useHockiaAiSheet((s) => s.show)
@@ -198,6 +203,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     const fields = isChange ? f : { ...f, starts_at: null, ends_at: endForRun(new Date(), days) }
     onPublish(draftId, fields, need.need)
   }
+
+  const kindQuestion = kind !== undefined && onKindChange ? <KindPicker value={kind} onChange={(k) => onKindChange(k, isChange ? null : draftId)} /> : null
 
   // ── Fields ────────────────────────────────────────────────────────────────
   const pickObjective = (o: OfferObjective) => setF((prev) => ({
@@ -423,6 +430,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
               <Sparkles className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
               {t('campaignSteps.check.pill')}
             </span>
+            {kindQuestion}
             <CheckCard title={t('campaignSteps.check.campaignCard')} edit={t('campaignSteps.edit')} onEdit={() => { setChecking(false); setStep(2) }} testId="campaign-check-campaign">
               <CheckRow label={t('campaignSteps.check.goal')} value={cardSummary(f)} />
               <CheckRow label={t('offerEditor.titleLabel')} value={f.title ?? ''} />
@@ -457,6 +465,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
 
         {step === 1 ? (
           <div className="space-y-3">
+            {kindQuestion ? <div className="pb-3">{kindQuestion}</div> : null}
             <div role="radiogroup" aria-label={t('offerEditor.objectiveLabel')} className="space-y-3">
               {OFFER_OBJECTIVES.map((o) => {
                 const on = f.objective === o.value

@@ -13,7 +13,6 @@ import { brandCategoryLabel } from '@/lib/identity'
 import { resolveConversationRoute } from '@/lib/startConversation'
 import { loadMessageDraft, saveMessageDraft } from '@/lib/messageDrafts'
 import {
-  detailReasonLine,
   fetchOfferObjective,
   hideBrandOffers,
   offerForLine,
@@ -31,6 +30,8 @@ import { MoreMenu } from '@/components/safety/MoreMenu'
 import { useReportAction } from '@/components/safety/useReportAction'
 import { MENU_ICON_CLASS } from '@/lib/report'
 import { Button } from '@/components/ui/Button'
+import { WhyShownSheet } from '@/components/camps/WhyShownSheet'
+import { fetchCampaignKind, promotedLabel } from '@/lib/campsAndBrands'
 import { BrandLogo, OfferHero } from '@/components/offers/OfferVisuals'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { isEnglish } from '@/i18n/format'
@@ -56,6 +57,9 @@ export default function OfferDetailPage() {
   const visitId = useVisitId()
   const coverRef = useRef<HTMLDivElement>(null)
   const { data: offer, isLoading, isError } = useOfferDetail(offerId)
+  // What it promotes, for its label and the lines under it. Undefined = could not be read.
+  const { data: kindRead } = useQuery({ queryKey: ['campaign-kind', offerId], queryFn: async () => ({ kind: await fetchCampaignKind(offerId as string) }), enabled: Boolean(offerId), staleTime: 300_000, retry: false })
+  const [why, setWhy] = useState(false)
   const names = useCountryNames()
   const follow = useFollowBrand(offer?.brand_id)
   const report = useReportAction({ targetId: offer?.brand_profile_id, subject: 'offer', contentId: offer?.id })
@@ -85,9 +89,10 @@ export default function OfferDetailPage() {
 
   const link = normalizeOfferLink(offer.link_url)
   const countries = names(offer.country_ids)
-  const memberCountry = names(offer.member_country_id != null ? [offer.member_country_id] : [])[0] ?? null
   const brandCountry = names(offer.brand_country_id != null ? [offer.brand_country_id] : [])[0] ?? null
-  const reasonLine = detailReasonLine(offer.eligible ? memberCountry : null, offer.everywhere ?? false)
+  // Hockia organises none of it: said on every camp and scholarship, and when the kind could not be read (Legal 2026-12-28).
+  const kind = kindRead?.kind
+  const needsSafety = kindRead !== undefined && kind !== null
   const showAmbassador = offer.brand_open_to_partners && profile?.role === 'player'
   // The conversation is the main action when the brand asked for questions,
   // and whenever the campaign has no link to open.
@@ -153,7 +158,9 @@ export default function OfferDetailPage() {
         <BrandLogo name={offer.brand_name} url={offer.brand_logo_url} className="h-14 w-14 shrink-0 rounded-[16px]" initialsClassName="text-[18px]" />
         <button type="button" onClick={() => navigate(`/brands/${offer.brand_slug}`)} className="min-w-0 flex-1 text-left">
           <span className="block truncate text-body font-semibold text-ink-1">{offer.brand_name}</span>
-          <span className="block text-row text-ink-2">{[brandCategoryLabel(offer.brand_category), brandCountry].filter(Boolean).join(', ')}</span>
+          {/* Readable without opening anything, from a shared link too (Legal 2026-12-28); its own line, so it never cuts. */}
+          <span className="block text-row text-ink-2" data-testid="offer-detail-label">{kindRead ? promotedLabel(kind ?? null) : null}</span>
+          {kind ? null : <span className="block text-row text-ink-2">{[brandCategoryLabel(offer.brand_category), brandCountry].filter(Boolean).join(', ')}</span>}
         </button>
         {user ? (
           <button
@@ -181,10 +188,19 @@ export default function OfferDetailPage() {
         {link ? (<><dt className="text-ink-2">{t('offerDetail.storeLabel')}</dt><dd className="min-w-0 break-all text-ink-1">{storeLabel(link)}</dd></>) : null}
       </dl>
 
-      {reasonLine ? (
-        <p className="mt-4 flex gap-2 px-1 text-row text-ink-2">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
-          {reasonLine}
+      {profile?.role === 'brand' ? null : (
+        <button type="button" onClick={() => setWhy(true)} className="mt-2 flex min-h-11 items-center gap-2 px-1 text-row text-ink-2" data-testid="offer-detail-why">
+          <Info className="h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+          {t('camps.whyTitle')}
+        </button>
+      )}
+      {kind === 'scholarship_advice' ? (
+        <p className="mt-2 px-1 text-row text-ink-2" data-testid="offer-detail-advice"><span className="font-semibold text-ink-1">{t('camps.adviceLead')}</span> {t('camps.adviceBody')}</p>
+      ) : null}
+      {needsSafety ? (
+        <p className="mt-2 px-1 text-row text-ink-2" data-testid="offer-detail-safety">
+          {t('camps.safety')}{' '}
+          <button type="button" onClick={report.open} className="-my-3 inline py-3 font-semibold text-brand-text">{t('camps.reportIt')}</button>.
         </p>
       ) : null}
 
@@ -203,6 +219,8 @@ export default function OfferDetailPage() {
       ) : null}
     </>
   )
+
+  const whySheet = <WhyShownSheet offer={why ? offer : null} direct={!user || !offer.eligible} onHideBrand={user ? () => void hideBrand() : undefined} onClose={() => setWhy(false)} />
 
   if (!isPhone) {
     return (
@@ -235,6 +253,7 @@ export default function OfferDetailPage() {
           </div>
         </main>
         {report.sheet}
+      {whySheet}
       </div>
     )
   }
@@ -283,6 +302,7 @@ export default function OfferDetailPage() {
         )}
       </div>
       {report.sheet}
+      {whySheet}
     </div>
   )
 }
