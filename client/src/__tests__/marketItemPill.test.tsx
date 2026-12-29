@@ -60,6 +60,9 @@ describe('every campaign in the list says it is promoted', () => {
   it('keeps the perk beside it, and a camp has no second name', async () => {
     h.kind = 'camp'
     draw(MarketRow, { perk: '15% off', objective: 'ask' })
+    // Before the kind is read: the perk, and not yet what it asks for.
+    expect(screen.getAllByText('15% off')).toHaveLength(2)
+    expect(screen.queryByText('Questions')).toBeNull()
     expect(await screen.findByText('Camp, promoted')).toBeInTheDocument()
     // Under the text on a phone, at the right on a computer.
     expect(screen.getAllByText('15% off')).toHaveLength(2)

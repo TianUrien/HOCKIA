@@ -108,8 +108,8 @@ export function MarketRow({ item, surface, detail, onOpen, onMenu }: { item: Mar
   const t = useBrandsT()
   const ref = useSeenOnce<HTMLDivElement>(() => trackItemImpression(item, surface))
   const read = useItemKind(item)
-  // Under the text on a phone, where beside it large text cut the title. A camp or a scholarship is already named by its line.
-  const pill = (className: string) => (item.kind === 'offer' ? <OfferPill className={className} perk={item.perk} objective={read?.kind ? null : item.objective} /> : null)
+  // Under the text on a phone, where beside it large text cut the title. A camp or a scholarship is already named by its line, so what it asks for waits for the kind.
+  const pill = (className: string) => (item.kind === 'offer' ? <OfferPill className={className} perk={item.perk} objective={!read || read.kind ? null : item.objective} /> : null)
   const about = detail ?? (item.body ? item.body.split(/[.\n]/)[0].trim() : null)
   return (
     <div ref={ref} className="flex items-center gap-3 rounded-[20px] bg-white p-3 shadow-[0_1px_2px_rgba(15,15,20,0.06)]" onContextMenu={(e) => { e.preventDefault(); onMenu() }} data-testid="market-row" data-kind={item.kind}>
@@ -132,7 +132,7 @@ export function MarketRow({ item, surface, detail, onOpen, onMenu }: { item: Mar
   )
 }
 
-/** "Not useful" / "Hide this brand", the same everywhere offers and products show. */
+/** "Not interested" / "Hide this brand", the same everywhere offers and products show. */
 export function ItemMenuSheet({ item, surface, onClose, onRemoved }: { item: MarketItem | null; surface: MarketSurface; onClose: () => void; onRemoved: (item: MarketItem, wholeBrand: boolean) => void }) {
   const t = useBrandsT()
   const run = async (hideBrand: boolean) => {

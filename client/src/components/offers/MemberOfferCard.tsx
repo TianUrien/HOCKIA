@@ -24,7 +24,7 @@ import { BrandLogo, OfferHero, PerkPill } from './OfferVisuals'
 
 /**
  * Member-facing offer cards (Figma "08 · Brands", P2): H1 / H1-no-image on
- * Home, the compact card under a Hockia AI answer (H3), and the "Not useful"
+ * Home, the compact card under a Hockia AI answer (H3), and the "Not interested"
  * fold with Undo and optional reasons (H2). Always labelled "From brands";
  * the reason line uses where the member lives and their role, never
  * nationality. No amber on these surfaces.

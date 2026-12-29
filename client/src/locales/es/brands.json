@@ -398,6 +398,8 @@
     }
   },
   "offersPage": {
+    "unread": "No se pudo cargar esta campaña. Revisa tu conexión e intenta de nuevo.",
+    "back": "Volver",
     "toasts": {
       "live": "Tu campaña ya está publicada.",
       "changesPublished": "Cambios publicados",
@@ -767,7 +769,7 @@
     "undo": "Deshacer",
     "whyPrompt": "Cuéntanos por qué (opcional, la marca solo ve totales)",
     "seeOffer": "Ver detalles",
-    "notUseful": "No es útil",
+    "notUseful": "No me interesa",
     "fromBrandsBy": "De marcas: {{brand}}",
     "fromBrands": "De marcas",
     "openOffer": "Abrir: {{title}}"
@@ -808,7 +810,7 @@
     "yourTitle": "Tu título",
     "whatMembersGet": "Lo que recibe cada integrante",
     "seeOffer": "Ver detalles",
-    "notUseful": "No es útil"
+    "notUseful": "No me interesa"
   },
   "offerEditor": {
     "titleEdit": "Editar campaña",

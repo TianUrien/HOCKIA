@@ -374,6 +374,8 @@
     }
   },
   "offersPage": {
+    "unread": "We could not load this campaign. Check your connection and try again.",
+    "back": "Back",
     "toasts": {
       "live": "Your campaign is live.",
       "changesPublished": "Changes published",
@@ -742,7 +744,7 @@
     "undo": "Undo",
     "whyPrompt": "Tell us why (optional, the brand only sees totals)",
     "seeOffer": "See details",
-    "notUseful": "Not useful",
+    "notUseful": "Not interested",
     "fromBrandsBy": "From brands: {{brand}}",
     "fromBrands": "From brands",
     "openOffer": "Open: {{title}}"
@@ -782,7 +784,7 @@
     "yourTitle": "Your title",
     "whatMembersGet": "What members get",
     "seeOffer": "See details",
-    "notUseful": "Not useful"
+    "notUseful": "Not interested"
   },
   "offerEditor": {
     "titleEdit": "Edit campaign",

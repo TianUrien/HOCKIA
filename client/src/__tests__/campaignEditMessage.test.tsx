@@ -4,7 +4,7 @@
  * live.", also for a paused campaign, which the server keeps paused.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
@@ -12,12 +12,12 @@ vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/trackDbEvent', () => ({ trackDbEvent: vi.fn() }))
 vi.mock('@/components/Header', () => ({ default: () => null }))
 vi.mock('@/components/hockiaAi/HockiaAiButton', () => ({ HockiaAiButton: () => null }))
-vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => h.phone }))
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
 vi.mock('@/hooks/useCountries', () => ({ useCountries: () => ({ countries: [], loading: false, error: null, getCountryById: () => undefined, getCountryByCode: () => undefined, isEuCountry: () => false }) }))
 vi.mock('@/hooks/useMyBrand', () => ({ useMyBrand: () => ({ brand: { name: 'Northline', open_to_partners: false }, isLoading: false }) }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: () => ({ user: { id: 'u1' }, profile: { role: 'brand' } }) }))
-vi.mock('@/lib/marketplace', async (orig) => ({ ...(await orig<typeof import('@/lib/marketplace')>()), fetchMyItemNeeds: () => h.needsRead.then(() => new Map([['d1', 'gear'], ['l1', 'gear'], ['p1', 'gear']])) , setOfferNeed: () => Promise.resolve() }))
+vi.mock('@/lib/marketplace', async (orig) => ({ ...(await orig<typeof import('@/lib/marketplace')>()), fetchMyItemNeeds: () => h.needsFail ? Promise.reject(new Error('down')) : h.needsRead.then(() => new Map([['d1', 'gear'], ['l1', 'gear'], ['p1', 'gear']])) , setOfferNeed: () => Promise.resolve() }))
 vi.mock('@/lib/campsAndBrands', async (orig) => ({ ...(await orig<typeof import('@/lib/campsAndBrands')>()), fetchMyCampaignKinds: () => Promise.resolve(new Map([['d1', 'camp'], ['l1', 'camp'], ['p1', 'camp']])), setCampaignKind: () => Promise.resolve() }))
 vi.mock('@/lib/campaignSteps', async (orig) => ({ ...(await orig<typeof import('@/lib/campaignSteps')>()), inferCampaignNeed: () => Promise.resolve({ need: 'gear' }) }))
 
@@ -29,7 +29,7 @@ const row = (id: string, status: string) => ({
   pending: null, pending_status: null, review_note: null, submitted_at: null, live_at: status === 'draft' ? null : ago, ended_at: null,
   created_at: ago, updated_at: ago, shown: 0, opened: 0, contacted: 0, not_useful: 0, store_visits: 0,
 })
-const h = vi.hoisted(() => ({ save: vi.fn(), needsRead: Promise.resolve() as Promise<void> }))
+const h = vi.hoisted(() => ({ save: vi.fn(), needsRead: Promise.resolve() as Promise<void>, needsFail: false, phone: true }))
 vi.mock('@/hooks/useBrandOffers', () => ({
   useMyBrandOffers: () => ({
     isLoading: false, isFetching: false, refetch: vi.fn(() => Promise.resolve()),
@@ -138,6 +138,24 @@ describe('phone editor and the message after it', () => {
       expect((await screen.findByTestId('campaign-need')).textContent).toContain('Gear')
     } finally { h.needsRead = Promise.resolve() }
   })
+
+  for (const [where, phone] of [['phone', true], ['computer', false]] as const) {
+    it(`${where}: a section that could not be read never opens the editor; Try again does`, async () => {
+      h.needsFail = true; h.phone = phone
+      try {
+        open('p1')
+        const box = await screen.findByTestId('offer-editor-unread', undefined, { timeout: 5000 })
+        expect(box.textContent).toContain('We could not load this campaign')
+        expect(screen.queryByTestId('offer-send')).toBeNull()
+        expect(screen.queryByTestId('campaign-need')).toBeNull()
+        h.needsFail = false
+        fireEvent.click(within(box).getByText('Try again'))
+        expect(await screen.findByTestId('offer-send', undefined, { timeout: 5000 })).toBeInTheDocument()
+        expect(screen.queryByTestId('offer-editor-unread')).toBeNull()
+        expect(h.save).not.toHaveBeenCalled()
+      } finally { h.needsFail = false; h.phone = true }
+    })
+  }
 })
 
 describe('the Edit line in the actions of a campaign', () => {

@@ -44,7 +44,7 @@ describe("Home's card says what the Camps & brands page says (design 2026-12-29)
     h.on = false; h.kind = 'camp'
     draw(<FeedOffer />)
     expect((await screen.findByTestId('member-offer-see')).textContent).toBe('See details')
-    expect(screen.getByTestId('member-offer-not-useful').textContent).toBe('Not useful')
+    expect(screen.getByTestId('member-offer-not-useful').textContent).toBe('Not interested')
   })
 })
 
