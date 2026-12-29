@@ -755,21 +755,15 @@ export function PostComposerModal({
           return
         }
 
-        // Content filter on optional caption
-        if (content.trim()) {
-          const filterResult = checkContent(content.trim())
-          if (!filterResult.allowed) { setError(filterResult.reason || t('composer.errors.blockedFallback')); return }
-        }
-
         setIsSubmitting(true)
         setError(null)
 
         try {
-          const postMedia = media.length > 0 ? media : null
+          // Only what the form shows. The free post's text and photos are not in it.
           const result = await createSigningPost(
             selectedPerson.id,
-            content.trim() || null,
-            postMedia,
+            null,
+            null,
             { role: signingRole, season: signingSeason },
           )
 
@@ -800,8 +794,8 @@ export function PostComposerModal({
               author_name: profile.full_name,
               author_avatar: profile.avatar_url,
               author_role: 'club',
-              content: content.trim() || `Welcome ${selectedPerson.full_name} to ${profile.full_name}!`,
-              images: postMedia,
+              content: `Welcome ${selectedPerson.full_name} to ${profile.full_name}!`,
+              images: null,
               like_count: 0,
               comment_count: 0,
               has_liked: false,
@@ -815,6 +809,18 @@ export function PostComposerModal({
           }
 
           clearDraft(user?.id, mode)
+          // The free post waits as a draft, with any photo that arrived meanwhile.
+          const session = sessionRef.current
+          const items = mediaRef.current
+          const written = session.aside ? session.asideText : getDraft(user?.id, 'post').content
+          if (session.aside && (written.trim() || items.length > 0)) {
+            // Back to the post, so the same signing cannot be announced twice.
+            setSelectedPerson(null)
+            setMode('post')
+            setAskingKeep(true)
+            return
+          }
+          persistDraft('post', written, items)
           setContent('')
           setMedia([])
           onClose()
@@ -825,7 +831,6 @@ export function PostComposerModal({
             isClubRole: true,
             authorRole: profile?.role,
             hasSelectedPerson: Boolean(selectedPerson),
-            hasMedia: media.length > 0,
           }, { feature: 'post_composer', submit_mode: 'signing' })
           setError(err instanceof Error ? err.message : t('composer.errors.signingFailed'))
         } finally {
@@ -1001,7 +1006,7 @@ export function PostComposerModal({
     } finally {
       setIsSubmitting(false)
     }
-  }, [content, media, mode, selectedClub, selectedPerson, customClubName, clubLogoUrl, isEdit, editingPost, createPost, createTransferPost, createSigningPost, updatePost, profile, onPostCreated, onClose, isSubmitting, user?.id, signingRole, signingSeason, t])
+  }, [content, media, mode, selectedClub, selectedPerson, customClubName, clubLogoUrl, isEdit, editingPost, createPost, createTransferPost, createSigningPost, updatePost, profile, onPostCreated, onClose, isSubmitting, user?.id, signingRole, signingSeason, t, persistDraft])
 
   if (!isOpen) return null
 
