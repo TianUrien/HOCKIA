@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
@@ -8,7 +8,7 @@ vi.mock('@/lib/nativeUi', () => ({ setStatusBarForBackground: (tone: string) => 
 vi.mock('@/lib/afterPaint', () => ({ afterPaint: (fn: () => void) => { fn(); return () => {} } }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/components/Header', () => ({ default: () => null }))
-vi.mock('@/components/safety/MoreMenu', () => ({ MoreMenu: () => null }))
+vi.mock('@/components/safety/MoreMenu', () => ({ MoreMenu: ({ testId }: { testId: string }) => <button type="button" data-testid={testId} /> }))
 vi.mock('@/components/safety/useReportAction', () => ({ useReportAction: () => ({ open: vi.fn(), sheet: null, item: null }) }))
 vi.mock('@/hooks/useFollowBrand', () => ({ useFollowBrand: () => ({ isFollowing: false, toggle: vi.fn(), isPending: false }) }))
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
@@ -99,5 +99,35 @@ describe('campaign page from a shared link', () => {
     known()
     expect(await screen.findByText('Ask Northline')).toBeInTheDocument()
     expect(screen.queryByText('Go to store')).toBeNull()
+  })
+})
+
+/** The close button and the three dots (where Report lives) left with the photo (design 2026-12-29). */
+describe('campaign page on a phone: close and actions stay on screen', () => {
+  it('glass over the photo, the white bar with the title once it has passed, and back', async () => {
+    draw()
+    await screen.findByTestId('offer-detail')
+    const glass = screen.getByTestId('offer-cover-controls')
+    const bar = screen.getByTestId('offer-top-bar')
+    const cover = glass.previousElementSibling as HTMLElement
+    const box = (top: number, height: number) => () => ({ top, bottom: top + height, left: 0, right: 390, width: 390, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    glass.getBoundingClientRect = box(59, 44)
+    const scrollTo = (y: number) => { cover.getBoundingClientRect = box(-y, 250); fireEvent.scroll(document) }
+    // The first measure in jsdom is all zeros; the photo rests at the top either way.
+    scrollTo(0)
+    scrollTo(146)
+    expect(bar).toHaveAttribute('inert')
+    expect(glass).not.toHaveAttribute('inert')
+    expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'false')
+    scrollTo(147)
+    expect(bar).not.toHaveAttribute('inert')
+    expect(bar).toHaveTextContent('Health insurance for players moving to Europe')
+    expect(bar).toContainElement(screen.getByTestId('offer-detail-bar-more'))
+    expect(bar).toContainElement(screen.getByTestId('offer-top-bar-close'))
+    expect(glass).toHaveAttribute('inert')
+    expect(screen.getByTestId('cover-status-strip')).toHaveAttribute('data-past', 'true')
+    scrollTo(146)
+    expect(bar).toHaveAttribute('inert')
+    expect(glass).not.toHaveAttribute('inert')
   })
 })

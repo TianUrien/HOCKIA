@@ -51,7 +51,11 @@ vi.mock('@/hooks/useWorldClubLogo', () => ({ getPlayerLeagueName: () => null }))
 vi.mock('@/lib/nativeUi', () => ({ setStatusBarForBackground: mocks.statusBar }))
 vi.mock('@/lib/haptics', () => ({ hapticLight: vi.fn(() => Promise.resolve()), hapticSelection: vi.fn(() => Promise.resolve()) }))
 vi.mock('@/lib/squircle', () => ({ useSquircle: vi.fn() }))
-vi.mock('@/components/ProfileActionMenu', () => ({ default: () => <button type="button" aria-label="More options" /> }))
+// The real menu draws its report sheet elsewhere in the page; React still sends its touches to the deck.
+vi.mock('@/components/ProfileActionMenu', async () => {
+  const { createPortal } = await import('react-dom')
+  return { default: () => <><button type="button" aria-label="More options" />{createPortal(<div data-testid="sheet-over-deck" />, document.body)}</> }
+})
 vi.mock('@/components/SignInPromptModal', () => ({ default: () => null }))
 vi.mock('@/components/profile/ClubViewCards', () => ({ ShortlistRoleSheet: () => null }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate, useLocation: () => ({ pathname: '/community', search: '', key: 'k1' }) }))
@@ -103,6 +107,27 @@ describe('Community preview: vertical deck on phones', () => {
     expect(card.getByTestId('member-preview-friend')).toHaveTextContent('Add friend')
     expect(card.getByTestId('member-preview-message')).toBeInTheDocument()
     expect(mocks.trackDbEvent).toHaveBeenCalledWith('member_preview_open', 'profile', 'm1', expect.objectContaining({ source: 'grid' }))
+  })
+
+  // Fault 90: scrolling the report's reasons turned the profile behind and then closed everything.
+  it('a drag on a sheet over the deck never moves the deck; the same drag on the deck does', () => {
+    const onClose = vi.fn()
+    renderDeck(onClose)
+    const drag = (el: Element, from: number, to: number) => {
+      fireEvent.touchStart(el, { touches: [{ clientX: 180, clientY: from }] })
+      fireEvent.touchMove(el, { touches: [{ clientX: 180, clientY: (from + to) / 2 }] })
+      fireEvent.touchMove(el, { touches: [{ clientX: 180, clientY: to }] })
+      fireEvent.touchEnd(el)
+    }
+    const name = () => within(activeCard()).getByRole('heading', { level: 2 })
+    const sheet = screen.getAllByTestId('sheet-over-deck')[0]
+    drag(sheet, 600, 200)
+    expect(name()).toHaveTextContent('Ana Ruiz')
+    drag(sheet, 200, 700) // down on the first page is what closes the deck
+    expect(name()).toHaveTextContent('Ana Ruiz')
+    expect(onClose).not.toHaveBeenCalled()
+    drag(name(), 600, 200)
+    expect(name()).toHaveTextContent('Bea Soto')
   })
 
   it('"More" opens the details panel with Plays at, nationalities, references and highlights', () => {
