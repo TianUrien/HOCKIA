@@ -43,7 +43,6 @@ describe('shared chip tones (audit A4)', () => {
   it.each([
     'components/ui/Chip.tsx',
     'components/profile/v2/ProfileChrome.tsx',
-    'components/home/PostComposerModal.tsx',
     'components/community/CommunitySegments.tsx',
     'components/search/SearchOverlay.tsx',
     'components/profile/PublicConnectionsPage.tsx',
@@ -56,6 +55,12 @@ describe('shared chip tones (audit A4)', () => {
     expect(s).toContain('chipTone(')
     expect(s).not.toMatch(/\? 'bg-ink-1 text-white'|active === item\.id \? 'bg-ink-1/)
     expect(s).not.toMatch(/\? 'bg-hockia-primary text-white'/)
+  })
+
+  it('the post editor uses the shared chip itself', () => {
+    const s = src('components/home/PostComposerModal.tsx')
+    expect(s).toContain('<Chip')
+    expect(s).not.toMatch(/rounded-full px-3 text-secondary font-semibold/)
   })
 
   it('a World league switches Women and Men with the shared segmented control', () => {

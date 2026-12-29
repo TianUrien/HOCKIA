@@ -226,20 +226,14 @@
   "comments": {
     "commentCount_one": "{{count}} comment",
     "commentCount_other": "{{count}} comments",
-    "answerCount_one": "{{count}} answer",
-    "answerCount_other": "{{count}} answers",
     "viewAllComments_one": "View all {{count}} comment",
     "viewAllComments_other": "View all {{count}} comments",
-    "viewAllAnswers_one": "View all {{count}} answer",
-    "viewAllAnswers_other": "View all {{count}} answers",
     "blockedFallback": "Content violates community guidelines.",
     "unnamedAuthor": "Member",
     "delete": "Delete",
     "report": "Report",
     "loading": "Loading…",
-    "answerPlaceholder": "Write an answer",
     "commentPlaceholder": "Add a comment",
-    "sendAnswer": "Post answer",
     "sendComment": "Post comment"
   },
   "composerStrip": {
@@ -247,19 +241,15 @@
     "addMedia": "Add a photo or video"
   },
   "interactions": {
-    "answerCount_one": "{{count}} answer",
-    "answerCount_other": "{{count}} answers",
     "like": "Like",
     "unlike": "Unlike",
     "likeWithCount_one": "Like, {{count}} like",
     "likeWithCount_other": "Like, {{count}} likes",
     "unlikeWithCount_one": "Unlike, {{count}} like",
     "unlikeWithCount_other": "Unlike, {{count}} likes",
-    "answersAria": "Answers, {{total}}",
     "commentsAriaWithTotal": "Comments, {{total}}",
     "commentsAria": "Comments",
-    "share": "Share",
-    "answer": "Answer"
+    "share": "Share"
   },
   "mediaUploader": {
     "videoAlt": "Video {{number}}",
@@ -393,27 +383,21 @@
       "edit": "Edit post",
       "signing": "Announce new signing",
       "transfer": "Announce transfer",
-      "question": "Ask a question",
       "post": "Create post"
     },
     "cancel": "Cancel",
     "submitAria": {
       "save": "Save changes",
       "announce": "Announce",
-      "ask": "Ask",
       "publish": "Publish post"
     },
     "submit": {
       "save": "Save",
       "announce": "Announce",
-      "ask": "Ask",
       "post": "Post"
     },
     "audience": "Everyone on Hockia",
     "kind": {
-      "groupAria": "Post type",
-      "post": "Post",
-      "question": "Question",
       "signing": "New signing"
     },
     "signing": {
@@ -451,8 +435,7 @@
     },
     "placeholder": {
       "signing": "Share something about this signing... (optional)",
-      "transfer": "Share something about your transfer... (optional)",
-      "question": "What do you want to ask?"
+      "transfer": "Share something about your transfer... (optional)"
     },
     "footer": {
       "announcing": "Announcing...",
@@ -542,25 +525,16 @@
     "post": {
       "linkCopied": "Link copied to clipboard",
       "shareFailed": "Could not share this post",
-      "editQuestion": "Edit question",
       "editPost": "Edit post",
-      "deleteQuestion": "Delete question",
       "deletePost": "Delete post",
       "menuLabel": "Post options",
       "seeMore": "See more",
-      "questionBadge": "Question",
-      "openQuestion": "Open question",
       "altBy": "Post by {{name}}",
       "alt": "Post image",
-      "seeAllAnswers": "See all answers",
       "unnamedMember": "Member",
-      "topAnswerLabel": "Top answer",
       "unknownAuthor": "Unknown",
-      "deleteQuestionTitle": "Delete this question?",
       "deletePostTitle": "Delete this post?",
-      "deleteQuestionBody": "The question and its answers will be removed permanently. This can't be undone.",
       "deletePostBody": "The post and its comments and likes will be removed permanently. This can't be undone.",
-      "deleteQuestionConfirm": "Delete question",
       "deletePostConfirm": "Delete post"
     }
   },

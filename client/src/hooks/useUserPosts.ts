@@ -79,7 +79,6 @@ export function useUserPosts() {
   const createPost = useCallback(async (
     content: string,
     images?: PostImage[] | null,
-    postType: 'text' | 'question' = 'text',
   ): Promise<PostResult> => {
     try {
       const { data, error } = await withTimeout(
@@ -87,7 +86,8 @@ export function useUserPosts() {
         async () => await supabase.rpc('create_user_post', {
           p_content: content,
           p_images: (images && images.length > 0 ? images : null) as unknown as undefined,
-          p_post_type: postType,
+          // Always a plain post. The server still accepts 'question' from older apps.
+          p_post_type: 'text',
         }),
         15_000
       )
@@ -96,7 +96,7 @@ export function useUserPosts() {
 
       const result = data as unknown as PostResult
       if (result.success && result.post_id) {
-        trackDbEvent('post_create', 'post', result.post_id, { type: postType === 'question' ? 'question' : 'user' })
+        trackDbEvent('post_create', 'post', result.post_id, { type: 'user' })
         invalidatePostQueriesAfterCreate()
         void refreshAuthProfile()
       }
