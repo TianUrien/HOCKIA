@@ -683,7 +683,9 @@
       "title": "Photo Gallery",
       "description": "Manage your club photos",
       "empty": "No photos yet",
-      "add": "Add Photos"
+      "add": "Add Photos",
+      "coverTooSmallNext": "Your first photo is too small for the cover, so we show the next one. Add a larger version to use it.",
+      "coverTooSmallNone": "Your photos are too small for the cover, so we show your club colours. Add a larger one."
     },
     "profile": {
       "title": "Gallery",

@@ -703,7 +703,9 @@
       "title": "Galería de fotos",
       "description": "Gestiona las fotos de tu club",
       "empty": "Todavía no hay fotos",
-      "add": "Agregar fotos"
+      "add": "Agregar fotos",
+      "coverTooSmallNext": "Tu primera foto es demasiado pequeña para la portada, así que mostramos la siguiente. Agrega una versión más grande para usarla.",
+      "coverTooSmallNone": "Tus fotos son demasiado pequeñas para la portada, así que mostramos los colores de tu club. Agrega una más grande."
     },
     "profile": {
       "title": "Galería",

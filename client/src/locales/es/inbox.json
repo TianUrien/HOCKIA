@@ -595,11 +595,13 @@
       "thanks": "Gracias. Lo vamos a revisar.",
       "reasons": {
         "spam": "Spam o estafa",
+        "moneyRequest": "Pidió dinero",
         "impersonation": "Cuenta falsa o suplantación de identidad",
         "harassment": "Acoso u hostigamiento",
         "inappropriateContent": "Contenido inapropiado",
         "hateSpeech": "Discurso de odio",
         "violence": "Violencia o amenazas",
+        "minorInvolved": "Involucra a alguien menor de 18",
         "misinformation": "Información falsa",
         "other": "Otro motivo"
       },

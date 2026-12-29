@@ -58,6 +58,7 @@ const RecruiterFitExplain = lazyWithRetry(() => import('@/components/recruiting/
 import { FitBadge } from '@/components/ui/FitBadge'
 import { countryLabel } from '@/i18n/countryNames'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { isLowResCover } from '@/lib/coverQuality'
 import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 /**
@@ -641,7 +642,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
                 // Clubs: a small media upload (often the logo) goes blurry at
                 // this size; below the spec's 600 px it is skipped, like the card.
                 onLoad={(e) => {
-                  if (isClub && e.currentTarget.naturalWidth > 0 && e.currentTarget.naturalWidth < 600) setFailed((s) => new Set(s).add(current))
+                  if (isClub && isLowResCover(e.currentTarget.naturalWidth)) setFailed((s) => new Set(s).add(current))
                   else setShownSrc(current)
                 }}
               />
@@ -1312,7 +1313,7 @@ function ImmersivePage(p: ImmersivePageProps) {
             decoding="async"
             onError={() => p.markFailed(p.current!)}
             onLoad={(e) => {
-              if (p.isClub && e.currentTarget.naturalWidth > 0 && e.currentTarget.naturalWidth < 600) p.markFailed(p.current!)
+              if (p.isClub && isLowResCover(e.currentTarget.naturalWidth)) p.markFailed(p.current!)
               else p.setShownSrc(p.current!)
             }}
           />
@@ -1521,7 +1522,7 @@ function DesktopPage(p: ImmersivePageProps) {
             decoding="async"
             onError={() => p.markFailed(p.current!)}
             onLoad={(e) => {
-              if (p.isClub && e.currentTarget.naturalWidth > 0 && e.currentTarget.naturalWidth < 600) p.markFailed(p.current!)
+              if (p.isClub && isLowResCover(e.currentTarget.naturalWidth)) p.markFailed(p.current!)
               else p.setShownSrc(p.current!)
             }}
           />

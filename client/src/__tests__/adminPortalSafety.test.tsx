@@ -45,7 +45,7 @@ const READY: SafetyData = {
   blocks: { by_admin: 2, by_admin_with_reason: 2, member_blocked_accounts: 4, member_blocked_accounts_30d: 2, member_blocks: 5, reasons: { no_contact: 1, none: 4 } },
   totals: { takedowns_90d: 0, frozen_minors: 57, waitlist: 7, terms_version: '1.1', terms_not_accepted: 234 },
   controls: { publishers_open: 36, publishers_unverified: 36, left_bad_experience_90d: 0 },
-  legal: { reviewed: 0, reviewed_in_time: 0, median_review_hours: null, violence_reports: 0, reports_total: 3 },
+  legal: { reviewed: 0, reviewed_in_time: 0, median_review_hours: null, violence_reports: 0, minor_reports: 0, reports_total: 3 },
 }
 
 const DETAIL: ReportDetail = {
@@ -95,6 +95,11 @@ describe('a waiting report, in words', () => {
   })
   it('a serious one inside its day says the hours', () => {
     expect(reportRow({ category: 'violence', place: 'chat', serious: true, created_at: '2026-12-24T15:00:00Z' }, READ_AT).detail).toBe('Reportaron un chat. Llegó hace 5 horas. Límite: 24 horas.')
+  })
+  it('money and minors have their own words', () => {
+    const at = { place: 'chat' as const, serious: true, created_at: '2026-12-24T15:00:00Z' }
+    expect(reportRow({ category: 'minor_involved', ...at }, READ_AT).title).toBe('Involucra a alguien menor de 18')
+    expect(reportRow({ category: 'money_request', ...at }, READ_AT).title).toBe('Pidió dinero')
   })
   it('exactly at the limit is still in time', () => {
     expect(reportRow({ category: 'violence', place: 'profile', serious: true, created_at: '2026-12-23T20:00:00Z' }, READ_AT).late).toBe(false)
@@ -150,7 +155,10 @@ describe('totals for Legal', () => {
     expect(text).toContain('Clubes y entrenadores sin verificar con una oportunidad abierta: 36 de 36')
     expect(text).toContain('Comparten dispositivo con una cuenta bloqueada: 0')
     expect(text).toContain('Comparten solo la red con una cuenta bloqueada: 2')
-    expect(text).toContain('Los reportes sobre menores o pedidos de dinero no tienen motivo propio. Pueden estar en cualquier otro.')
+    expect(text).toContain('Reportes que dicen que hay un menor: 0')
+    // The database before 20270115100000 does not send it.
+    expect(legalTotals({ ...READY, legal: { ...READY.legal!, minor_reports: undefined } }, null)).toContain('Reportes que dicen que hay un menor: No se pudo leer')
+    expect(legalTotals({ ...READY, legal: { ...READY.legal!, minor_reports: 2 } }, null)).toContain('Reportes que dicen que hay un menor: 2')
     expect(text).toContain('(UTC)')
     expect(text).not.toContain('Cuenta Reportada')
   })
