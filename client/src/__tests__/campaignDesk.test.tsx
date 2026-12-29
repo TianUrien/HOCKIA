@@ -122,7 +122,7 @@ describe('campaigns inside Hockia AI', () => {
     renderDesk()
     const card = screen.getByTestId('hockia-ai-campaign-card')
     expect(within(card).getByTestId('hockia-ai-campaign-number').textContent).toBe('Fewer than 5')
-    expect(within(card).getByTestId('hockia-ai-campaign-cells').textContent).toBe('Shown to40OpenedFewer than 5Not useful0')
+    expect(within(card).getByTestId('hockia-ai-campaign-cells').textContent).toBe('Shown to40OpenedFewer than 5Not interested0')
     expect(within(card).getByTestId('hockia-ai-campaign-reading').textContent).toBe('Shown to 40 members so far; fewer than 5 opened it.')
   })
 

@@ -159,7 +159,7 @@ export function CampaignChatCard({ offer, onGo }: { offer: BrandOffer; onGo: (to
           <div className="mt-3 grid grid-cols-3 gap-2" data-testid="hockia-ai-campaign-cells">
             {cells.map((c) => (
               <div key={c.key} className="rounded-[12px] bg-surface-subtle px-2.5 py-2">
-                <p className="truncate text-caption text-ink-2">{c.label}</p>
+                <p className="break-words text-caption text-ink-2">{c.label}</p>
                 <p className="truncate text-body font-semibold text-ink-1">{campaignCount(c.n)}</p>
               </div>
             ))}

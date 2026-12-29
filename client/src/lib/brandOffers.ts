@@ -217,7 +217,7 @@ export function liveLimitLine(offers: Pick<BrandOffer, 'status'>[]): string {
   return tBrands('offers.liveLimitLine', { live: brandCount(liveCount(offers)), limit: OFFER_LIVE_LIMIT })
 }
 
-/** "158 shown · 31 opened · 12 went to your website · 5 contacted" (+ "· 2 not useful" when any). */
+/** "158 shown · 31 opened · 12 went to your website · 5 wrote to you" (+ "· 6 not interested" when any). */
 export function offerCountsLine(o: Pick<BrandOffer, 'shown' | 'opened' | 'contacted'> & Partial<Pick<BrandOffer, 'store_visits' | 'not_useful' | 'code_copies' | 'objective'>>): string {
   // Under five members, exact counts would say what one person did (founder 2026-11-21).
   if (isSmallAudience(o)) return tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })
@@ -232,7 +232,7 @@ export function offerCountsLine(o: Pick<BrandOffer, 'shown' | 'opened' | 'contac
   ].filter(Boolean).join(', ')
 }
 
-function countPart(key: 'shown' | 'opened' | 'storeVisits' | 'codeCopies' | 'contacted' | 'wrote' | 'notUseful', n: number): string {
+function countPart(key: 'shown' | 'opened' | 'storeVisits' | 'codeCopies' | 'contacted' | 'notUseful', n: number): string {
   // "fewer than 5 opened": the masked form takes the plural.
   return tBrands(`offers.counts.${key}`, { count: isFewer(n) ? SMALL_AUDIENCE : n, n: countInLine(n) })
 }
@@ -419,10 +419,10 @@ export function offerShortLine(o: BrandOffer, now: Date = new Date()): string {
       : ([
           { key: 'shown', n: o.shown },
           // A camp or a scholarship is judged by who wrote (design 2026-12-29).
-          ...(o.kind ? [{ key: 'wrote', n: o.contacted }] : []),
+          ...(o.kind ? [{ key: 'contacted', n: o.contacted }] : []),
           { key: 'storeVisits', n: o.store_visits ?? 0 },
           ...(o.kind ? [] : [{ key: 'contacted', n: o.contacted }]),
-        ] as { key: 'shown' | 'storeVisits' | 'contacted' | 'wrote'; n: number }[])
+        ] as { key: 'shown' | 'storeVisits' | 'contacted'; n: number }[])
           .filter((p) => p.n > 0)
           .slice(0, 2)
           .map((p) => countPart(p.key, p.n))

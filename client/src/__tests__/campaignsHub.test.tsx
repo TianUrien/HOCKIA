@@ -106,13 +106,13 @@ describe('Campaigns and results on the phone (Create with Hockia AI, slice 4)', 
   })
 
   it('short line: contacted instead of the store when the campaign has no store link; the small-audience mask stays', () => {
-    expect(offerShortLine(offer({ objective: 'ask', store_visits: 0, shown: 96, contacted: 5 } as Partial<BrandOffer>))).toBe('96 shown, 5 contacted')
+    expect(offerShortLine(offer({ objective: 'ask', store_visits: 0, shown: 96, contacted: 5 } as Partial<BrandOffer>))).toBe('96 shown, 5 wrote to you')
     expect(offerShortLine(offer({ shown: 2, opened: 1, contacted: 0 }))).toBe('Fewer than 5 members have seen it')
     expect(hubOrder(offer({ status: 'live', pending_status: 'not_approved' }))).toBe(3)
     // No zeros, at most two numbers; nothing at all says so.
     const ended = { status: 'ended', ended_at: '2026-11-11T10:00:00Z', live_at: '2026-10-01T00:00:00Z' } as Partial<BrandOffer>
     expect(offerShortLine(offer({ ...ended, shown: 0, opened: 0, store_visits: 0, contacted: 0 }))).toBe('Ended 11 Nov. No member saw it.')
-    expect(offerShortLine(offer({ ...ended, shown: 96, store_visits: 0, contacted: 7 }))).toBe('Ended 11 Nov. 96 shown, 7 contacted.')
+    expect(offerShortLine(offer({ ...ended, shown: 96, store_visits: 0, contacted: 7 }))).toBe('Ended 11 Nov. 96 shown, 7 wrote to you.')
     expect(offerShortLine(offer({ ...ended, shown: 96, store_visits: 12, contacted: 7 }))).toBe('Ended 11 Nov. 96 shown, 12 went to your website.')
     expect(offerShortLine(offer({ shown: 0, opened: 0, store_visits: 0, contacted: 0, ends_at: null }))).toBe('No member has seen it yet')
   })

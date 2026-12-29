@@ -40,8 +40,8 @@ describe('the one number follows the objective', () => {
   })
 
   it('the list row of a question campaign does not talk about a store', () => {
-    expect(offerCountsLine({ shown: 8, opened: 6, contacted: 5, store_visits: 0, objective: 'ask' })).toBe('8 shown, 6 opened, 5 contacted')
-    expect(offerCountsLine({ shown: 8, opened: 6, contacted: 5, store_visits: 0, objective: 'offer' })).toBe('8 shown, 6 opened, 0 went to your website, 5 contacted')
+    expect(offerCountsLine({ shown: 8, opened: 6, contacted: 5, store_visits: 0, objective: 'ask' })).toBe('8 shown, 6 opened, 5 wrote to you')
+    expect(offerCountsLine({ shown: 8, opened: 6, contacted: 5, store_visits: 0, objective: 'offer' })).toBe('8 shown, 6 opened, 0 went to your website, 5 wrote to you')
   })
 
   it('counts the days it ran from the day it went live', () => {
@@ -75,7 +75,7 @@ describe('campaign report', () => {
     // The list row and the ended line follow the same rule.
     expect(offerCountsLine({ shown: 3, opened: 1, contacted: 1, not_useful: 1 })).toBe('Fewer than 5 members have seen it')
     expect(offerStatusLine(campaign({ status: 'ended', shown: 1, opened: 1, contacted: 0, ended_at: '2026-11-15T00:00:00Z' }))).toContain('Fewer than 5 members have seen it')
-    expect(offerCountsLine({ shown: 5, opened: 5, contacted: 5, objective: 'ask' })).toBe('5 shown, 5 opened, 5 contacted')
+    expect(offerCountsLine({ shown: 5, opened: 5, contacted: 5, objective: 'ask' })).toBe('5 shown, 5 opened, 5 wrote to you')
   })
 
   it('every per-campaign total from 1 to 4 reads "Fewer than 5": the number, each row, the list row and the closing sentence', () => {
@@ -89,7 +89,7 @@ describe('campaign report', () => {
     expect(rows.querySelector('[data-row="contacted"]')?.textContent).toBe('Wrote to youFewer than 5')
     // A zero beside an audience of five or more cannot be traced to a person.
     expect(rows.querySelector('[data-row="notUseful"]')?.textContent).toBe('Not interested0')
-    expect(offerCountsLine({ shown: 40, opened: 4, contacted: 3, store_visits: 0, objective: 'ask' })).toBe('40 shown, fewer than 5 opened, fewer than 5 contacted')
+    expect(offerCountsLine({ shown: 40, opened: 4, contacted: 3, store_visits: 0, objective: 'ask' })).toBe('40 shown, fewer than 5 opened, fewer than 5 wrote to you')
     expect(closingLine({ shown: 40, opened: 4 }, 14, { key: 'asked', n: 3 })).toBe('It ran 14 days. It was shown to 40 members and fewer than 5 opened it. Fewer than 5 wrote to you.')
     expect(closingLine({ shown: 40, opened: 12 }, 14, { key: 'store', n: 2 })).toBe('It ran 14 days. It was shown to 40 members and 12 opened it. Fewer than 5 went to your website.')
   })
