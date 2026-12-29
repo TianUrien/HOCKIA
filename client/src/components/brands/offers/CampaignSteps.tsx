@@ -655,6 +655,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
                 onSkip={() => answered(openQuestion.key, 'skip')}
               />
             ) : <ReviseBar onRevise={revise} testId="campaign-revise" />}
+            <p className="mb-2.5 text-caption text-ink-2" data-testid="campaign-rules">{t('offerEditor.rules')}</p>
             <Button className="h-[52px] w-full rounded-full" onClick={publish} loading={publishing} disabled={publishing || ownMissing} data-testid="offer-send">
               {t('offerEditor.publish')}
             </Button>
@@ -668,6 +669,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
           <Button className="h-[52px] w-full rounded-full" onClick={next} data-testid="campaign-continue">{t('campaignSteps.continue')}</Button>
         ) : (
           <>
+            <p className="mb-2.5 text-caption text-ink-2" data-testid="campaign-rules">{t('offerEditor.rules')}</p>
             <Button className="h-[52px] w-full rounded-full" onClick={publish} loading={publishing} disabled={publishing} data-testid="offer-send">
               {campaignSubmitCopy(offer?.status).button}
             </Button>

@@ -219,6 +219,6 @@ describe('campaign preview in the three places a member meets it', () => {
   it('opens on the Home card', () => {
     render(<CampaignPreview fields={{ ...fields, objective: 'ask' }} brandName="Northline" />)
     expect(screen.getByTestId('offer-preview')).toBeTruthy()
-    expect(screen.getByTestId('campaign-preview-note').textContent).toBe('On Home, after the first post, for members it is for.')
+    expect(screen.getByTestId('campaign-preview-note').textContent).toBe('On Home, after a few posts, for members it is for.')
   })
 })
