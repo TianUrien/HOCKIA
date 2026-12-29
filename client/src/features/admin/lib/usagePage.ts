@@ -144,7 +144,7 @@ export function pushSection(p: NonNullable<UsageData['push']>): { title: string;
     all: measured.length === 2 ? all : null,
     chip: low?.tone === 'red' ? { tone: 'red', say: `Pocas en ${low.name}`, brief: 'Pocas' } : low?.tone === 'yellow' ? { tone: 'yellow', say: `Menos en ${low.name}`, brief: 'Menos' } : null,
     rows,
-    todo: low?.tone === 'red' ? `revisar cómo pide permiso la app en ${low.name}.` : null,
+    todo: low?.tone !== 'red' ? null : low.name === 'Android' ? 'la versión 1.32 lo arregla. Mira si sube en los próximos días.' : 'revisar cómo pide permiso la app en iPhone.',
   }
 }
 

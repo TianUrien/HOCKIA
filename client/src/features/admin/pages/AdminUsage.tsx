@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { getToday, getUsage } from '../api/portalApi'
 import { MIN_CASES, blockLabels, n, type TodayData } from '../lib/portal'
 import { USAGE_EXPLAIN as WHY, aiSection, chatsSection, deletedSection, doingSection, openedLine, pushSection, weeksSection, type UsageData } from '../lib/usagePage'
+import { otherRateNote } from '../lib/usageDetails'
 import { Chip, ColourLegend, CompareTable, PageState, RateBars, RowBars, ShareBars, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
 import { Before, ReturnCard } from '../components/portal/ReturnCard'
 import { GoToSpot } from '../components/portal/GoToSpot'
@@ -41,7 +42,7 @@ function Ready({ d, today }: Read) {
     <>
       <ColourLegend />
       <div className="grid grid-cols-1 gap-[18px]">
-        <ReturnCard rows={d.return} pending={today?.return ?? null} more="/admin/usage/retention" />
+        <ReturnCard rows={d.return} pending={today?.return ?? null} more="/admin/usage/retention" under={otherRateNote(today?.return ?? null)} />
         <div className={pair}><Weeks weeks={d.weeks} /><Chats c={d.chats} /></div>
         <DoingCard d={d.doing} before={d.doing_before} />
         <div className={pair}><Push p={d.push} /><Ai a={d.ai} opened={d.doing?.ai ?? null} /></div>
