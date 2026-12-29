@@ -69,6 +69,31 @@ export interface KindState { status: 'ok' | 'loading' | 'failed'; value?: PostKi
 /** Where members find it, by what it is (design 2026-12-29). Before Hockia AI's guess, after the brand's own choice. */
 export const needByKind = (kind: PostKind | null | undefined): Need | null => (kind === 'camp' ? 'training_recovery' : kind === 'scholarship' || kind === 'scholarship_advice' ? 'moving_abroad' : null)
 
+/**
+ * What the editor asks for in the photo, the title and the text. A camp or a
+ * scholarship asks for dates, place and price; the brand's own products and an
+ * ambassador search keep the texts of their goal (founder 2026-12-29).
+ */
+export function editorTexts(objective: OfferObjective | null | undefined, kind: PostKind | null | undefined) {
+  if (objective !== 'ambassador' && kind && kind !== 'brand') {
+    return {
+      photoHint: tBrands(`offerEditor.byKind.photoHint.${kind}`),
+      title: tBrands(`offerEditor.byKind.title.${kind}`),
+      bodyLabel: tBrands(`offerEditor.byKind.bodyLabel.${kind}`),
+      body: tBrands(`offerEditor.byKind.body.${kind}`),
+      bodyHint: tBrands(`offerEditor.byKind.bodyHint.${kind}`),
+    }
+  }
+  const goal = objective ?? 'offer'
+  return {
+    photoHint: tBrands('offerEditor.photoHint'),
+    title: tBrands(`offerEditor.titlePlaceholders.${goal}`),
+    bodyLabel: tBrands(goal === 'ask' ? 'offerEditor.bodyLabelAsk' : 'offerEditor.bodyLabel'),
+    body: tBrands(`offerEditor.bodyPlaceholders.${goal}`),
+    bodyHint: tBrands(goal === 'ask' ? 'offerEditor.bodyHintAsk' : 'offerEditor.bodyHint'),
+  }
+}
+
 /** What stops publishing, in the brand's words; null when nothing does. */
 export const kindProblem = (k: KindState): string | null => (k.status !== 'ok' ? tBrands('camps.kindUnread') : k.value ? null : tBrands('camps.kindMissing'))
 

@@ -109,3 +109,17 @@ describe('campaign editor', () => {
     expect(days(end.max, today())).toBe(15)
   })
 })
+
+describe('the computer editor asks for the right things by kind (founder 2026-12-29)', () => {
+  it('a camp: dates, place and price', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OfferEditor offer={null} initial={{ ...EMPTY_OFFER, objective: 'ask' }} brandName="Northline" userId="u1" saving={null} kind={{ status: 'ok', value: 'camp' }} onKindChange={() => undefined} onSave={vi.fn()} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByLabelText('About the camp').getAttribute('placeholder')).toContain('€450')
+    expect(screen.getByPlaceholderText('Summer camp in Antwerp')).toBeTruthy()
+    expect(document.body.textContent).toContain('Say the dates, the place, the full price and what it includes.')
+    expect(document.body.textContent).toContain('A real photo of the camp or the place.')
+  })
+})

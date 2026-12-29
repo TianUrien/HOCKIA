@@ -35,7 +35,7 @@ import {
 import { draftCampaign } from '@/lib/campaignDraft'
 import { formFillToast } from '@/lib/postRoleAi'
 import { KindPicker } from '@/components/camps/KindPicker'
-import { kindProblem, needByKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
+import { editorTexts, kindProblem, needByKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { NEEDS, needLabel, type Need } from '@/lib/marketplace'
 import {
   audienceEmpty,
@@ -378,7 +378,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   const placeText = !f.everywhere && f.country_ids.length ? names(f.country_ids).join(', ') : t('offerEditor.everywhere')
 
   const claim = unprovableClaim(`${f.title ?? ''} ${f.body ?? ''}`)
-  const objKey = f.objective ?? 'offer'
+  const texts = editorTexts(f.objective, kind.value)
   const hint = (id: string, text: string, errors: string[] = []) => (
     errors.length
       ? <p className="mt-1.5 text-caption text-status-danger">{errors.join(' ')}</p>
@@ -462,7 +462,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
               ) : (
                 <p className="text-body font-semibold text-ink-1">{needsLink ? t('campaignSteps.check.ownDoneTwo') : t('campaignSteps.check.ownDoneOne')}</p>
               )}
-              <PhotoField url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
+              <PhotoField hint={texts.photoHint} url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
               {needsLink ? (
                 <div>
                   <label htmlFor="campaign-check-link" className={fieldLabel}>{byKind ? t('campaignSteps.websiteLabel') : t('campaignSteps.linkLabel')}</label>
@@ -512,16 +512,16 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         {step === 2 ? (
           <div className="space-y-6">
             <div>
-              <PhotoField url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
+              <PhotoField hint={texts.photoHint} url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
             </div>
             <div>
               <label htmlFor="campaign-title" className={fieldLabel}>{t('offerEditor.titleLabel')}{markFor('title')}</label>
-              <input id="campaign-title" value={f.title ?? ''} maxLength={OFFER_TITLE_MAX + 20} placeholder={t(`offerEditor.titlePlaceholders.${objKey}`)} onChange={(e) => set('title', e.target.value)} className={cn(fieldInput, errorFor('card').length && !(f.title ?? '').trim() ? 'ring-status-danger' : '')} {...focusProps('title')} data-testid="campaign-title" />
+              <input id="campaign-title" value={f.title ?? ''} maxLength={OFFER_TITLE_MAX + 20} placeholder={texts.title} onChange={(e) => set('title', e.target.value)} className={cn(fieldInput, errorFor('card').length && !(f.title ?? '').trim() ? 'ring-status-danger' : '')} {...focusProps('title')} data-testid="campaign-title" />
             </div>
             <div>
-              <label htmlFor="campaign-body" className={fieldLabel}>{f.objective === 'ask' ? t('offerEditor.bodyLabelAsk') : t('offerEditor.bodyLabel')}{markFor('body')}</label>
-              <textarea id="campaign-body" rows={3} value={f.body ?? ''} placeholder={t(`offerEditor.bodyPlaceholders.${objKey}`)} onChange={(e) => set('body', e.target.value)} className={cn(fieldInput, 'h-auto py-3')} {...focusProps('body')} data-testid="campaign-body" />
-              {claim ? <p className="mt-1.5 text-caption text-status-warning" data-testid="campaign-claim">{t('offerEditor.claimWarning', { claim })}</p> : hint('body', f.objective === 'ask' ? t('offerEditor.bodyHintAsk') : t('offerEditor.bodyHint'), errorFor('card'))}
+              <label htmlFor="campaign-body" className={fieldLabel}>{texts.bodyLabel}{markFor('body')}</label>
+              <textarea id="campaign-body" rows={3} value={f.body ?? ''} placeholder={texts.body} onChange={(e) => set('body', e.target.value)} className={cn(fieldInput, 'h-auto py-3')} {...focusProps('body')} data-testid="campaign-body" />
+              {claim ? <p className="mt-1.5 text-caption text-status-warning" data-testid="campaign-claim">{t('offerEditor.claimWarning', { claim })}</p> : hint('body', texts.bodyHint, errorFor('card'))}
               <p className="mt-1 text-right text-caption text-ink-3">{(f.body ?? '').trim().length}/{OFFER_BODY_MAX}</p>
             </div>
             {f.objective === 'offer' ? (

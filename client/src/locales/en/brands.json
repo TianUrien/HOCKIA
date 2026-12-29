@@ -859,7 +859,34 @@
     "endsHint": "A campaign runs {{min}} to {{max}} days and stops by itself. You can run it again after it ends.",
     "ambassadorPlayersOnly": "Players. Only players can be ambassadors.",
     "ambassadorNeedsOpen": "Turn on \"Open to partners\" in your profile first, so players can apply.",
-    "bodyHintAsk": "Say what members can ask you about, and who answers. No claims you can’t back up."
+    "bodyHintAsk": "Say what members can ask you about, and who answers. No claims you can’t back up.",
+    "byKind": {
+      "photoHint": {
+        "camp": "A real photo of the camp or the place. No text on the image.",
+        "scholarship": "A real photo of the school or the team. No text on the image.",
+        "scholarship_advice": "A real photo of your team or your work. No text on the image."
+      },
+      "title": {
+        "camp": "Summer camp in Antwerp",
+        "scholarship": "Hockey scholarship in Ghent",
+        "scholarship_advice": "Help to apply to US colleges"
+      },
+      "bodyLabel": {
+        "camp": "About the camp",
+        "scholarship": "About the scholarship",
+        "scholarship_advice": "About your service"
+      },
+      "body": {
+        "camp": "3 to 8 August 2027. €450, with meals and a bed at the club.",
+        "scholarship": "For players starting in September 2027. It covers half the tuition. The student pays €3,000 a year.",
+        "scholarship_advice": "We help you write to coaches and prepare your application. €900 in total."
+      },
+      "bodyHint": {
+        "camp": "Say the dates, the place, the full price and what it includes.",
+        "scholarship": "Say who it is for, what it covers and what the student pays.",
+        "scholarship_advice": "Say what you do and the full price."
+      }
+    }
   },
   "offerDetail": {
     "missingTitle": "This isn’t available",
