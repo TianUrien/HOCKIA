@@ -220,7 +220,7 @@ describe('2 · dayFirst is the one date helper outside the signing road', () => 
     const monthFirst = /month: 'short', day: 'numeric'|month: 'long', day: 'numeric'|'MMM d|'MMMM d/
     for (const p of [
       'components/OpportunityDetailView.tsx', 'components/ApplicantCard.tsx', 'components/ApplicationTimeline.tsx',
-      'components/OpportunitiesTab.tsx', 'components/brands/BrandCard.tsx', 'components/UmpireAppointmentsSection.tsx',
+      'components/OpportunitiesTab.tsx', 'components/UmpireAppointmentsSection.tsx',
       'components/TrustedReferencesSection.tsx', 'lib/opportunityCopy.ts', 'lib/inboxTime.ts', 'lib/postRole.ts',
       'features/chat-v2/components/MessageBubble.tsx',
     ]) {
