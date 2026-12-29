@@ -25,7 +25,7 @@ describe('UpdatePrompt', () => {
     window.history.replaceState({}, '', '/admin/usage')
     render(<UpdatePrompt onReload={vi.fn()} />)
     const box = screen.getByRole('status')
-    expect(box).toHaveTextContent('Hay una versión nueva de Hockia')
+    expect(box).toHaveTextContent('Hay una nueva versión de Hockia lista')
     expect(screen.getByRole('button', { name: 'Recargar' })).toBeInTheDocument()
     expect(box.parentElement?.className).toContain('bottom-0')
     window.history.replaceState({}, '', '/')

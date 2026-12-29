@@ -13,7 +13,7 @@ interface UpdatePromptProps {
 }
 
 /** The admin portal is in Spanish only, whatever the member's language. */
-const PORTAL = { ready: 'Hay una versión nueva de Hockia', reload: 'Recargar', dismiss: 'Cerrar' }
+const PORTAL = { ready: 'Hay una nueva versión de Hockia lista', reload: 'Recargar', dismiss: 'Cerrar' }
 
 /**
  * "A new version of HOCKIA is ready" (onboarding QA 2026-10-04). Small neutral

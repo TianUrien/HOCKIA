@@ -10,7 +10,7 @@ import { useBrandsT } from '@/i18n/ns/brands'
 
 const SHOWN = 6
 
-/** The end of Camps & brands: the products and brands Community › Brands has, and the way there. */
+/** The end of Camps & brands: the brands, then the products, that Community › Brands has, and the way there. */
 export function BrandsOnHockia() {
   const t = useBrandsT()
   const { brands, isLoading } = useBrands({ limit: SHOWN })
@@ -23,14 +23,14 @@ export function BrandsOnHockia() {
   return (
     <section className="px-4 py-5" aria-label={t('camps.brandsTitle')} data-testid="brands-on-hockia">
       <h2 className="text-title text-ink-1">{t('camps.brandsTitle')}</h2>
-      {products.length > 0 ? (
-        <div className="mt-3 space-y-3">
-          {products.map((it) => <MarketRow key={it.id} item={it} surface="marketplace" onOpen={() => void openItem(it)} onMenu={() => setMenuFor(it)} />)}
-        </div>
-      ) : null}
       <div className="mt-3 grid grid-cols-2 gap-4">
         {isLoading && brands.length === 0 ? [0, 1].map((i) => <BrandCardSkeleton key={i} />) : brands.map((b) => <BrandCard key={b.id} brand={b} />)}
       </div>
+      {products.length > 0 ? (
+        <div className="mt-4 space-y-3">
+          {products.map((it) => <MarketRow key={it.id} item={it} surface="marketplace" onOpen={() => void openItem(it)} onMenu={() => setMenuFor(it)} />)}
+        </div>
+      ) : null}
       <Link to="/community/brands" className="mt-4 flex h-11 items-center justify-center rounded-full bg-brand-soft text-row font-semibold text-brand-text" data-testid="see-all-brands">{t('camps.seeAllBrands')}</Link>
       <ItemMenuSheet item={menuFor} surface="marketplace" onClose={() => setMenuFor(null)} onRemoved={(it, brand) => setGone((g) => [...g, brand ? it.brand_id : it.id])} />
     </section>
