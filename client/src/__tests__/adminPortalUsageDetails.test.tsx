@@ -9,7 +9,7 @@ import { AdminUsageRetention } from '@/features/admin/pages/AdminUsageRetention'
 import { AdminUsageActive } from '@/features/admin/pages/AdminUsageActive'
 import { AdminUsageMessages } from '@/features/admin/pages/AdminUsageMessages'
 import { sectionOf } from '@/features/admin/lib/portal'
-import { DAYS, activeDid, activeList, answeredTone, daysSection, didLine, everyone, goalNote, join, pairsSection, playersWritten, quartersSection, returnCountries, rolesSection, senderTone, sendersTitle, wantedSection, type ActivePerson, type ChatPerson, type RetentionData } from '@/features/admin/lib/usageDetails'
+import { DAYS, activeDid, activeList, answeredTone, daysSection, didLine, everyone, goalNote, join, otherRateNote, pairsSection, playersWritten, quartersSection, returnCountries, rolesSection, senderTone, sendersTitle, wantedSection, type ActivePerson, type ChatPerson, type RetentionData } from '@/features/admin/lib/usageDetails'
 
 type Role = NonNullable<RetentionData['roles']>[number]
 const role = (name: Role['role'], base: number, back: number, base_before: number, back_before: number): Role[] => DAYS.map((day) => ({ role: name, day, base, back, base_before, back_before }))
@@ -50,6 +50,8 @@ describe('return', () => {
   })
   it('says why the goal is another number', () => {
     expect(goalNote(null)).not.toContain('Los de')
+    expect(otherRateNote(null)).toBeNull()
+    expect(otherRateNote({ goal: 40, month: '2026-11-01', measurable: 100, returned: 38, month_complete: true, pending_month: null, pending_joined: null, pending_from: null, members: 900 })).toBe('Hoy y Objetivos miran solo el último mes completo. El de noviembre: 38%.')
     expect(goalNote({ goal: 40, month: '2026-11-01', measurable: 100, returned: 37, month_complete: true, pending_month: null, pending_joined: null, pending_from: null, members: 900 })).toContain('Los de noviembre: 37%.')
   })
 })

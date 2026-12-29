@@ -12,13 +12,13 @@ export const Before = ({ card }: { card: { verdict: Verdict | null; few: boolean
 const Key = ({ color, children }: { color: string; children: string }) => <span className="flex items-center gap-2"><span className="h-3 w-3 flex-none rounded-[3px]" style={{ background: color }} aria-hidden="true" />{children}</span>
 
 /** Retención: on Uso with its button (`more`), and on its own page with the note about the March goal. */
-export function ReturnCard({ rows, pending, more, note }: { rows: UsageData['return']; pending: TodayData['return']; more?: string; note?: string | null }) {
+export function ReturnCard({ rows, pending, more, note, under }: { rows: UsageData['return']; pending: TodayData['return']; more?: string; note?: string | null; /** Under the title: why other pages show another percentage. */ under?: string | null }) {
   if (!rows) return <Unread label="Retención" />
   const card = returnSection(rows, pending)
   const most = Math.max(1, ...card.groups.map((g) => g.now ?? 0))
   return (
     <TitledCard label="Retención" title={card.title} explanation={WHY.return} chip={<Before card={card} />}>
-      <p className={sub}>De los que se registraron, cuántos abrieron Hockia en la semana que empieza ese día.</p>
+      <p className={sub}>De los que se registraron, cuántos abrieron Hockia en la semana que empieza ese día.{under ? ` ${under}` : ''}</p>
       <div className="mt-3 hidden flex-wrap gap-x-7 gap-y-1.5 text-[15.5px] sm:flex text-[#3F3F49]">
         <Key color={card.verdict ? TONE_FILL[card.verdict] : '#6C2BD9'}>Se sumaron en los últimos 6 meses</Key><Key color="#D3CBE3">Se sumaron en los 6 meses anteriores</Key>
       </div>
