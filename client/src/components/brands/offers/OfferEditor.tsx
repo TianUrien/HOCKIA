@@ -326,6 +326,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
             <p className="text-secondary text-ink-2">
               {submitCopy.noteDesktop ?? t('offerEditor.noteNew')}
             </p>
+            <p className="mt-1 text-secondary text-ink-2" data-testid="campaign-rules">{t('offerEditor.rules')}</p>
           </div>
           {!isChange ? (
             <Button variant="secondary" className="rounded-full" onClick={() => onSave(f, false)} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>

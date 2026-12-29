@@ -78,7 +78,7 @@ const NAMED: PortalPlace[] = [
   { section: 'herramientas', name: 'Buscar y editar un perfil', detail: 'Corregir datos, bloquear o marcar como prueba', words: 'desbloquear usuario miembro', to: '/admin/directory' },
   { section: 'herramientas', name: 'Emails y campañas', detail: 'Plantillas, envíos y resultados', words: 'correo mail', to: '/admin/email' },
   { section: 'herramientas', name: 'Contactos externos', detail: 'Clubes y personas fuera de Hockia', words: 'outreach', to: '/admin/outreach' },
-  { section: 'herramientas', name: 'Ofertas de marcas', detail: 'Revisar y quitar ofertas', words: 'promociones', to: '/admin/offers' },
+  { section: 'herramientas', name: 'Campañas de marcas', detail: 'Revisar las nuevas y quitar las que no cumplen', words: 'promociones ofertas publicidad anuncios', to: '/admin/offers' },
   { section: 'herramientas', name: 'Historial de cambios', detail: 'Todo lo que se hizo desde este portal', words: 'auditoría', to: '/admin/audit-log' },
   { section: 'herramientas', name: 'Cuentas sin perfil y datos por corregir', detail: 'Personas que entraron y no eligieron su rol', to: '/admin/data-issues' },
 ]

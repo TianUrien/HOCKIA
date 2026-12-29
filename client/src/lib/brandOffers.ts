@@ -156,25 +156,6 @@ export interface BrandOffer extends OfferFields {
   code_copies?: number
 }
 
-export interface AdminBrandOffer extends OfferFields {
-  id: string
-  brand_id: string
-  brand_name: string
-  brand_logo_url: string | null
-  brand_profile_id: string
-  status: OfferStatus
-  pending: Partial<OfferFields> | null
-  pending_status: 'in_review' | 'not_approved' | null
-  review_note: string | null
-  submitted_at: string | null
-  live_at: string | null
-  brand_live_count: number
-  brand_offer_count: number
-}
-
-/** Admin tabs: live offers, and the ones taken down. */
-export type AdminOfferTab = 'live' | 'not_approved'
-
 // ── Grouping and status words (B1-all) ─────────────────────────────────────
 
 export type OfferGroup = 'needs_you' | 'live' | 'waiting' | 'paused_ended'
@@ -631,19 +612,6 @@ export async function setOfferState(offerId: string, action: OfferAction): Promi
 
 export async function duplicateOffer(offerId: string): Promise<string> {
   const { data, error } = await supabase.rpc('duplicate_brand_offer', { p_offer_id: offerId })
-  if (error) throw error
-  return data as string
-}
-
-export async function fetchAdminOffers(tab: AdminOfferTab): Promise<AdminBrandOffer[]> {
-  const { data, error } = await supabase.rpc('admin_list_brand_offers', { p_tab: tab })
-  if (error) throw error
-  return (data ?? []) as unknown as AdminBrandOffer[]
-}
-
-/** Admin: take a live or paused offer down; the brand sees the reason word for word. */
-export async function takeDownOffer(offerId: string, reason: string): Promise<string> {
-  const { data, error } = await supabase.rpc('admin_take_down_brand_offer', { p_offer_id: offerId, p_reason: reason.trim() })
   if (error) throw error
   return data as string
 }

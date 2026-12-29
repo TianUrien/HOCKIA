@@ -870,3 +870,21 @@ Rollback is the reverse, and refuses to run while a file is held or once a hold 
 at 60 minutes) and a report about a test profile answered with its list. The
 nightly deletion has not run live yet; see it work before production. Before the first real hold, the Privacy
 Policy needs its line about held files.
+
+## Brand campaigns to look at
+
+Added 2026-12-29. A brand's campaign is live the moment it is published. Hoy
+shows a row until an administrator looks at it in `/admin/offers`; the row turns
+red when the oldest has waited more than 24 hours.
+
+- `brand_offers.needs_look_since` is the queue. The trigger
+  `brand_offers_needs_look` fills it when a campaign is published, when its text,
+  photo, link, perk, code, places, roles or goal change after somebody looked at
+  it, and when it is published again after a take-down. Pausing, resuming and
+  changing dates do not count. A new content column must be added to that trigger.
+- `brand_offers_to_look()` is the only definition of what waits: live, not over,
+  from a visible brand that is neither Hockia's own nor a test account.
+- "Está bien" sends back the version that was read and is refused when the brand
+  changed the campaign meanwhile.
+- Members cannot read the five columns: `brand_offers` has grants per column.
+- Probe: `supabase/tests/security/admin_brand_campaigns.probe.sql`.

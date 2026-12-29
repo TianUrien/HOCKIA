@@ -38,6 +38,7 @@ vi.mock('@/hooks/useBrandOffers', () => ({
 }))
 
 import es from '@/locales/es/brands.json'
+import en from '@/locales/en/brands.json'
 import BrandOffersPage from '@/pages/BrandOffersPage'
 import { OfferEditor } from '@/components/brands/offers/OfferEditor'
 import { campaignSubmitCopy, offerShownFields, type BrandOffer } from '@/lib/brandOffers'
@@ -70,8 +71,8 @@ describe('the words by the status the campaign has when it opens', () => {
     for (const status of [null, undefined, 'draft', 'in_review', 'not_approved'] as const) {
       expect(campaignSubmitCopy(status)).toMatchObject({ button: 'Publish', toast: 'Your campaign is live.', noteDesktop: null })
     }
-    expect(campaignSubmitCopy('live')).toEqual({ button: 'Publish changes', notePhone: 'Members see the changes right away.', noteDesktop: 'Changes go live right away. Hockia takes down campaigns that break the rules.', toast: 'Changes published' })
-    expect(campaignSubmitCopy('paused')).toEqual({ button: 'Save changes', notePhone: 'Members see the changes when you resume it.', noteDesktop: 'Members see the changes when you resume it. Hockia takes down campaigns that break the rules.', toast: 'Changes saved. Still paused.' })
+    expect(campaignSubmitCopy('live')).toEqual({ button: 'Publish changes', notePhone: 'Members see the changes right away.', noteDesktop: 'Changes go live right away.', toast: 'Changes published' })
+    expect(campaignSubmitCopy('paused')).toEqual({ button: 'Save changes', notePhone: 'Members see the changes when you resume it.', noteDesktop: 'Members see the changes when you resume it.', toast: 'Changes saved. Still paused.' })
   })
 
   // The Spanish catalog loads on demand in the app, so the test reads the file.
@@ -87,6 +88,9 @@ describe('phone editor and the message after it', () => {
     open('d1')
     const send = await sendButton()
     expect(send.textContent).toBe('Publish')
+    // The rules come before the button, for a new campaign and for an edit.
+    expect(screen.getByTestId('campaign-rules').textContent).toBe(en.offerEditor.rules)
+    expect(screen.getByTestId('campaign-rules').compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(screen.getByTestId('campaign-runs-7'))
     fireEvent.click(send)
     await waitFor(() => expect(lastToast()).toBe('Your campaign is live.'))
@@ -97,6 +101,7 @@ describe('phone editor and the message after it', () => {
     const send = await sendButton()
     expect(send.textContent).toBe('Publish changes')
     expect(send.parentElement?.textContent).toContain('Members see the changes right away.')
+    expect(screen.getByTestId('campaign-rules').textContent).toBe(en.offerEditor.rules)
     fireEvent.click(send)
     await waitFor(() => expect(lastToast()).toBe('Changes published'))
     expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1', submit: true }))
@@ -183,7 +188,7 @@ describe('desktop editor', () => {
   it('paused: "Save changes" and the resume note; no draft button', () => {
     const send = desk('paused')
     expect(send.textContent).toBe('Save changes')
-    expect(send.parentElement?.textContent).toContain('Members see the changes when you resume it. Hockia takes down campaigns that break the rules.')
+    expect(send.parentElement?.textContent).toContain('Members see the changes when you resume it.')
     expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull()
   })
 
@@ -191,5 +196,6 @@ describe('desktop editor', () => {
     const send = desk('live')
     expect(send.textContent).toBe('Publish changes')
     expect(send.parentElement?.textContent).toContain('Changes go live right away.')
+    expect(send.parentElement?.textContent).toContain(en.offerEditor.rules)
   })
 })
