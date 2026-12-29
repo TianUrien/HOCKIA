@@ -109,7 +109,7 @@ function Tile({ value, label }: { value: number | undefined; label: string }) {
   return (
     <div className="min-w-0 rounded-[16px] bg-surface-grouped px-3 py-2.5">
       <p className="text-title tabular-nums text-ink-1">{value === undefined ? ' ' : formatNumber(value)}</p>
-      <p className="truncate text-secondary text-ink-2">{label}</p>
+      <p className="break-words text-secondary text-ink-2">{label}</p>
     </div>
   )
 }
