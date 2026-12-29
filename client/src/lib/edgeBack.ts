@@ -22,9 +22,15 @@ const NEVER = [
 ]
 
 /** Whether a swipe from the edge may go back from this path. */
-export function edgeBackAllowed(pathname: string): boolean {
+export function edgeBackAllowed(pathname: string, search = ''): boolean {
   const p = pathname.replace(/\/+$/, '') || '/'
-  if (isRootPath(p) || p === '/messages') return false
+  // The list has no back; a chat opened from a camp, a profile… lives on the
+  // same path and says so in the query (fault 89).
+  if (p === '/messages') {
+    const query = new URLSearchParams(search)
+    return Boolean(query.get('conversation') || query.get('new'))
+  }
+  if (isRootPath(p)) return false
   return !isEntryPath(p)
 }
 
