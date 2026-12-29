@@ -89,7 +89,14 @@ export function useScrollRestore(ready = true) {
     const deadline = Date.now() + 8000
     let timerId: ReturnType<typeof setTimeout> | undefined
     let stopped = false
-    const stop = () => { stopped = true; if (timerId !== undefined) clearTimeout(timerId) }
+    const root = document.documentElement
+    const prevAnchor = root.style.overflowAnchor
+    const key = location.key
+    const release = () => { root.style.overflowAnchor = prevAnchor; if (restoringKey === key) restoringKey = null }
+    // Releases too: the timer cleared here was the only thing that did, so after
+    // a touch during the hold the list saved nothing more, and the next Back
+    // landed on the place before (fault 88, 2026-12-29).
+    const stop = () => { stopped = true; if (timerId !== undefined) clearTimeout(timerId); release() }
     const userEvents: (keyof WindowEventMap)[] = ['touchstart', 'wheel', 'keydown', 'mousedown']
     userEvents.forEach((ev) => window.addEventListener(ev, stop, { passive: true, once: true }))
 
@@ -98,16 +105,12 @@ export function useScrollRestore(ready = true) {
     // iOS and Android, 17 Oct 2026). Once the page is back to its full height
     // the saved offset shows the same content, so we pin to it until the
     // height has been stable for 600 ms (or the person takes over).
-    const root = document.documentElement
-    const prevAnchor = root.style.overflowAnchor
     root.style.overflowAnchor = 'none'
     let firstOk = 0
-    const key = location.key
     restoringKey = key
-    const release = () => { root.style.overflowAnchor = prevAnchor; if (restoringKey === key) restoringKey = null }
 
     const attemptScroll = () => {
-      if (stopped) { release(); return }
+      if (stopped) return
       const canScroll = root.scrollHeight >= savedY + window.innerHeight * 0.5
       const late = Date.now() >= deadline
       if (canScroll || late) {
@@ -120,7 +123,7 @@ export function useScrollRestore(ready = true) {
         // Sections above can still re-render a beat later (Android WebView
         // grew the page 234 px ~500 ms after the first restore): keep the
         // saved offset pinned for 2.5 s unless the person takes over.
-        if (late || Date.now() - firstOk >= 2500) { stop(); release(); return }
+        if (late || Date.now() - firstOk >= 2500) { stop(); return }
       }
       timerId = setTimeout(attemptScroll, 100)
     }
@@ -131,7 +134,6 @@ export function useScrollRestore(ready = true) {
     return () => {
       cancelAnimationFrame(rafId)
       stop()
-      release()
       userEvents.forEach((ev) => window.removeEventListener(ev, stop))
     }
   }, [navigationType, location.key, ready])
