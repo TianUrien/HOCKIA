@@ -137,7 +137,7 @@ export function ReportSheet({ open, onClose, targetId, subject, contentId, offer
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setReason(r.value)}
-                className="flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-2 text-left text-body text-ink-1"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-2 lg:min-h-[44px] text-left text-body text-ink-1"
               >
                 {reportReasonLabel(r.value)}
                 <span

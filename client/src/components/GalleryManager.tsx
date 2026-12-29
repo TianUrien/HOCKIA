@@ -743,7 +743,7 @@ export default function GalleryManager({
           {!readOnly && (
             <p className="mt-1 text-gray-600 sm:mt-0 sm:text-sm">{resolvedDescription}</p>
           )}
-          {mode === 'club' && !readOnly && <div className="mt-1.5"><CoverTooSmallLine urls={media.flatMap((m) => (m.url ? [m.url] : []))} /></div>}
+          {mode === 'club' && !readOnly && <CoverTooSmallLine className="mt-2 text-sm" urls={media.flatMap((m) => (m.url ? [m.url] : []))} />}
         </div>
         {!readOnly && (
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">

@@ -18,7 +18,7 @@ interface BottomSheetProps {
   onClose: () => void
   ariaLabel: string
   children: ReactNode
-  /** Buttons that stay in sight at the bottom while the content scrolls. */
+  /** Buttons that stay in sight at the bottom while the content scrolls. A fade above them says there is more. */
   footer?: ReactNode
   className?: string
   /** 'panel': focus the sheet itself on open, not its first button — for
@@ -426,7 +426,7 @@ export function BottomSheet({ open, onClose, ariaLabel, children, footer, classN
           <span className="h-[5px] w-9 rounded-full bg-ink-4 lg:hidden" />
         </div>
         <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto"><InSheetContext.Provider value>{open ? children : lastChildren.current}</InSheetContext.Provider></div>
-        {(open ? footer : lastFooter.current) ? <div className="shrink-0 border-t border-line px-5 pb-1 pt-3" data-sheet-footer="">{open ? footer : lastFooter.current}</div> : null}
+        {(open ? footer : lastFooter.current) ? <div className="relative shrink-0 px-5 pb-1 pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-[20px] before:bg-gradient-to-t before:from-white before:to-white/0 before:content-['']" data-sheet-footer="">{open ? footer : lastFooter.current}</div> : null}
       </div>
     </div>,
     document.body,
