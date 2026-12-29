@@ -444,7 +444,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
             <CheckCard title={t('campaignSteps.check.campaignCard')} edit={t('campaignSteps.edit')} onEdit={() => { setChecking(false); setStep(2) }} testId="campaign-check-campaign">
               <CheckRow label={t('campaignSteps.check.goal')} value={cardSummary(f)} />
               <CheckRow label={t('offerEditor.titleLabel')} value={f.title ?? ''} />
-              <CheckRow label={t('campaignSteps.check.membersGet')} value={f.body ?? ''} />
+              <CheckRow label={texts.bodyLabel} value={f.body ?? ''} />
               {f.objective === 'offer' && (f.perk ?? '').trim() ? <CheckRow label={t('campaignSteps.check.perk')} value={(f.perk ?? '').trim()} /> : null}
             </CheckCard>
             <CheckCard title={t('campaignSteps.check.whoCard')} edit={t('campaignSteps.edit')} onEdit={() => setChecking(false)} testId="campaign-check-who">

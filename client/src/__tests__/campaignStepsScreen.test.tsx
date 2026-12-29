@@ -180,6 +180,20 @@ describe('three-step campaign screen (slice 3)', () => {
     expect(step()).toBe('3')
   })
 
+  it('the check view names the text like its field: a camp, the brand itself', () => {
+    window.scrollTo = vi.fn()
+    infer.mockReset().mockResolvedValue({ need: null })
+    const drafted = { ...EMPTY_OFFER, objective: 'offer' as const, title: 'T', body: 'B', everywhere: true, roles: ['player' as const] }
+    const check = (value: 'camp' | 'brand') => {
+      cleanup()
+      draw({ offer: { id: 'd1', status: 'draft' } as never, initial: drafted, savedNeed: 'gear', aiCheck: true, kind: { status: 'ok', value } })
+      return screen.getByTestId('campaign-check').textContent
+    }
+    expect(check('camp')).toContain('About the camp')
+    expect(check('camp')).not.toContain('What members get')
+    expect(check('brand')).toContain('What members get')
+  })
+
   it('Hockia AI asks where they live on the check screen; a chip answers it (slice 7)', () => {
     window.scrollTo = vi.fn()
     infer.mockReset().mockResolvedValue({ need: null })
