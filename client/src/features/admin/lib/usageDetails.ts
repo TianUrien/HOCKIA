@@ -118,6 +118,12 @@ export function returnCountries(c: NonNullable<RetentionData['countries']>): { t
 }
 
 /** Why this page and the March goal do not say the same number. */
+/** On Uso, under the title: why Hoy and Objetivos show another percentage. */
+export function otherRateNote(r: TodayData['return']): string | null {
+  const rate = r?.month && r.returned != null && r.measurable != null ? per100(r.returned, r.measurable) : null
+  return rate == null ? null : `Hoy y Objetivos miran solo el último mes completo. El de ${monthName(r!.month!)}: ${rate}%.`
+}
+
 export function goalNote(r: TodayData['return']): string | null {
   const rate = r?.returned != null && r.measurable != null ? per100(r.returned, r.measurable) : null
   return `La meta del 31 de marzo se mide distinto: mira solo a quienes se sumaron en un mes, entre los días 21 y 27.${rate == null || !r?.month ? '' : ` Los de ${monthName(r.month)}: ${rate}%.`}`
