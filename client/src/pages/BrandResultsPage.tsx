@@ -133,7 +133,7 @@ function ResultsBody({ r, countryName, onGo }: { r: BrandResults; countryName: (
               <li key={o.id}>
                 <div className="flex items-center gap-2.5">
                   <span className="h-9 w-9 shrink-0 overflow-hidden rounded-[10px] bg-brand-soft">{o.image_url ? <img src={o.image_url} alt="" className="h-full w-full object-cover" /> : null}</span>
-                  <p className="min-w-0 flex-1 truncate text-body font-semibold text-ink-1">{o.title}</p>
+                  <p className="line-clamp-2 min-w-0 flex-1 break-words text-body font-semibold text-ink-1">{o.title}</p>
                   {o.status !== 'live' ? <span className="text-caption text-ink-3">{o.status === 'paused' ? t('results.offers.paused') : t('results.offers.ended')}</span> : null}
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">

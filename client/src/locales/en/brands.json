@@ -187,7 +187,7 @@
       "unopened_one": "“{{title}}” was shown to {{n}} member and nobody opened it. A photo and a perk usually help.",
       "unopened_other": "“{{title}}” was shown to {{n}} members and nobody opened it. A photo and a perk usually help.",
       "unopenedAction": "Edit campaign",
-      "notUseful": "“{{title}}” is marked “not useful” more than it is opened. Check who it is for.",
+      "notUseful": "“{{title}}” is marked “not interested” more than it is opened. Check who it is for.",
       "notUsefulAction": "Edit audience"
     },
     "navParent": "Profile",
@@ -1058,13 +1058,12 @@
     "hint": "Members find it under this need in Community › Brands."
   },
   "marketParts": {
-    "offerPill": "Offer",
     "askPill": "Questions",
     "productPill": "Product",
     "ambassadorPill": "Ambassadors",
     "optionsFor": "Options for {{title}}",
     "menuAria": "Item options",
-    "notUseful": "Not useful",
+    "notUseful": "Not interested",
     "hideBrand": "Hide this brand",
     "chooseCountry": "Choose a country",
     "countrySheetAria": "Choose a country",
