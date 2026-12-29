@@ -187,7 +187,8 @@ export default function OfferDetailPage() {
       <dl className="mt-5 grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-[20px] bg-white p-4 text-row shadow-[0_1px_2px_rgba(15,15,20,0.06)]">
         <dt className="text-ink-2">{t('offerDetail.forLabel')}</dt>
         <dd className="text-ink-1">{offerForLine(offer.roles, countries, { everywhere: offer.everywhere, regions: offer.regions })}{offer.area ? ` (${offer.area})` : ''}</dd>
-        {offer.ends_at ? (<><dt className="text-ink-2">{t('offerDetail.untilLabel')}</dt><dd className="text-ink-1">{isEnglish() ? `${shortDate(offer.ends_at)} ${new Date(offer.ends_at).getUTCFullYear()}` : dayFirst(offer.ends_at, { year: 'always' })}</dd></>) : null}
+        {/* A camp's own dates are in its text: next to a camp in July, "Until 7 Jan" read as its date (design 2026-12-29). */}
+        {offer.ends_at ? (<><dt className="text-ink-2">{kind ? t('offerDetail.visibleUntilLabel') : t('offerDetail.untilLabel')}</dt><dd className="text-ink-1">{isEnglish() ? `${shortDate(offer.ends_at)} ${new Date(offer.ends_at).getUTCFullYear()}` : dayFirst(offer.ends_at, { year: 'always' })}</dd></>) : null}
         {link ? (<><dt className="text-ink-2">{needsSafety ? t('offerDetail.websiteLabel') : t('offerDetail.storeLabel')}</dt><dd className="min-w-0 break-all text-ink-1">{storeLabel(link)}</dd></>) : null}
       </dl>
 

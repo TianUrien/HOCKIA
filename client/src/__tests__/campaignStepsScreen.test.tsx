@@ -56,7 +56,7 @@ describe('three-step campaign screen (slice 3)', () => {
       return document.body.textContent
     }
     for (const goal of ['ask', 'offer'] as const) {
-      expect(texts('camp', goal)).toContain('Say the dates, the place, the full price and what it includes.')
+      expect(texts('camp', goal)).toContain('Say the dates, the place, the full price, what it includes and the refund terms.')
       expect(screen.getByLabelText(/About the camp/).getAttribute('placeholder')).toContain('€450')
       expect(screen.getByPlaceholderText('Summer camp in Antwerp')).toBeTruthy()
       expect(document.body.textContent).toContain('A real photo of the camp or the place.')
@@ -64,6 +64,50 @@ describe('three-step campaign screen (slice 3)', () => {
     expect(texts('scholarship', 'ask')).toContain('what the student pays')
     expect(texts('brand', 'ask')).toContain('What you can help with')
     expect(texts('camp', 'ambassador')).toContain('Say exactly what a member gets')
+  })
+
+  // Founder 2026-12-29: dates, place, price and refund terms did not fit in 140.
+  it('a camp takes 600; as "My brand or products" the same text stays whole and says it is too long', () => {
+    window.scrollTo = vi.fn()
+    const body = 'x'.repeat(500)
+    const open = (value: 'camp' | 'brand', goal: 'ask' | 'ambassador' = 'ask', words = body) => {
+      cleanup()
+      draw({ kind: { status: 'ok', value }, initial: { ...EMPTY_OFFER, objective: goal, title: 'Camp', body: words, image_url: 'https://cdn.example.com/k.jpg', link_url: 'https://x.example' }, openToPartners: true })
+      fireEvent.click(screen.getByTestId('campaign-continue'))
+      expect(screen.getByTestId<HTMLTextAreaElement>('campaign-body').value).toBe(words)
+      const counter = screen.getByTestId('body-counter').textContent
+      const says = screen.queryByTestId('body-too-long')?.textContent ?? null
+      fireEvent.click(screen.getByTestId('campaign-continue'))
+      return [counter, says, step()]
+    }
+    expect(open('camp')).toEqual(['500/600', null, '3'])
+    expect(open('brand')).toEqual(['500/140', 'Keep it under 140 characters', '2'])
+    expect(open('camp', 'ambassador')).toEqual(['500/140', 'Keep it under 140 characters', '2'])
+    expect(open('camp', 'ask', 'x'.repeat(601))).toEqual(['601/600', 'Keep it under 600 characters', '2'])
+  })
+
+  it('a draft saves a pasted text over 600; over 2,000 it does not say it is saved', async () => {
+    vi.useFakeTimers()
+    try {
+      const props = draw({ kind: { status: 'ok', value: 'camp' }, initial: { ...EMPTY_OFFER, objective: 'ask', title: 'Camp' } })
+      fireEvent.click(screen.getByTestId('campaign-continue'))
+      const write = async (words: string) => {
+        fireEvent.change(screen.getByTestId('campaign-body'), { target: { value: words } })
+        await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+      }
+      const state = () => screen.getByTestId('campaign-save-state').getAttribute('data-state')
+      await write('x'.repeat(1200))
+      expect(props.saveDraft).toHaveBeenLastCalledWith(null, expect.objectContaining({ body: 'x'.repeat(1200) }))
+      expect(state()).toBe('saved')
+      expect(screen.getByTestId('body-too-long')).toBeTruthy()
+      await write('x'.repeat(2001))
+      expect(props.saveDraft).toHaveBeenCalledTimes(1)
+      expect(state()).toBe('idle')
+      expect(screen.getByTestId('body-too-long')).toBeTruthy()
+      await write('x'.repeat(600))
+      expect(props.saveDraft).toHaveBeenCalledTimes(2)
+      expect(screen.queryByTestId('body-too-long')).toBeNull()
+    } finally { vi.useRealTimers() }
   })
 
   it('Android Back on step 2 goes to step 1 and only then leaves', () => {

@@ -882,9 +882,9 @@
         "scholarship_advice": "We help you write to coaches and prepare your application. €900 in total."
       },
       "bodyHint": {
-        "camp": "Say the dates, the place, the full price and what it includes.",
+        "camp": "Say the dates, the place, the full price, what it includes and the refund terms.",
         "scholarship": "Say who it is for, what it covers and what the student pays.",
-        "scholarship_advice": "Say what you do and the full price."
+        "scholarship_advice": "Say what you do, the full price and the refund terms."
       }
     }
   },
@@ -902,6 +902,7 @@
     "follow": "Follow",
     "forLabel": "For",
     "untilLabel": "Until",
+    "visibleUntilLabel": "Visible until",
     "storeLabel": "Store",
     "websiteLabel": "Website",
     "ambassadorTitle": "{{brand}} is looking for ambassadors",

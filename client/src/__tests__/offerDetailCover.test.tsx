@@ -14,7 +14,7 @@ vi.mock('@/hooks/useFollowBrand', () => ({ useFollowBrand: () => ({ isFollowing:
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: () => ({ user: { id: 'u1' }, profile: { role: 'player' } }) }))
-const h = vi.hoisted(() => ({ image: null as string | null, link: null as string | null, kind: null as string | null | undefined, wait: Promise.resolve() as Promise<void> }))
+const h = vi.hoisted(() => ({ ends: null as string | null, image: null as string | null, link: null as string | null, kind: null as string | null | undefined, wait: Promise.resolve() as Promise<void> }))
 vi.mock('@/lib/campsAndBrands', async (orig) => ({ ...(await orig<typeof import('@/lib/campsAndBrands')>()), fetchCampaignKind: () => h.wait.then(() => h.kind) }))
 vi.mock('@/lib/memberOffers', async (orig) => ({ ...(await orig<typeof import('@/lib/memberOffers')>()), fetchOfferObjective: () => Promise.resolve('offer') }))
 vi.mock('@/hooks/useMemberOffers', () => ({
@@ -23,7 +23,7 @@ vi.mock('@/hooks/useMemberOffers', () => ({
     isLoading: false, isError: false,
     data: {
       id: 'o1', brand_id: 'b1', title: 'Health insurance for players moving to Europe', body: 'Cover from day one.', image_url: h.image,
-      link_url: h.link, country_ids: [], area: null, roles: ['player'], ends_at: null, everywhere: true,
+      link_url: h.link, country_ids: [], area: null, roles: ['player'], ends_at: h.ends, everywhere: true,
       brand_name: 'Northline', brand_slug: 'northline', brand_logo_url: null, brand_category: 'Services', brand_country_id: 46,
       brand_profile_id: 'p-brand', brand_open_to_partners: true, member_country_id: 46,
     },
@@ -84,6 +84,18 @@ describe('campaign page: the main button by what it is', () => {
     expect(await screen.findByText('Go to store')).toBeInTheDocument()
     expect(screen.getByText('Store')).toBeInTheDocument()
   })
+})
+
+/** The campaign's last day on Hockia is not the camp's date (design 2026-12-29). */
+describe('campaign page: the last day by what it is', () => {
+  afterEach(() => { h.ends = null; h.kind = null })
+  for (const [kind, label] of [['camp', 'Visible until'], ['scholarship', 'Visible until'], ['scholarship_advice', 'Visible until'], [null, 'Until']] as const) {
+    it(`${kind ?? 'a brand'}: ${label}`, async () => {
+      h.ends = '2027-01-07T23:59:59Z'; h.kind = kind
+      draw()
+      expect((await screen.findByText('7 Jan 2027')).previousElementSibling).toHaveTextContent(new RegExp(`^${label}$`))
+    })
+  }
 })
 
 /** Opened from a shared link nothing is known yet: the buttons must not change under the finger. */
