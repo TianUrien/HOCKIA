@@ -11,7 +11,7 @@ import { getCampaigns, markCampaignFine, takeDownCampaign } from '../api/campaig
 import { PortalSheet, SheetButton } from '../components/portal/PortalSheet'
 import { Card, PageState } from '../components/portal/PortalParts'
 import {
-  CHECKS, TAKEDOWN_REASONS, campaignsIn, datesText, kindOf, reasonFor, stateText, waitedTooLong, webAddress, whereText, whoText,
+  TAKEDOWN_REASONS, campaignsIn, checksFor, datesText, kindOf, kindText, reasonFor, stateText, waitedTooLong, webAddress, whereText, whoText,
   type Campaign, type CampaignTab, type CampaignsData,
 } from '../lib/campaigns'
 import { n } from '../lib/portal'
@@ -124,6 +124,7 @@ function Detail({ campaign: c, tab: listed, readAt, onDone }: { campaign: Campai
   const [removing, setRemoving] = useState(false)
   const link = webAddress(c.link_url)
   const facts: [string, React.ReactNode][] = [
+    ['Tipo', kindText(c)],
     ['Dónde', whereText(c)],
     ['Quiénes', whoText(c.roles)],
     ['Se muestra', datesText(c.starts_at, c.ends_at)],
@@ -186,7 +187,7 @@ function Detail({ campaign: c, tab: listed, readAt, onDone }: { campaign: Campai
           {tab === 'review' && (
             <Card>
               <h3 className="text-[17px] font-bold">Al revisarla, mira</h3>
-              <ul className="mt-1.5 grid gap-1.5 text-[16px] text-[#3F3F49]">{CHECKS.map((check) => <li key={check}>{check}</li>)}</ul>
+              <ul className="mt-1.5 grid gap-1.5 text-[16px] text-[#3F3F49]">{checksFor(c).map((check) => <li key={check}>{check}</li>)}</ul>
             </Card>
           )}
 
