@@ -199,6 +199,10 @@ export default function NativeWelcome() {
             style={{ top: 280, height: 230, left: -240, width: 870 }}
           />
         </div>
+        {/* The clip above ends between two pixels at most scales, and that half
+            pixel let the photo's last row through the fade: a grey line over the
+            logo on Android. The fade is already solid here. */}
+        <div className="absolute inset-x-0 -bottom-px h-1 bg-surface-subtle" aria-hidden="true" />
       </div>
 
       {/* English / Español: a small pill in the top corner, clear of the artwork's subjects. */}

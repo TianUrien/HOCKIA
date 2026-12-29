@@ -77,6 +77,22 @@ describe('the switch', () => {
     expect(localStorage.getItem('hockia.campsPage')).toBe('1')
     expect(campsPageOn()).toBe(false)
   })
+  it.each([
+    ['the app, first visit', true, null, true],
+    ['the app, after the server said no', true, '0', false],
+    ['the web, first visit', false, null, false],
+    ['the web, after the server said yes', false, '1', true],
+  ])('%s', async (_n, native, known, on) => {
+    vi.resetModules()
+    vi.doMock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native } }))
+    if (known !== null) localStorage.setItem('hockia.campsPage', known)
+    const fresh = await import('@/lib/campsSwitch')
+    expect(fresh.campsPageOn()).toBe(on)
+    // The first visit of someone who knew the old menu already points at the bell.
+    expect(fresh.bellPointerDue('2026-01-01T00:00:00Z')).toBe(native && known === null)
+    expect(fresh.bellPointerDue(new Date().toISOString())).toBe(false)
+    vi.doUnmock('@capacitor/core')
+  })
   it('the pointer is for accounts from before this version, never for a new one', () => {
     localStorage.setItem('hockia.campsPage.since', String(Date.parse('2027-01-10T00:00:00Z')))
     expect(bellPointerDue('2026-01-01T00:00:00Z')).toBe(true)

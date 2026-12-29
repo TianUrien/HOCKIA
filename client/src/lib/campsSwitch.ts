@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+
 /**
  * The switch of Camps & brands (founder approved 2026-12-28): on, the fourth
  * place of the phone menu is Camps & brands and Notifications is the bell in
@@ -7,6 +9,11 @@
  * bell, Activity's arrow and the back gesture all read the same value, and a
  * change on the server applies from the next time the app opens. Server:
  * camps_page_enabled() (app_settings 'camps_page_enabled').
+ *
+ * With nothing remembered, the store apps start with it on: a first visit must
+ * not show one menu and the second another. So an app with this code must not
+ * reach members before the switch is on. The web starts with it off, because it
+ * is published first.
  */
 const KEY = 'hockia.campsPage'
 const SINCE = 'hockia.campsPage.since'
@@ -14,7 +21,14 @@ const POINTED = 'hockia.bellPointer'
 const DAY = 86_400_000
 
 function remembered(): boolean {
-  try { return localStorage.getItem(KEY) === '1' } catch { return false }
+  const first = Capacitor.isNativePlatform()
+  try {
+    const known = localStorage.getItem(KEY)
+    if (known !== null) return known === '1'
+    // The new menu starts now on this phone: the bell's pointer counts from here.
+    if (first && !localStorage.getItem(SINCE)) localStorage.setItem(SINCE, String(Date.now()))
+  } catch { /* storage blocked: same start every time */ }
+  return first
 }
 
 let on = remembered()

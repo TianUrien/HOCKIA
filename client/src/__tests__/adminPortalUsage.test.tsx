@@ -67,7 +67,7 @@ describe('what they do', () => {
 })
 
 it('notifications: each phone against all of Hockia', () => {
-  expect(pushSection(DATA.push!)).toMatchObject({ title: 'En Android las tiene activadas el 12%. En iPhone, el 42%', all: 34, chip: { tone: 'red', say: 'Pocas en Android', brief: 'Pocas' }, todo: 'la versión 1.32 lo arregla. Mira si sube en los próximos días.' })
+  expect(pushSection(DATA.push!)).toMatchObject({ title: 'En Android las tiene activadas el 12%. En iPhone, el 42%', all: 34, chip: { tone: 'red', say: 'Pocas en Android', brief: 'Pocas' }, todo: 'mirar si sube: desde la versión 1.32, la app de Android pide permiso para avisar.' })
   expect(pushSection({ ...DATA.push!, android: { members: 12, on: 1 } })).toMatchObject({ title: 'El 41% tiene activadas las notificaciones', all: null, chip: null, todo: null })
   expect(pushSection({ ios: { members: 100, on: 40 }, android: { members: 100, on: 40 }, before: null }).chip).toBeNull()
 })
