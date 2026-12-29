@@ -11,7 +11,7 @@ import { getCampaigns, markCampaignFine, takeDownCampaign } from '../api/campaig
 import { PortalSheet, SheetButton } from '../components/portal/PortalSheet'
 import { Card, PageState } from '../components/portal/PortalParts'
 import {
-  CHECKS, TAKEDOWN_REASONS, datesText, reasonFor, stateText, webAddress, whereText, whoText,
+  CHECKS, TAKEDOWN_REASONS, campaignsIn, datesText, kindOf, reasonFor, stateText, waitedTooLong, webAddress, whereText, whoText,
   type Campaign, type CampaignTab, type CampaignsData,
 } from '../lib/campaigns'
 import { n } from '../lib/portal'
@@ -19,7 +19,7 @@ import { FIELD, PRIMARY_BUTTON, RED_BUTTON } from '../lib/portalStyles'
 
 const TABS: { key: CampaignTab; label: string; empty: string; detail: string }[] = [
   { key: 'review', label: 'Por revisar', empty: 'No hay campañas por revisar', detail: 'Cuando una marca publique una, aparece aquí y en Hoy.' },
-  { key: 'live', label: 'Publicadas', empty: 'No hay campañas revisadas y publicadas', detail: 'Aquí quedan las que ya revisaste, mientras estén publicadas.' },
+  { key: 'live', label: 'Publicadas', empty: 'No hay campañas publicadas', detail: 'Aquí están todas las que los miembros ven ahora, revisadas o no.' },
   { key: 'down', label: 'Quitadas', empty: 'No hay campañas quitadas', detail: 'Las que quites quedan aquí hasta que la marca las publique de nuevo.' },
 ]
 
@@ -32,6 +32,8 @@ export function AdminBrandOffers() {
   const [selected, setSelected] = useState<string | null>(null)
   const [said, setSaid] = useState<string | null>(null)
   const detailRef = useRef<HTMLDivElement>(null)
+  /** After a decision, or a tap on the list, the campaign shown starts at its top. */
+  const goToDetail = useRef(false)
 
   useEffect(() => { document.title = 'Campañas de marcas | Hockia Admin' }, [])
   useEffect(() => {
@@ -43,8 +45,15 @@ export function AdminBrandOffers() {
     return () => { live = false }
   }, [attempt])
 
-  const reload = useCallback((message: string | null) => { setSaid(message); setAttempt((a) => a + 1) }, [])
-  const list = state.status === 'ready' ? state.data[tab] : []
+  useEffect(() => {
+    if (!goToDetail.current || state.status !== 'ready') return
+    goToDetail.current = false
+    detailRef.current?.focus({ preventScroll: true })
+    detailRef.current?.scrollIntoView({ block: 'start' })
+  }, [state])
+
+  const reload = useCallback((message: string | null) => { goToDetail.current = true; setSaid(message); setAttempt((a) => a + 1) }, [])
+  const list = state.status === 'ready' ? campaignsIn(state.data, tab) : []
   const open = list.find((c) => c.id === selected) ?? list[0] ?? null
   const words = TABS.find((t) => t.key === tab)!
 
@@ -66,22 +75,12 @@ export function AdminBrandOffers() {
             {TABS.map((t) => (
               <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => { setTab(t.key); setSelected(null); setSaid(null) }}
                 className={cn('inline-flex h-11 items-center gap-1.5 rounded-full px-5 text-[15.5px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] focus-visible:ring-offset-2', tab === t.key ? 'bg-[#F1EAFD] text-[#6C2BD9]' : 'border border-[#E6E6EB] bg-white text-[#3F3F49]')}>
-                {t.label}{' '}<span className="tabular-nums">{n(state.data[t.key].length)}</span>
+                {t.label}{' '}<span className="tabular-nums">{n(campaignsIn(state.data, t.key).length)}</span>
               </button>
             ))}
           </div>
-          <p className={cn('text-[15.5px] font-semibold text-[#3F3F49]', said && 'mb-4')} role="status">{said}</p>
-
-          {!open ? (
-            <Card>
-              <div data-testid="admin-offers-empty">
-                <p className="text-[19px] font-bold tracking-[-0.01em]">{words.empty}</p>
-                <p className="mt-1 text-[15.5px] text-[#5B5B66]">{words.detail}</p>
-              </div>
-            </Card>
-          ) : (
-            <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-5', list.length > 1 && 'xl:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]')}>
-              {list.length > 1 && (
+          <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-5', list.length > 1 && 'xl:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]')}>
+              {open && list.length > 1 && (
                 <ul className="grid grid-cols-[minmax(0,1fr)] content-start gap-2" aria-label={words.label}>
                   {list.map((c) => (
                     <li key={c.id}>
@@ -89,27 +88,37 @@ export function AdminBrandOffers() {
                         className={cn('flex w-full items-center gap-3.5 rounded-[20px] bg-white p-3.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]', c.id === open.id ? 'shadow-[inset_0_0_0_2px_#6C2BD9]' : 'shadow-[inset_0_0_0_1px_#E6E6EB]')}>
                         <OfferThumb url={c.image_url} className="h-14 w-14 flex-none rounded-[14px]" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[16.5px] font-bold">{c.title ?? 'Sin título'}</span>
+                          <span className="line-clamp-2 break-words text-[16.5px] font-bold leading-snug">{c.title ?? 'Sin título'}</span>
                           <span className="block truncate text-[15px] text-[#5B5B66]">{c.brand}</span>
-                          <span className="block text-[15px] text-[#5B5B66]">{stateText(c, tab, state.data.read_at)}</span>
+                          <span className={cn('block text-[15px]', isLate(c, tab, state.data.read_at) ? 'font-semibold text-[#B01818]' : 'text-[#5B5B66]')}>{stateText(c, tab, state.data.read_at)}</span>
                         </span>
                       </button>
                     </li>
                   ))}
                 </ul>
               )}
-              <div ref={detailRef} className="min-w-0 scroll-mt-20">
-                <Detail key={`${open.id} ${open.version}`} campaign={open} tab={tab} readAt={state.data.read_at} onDone={reload} />
+              <div ref={detailRef} tabIndex={-1} className="min-w-0 scroll-mt-20 focus:outline-none">
+                <p className={cn('text-[15.5px] font-semibold text-[#3F3F49]', said && 'mb-3')} role="status">{said}</p>
+                {open ? <Detail key={`${open.id} ${open.version}`} campaign={open} tab={tab} readAt={state.data.read_at} onDone={reload} /> : (
+                  <Card>
+                    <div data-testid="admin-offers-empty">
+                      <p className="text-[19px] font-bold tracking-[-0.01em]">{words.empty}</p>
+                      <p className="mt-1 text-[15.5px] text-[#5B5B66]">{words.detail}</p>
+                    </div>
+                  </Card>
+                )}
               </div>
             </div>
-          )}
         </>
       )}
     </div>
   )
 }
 
-function Detail({ campaign: c, tab, readAt, onDone }: { campaign: Campaign; tab: CampaignTab; readAt: string; onDone: (message: string | null) => void }) {
+const isLate = (c: Campaign, tab: CampaignTab, now: string) => kindOf(c, tab) === 'review' && waitedTooLong(c.since, now)
+
+function Detail({ campaign: c, tab: listed, readAt, onDone }: { campaign: Campaign; tab: CampaignTab; readAt: string; onDone: (message: string | null) => void }) {
+  const tab = kindOf(c, listed)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [removing, setRemoving] = useState(false)
@@ -117,7 +126,7 @@ function Detail({ campaign: c, tab, readAt, onDone }: { campaign: Campaign; tab:
   const facts: [string, React.ReactNode][] = [
     ['Dónde', whereText(c)],
     ['Quiénes', whoText(c.roles)],
-    ['Fechas', datesText(c.starts_at, c.ends_at)],
+    ['Se muestra', datesText(c.starts_at, c.ends_at)],
     ...(c.promo_code ? [['Código', c.promo_code] as [string, React.ReactNode]] : []),
     ...(c.link_url ? [['Enlace', link
       ? <a href={link.href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-[28px] items-center break-all font-semibold text-[#6C2BD9] underline-offset-2 hover:underline">{link.text}<span className="sr-only"> (se abre en otra pestaña)</span></a>
@@ -140,7 +149,7 @@ function Detail({ campaign: c, tab, readAt, onDone }: { campaign: Campaign; tab:
     <section aria-label={c.title ?? 'Sin título'}>
       <h2 className="break-words text-[26px] font-bold leading-tight tracking-[-0.02em]">{c.title ?? 'Sin título'}</h2>
       <p className="mt-1 text-[16.5px] text-[#5B5B66]">{c.brand}{c.first ? ', primera campaña de esta marca' : ''}</p>
-      <p className={cn('mt-2.5 inline-flex min-h-[30px] items-center rounded-full px-[13px] py-1 text-[14.5px] font-semibold', tab === 'review' ? 'bg-[#FDF0C4] text-[#6B4E00]' : tab === 'live' && c.looked_at ? 'bg-[#DCFCE7] text-[#14693A]' : 'bg-[#ECECF1] text-[#4A4A55]')}>
+      <p className={cn('mt-2.5 inline-flex min-h-[30px] items-center rounded-full px-[13px] py-1 text-[14.5px] font-semibold', isLate(c, tab, readAt) ? 'bg-[#FDE4E4] text-[#B01818]' : tab === 'review' ? 'bg-[#FDF0C4] text-[#6B4E00]' : tab === 'live' && c.looked_at ? 'bg-[#DCFCE7] text-[#14693A]' : 'bg-[#ECECF1] text-[#4A4A55]')}>
         {stateText(c, tab, readAt)}
       </p>
 
@@ -160,7 +169,7 @@ function Detail({ campaign: c, tab, readAt, onDone }: { campaign: Campaign; tab:
             <dl className="divide-y divide-[#ECECF1]">
               {facts.map(([label, value]) => (
                 <div key={label} className="flex gap-4 py-3 text-[16px] first:pt-0 last:pb-0">
-                  <dt className="w-[84px] flex-none text-[#5B5B66]">{label}</dt>
+                  <dt className="w-[92px] flex-none text-[#5B5B66]">{label}</dt>
                   <dd className="min-w-0 flex-1 break-words">{value}</dd>
                 </div>
               ))}

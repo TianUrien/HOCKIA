@@ -60,9 +60,9 @@ describe('the words of a campaign', () => {
   })
   it('state', () => {
     expect(stateText(campaign(), 'review', NOW)).toBe('Sin revisar, publicada hace 2 horas')
-    expect(stateText(campaign({ looked_at: '2027-01-04T10:00:00Z', looked_by: 'Ana' }), 'live', NOW)).toBe('Revisada el 4 de enero por Ana')
-    expect(stateText(campaign({ brand_slug: 'hockia' }), 'live', NOW)).toBe('Es de Hockia')
-    expect(stateText(campaign({ taken_down_at: '2027-01-04T10:00:00Z' }), 'down', NOW)).toBe('Quitada el 4 de enero')
+    expect(stateText(campaign({ why: null, looked_at: '2027-01-04T10:00:00Z', looked_by: 'Ana' }), 'live', NOW)).toBe('Revisada el 4 de enero por Ana')
+    expect(stateText(campaign({ why: null, brand_slug: 'hockia' }), 'live', NOW)).toBe('Es de Hockia')
+    expect(stateText(campaign({ why: null, taken_down_at: '2027-01-04T10:00:00Z' }), 'down', NOW)).toBe('Quitada el 4 de enero')
   })
   it('only opens a web address', () => {
     expect(webAddress('https://campnorte.example/')).toEqual({ href: 'https://campnorte.example/', text: 'campnorte.example' })
@@ -76,7 +76,7 @@ describe('the words of a campaign', () => {
 })
 
 describe('the page', () => {
-  beforeEach(() => { Object.values(api).forEach((f) => f.mockReset()) })
+  beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); Object.values(api).forEach((f) => f.mockReset()) })
 
   it('shows the campaign as a member sees it, what to look at, and marks it as fine', async () => {
     api.getCampaigns.mockResolvedValueOnce(answer({ review: [campaign()] })).mockResolvedValue(answer())
@@ -133,14 +133,38 @@ describe('the page', () => {
   })
 
   it('keeps the three lists apart, with their counts', async () => {
-    api.getCampaigns.mockResolvedValue(answer({ review: [campaign()], live: [campaign({ id: 'c2', title: 'Palos', why: null, looked_at: NOW })], down: [campaign({ id: 'c3', title: 'Apuestas', taken_down_at: NOW, takedown_reason: 'No está permitida.' })] }))
+    api.getCampaigns.mockResolvedValue(answer({ review: [campaign()], live: [campaign({ id: 'c2', title: 'Palos', why: null, looked_at: NOW })], down: [campaign({ id: 'c3', title: 'Apuestas', why: null, taken_down_at: NOW, takedown_reason: 'No está permitida.' })] }))
     page()
-    fireEvent.click(await screen.findByRole('button', { name: 'Publicadas 1' }))
+    // Members see both, so "Publicadas" lists both, the one to look at first.
+    fireEvent.click(await screen.findByRole('button', { name: 'Publicadas 2' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Camp de verano' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Está bien' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Palos/ }))
     expect(screen.getByRole('heading', { level: 2, name: 'Palos' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Está bien' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Quitadas 1' }))
     expect(screen.getByText('Motivo que recibió la marca')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Quitar' })).toBeNull()
+  })
+
+  it('is red once it waited more than 24 hours, in the list and in the campaign', async () => {
+    api.getCampaigns.mockResolvedValue(answer({ review: [campaign({ since: '2027-01-03T10:00:00Z' }), campaign({ id: 'c2', title: 'Palos' })] }))
+    page()
+    const late = await screen.findAllByText('Sin revisar, publicada hace 2 días')
+    expect(late).toHaveLength(2)
+    for (const el of late) expect(el.className).toContain('#B01818')
+    expect(screen.getByText('Sin revisar, publicada hace 2 horas').className).not.toContain('#B01818')
+  })
+
+  it('opens the next one at its top after a decision', async () => {
+    api.getCampaigns.mockResolvedValueOnce(answer({ review: [campaign(), campaign({ id: 'c2', title: 'Palos' })] })).mockResolvedValue(answer({ review: [campaign({ id: 'c2', title: 'Palos' })] }))
+    api.markCampaignFine.mockResolvedValue('done')
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'Está bien' }))
+    const next = await screen.findByRole('heading', { level: 2, name: 'Palos' })
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'start' }))
+    expect(document.activeElement).toContainElement(next)
+    expect(document.activeElement).toHaveTextContent('Revisada. Ya no aparece en Hoy.')
   })
 
   it('says it could not read, never "nothing to review"', async () => {

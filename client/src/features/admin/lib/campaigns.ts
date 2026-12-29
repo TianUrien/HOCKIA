@@ -57,6 +57,9 @@ export function howLong(since: string, now: string): string {
   return `${n(count)} ${count === 1 ? one : many}`
 }
 
+/** Red in Hoy, and on the page, once it has waited more than 24 hours. */
+export const waitedTooLong = (since: string | null, now: string) => since !== null && new Date(now).getTime() - new Date(since).getTime() > DAY
+
 /** One row for all of them. Yellow; red once the oldest has waited more than 24 hours. */
 export function campaignAttention(a: CampaignAlert): AttentionRow[] {
   if (a.waiting === 0 || !a.oldest) return []
@@ -66,7 +69,7 @@ export function campaignAttention(a: CampaignAlert): AttentionRow[] {
   const what = o.why === 'new' ? `hace ${ago}` : o.why === 'changed' ? `cambió hace ${ago}` : `volvió a publicarse hace ${ago}`
   return [{
     key: 'campaigns',
-    tone: new Date(a.read_at).getTime() - new Date(o.since).getTime() > DAY ? 'red' : 'yellow',
+    tone: waitedTooLong(o.since, a.read_at) ? 'red' : 'yellow',
     title: !one ? `${n(a.waiting)} campañas de marcas por revisar` : o.why === 'new' ? '1 campaña nueva de una marca' : '1 campaña de una marca por revisar',
     detail: one
       ? `“${o.title ?? 'Sin título'}”, de ${o.brand}, ${what}.${o.visible ? ' Los miembros ya la ven.' : ''}`
@@ -103,8 +106,15 @@ export function datesText(from: string | null, to: string | null): string {
   return `Del ${day(from, !same)} al ${day(to)}`
 }
 
+/** What a tab lists. "Publicadas" is everything members can see now, so the ones to look at are in it too, first. */
+export const campaignsIn = (data: CampaignsData, tab: CampaignTab): Campaign[] => (tab === 'live' ? [...data.review, ...data.live] : data[tab])
+
+/** Whether it waits to be looked at decides its words and its buttons, whatever the tab. */
+export const kindOf = (c: Campaign, tab: CampaignTab): CampaignTab => (c.why ? 'review' : tab)
+
 /** What the page says about its state, next to the title. */
-export function stateText(c: Campaign, tab: CampaignTab, now: string): string {
+export function stateText(c: Campaign, listed: CampaignTab, now: string): string {
+  const tab = kindOf(c, listed)
   if (tab === 'down') return c.taken_down_at ? `Quitada el ${day(c.taken_down_at)}` : 'Quitada'
   if (tab === 'live') {
     if (c.looked_at) return `Revisada el ${day(c.looked_at)}${c.looked_by ? ` por ${c.looked_by}` : ''}`
