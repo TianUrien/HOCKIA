@@ -56,7 +56,7 @@ export function CampaignsAndResults({ offers, loading, empty, onOpen, onMenu, on
 
         <div className="mt-3 grid grid-cols-3 gap-2" data-testid="campaigns-hub-tiles" aria-busy={q.isLoading}>
           <Tile value={r?.totals.shown} label={t('results.funnel.shown')} />
-          <Tile value={r?.totals.store_visits} label={t('results.funnel.store')} />
+          <Tile value={r?.totals.store_visits} label={t('results.offers.store')} />
           <Tile value={r?.totals.contacted} label={t('campaignsHub.contacted')} />
         </div>
         {q.isError ? <p className="mt-2 text-secondary text-ink-2">{t('campaignsHub.resultsError')}</p> : null}

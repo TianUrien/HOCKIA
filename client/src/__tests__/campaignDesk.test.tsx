@@ -110,7 +110,7 @@ describe('campaigns inside Hockia AI', () => {
     h.offers = [campaign({ id: 'e1', status: 'ended', objective: 'offer', link_url: 'https://shop.example.com', store_visits: 12, starts_at: '2026-11-01T00:00:00Z', live_at: '2026-11-01T00:00:00Z', ended_at: '2026-11-15T00:00:00Z' })]
     renderDesk()
     expect(screen.getByTestId('hockia-ai-campaigns-lead').textContent).toBe('Nothing is live right now. Here is how your last campaigns went.')
-    expect(screen.getByTestId('hockia-ai-campaign-reading').textContent).toBe('It ran 14 days. It was shown to 84 members and 19 opened it. 12 went to your store.')
+    expect(screen.getByTestId('hockia-ai-campaign-reading').textContent).toBe('It ran 14 days. It was shown to 84 members and 19 opened it. 12 went to your website.')
     expect(screen.getByTestId('hockia-ai-campaign-number').textContent).toBe('12')
   })
 

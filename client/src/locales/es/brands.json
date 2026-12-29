@@ -37,9 +37,9 @@
       "opened_one": "{{n}} abierta",
       "opened_other": "{{n}} abiertas",
       "opened_many": "{{n}} abiertas",
-      "storeVisits_one": "{{n}} fue a tu tienda",
-      "storeVisits_other": "{{n}} fueron a tu tienda",
-      "storeVisits_many": "{{n}} fueron a tu tienda",
+      "storeVisits_one": "{{n}} fue a tu sitio web",
+      "storeVisits_other": "{{n}} fueron a tu sitio web",
+      "storeVisits_many": "{{n}} fueron a tu sitio web",
       "codeCopies_one": "{{n}} copió el código",
       "codeCopies_other": "{{n}} copiaron el código",
       "codeCopies_many": "{{n}} copiaron el código",
@@ -145,7 +145,7 @@
       },
       "offer": {
         "label": "Que usen una oferta",
-        "hint": "Un beneficio o un código para la comunidad, con un enlace a tu tienda."
+        "hint": "Un beneficio o un código para la comunidad, con un enlace a tu sitio web."
       },
       "ambassador": {
         "label": "Que se sumen como embajadores/as",
@@ -233,7 +233,7 @@
     "funnel": {
       "shown": "Se mostró a",
       "opened": "Abrieron",
-      "store": "A tu tienda",
+      "store": "A tu sitio web",
       "code": "Copiaron el código"
     },
     "nextStep": "Siguiente paso",
@@ -243,7 +243,7 @@
       "ended": "Finalizada",
       "shown": "Vistas",
       "opened": "Abiertas",
-      "store": "A la tienda",
+      "store": "Al sitio web",
       "code": "Código",
       "contacted": "Contactos",
       "notUseful": "No útil",
@@ -287,7 +287,7 @@
     },
     "products": {
       "title": "Productos",
-      "line": "{{seen}} vistas, {{store}} a la tienda"
+      "line": "{{seen}} vistas, {{store}} al sitio web"
     },
     "community": {
       "title": "Embajadores/as y seguidores/as",
@@ -789,7 +789,7 @@
     "subtitleWithDrafts": "{{live}}, {{drafts}}",
     "tileShown": "Se mostró a",
     "tileOpened": "Abiertas",
-    "tileStore": "A tu tienda",
+    "tileStore": "A tu sitio web",
     "tileContacted": "Contactos",
     "openOffers": "Abrir campañas ›",
     "tilesLabel": "Resultados de campañas, últimos 30 días",
@@ -832,7 +832,7 @@
     "perkPlaceholder": "15% de descuento",
     "perkHint": "Aparece en la tarjeta, para que la comunidad vea el beneficio de un vistazo.",
     "codeLabel": "Código",
-    "codeHint": "La comunidad lo copia desde la página de la campaña. Usa un código exclusivo para Hockia para contar las ventas en tu tienda.",
+    "codeHint": "La comunidad lo copia desde la página de la campaña. Usa un código exclusivo para Hockia para contar las ventas que trae.",
     "linkLabel": "Enlace",
     "linkPlaceholder": "tumarca.com/hockia",
     "linkHint": "La comunidad abre esta página desde la campaña.",
@@ -925,14 +925,14 @@
       "profileViews_one": "visita al perfil",
       "profileViews_other": "visitas al perfil",
       "inSearches": "en búsquedas",
-      "storeTaps_one": "visita a tu tienda",
-      "storeTaps_other": "visitas a tu tienda",
+      "storeTaps_one": "visita a tu sitio web",
+      "storeTaps_other": "visitas a tu sitio web",
       "title": "Alcance de esta semana",
       "seeViewers": "Solo tú ves esto. Últimos 7 días. Ver quién visitó",
       "searches_one": "Tu marca apareció en {{n}} búsqueda en los últimos 7 días.",
       "searches_other": "Tu marca apareció en {{n}} búsquedas en los últimos 7 días.",
       "profileViews_many": "visitas al perfil",
-      "storeTaps_many": "visitas a tu tienda",
+      "storeTaps_many": "visitas a tu sitio web",
       "searches_many": "Tu marca apareció en {{n}} búsquedas en los últimos 7 días."
     },
     "bar": {
@@ -1175,16 +1175,16 @@
       "applied_one": "jugador/a se postuló",
       "applied_other": "jugadores/as se postularon",
       "applied_many": "jugadores/as se postularon",
-      "store_one": "integrante fue a tu tienda",
-      "store_other": "integrantes fueron a tu tienda",
-      "store_many": "integrantes fueron a tu tienda"
+      "store_one": "integrante fue a tu sitio web",
+      "store_other": "integrantes fueron a tu sitio web",
+      "store_many": "integrantes fueron a tu sitio web"
     },
     "small": "Todavía la vieron menos de {{n}} integrantes. Los números aparecen cuando lleguen a {{n}}, para que no se pueda distinguir qué hizo cada persona.",
     "didEyebrow": "Qué hizo la comunidad",
     "rows": {
       "shown": "Mostrada a",
       "opened": "La abrieron",
-      "store": "Fueron a tu tienda",
+      "store": "Fueron a tu sitio web",
       "codes": "Copiaron el código",
       "contacted": "Te escribieron",
       "applied": "Se postularon",
@@ -1199,9 +1199,9 @@
       "applied_one": "{{n}} se postuló.",
       "applied_other": "{{n}} se postularon.",
       "applied_many": "{{n}} se postularon.",
-      "store_one": "{{n}} fue a tu tienda.",
-      "store_other": "{{n}} fueron a tu tienda.",
-      "store_many": "{{n}} fueron a tu tienda."
+      "store_one": "{{n}} fue a tu sitio web.",
+      "store_other": "{{n}} fueron a tu sitio web.",
+      "store_many": "{{n}} fueron a tu sitio web."
     },
     "fewer": "Menos de {{n}}",
     "nobody": "Todavía no la vio nadie.",
@@ -1226,7 +1226,7 @@
     "closingHeadlineFewer": {
       "asked": "Menos de {{n}} te escribieron.",
       "applied": "Menos de {{n}} se postularon.",
-      "store": "Menos de {{n}} fueron a tu tienda."
+      "store": "Menos de {{n}} fueron a tu sitio web."
     },
     "smallEnded": "La vieron menos de {{n}} integrantes, así que no se muestran sus números.",
     "nobodyEnded": "No la vio nadie.",

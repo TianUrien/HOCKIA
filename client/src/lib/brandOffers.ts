@@ -215,7 +215,7 @@ export function liveLimitLine(offers: Pick<BrandOffer, 'status'>[]): string {
   return tBrands('offers.liveLimitLine', { live: brandCount(liveCount(offers)), limit: OFFER_LIVE_LIMIT })
 }
 
-/** "158 shown · 31 opened · 12 went to your store · 5 contacted" (+ "· 2 not useful" when any). */
+/** "158 shown · 31 opened · 12 went to your website · 5 contacted" (+ "· 2 not useful" when any). */
 export function offerCountsLine(o: Pick<BrandOffer, 'shown' | 'opened' | 'contacted'> & Partial<Pick<BrandOffer, 'store_visits' | 'not_useful' | 'code_copies' | 'objective'>>): string {
   // Under five members, exact counts would say what one person did (founder 2026-11-21).
   if (isSmallAudience(o)) return tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })
