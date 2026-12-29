@@ -5,8 +5,10 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { getCampaignAlert } from '../api/campaignsApi'
 import { getCosts } from '../api/costsApi'
 import { getToday } from '../api/portalApi'
+import { campaignAttention } from '../lib/campaigns'
 import { costAttention } from '../lib/costs'
 import {
   MIN_CASES, answersCard, attentionRows, changeWords, growthCard, longDay, n, noColour, percent, returnCard, signingsCard, versusBefore,
@@ -97,20 +99,23 @@ function Ready({ data }: { data: TodayData }) {
 }
 
 function Attention({ data }: { data: TodayData }) {
-  // Gastos adds its own rows. Its own call: a failure must not hide the rest.
+  // Gastos and the brand campaigns add their own rows. Each its own call: a failure must not hide the rest.
   const [costs, setCosts] = useState<AttentionRow[] | 'failed' | null>(null)
+  const [campaigns, setCampaigns] = useState<AttentionRow[] | 'failed' | null>(null)
   useEffect(() => {
     let live = true
     getCosts().then((d) => { if (live) setCosts(costAttention(d)) }, () => { if (live) setCosts('failed') })
+    getCampaignAlert().then((a) => { if (live) setCampaigns(campaignAttention(a)) }, () => { if (live) setCampaigns('failed') })
     return () => { live = false }
   }, [data])
   if (!data.attention) return <Unread label="Necesita tu atención" spot="atencion" />
-  const all = [...attentionRows(data.attention, data.read_at), ...(Array.isArray(costs) ? costs : [])]
+  const all = [...attentionRows(data.attention, data.read_at), ...(Array.isArray(campaigns) ? campaigns : []), ...(Array.isArray(costs) ? costs : [])]
   const rows = [...all.filter((r) => r.tone === 'red'), ...all.filter((r) => r.tone !== 'red')]
   return (
     <Card spot="atencion">
       <h2 className="mb-3.5 text-lg font-bold">Necesita tu atención</h2>
-      {rows.length === 0 && Array.isArray(costs) && <p className="text-[15.5px] text-[#5B5B66]">No hay nada pendiente.</p>}
+      {rows.length === 0 && Array.isArray(costs) && Array.isArray(campaigns) && <p className="text-[15.5px] text-[#5B5B66]">No hay nada pendiente.</p>}
+      {campaigns === 'failed' && <p className="mb-3 text-[15.5px] text-[#5B5B66]">No pudimos leer las campañas de marcas.</p>}
       {costs === 'failed' && <p className="mb-3 text-[15.5px] text-[#5B5B66]">No pudimos leer los gastos.</p>}
       {rows.map((row, i) => (
         <div key={row.key} className={`flex flex-wrap items-center gap-x-4 gap-y-3 py-3.5 ${i === 0 ? 'pt-0' : 'border-t border-[#ECECF1]'} ${i === rows.length - 1 ? 'pb-0' : ''}`}>

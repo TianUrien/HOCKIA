@@ -310,7 +310,7 @@ export const TOOL_GROUPS: { title: string; items: OldPage[] }[] = [
     { path: '/admin/outreach', label: 'Contactos externos', detail: 'Clubes y personas fuera de Hockia' },
   ] },
   { title: 'Control', items: [
-    { path: '/admin/offers', label: 'Ofertas de marcas', detail: 'Revisar y bajar ofertas' },
+    { path: '/admin/offers', label: 'Campañas de marcas', detail: 'Revisar y quitar campañas' },
     { path: '/admin/audit-log', label: 'Historial de cambios', detail: 'Todo lo que se hizo desde este portal' },
   ] },
 ]

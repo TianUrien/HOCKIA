@@ -11,6 +11,8 @@ vi.mock('@/features/admin/api/portalApi', () => ({ getToday: () => getToday() })
 const NO_COSTS = { today: '2026-12-24', costs: [], limits: [], moves: null, emails: null, active: null, confirmed_on: null }
 const getCosts = vi.fn()
 vi.mock('@/features/admin/api/costsApi', () => ({ getCosts: () => getCosts() }))
+const getCampaignAlert = vi.fn()
+vi.mock('@/features/admin/api/campaignsApi', () => ({ getCampaignAlert: () => getCampaignAlert() }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 
 import { AdminOverview } from '@/features/admin/pages/AdminOverview'
@@ -132,7 +134,7 @@ describe('the menu sections', () => {
 
 describe('Hoy page', () => {
   // Braces matter: a hook that returns a function gets it called as a cleanup.
-  beforeEach(() => { getToday.mockReset(); getCosts.mockReset().mockResolvedValue(NO_COSTS) })
+  beforeEach(() => { getToday.mockReset(); getCosts.mockReset().mockResolvedValue(NO_COSTS); getCampaignAlert.mockReset().mockResolvedValue({ read_at: READY.read_at, waiting: 0, oldest: null }) })
   const show = () => render(<MemoryRouter initialEntries={['/admin/overview']}><AdminOverview /></MemoryRouter>)
 
   it('shows the four cards with their words, not only colour', async () => {
@@ -177,6 +179,20 @@ describe('Hoy page', () => {
     const limit = await screen.findByText('Servidor, 95 de 100')
     expect(limit.compareDocumentPosition(screen.getByText(/postulaciones vencen/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ver gastos' })).toHaveAttribute('href', '/admin/costs')
+  })
+
+  it('puts a campaign that waited over a day with the red rows, and says when they could not be read', async () => {
+    getToday.mockResolvedValue(READY)
+    getCampaignAlert.mockResolvedValue({ read_at: '2026-12-24T20:00:00Z', waiting: 1, oldest: { title: 'Camp', brand: 'Norte', since: '2026-12-22T20:00:00Z', why: 'new', visible: true } })
+    const { unmount } = show()
+    const row = await screen.findByText('1 campaña nueva de una marca')
+    expect(row.compareDocumentPosition(screen.getByText('44 postulaciones vencen en los próximos 3 días')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    unmount()
+    getCampaignAlert.mockRejectedValue(new Error('x'))
+    getToday.mockResolvedValue({ ...READY, attention: { reports_pending: 0, reports_oldest_at: null, expiring: 0, expiring_publishers: 0 } })
+    show()
+    expect(await screen.findByText('No pudimos leer las campañas de marcas.')).toBeInTheDocument()
+    expect(screen.queryByText('No hay nada pendiente.')).toBeNull()
   })
 
   it('says when the costs could not be read, and keeps the rest', async () => {

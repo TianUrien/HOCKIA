@@ -117,38 +117,26 @@ test.describe('brand offers QA', () => {
   })
 
   test('admin: live offers and take down (mocked sample data)', async ({ page }) => {
-    const sample = [
-      {
-        id: '00000000-0000-4000-8000-000000000001', brand_id: 'b1', brand_name: 'Northline Hockey (sample)', brand_logo_url: null, brand_profile_id: 'p1',
-        status: 'live', pending: null, pending_status: null, review_note: null,
-        title: 'Summer camp places', body: 'Reserved places at our July training camp in Cork for HOCKIA members.', image_url: null,
-        link_url: 'https://example.com/camp', country_ids: [19], area: 'Cork', roles: ['player'], starts_at: null, ends_at: '2027-07-31T23:59:59Z',
-        submitted_at: new Date(Date.now() - 2 * 3600_000).toISOString(), live_at: null, brand_live_count: 2, brand_offer_count: 1,
-      },
-      {
-        id: '00000000-0000-4000-8000-000000000002', brand_id: 'b2', brand_name: 'Grip Lab (sample)', brand_logo_url: null, brand_profile_id: 'p2',
-        status: 'live', pending: null, pending_status: null, review_note: null,
-        title: 'Free grip fitting at your club', body: 'A free grip fitting for HOCKIA members at their own club.', image_url: null,
-        link_url: 'https://example.com/grip', country_ids: [5, 30], area: null, roles: ['player', 'coach'], starts_at: null, ends_at: null,
-        submitted_at: new Date(Date.now() - 5 * 3600_000).toISOString(), live_at: null, brand_live_count: 1, brand_offer_count: 3,
-      },
-    ]
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
+    const campaign = {
+      id: 'o1', version: hoursAgo(2), title: 'Free grip fitting at your club', body: 'A free grip fitting for HOCKIA members at their own club.', image_url: null,
+      link_url: 'https://example.com/grip', perk: null, promo_code: null, everywhere: false, regions: [], countries: ['IE'], area: 'Cork', roles: ['player', 'coach'],
+      starts_at: hoursAgo(2), ends_at: hoursAgo(-300), since: hoursAgo(2), why: 'new', looked_at: null, looked_by: null, taken_down_at: null, takedown_reason: null,
+      brand: 'Northline', brand_slug: 'northline', brand_language: 'en', brand_test: false, first: true,
+    }
     await page.route('**/rest/v1/rpc/is_platform_admin', (r) => r.fulfill({ json: true }))
-    await page.route('**/rest/v1/rpc/admin_list_brand_offers', async (r) => {
-      const tab = (r.request().postDataJSON() as { p_tab?: string })?.p_tab
-      await r.fulfill({ json: tab === 'live' ? sample : [] })
-    })
+    await page.route('**/rest/v1/rpc/admin_get_brand_campaigns', (r) => r.fulfill({ json: { read_at: new Date().toISOString(), review: [campaign], live: [], down: [] } }))
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/admin/offers')
     await expect(page.getByTestId('admin-brand-offers')).toBeVisible({ timeout: 20_000 })
     await settle(page)
     await shot(page, 'admin-01-live.png')
-    await expect(page.getByText('Ireland, Cork (by where members live)')).toBeVisible()
+    await expect(page.getByText('Quienes viven en Irlanda, solo en Cork')).toBeVisible()
     await page.getByTestId('admin-offer-take-down').click()
-    await page.getByRole('button', { name: 'A claim we can’t check' }).click()
+    await page.getByRole('button', { name: 'El enlace no abre' }).click()
     await shot(page, 'admin-02-take-down.png')
     await page.keyboard.press('Escape')
-    await page.getByRole('tab', { name: /Taken down/ }).click()
+    await page.getByRole('button', { name: /Quitadas/ }).click()
     await expect(page.getByTestId('admin-offers-empty')).toBeVisible()
     await shot(page, 'admin-03-empty.png')
   })
