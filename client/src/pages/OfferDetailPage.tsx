@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Check, Copy, ExternalLink, EyeOff, Info, MessageCircle, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -25,6 +25,7 @@ import { useOfferDetail, useVisitId } from '@/hooks/useMemberOffers'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { useFollowBrand } from '@/hooks/useFollowBrand'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useCoverBar } from '@/hooks/useCoverBar'
 import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
 import { MoreMenu } from '@/components/safety/MoreMenu'
 import { useReportAction } from '@/components/safety/useReportAction'
@@ -55,7 +56,6 @@ export default function OfferDetailPage() {
   const addToast = useToastStore((s) => s.addToast)
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const visitId = useVisitId()
-  const coverRef = useRef<HTMLDivElement>(null)
   const { data: offer, isLoading, isError } = useOfferDetail(offerId)
   // What it promotes, for its label and the lines under it. Undefined = could not be read.
   const passed = (location.state as { kind?: CampaignKind } | null)?.kind
@@ -143,11 +143,11 @@ export default function OfferDetailPage() {
     </span>
   )
 
-  const menu = (
+  const menu = (onBar = false) => (
     <MoreMenu
       label={t('offerDetail.actionsLabel')}
-      testId="offer-detail-more"
-      triggerClassName="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"
+      testId={onBar ? 'offer-detail-bar-more' : 'offer-detail-more'}
+      triggerClassName={onBar ? 'flex h-11 w-11 shrink-0 items-center justify-center text-ink-1' : 'flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm'}
       items={[
         { key: 'hide', label: t('offerDetail.hideBrand'), icon: <EyeOff className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => void hideBrand() },
         { ...report.item, label: t('offerDetail.report') },
@@ -235,7 +235,7 @@ export default function OfferDetailPage() {
               <OfferHero url={offer.image_url} className="absolute inset-0 h-full w-full" />
               {noPhotoLogo}
               <button type="button" onClick={close} aria-label={t('offerDetail.close')} className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"><X className="h-5 w-5" /></button>
-              <div className="absolute right-4 top-4">{menu}</div>
+              <div className="absolute right-4 top-4">{menu()}</div>
             </div>
             <div className="p-8">
               {body}
@@ -263,15 +263,10 @@ export default function OfferDetailPage() {
 
   return (
     <div className="min-h-screen bg-surface-subtle pb-[calc(env(safe-area-inset-bottom)+96px)]" data-testid="offer-detail">
-      <CoverStatusBar cover={coverRef} />
-      <div ref={coverRef} className={cn('relative', offer.image_url ? 'h-[250px]' : 'h-[160px]')}>
+      <PhoneCover title={offer.title} tall={Boolean(offer.image_url)} onClose={close} menu={menu()} barMenu={menu(true)}>
         <OfferHero url={offer.image_url} className="absolute inset-0 h-full w-full" />
         {noPhotoLogo}
-        <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
-          <button type="button" onClick={close} aria-label={t('offerDetail.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"><X className="h-5 w-5" /></button>
-          {menu}
-        </div>
-      </div>
+      </PhoneCover>
       <div className="px-4 pt-5">{body}</div>
       <div className="fixed inset-x-0 bottom-0 z-20 flex gap-3 border-t border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
         {askFirst ? (
@@ -307,6 +302,51 @@ export default function OfferDetailPage() {
       {report.sheet}
       {whySheet}
     </div>
+  )
+}
+
+/**
+ * The photo with its close and actions, which stay on screen all the way down:
+ * glass over the photo, then the white bar of the opportunity page once the
+ * photo has passed them (design 2026-12-29: both left with the photo).
+ * The close is last on the right in both, so it never changes side.
+ */
+function PhoneCover({ title, tall, onClose, menu, barMenu, children }: { title: string; tall: boolean; onClose: () => void; menu: ReactNode; barMenu: ReactNode; children: ReactNode }) {
+  const t = useBrandsT()
+  const coverRef = useRef<HTMLDivElement>(null)
+  const controlsRef = useRef<HTMLDivElement>(null)
+  const { barOn, barFade, controlsFade } = useCoverBar(coverRef, controlsRef, () => coverRef.current?.getBoundingClientRect().bottom ?? null)
+  return (
+    <>
+      <CoverStatusBar cover={coverRef} covered={barOn} />
+      <div
+        className={cn('fixed inset-x-0 top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-[20px]', barFade, barOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0')}
+        aria-hidden={!barOn}
+        inert={!barOn}
+        data-testid="offer-top-bar"
+      >
+        <div className="flex h-12 items-center pl-4 pr-1">
+          <p className="min-w-0 flex-1 truncate text-body font-semibold text-ink-1">{title}</p>
+          {barMenu}
+          <button type="button" onClick={onClose} aria-label={t('offerDetail.close')} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-1" data-testid="offer-top-bar-close">
+            <X className="h-[22px] w-[22px]" strokeWidth={1.8} />
+          </button>
+        </div>
+      </div>
+      <div ref={coverRef} className={cn('relative', tall ? 'h-[250px]' : 'h-[160px]')}>
+        {children}
+      </div>
+      <div
+        ref={controlsRef}
+        className={cn('fixed right-4 top-[calc(env(safe-area-inset-top)+12px)] z-30 flex items-center gap-2.5', controlsFade, barOn && 'pointer-events-none opacity-0')}
+        aria-hidden={barOn}
+        inert={barOn}
+        data-testid="offer-cover-controls"
+      >
+        {menu}
+        <button type="button" onClick={onClose} aria-label={t('offerDetail.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"><X className="h-5 w-5" /></button>
+      </div>
+    </>
   )
 }
 

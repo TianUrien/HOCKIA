@@ -1,3 +1,4 @@
+import { isOwnTouch } from '@/lib/ownTouch'
 import { nationalityCountries } from '@/lib/nationality'
 import { personActionGate, useAmbassadorInvite } from '@/lib/ambassadorInvite'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
@@ -925,7 +926,7 @@ function ClassicMemberPreview(props: MemberFullPreviewProps & { deck?: MemberPre
 
   const startTime = useRef(0)
   const onTouchStart = (e: React.TouchEvent) => {
-    if (animating.current) return
+    if (animating.current || !isOwnTouch(e)) return
     start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null }
     startTime.current = performance.now()
     moved.current = false
@@ -1272,7 +1273,7 @@ function ImmersivePage(p: ImmersivePageProps) {
   const [panelDy, setPanelDy] = useState(0)
   const onPanelTouchStart = (e: React.TouchEvent) => {
     const el = panelRef.current
-    if (el && el.scrollTop > 0) return
+    if ((el && el.scrollTop > 0) || !isOwnTouch(e)) return
     drag.current = { y: e.touches[0].clientY, dy: 0 }
   }
   const onPanelTouchMove = (e: React.TouchEvent) => {
@@ -1920,7 +1921,7 @@ function VerticalMemberDeck(props: MemberFullPreviewProps & { deck: MemberPrevie
   const touch = useRef<{ x: number; y: number; t: number; axis: 'x' | 'y' | null } | null>(null)
   const moved = useRef(false)
   const onTouchStart = (e: React.TouchEvent) => {
-    if (settling.current || detailsOpen || nested) return
+    if (settling.current || detailsOpen || nested || !isOwnTouch(e)) return
     if ((e.target as HTMLElement).closest('[data-vdeck-panel]')) return
     touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), axis: null }
     moved.current = false
