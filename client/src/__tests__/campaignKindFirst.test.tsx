@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-const h = vi.hoisted(() => ({ calls: [] as string[], failKind: false }))
+const h = vi.hoisted(() => ({ calls: [] as string[], needs: [] as string[], failKind: false }))
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/components/Header', () => ({ default: () => null }))
 vi.mock('@/components/hockiaAi/HockiaAiButton', () => ({ HockiaAiButton: () => null }))
@@ -11,7 +11,7 @@ vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
 vi.mock('@/hooks/useMyBrand', () => ({ useMyBrand: () => ({ brand: { name: 'Northline', open_to_partners: false }, isLoading: false }) }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: () => ({ user: { id: 'u1' }, profile: { role: 'brand' } }) }))
-vi.mock('@/lib/marketplace', async (orig) => ({ ...(await orig<typeof import('@/lib/marketplace')>()), fetchMyItemNeeds: () => Promise.resolve(new Map()) }))
+vi.mock('@/lib/marketplace', async (orig) => ({ ...(await orig<typeof import('@/lib/marketplace')>()), fetchMyItemNeeds: () => Promise.resolve(new Map()), setOfferNeed: (id: string, need: string) => { h.needs.push(`${id} ${need}`); return Promise.resolve() } }))
 vi.mock('@/lib/campsAndBrands', async (orig) => ({
   ...(await orig<typeof import('@/lib/campsAndBrands')>()),
   fetchMyCampaignKinds: () => Promise.resolve(new Map()),
@@ -25,9 +25,12 @@ vi.mock('@/hooks/useBrandOffers', () => ({
   }),
 }))
 vi.mock('@/components/brands/offers/OfferEditor', () => ({
-  OfferEditor: ({ kind, onKindChange, onSave }: { kind: { status: string; value?: string }; onKindChange: (k: string) => void; onSave: (f: object, submit: boolean) => void }) => (
+  OfferEditor: ({ kind, need, onNeedChange, onKindChange, onSave }: { need: string | null; onNeedChange: (n: string) => void; kind: { status: string; value?: string }; onKindChange: (k: string) => void; onSave: (f: object, submit: boolean) => void }) => (
     <div>
       <span data-testid="kind">{`${kind.status} ${kind.value}`}</span>
+      <span data-testid="need">{String(need)}</span>
+      <button onClick={() => onNeedChange('gear')}>gear</button>
+      <button onClick={() => onKindChange('scholarship')}>scholarship</button>
       <button onClick={() => onKindChange('camp')}>camp</button>
       <button onClick={() => onKindChange('brand')}>brand</button>
       <button onClick={() => onSave({}, true)}>publish</button>
@@ -41,7 +44,7 @@ import BrandOffersPage from '@/pages/BrandOffersPage'
 
 /** A camp must never be live without its label and safety line (design 2026-12-29). */
 describe('publishing a camp: what it is goes first', () => {
-  beforeEach(() => { h.calls = []; h.failKind = false })
+  beforeEach(() => { h.calls = []; h.needs = []; h.failKind = false })
   const draw = async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -55,6 +58,25 @@ describe('publishing a camp: what it is goes first', () => {
     fireEvent.click(screen.getByText('camp'))
     fireEvent.click(screen.getByText('publish'))
     await waitFor(() => expect(h.calls).toEqual(['draft new', 'kind n1 camp', 'publish n1']))
+  })
+  it('on a computer the section follows the kind, and the choice of the brand wins', async () => {
+    await draw()
+    const need = () => screen.getByTestId('need').textContent
+    expect(need()).toBe('null')
+    fireEvent.click(screen.getByText('scholarship'))
+    expect(need()).toBe('moving_abroad')
+    fireEvent.click(screen.getByText('camp'))
+    expect(need()).toBe('training_recovery')
+    fireEvent.click(screen.getByText('publish'))
+    await waitFor(() => expect(h.needs).toEqual(['n1 training_recovery']))
+  })
+  it('on a computer the choice of the brand wins over the kind', async () => {
+    await draw()
+    fireEvent.click(screen.getByText('gear'))
+    fireEvent.click(screen.getByText('camp'))
+    expect(screen.getByTestId('need').textContent).toBe('gear')
+    fireEvent.click(screen.getByText('publish'))
+    await waitFor(() => expect(h.needs).toEqual(['n1 gear']))
   })
   it('publishes nothing when the kind cannot be saved, and the next try goes on with the same draft', async () => {
     h.failKind = true

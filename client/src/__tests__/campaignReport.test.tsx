@@ -206,6 +206,19 @@ describe('campaign preview in the three places a member meets it', () => {
     expect(screen.getByTestId('campaign-preview-actions').textContent).toBe('Apply as ambassador')
   })
 
+  it('a camp puts the chat first whatever the goal; a product keeps the store (design 2026-12-29)', () => {
+    for (const objective of ['offer', 'product', 'ambassador'] as const) {
+      const view = render(<CampaignPreview fields={{ ...fields, objective, link_url: 'camp.example.com' }} brandName="Northline" kind="camp" />)
+      fireEvent.click(screen.getByRole('tab', { name: 'Page' }))
+      const actions = screen.getByTestId('campaign-preview-actions')
+      expect(actions.textContent).toBe('Ask NorthlineOpen link')
+      view.unmount()
+    }
+    render(<CampaignPreview fields={{ ...fields, objective: 'product', link_url: 'shop.example.com' }} brandName="Northline" kind="brand" />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Page' }))
+    expect(screen.getByTestId('campaign-preview-actions').textContent).toContain('Go to store')
+  })
+
   it('under Hockia AI it says the answer never changes and when the card appears', () => {
     render(<CampaignPreview fields={{ ...fields, objective: 'product', link_url: 'shop.example.com' }} brandName="Northline" />)
     fireEvent.click(screen.getByRole('tab', { name: 'Hockia AI' }))

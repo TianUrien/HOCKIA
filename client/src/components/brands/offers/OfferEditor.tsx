@@ -41,7 +41,7 @@ import { OfferThumb, OfferPill } from './OfferParts'
 import { CampaignPreview } from './CampaignPreview'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { KindPicker } from '@/components/camps/KindPicker'
-import { kindProblem, type KindState, type PostKind } from '@/lib/campsAndBrands'
+import { kindProblem, needByKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { NeedPicker } from '@/components/marketplace/NeedPicker'
 import type { Need } from '@/lib/marketplace'
 import { offerRegionLabel } from '@/lib/memberOffers'
@@ -121,7 +121,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
     onSave(f, true)
   }
 
-  const preview = <CampaignPreview fields={f} brandName={brandName} countryNames={countryNames} />
+  const preview = <CampaignPreview fields={f} brandName={brandName} countryNames={countryNames} kind={kind.value} />
 
   const actions = (
     <div className="space-y-2">
@@ -223,7 +223,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
       ) : null}
 
       <div>
-        <div className={fieldLabelRow}><label htmlFor="offer-link">{t('offerEditor.linkLabel')}</label>{linkOptional(objective) ? <span className={fieldOptionalTag}>{t('offerEditor.optional')}</span> : null}</div>
+        <div className={fieldLabelRow}><label htmlFor="offer-link">{needByKind(kind.value) ? t('campaignSteps.websiteLabel') : t('offerEditor.linkLabel')}</label>{linkOptional(objective) ? <span className={fieldOptionalTag}>{t('offerEditor.optional')}</span> : null}</div>
         <input
           id="offer-link"
           value={f.link_url ?? ''}

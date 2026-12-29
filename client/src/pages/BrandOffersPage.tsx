@@ -21,7 +21,7 @@ import { useQuery } from '@tanstack/react-query'
 import { startCreate } from '@/components/create/createStartStore'
 import { logger } from '@/lib/logger'
 import { useBrandsT } from '@/i18n/ns/brands'
-import { fetchMyCampaignKinds, kindProblem, setCampaignKind, type CampaignKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
+import { fetchMyCampaignKinds, kindProblem, needByKind, setCampaignKind, type CampaignKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { fetchMyItemNeeds, setOfferNeed, type Need } from '@/lib/marketplace'
 import {
   EMPTY_OFFER,
@@ -100,6 +100,13 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   const kindFor = (id: string | null | undefined): CampaignKind | undefined => {
     const { value } = kindState(id)
     return value === undefined ? undefined : value === 'brand' ? null : value
+  }
+  /** The desktop editor's section: the brand's choice, the saved one, or the one its kind gives. */
+  const needFor = (id: string | null | undefined): Need | null => {
+    if (needDraft) return needDraft
+    const saved = id ? needs.get(id) ?? null : null
+    const follows = saved !== null && kindDraft !== undefined && saved === needByKind(savedKind(id))
+    return (follows ? null : saved) ?? needByKind(kindState(id).value)
   }
   const persistKind = async (id: string, kind: CampaignKind | undefined) => {
     if (kind === undefined || kind === savedKind(id)) return
@@ -185,6 +192,8 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
       setLimitDraft({ id, fields })
       return
     }
+    // Read before the new kind is saved: it says whether the saved section only followed the old one.
+    const deskNeed = needFor(id)
     setSaving(submit ? 'submit' : 'draft')
     try {
       let target = id
@@ -202,7 +211,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
       }
       const savedId = await save.mutateAsync({ id: target, fields, submit })
       if (!submit) await persistKind(savedId, kind)
-      const wantNeed = need !== undefined ? need : needDraft
+      const wantNeed = need !== undefined ? need : deskNeed
       if (wantNeed && wantNeed !== (id ? needs.get(id) : null)) {
         try { await setOfferNeed(savedId, wantNeed); void refetchNeeds() } catch (err) { logger.error('[BrandOffers] need not saved', err) }
       }
@@ -438,7 +447,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
                   userId={user.id}
                   saving={saving}
                   onSave={(fields, submit) => void doSave(deskOffer?.id ?? null, deskOffer, fields, submit)}
-                  need={needDraft ?? (deskOffer ? needs.get(deskOffer.id) ?? null : null)}
+                  need={needFor(deskOffer?.id)}
                   onNeedChange={setNeedDraft}
                   kind={kindState(deskOffer?.id, deskOffer?.status)}
                   onKindChange={setKindDraft}

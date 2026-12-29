@@ -21,6 +21,16 @@ describe('UpdatePrompt', () => {
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
   })
 
+  it('in the admin portal it is in Spanish and at the bottom, clear of the search', () => {
+    window.history.replaceState({}, '', '/admin/usage')
+    render(<UpdatePrompt onReload={vi.fn()} />)
+    const box = screen.getByRole('status')
+    expect(box).toHaveTextContent('Hay una versión nueva de Hockia')
+    expect(screen.getByRole('button', { name: 'Recargar' })).toBeInTheDocument()
+    expect(box.parentElement?.className).toContain('bottom-0')
+    window.history.replaceState({}, '', '/')
+  })
+
   it('Reload applies the update', () => {
     const onReload = vi.fn()
     render(<UpdatePrompt onReload={onReload} />)

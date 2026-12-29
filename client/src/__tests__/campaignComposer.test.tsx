@@ -179,7 +179,8 @@ describe('the sentence is never lost', () => {
     fireEvent.click(await screen.findByTestId('hockia-ai-campaign-continue', {}, { timeout: 5000 }))
     await waitFor(() => expect(onGo).toHaveBeenCalled(), { timeout: 5000 })
     expect(keptSentence('brand-1')).toBe('')
-  })
+    // Longer than the two waits above: the default 5 s ended the test before they could use theirs.
+  }, 15_000)
 })
 
 describe('the objective chips', () => {

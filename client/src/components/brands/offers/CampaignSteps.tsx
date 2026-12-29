@@ -35,7 +35,7 @@ import {
 import { draftCampaign } from '@/lib/campaignDraft'
 import { formFillToast } from '@/lib/postRoleAi'
 import { KindPicker } from '@/components/camps/KindPicker'
-import { kindProblem, type KindState, type PostKind } from '@/lib/campsAndBrands'
+import { kindProblem, needByKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { NEEDS, needLabel, type Need } from '@/lib/marketplace'
 import {
   audienceEmpty,
@@ -164,19 +164,27 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   // ── Where members find it (need inference, founder decision 2) ───────────
   const needText = `${(f.title ?? '').trim()}\n${(f.body ?? '').trim()}`
   const findNeed = useCallback(async () => {
-    if (need.byBrand || need.text === needText || needText.trim().length < 3) return
+    if (need.byBrand || needByKind(kind.value) || need.text === needText || needText.trim().length < 3) return
     setNeed((n) => ({ ...n, status: 'finding', text: needText }))
     const res = await inferCampaignNeed(f.title ?? '', f.body ?? '').catch(() => ({ need: null }))
     trackDbEvent('hockia_ai_campaign_need', undefined, undefined, { result: res.need ? 'need' : 'none' })
     setNeed((n) => (n.byBrand ? n : { status: 'done', need: res.need, byBrand: false, text: needText }))
-  }, [need.byBrand, need.text, needText, f.title, f.body])
+  }, [need.byBrand, need.text, needText, f.title, f.body, kind.value])
   // Each arrival at step 3 asks again while the need is still Hockia's, so it follows the latest words (UX 2026-12-12).
   useEffect(() => { if (step === 3) void findNeed() }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
+  // What it is decides before Hockia AI's guess; the brand's own choice, before both.
+  const byKind = needByKind(kind.value)
+  const shownNeed = need.byBrand ? need.need : byKind ?? need.need
+  const pickKind = (k: PostKind) => {
+    // A saved section that only followed the old kind follows the new one ('' = saved, not chosen here).
+    if (need.byBrand && need.text === '' && need.need === byKind) setNeed({ status: 'idle', need: null, byBrand: false, text: '' })
+    onKindChange(k, isChange ? null : draftId)
+  }
   const pickNeed = (n: Need) => { setNeed({ status: 'done', need: n, byBrand: true, text: needText }); setNeedOpen(false) }
 
   // ── Steps and what is missing ─────────────────────────────────────────────
   // Waiting or failed counts as missing: Publish lists it with the rest (UX 2026-12-12).
-  const needForCheck = need.need
+  const needForCheck = shownNeed
   const kindMissing = kindProblem(kind)
   const problems = useMemo(() => stepProblems(f, step, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing }), [f, step, anchor, openToPartners, needForCheck, kindMissing])
   const shownProblems: StepProblem[] = shown[step] ? problems : []
@@ -204,10 +212,10 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     // A draft goes live now: its window starts today (the server's rule).
     const days = runsFor(f, anchor) ?? 14
     const fields = isChange ? f : { ...f, starts_at: null, ends_at: endForRun(new Date(), days) }
-    onPublish(draftId, fields, need.need)
+    onPublish(draftId, fields, shownNeed)
   }
 
-  const kindQuestion = (legend: 'section' | 'hidden') => <KindPicker kind={kind} legend={legend} invalid={errorFor('kind').length > 0} onChange={(k) => onKindChange(k, isChange ? null : draftId)} />
+  const kindQuestion = (legend: 'section' | 'hidden') => <KindPicker kind={kind} legend={legend} invalid={errorFor('kind').length > 0} onChange={pickKind} />
 
   // ── Fields ────────────────────────────────────────────────────────────────
   const pickObjective = (o: OfferObjective) => setF((prev) => ({
@@ -443,7 +451,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
               <CheckRow label={t('campaignSteps.check.where')} value={placeText} />
               <CheckRow label={t('campaignSteps.check.who')} value={roleNames.join(', ')} />
               <CheckRow label={t('campaignSteps.runsFor')} value={runs === 7 ? t('campaignSteps.oneWeek') : t('campaignSteps.twoWeeks')} />
-              {need.need ? <CheckRow label={t('campaignSteps.check.foundIn')} value={needLabel(need.need)} /> : null}
+              {shownNeed ? <CheckRow label={t('campaignSteps.check.foundIn')} value={needLabel(shownNeed)} /> : null}
             </CheckCard>
             <section ref={ownRef} className={cn('scroll-mt-24 space-y-3 rounded-[20px] p-4', ownMissing ? 'bg-status-warning-soft' : 'bg-surface-subtle')} data-testid="campaign-check-own" data-state={ownMissing ? 'missing' : 'done'}>
               {ownMissing ? (
@@ -457,7 +465,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
               <PhotoField url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
               {needsLink ? (
                 <div>
-                  <label htmlFor="campaign-check-link" className={fieldLabel}>{t('campaignSteps.linkLabel')}</label>
+                  <label htmlFor="campaign-check-link" className={fieldLabel}>{byKind ? t('campaignSteps.websiteLabel') : t('campaignSteps.linkLabel')}</label>
                   <input id="campaign-check-link" type="url" inputMode="url" autoCapitalize="none" value={f.link_url ?? ''} placeholder={t('offerEditor.linkPlaceholder')} onChange={(e) => set('link_url', e.target.value)} className={cn(fieldInput, 'bg-white')} data-testid="campaign-check-link" />
                 </div>
               ) : null}
@@ -532,7 +540,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
             ) : null}
             <div>
               <div className={fieldLabelRow}>
-                <label htmlFor="campaign-link">{linkOptional(f.objective) ? t('campaignSteps.linkLabelOptional') : t('campaignSteps.linkLabel')}</label>
+                <label htmlFor="campaign-link">{byKind ? t('campaignSteps.websiteLabel') : linkOptional(f.objective) ? t('campaignSteps.linkLabelOptional') : t('campaignSteps.linkLabel')}</label>
                 {linkOptional(f.objective) ? <span className={fieldOptionalTag}>{t('offerEditor.optional')}</span> : null}
               </div>
               <input id="campaign-link" type="url" inputMode="url" autoCapitalize="none" value={f.link_url ?? ''} placeholder={t('offerEditor.linkPlaceholder')} onChange={(e) => set('link_url', e.target.value)} className={fieldInput} {...focusProps('link')} data-testid="campaign-link" />
@@ -554,12 +562,12 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
                 <button type="button" onClick={() => setStep(2)} className="flex h-11 shrink-0 items-center px-2 text-row font-semibold text-brand-primary" data-testid="campaign-summary-edit">{t('campaignSteps.edit')}</button>
               </div>
             </section>
-            <div className="-mt-4 flex min-h-11 items-center justify-between gap-3 px-1" data-testid="campaign-need" data-state={need.status}>
+            <div className="-mt-4 flex min-h-11 items-center justify-between gap-3 px-1" data-testid="campaign-need" data-state={byKind ? 'done' : need.status}>
               <p className={cn('text-row', errorFor('need').length ? 'text-status-danger' : 'text-ink-2')}>
-                {need.need ? t('campaignSteps.needLine', { need: needLabel(need.need) }) : t('campaignSteps.needChoose')}
+                {shownNeed ? t('campaignSteps.needLine', { need: needLabel(shownNeed) }) : t('campaignSteps.needChoose')}
               </p>
               <button type="button" onClick={() => setNeedOpen(true)} className="flex h-11 shrink-0 items-center px-1 text-row font-semibold text-brand-primary" data-testid="campaign-need-change">
-                {need.need ? t('campaignSteps.change') : t('campaignSteps.choose')}
+                {shownNeed ? t('campaignSteps.change') : t('campaignSteps.choose')}
               </button>
             </div>
 
@@ -689,7 +697,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         </div>
         <ul className="px-2 pb-[max(env(safe-area-inset-bottom),12px)]" role="radiogroup" aria-label={t('campaignSteps.needSheetTitle')}>
           {NEEDS.map((n) => {
-            const on = need.need === n.key
+            const on = shownNeed === n.key
             return (
               <li key={n.key}>
                 <button type="button" role="radio" aria-checked={on} onClick={() => pickNeed(n.key)} className={cn('flex min-h-14 w-full items-center gap-3 rounded-[12px] px-3 py-2 text-left', on ? 'bg-brand-soft' : 'active:bg-surface-muted')} data-testid={`campaign-need-${n.key}`}>

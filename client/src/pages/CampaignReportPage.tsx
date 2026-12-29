@@ -34,6 +34,7 @@ import {
 } from '@/lib/brandOffers'
 import { OfferPill, OfferThumb } from '@/components/brands/offers/OfferParts'
 import { CampaignPreview } from '@/components/brands/offers/CampaignPreview'
+import { fetchMyCampaignKinds } from '@/lib/campsAndBrands'
 import { useBrandsT } from '@/i18n/ns/brands'
 
 const card = 'rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(15,15,20,0.06)]'
@@ -60,6 +61,8 @@ export default function CampaignReportPage() {
   const [preview, setPreview] = useState(false)
   // The brand's inbox: conversations waiting for a reply, from any campaign or none.
   const results = useQuery({ queryKey: ['brand-results', 90], queryFn: () => fetchBrandResults(90), enabled: role === 'brand', staleTime: 60_000 })
+
+  const { data: kinds } = useQuery({ queryKey: ['my-campaign-kinds'], queryFn: fetchMyCampaignKinds, enabled: role === 'brand', staleTime: 60_000 })
 
   if (role && role !== 'brand') return <Navigate to="/dashboard/profile" replace />
   const offer = offers.find((o) => o.id === offerId) ?? null
@@ -106,7 +109,7 @@ export default function CampaignReportPage() {
         {offer ? (
           <div className="px-5 pb-4">
             <h2 className="mb-3 text-title text-ink-1">{t('campaignReport.seeAsMembers')}</h2>
-            <CampaignPreview fields={offerShownFields(offer)} brandName={brand?.name ?? t('offersPage.brandFallback')} countryNames={names(offerShownFields(offer).country_ids)} />
+            <CampaignPreview fields={offerShownFields(offer)} brandName={brand?.name ?? t('offersPage.brandFallback')} countryNames={names(offerShownFields(offer).country_ids)} kind={kinds?.get(offer.id)} />
           </div>
         ) : null}
       </BottomSheet>

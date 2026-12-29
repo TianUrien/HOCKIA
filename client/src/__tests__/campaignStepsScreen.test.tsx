@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
@@ -97,6 +97,50 @@ describe('three-step campaign screen (slice 3)', () => {
     fireEvent.click(screen.getByTestId('campaign-need-gear'))
     fireEvent.click(screen.getByTestId('offer-send'))
     expect(props.onPublish).toHaveBeenCalledWith('d1', expect.objectContaining({ objective: 'ask' }), 'gear')
+  })
+
+  describe('where members find it follows what it is (design 2026-12-29)', () => {
+    const full = { ...EMPTY_OFFER, objective: 'offer' as const, title: 'Summer camp', body: 'Five days.', image_url: 'https://x.test/p.jpg', link_url: 'https://example.com/camp', ends_at: new Date(Date.now() + 14 * 864e5).toISOString(), everywhere: true, roles: ['player' as const] }
+    const camp = { status: 'ok' as const, value: 'camp' as const }
+    const line = () => screen.getByTestId('campaign-need').textContent
+
+    it('a camp needs no choice, wins over the guess, and publishes with it', async () => {
+      window.scrollTo = vi.fn(); infer.mockReset(); infer.mockResolvedValue({ need: 'gear' })
+      const props = draw({ offer: { id: 'o1', status: 'draft' } as never, initial: full, kind: camp })
+      expect(line()).toContain('Training and recovery')
+      expect(line()).toContain('Change')
+      await act(async () => { await Promise.resolve() })
+      expect(infer).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByTestId('offer-send'))
+      expect(props.onPublish).toHaveBeenCalledWith('o1', expect.anything(), 'training_recovery')
+    })
+
+    it("the brand's own choice wins", () => {
+      window.scrollTo = vi.fn()
+      const props = draw({ offer: { id: 'o1', status: 'draft' } as never, initial: full, kind: camp })
+      fireEvent.click(screen.getByTestId('campaign-need-change'))
+      fireEvent.click(screen.getByTestId('campaign-need-moving_abroad'))
+      expect(line()).toContain('Moving abroad')
+      fireEvent.click(screen.getByTestId('offer-send'))
+      expect(props.onPublish).toHaveBeenCalledWith('o1', expect.anything(), 'moving_abroad')
+    })
+
+    it('a product campaign still asks', async () => {
+      window.scrollTo = vi.fn(); infer.mockReset(); infer.mockResolvedValue({ need: null })
+      draw({ offer: { id: 'o1', status: 'draft' } as never, initial: full })
+      await waitFor(() => expect(infer).toHaveBeenCalled())
+      expect(line()).toContain('Choose where members find it.')
+    })
+
+    it('the link of a camp is a website, of a product a store', () => {
+      window.scrollTo = vi.fn()
+      const toStep2 = () => { fireEvent.click(screen.getByTestId('campaign-goal-offer')); fireEvent.click(screen.getByTestId('campaign-continue')) }
+      draw({ kind: camp }); toStep2()
+      expect(screen.getByLabelText('Link to the website')).toBeInTheDocument()
+      cleanup()
+      draw(); toStep2()
+      expect(screen.getByLabelText('Link to your store')).toBeInTheDocument()
+    })
   })
 
   it('Hockia AI path opens on Check your campaign; Publish waits for the photo and the link (slice 6)', () => {

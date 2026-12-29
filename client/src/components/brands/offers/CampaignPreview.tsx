@@ -5,6 +5,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { shortDate, type OfferFields, type OfferRole } from '@/lib/brandOffers'
 import { offerForLine } from '@/lib/memberOffers'
 import { useBrandsT } from '@/i18n/ns/brands'
+import type { PostKind } from '@/lib/campsAndBrands'
 import { OfferPreviewCard, OfferThumb } from './OfferParts'
 
 type Place = 'home' | 'ai' | 'page'
@@ -14,6 +15,8 @@ interface CampaignPreviewProps {
   brandName: string
   /** Names of the campaign's countries, for the "For" line and the reason. */
   countryNames?: string[]
+  /** What it promotes: a camp or a scholarship puts the chat first. */
+  kind?: PostKind | null
   className?: string
 }
 
@@ -23,7 +26,7 @@ interface CampaignPreviewProps {
  * with the button its objective gives. A phone frame, because that is where
  * members see it. Everything here is inert: it is a preview.
  */
-export function CampaignPreview({ fields, brandName, countryNames = [], className }: CampaignPreviewProps) {
+export function CampaignPreview({ fields, brandName, countryNames = [], kind, className }: CampaignPreviewProps) {
   const t = useBrandsT()
   const [place, setPlace] = useState<Place>('home')
   const title = fields.title?.trim() || t('offerParts.yourTitle')
@@ -31,7 +34,8 @@ export function CampaignPreview({ fields, brandName, countryNames = [], classNam
   const perk = fields.objective === 'offer' ? fields.perk?.trim() : ''
   const code = fields.objective === 'offer' ? fields.promo_code?.trim() : ''
   const hasLink = Boolean(fields.link_url?.trim())
-  const askFirst = fields.objective === 'ask' || (fields.objective !== 'ambassador' && !hasLink)
+  const byChat = Boolean(kind && kind !== 'brand')
+  const askFirst = byChat || fields.objective === 'ask' || (fields.objective !== 'ambassador' && !hasLink)
   const roles = (fields.roles ?? []) as OfferRole[]
 
   return (
@@ -97,7 +101,7 @@ export function CampaignPreview({ fields, brandName, countryNames = [], classNam
                 {fields.ends_at ? (<><dt className="text-ink-2">{t('offerDetail.untilLabel')}</dt><dd className="text-ink-1">{shortDate(fields.ends_at)}</dd></>) : null}
               </dl>
               <div className="mt-4 space-y-2" data-testid="campaign-preview-actions">
-                {fields.objective === 'ambassador' ? (
+                {fields.objective === 'ambassador' && !byChat ? (
                   <PreviewButton primary>{t('offerDetail.ambassadorApply')}</PreviewButton>
                 ) : askFirst ? (
                   <>
