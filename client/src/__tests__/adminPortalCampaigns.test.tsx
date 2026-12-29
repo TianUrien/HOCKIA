@@ -49,6 +49,14 @@ describe('the words of a campaign', () => {
   it('time', () => {
     expect([howLong('2027-01-05T11:30:00Z', NOW), howLong('2027-01-05T11:00:00Z', NOW), howLong('2027-01-04T12:00:00Z', NOW), howLong('2027-01-02T12:00:00Z', NOW)]).toEqual(['menos de una hora', '1 hora', '1 día', '3 días'])
   })
+  it('joins with "e" before the sound i', () => {
+    const at = (...countries: string[]) => whereText({ everywhere: false, regions: [], countries, area: null })
+    expect(at('GB', 'IE')).toBe('Quienes viven en Reino Unido e Irlanda')
+    expect(at('GB', 'IN')).toContain(' e India')
+    expect(at('GB', 'IR')).toContain(' e Irán')
+    expect(at('IE', 'GB')).toBe('Quienes viven en Irlanda y Reino Unido')
+  })
+
   it('where, who and dates', () => {
     expect(whereText(campaign())).toBe('Quienes viven en Reino Unido, Irlanda y Bélgica')
     expect(whereText(campaign({ regions: ['Europe'], countries: ['AR'], area: 'Rosario' }))).toBe('Quienes viven en Europa y Argentina, solo en Rosario')
