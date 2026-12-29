@@ -84,8 +84,10 @@ export const OFFER_LIVE_LIMIT = 5
 export const OFFER_TITLE_MAX = 60
 /** The brand's own products and an ambassador search. */
 export const OFFER_BODY_MAX = 140
-/** A camp or a scholarship: dates, place, full price, what it includes, refund terms (founder 2026-12-29). Also the most a draft can hold. */
+/** A camp or a scholarship: dates, place, full price, what it includes, refund terms (founder 2026-12-29). */
 export const OFFER_BODY_MAX_LONG = 600
+/** What a draft can hold, whatever it promotes: a text pasted from a website is kept while the brand shortens it. */
+export const OFFER_BODY_MAX_DRAFT = 2000
 /** Same rule as the server (brand_offer_problem). */
 export const offerBodyMax = (objective: OfferObjective | null | undefined, kind: string | null | undefined): number =>
   kind && kind !== 'brand' && objective !== 'ambassador' ? OFFER_BODY_MAX_LONG : OFFER_BODY_MAX

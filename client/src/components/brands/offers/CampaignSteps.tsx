@@ -17,7 +17,7 @@ import { useToastStore } from '@/lib/toast'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { useBrandsT } from '@/i18n/ns/brands'
 import {
-  OFFER_BODY_MAX_LONG,
+  OFFER_BODY_MAX_DRAFT,
   offerBodyMax,
   OFFER_OBJECTIVES,
   OFFER_PERK_MAX,
@@ -144,7 +144,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     const snapshot = JSON.stringify(fields)
     if (snapshot === lastSaved.current) return
     // More than a draft can hold: the box says so, and it saves again once shortened.
-    if ((fields.body ?? '').trim().length > OFFER_BODY_MAX_LONG) { setSaveState('idle'); return }
+    if ((fields.body ?? '').trim().length > OFFER_BODY_MAX_DRAFT) { setSaveState('idle'); return }
     saving.current = true
     setSaveState('saving')
     try {

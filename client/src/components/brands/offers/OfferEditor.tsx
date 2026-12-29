@@ -17,7 +17,7 @@ import {
   CAMPAIGN_DEFAULT_DAYS,
   CAMPAIGN_MAX_DAYS,
   CAMPAIGN_MIN_DAYS,
-  OFFER_BODY_MAX_LONG,
+  OFFER_BODY_MAX_DRAFT,
   offerBodyMax,
   OFFER_OBJECTIVES,
   OFFER_PERK_MAX,
@@ -117,8 +117,8 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
   const busy = saving !== null
   const title = offer ? t('offerEditor.titleEdit') : t('offerEditor.titleNew')
 
-  // A draft keeps up to 600 whatever it promotes; over that the box already says why nothing is saved.
-  const saveDraft = () => { if ((f.body ?? '').trim().length <= OFFER_BODY_MAX_LONG) onSave(f, false) }
+  // A draft keeps up to 2,000 whatever it promotes; over that the box already says why nothing is saved.
+  const saveDraft = () => { if ((f.body ?? '').trim().length <= OFFER_BODY_MAX_DRAFT) onSave(f, false) }
   const submit = () => {
     setTried(true)
     if (kindMissing) kindRef.current?.scrollIntoView({ block: 'center' })

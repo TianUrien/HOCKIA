@@ -123,7 +123,7 @@ describe('the computer editor asks for the right things by kind (founder 2026-12
     expect(document.body.textContent).toContain('A real photo of the camp or the place.')
   })
 
-  it('a long camp switched to the brand keeps its text and is not published; a draft keeps it, up to 600', () => {
+  it('a long camp switched to the brand keeps its text and is not published; a draft keeps it, up to 2,000', () => {
     const onSave = vi.fn()
     const open = (value: 'camp' | 'brand', words: string) => {
       cleanup(); onSave.mockClear()
@@ -144,7 +144,7 @@ describe('the computer editor asks for the right things by kind (founder 2026-12
     expect(onSave).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ body: words }), false)
-    open('camp', 'x'.repeat(601))
+    open('camp', 'x'.repeat(2001))
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     expect(onSave).not.toHaveBeenCalled()
   })

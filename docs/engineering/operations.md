@@ -897,8 +897,8 @@ advertising.
 
 A camp's or a scholarship's text holds 600 characters, everything else 140
 (founder 2026-12-29, migration `20270116100000_camp_text_longer.sql`). The limit
-is checked when a campaign goes live; a draft holds up to 600 whatever it
-promotes. Its rollback refuses to run while a longer text exists.
+is checked when a campaign goes live; a draft holds up to 2,000 whatever it
+promotes, so a pasted text is not lost. Its rollback refuses to run while a longer text exists.
 
 `brand_offers.kind` is what a campaign promotes: camp, scholarship,
 scholarship_advice, or empty for a brand. The editor saves it before the campaign

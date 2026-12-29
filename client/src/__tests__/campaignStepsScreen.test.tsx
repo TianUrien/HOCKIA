@@ -86,7 +86,7 @@ describe('three-step campaign screen (slice 3)', () => {
     expect(open('camp', 'ask', 'x'.repeat(601))).toEqual(['601/600', 'Keep it under 600 characters', '2'])
   })
 
-  it('a draft waits to save while its text is over 600, and saves once shortened, with no failure shown', async () => {
+  it('a draft saves a pasted text over 600; over 2,000 it does not say it is saved', async () => {
     vi.useFakeTimers()
     try {
       const props = draw({ kind: { status: 'ok', value: 'camp' }, initial: { ...EMPTY_OFFER, objective: 'ask', title: 'Camp' } })
@@ -95,11 +95,18 @@ describe('three-step campaign screen (slice 3)', () => {
         fireEvent.change(screen.getByTestId('campaign-body'), { target: { value: words } })
         await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
       }
-      await write('x'.repeat(601))
-      expect(props.saveDraft).not.toHaveBeenCalled()
-      expect(screen.getByTestId('campaign-save-state').getAttribute('data-state')).toBe('idle')
-      await write('x'.repeat(600))
+      const state = () => screen.getByTestId('campaign-save-state').getAttribute('data-state')
+      await write('x'.repeat(1200))
+      expect(props.saveDraft).toHaveBeenLastCalledWith(null, expect.objectContaining({ body: 'x'.repeat(1200) }))
+      expect(state()).toBe('saved')
+      expect(screen.getByTestId('body-too-long')).toBeTruthy()
+      await write('x'.repeat(2001))
       expect(props.saveDraft).toHaveBeenCalledTimes(1)
+      expect(state()).toBe('idle')
+      expect(screen.getByTestId('body-too-long')).toBeTruthy()
+      await write('x'.repeat(600))
+      expect(props.saveDraft).toHaveBeenCalledTimes(2)
+      expect(screen.queryByTestId('body-too-long')).toBeNull()
     } finally { vi.useRealTimers() }
   })
 

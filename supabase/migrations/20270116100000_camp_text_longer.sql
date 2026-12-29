@@ -3,9 +3,10 @@
 -- and the refund terms did not fit, and members decide with that text.
 --
 -- The limit is by what the campaign promotes and it is checked when it goes
--- live, as before. The table itself now holds up to 600 for any campaign, so a
--- draft keeps its text while the brand changes what it promotes, and an
--- administrator can correct the kind of a running one. The app saves the kind
+-- live, as before. The table itself now holds up to 2,000 for any campaign, so a
+-- draft keeps a text pasted from a website while the brand shortens it or
+-- changes what it promotes, and an administrator can correct the kind of a
+-- running one. The app saves the kind
 -- before it publishes, so save_brand_offer reads it from the row and its
 -- signature stays: installed apps keep working, with their 140.
 --
@@ -16,7 +17,7 @@
 
 ALTER TABLE public.brand_offers DROP CONSTRAINT brand_offers_body_check;
 ALTER TABLE public.brand_offers ADD CONSTRAINT brand_offers_body_check
-  CHECK (body IS NULL OR char_length(btrim(body)) BETWEEN 1 AND 600);
+  CHECK (body IS NULL OR char_length(btrim(body)) BETWEEN 1 AND 2000);
 
 CREATE OR REPLACE FUNCTION public.brand_offer_problem(p jsonb)
 RETURNS text

@@ -14,6 +14,10 @@ BEGIN
   DELETE FROM brand_offers WHERE brand_id = v_brand;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
 
+  -- A draft holds a pasted text up to 2,000, and no more.
+  v_id := save_brand_offer(NULL, 'Pasted', repeat('p', 2000), NULL, NULL, ARRAY[v_country], NULL, ARRAY['player'], NULL, NULL, false, false, '{}', '', '', 'ask');
+  IF (SELECT char_length(body) <> 2000 OR status <> 'draft' FROM brand_offers WHERE id = v_id) THEN RAISE EXCEPTION 'FAIL: the pasted draft'; END IF;
+  BEGIN PERFORM save_brand_offer(v_id, 'Pasted', repeat('p', 2001), NULL, NULL, ARRAY[v_country], NULL, ARRAY['player'], NULL, NULL, false, false, '{}', '', '', 'ask'); RAISE EXCEPTION 'FAIL: 2001'; EXCEPTION WHEN check_violation THEN NULL; END;
   -- A draft holds it before the kind is known; without a kind it cannot go live.
   v_id := save_brand_offer(NULL, 'Camp', long, NULL, NULL, ARRAY[v_country], NULL, ARRAY['player'], NULL, now() + interval '9 days', false, false, '{}', '', '', 'ask');
   BEGIN
