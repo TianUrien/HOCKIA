@@ -19,6 +19,8 @@ import { GitBranch, UserPlus, TrendingDown } from 'lucide-react'
 import { AdminFunnels } from './AdminFunnels'
 import { AdminOnboardingFunnel } from './AdminOnboardingFunnel'
 import { AdminChurn } from './AdminChurn'
+import { Ga4TopFunnel } from '../components/Ga4TopFunnel'
+import { NotificationCtrCard } from '../components/NotificationCtrCard'
 
 type HealthTab = 'activation' | 'onboarding' | 'retention'
 
@@ -82,8 +84,9 @@ export function AdminProductHealth() {
       </div>
 
       <div>
-        {activeKey === 'activation' && <AdminFunnels />}
-        {activeKey === 'onboarding' && <AdminOnboardingFunnel />}
+        {/* Notification clicks and visits before signing up lived on the old overview; here until slice C. */}
+        {activeKey === 'activation' && <div className="space-y-6"><AdminFunnels /><NotificationCtrCard /></div>}
+        {activeKey === 'onboarding' && <div className="space-y-6"><Ga4TopFunnel /><AdminOnboardingFunnel /></div>}
         {activeKey === 'retention' && <AdminChurn />}
       </div>
     </div>

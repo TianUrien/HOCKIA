@@ -11,6 +11,15 @@ Native player videos (`player_videos`, Cloudflare Stream) use three edge functio
 
 Flow: create-upload mints a Cloudflare tus upload + inserts `player_videos` at `pending_upload` (tagging the Cloudflare asset with `meta.hockiaVideoId = <row id>`) → client uploads the bytes straight to Cloudflare → Cloudflare transcodes → **the account's ONE webhook URL** fires → `video-webhook` flips the row to `ready` (+ `playback_id`, `thumbnail_url`, `duration`). Playback URLs/posters are minted per-view by `video-playback-token` against `requireSignedURLs` assets — no URL is ever stored.
 
+## Storage is prepaid and shared (2026-12-28)
+Source: Cloudflare's Stream pricing page, read 2026-12-28, and SUPABASE-EDGE-FUNCTIONS-Q.
+- An upload link sets `maxDurationSeconds` aside until the upload completes or the link expires. When the storage is full, Cloudflare refuses **every** new upload and `video-create-upload` answers 502.
+- `_shared/stream-upload-plan.ts` decides what each upload holds: the video's length when the app sends `durationSeconds`, otherwise an estimate from the file's size (the installed apps), never above the kind's limit. The link lasts one hour, longer for a large file.
+- Sentry now says why Cloudflare refused: "Cloudflare refused a new video: <status> <code> <message>".
+- Look at the minutes used and bought: Cloudflare dashboard, Images & Stream, Hosted videos. More is bought there, by the founder.
+- A link without an expiry lives 24 hours, so four abandoned full matches a day were enough (read from Cloudflare's own list, 2026-12-28).
+- Staging has its own Stream account since some day before 2026-12-28: a staging video is not in production's account. The note below is older.
+
 ## ⚠ KNOWN ISSUE (found 2026-07-09): staging shares PROD's Cloudflare account
 
 Staging (`ivjkdaylalhsteyyclvl`) and prod (`xtertgftujnebubxgqit`) have **byte-identical** `CF_ACCOUNT_ID`, `CF_STREAM_API_TOKEN`, and `CF_STREAM_WEBHOOK_SECRET` — i.e. **staging is pointed at prod's Cloudflare Stream account**.

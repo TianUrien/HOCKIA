@@ -4,9 +4,11 @@
  */
 
 export type Verdict = 'green' | 'yellow' | 'red'
+/** The solid colour of a bar. */
+export const TONE_FILL: Record<Verdict, string> = { green: '#15803D', yellow: '#F2B705', red: '#DC2626' }
 
 /** Fewer cases than this: no rate and no verdict. */
-const MIN_CASES = 30
+export const MIN_CASES = 30
 
 /**
  * One colour rule everywhere. Green reaches the reference, yellow is short by
@@ -17,6 +19,19 @@ export function verdict(value: number | null | undefined, reference: number | nu
   if (value == null || reference == null || !(reference > 0)) return null
   if (lowerIsBetter) return value <= reference ? 'green' : value <= reference * 1.25 ? 'yellow' : 'red'
   return value >= reference ? 'green' : value >= reference * 0.75 ? 'yellow' : 'red'
+}
+
+/** The colour against the weeks before. Under 30 then: none, a few cases move it too much. */
+export const versusBefore = (now: number, before: number | null | undefined): Verdict | null => (before == null || before < MIN_CASES ? null : verdict(now, before))
+/** Why there is no colour. */
+export const noColour = (before: number | null | undefined) => (before == null ? 'Sin comparación' : 'Pocos casos')
+
+/** "12% más que antes", "Más de 4 veces lo de antes". Null without a base of 30: the numbers alone say it. */
+export function changeWords(now: number, before: number | null | undefined): string | null {
+  if (before == null || before < MIN_CASES) return null
+  if (now >= before * 3) return `${now % before === 0 ? '' : 'Más de '}${Math.floor(now / before)} veces lo de antes`
+  const change = Math.round(((now - before) / before) * 100)
+  return change === 0 ? 'Casi igual que antes' : `${Math.abs(change)}% ${change > 0 ? 'más' : 'menos'} que antes`
 }
 
 /** What the chip says: against a goal, or against our own average before. */
@@ -33,7 +48,30 @@ export function per100(part: number, whole: number): number | null {
   return Math.round((part / whole) * 100)
 }
 
-const nf = new Intl.NumberFormat('es')
+/** "77%" of a whole. Something that rounds to nothing is "<1%". Null without a whole. */
+export function percent(part: number, whole: number): string | null {
+  if (!(whole > 0)) return null
+  const value = Math.round((part / whole) * 100)
+  return value === 0 && part > 0 ? '<1%' : value === 100 && part < whole ? '>99%' : `${value}%`
+}
+
+/** A share, how it reads, and the same one a month earlier. */
+export interface Compared { text: string; tone: Verdict | null; before: string | null }
+
+/**
+ * A share of a base and the same share before. Both are compared as printed,
+ * so two equal numbers never differ in colour. Under 30 cases on either side:
+ * "x de y" there, and no colour. `judged` false: shown, never coloured.
+ */
+export function compare(part: number, whole: number, before: { part: number; whole: number } | null, judged = true): Compared {
+  const say = (p: number, w: number) => (w < MIN_CASES ? `${n(p)} de ${n(w)}` : percent(p, w) ?? '')
+  const now = per100(part, whole)
+  const then = before && per100(before.part, before.whole)
+  return { text: say(part, whole), tone: judged && now != null && then != null ? verdict(now, then) : null, before: before && before.whole > 0 ? say(before.part, before.whole) : null }
+}
+
+// es-AR writes 1.560; plain "es" leaves four digits without the point.
+const nf = new Intl.NumberFormat('es-AR')
 export const n = (value: number) => nf.format(value)
 
 /** "Jueves 24 de diciembre" from a date-only string, read as that calendar day. */
@@ -46,7 +84,13 @@ export function monthName(isoDate: string): string {
   return new Intl.DateTimeFormat('es', { month: 'long', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`))
 }
 
-function dayAndMonth(isoDate: string): string {
+/** "Dic" */
+export function shortMonth(isoDate: string): string {
+  const m = new Intl.DateTimeFormat('es', { month: 'short', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`)).replace('.', '').slice(0, 3)
+  return m[0].toUpperCase() + m.slice(1)
+}
+
+export function dayAndMonth(isoDate: string): string {
   return new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`))
 }
 
@@ -77,7 +121,7 @@ export interface TodayData {
 }
 
 export interface AttentionRow {
-  key: 'reports' | 'expiring'
+  key: string
   tone: 'yellow' | 'red'
   title: string
   detail: string
@@ -99,8 +143,8 @@ export function attentionRows(a: NonNullable<TodayData['attention']>, readAt: st
       tone: waited >= DAY ? 'red' : 'yellow',
       title: a.reports_pending === 1 ? '1 reporte sin revisar' : `${n(a.reports_pending)} reportes sin revisar`,
       detail: days < 1
-        ? (a.reports_pending === 1 ? 'Llegó hace menos de un día.' : 'La más antigua llegó hace menos de un día.')
-        : (a.reports_pending === 1 ? `Espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.` : `La más antigua espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.`),
+        ? (a.reports_pending === 1 ? 'Llegó hace menos de un día.' : 'El más antiguo llegó hace menos de un día.')
+        : (a.reports_pending === 1 ? `Espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.` : `El más antiguo espera hace ${days === 1 ? '1 día' : `${n(days)} días`}.`),
       action: 'Revisar',
       to: '/admin/reports',
     })
@@ -113,7 +157,6 @@ export function attentionRows(a: NonNullable<TodayData['attention']>, readAt: st
       detail: a.expiring_publishers === 1
         ? 'Es de 1 club o entrenador que todavía no respondió.'
         : `Son de ${n(a.expiring_publishers)} clubes y entrenadores que todavía no respondieron.`,
-      // The list of who they are comes with Oportunidades (slice C).
       action: 'Ver oportunidades',
       to: '/admin/opportunities',
     })
@@ -131,6 +174,9 @@ export interface CardText {
   note: { label: 'Qué hacer' | 'Qué falta saber' | 'Cuidado'; text: string } | null
 }
 
+/** "el 69% de las postulaciones en espera: 453 de 654." */
+const waitingShare = (part: number, whole: number) => (whole < MIN_CASES ? `${n(part)} de las ${n(whole)} postulaciones en espera.` : `el ${percent(part, whole)} de las postulaciones en espera: ${n(part)} de ${n(whole)}.`)
+
 export function answersCard(a: NonNullable<TodayData['answers']>): CardText {
   const rate = per100(a.answered, a.sent)
   return {
@@ -138,11 +184,11 @@ export function answersCard(a: NonNullable<TodayData['answers']>): CardText {
       ? 'Todavía no hay postulaciones para medir'
       : rate == null
         ? `Los clubes respondieron ${n(a.answered)} de ${n(a.sent)} postulaciones`
-        : `Los clubes responden ${rate} de cada 100 postulaciones`,
+        : `Los clubes responden el ${rate}% de las postulaciones`,
     value: rate,
     verdict: rate == null ? null : verdict(rate, a.goal),
     detail: a.applicants_30d > 0
-      ? `De las ${n(a.applicants_30d)} personas que se postularon en 30 días, ${n(a.applicants_30d_unanswered)} siguen sin respuesta.`
+      ? `De las ${n(a.applicants_30d)} personas que se postularon en 30 días, ${n(a.applicants_30d_unanswered)} siguen sin respuesta${a.applicants_30d >= MIN_CASES && a.applicants_30d_unanswered > 0 ? `: el ${percent(a.applicants_30d_unanswered, a.applicants_30d)}` : ''}.`
         // Many of them only just applied: said so the number does not read worse than it is.
         + ((a.applicants_30d_unanswered_recent ?? 0) > 0 ? ` De esas, ${n(a.applicants_30d_unanswered_recent ?? 0)} se postularon en los últimos 3 días.` : '')
       : null,
@@ -150,8 +196,8 @@ export function answersCard(a: NonNullable<TodayData['answers']>): CardText {
       ? {
           label: 'Qué hacer',
           text: a.top_publishers.publishers === 1
-            ? `escribirle al club o entrenador que junta ${n(a.top_publishers.waiting)} de las ${n(a.waiting)} postulaciones en espera.`
-            : `escribirles a los ${n(a.top_publishers.publishers)} clubes y entrenadores que juntan ${n(a.top_publishers.waiting)} de las ${n(a.waiting)} postulaciones en espera.`,
+            ? `escribirle al club o entrenador que junta ${waitingShare(a.top_publishers.waiting, a.waiting)}`
+            : `escribirles a los ${n(a.top_publishers.publishers)} clubes y entrenadores que juntan ${waitingShare(a.top_publishers.waiting, a.waiting)}`,
         }
       : null,
   }
@@ -175,12 +221,12 @@ export function returnCard(r: NonNullable<TodayData['return']>): CardText {
   // than half of all members: the headline says little about them.
   const pendingMatters = r.pending_month != null && r.pending_joined != null && r.pending_from != null && r.pending_joined * 2 > r.members
   return {
-    title: rate == null ? 'Todavía no se puede medir cuántos vuelven' : `Vuelven ${rate} de cada 100 personas nuevas`,
+    title: rate == null ? 'Todavía no se puede medir cuántos vuelven' : `Vuelve el ${rate}% de las personas nuevas`,
     value: rate,
     verdict: rate == null ? null : verdict(rate, r.goal),
     detail: measured ? `Volvieron ${n(r.returned as number)} de las ${n(r.measurable as number)} que se registraron en ${monthName(r.month as string)}.` : null,
     note: pendingMatters
-      ? { label: 'Qué falta saber', text: `si vuelven los que entraron en ${monthName(r.pending_month as string)}, que son más de la mitad. Se podrá medir desde el ${dayAndMonth(r.pending_from as string)}.` }
+      ? { label: 'Qué falta saber', text: `si vuelven los que entraron en ${monthName(r.pending_month as string)}, que son el ${percent(r.pending_joined as number, r.members)} de los miembros. Se podrá medir desde el ${dayAndMonth(r.pending_from as string)}.` }
       : null,
   }
 }
@@ -188,14 +234,14 @@ export function returnCard(r: NonNullable<TodayData['return']>): CardText {
 export function growthCard(g: NonNullable<TodayData['growth']>): CardText {
   // Origin is worth a line when a third or more of the new members have none.
   const originUnknown = g.latest > 0 && g.unknown_origin * 3 >= g.latest
-  const outOfTen = g.latest > 0 ? Math.round((g.unknown_origin / g.latest) * 10) : 0
+  const change = changeWords(g.latest, g.before)
   return {
     title: g.latest === 1 ? 'Se sumó 1 miembro en 7 días' : `Se sumaron ${n(g.latest)} miembros en 7 días`,
     value: g.latest,
-    verdict: verdict(g.latest, g.before),
-    detail: g.before == null ? null : `Antes se sumaban ${n(g.before)} por semana.`,
+    verdict: versusBefore(g.latest, g.before),
+    detail: g.before == null ? null : `${change ? `${change}. ` : ''}Se sumaban ${n(g.before)} por semana.`,
     note: originUnknown
-      ? { label: 'Qué falta saber', text: `cómo llegaron ${outOfTen} de cada 10.${g.unknown_origin_ios * 2 > g.unknown_origin ? ' La mayoría se registró en un iPhone.' : ''}` }
+      ? { label: 'Qué falta saber', text: `cómo ${g.latest < MIN_CASES ? `llegaron ${n(g.unknown_origin)} de ${n(g.latest)}` : `llegó el ${percent(g.unknown_origin, g.latest)}`}.${g.unknown_origin_ios * 2 > g.unknown_origin ? ' La mayoría se registró en un iPhone.' : ''}` }
       : null,
   }
 }
@@ -213,23 +259,22 @@ export interface PortalSection {
   old: OldPage[]
 }
 
-const waiting = (key: string) => `/admin/settings?seccion=${key}`
-
 export const SECTIONS: PortalSection[] = [
   { key: 'hoy', label: 'Hoy', detail: 'Lo que tienes que mirar primero', to: '/admin/overview', old: [
     { path: '/admin/monthly-report', label: 'Informe mensual', detail: 'El resumen de cada mes' },
+    { path: '/admin/investors', label: 'Vista para inversores', detail: 'Los números que se comparten con un enlace' },
   ] },
-  { key: 'objetivos', label: 'Objetivos', detail: 'Las metas al 31 de marzo', to: waiting('objetivos'), old: [] },
-  { key: 'usuarios', label: 'Usuarios', detail: 'Quiénes son, de dónde vienen, dónde se traban', to: waiting('usuarios'), old: [
+  { key: 'objetivos', label: 'Objetivos', detail: 'Las metas al 31 de marzo', to: '/admin/goals', old: [] },
+  { key: 'usuarios', label: 'Usuarios', detail: 'Quiénes son, de dónde vienen, dónde se traban', to: '/admin/people', old: [
     { path: '/admin/users', label: 'Análisis de oportunidades', detail: 'Jugadores, clubes y marcas' },
-    { path: '/admin/countries', label: 'Países', detail: 'Miembros por país' },
+    { path: '/admin/countries', label: 'Nacionalidades', detail: 'Doble nacionalidad y pasaporte europeo' },
     { path: '/admin/attribution', label: 'Origen', detail: 'De dónde llegan' },
+    { path: '/admin/devices', label: 'Dispositivos', detail: 'Quién usa cada dispositivo' },
     { path: '/admin/ecosystem', label: 'Alcance', detail: 'Cuánto del hockey del mundo está en Hockia' },
   ] },
-  // Clubes opens today's clubs directory until its own page is built.
   { key: 'clubes', label: 'Clubes', detail: 'Clubes, ligas y regiones del mundo', to: '/admin/world', old: [] },
   { key: 'oportunidades', label: 'Oportunidades', detail: 'Del interés al fichaje', to: '/admin/opportunities', old: [] },
-  { key: 'uso', label: 'Uso', detail: 'Qué hacen y si vuelven', to: waiting('uso'), old: [
+  { key: 'uso', label: 'Uso', detail: 'Qué hacen y si vuelven', to: '/admin/usage', old: [
     { path: '/admin/engagement', label: 'Uso por miembro', detail: 'Tiempo y visitas' },
     { path: '/admin/feature-usage', label: 'Uso por función', detail: 'Qué partes se usan' },
     { path: '/admin/product-health', label: 'Embudos y regreso', detail: 'Pasos y regreso' },
@@ -250,7 +295,7 @@ export const SECTIONS: PortalSection[] = [
     { path: '/admin/member-blocks', label: 'Bloqueos entre miembros', detail: 'Cuentas que otros miembros bloquearon' },
     { path: '/admin/sign-in-traffic', label: 'Intentos de ingreso', detail: 'Ingresos y registros por red y dispositivo' },
   ] },
-  { key: 'gastos', label: 'Gastos', detail: 'Lo que cuesta mantener Hockia', to: waiting('gastos'), old: [] },
+  { key: 'gastos', label: 'Gastos', detail: 'Lo que cuesta mantener Hockia', to: '/admin/costs', old: [] },
   { key: 'herramientas', label: 'Herramientas', detail: 'Buscar, corregir, enviar', to: '/admin/settings', old: [] },
 ]
 
@@ -278,6 +323,8 @@ export function sectionOf(pathname: string, search: string): PortalSection['key'
   }
   if (pathname.startsWith('/admin/opportunities')) return 'oportunidades'
   if (pathname.startsWith('/admin/world')) return 'clubes'
+  if (pathname.startsWith('/admin/people')) return 'usuarios'
+  if (pathname.startsWith('/admin/usage')) return 'uso'
   for (const section of SECTIONS) {
     if (section.to === pathname || section.old.some((page) => pathname.startsWith(page.path))) return section.key
   }

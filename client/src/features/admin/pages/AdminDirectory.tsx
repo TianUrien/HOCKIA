@@ -44,6 +44,7 @@ import {
 } from '../api/adminApi'
 
 const PAGE_SIZE = 50
+const LINKED_STATUS = ['blocked', 'unfinished', 'no_birth_date']
 
 export function AdminDirectory() {
   const [searchParams, setSearchParams] = useSearchParamsWithTypedText()
@@ -55,8 +56,8 @@ export function AdminDirectory() {
   // Search/filter state
   const [searchQuery, setSearchQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState<string>('')
-  // Seguridad links here with the blocked accounts already filtered.
-  const [statusFilter, setStatusFilter] = useState<string>(() => (searchParams.get('status') === 'blocked' ? 'blocked' : ''))
+  // Seguridad and Usuarios link here with their list already filtered.
+  const [statusFilter, setStatusFilter] = useState<string>(() => (LINKED_STATUS.includes(searchParams.get('status') ?? '') ? searchParams.get('status')! : ''))
   const [testFilter, setTestFilter] = useState<string>('')
   const [zeroActivityFilter, setZeroActivityFilter] = useState(false)
   const [page, setPage] = useState(1)
@@ -92,6 +93,7 @@ export function AdminDirectory() {
         onboarding_completed: statusFilter === 'active' ? true : statusFilter === 'incomplete' ? false : undefined,
         is_test_account: testFilter === 'test' ? true : testFilter === 'real' ? false : undefined,
         zero_activity: zeroActivityFilter || undefined,
+        group: statusFilter === 'unfinished' || statusFilter === 'no_birth_date' ? statusFilter : undefined,
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE,
       }
@@ -471,6 +473,8 @@ export function AdminDirectory() {
             <option value="active">Active</option>
             <option value="incomplete">Incomplete</option>
             <option value="blocked">Blocked</option>
+            <option value="unfinished">Sign-up not finished (no under-18s)</option>
+            <option value="no_birth_date">No birth date</option>
           </select>
 
           <select

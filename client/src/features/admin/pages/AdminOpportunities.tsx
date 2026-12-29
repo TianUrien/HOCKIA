@@ -24,6 +24,7 @@ import { pct } from '../utils/percent'
 import { DataTable } from '../components/DataTable'
 import type { Column } from '../components/DataTable'
 import { AdminMarketTab } from '../components/AdminMarketTab'
+import { OpportunityTabs } from '../components/portal/OpportunityTabs'
 import { ApplicationOutcomesCard } from '../components/ApplicationOutcomesCard'
 import { getVacancies, getExtendedDashboardStats, getApplicationStatusBreakdown } from '../api/adminApi'
 import type { VacancyListItem, ExtendedDashboardStats, VacancySearchParams, ApplicationStatusCount } from '../types'
@@ -278,6 +279,7 @@ export function AdminOpportunities() {
 
   return (
     <div className="space-y-6">
+      <OpportunityTabs here="list" />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

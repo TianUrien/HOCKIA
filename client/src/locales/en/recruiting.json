@@ -141,7 +141,6 @@
     "shown_one": "({{count}} shown)",
     "shown_other": "({{count}} shown)",
     "searchPlaceholder": "Search by name, location, nationality...",
-    "clearSearch": "Clear search",
     "positionFilterLabel": "Filter by position",
     "allPositions": "All positions",
     "referencesUnavailable": "Reference data could not be loaded. Applicant references may not be shown.",
@@ -922,26 +921,7 @@
     "browseCommunity": "Browse Community"
   },
   "savedCandidates": {
-    "documentTitleCandidates": "Saved Candidates",
-    "documentTitleProfiles": "Saved Profiles",
-    "signedOutTitle": "Sign in to view saved profiles",
-    "signedOutBody": "Save people you discover and keep them organised for later.",
-    "signIn": "Sign in",
-    "back": "Back",
-    "title": "Saved",
-    "privacy": "Only you see who you saved. They’re never told.",
-    "errorRetry": "{{error}} <button>Try again</button>",
-    "emptyTitleCandidates": "No saved candidates yet",
-    "emptyTitleProfiles": "No saved profiles yet",
-    "emptyBodyCandidates": "Tap the bookmark icon on any player card in Community to save them here.",
-    "emptyBodyProfiles": "Tap the bookmark icon on any profile in Community to save them here.",
-    "browseCommunity": "Browse Community",
-    "unavailable": "This player is no longer available on Hockia.",
-    "openNamed": "Open {{name}}",
-    "openProfile": "Open profile",
-    "unnamed": "Unnamed",
-    "removeNamed": "Remove {{name}} from saved",
-    "removeTitle": "Remove from saved"
+    "title": "Saved"
   },
   "clubSquadCopy": {
     "settingsSubtitleUnknown": "Players and staff, your invite link",
@@ -992,7 +972,6 @@
     "shareLink": "Share",
     "copy": "Copy",
     "searchPlaceholder": "Invite someone on Hockia",
-    "clearSearch": "Clear search",
     "searching": "Searching…",
     "noMatches": "No players or coaches match “{{query}}”.",
     "onYourSquad": "On your squad",

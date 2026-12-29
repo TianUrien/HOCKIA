@@ -106,6 +106,7 @@ export default function AuthScreen() {
       return
     }
     if (profileStatus === 'missing' || profileStatus === 'loaded' || profileStatus === 'error') {
+      stashRedirectIntent(next)
       navigate('/complete-profile', { replace: true })
     }
   }, [user, profile, profileStatus, authLoading, navigate, next])

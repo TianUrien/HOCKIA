@@ -1,3 +1,12 @@
 /** Text field of the new portal. */
 export const FIELD = 'block w-full resize-none rounded-2xl border border-[#D9D9E0] bg-white px-4 py-3 text-base leading-[1.4] focus:outline-none focus-visible:border-[#6C2BD9] focus-visible:ring-2 focus-visible:ring-[#6C2BD9]'
 export const TONAL_BUTTON = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#F1EAFD] px-5 text-[15.5px] font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] disabled:opacity-50'
+/** A native menu that looks like the text field. */
+export const SELECT = `${FIELD} appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='20'%20height='20'%20fill='none'%20stroke='%2317171C'%20stroke-width='1.8'%20stroke-linecap='round'%3E%3Cpath%20d='m6%208%204%204%204-4'/%3E%3C/svg%3E")] bg-[position:right_14px_center] bg-no-repeat pr-10 disabled:text-[#8A8A94]`
+export const PRIMARY_BUTTON = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#6C2BD9] px-6 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] focus-visible:ring-offset-2 disabled:opacity-50'
+export const RED_BUTTON = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#FDE4E4] px-5 text-[15.5px] font-semibold text-[#B01818] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B01818] disabled:opacity-50'
+export const LINK_BUTTON = 'inline-flex min-h-11 flex-none items-center text-[16px] font-semibold text-[#6C2BD9] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] disabled:opacity-50'
+/** Gastos only: turquoise with white, and soft turquoise (founder, 2026-12-24). */
+export const COST_PRIMARY = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#037C91] px-6 text-[15.5px] font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#037C91] focus-visible:ring-offset-2 disabled:opacity-50'
+export const COST_TONAL = 'inline-flex h-11 flex-none items-center justify-center rounded-full bg-[#D8F3F7] px-5 text-[15.5px] font-semibold text-[#036F82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#037C91] disabled:opacity-50'
+export const COST_FIELD = 'block h-[52px] w-full rounded-2xl border border-[#D9D9E0] bg-white px-4 text-base focus:outline-none focus-visible:border-[#037C91] focus-visible:ring-2 focus-visible:ring-[#037C91]'

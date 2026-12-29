@@ -109,13 +109,13 @@ export function WorldFlag({ code, emoji, small = false }: { code: string; emoji?
 }
 
 /** The club's crest, or the neutral shield: most clubs have none. Never initials or a coloured tile. */
-export function WorldCrest({ src, large = false }: { src: string | null; large?: boolean }) {
+export function WorldCrest({ src, large = false, medium = false, plain = false }: { src: string | null; large?: boolean; medium?: boolean; plain?: boolean }) {
   const [failed, setFailed] = useState(false)
-  const size = large ? 'h-20 w-20' : 'h-10 w-10'
+  const size = large ? 'h-20 w-20' : medium ? 'h-14 w-14' : 'h-10 w-10'
   if (src && !failed) return <OrgLogo src={src} imageSize={large ? 'avatar-md' : 'card-thumb'} eager={large} onError={() => setFailed(true)} className={size} />
   return (
-    <span aria-hidden="true" data-testid="world-crest-shield" className={cn('flex shrink-0 items-center justify-center text-ink-2', size, large ? 'rounded-[20px] bg-white' : 'rounded-[10px] bg-surface-muted')}>
-      <Shield className={large ? 'h-10 w-10' : 'h-5 w-5'} strokeWidth={1.5} />
+    <span aria-hidden="true" data-testid="world-crest-shield" className={cn('flex shrink-0 items-center justify-center text-ink-2', size, large ? 'rounded-[20px] bg-white' : plain ? '' : medium ? 'rounded-[14px] bg-surface-muted' : 'rounded-[10px] bg-surface-muted')}>
+      <Shield className={large ? 'h-10 w-10' : medium || plain ? 'h-6 w-6' : 'h-5 w-5'} strokeWidth={1.5} />
     </span>
   )
 }

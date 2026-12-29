@@ -18,9 +18,8 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { StatCard } from '../components/StatCard'
-import { TrendAreaCard } from '../components/charts/TrendAreaCard'
-import { DonutChartCard } from '../components/charts/DonutChartCard'
-import { StackedBarsCard } from '../components/charts/StackedBarsCard'
+import { PartsBarCard } from '../components/charts/PartsBarCard'
+import { TimeBarsCard } from '../components/charts/TimeBarsCard'
 import { SERIES_COLORS, shortDay, toWeekly } from '../lib/adminCharts'
 import { pct } from '../utils/percent'
 import { DataTable } from '../components/DataTable'
@@ -318,7 +317,7 @@ export function AdminEngagement() {
           how much of the base is active and how long a session runs. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <TrendAreaCard
+          <TimeBarsCard
             title={`Daily active users (${daysFilter}d)`}
             hint="Members with at least one session that day."
             rows={trendRows}
@@ -326,27 +325,27 @@ export function AdminEngagement() {
             loading={isLoading}
           />
         </div>
-        <DonutChartCard
+        <PartsBarCard
           title="Active in the last 30 days"
           hint="Members with a session in the last 30 days, against everyone else."
-          slices={[
+          parts={[
             { label: 'Active', value: summary?.total_active_users_30d ?? 0, color: SERIES_COLORS[0] },
             { label: 'Inactive', value: Math.max(0, (summary?.total_users ?? 0) - (summary?.total_active_users_30d ?? 0)), color: SERIES_COLORS[6] },
           ]}
-          centerLabel="members"
+          totalLabel="members"
           total={summary?.total_users ?? 0}
           loading={isLoading}
         />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <StackedBarsCard
+        <TimeBarsCard
           title={`Time in the app per week (${daysFilter}d)`}
           hint="Minutes all members spent in Hockia, summed per Monday-start week."
           rows={weeklyMinutes}
           series={[{ key: 'total_minutes', label: 'Minutes', color: SERIES_COLORS[1] }]}
           loading={isLoading}
         />
-        <TrendAreaCard
+        <TimeBarsCard
           title={`Sessions per day (${daysFilter}d)`}
           hint="App opens that lasted long enough to count as a session."
           rows={trendRows}

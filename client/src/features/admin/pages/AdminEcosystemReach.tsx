@@ -14,8 +14,8 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Globe2, RefreshCw, Users, Building2, Radar } from 'lucide-react'
 import { StatCard } from '../components/StatCard'
-import { DonutChartCard } from '../components/charts/DonutChartCard'
-import { StackedBarsCard } from '../components/charts/StackedBarsCard'
+import { PartsBarCard } from '../components/charts/PartsBarCard'
+import { TimeBarsCard } from '../components/charts/TimeBarsCard'
 import { RankedBarsCard } from '../components/charts/RankedBarsCard'
 import { getEcosystemReach, type EcosystemCountry } from '../api/adminApi'
 import { ROLE_COLORS, shortDay } from '../lib/adminCharts'
@@ -118,19 +118,20 @@ export function AdminEcosystemReach() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <DonutChartCard
+        <PartsBarCard
           title={`Traffic by relevance (${days}d)`}
           hint="Sessions. Relevant = members, and visitors who opened roles, profiles, Community, the world directory, sign-up or a tagged link."
-          slices={TRAFFIC.map((t) => ({ label: t.label, value: traffic?.[t.key] ?? 0, color: t.color }))}
-          centerLabel="sessions"
+          parts={TRAFFIC.map((t) => ({ label: t.label, value: traffic?.[t.key] ?? 0, color: t.color }))}
+          totalLabel="sessions"
           total={sessions}
           loading={loading}
         />
         <div className="lg:col-span-2">
-          <StackedBarsCard
+          <TimeBarsCard
             title="Traffic by relevance, per week"
             hint="Last 13 weeks (Monday start); the last bar is the current, partial week."
             rows={weekly}
+            stacked
             series={TRAFFIC.map((t) => ({ key: t.key, label: t.label, color: t.color }))}
             loading={loading}
           />
