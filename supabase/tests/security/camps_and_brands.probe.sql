@@ -38,7 +38,8 @@ BEGIN
   IF (SELECT count(*) FROM get_my_brand_offer_kinds()) <> 1 THEN RAISE EXCEPTION 'FAIL: own kinds'; END IF;
   BEGIN PERFORM set_brand_offer_kind(v_b, 'camp'); RAISE EXCEPTION 'FAIL: wrote another brand''s'; EXCEPTION WHEN no_data_found THEN NULL; END;
   BEGIN PERFORM set_brand_offer_kind(v_a, 'job'); RAISE EXCEPTION 'FAIL: took any kind'; EXCEPTION WHEN check_violation THEN NULL; END;
-  SELECT o.kind INTO k FROM brand_offers o WHERE o.id = duplicate_brand_offer(v_a);
+  v_c := duplicate_brand_offer(v_a);  -- on its own: in a WHERE it would run once per row
+  SELECT o.kind INTO k FROM brand_offers o WHERE o.id = v_c;
   IF k IS DISTINCT FROM 'camp' THEN RAISE EXCEPTION 'FAIL: Run again lost the kind'; END IF;
   IF EXISTS (SELECT 1 FROM get_camps_and_brands(50)) THEN RAISE EXCEPTION 'FAIL: a brand reads campaigns'; END IF;
   -- An administrator corrects it from the review page: saved, and not back in the queue.
