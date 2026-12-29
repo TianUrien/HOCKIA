@@ -475,7 +475,11 @@
     "draft": {
       "restored": "Borrador recuperado",
       "discard": "Descartar",
-      "saved": "Borrador guardado"
+      "saved": "Borrador guardado",
+      "keepTitle": "¿Guardar esta publicación?",
+      "keepBody": "Reemplaza tu borrador.",
+      "keepThis": "Guardar esta",
+      "keepDraft": "Conservar mi borrador"
     },
     "placeholder": {
       "signing": "Algo para contar sobre esta incorporación... (opcional)",
