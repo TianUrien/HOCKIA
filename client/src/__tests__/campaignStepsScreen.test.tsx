@@ -45,6 +45,27 @@ describe('three-step campaign screen (slice 3)', () => {
     expect(screen.getByTestId('campaign-missing').querySelectorAll('li')).toHaveLength(3)
   })
 
+  it('a camp asks for dates, place and price; an ambassador search and the brand itself do not', () => {
+    window.scrollTo = vi.fn()
+    const texts = (value: 'camp' | 'scholarship' | 'brand', goal: 'ask' | 'offer' | 'ambassador') => {
+      cleanup()
+      draw({ kind: { status: 'ok', value }, initial: { ...EMPTY_OFFER, objective: goal }, openToPartners: true })
+      fireEvent.click(screen.getByTestId('campaign-continue'))
+      expect(step()).toBe('2')
+      fireEvent.focus(screen.getByTestId('campaign-body')) // the hint shows while writing
+      return document.body.textContent
+    }
+    for (const goal of ['ask', 'offer'] as const) {
+      expect(texts('camp', goal)).toContain('Say the dates, the place, the full price and what it includes.')
+      expect(screen.getByLabelText(/About the camp/).getAttribute('placeholder')).toContain('€450')
+      expect(screen.getByPlaceholderText('Summer camp in Antwerp')).toBeTruthy()
+      expect(document.body.textContent).toContain('A real photo of the camp or the place.')
+    }
+    expect(texts('scholarship', 'ask')).toContain('what the student pays')
+    expect(texts('brand', 'ask')).toContain('What you can help with')
+    expect(texts('camp', 'ambassador')).toContain('Say exactly what a member gets')
+  })
+
   it('Android Back on step 2 goes to step 1 and only then leaves', () => {
     window.scrollTo = vi.fn()
     const props = draw()
@@ -157,6 +178,20 @@ describe('three-step campaign screen (slice 3)', () => {
     fireEvent.click(screen.getByTestId('campaign-check-who-edit'))
     expect(screen.queryByTestId('campaign-check')).toBeNull()
     expect(step()).toBe('3')
+  })
+
+  it('the check view names the text like its field: a camp, the brand itself', () => {
+    window.scrollTo = vi.fn()
+    infer.mockReset().mockResolvedValue({ need: null })
+    const drafted = { ...EMPTY_OFFER, objective: 'offer' as const, title: 'T', body: 'B', everywhere: true, roles: ['player' as const] }
+    const check = (value: 'camp' | 'brand') => {
+      cleanup()
+      draw({ offer: { id: 'd1', status: 'draft' } as never, initial: drafted, savedNeed: 'gear', aiCheck: true, kind: { status: 'ok', value } })
+      return screen.getByTestId('campaign-check').textContent
+    }
+    expect(check('camp')).toContain('About the camp')
+    expect(check('camp')).not.toContain('What members get')
+    expect(check('brand')).toContain('What members get')
   })
 
   it('Hockia AI asks where they live on the check screen; a chip answers it (slice 7)', () => {

@@ -71,7 +71,7 @@
       "photo": "Agregar una foto",
       "title": "Agregar un título",
       "titleTooLong": "El título debe tener menos de {{max}} caracteres",
-      "body": "Contar qué recibe la comunidad",
+      "body": "Agregar un texto corto",
       "bodyTooLong": "El texto debe tener menos de {{max}} caracteres",
       "perkTooLong": "El beneficio debe tener menos de {{max}} caracteres",
       "promoCode": "El código solo admite letras, números, - o _",
@@ -885,7 +885,34 @@
     "endsHint": "Una campaña dura de {{min}} a {{max}} días y se detiene sola. Cuando termina puedes volver a lanzarla.",
     "ambassadorPlayersOnly": "Jugadores/as. Solo jugadores/as pueden ser embajadores/as.",
     "ambassadorNeedsOpen": "Primero activa \"Abierta a alianzas\" en tu perfil, para que puedan postularse.",
-    "bodyHintAsk": "Di sobre qué te pueden preguntar y quién responde. Sin afirmaciones que no puedas respaldar."
+    "bodyHintAsk": "Di sobre qué te pueden preguntar y quién responde. Sin afirmaciones que no puedas respaldar.",
+    "byKind": {
+      "photoHint": {
+        "camp": "Una foto real del camp o del lugar. Sin texto en la imagen.",
+        "scholarship": "Una foto real de la universidad o del equipo. Sin texto en la imagen.",
+        "scholarship_advice": "Una foto real de tu equipo o de tu trabajo. Sin texto en la imagen."
+      },
+      "title": {
+        "camp": "Camp de verano en Amberes",
+        "scholarship": "Beca de hockey en Gante",
+        "scholarship_advice": "Ayuda para postularte a universidades de EE. UU."
+      },
+      "bodyLabel": {
+        "camp": "Sobre el camp",
+        "scholarship": "Sobre la beca",
+        "scholarship_advice": "Sobre tu servicio"
+      },
+      "body": {
+        "camp": "Del 3 al 8 de agosto de 2027. 450 €, con comidas y alojamiento en el club.",
+        "scholarship": "Para quienes empiezan en septiembre de 2027. Cubre la mitad de la matrícula. El estudiante paga 3.000 € por año.",
+        "scholarship_advice": "Te ayudamos a escribir a los entrenadores y a preparar tu postulación. 900 € en total."
+      },
+      "bodyHint": {
+        "camp": "Di las fechas, el lugar, el precio total y qué incluye.",
+        "scholarship": "Di para quién es, qué cubre y cuánto paga el estudiante.",
+        "scholarship_advice": "Di qué haces y cuál es el precio total."
+      }
+    }
   },
   "offerDetail": {
     "missingTitle": "Esto ya no está disponible",
@@ -1301,7 +1328,6 @@
       "campaignCard": "La campaña",
       "whoCard": "Quién la ve",
       "goal": "Objetivo",
-      "membersGet": "Qué recibe la comunidad",
       "perk": "Beneficio",
       "where": "Dónde",
       "who": "Quién",

@@ -41,7 +41,7 @@ import { OfferThumb, OfferPill } from './OfferParts'
 import { CampaignPreview } from './CampaignPreview'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { KindPicker } from '@/components/camps/KindPicker'
-import { kindProblem, needByKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
+import { editorTexts, kindProblem, needByKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { NeedPicker } from '@/components/marketplace/NeedPicker'
 import type { Need } from '@/lib/marketplace'
 import { offerRegionLabel } from '@/lib/memberOffers'
@@ -109,7 +109,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
     // The window starts at 14 days; the brand can change it within 7 to 15.
     ends_at: prev.ends_at ?? campaignEnd(start),
   }))
-  const objKey = objective ?? 'offer'
+  const texts = editorTexts(objective, kind.value)
   const claim = unprovableClaim(`${f.title ?? ''} ${f.body ?? ''}`)
   const busy = saving !== null
   const title = offer ? t('offerEditor.titleEdit') : t('offerEditor.titleNew')
@@ -165,7 +165,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
       </fieldset>
 
       {objective ? (<>
-      <PhotoField url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
+      <PhotoField hint={texts.photoHint} url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
 
       <div>
         <div className={fieldLabelRow}><label htmlFor="offer-title">{t('offerEditor.titleLabel')}</label></div>
@@ -175,7 +175,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
             value={f.title ?? ''}
             maxLength={OFFER_TITLE_MAX}
             onChange={(e) => set('title', e.target.value)}
-            placeholder={t(`offerEditor.titlePlaceholders.${objKey}`)}
+            placeholder={texts.title}
             className={cn(fieldInput, 'pr-16')}
           />
           <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-caption text-ink-3">{(f.title ?? '').length}/{OFFER_TITLE_MAX}</span>
@@ -187,7 +187,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
       <NeedPicker value={need} onChange={onNeedChange} idPrefix="offer-need" />
 
       <div>
-        <div className={fieldLabelRow}><label htmlFor="offer-body">{objective === 'ask' ? t('offerEditor.bodyLabelAsk') : t('offerEditor.bodyLabel')}</label></div>
+        <div className={fieldLabelRow}><label htmlFor="offer-body">{texts.bodyLabel}</label></div>
         <div className="relative">
           <textarea
             id="offer-body"
@@ -195,7 +195,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
             maxLength={OFFER_BODY_MAX}
             rows={3}
             onChange={(e) => set('body', e.target.value)}
-            placeholder={t(`offerEditor.bodyPlaceholders.${objKey}`)}
+            placeholder={texts.body}
             className={cn(fieldInput, 'h-auto resize-none py-3 pr-16')}
           />
           <span className="pointer-events-none absolute right-3.5 top-3 text-caption text-ink-3">{(f.body ?? '').length}/{OFFER_BODY_MAX}</span>
@@ -203,7 +203,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
         <p className={cn('mt-1.5 text-caption', claim ? 'text-status-warning' : 'text-ink-3')}>
           {claim
             ? t('offerEditor.claimWarning', { claim })
-            : objective === 'ask' ? t('offerEditor.bodyHintAsk') : t('offerEditor.bodyHint')}
+            : texts.bodyHint}
         </p>
       </div>
 
@@ -395,7 +395,7 @@ const toDateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : '')
 /** A day picked in the date field: starts at 00:00, ends at 23:59 (UTC). */
 const fromDateInput = (day: string, end: boolean) => (day ? `${day}T${end ? '23:59:59' : '00:00:00'}Z` : null)
 
-export function PhotoField({ url, userId, onChange }: { url: string | null; userId: string; onChange: (url: string | null) => void }) {
+export function PhotoField({ hint, url, userId, onChange }: { hint: string; url: string | null; userId: string; onChange: (url: string | null) => void }) {
   const t = useBrandsT()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -439,7 +439,7 @@ export function PhotoField({ url, userId, onChange }: { url: string | null; user
         </button>
       </div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-      <p className={cn('mt-1.5 text-caption', error ? 'text-status-danger' : 'text-ink-3')}>{error ?? t('offerEditor.photoHint')}</p>
+      <p className={cn('mt-1.5 text-caption', error ? 'text-status-danger' : 'text-ink-3')}>{error ?? hint}</p>
     </div>
   )
 }
