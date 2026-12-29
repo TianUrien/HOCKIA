@@ -15,9 +15,7 @@ interface PostCommentsSectionProps {
   postId: string
   commentCount: number
   onCommentCountChange: (newCount: number) => void
-  /** Questions call their comments "answers" (Home v2 DEV NOTE). */
-  variant?: 'comments' | 'answers'
-  /** Focus the composer on mount (Post detail, "Answer" button). */
+  /** Focus the composer on mount (Post detail). */
   autoFocus?: boolean
 }
 
@@ -32,7 +30,6 @@ export function PostCommentsSection({
   postId,
   commentCount,
   onCommentCountChange,
-  variant = 'comments',
   autoFocus = true,
 }: PostCommentsSectionProps) {
   const t = useHomeT()
@@ -51,7 +48,7 @@ export function PostCommentsSection({
   const totalRef = useRef(commentCount)
   useEffect(() => { totalRef.current = total }, [total])
 
-  const plural = (n: number) => (variant === 'answers' ? t('comments.answerCount', { count: n }) : t('comments.commentCount', { count: n }))
+  const plural = (n: number) => t('comments.commentCount', { count: n })
 
   useEffect(() => {
     let cancelled = false
@@ -193,7 +190,7 @@ export function PostCommentsSection({
           disabled={isLoading}
           className="px-5 py-2 text-secondary font-semibold text-ink-2"
         >
-          {isLoading ? t('comments.loading') : variant === 'answers' ? t('comments.viewAllAnswers', { count: total }) : t('comments.viewAllComments', { count: total })}
+          {isLoading ? t('comments.loading') : t('comments.viewAllComments', { count: total })}
         </button>
       )}
 
@@ -214,7 +211,7 @@ export function PostCommentsSection({
             value={newComment}
             onChange={e => setNewComment(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={variant === 'answers' ? t('comments.answerPlaceholder') : t('comments.commentPlaceholder')}
+            placeholder={t('comments.commentPlaceholder')}
             maxLength={500}
             enterKeyHint="send"
             autoCapitalize="sentences"
@@ -225,7 +222,7 @@ export function PostCommentsSection({
             onClick={handleSubmit}
             disabled={!newComment.trim() || isSubmitting}
             className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-hockia-primary text-white transition-opacity disabled:opacity-40"
-            aria-label={variant === 'answers' ? t('comments.sendAnswer') : t('comments.sendComment')}
+            aria-label={t('comments.sendComment')}
           >
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-[18px] w-[18px]" strokeWidth={1.75} />}
           </button>

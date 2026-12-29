@@ -1,28 +1,23 @@
 import { useState, useCallback, useEffect, useMemo, Suspense } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { Pencil, Trash2, Flag, CircleHelp } from 'lucide-react'
+import { Pencil, Trash2, Flag } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth'
 import { usePostInteractions } from '@/hooks/usePostInteractions'
 import { useUserPosts } from '@/hooks/useUserPosts'
-import { useTopAnswer, clearTopAnswerCache } from '@/hooks/useTopAnswer'
 import { FeedMediaGrid } from '../FeedMediaGrid'
 import { MediaLightbox } from '../MediaLightbox'
 import { PostInteractionBar } from '../PostInteractionBar'
 import { PostCommentsSection } from '../PostCommentsSection'
 import { PostComposerModal } from '../PostComposerModal'
 import { FeedCard, FeedCardBody, FeedCardHeader, FeedCardMedia, profilePathForRole } from '../FeedCard'
-import { Avatar } from '@/components'
 import ReportUserModal from '@/components/ReportUserModal'
 import { MENU_ICON_CLASS, reportMenuLabel } from '@/lib/report'
 import { MoreMenu, type MoreMenuItem } from '@/components/safety/MoreMenu'
 import ConfirmDialog from '@/components/ConfirmDialog'
-import { identityLine } from '@/lib/identity'
 import { getShareOrigin } from '@/lib/profileShare'
 import { useToastStore } from '@/lib/toast'
 import type { UserPostFeedItem } from '@/types/homeFeed'
 import { useHomeT } from '@/i18n/ns/home'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
-import { rememberOpenedPost } from '@/lib/openedPost'
 
 // Signed Cloudflare player (mints a playback token from video_id). Lazy so its
 // HLS path stays off the entry bundle.
@@ -32,27 +27,21 @@ interface UserPostCardProps {
   item: UserPostFeedItem
   onLikeUpdate?: (postId: string, liked: boolean, likeCount: number) => void
   onDelete?: (feedItemId: string) => void
-  /** Post detail page: comments/answers open by default and never navigate away. */
+  /** Post detail page: comments open by default and never navigate away. */
   detail?: boolean
 }
 
 /**
- * A member's post in the feed (Figma Home v2 "post/…"), and — when
- * post_type is 'question' — the question card: purple "Question" pill above
- * the text, the top answer previewed in a grey block, "N answers" and an
- * Answer pill. Tapping a question anywhere opens Post detail, where the
- * comments are labelled "Answers".
+ * A member's post in the feed (Figma Home v2 "post/…"). A post an older app
+ * sends as a 'question' looks and behaves like any other (founder 2026-12-29).
  */
 export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: UserPostCardProps) {
   const t = useHomeT()
   const { user } = useAuthStore()
-  const navigate = useNavigate()
-  const { pathname } = useLocation()
   const addToast = useToastStore((s) => s.addToast)
   const { toggleLike } = usePostInteractions()
   const { deletePost } = useUserPosts()
 
-  const isQuestion = item.post_type === 'question'
   const [showComments, setShowComments] = useState(detail)
   const [isExpanded, setIsExpanded] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -69,7 +58,6 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
   }, [item.comment_count])
 
   const isOwner = user?.id === item.author_id
-  const topAnswer = useTopAnswer(item.post_id, isQuestion && !detail && item.comment_count > 0)
 
   // Brand profile routes are slug-based and the user_post payload carries no
   // slug — brand-authored posts stay unlinked (their content path is BrandPostCard).
@@ -131,15 +119,10 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
 
   const handleCommentCountChange = useCallback((newCount: number) => {
     setLocalCommentCount(newCount)
-    clearTopAnswerCache(item.post_id)
-  }, [item.post_id])
+  }, [])
 
-  // Questions are consumed on their own screen (Home v2 DEV NOTE: "Tap
-  // anywhere → Post detail"); posts expand their comments in place.
-  const openConversation = useCallback(() => {
-    if (isQuestion && !detail) { rememberOpenedPost(item); navigate(detailPath, { state: { openedFrom: pathname } }) }
-    else setShowComments((v) => !v)
-  }, [isQuestion, detail, item, navigate, detailPath, pathname])
+  // Posts expand their comments in place.
+  const toggleComments = useCallback(() => setShowComments((v) => !v), [])
 
   const handleShareFromViewer = useCallback(async () => {
     const url = `${getShareOrigin()}${detailPath}`
@@ -159,8 +142,8 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
   // component as profiles, chats and roles.
   const menuItems: MoreMenuItem[] = isOwner
     ? [
-        { key: 'edit', label: isQuestion ? t('cards.post.editQuestion') : t('cards.post.editPost'), icon: <Pencil className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => setIsEditing(true) },
-        { key: 'delete', label: isQuestion ? t('cards.post.deleteQuestion') : t('cards.post.deletePost'), icon: <Trash2 className={MENU_ICON_CLASS} strokeWidth={1.8} />, destructive: true, onSelect: handleDeleteClick },
+        { key: 'edit', label: t('cards.post.editPost'), icon: <Pencil className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => setIsEditing(true) },
+        { key: 'delete', label: t('cards.post.deletePost'), icon: <Trash2 className={MENU_ICON_CLASS} strokeWidth={1.8} />, destructive: true, onSelect: handleDeleteClick },
       ]
     : [{ key: 'report', label: reportMenuLabel(), icon: <Flag className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => setShowReport(true) }]
   const menu = user ? (
@@ -170,7 +153,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
   const body = item.content.trim() ? (
     <FeedCardBody>
       <p className="whitespace-pre-wrap">{displayContent}</p>
-      {isLongContent && !isExpanded && !isQuestion && (
+      {isLongContent && !isExpanded && (
         <button
           type="button"
           onClick={() => setIsExpanded(true)}
@@ -184,7 +167,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
 
   return (
     <>
-      <FeedCard testId={isQuestion ? 'question-card' : 'user-post-card'}>
+      <FeedCard testId="user-post-card">
         <FeedCardHeader
           authorId={item.author_id}
           name={item.author_name}
@@ -195,22 +178,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
           right={menu}
         />
 
-        {isQuestion && (
-          <div className="px-5 pb-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-hockia-soft px-2.5 py-[3px] text-caption font-semibold text-hockia-primary">
-              <CircleHelp className="h-[13px] w-[13px]" strokeWidth={2} />
-              {t('cards.post.questionBadge')}
-            </span>
-          </div>
-        )}
-
-        {isQuestion && !detail ? (
-          <button type="button" onClick={openConversation} className="block w-full text-left" aria-label={t('cards.post.openQuestion')}>
-            {body}
-          </button>
-        ) : (
-          body
-        )}
+        {body}
 
         {/* A single Cloudflare reel plays INLINE (one tap) via the signed player —
             no lightbox detour. Mixed media / legacy MP4s keep the grid. */}
@@ -233,38 +201,13 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
           </FeedCardMedia>
         ) : null}
 
-        {isQuestion && !detail && topAnswer && (
-          <div className="px-5 pb-2.5">
-            <button
-              type="button"
-              onClick={openConversation}
-              className="block w-full rounded-[10px] bg-surface-grouped px-3 py-2 text-left"
-              aria-label={t('cards.post.seeAllAnswers')}
-            >
-              <span className="flex items-center gap-1.5 text-secondary">
-                <Avatar
-                  src={topAnswer.author_avatar}
-                  initials={topAnswer.author_name?.slice(0, 2) || '?'}
-                  size="sm"
-                  className="!h-5 !w-5"
-                  role={topAnswer.author_role}
-                />
-                <span className="truncate font-semibold text-ink-1">{topAnswer.author_name || t('cards.post.unnamedMember')}</span>{' '}
-                <span className="shrink-0 text-ink-2">{identityLine(topAnswer.author_role)}</span>{' '}
-                <span className="shrink-0 text-ink-3">{t('cards.post.topAnswerLabel')}</span>
-              </span>
-              <span className="mt-1 line-clamp-3 block text-[14px] leading-[19px] text-ink-1">{topAnswer.content}</span>
-            </button>
-          </div>
-        )}
-
         <PostInteractionBar
           postId={item.post_id}
           likeCount={item.like_count}
           commentCount={localCommentCount}
           hasLiked={item.has_liked}
           onToggleLike={handleToggleLike}
-          onToggleComments={openConversation}
+          onToggleComments={toggleComments}
           showComments={showComments}
           authorId={item.author_id}
           authorName={item.author_name}
@@ -272,8 +215,6 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
           authorRole={item.author_role}
           content={item.content}
           thumbnailUrl={sortedImages[0]?.thumb_url || sortedImages[0]?.url || null}
-          variant={isQuestion ? 'question' : 'post'}
-          onAnswer={openConversation}
         />
 
         {showComments && (
@@ -281,7 +222,6 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
             postId={item.post_id}
             commentCount={localCommentCount}
             onCommentCountChange={handleCommentCountChange}
-            variant={isQuestion ? 'answers' : 'comments'}
             autoFocus={!detail}
           />
         )}
@@ -321,7 +261,7 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
             commentCount: localCommentCount,
             hasLiked: item.has_liked,
             onToggleLike: user ? () => void handleToggleLike() : undefined,
-            onComment: () => { setLightboxOpen(false); if (isQuestion && !detail) navigate(detailPath); else setShowComments(true) },
+            onComment: () => { setLightboxOpen(false); setShowComments(true) },
           }}
           onShare={() => void handleShareFromViewer()}
         />
@@ -341,9 +281,9 @@ export function UserPostCard({ item, onLikeUpdate, onDelete, detail = false }: U
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
-        title={isQuestion ? t('cards.post.deleteQuestionTitle') : t('cards.post.deletePostTitle')}
-        message={isQuestion ? t('cards.post.deleteQuestionBody') : t('cards.post.deletePostBody')}
-        confirmLabel={isQuestion ? t('cards.post.deleteQuestionConfirm') : t('cards.post.deletePostConfirm')}
+        title={t('cards.post.deletePostTitle')}
+        message={t('cards.post.deletePostBody')}
+        confirmLabel={t('cards.post.deletePostConfirm')}
         variant="danger"
         testId="user-post-delete-confirm"
       />

@@ -1,8 +1,7 @@
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { chipTone } from '@/components/ui/chipClasses'
 import { createPortal } from 'react-dom'
-import { Loader2, Search, Shield, X, ImagePlus, CircleHelp } from 'lucide-react'
+import { Loader2, Search, Shield, X, ImagePlus } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
@@ -174,9 +173,6 @@ export function PostComposerModal({
 
   // Transfer mode state
   const [mode, setMode] = useState<'post' | 'transfer'>('post')
-  // Post | Question chips (Figma Compose): switches the kind only — placeholder
-  // and primary button change, everything else stays.
-  const [kind, setKind] = useState<'post' | 'question'>('post')
   const [clubSearch, setClubSearch] = useState('')
   const [clubResults, setClubResults] = useState<ClubSearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
@@ -313,7 +309,6 @@ export function PostComposerModal({
     }
     setError(null)
     setMode('post')
-    setKind('post')
     // Keep lastModeRef in sync so the mode-change effect below doesn't
     // immediately re-fire (with stale mode === 'transfer' from prior
     // session) and clobber the post-mode draft we just loaded.
@@ -960,7 +955,7 @@ export function PostComposerModal({
           throw new Error(result.error || t('composer.errors.updateFailed'))
         }
       } else {
-        const result = await createPost(trimmed, postMedia, kind === 'question' ? 'question' : 'text')
+        const result = await createPost(trimmed, postMedia)
         if (!result.success) {
           throw new Error(result.error || t('composer.errors.createFailed'))
         }
@@ -1006,7 +1001,7 @@ export function PostComposerModal({
     } finally {
       setIsSubmitting(false)
     }
-  }, [content, media, mode, selectedClub, selectedPerson, customClubName, clubLogoUrl, isEdit, editingPost, createPost, createTransferPost, createSigningPost, updatePost, profile, onPostCreated, onClose, isSubmitting, user?.id, kind, signingRole, signingSeason, t])
+  }, [content, media, mode, selectedClub, selectedPerson, customClubName, clubLogoUrl, isEdit, editingPost, createPost, createTransferPost, createSigningPost, updatePost, profile, onPostCreated, onClose, isSubmitting, user?.id, signingRole, signingSeason, t])
 
   if (!isOpen) return null
 
@@ -1063,7 +1058,7 @@ export function PostComposerModal({
           {/* box-content: the inset adds to the 44 pt bar instead of eating it. */}
           <div className="sticky top-0 z-10 box-content flex h-11 items-center justify-between bg-white px-5 pt-[env(safe-area-inset-top)]">
             <h2 id="post-composer-title" className="sr-only">
-              {isEdit ? t('composer.title.edit') : mode === 'transfer' ? (isClubRole ? t('composer.title.signing') : t('composer.title.transfer')) : kind === 'question' ? t('composer.title.question') : t('composer.title.post')}
+              {isEdit ? t('composer.title.edit') : mode === 'transfer' ? (isClubRole ? t('composer.title.signing') : t('composer.title.transfer')) : t('composer.title.post')}
             </h2>
             {isPhone ? (
               <>
@@ -1075,12 +1070,12 @@ export function PostComposerModal({
                   type="button"
                   onClick={handleSubmit}
                   disabled={isSubmitting || isUploading || isUploadingLogo || !canSubmit}
-                  aria-label={isEdit ? t('composer.submitAria.save') : mode === 'transfer' ? t('composer.submitAria.announce') : kind === 'question' ? t('composer.submitAria.ask') : t('composer.submitAria.publish')}
+                  aria-label={isEdit ? t('composer.submitAria.save') : mode === 'transfer' ? t('composer.submitAria.announce') : t('composer.submitAria.publish')}
                   className={buttonClassName({ variant: 'primary', size: 'small', radius: 'rounded-full', className: 'px-4' })}
                   data-testid="composer-submit"
                 >
                   {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {isEdit ? t('composer.submit.save') : mode === 'transfer' && !isClubRole ? t('composer.submit.announce') : kind === 'question' && mode === 'post' ? t('composer.submit.ask') : t('composer.submit.post')}
+                  {isEdit ? t('composer.submit.save') : mode === 'transfer' && !isClubRole ? t('composer.submit.announce') : t('composer.submit.post')}
                 </button>
               </>
             ) : (
@@ -1092,11 +1087,11 @@ export function PostComposerModal({
               type="button"
               onClick={handleSubmit}
               disabled={isSubmitting || isUploading || isUploadingLogo || !canSubmit}
-              aria-label={isEdit ? t('composer.submitAria.save') : mode === 'transfer' ? t('composer.submitAria.announce') : kind === 'question' ? t('composer.submitAria.ask') : t('composer.submitAria.publish')}
+              aria-label={isEdit ? t('composer.submitAria.save') : mode === 'transfer' ? t('composer.submitAria.announce') : t('composer.submitAria.publish')}
               className="flex h-[34px] items-center gap-1.5 rounded-full bg-hockia-primary px-4 text-row font-semibold text-white transition-opacity disabled:opacity-40"
             >
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEdit ? t('composer.submit.save') : mode === 'transfer' ? t('composer.submit.announce') : kind === 'question' ? t('composer.submit.ask') : t('composer.submit.post')}
+              {isEdit ? t('composer.submit.save') : mode === 'transfer' ? t('composer.submit.announce') : t('composer.submit.post')}
             </button>
               </>
             )}
@@ -1114,6 +1109,8 @@ export function PostComposerModal({
                   initials={profile.full_name?.slice(0, 2) || '?'}
                   size="md"
                   role={profile.role}
+                  // With no crest too: the avatar's own circle would win otherwise.
+                  className={profile.role === 'club' || profile.role === 'brand' ? '!rounded-[25%]' : undefined}
                 />
                 <div>
                   <p className="text-row font-semibold text-ink-1">{profile.full_name}</p>
@@ -1125,56 +1122,17 @@ export function PostComposerModal({
               </div>
             )}
 
-            {/* Post | Question | Transfer chips (Figma "post type"). Post and
-                Question share the free-text form and differ only in placeholder
-                and button; Transfer / New signing switches to the announcement
-                form. Questions are public by design so coaches and clubs can answer. */}
-            {!isEdit && (
-              <div className="flex gap-2" role="radiogroup" aria-label={t('composer.kind.groupAria')}>
-                {/* Transfers are career events, not posts (founder 2026-09-20):
-                    the milestone reaches the feed from Career entry. The
-                    transfer/signing form stays in the code but is never offered. */}
-                {(isClubRole
-                  // Clubs post New signings (Figma H11b; ruling 11 Oct: only clubs).
-                  ? ([['post', t('composer.kind.post')], ['question', t('composer.kind.question')], ['signing', t('composer.kind.signing')]] as const)
-                  : ([['post', t('composer.kind.post')], ['question', t('composer.kind.question')]] as const)
-                ).map(([value, label]) => {
-                  const active = value === 'signing' ? mode === 'transfer' : mode === 'post' && kind === value
-                  const select = () => {
-                    setError(null)
-                    if (value === 'signing') { setMode('transfer'); return }
-                    setMode('post')
-                    setKind(value)
-                  }
-                  if (isPhone) {
-                    // Post | Question = Chips (selected soft purple).
-                    return (
-                      <Chip
-                        key={value}
-                        label={label}
-                        selected={active}
-                        role="radio"
-                        aria-checked={active}
-                        aria-pressed={undefined}
-                        onClick={select}
-                      />
-                    )
-                  }
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={select}
-                      className={`flex h-[30px] items-center gap-1.5 rounded-full px-3 text-secondary font-semibold transition-colors ${chipTone(active)}`}
-                    >
-                      {value === 'question' && <CircleHelp className="h-3.5 w-3.5" strokeWidth={2} />}
-                      {label}
-                    </button>
-                  )
-                })}
-              </div>
+            {/* A post is free: no type to choose (founder 2026-12-29). A club can
+                announce a signing instead; its text stays for when it turns this off.
+                Transfers are career events, not posts (founder 2026-09-20): that form
+                stays in the code but is never offered. */}
+            {!isEdit && isClubRole && (
+              <Chip
+                label={t('composer.kind.signing')}
+                selected={mode === 'transfer'}
+                onClick={() => { setError(null); setMode(mode === 'transfer' ? 'post' : 'transfer') }}
+                data-testid="composer-signing"
+              />
             )}
 
             {/* Error */}
@@ -1517,7 +1475,7 @@ export function PostComposerModal({
                     // placeholder. Umpire prompts in that pool already
                     // stick to credentials / federation / aggregates, per
                     // officials' professional norms (NASO, TASO).
-                    : kind === 'question' ? t('composer.placeholder.question') : postPlaceholder
+                    : postPlaceholder
                 }
                 rows={mode === 'transfer' ? 3 : 4}
                 maxLength={MAX_CONTENT_LENGTH}

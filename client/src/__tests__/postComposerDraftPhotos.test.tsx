@@ -124,7 +124,7 @@ describe('PostComposerModal keeps the photos of an unfinished post', () => {
     fireEvent.click(items()[0]); fireEvent.click(screen.getByText('Discard'))
     expect(items()).toHaveLength(1)
     await act(async () => { done({ success: true, post_id: 'p1' }) })
-    expect(h.createPost).toHaveBeenCalledWith('Hi', [expect.objectContaining({ url: photo('a').url })], 'text')
+    expect(h.createPost).toHaveBeenCalledWith('Hi', [expect.objectContaining({ url: photo('a').url })])
     expect(localStorage.length).toBe(0)
     expect(h.del).not.toHaveBeenCalled()
   })
