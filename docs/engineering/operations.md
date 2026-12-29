@@ -236,6 +236,14 @@ reminders are dispatched through database webhooks to the `notify-*`
 functions. A cron that invokes an HTTP function must use a cooldown shorter
 than its cadence or it will skip runs (2026-07 recap fix).
 
+**Application emails refused for speed** (2026-12-29, source: production, a
+batch of 43): the provider answers 429 past its requests per second. Since
+`20270111100000` the next `application_status_emails` run takes a refused one
+again, up to three tries in a day, and closes finished rows; `last_error` stays
+on the row. Only a 429 is sent again, because any other failure may have left.
+An open row holds its notifications, so a row left open also stops later emails
+about the same application.
+
 `opportunity_freshness_daily` (07:45 UTC, added 2026-12-11) runs
 `run_opportunity_freshness()`. It does nothing until
 `application_response_settings.freshness_enabled` is true (ships false).

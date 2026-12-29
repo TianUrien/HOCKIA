@@ -89,7 +89,14 @@ export const undoDirectoryChange = (id: number) => call<{ done: boolean; block?:
 export const getSafety = () => call<SafetyData>('admin_get_safety')
 
 /** Accounts sharing a device or a network with a blocked one. Its own call: it reads the events table. */
-export const getSharedDevices = () => call<SharedDevices>('admin_get_shared_devices')
+/** The slowest figure on Seguridad: past this the card says it could not be read. */
+export const SHARED_DEVICES_LIMIT_MS = 4_000
+
+export function getSharedDevices(): Promise<SharedDevices> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('admin_get_shared_devices took too long')), SHARED_DEVICES_LIMIT_MS) })
+  return Promise.race([call<SharedDevices>('admin_get_shared_devices'), late]).finally(() => clearTimeout(timer))
+}
 
 /** How many cases have files held, and since when. Its own call: a failure must not hide the page. */
 export const getFileHolds = () => call<FileHolds>('admin_get_file_holds')
