@@ -18,6 +18,11 @@ describe('edgeBackAllowed: detail screens only (founder, 2026-12-12)', () => {
   it('never on the root tabs', () => {
     for (const p of ['/home', '/community', '/community/clubs', '/opportunities', '/inbox', '/inbox/activity', '/messages', '/messages/']) expect(edgeBackAllowed(p)).toBe(false)
   })
+  it('on a chat opened from elsewhere, never on the bare list (fault 89)', () => {
+    for (const q of ['?conversation=abc', '?new=abc', '?tab=x&conversation=abc']) expect(edgeBackAllowed('/messages', q)).toBe(true)
+    for (const q of ['', '?conversation=', '?tab=requests']) expect(edgeBackAllowed('/messages', q)).toBe(false)
+    expect(edgeBackAllowed('/home', '?conversation=abc')).toBe(false)
+  })
   it('never on entry, sign-in, onboarding or the gates', () => {
     for (const p of ['/', '/signin', '/signup/email', '/auth/callback', '/complete-profile', '/brands/onboarding', '/terms', '/oauth/consent', '/juniors-waitlist']) expect(edgeBackAllowed(p)).toBe(false)
   })
@@ -83,6 +88,22 @@ describe('IosEdgeBack', () => {
     expect(screen.getByText('Role detail')).toBeTruthy()
     swipe(10, 300, 100)
     expect(await screen.findByText('Opportunities list', undefined, { timeout: 4000 })).toBeTruthy()
+  })
+
+  it('a chat opened from a camp goes back to it (fault 89)', async () => {
+    const root = document.createElement('div'); root.id = 'root'; document.body.appendChild(root)
+    render(
+      <MemoryRouter initialEntries={['/offers/1', '/messages?conversation=abc']} initialIndex={1}>
+        <IosEdgeBack force />
+        <Routes>
+          <Route path="/offers/:id" element={<p>Camp</p>} />
+          <Route path="/messages" element={<><DetailNavBar parent="Camp" fallbackPath="/inbox" /><p>Chat</p></>} />
+        </Routes>
+      </MemoryRouter>,
+      { container: root },
+    )
+    swipe(10, 300, 100)
+    expect(await screen.findByText('Camp', undefined, { timeout: 4000 })).toBeTruthy()
   })
 
   it('does nothing on a root tab', () => {

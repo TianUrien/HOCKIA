@@ -24,10 +24,10 @@ export function BrandCard({ brand }: BrandCardProps) {
       to={`/brands/${brand.slug}`}
       className="group block bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg hover:border-indigo-200 transition-all duration-200"
     >
-      {/* Logo Section */}
+      {/* Logo Section. The logo is placed over the square, never measured by it: Safari grew the box to fit an h-full child. */}
       <div className="aspect-square bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center p-6 relative">
         {brand.logo_url ? (
-          <OrgLogo src={brand.logo_url} alt={brand.name} role="brand" imageSize="avatar-lg" className="h-full w-full transition-transform duration-200 group-hover:scale-105" />
+          <OrgLogo src={brand.logo_url} alt={brand.name} role="brand" imageSize="avatar-lg" className="absolute inset-6 transition-transform duration-200 group-hover:scale-105" />
         ) : (
           <Store className="w-16 h-16 text-gray-500 group-hover:text-gray-400 transition-colors" />
         )}
