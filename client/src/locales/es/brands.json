@@ -206,7 +206,7 @@
       "unopened_other": "“{{title}}” se mostró a {{n}} integrantes y nadie la abrió. Una foto y un beneficio suelen ayudar.",
       "unopened_many": "“{{title}}” se mostró a {{n}} integrantes y nadie la abrió. Una foto y un beneficio suelen ayudar.",
       "unopenedAction": "Editar campaña",
-      "notUseful": "“{{title}}” se marca como “no útil” más veces de las que se abre. Revisa para quién es.",
+      "notUseful": "“{{title}}” se marca como “no me interesa” más veces de las que se abre. Revisa para quién es.",
       "notUsefulAction": "Editar público"
     },
     "navParent": "Perfil",
@@ -398,6 +398,8 @@
     }
   },
   "offersPage": {
+    "unread": "No se pudo cargar esta campaña. Revisa tu conexión e intenta de nuevo.",
+    "back": "Volver",
     "toasts": {
       "live": "Tu campaña ya está publicada.",
       "changesPublished": "Cambios publicados",
@@ -767,7 +769,7 @@
     "undo": "Deshacer",
     "whyPrompt": "Cuéntanos por qué (opcional, la marca solo ve totales)",
     "seeOffer": "Ver detalles",
-    "notUseful": "No es útil",
+    "notUseful": "No me interesa",
     "fromBrandsBy": "De marcas: {{brand}}",
     "fromBrands": "De marcas",
     "openOffer": "Abrir: {{title}}"
@@ -808,7 +810,7 @@
     "yourTitle": "Tu título",
     "whatMembersGet": "Lo que recibe cada integrante",
     "seeOffer": "Ver detalles",
-    "notUseful": "No es útil"
+    "notUseful": "No me interesa"
   },
   "offerEditor": {
     "titleEdit": "Editar campaña",
@@ -1091,13 +1093,12 @@
     "hint": "La comunidad lo encuentra en esta necesidad dentro de Comunidad › Marcas."
   },
   "marketParts": {
-    "offerPill": "Oferta",
     "askPill": "Preguntas",
     "productPill": "Producto",
     "ambassadorPill": "Embajadores/as",
     "optionsFor": "Opciones de {{title}}",
     "menuAria": "Opciones",
-    "notUseful": "No es útil",
+    "notUseful": "No me interesa",
     "hideBrand": "Ocultar esta marca",
     "chooseCountry": "Elegir un país",
     "countrySheetAria": "Elegir un país",

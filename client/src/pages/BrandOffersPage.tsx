@@ -77,11 +77,19 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   const [limitDraft, setLimitDraft] = useState<{ id: string | null; fields: OfferFields } | null>(null)
   const [saving, setSaving] = useState<'draft' | 'submit' | null>(null)
   // Marketplace need per offer (Figma P6): read back for the editor, saved after the offer.
-  const { data: needs = new Map<string, Need>(), refetch: refetchNeeds } = useQuery({
+  const { data: needs = new Map<string, Need>(), isLoading: needsLoading, isLoadingError: needsFailed, isFetching: needsFetching, refetch: refetchNeeds } = useQuery({
     queryKey: ['my-brand-item-needs'],
     queryFn: fetchMyItemNeeds,
     staleTime: 60_000,
+    retry: 1,
   })
+  // A saved campaign never opens without its section: read as empty, the kind's one was saved over the brand's.
+  const needsUnread = (
+    <div className="rounded-[24px] bg-white p-8 ring-1 ring-inset ring-line" data-testid="offer-editor-unread">
+      <p className="text-row text-ink-2">{t('offersPage.unread')}</p>
+      <Button variant="tonal" className="mt-3 rounded-full" loading={needsFetching} onClick={() => void refetchNeeds()}>{t('campaignReport.retry')}</Button>
+    </div>
+  )
   const [needDraft, setNeedDraft] = useState<Need | null>(null)
   // What each campaign promotes (Camps & brands). A new one must answer; a saved one waits until its kind is read.
   const { data: kinds, isError: kindsFailed, isLoading: kindsLoading, refetch: refetchKinds } = useQuery({ queryKey: ['my-campaign-kinds'], queryFn: fetchMyCampaignKinds, enabled: Boolean(brand), staleTime: 60_000, retry: 1 })
@@ -274,7 +282,8 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
 
   // ── Phone editor screens (B2) ────────────────────────────────────────────
   if (isPhone && mode !== 'list') {
-    if (loading || stillLooking) return <div className="min-h-screen bg-surface-subtle" data-testid="offer-editor-loading" />
+    if (loading || stillLooking || (mode === 'edit' && needsLoading)) return <div className="min-h-screen bg-surface-subtle" data-testid="offer-editor-loading" />
+    if (mode === 'edit' && needsFailed) return <div className="min-h-screen bg-surface-subtle px-4 pt-[max(1rem,env(safe-area-inset-top))]"><Button variant="tertiary" className="mb-3" onClick={closeEditor}>{t('offersPage.back')}</Button>{needsUnread}</div>
     if (mode === 'edit' && !editing) return <Navigate to="/dashboard/offers" replace />
     return (
       <>
@@ -434,10 +443,10 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
               {offers.length === 0 && !loading ? null : body}
             </div>
             <div>
-              {deskOpen && deskOpen !== 'new' && !deskOffer && (loading || stillLooking) ? (
+              {deskOpen && deskOpen !== 'new' && ((!deskOffer && (loading || stillLooking)) || needsLoading) ? (
                 // The campaign is being read: never an empty editor that would save as a new one.
                 <div className="min-h-[320px] rounded-[24px] bg-white ring-1 ring-inset ring-line" data-testid="offer-editor-loading" />
-              ) : deskOpen && (deskOpen === 'new' || deskOffer) ? (
+              ) : deskOffer && needsFailed ? needsUnread : deskOpen && (deskOpen === 'new' || deskOffer) ? (
                 <OfferEditor
                   key={deskOpen}
                   offer={deskOffer}

@@ -12,7 +12,7 @@ import { FeedBand, SectionHeader } from './primitives'
  * One brand offer in the Home feed (founder 2026-11-24: the gear rail left
  * Home; an offer shows as a brand's card between posts instead). At most one
  * per visit, fixed for the visit, only an offer this member is eligible for,
- * labelled "From brands" with "Not useful" (MemberOfferCard). Brands never
+ * labelled "From brands" with "Not interested" (MemberOfferCard). Brands never
  * get offers from other brands. Renders nothing when there is no offer.
  * With Camps & brands on (2026-12-28) it has a heading, "See all" and what it
  * is, "Camp, promoted", in place of "From brands", and the words of that page:
