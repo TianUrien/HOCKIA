@@ -1,4 +1,4 @@
--- Two small faults seen in production on 2026-12-29.
+-- Three small faults seen in production on 2026-12-29.
 --
 -- 1. Application emails that were refused for speed are tried again.
 --    When many go out in one batch the provider answers 429 to some, and after
@@ -15,7 +15,13 @@
 --    which read the whole events table for the network half.
 --    The build holds writes to events for as long as it takes (a few seconds).
 --
--- Not breaking: same function, same grants, no table, column or policy change.
+-- 3. A blocked or frozen account gets no routine email. The batch of application
+--    emails skips them, and enqueue_onboarding_reminders() no longer queues
+--    their three setup reminders. The sender already refused those, but each one
+--    was spent, so a person frozen for their age had none left at 18.
+--    Members could also run that function themselves; now only the daily job can.
+--
+-- Not breaking: same signatures, no table, column or policy change.
 -- No function to deploy.
 -- Rollback: supabase/rollbacks/20270111100000_status_email_retry_and_network_index.down.sql
 
@@ -68,6 +74,8 @@ BEGIN
       AND pn.created_at > v_batch_ts - interval '7 days'
       AND p.notify_applications = true
       AND p.email IS NOT NULL
+      -- a blocked or frozen account gets no routine email
+      AND NOT public.profile_is_hidden(p.is_blocked, p.frozen_minor_at)
       AND (p.is_test_account = false OR public.is_staging_env())
     GROUP BY pn.recipient_profile_id
   LOOP
@@ -102,3 +110,84 @@ $function$;
 REVOKE ALL ON FUNCTION public.enqueue_application_status_emails() FROM PUBLIC, anon, authenticated;
 
 CREATE INDEX IF NOT EXISTS events_ip_hash_idx ON public.events (ip_hash) WHERE ip_hash IS NOT NULL;
+
+-- As in 202602200250, plus the hidden-account line in each of the three.
+CREATE OR REPLACE FUNCTION public.enqueue_onboarding_reminders()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_now TIMESTAMPTZ := timezone('utc', now());
+BEGIN
+  -- -----------------------------------------------------------------------
+  -- Reminder 1: Users who signed up > 24 hours ago
+  -- -----------------------------------------------------------------------
+  INSERT INTO onboarding_reminder_queue (recipient_id, reminder_number)
+  SELECT p.id, 1
+  FROM profiles p
+  WHERE p.onboarding_completed = false
+    AND p.is_test_account = false
+    AND p.email IS NOT NULL
+    AND NOT public.profile_is_hidden(p.is_blocked, p.frozen_minor_at)
+    AND p.created_at < v_now - interval '24 hours'
+    -- No previous reminder required for #1
+    AND NOT EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id AND orq.reminder_number = 1
+    )
+  ON CONFLICT (recipient_id, reminder_number) DO NOTHING;
+
+  -- -----------------------------------------------------------------------
+  -- Reminder 2: Users who signed up > 72 hours ago
+  --             AND reminder 1 was already processed
+  -- -----------------------------------------------------------------------
+  INSERT INTO onboarding_reminder_queue (recipient_id, reminder_number)
+  SELECT p.id, 2
+  FROM profiles p
+  WHERE p.onboarding_completed = false
+    AND p.is_test_account = false
+    AND p.email IS NOT NULL
+    AND NOT public.profile_is_hidden(p.is_blocked, p.frozen_minor_at)
+    AND p.created_at < v_now - interval '72 hours'
+    -- Reminder 1 must have been sent (processed)
+    AND EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id
+        AND orq.reminder_number = 1
+        AND orq.processed_at IS NOT NULL
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id AND orq.reminder_number = 2
+    )
+  ON CONFLICT (recipient_id, reminder_number) DO NOTHING;
+
+  -- -----------------------------------------------------------------------
+  -- Reminder 3: Users who signed up > 7 days ago
+  --             AND reminder 2 was already processed
+  -- -----------------------------------------------------------------------
+  INSERT INTO onboarding_reminder_queue (recipient_id, reminder_number)
+  SELECT p.id, 3
+  FROM profiles p
+  WHERE p.onboarding_completed = false
+    AND p.is_test_account = false
+    AND p.email IS NOT NULL
+    AND NOT public.profile_is_hidden(p.is_blocked, p.frozen_minor_at)
+    AND p.created_at < v_now - interval '7 days'
+    -- Reminder 2 must have been sent (processed)
+    AND EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id
+        AND orq.reminder_number = 2
+        AND orq.processed_at IS NOT NULL
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id AND orq.reminder_number = 3
+    )
+  ON CONFLICT (recipient_id, reminder_number) DO NOTHING;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.enqueue_onboarding_reminders() FROM PUBLIC, anon, authenticated;

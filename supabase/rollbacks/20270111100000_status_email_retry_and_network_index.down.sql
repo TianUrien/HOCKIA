@@ -48,3 +48,80 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.enqueue_application_status_emails() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.enqueue_onboarding_reminders()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_now TIMESTAMPTZ := timezone('utc', now());
+BEGIN
+  -- -----------------------------------------------------------------------
+  -- Reminder 1: Users who signed up > 24 hours ago
+  -- -----------------------------------------------------------------------
+  INSERT INTO onboarding_reminder_queue (recipient_id, reminder_number)
+  SELECT p.id, 1
+  FROM profiles p
+  WHERE p.onboarding_completed = false
+    AND p.is_test_account = false
+    AND p.email IS NOT NULL
+    AND p.created_at < v_now - interval '24 hours'
+    -- No previous reminder required for #1
+    AND NOT EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id AND orq.reminder_number = 1
+    )
+  ON CONFLICT (recipient_id, reminder_number) DO NOTHING;
+
+  -- -----------------------------------------------------------------------
+  -- Reminder 2: Users who signed up > 72 hours ago
+  --             AND reminder 1 was already processed
+  -- -----------------------------------------------------------------------
+  INSERT INTO onboarding_reminder_queue (recipient_id, reminder_number)
+  SELECT p.id, 2
+  FROM profiles p
+  WHERE p.onboarding_completed = false
+    AND p.is_test_account = false
+    AND p.email IS NOT NULL
+    AND p.created_at < v_now - interval '72 hours'
+    -- Reminder 1 must have been sent (processed)
+    AND EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id
+        AND orq.reminder_number = 1
+        AND orq.processed_at IS NOT NULL
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id AND orq.reminder_number = 2
+    )
+  ON CONFLICT (recipient_id, reminder_number) DO NOTHING;
+
+  -- -----------------------------------------------------------------------
+  -- Reminder 3: Users who signed up > 7 days ago
+  --             AND reminder 2 was already processed
+  -- -----------------------------------------------------------------------
+  INSERT INTO onboarding_reminder_queue (recipient_id, reminder_number)
+  SELECT p.id, 3
+  FROM profiles p
+  WHERE p.onboarding_completed = false
+    AND p.is_test_account = false
+    AND p.email IS NOT NULL
+    AND p.created_at < v_now - interval '7 days'
+    -- Reminder 2 must have been sent (processed)
+    AND EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id
+        AND orq.reminder_number = 2
+        AND orq.processed_at IS NOT NULL
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM onboarding_reminder_queue orq
+      WHERE orq.recipient_id = p.id AND orq.reminder_number = 3
+    )
+  ON CONFLICT (recipient_id, reminder_number) DO NOTHING;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.enqueue_onboarding_reminders() TO PUBLIC, anon, authenticated;

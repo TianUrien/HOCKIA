@@ -243,6 +243,9 @@ again, up to three tries in a day, and closes finished rows; `last_error` stays
 on the row. Only a 429 is sent again, because any other failure may have left.
 An open row holds its notifications, so a row left open also stops later emails
 about the same application.
+The same migration leaves blocked and frozen accounts out of this batch and of
+`enqueue_onboarding_reminders()`, so a person frozen for their age keeps their
+three setup reminders for when they turn 18.
 
 `opportunity_freshness_daily` (07:45 UTC, added 2026-12-11) runs
 `run_opportunity_freshness()`. It does nothing until
