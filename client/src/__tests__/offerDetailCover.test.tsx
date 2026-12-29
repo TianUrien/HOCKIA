@@ -112,6 +112,10 @@ describe('campaign page on a phone: close and actions stay on screen', () => {
     const cover = glass.previousElementSibling as HTMLElement
     const box = (top: number, height: number) => () => ({ top, bottom: top + height, left: 0, right: 390, width: 390, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
     glass.getBoundingClientRect = box(59, 44)
+    // The close is the last button in both, on the same side.
+    const last = (el: HTMLElement) => [...el.querySelectorAll('button')].pop()
+    expect(last(glass)).toHaveAccessibleName('Close')
+    expect(last(bar)).toHaveAttribute('data-testid', 'offer-top-bar-close')
     const scrollTo = (y: number) => { cover.getBoundingClientRect = box(-y, 250); fireEvent.scroll(document) }
     // The first measure in jsdom is all zeros; the photo rests at the top either way.
     scrollTo(0)

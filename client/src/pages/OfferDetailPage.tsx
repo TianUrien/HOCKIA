@@ -309,6 +309,7 @@ export default function OfferDetailPage() {
  * The photo with its close and actions, which stay on screen all the way down:
  * glass over the photo, then the white bar of the opportunity page once the
  * photo has passed them (design 2026-12-29: both left with the photo).
+ * The close is last on the right in both, so it never changes side.
  */
 function PhoneCover({ title, tall, onClose, menu, barMenu, children }: { title: string; tall: boolean; onClose: () => void; menu: ReactNode; barMenu: ReactNode; children: ReactNode }) {
   const t = useBrandsT()
@@ -337,13 +338,13 @@ function PhoneCover({ title, tall, onClose, menu, barMenu, children }: { title: 
       </div>
       <div
         ref={controlsRef}
-        className={cn('fixed inset-x-4 top-[calc(env(safe-area-inset-top)+12px)] z-30 flex items-center justify-between', controlsFade, barOn && 'pointer-events-none opacity-0')}
+        className={cn('fixed right-4 top-[calc(env(safe-area-inset-top)+12px)] z-30 flex items-center gap-2.5', controlsFade, barOn && 'pointer-events-none opacity-0')}
         aria-hidden={barOn}
         inert={barOn}
         data-testid="offer-cover-controls"
       >
-        <button type="button" onClick={onClose} aria-label={t('offerDetail.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"><X className="h-5 w-5" /></button>
         {menu}
+        <button type="button" onClick={onClose} aria-label={t('offerDetail.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"><X className="h-5 w-5" /></button>
       </div>
     </>
   )
