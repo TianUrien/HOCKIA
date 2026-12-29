@@ -12,11 +12,13 @@ import { BottomSheet } from '@/components/ui/BottomSheet'
 import { chipTone } from '@/components/ui/chipClasses'
 import { DateInput } from '@/components/ui/DateInput'
 import { fieldInput, fieldLabel, fieldLabelRow, fieldOptionalTag } from '@/components/ui/fieldClasses'
+import { BodyField } from './BodyField'
 import {
   CAMPAIGN_DEFAULT_DAYS,
   CAMPAIGN_MAX_DAYS,
   CAMPAIGN_MIN_DAYS,
-  OFFER_BODY_MAX,
+  OFFER_BODY_MAX_LONG,
+  offerBodyMax,
   OFFER_OBJECTIVES,
   OFFER_PERK_MAX,
   OFFER_REGIONS,
@@ -98,8 +100,9 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
   const anchor = isChange && offer?.ends_at ? offer.starts_at ?? offer.live_at : null
   const starts = anchor ? f.starts_at ?? anchor : f.starts_at && new Date(f.starts_at).getTime() > Date.now() ? f.starts_at : null
   const kindMissing = kindProblem(kind)
+  const bodyMax = offerBodyMax(objective, kind.value)
   const kindRef = useRef<HTMLDivElement>(null)
-  const missing = kindMissing ?? (needsOpen ? t('offerEditor.ambassadorNeedsOpen') : offerMissing({ ...f, starts_at: starts }, anchor))
+  const missing = kindMissing ?? (needsOpen ? t('offerEditor.ambassadorNeedsOpen') : offerMissing({ ...f, starts_at: starts }, anchor, bodyMax))
   const start = campaignStart({ starts_at: starts }, anchor)
   const pickObjective = (o: OfferObjective) => setF((prev) => ({
     ...prev,
@@ -114,6 +117,8 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
   const busy = saving !== null
   const title = offer ? t('offerEditor.titleEdit') : t('offerEditor.titleNew')
 
+  // A draft keeps up to 600 whatever it promotes; over that the box already says why nothing is saved.
+  const saveDraft = () => { if ((f.body ?? '').trim().length <= OFFER_BODY_MAX_LONG) onSave(f, false) }
   const submit = () => {
     setTried(true)
     if (kindMissing) kindRef.current?.scrollIntoView({ block: 'center' })
@@ -130,7 +135,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
         {submitCopy.button}
       </Button>
       {layout === 'desktop' && !isChange ? (
-        <Button block variant="tonal" onClick={() => onSave(f, false)} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
+        <Button block variant="tonal" onClick={saveDraft} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
       ) : null}
       <p className="text-secondary text-ink-2">
         {submitCopy.notePhone}
@@ -188,23 +193,14 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
 
       <div>
         <div className={fieldLabelRow}><label htmlFor="offer-body">{texts.bodyLabel}</label></div>
-        <div className="relative">
-          <textarea
-            id="offer-body"
-            value={f.body ?? ''}
-            maxLength={OFFER_BODY_MAX}
-            rows={3}
-            onChange={(e) => set('body', e.target.value)}
-            placeholder={texts.body}
-            className={cn(fieldInput, 'h-auto resize-none py-3 pr-16')}
-          />
-          <span className="pointer-events-none absolute right-3.5 top-3 text-caption text-ink-3">{(f.body ?? '').length}/{OFFER_BODY_MAX}</span>
-        </div>
-        <p className={cn('mt-1.5 text-caption', claim ? 'text-status-warning' : 'text-ink-3')}>
-          {claim
-            ? t('offerEditor.claimWarning', { claim })
-            : texts.bodyHint}
-        </p>
+        <BodyField
+          id="offer-body"
+          value={f.body ?? ''}
+          max={bodyMax}
+          placeholder={texts.body}
+          onChange={(e) => set('body', e.target.value)}
+          note={<p className={cn('mt-1.5 text-caption', claim ? 'text-status-warning' : 'text-ink-3')}>{claim ? t('offerEditor.claimWarning', { claim }) : texts.bodyHint}</p>}
+        />
       </div>
 
       {objective === 'offer' ? (
@@ -339,7 +335,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
             <p className="mt-1 text-secondary text-ink-2" data-testid="campaign-rules">{t('offerEditor.rules')}</p>
           </div>
           {!isChange ? (
-            <Button variant="secondary" className="rounded-full" onClick={() => onSave(f, false)} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
+            <Button variant="secondary" className="rounded-full" onClick={saveDraft} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
           ) : null}
           <Button className="rounded-full" onClick={submit} loading={saving === 'submit'} disabled={busy} data-testid="offer-send">
             {submitCopy.button}
@@ -372,7 +368,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
         {isChange ? (
           <span className="w-[76px] shrink-0" />
         ) : (
-          <button type="button" onClick={() => onSave(f, false)} disabled={busy} className="flex h-11 shrink-0 items-center whitespace-nowrap px-3 text-body font-semibold text-brand-primary disabled:opacity-40" data-testid="offer-save-draft">
+          <button type="button" onClick={saveDraft} disabled={busy} className="flex h-11 shrink-0 items-center whitespace-nowrap px-3 text-body font-semibold text-brand-primary disabled:opacity-40" data-testid="offer-save-draft">
             {saving === 'draft' ? t('offerEditor.saving') : t('offerEditor.saveDraftShort')}
           </button>
         )}

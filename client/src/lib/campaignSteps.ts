@@ -31,7 +31,8 @@ export type StepField = 'objective' | 'card' | 'perk' | 'code' | 'link' | 'where
 export interface StepProblem { field: StepField; message: string }
 
 /** Every missing item of one step, in the order the step shows them. */
-export function stepProblems(f: OfferFields, step: CampaignStep, opts: { liveAt?: string | null; openToPartners?: boolean; need?: Need | null; /** What stops it on "What are you promoting?" (kindProblem). */ kind?: string | null } = {}): StepProblem[] {
+export function stepProblems(f: OfferFields, step: CampaignStep, opts: { liveAt?: string | null; openToPartners?: boolean; need?: Need | null; /** What stops it on "What are you promoting?" (kindProblem). */ kind?: string | null; /** By what it promotes (offerBodyMax). */ bodyMax?: number } = {}): StepProblem[] {
+  const bodyMax = opts.bodyMax ?? OFFER_BODY_MAX
   const out: StepProblem[] = []
   // Keys are checked by the locale tests; the typed overloads don't take a built key.
   const tr = tBrands as unknown as (key: string, vars?: Record<string, unknown>) => string
@@ -46,7 +47,7 @@ export function stepProblems(f: OfferFields, step: CampaignStep, opts: { liveAt?
     if (!f.title?.trim()) add('card', 'offers.missing.title')
     else if (f.title.trim().length > OFFER_TITLE_MAX) add('card', 'offers.missing.titleTooLong', { max: OFFER_TITLE_MAX })
     if (!f.body?.trim()) add('card', 'offers.missing.body')
-    else if (f.body.trim().length > OFFER_BODY_MAX) add('card', 'offers.missing.bodyTooLong', { max: OFFER_BODY_MAX })
+    else if (f.body.trim().length > bodyMax) add('card', 'offers.missing.bodyTooLong', { max: bodyMax })
     if ((f.perk ?? '').trim().length > OFFER_PERK_MAX) add('perk', 'offers.missing.perkTooLong', { max: OFFER_PERK_MAX })
     if ((f.promo_code ?? '').trim() && !PROMO_CODE_RE.test((f.promo_code ?? '').trim())) add('code', 'offers.missing.promoCode')
     if (((f.link_url ?? '').trim() || !linkOptional(f.objective)) && !normalizeOfferLink(f.link_url)) add('link', 'offers.missing.link')

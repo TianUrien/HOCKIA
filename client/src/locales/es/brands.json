@@ -908,9 +908,9 @@
         "scholarship_advice": "Te ayudamos a escribir a los entrenadores y a preparar tu postulación. 900 € en total."
       },
       "bodyHint": {
-        "camp": "Di las fechas, el lugar, el precio total y qué incluye.",
+        "camp": "Di las fechas, el lugar, el precio total, qué incluye y cómo se devuelve el dinero.",
         "scholarship": "Di para quién es, qué cubre y cuánto paga el estudiante.",
-        "scholarship_advice": "Di qué haces y cuál es el precio total."
+        "scholarship_advice": "Di qué haces, cuál es el precio total y cómo se devuelve el dinero."
       }
     }
   },

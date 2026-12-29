@@ -895,6 +895,11 @@ campaigns is live, the rules line above Publish and the campaign alert are live,
 and the App Store submission that carries the page declares third-party
 advertising.
 
+A camp's or a scholarship's text holds 600 characters, everything else 140
+(founder 2026-12-29, migration `20270116100000_camp_text_longer.sql`). The limit
+is checked when a campaign goes live; a draft holds up to 600 whatever it
+promotes. Its rollback refuses to run while a longer text exists.
+
 `brand_offers.kind` is what a campaign promotes: camp, scholarship,
 scholarship_advice, or empty for a brand. The editor saves it before the campaign
 goes live; if that fails nothing is published. It decides the label ("Camp,

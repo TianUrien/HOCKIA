@@ -9,6 +9,7 @@ import { BackGlyph } from '@/components/ui/BackGlyph'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { chipTone } from '@/components/ui/chipClasses'
 import { fieldInput, fieldLabel, fieldLabelRow, fieldOptionalTag } from '@/components/ui/fieldClasses'
+import { BodyField } from './BodyField'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 import { useHockiaAiSheet, type AiFillResult } from '@/components/hockiaAi/hockiaAiSheetStore'
@@ -16,7 +17,8 @@ import { useToastStore } from '@/lib/toast'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { useBrandsT } from '@/i18n/ns/brands'
 import {
-  OFFER_BODY_MAX,
+  OFFER_BODY_MAX_LONG,
+  offerBodyMax,
   OFFER_OBJECTIVES,
   OFFER_PERK_MAX,
   OFFER_ROLES,
@@ -141,6 +143,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     if (isChange || !fields.objective || saving.current) return
     const snapshot = JSON.stringify(fields)
     if (snapshot === lastSaved.current) return
+    // More than a draft can hold: the box says so, and it saves again once shortened.
+    if ((fields.body ?? '').trim().length > OFFER_BODY_MAX_LONG) { setSaveState('idle'); return }
     saving.current = true
     setSaveState('saving')
     try {
@@ -186,7 +190,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   // Waiting or failed counts as missing: Publish lists it with the rest (UX 2026-12-12).
   const needForCheck = shownNeed
   const kindMissing = kindProblem(kind)
-  const problems = useMemo(() => stepProblems(f, step, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing }), [f, step, anchor, openToPartners, needForCheck, kindMissing])
+  const bodyMax = offerBodyMax(f.objective, kind.value)
+  const problems = useMemo(() => stepProblems(f, step, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing, bodyMax }), [f, step, anchor, openToPartners, needForCheck, kindMissing, bodyMax])
   const shownProblems: StepProblem[] = shown[step] ? problems : []
   // A kind that could not be read is not something to add: its own box says it.
   const listed = shownProblems.filter((p) => p.field !== 'kind' || kind.status === 'ok')
@@ -201,7 +206,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   const publish = () => {
     // Every step, so an Edit from the summary that broke step 2 is caught too.
     for (const s of [1, 2, 3] as CampaignStep[]) {
-      if (stepProblems(f, s, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing }).length) {
+      if (stepProblems(f, s, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing, bodyMax }).length) {
         setShown((x) => ({ ...x, [s]: true }))
         setChecking(false)
         setStep(s)
@@ -520,9 +525,16 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
             </div>
             <div>
               <label htmlFor="campaign-body" className={fieldLabel}>{texts.bodyLabel}{markFor('body')}</label>
-              <textarea id="campaign-body" rows={3} value={f.body ?? ''} placeholder={texts.body} onChange={(e) => set('body', e.target.value)} className={cn(fieldInput, 'h-auto py-3')} {...focusProps('body')} data-testid="campaign-body" />
-              {claim ? <p className="mt-1.5 text-caption text-status-warning" data-testid="campaign-claim">{t('offerEditor.claimWarning', { claim })}</p> : hint('body', texts.bodyHint, errorFor('card'))}
-              <p className="mt-1 text-right text-caption text-ink-3">{(f.body ?? '').trim().length}/{OFFER_BODY_MAX}</p>
+              <BodyField
+                id="campaign-body"
+                value={f.body ?? ''}
+                max={bodyMax}
+                placeholder={texts.body}
+                onChange={(e) => set('body', e.target.value)}
+                {...focusProps('body')}
+                data-testid="campaign-body"
+                note={claim ? <p className="mt-1.5 text-caption text-status-warning" data-testid="campaign-claim">{t('offerEditor.claimWarning', { claim })}</p> : hint('body', texts.bodyHint, errorFor('card'))}
+              />
             </div>
             {f.objective === 'offer' ? (
               <div className="space-y-4">

@@ -82,7 +82,13 @@ export function campaignDays(f: Pick<OfferFields, 'starts_at' | 'ends_at'>, live
 
 export const OFFER_LIVE_LIMIT = 5
 export const OFFER_TITLE_MAX = 60
+/** The brand's own products and an ambassador search. */
 export const OFFER_BODY_MAX = 140
+/** A camp or a scholarship: dates, place, full price, what it includes, refund terms (founder 2026-12-29). Also the most a draft can hold. */
+export const OFFER_BODY_MAX_LONG = 600
+/** Same rule as the server (brand_offer_problem). */
+export const offerBodyMax = (objective: OfferObjective | null | undefined, kind: string | null | undefined): number =>
+  kind && kind !== 'brand' && objective !== 'ambassador' ? OFFER_BODY_MAX_LONG : OFFER_BODY_MAX
 /** `label` is read in the interface language on every access. */
 // Literal calls (not .map) so the bundler can drop this table from the start-up chunk.
 export const OFFER_ROLES: { value: OfferRole; readonly label: string }[] = [
@@ -487,14 +493,14 @@ export function unprovableClaim(text: string | null | undefined): string | null 
 }
 
 /** What still blocks "Publish", in the editor's order, or null. */
-export function offerMissing(f: OfferFields, liveAt?: string | null): string | null {
+export function offerMissing(f: OfferFields, liveAt?: string | null, /** By what it promotes (offerBodyMax). */ bodyMax = OFFER_BODY_MAX): string | null {
   if (!f.objective) return tBrands('offers.missing.objective')
   // A real photo makes offers look trustworthy; required to publish (2026-11-07, client-side so old apps keep working).
   if (!f.image_url) return tBrands('offers.missing.photo')
   if (!f.title?.trim()) return tBrands('offers.missing.title')
   if (f.title.trim().length > OFFER_TITLE_MAX) return tBrands('offers.missing.titleTooLong', { max: OFFER_TITLE_MAX })
   if (!f.body?.trim()) return tBrands('offers.missing.body')
-  if (f.body.trim().length > OFFER_BODY_MAX) return tBrands('offers.missing.bodyTooLong', { max: OFFER_BODY_MAX })
+  if (f.body.trim().length > bodyMax) return tBrands('offers.missing.bodyTooLong', { max: bodyMax })
   if ((f.perk ?? '').trim().length > OFFER_PERK_MAX) return tBrands('offers.missing.perkTooLong', { max: OFFER_PERK_MAX })
   if ((f.promo_code ?? '').trim() && !PROMO_CODE_RE.test((f.promo_code ?? '').trim())) return tBrands('offers.missing.promoCode')
   if ((f.link_url ?? '').trim() || !linkOptional(f.objective)) {
