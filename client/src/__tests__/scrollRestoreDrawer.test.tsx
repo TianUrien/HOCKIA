@@ -35,6 +35,34 @@ describe('useScrollRestore with the menu open', () => {
   })
 })
 
+describe('useScrollRestore after a touch during the hold (fault 88)', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('keeps saving, so the next Back lands on the last place, not the first', async () => {
+    Object.defineProperty(document.documentElement, 'scrollHeight', { value: 4000, configurable: true })
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    window.history.replaceState({ idx: 0, key: 'home88' }, '', '/home')
+    render(<BrowserRouter><Routes><Route path="/home" element={<Home />} /><Route path="/settings" element={<Other />} /></Routes></BrowserRouter>)
+    const openAndBack = async () => {
+      act(() => navigate('/settings'))
+      await settle()
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+      act(() => navigate(-1))
+      await settle()
+      await settle()
+    }
+    await scrolledTo(2067)
+    await openAndBack()
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 2067 }))
+    expect(document.documentElement.style.overflowAnchor).toBe('none')
+    act(() => { window.dispatchEvent(new Event('touchstart')) })
+    expect(document.documentElement.style.overflowAnchor).toBe('')
+    await scrolledTo(950)
+    await openAndBack()
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 950 }))
+  })
+})
+
 describe('useScrollRestore on a list that loads again on Back', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
