@@ -443,7 +443,11 @@
     "draft": {
       "restored": "Draft restored",
       "discard": "Discard",
-      "saved": "Draft saved"
+      "saved": "Draft saved",
+      "keepTitle": "Keep this post?",
+      "keepBody": "It replaces your saved draft.",
+      "keepThis": "Keep this post",
+      "keepDraft": "Keep my draft"
     },
     "placeholder": {
       "signing": "Share something about this signing... (optional)",

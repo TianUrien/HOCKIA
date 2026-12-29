@@ -14,9 +14,9 @@ export default function ToastContainer() {
   }, [clearToasts])
 
   return (
-    // Phones: bottom, 16 pt above the tab bar, or above the keyboard, never over content (Figma
+    // Phones: bottom, 8 pt above the tab bar (4rem tall, so it grows with large text; 12 or the inset off the edge), or above the keyboard, never over content (Figma
     // Home review 11 Oct, same as the Community block toast). Desktop: top right.
-    <div data-no-still className="pointer-events-none fixed inset-x-4 bottom-[max(calc(env(safe-area-inset-bottom)+76px),calc(var(--app-keyboard-inset,0px)+16px))] z-[10001] flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-20 lg:max-w-md lg:items-stretch">
+    <div data-no-still className="pointer-events-none fixed inset-x-4 bottom-[max(calc(max(env(safe-area-inset-bottom),12px)+4rem+8px),calc(var(--app-keyboard-inset,0px)+16px))] z-[10001] flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-20 lg:max-w-md lg:items-stretch">
       {toasts.map((toast) => (
         <Toast
           key={toast.id}
