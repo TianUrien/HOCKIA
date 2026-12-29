@@ -32,7 +32,7 @@ export function CampPostCard({ post, visitId, own = false, onHide, onWhy }: Camp
 
   const open = () => {
     if (!own) trackOffer('brand_offer_open', post.id, 'camps_page')
-    navigate(`/offers/${post.id}`, { state: { surface: 'camps_page' } })
+    navigate(`/offers/${post.id}`, { state: { surface: 'camps_page', kind: post.kind } })
   }
   const share = async () => {
     const url = `${getShareOrigin()}/offers/${post.id}`

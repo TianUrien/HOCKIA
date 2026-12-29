@@ -15,6 +15,7 @@ import {
   type MemberOffer,
   type OfferSurface,
 } from '@/lib/memberOffers'
+import type { CampaignKind } from '@/lib/campsAndBrands'
 import { useOfferImpression } from '@/hooks/useMemberOffers'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { chipTone } from '@/components/ui/chipClasses'
@@ -40,9 +41,11 @@ interface CardProps {
   onOpen?: () => void
   /** "Camp, promoted": replaces "From brands" while Camps & brands is on. */
   promoted?: string
+  /** Passed to the detail, so its label is there from the first frame. */
+  kind?: CampaignKind
 }
 
-export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen, promoted }: CardProps) {
+export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen, promoted, kind }: CardProps) {
   const t = useBrandsT()
   const navigate = useNavigate()
   const names = useCountryNames()
@@ -54,7 +57,7 @@ export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen
   const open = () => {
     trackOffer('brand_offer_open', offer.id, surface)
     onOpen?.()
-    navigate(`/offers/${offer.id}`, { state: { surface } })
+    navigate(`/offers/${offer.id}`, { state: { surface, ...(kind === undefined ? {} : { kind }) } })
   }
   const notUseful = async () => {
     setState('dismissed')

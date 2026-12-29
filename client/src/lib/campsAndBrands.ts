@@ -16,7 +16,8 @@ export type PostKind = Exclude<CampaignKind, null> | 'brand'
 export type CampsChip = 'all' | 'camps' | 'scholarships' | 'brands'
 
 export interface CampPost extends MemberOffer {
-  kind: CampaignKind
+  /** Undefined only in a brand's own view when its kinds could not be read. */
+  kind: CampaignKind | undefined
   objective: OfferObjective
   live_at: string | null
 }
@@ -42,7 +43,7 @@ export function spreadBrands<T extends { brand_id: string }>(list: T[]): T[] {
   return out
 }
 
-export const chipOf = (kind: CampaignKind): CampsChip => (kind === 'camp' ? 'camps' : kind ? 'scholarships' : 'brands')
+export const chipOf = (kind: CampaignKind | undefined): CampsChip => (kind === 'camp' ? 'camps' : kind ? 'scholarships' : 'brands')
 
 /** All and the kinds there is something of; none when there is one kind only. */
 export function campsChips(posts: Pick<CampPost, 'kind'>[]): CampsChip[] {
@@ -52,9 +53,20 @@ export function campsChips(posts: Pick<CampPost, 'kind'>[]): CampsChip[] {
 
 /**
  * "Camp, promoted". The one place for the word (camps.promoted in the catalog):
- * the day a brand pays it becomes "Ad" (Legal 2026-12-28).
+ * the day a brand pays it becomes "Ad" (Legal 2026-12-28). A kind that could
+ * not be read says only "Promoted": "Brand" could be false for a camp.
  */
-export const promotedLabel = (kind: CampaignKind): string => tBrands(`camps.promoted.${kind ?? 'brand'}`)
+export const promotedLabel = (kind: CampaignKind | undefined): string => tBrands(`camps.promoted.${kind === undefined ? 'unknown' : kind ?? 'brand'}`)
+
+/**
+ * The editor's answer to "What are you promoting?". Undefined = not answered:
+ * a new campaign must answer, because the label and the safety line hang on it.
+ * 'failed' = a saved campaign whose kind could not be read: nothing is published until it is.
+ */
+export interface KindState { status: 'ok' | 'loading' | 'failed'; value?: PostKind; retry?: () => void }
+
+/** What stops publishing, in the brand's words; null when nothing does. */
+export const kindProblem = (k: KindState): string | null => (k.status !== 'ok' ? tBrands('camps.kindUnread') : k.value ? null : tBrands('camps.kindMissing'))
 
 /** The post's button, by what it is and what the brand asks for. */
 export function campAction(p: Pick<CampPost, 'kind' | 'objective'>): string {

@@ -439,7 +439,7 @@ export default function CommunityPage() {
               {isPhone && viewerProfile && <DrawerAvatarButton className="-ml-1.5" />}
               <h1 ref={titleRef} className="min-w-0 truncate text-large-title max-lg:-mb-1.5 max-lg:pb-1.5 text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
             </div>
-            {isPhone && <span className="ml-auto flex shrink-0 items-center gap-1 pl-2"><HeaderBell />{isMembers && <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />}</span>}
+            {isPhone && <span className="-mr-[4px] ml-auto flex shrink-0 items-center pl-2"><HeaderBell />{isMembers && <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />}</span>}
             {isMembers && !isPhone && (
               <button
                 type="button"

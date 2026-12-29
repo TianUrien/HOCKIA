@@ -1,7 +1,7 @@
 import { useLayoutEffect, type RefObject } from 'react'
 
-/** Below this the title truncates. 18 keeps "Oportunidades" whole at 360 wide with large text and two buttons (2026-12-29). */
-const MIN_TITLE_PX = 18
+/** Below this a root title would read as a section title; then it truncates. */
+const MIN_TITLE_PX = 24
 
 /**
  * A root page's title too long for the space between its buttons shrinks to

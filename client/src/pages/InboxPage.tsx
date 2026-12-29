@@ -74,7 +74,7 @@ function PhoneMessages() {
     <div className="flex-1 bg-white">
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24" data-testid="messages-root">
-        <LargeTitleBar className="pb-3" title={t('page.messagesTitle')} leading={<DrawerAvatarButton />} trailing={<><HeaderBell />{newMessageButton}</>} />
+        <LargeTitleBar className="pb-3" title={t('page.messagesTitle')} leading={<DrawerAvatarButton />} trailing={<span className="mr-[4px] flex items-center"><HeaderBell />{newMessageButton}</span>} />
         <PushNudgeRow />
         <InboxMessages onCompose={() => setComposeOpen(true)} />
       </main>

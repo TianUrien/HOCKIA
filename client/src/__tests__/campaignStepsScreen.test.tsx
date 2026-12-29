@@ -22,6 +22,7 @@ import { runBackGuard } from '@/lib/nativeBack'
 const draw = (over: Partial<Parameters<typeof CampaignSteps>[0]> = {}) => {
   const props = {
     offer: null, initial: EMPTY_OFFER, brandCountryId: 7, openToPartners: false, userId: 'u1', offers: [], savedNeed: null, publishing: false,
+    kind: { status: 'ok' as const, value: 'brand' as const }, onKindChange: vi.fn(),
     saveDraft: vi.fn(() => Promise.resolve('d1')), onPublish: vi.fn(), onCancel: vi.fn(), ...over,
   }
   render(<QueryClientProvider client={new QueryClient()}><CampaignSteps {...props} /></QueryClientProvider>)

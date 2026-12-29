@@ -41,7 +41,7 @@ import { OfferThumb, OfferPill } from './OfferParts'
 import { CampaignPreview } from './CampaignPreview'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { KindPicker } from '@/components/camps/KindPicker'
-import type { CampaignKind } from '@/lib/campsAndBrands'
+import { kindProblem, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { NeedPicker } from '@/components/marketplace/NeedPicker'
 import type { Need } from '@/lib/marketplace'
 import { offerRegionLabel } from '@/lib/memberOffers'
@@ -64,9 +64,9 @@ interface OfferEditorProps {
   /** The Marketplace need (Figma P6); saved after the offer by the page. */
   need: Need | null
   onNeedChange: (need: Need) => void
-  /** What it promotes; saved before it goes live. Undefined hides the question. */
-  kind?: CampaignKind
-  onKindChange?: (kind: CampaignKind) => void
+  /** What it promotes; saved before it goes live. */
+  kind: KindState
+  onKindChange: (kind: PostKind) => void
   onCancel: () => void
   layout: 'phone' | 'desktop'
 }
@@ -97,7 +97,9 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
   // date keeps its window; anything going live starts a new one today.
   const anchor = isChange && offer?.ends_at ? offer.starts_at ?? offer.live_at : null
   const starts = anchor ? f.starts_at ?? anchor : f.starts_at && new Date(f.starts_at).getTime() > Date.now() ? f.starts_at : null
-  const missing = needsOpen ? t('offerEditor.ambassadorNeedsOpen') : offerMissing({ ...f, starts_at: starts }, anchor)
+  const kindMissing = kindProblem(kind)
+  const kindRef = useRef<HTMLDivElement>(null)
+  const missing = kindMissing ?? (needsOpen ? t('offerEditor.ambassadorNeedsOpen') : offerMissing({ ...f, starts_at: starts }, anchor))
   const start = campaignStart({ starts_at: starts }, anchor)
   const pickObjective = (o: OfferObjective) => setF((prev) => ({
     ...prev,
@@ -114,6 +116,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
 
   const submit = () => {
     setTried(true)
+    if (kindMissing) kindRef.current?.scrollIntoView({ block: 'center' })
     if (missing) return
     onSave(f, true)
   }
@@ -179,7 +182,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
         </div>
       </div>
 
-      {kind !== undefined && onKindChange ? <KindPicker value={kind} onChange={onKindChange} /> : null}
+      <div ref={kindRef} className="scroll-mt-24"><KindPicker kind={kind} invalid={tried && kindMissing !== null} onChange={onKindChange} /></div>
 
       <NeedPicker value={need} onChange={onNeedChange} idPrefix="offer-need" />
 

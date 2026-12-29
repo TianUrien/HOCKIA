@@ -29,7 +29,7 @@ describe('what a campaign promotes', () => {
   it('is said first, and scholarship advice has one more thing to look at', () => {
     expect(kindText({ kind: null })).toBe('Marca o productos')
     expect(kindText({ kind: 'scholarship_advice' })).toBe('Asesoría de becas')
-    expect(checksFor({ kind: 'camp' })).toHaveLength(4)
+    expect(checksFor({ kind: 'camp' })).toHaveLength(5)
     expect(checksFor({ kind: 'scholarship_advice' })).toContain('Que haya respondido por escrito las preguntas de Legal')
   })
 })

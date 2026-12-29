@@ -41,6 +41,11 @@ BEGIN
   SELECT o.kind INTO k FROM brand_offers o WHERE o.id = duplicate_brand_offer(v_a);
   IF k IS DISTINCT FROM 'camp' THEN RAISE EXCEPTION 'FAIL: Run again lost the kind'; END IF;
   IF EXISTS (SELECT 1 FROM get_camps_and_brands(50)) THEN RAISE EXCEPTION 'FAIL: a brand reads campaigns'; END IF;
+  -- An administrator corrects it from the review page: saved, and not back in the queue.
+  UPDATE brand_offers SET needs_look_since = NULL WHERE id = v_a;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated', 'app_metadata', json_build_object('is_admin', true))::text, true);
+  PERFORM set_brand_offer_kind(v_a, 'scholarship');
+  IF (SELECT o.kind IS DISTINCT FROM 'scholarship' OR o.needs_look_since IS NOT NULL FROM brand_offers o WHERE o.id = v_a) THEN RAISE EXCEPTION 'FAIL: the correction by an administrator'; END IF;
 
   -- The player: what is for them, newest first, shown ones last.
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_player, 'role', 'authenticated')::text, true);

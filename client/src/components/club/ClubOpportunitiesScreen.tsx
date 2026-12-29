@@ -458,7 +458,7 @@ export default function ClubOpportunitiesScreen() {
         leading={<DrawerAvatarButton />}
         trailing={(<>
           <HeaderBell />
-          <button type="button" onClick={postRole} aria-label={t('clubRoles.postOpportunity')} className={cn('mr-2 flex h-11 w-11 items-center justify-center rounded-full active:opacity-90', plusTonal ? 'bg-brand-soft text-brand-primary' : 'bg-brand-primary text-white')} data-testid="club-post-plus" data-emphasis={plusTonal ? 'tonal' : 'primary'}>
+          <button type="button" onClick={postRole} aria-label={t('clubRoles.postOpportunity')} className={cn('mr-[4px] flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full active:opacity-90', plusTonal ? 'bg-brand-soft text-brand-primary' : 'bg-brand-primary text-white')} data-testid="club-post-plus" data-emphasis={plusTonal ? 'tonal' : 'primary'}>
             <Plus className="h-6 w-6" strokeWidth={2.2} />
           </button>
         </>)}

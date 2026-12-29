@@ -31,7 +31,7 @@ import { useReportAction } from '@/components/safety/useReportAction'
 import { MENU_ICON_CLASS } from '@/lib/report'
 import { Button } from '@/components/ui/Button'
 import { WhyShownSheet } from '@/components/camps/WhyShownSheet'
-import { fetchCampaignKind, promotedLabel } from '@/lib/campsAndBrands'
+import { fetchCampaignKind, promotedLabel, type CampaignKind } from '@/lib/campsAndBrands'
 import { BrandLogo, OfferHero } from '@/components/offers/OfferVisuals'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { isEnglish } from '@/i18n/format'
@@ -58,7 +58,8 @@ export default function OfferDetailPage() {
   const coverRef = useRef<HTMLDivElement>(null)
   const { data: offer, isLoading, isError } = useOfferDetail(offerId)
   // What it promotes, for its label and the lines under it. Undefined = could not be read.
-  const { data: kindRead } = useQuery({ queryKey: ['campaign-kind', offerId], queryFn: async () => ({ kind: await fetchCampaignKind(offerId as string) }), enabled: Boolean(offerId), staleTime: 300_000, retry: false })
+  const passed = (location.state as { kind?: CampaignKind } | null)?.kind
+  const { data: kindRead } = useQuery({ initialData: passed === undefined ? undefined : { kind: passed as CampaignKind | undefined }, initialDataUpdatedAt: 0, queryKey: ['campaign-kind', offerId], queryFn: async () => ({ kind: await fetchCampaignKind(offerId as string) }), enabled: Boolean(offerId), staleTime: 300_000, retry: false })
   const [why, setWhy] = useState(false)
   const names = useCountryNames()
   const follow = useFollowBrand(offer?.brand_id)
@@ -159,8 +160,8 @@ export default function OfferDetailPage() {
         <button type="button" onClick={() => navigate(`/brands/${offer.brand_slug}`)} className="min-w-0 flex-1 text-left">
           <span className="block truncate text-body font-semibold text-ink-1">{offer.brand_name}</span>
           {/* Readable without opening anything, from a shared link too (Legal 2026-12-28); its own line, so it never cuts. */}
-          <span className="block text-row text-ink-2" data-testid="offer-detail-label">{kindRead ? promotedLabel(kind ?? null) : null}</span>
-          {kind ? null : <span className="block text-row text-ink-2">{[brandCategoryLabel(offer.brand_category), brandCountry].filter(Boolean).join(', ')}</span>}
+          <span className="block text-row text-ink-2" data-testid="offer-detail-label">{kindRead ? promotedLabel(kind) : '\u00a0'}</span>
+          {kindRead && kind !== null ? null : <span className="block text-row text-ink-2">{[brandCategoryLabel(offer.brand_category), brandCountry].filter(Boolean).join(', ')}</span>}
         </button>
         {user ? (
           <button

@@ -708,13 +708,6 @@
     "learnMore": "Ver más"
   },
   "brandCard": {
-    "activeNow": "Activa hace un momento",
-    "activeToday": "Activa hoy",
-    "activeYesterday": "Activa ayer",
-    "activeDaysAgo_one": "Activa hace {{count}} día",
-    "activeDaysAgo_many": "Activa hace {{count}} días",
-    "activeDaysAgo_other": "Activa hace {{count}} días",
-    "activeOn": "Activa el {{date}}"
   },
   "categoryFilter": {
     "all": "Todas"
@@ -1328,6 +1321,7 @@
       "brands": "Marcas"
     },
     "promoted": {
+      "unknown": "Promocionado",
       "camp": "Camp, promocionado",
       "scholarship": "Beca, promocionada",
       "scholarship_advice": "Asesoría de becas, promocionada",
@@ -1336,7 +1330,7 @@
     "action": {
       "camp": "Ver el camp",
       "scholarship": "Ver la beca",
-      "scholarship_advice": "Ver la oferta",
+      "scholarship_advice": "Ver el servicio",
       "offer": "Ver la oferta",
       "product": "Ver el producto",
       "ambassador": "Ver qué piden",
@@ -1376,6 +1370,9 @@
     "reportIt": "Repórtalo",
     "adviceLead": "Esto es un servicio de asesoría pago, no una beca.",
     "adviceBody": "Antes de pagar, consulta las reglas de elegibilidad con la universidad o la NCAA.",
+    "kindMissing": "Elige qué quieres promocionar.",
+    "kindUnread": "No se pudo leer qué promociona esta campaña, así que todavía no se pueden publicar cambios.",
+    "nextTitle": "Publica otra campaña",
     "kindFailed": "No se pudo guardar qué quieres promocionar, así que no se publicó nada. Intenta de nuevo.",
     "kindLegend": "¿Qué quieres promocionar?",
     "kind": {

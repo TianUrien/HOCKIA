@@ -10,8 +10,9 @@ import { OfferThumb } from '@/components/brands/offers/OfferParts'
 import { getCampaigns, markCampaignFine, takeDownCampaign } from '../api/campaignsApi'
 import { PortalSheet, SheetButton } from '../components/portal/PortalSheet'
 import { Card, PageState } from '../components/portal/PortalParts'
+import { setCampaignKind } from '@/lib/campsAndBrands'
 import {
-  TAKEDOWN_REASONS, campaignsIn, checksFor, datesText, kindOf, kindText, reasonFor, stateText, waitedTooLong, webAddress, whereText, whoText,
+  KINDS, TAKEDOWN_REASONS, campaignsIn, checksFor, datesText, kindOf, kindText, reasonFor, stateText, waitedTooLong, webAddress, whereText, whoText,
   type Campaign, type CampaignTab, type CampaignsData,
 } from '../lib/campaigns'
 import { n } from '../lib/portal'
@@ -99,7 +100,7 @@ export function AdminBrandOffers() {
               )}
               <div ref={detailRef} tabIndex={-1} className="min-w-0 scroll-mt-20 focus:outline-none">
                 <p className={cn('text-[15.5px] font-semibold text-[#3F3F49]', said && 'mb-3')} role="status">{said}</p>
-                {open ? <Detail key={`${open.id} ${open.version}`} campaign={open} tab={tab} readAt={state.data.read_at} onDone={reload} /> : (
+                {open ? <Detail key={`${open.id} ${open.version}`} campaign={open} tab={tab} readAt={state.data.read_at} onDone={reload} onKind={() => { setSelected(open.id); setSaid('Tipo guardado. Sigue con la revisión.'); setAttempt((a) => a + 1) }} /> : (
                   <Card>
                     <div data-testid="admin-offers-empty">
                       <p className="text-[19px] font-bold tracking-[-0.01em]">{words.empty}</p>
@@ -117,14 +118,47 @@ export function AdminBrandOffers() {
 
 const isLate = (c: Campaign, tab: CampaignTab, now: string) => kindOf(c, tab) === 'review' && waitedTooLong(c.since, now)
 
-function Detail({ campaign: c, tab: listed, readAt, onDone }: { campaign: Campaign; tab: CampaignTab; readAt: string; onDone: (message: string | null) => void }) {
+/** What it promotes, and how to correct it: installed apps do not ask the brand, and a brand can choose wrong. */
+function KindFact({ campaign: c, disabled, onChanged }: { campaign: Campaign; disabled: boolean; onChanged: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const save = async (kind: Campaign['kind']) => {
+    if (kind === c.kind) { setOpen(false); return }
+    setBusy(true)
+    setFailed(false)
+    try { await setCampaignKind(c.id, kind); onChanged() } catch { setFailed(true) }
+    setBusy(false)
+  }
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <span>{kindText(c)}</span>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} disabled={disabled || busy} className="-my-2.5 inline-flex min-h-[44px] items-center font-semibold text-[#6C2BD9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9]" data-testid="admin-offer-kind">{open ? 'Cancelar' : 'Cambiar'}</button>
+      </div>
+      {open && (
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Tipo de campaña">
+          {KINDS.map((k) => (
+            <button key={k ?? 'brand'} type="button" aria-pressed={k === c.kind} onClick={() => void save(k)} disabled={busy}
+              className={cn('inline-flex min-h-[44px] items-center rounded-full px-4 text-[15px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6C2BD9] disabled:opacity-50', k === c.kind ? 'bg-[#F1EAFD] text-[#6C2BD9]' : 'border border-[#D9D9E0] bg-white')}>
+              {kindText({ kind: k })}
+            </button>
+          ))}
+        </div>
+      )}
+      {failed && <p className="mt-2 text-[15px] font-semibold text-[#B01818]" role="alert">No se pudo guardar. Vuelve a intentar.</p>}
+    </div>
+  )
+}
+
+function Detail({ campaign: c, tab: listed, readAt, onDone, onKind }: { campaign: Campaign; tab: CampaignTab; readAt: string; onDone: (message: string | null) => void; onKind: () => void }) {
   const tab = kindOf(c, listed)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [removing, setRemoving] = useState(false)
   const link = webAddress(c.link_url)
   const facts: [string, React.ReactNode][] = [
-    ['Tipo', kindText(c)],
+    ['Tipo', <KindFact key="kind" campaign={c} disabled={busy} onChanged={onKind} />],
     ['Dónde', whereText(c)],
     ['Quiénes', whoText(c.roles)],
     ['Se muestra', datesText(c.starts_at, c.ends_at)],

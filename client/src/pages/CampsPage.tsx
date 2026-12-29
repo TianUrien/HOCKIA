@@ -77,7 +77,7 @@ export default function CampsPage() {
   const bar = (compact: boolean) => (
     <>
       <HeaderBell compact={compact} />
-      <HockiaAiButton onClick={() => showAi('header')} testId={compact ? 'camps-hockia-ai-compact' : 'camps-hockia-ai'} className={compact ? undefined : 'mr-1'} />
+      <HockiaAiButton onClick={() => showAi('header')} testId={compact ? 'camps-hockia-ai-compact' : 'camps-hockia-ai'} className={compact ? undefined : 'mr-[4px]'} />
     </>
   )
   return (
@@ -104,10 +104,7 @@ export default function CampsPage() {
               {profile && profile.base_country_id == null ? <Row to={OWN_PROFILE_EDIT_PATH} label={t('camps.addCountry')} testId="camps-add-country" /> : null}
               <FeedBand />
               {loading ? <LoadingPosts /> : isError && !data ? (
-                <div className="px-8 py-10 text-center" role="alert" data-testid="camps-error">
-                  <p className="text-body text-ink-2">{t('camps.loadFailed')}</p>
-                  <Button variant="tonal" className="mt-4 rounded-full" onClick={() => void refetch()}>{t('camps.tryAgain')}</Button>
-                </div>
+                <LoadFailed onRetry={() => void refetch()} />
               ) : (data ?? []).length === 0 ? (
                 <p className="px-8 py-8 text-center text-body text-ink-2" data-testid="camps-empty">{t('camps.empty')}</p>
               ) : <Posts posts={posts} visitId={`camps:${location.key}`} />}
@@ -175,24 +172,25 @@ function Posts({ posts, visitId }: { posts: CampPost[]; visitId: string }) {
 function OwnCampaigns() {
   const t = useBrandsT()
   const navigate = useNavigate()
-  const { brand } = useMyBrand()
-  const { offers, isLoading } = useMyBrandOffers(Boolean(brand))
+  const { brand, error: brandError, refetch: readBrand } = useMyBrand()
+  const { offers, isPending, isError, refetch } = useMyBrandOffers(Boolean(brand))
   const { data: kinds } = useQuery({ queryKey: ['my-campaign-kinds'], queryFn: fetchMyCampaignKinds, enabled: Boolean(brand), staleTime: 60_000, retry: 1 })
   const live: CampPost[] = brand ? offers.filter((o) => o.status === 'live').map((o) => ({
     id: o.id, brand_id: brand.id, title: o.title ?? '', body: o.body ?? '', image_url: o.image_url, link_url: o.link_url ?? '',
     country_ids: o.country_ids, area: o.area, roles: o.roles, ends_at: o.ends_at, everywhere: o.everywhere, regions: o.regions, perk: o.perk,
     brand_name: brand.name, brand_slug: brand.slug, brand_logo_url: brand.logo_url, brand_category: brand.category, brand_country_id: brand.country_id ?? null,
     brand_profile_id: brand.profile_id, brand_open_to_partners: Boolean(brand.open_to_partners), member_country_id: null,
-    kind: kinds?.get(o.id) ?? null, objective: o.objective ?? 'offer', live_at: o.live_at,
+    kind: kinds ? kinds.get(o.id) ?? null : undefined, objective: o.objective ?? 'offer', live_at: o.live_at,
   })) : []
   return (
     <>
       <Row to="/dashboard/offers" label={t('camps.yourCampaigns')} testId="camps-your-campaigns" />
       <FeedBand />
-      {isLoading || !brand ? <LoadingPosts /> : live.length === 0 ? (
+      {(brandError && !brand) || (isError && offers.length === 0) ? <LoadFailed onRetry={() => { if (brand) void refetch(); else void readBrand() }} />
+        : isPending || !brand ? <LoadingPosts /> : live.length === 0 ? (
         <div className="px-5 py-5" data-testid="camps-publish-first">
           <div className="rounded-card bg-brand-soft p-4">
-            <h2 className="text-body font-semibold text-ink-1">{t('camps.firstTitle')}</h2>
+            <h2 className="text-body font-semibold text-ink-1">{offers.some((o) => o.live_at) ? t('camps.nextTitle') : t('camps.firstTitle')}</h2>
             <p className="mt-1 text-row text-ink-2">{t('camps.firstBody')}</p>
             <Button className="mt-4 rounded-full" onClick={() => navigate('/dashboard/offers/new')}>{t('camps.create')}</Button>
           </div>
@@ -204,6 +202,16 @@ function OwnCampaigns() {
         </div>
       ))}
     </>
+  )
+}
+
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useBrandsT()
+  return (
+    <div className="px-8 py-10 text-center" role="alert" data-testid="camps-error">
+      <p className="text-body text-ink-2">{t('camps.loadFailed')}</p>
+      <Button variant="tonal" className="mt-4 rounded-full" onClick={onRetry}>{t('camps.tryAgain')}</Button>
+    </div>
   )
 }
 

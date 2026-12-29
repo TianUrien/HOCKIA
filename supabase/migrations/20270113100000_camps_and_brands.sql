@@ -25,7 +25,8 @@ ALTER TABLE public.brand_offers ADD COLUMN IF NOT EXISTS kind text
   CONSTRAINT brand_offers_kind_check CHECK (kind IN ('camp', 'scholarship', 'scholarship_advice'));
 GRANT SELECT (kind) ON public.brand_offers TO anon, authenticated;
 
--- A new kind changes the label members read, so the team looks at it again.
+-- A new kind changes the label members read, so the team looks at it again;
+-- not when an administrator corrects it, because they are looking at it.
 CREATE OR REPLACE FUNCTION public.brand_offer_needs_look()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -37,7 +38,8 @@ BEGIN
     NEW.needs_look_since := now();  -- published, or published again
   ELSIF NEW.needs_look_since IS NULL AND OLD.needs_look_since IS NULL
         AND (NEW.title, NEW.body, NEW.image_url, NEW.link_url, NEW.perk, NEW.promo_code, NEW.objective,
-             NEW.everywhere, NEW.regions, NEW.country_ids, NEW.area, NEW.roles, NEW.kind)
+             NEW.everywhere, NEW.regions, NEW.country_ids, NEW.area, NEW.roles,
+             CASE WHEN public.is_platform_admin() THEN OLD.kind ELSE NEW.kind END)
             IS DISTINCT FROM
             (OLD.title, OLD.body, OLD.image_url, OLD.link_url, OLD.perk, OLD.promo_code, OLD.objective,
              OLD.everywhere, OLD.regions, OLD.country_ids, OLD.area, OLD.roles, OLD.kind) THEN

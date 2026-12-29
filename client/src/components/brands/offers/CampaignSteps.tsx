@@ -35,7 +35,7 @@ import {
 import { draftCampaign } from '@/lib/campaignDraft'
 import { formFillToast } from '@/lib/postRoleAi'
 import { KindPicker } from '@/components/camps/KindPicker'
-import type { CampaignKind } from '@/lib/campsAndBrands'
+import { kindProblem, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { NEEDS, needLabel, type Need } from '@/lib/marketplace'
 import {
   audienceEmpty,
@@ -86,9 +86,9 @@ interface CampaignStepsProps {
   /** Publish (or publish changes); the page shows the limit sheet and the toast. */
   onPublish: (id: string | null, fields: OfferFields, need: Need | null) => void
   onCancel: () => void
-  /** What it promotes; undefined hides the question (not read yet). */
-  kind?: CampaignKind
-  onKindChange?: (kind: CampaignKind, draftId: string | null) => void
+  /** What it promotes. */
+  kind: KindState
+  onKindChange: (kind: PostKind, draftId: string | null) => void
   /** A campaign Hockia AI drafted: opens on "Check your campaign" (slice 6, export 7). */
   aiCheck?: boolean
 }
@@ -177,7 +177,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   // ── Steps and what is missing ─────────────────────────────────────────────
   // Waiting or failed counts as missing: Publish lists it with the rest (UX 2026-12-12).
   const needForCheck = need.need
-  const problems = useMemo(() => stepProblems(f, step, { liveAt: anchor, openToPartners, need: needForCheck }), [f, step, anchor, openToPartners, needForCheck])
+  const kindMissing = kindProblem(kind)
+  const problems = useMemo(() => stepProblems(f, step, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing }), [f, step, anchor, openToPartners, needForCheck, kindMissing])
   const shownProblems: StepProblem[] = shown[step] ? problems : []
   const errorFor = (field: StepField) => shownProblems.filter((p) => p.field === field).map((p) => p.message)
   const next = () => {
@@ -190,7 +191,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   const publish = () => {
     // Every step, so an Edit from the summary that broke step 2 is caught too.
     for (const s of [1, 2, 3] as CampaignStep[]) {
-      if (stepProblems(f, s, { liveAt: anchor, openToPartners, need: needForCheck }).length) {
+      if (stepProblems(f, s, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing }).length) {
         setShown((x) => ({ ...x, [s]: true }))
         setChecking(false)
         setStep(s)
@@ -204,7 +205,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     onPublish(draftId, fields, need.need)
   }
 
-  const kindQuestion = kind !== undefined && onKindChange ? <KindPicker value={kind} onChange={(k) => onKindChange(k, isChange ? null : draftId)} /> : null
+  const kindQuestion = <KindPicker kind={kind} invalid={errorFor('kind').length > 0} onChange={(k) => onKindChange(k, isChange ? null : draftId)} />
 
   // ── Fields ────────────────────────────────────────────────────────────────
   const pickObjective = (o: OfferObjective) => setF((prev) => ({
@@ -465,7 +466,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
 
         {step === 1 ? (
           <div className="space-y-3">
-            {kindQuestion ? <div className="pb-3">{kindQuestion}</div> : null}
+            <div className="pb-3">{kindQuestion}</div>
             <div role="radiogroup" aria-label={t('offerEditor.objectiveLabel')} className="space-y-3">
               {OFFER_OBJECTIVES.map((o) => {
                 const on = f.objective === o.value

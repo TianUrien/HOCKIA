@@ -19,6 +19,7 @@ function remembered(): boolean {
 
 let on = remembered()
 let asked = false
+let pointed = false
 
 export const campsPageOn = (): boolean => on
 
@@ -41,12 +42,16 @@ export function bellPointerDue(accountCreatedAt: string | null | undefined): boo
   try {
     const since = Number(localStorage.getItem(SINCE))
     const born = Date.parse(accountCreatedAt ?? '')
-    return on && since > 0 && !localStorage.getItem(POINTED) && Number.isFinite(born) && born < since - DAY
+    const due = on && since > 0 && !localStorage.getItem(POINTED) && Number.isFinite(born) && born < since - DAY
+    if (due) pointed = true
+    return due
   } catch { return false }
 }
+/** The pointer has shown on this visit: other one-time tips wait for a later one. */
+export const bellPointerThisVisit = (): boolean => pointed
 export function bellPointerSeen(): void {
   try { localStorage.setItem(POINTED, '1') } catch { /* private mode: it may show again */ }
 }
 
 /** Test seam. */
-export function setCampsPageForTest(value: boolean): void { on = value; asked = false }
+export function setCampsPageForTest(value: boolean): void { on = value; asked = false; pointed = false }

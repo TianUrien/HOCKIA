@@ -235,10 +235,10 @@ export function DrawerAvatarButton({ className }: { className?: string }) {
       onClick={show}
       aria-label={t('navDrawer.open')}
       aria-haspopup="dialog"
-      className={cn('flex h-11 w-11 items-center justify-center rounded-full', className)}
+      className={cn('flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full', className)}
       data-testid="nav-drawer-open"
     >
-      <Avatar src={profile.avatar_url} size="sm" loading="eager" role={profile.role} className="!h-9 !w-9" />
+      <Avatar src={profile.avatar_url} size="sm" loading="eager" role={profile.role} className="!h-[36px] !w-[36px]" />
     </button>
   )
 }

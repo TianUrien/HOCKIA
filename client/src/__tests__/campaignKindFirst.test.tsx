@@ -25,15 +25,18 @@ vi.mock('@/hooks/useBrandOffers', () => ({
   }),
 }))
 vi.mock('@/components/brands/offers/OfferEditor', () => ({
-  OfferEditor: ({ kind, onKindChange, onSave }: { kind?: string | null; onKindChange: (k: string | null) => void; onSave: (f: object, submit: boolean) => void }) => (
+  OfferEditor: ({ kind, onKindChange, onSave }: { kind: { status: string; value?: string }; onKindChange: (k: string) => void; onSave: (f: object, submit: boolean) => void }) => (
     <div>
-      <span data-testid="kind">{String(kind)}</span>
+      <span data-testid="kind">{`${kind.status} ${kind.value}`}</span>
       <button onClick={() => onKindChange('camp')}>camp</button>
+      <button onClick={() => onKindChange('brand')}>brand</button>
       <button onClick={() => onSave({}, true)}>publish</button>
     </div>
   ),
 }))
 
+import { KindPicker } from '@/components/camps/KindPicker'
+import { kindProblem, promotedLabel } from '@/lib/campsAndBrands'
 import BrandOffersPage from '@/pages/BrandOffersPage'
 
 /** A camp must never be live without its label and safety line (design 2026-12-29). */
@@ -45,7 +48,7 @@ describe('publishing a camp: what it is goes first', () => {
         <MemoryRouter initialEntries={['/dashboard/offers/new']}><Routes><Route path="/dashboard/offers/new" element={<BrandOffersPage mode="new" />} /><Route path="*" element={null} /></Routes></MemoryRouter>
       </QueryClientProvider>,
     )
-    await waitFor(() => expect(screen.getByTestId('kind').textContent).toBe('null'))
+    await waitFor(() => expect(screen.getByTestId('kind').textContent).toBe('ok undefined'))
   }
   it('saves a draft, then the kind, then publishes', async () => {
     await draw()
@@ -63,9 +66,36 @@ describe('publishing a camp: what it is goes first', () => {
     fireEvent.click(screen.getByText('publish'))
     await waitFor(() => expect(h.calls.slice(2)).toEqual(['draft n1', 'kind n1 camp', 'publish n1']))
   })
-  it('a brand campaign goes out in one step, as before', async () => {
+  it('publishes nothing until the brand says what it promotes', async () => {
     await draw()
     fireEvent.click(screen.getByText('publish'))
+    await Promise.resolve()
+    expect(h.calls).toEqual([])
+  })
+  it('a brand campaign goes out in one step, as before', async () => {
+    await draw()
+    fireEvent.click(screen.getByText('brand'))
+    fireEvent.click(screen.getByText('publish'))
     await waitFor(() => expect(h.calls).toEqual(['publish new']))
+  })
+})
+
+describe('what stops publishing', () => {
+  it('no answer, or a saved kind that could not be read', () => {
+    expect(kindProblem({ status: 'ok' })).toBe('Choose what you are promoting.')
+    expect(kindProblem({ status: 'failed' })).toContain('could not read')
+    expect(kindProblem({ status: 'loading' })).toBeTruthy()
+    expect(kindProblem({ status: 'ok', value: 'brand' })).toBeNull()
+  })
+  it('an unread kind says only "Promoted", never "Brand"', () => {
+    expect(promotedLabel(undefined)).toBe('Promoted')
+    expect(promotedLabel(null)).toBe('Brand, promoted')
+  })
+  it('a saved campaign whose kind could not be read offers to read it again', () => {
+    const retry = vi.fn()
+    render(<KindPicker kind={{ status: 'failed', retry }} onChange={vi.fn()} />)
+    expect(screen.queryByTestId('campaign-kind-camp')).toBeNull()
+    fireEvent.click(screen.getByText('Try again'))
+    expect(retry).toHaveBeenCalled()
   })
 })

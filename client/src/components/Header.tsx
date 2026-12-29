@@ -162,7 +162,7 @@ export default function Header({ mobileHidden = false, hideOnScroll = false }: {
             // Root top bar (nav v2 capture 1, founder 2026-12-12): avatar, centred
             // wordmark, Hockia AI (and the bell with Camps & brands, 2026-12-28). Nothing else: posting starts from the post entry,
             // create entries live in the drawer, search lives in Community.
-            <div className="-mr-1.5 flex items-center lg:hidden">
+            <div className="-mr-[4px] flex items-center lg:hidden">
               {/* Hockia AI: the mascot, for every role (founder 2026-10-22); opens the one Hockia AI sheet over this screen. */}
               {!mobileHidden && <HeaderBell />}
               <HockiaAiButton onClick={openHockiaAi} testId="header-hockia-ai" />

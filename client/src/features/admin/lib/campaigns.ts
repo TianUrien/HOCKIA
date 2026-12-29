@@ -82,6 +82,7 @@ export function campaignAttention(a: CampaignAlert): AttentionRow[] {
 }
 
 const KIND = { camp: 'Camp', scholarship: 'Beca', scholarship_advice: 'Asesoría de becas' }
+export const KINDS: Campaign['kind'][] = ['camp', 'scholarship', 'scholarship_advice', null]
 export const kindText = (c: Pick<Campaign, 'kind'>) => (c.kind ? KIND[c.kind] : 'Marca o productos')
 
 const REGION: Record<string, string> = {
@@ -129,7 +130,7 @@ export function stateText(c: Campaign, listed: CampaignTab, now: string): string
   return c.why === 'changed' ? `Cambió ${ago}` : c.why === 'again' ? `Volvió a publicarse ${ago}` : `Sin revisar, publicada ${ago}`
 }
 
-export const CHECKS = ['Que diga el precio total', 'Que sea para mayores de 18', 'Que no prometa lugar, contrato, beca ni visa', 'Que no cobre por conseguir club']
+export const CHECKS = ['Que el tipo sea el correcto', 'Que diga el precio total', 'Que sea para mayores de 18', 'Que no prometa lugar, contrato, beca ni visa', 'Que no cobre por conseguir club']
 export const checksFor = (c: Pick<Campaign, 'kind'>) => (c.kind === 'scholarship_advice' ? [...CHECKS, 'Que haya respondido por escrito las preguntas de Legal'] : CHECKS)
 
 /** Each fills the box with a sentence the brand can act on, in the brand's language. */

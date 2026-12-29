@@ -30,7 +30,7 @@ export function FeedOffer() {
       <FeedBand />
       {camps && <SectionHeader title={t('camps.forYou')} action={t('camps.seeAll')} to="/marketplace" className="pt-1.5" />}
       <div className={camps ? 'px-4 pb-4 pt-0.5' : 'px-4 py-4'} data-testid="home-feed-offer">
-        <MemberOfferCard offer={offer} surface="home" visitId={visitId} role={role} promoted={camps ? promotedLabel(kind.data?.kind ?? null) : undefined} />
+        <MemberOfferCard offer={offer} surface="home" visitId={visitId} role={role} promoted={camps ? promotedLabel(kind.data?.kind) : undefined} kind={kind.data?.kind} />
       </div>
     </>
   )
