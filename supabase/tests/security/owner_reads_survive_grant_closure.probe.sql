@@ -1,6 +1,6 @@
 -- Probe for 20261209100000: the owner and Community read paths keep working
--- once the column grants on profiles.date_of_birth and profiles.email are
--- revoked, and the revoke really closes the direct reads and the direct
+-- once the column grants on profiles.date_of_birth, profiles.email and
+-- profiles.contact_email are revoked, and the revoke really closes the direct reads and the direct
 -- date-of-birth write.
 --
 -- Run on STAGING only (fixture ids are the E2E accounts there) via
@@ -16,7 +16,7 @@ DECLARE
   v_n int; v_id uuid; v_email text; v_out text := '';
 BEGIN
   -- The closing revoke, rolled back with the rest of the probe.
-  REVOKE SELECT (date_of_birth, email) ON public.profiles FROM anon, authenticated;
+  REVOKE SELECT (date_of_birth, email, contact_email) ON public.profiles FROM anon, authenticated;
   REVOKE UPDATE (date_of_birth) ON public.profiles FROM authenticated;
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', c_player, 'role', 'authenticated')::text, true);
@@ -61,6 +61,20 @@ BEGIN
     v_out := v_out || E'\n' || format('%s B2 email on profiles refused → %s', CASE WHEN sqlstate = '42501' THEN 'PASS' ELSE 'FAIL' END, sqlstate);
   END;
 
+  BEGIN
+    EXECUTE 'SELECT count(contact_email) FROM public.profiles' INTO v_n;
+    v_out := v_out || E'\nFAIL B2b contact_email readable on profiles';
+  EXCEPTION WHEN OTHERS THEN
+    v_out := v_out || E'\n' || format('%s B2b contact_email on profiles refused → %s', CASE WHEN sqlstate = '42501' THEN 'PASS' ELSE 'FAIL' END, sqlstate);
+  END;
+  BEGIN
+    EXECUTE 'SELECT count(*) FROM (SELECT contact_email FROM public.profiles_self) x' INTO v_n;
+    EXECUTE 'SELECT count(contact_email_masked) FROM public.profiles WHERE id = $1' INTO v_n USING c_club;
+    v_out := v_out || E'\nPASS B2c owner reads contact_email via profiles_self, others the masked one';
+  EXCEPTION WHEN OTHERS THEN
+    v_out := v_out || E'\n' || format('FAIL B2c refused → %s %s', sqlstate, left(sqlerrm, 60));
+  END;
+
   -- B3 other columns on profiles still read normally
   BEGIN
     EXECUTE 'SELECT count(id) FROM public.profiles WHERE id = $1' INTO v_n USING c_club;
@@ -100,6 +114,22 @@ BEGIN
     v_out := v_out || E'\n' || format('PASS D2 get_profile_ages runs → %s row(s)', v_n);
   EXCEPTION WHEN OTHERS THEN
     v_out := v_out || E'\n' || format('FAIL D2 get_profile_ages refused → %s %s', sqlstate, left(sqlerrm, 60));
+  END;
+
+  -- D3 the owner's own completeness, which reads the whole row
+  BEGIN
+    PERFORM public.get_my_profile_completeness();
+    v_out := v_out || E'\nPASS D3 get_my_profile_completeness runs';
+  EXCEPTION WHEN OTHERS THEN
+    v_out := v_out || E'\n' || format('FAIL D3 get_my_profile_completeness refused → %s %s', sqlstate, left(sqlerrm, 60));
+  END;
+
+  -- D4 the club's list of its opportunities still loads
+  BEGIN
+    SELECT count(*) INTO v_n FROM public.fetch_club_opportunities_with_counts(c_club);
+    v_out := v_out || E'\nPASS D4 fetch_club_opportunities_with_counts runs';
+  EXCEPTION WHEN OTHERS THEN
+    v_out := v_out || E'\n' || format('FAIL D4 fetch_club_opportunities_with_counts refused → %s %s', sqlstate, left(sqlerrm, 60));
   END;
 
   -- E1 the unused country review view is closed to members
