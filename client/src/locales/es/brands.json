@@ -928,6 +928,7 @@
     "follow": "Seguir",
     "forLabel": "Para",
     "untilLabel": "Hasta",
+    "visibleUntilLabel": "Visible hasta",
     "storeLabel": "Tienda",
     "websiteLabel": "Sitio web",
     "ambassadorTitle": "{{brand}} busca embajadores/as",

@@ -902,6 +902,7 @@
     "follow": "Follow",
     "forLabel": "For",
     "untilLabel": "Until",
+    "visibleUntilLabel": "Visible until",
     "storeLabel": "Store",
     "websiteLabel": "Website",
     "ambassadorTitle": "{{brand}} is looking for ambassadors",
