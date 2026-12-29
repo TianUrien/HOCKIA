@@ -27,7 +27,9 @@ export function BodyField({ value, max, note, className, ...rest }: Omit<Textare
       el.style.height = 'auto'
       const height = el.scrollHeight
       if (height > 0 && most > 0) el.style.height = `${Math.min(height, most)}px`
-      el.scrollTop = at
+      // Writing or pasting at the end: Safari kept showing the start.
+      const atEnd = document.activeElement === el && el.selectionEnd === el.value.length
+      el.scrollTop = atEnd ? el.scrollHeight : at
     }
     fit()
     window.addEventListener('resize', fit)
