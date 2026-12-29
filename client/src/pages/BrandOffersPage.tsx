@@ -77,10 +77,11 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   const [limitDraft, setLimitDraft] = useState<{ id: string | null; fields: OfferFields } | null>(null)
   const [saving, setSaving] = useState<'draft' | 'submit' | null>(null)
   // Marketplace need per offer (Figma P6): read back for the editor, saved after the offer.
-  const { data: needs = new Map<string, Need>(), refetch: refetchNeeds } = useQuery({
+  const { data: needs = new Map<string, Need>(), isLoading: needsLoading, refetch: refetchNeeds } = useQuery({
     queryKey: ['my-brand-item-needs'],
     queryFn: fetchMyItemNeeds,
     staleTime: 60_000,
+    retry: 1,
   })
   const [needDraft, setNeedDraft] = useState<Need | null>(null)
   // What each campaign promotes (Camps & brands). A new one must answer; a saved one waits until its kind is read.
@@ -274,7 +275,8 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
 
   // ── Phone editor screens (B2) ────────────────────────────────────────────
   if (isPhone && mode !== 'list') {
-    if (loading || stillLooking) return <div className="min-h-screen bg-surface-subtle" data-testid="offer-editor-loading" />
+    // The phone editor reads the saved section once, as it opens: opened before it was read, it showed the kind's section and saved it over the brand's.
+    if (loading || stillLooking || (mode === 'edit' && needsLoading)) return <div className="min-h-screen bg-surface-subtle" data-testid="offer-editor-loading" />
     if (mode === 'edit' && !editing) return <Navigate to="/dashboard/offers" replace />
     return (
       <>

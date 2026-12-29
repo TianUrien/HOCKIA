@@ -17,7 +17,7 @@ vi.mock('@/hooks/useCountryNames', () => ({ useCountryNames: () => () => [] }))
 vi.mock('@/hooks/useCountries', () => ({ useCountries: () => ({ countries: [], loading: false, error: null, getCountryById: () => undefined, getCountryByCode: () => undefined, isEuCountry: () => false }) }))
 vi.mock('@/hooks/useMyBrand', () => ({ useMyBrand: () => ({ brand: { name: 'Northline', open_to_partners: false }, isLoading: false }) }))
 vi.mock('@/lib/auth', () => ({ useAuthStore: () => ({ user: { id: 'u1' }, profile: { role: 'brand' } }) }))
-vi.mock('@/lib/marketplace', async (orig) => ({ ...(await orig<typeof import('@/lib/marketplace')>()), fetchMyItemNeeds: () => Promise.resolve(new Map([['d1', 'gear'], ['l1', 'gear'], ['p1', 'gear']])) , setOfferNeed: () => Promise.resolve() }))
+vi.mock('@/lib/marketplace', async (orig) => ({ ...(await orig<typeof import('@/lib/marketplace')>()), fetchMyItemNeeds: () => h.needsRead.then(() => new Map([['d1', 'gear'], ['l1', 'gear'], ['p1', 'gear']])) , setOfferNeed: () => Promise.resolve() }))
 vi.mock('@/lib/campsAndBrands', async (orig) => ({ ...(await orig<typeof import('@/lib/campsAndBrands')>()), fetchMyCampaignKinds: () => Promise.resolve(new Map([['d1', 'camp'], ['l1', 'camp'], ['p1', 'camp']])), setCampaignKind: () => Promise.resolve() }))
 vi.mock('@/lib/campaignSteps', async (orig) => ({ ...(await orig<typeof import('@/lib/campaignSteps')>()), inferCampaignNeed: () => Promise.resolve({ need: 'gear' }) }))
 
@@ -29,7 +29,7 @@ const row = (id: string, status: string) => ({
   pending: null, pending_status: null, review_note: null, submitted_at: null, live_at: status === 'draft' ? null : ago, ended_at: null,
   created_at: ago, updated_at: ago, shown: 0, opened: 0, contacted: 0, not_useful: 0, store_visits: 0,
 })
-const h = vi.hoisted(() => ({ save: vi.fn() }))
+const h = vi.hoisted(() => ({ save: vi.fn(), needsRead: Promise.resolve() as Promise<void> }))
 vi.mock('@/hooks/useBrandOffers', () => ({
   useMyBrandOffers: () => ({
     isLoading: false, isFetching: false, refetch: vi.fn(() => Promise.resolve()),
@@ -125,6 +125,18 @@ describe('phone editor and the message after it', () => {
     fireEvent.click(await sendButton())
     await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.type).toBe('error'))
     expect(lastToast()).not.toContain('saved')
+  })
+
+  it('the section the brand chose is never replaced by the kind\'s when it is slow to read', async () => {
+    let read = () => {}
+    h.needsRead = new Promise<void>((r) => { read = r })
+    try {
+      open('p1')
+      await new Promise((r) => setTimeout(r, 60))
+      expect(screen.queryByTestId('campaign-need')).toBeNull()
+      read()
+      expect((await screen.findByTestId('campaign-need')).textContent).toContain('Gear')
+    } finally { h.needsRead = Promise.resolve() }
   })
 })
 
