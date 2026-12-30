@@ -319,6 +319,27 @@ describe('Hockia AI sheet — three choices per role (rebrand page 17)', () => {
   }
   const labels = () => screen.getAllByTestId('hockia-ai-option').map((el) => el.textContent)
 
+  it('over a new opportunity a pasted text is cut at 2,000 and said; without the chip it can still get shorter', () => {
+    useHockiaAiSheet.setState({ open: true, detent: 'large', mode: 'chat', roleContext: null, seed: null, entry: 'header', screen: { kind: 'newOpportunity', fill: vi.fn() } })
+    render(<MemoryRouter initialEntries={['/dashboard/opportunities/new']}><HockiaAiSheet /></MemoryRouter>)
+    const box = screen.getByTestId('hockia-ai-composer') as HTMLTextAreaElement
+    const write = (n: number) => fireEvent.change(box, { target: { value: 'a'.repeat(n) } })
+    write(2300)
+    expect(box.value).toHaveLength(2000)
+    expect(screen.getByTestId('hockia-ai-composer-max').textContent).toContain('2,000')
+    write(1500)
+    expect(screen.queryByTestId('hockia-ai-composer-max')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove from the chat' })[0])
+    expect(screen.getByTestId('hockia-ai-composer-max').textContent).toContain('500')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    write(1499)
+    expect(box.value).toHaveLength(1499)
+    write(400)
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+    useHockiaAiSheet.setState({ screen: null })
+    useDiscoverChat.setState({ contextOff: false })
+  })
+
   it('a player gets find, check and fill; "Find" asks Hockia AI', async () => {
     const sendMessage = vi.fn()
     useDiscoverChat.setState({ sendMessage })

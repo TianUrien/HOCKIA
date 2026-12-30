@@ -14,6 +14,8 @@ import { focusQuietly } from '@/lib/focusQuietly'
 import { useAuthStore } from '@/lib/auth'
 import { greetingName } from '@/lib/profile'
 import { AI_TEXT_MAX } from '@/lib/postRoleAi'
+import { formatNumber } from '@/i18n/format'
+import { fitText } from '@/lib/longText'
 import { COMPOSER_MAX_LENGTH, HOCKIA_AI_TITLE, aiIntroFor, checkProfileAgainstRole, exampleQueriesFor, eyebrowLabel, isRecruiterProfile, postDraftOption, roleOptionsFor, screenOptionsFor, type RoleOption } from '@/lib/hockiaAi'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { useRecruitingContext } from '@/hooks/useRecruitingContext'
@@ -334,7 +336,9 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
   const planCard = plan ? <NextStepPlan steps={plan} question={t('sheet.planQuestion')} onPick={startStep} onOther={askFromPlan} /> : null
   // New opportunity / New campaign (exports 2, 6): the composer's words fill the open form's empty fields.
   const fillKind = !roleContext && !contextOff && screen?.fill && (screen.kind === 'newOpportunity' || screen.kind === 'newCampaign') ? (screen.kind === 'newOpportunity' ? 'opportunity' : 'campaign') : null
-  const canSend = input.trim().length > 0 && !isPending && fillState !== 'drafting'
+  // Filling an opportunity takes as many words as its description does.
+  const inputMax = fillKind === 'opportunity' ? AI_TEXT_MAX : COMPOSER_MAX_LENGTH
+  const canSend = input.trim().length > 0 && input.length <= inputMax && !isPending && fillState !== 'drafting'
   const runFill = async (text: string) => {
     const words = text.trim()
     if (words.length < 3 || fillState === 'drafting' || !screen?.fill) return
@@ -345,9 +349,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     // The words stay in the composer (export 15).
     setFillState(result)
   }
-  // Filling an opportunity takes as many words as its description does.
-  const inputMax = fillKind === 'opportunity' ? AI_TEXT_MAX : COMPOSER_MAX_LENGTH
-  const submit = (text: string) => { if (fillKind) void runFill(text); else send(text) }
+  const submit = (text: string) => { if (text.length > inputMax) return; if (fillKind) void runFill(text); else send(text) }
   const buildChip = canBuild ? (
     <button type="button" onClick={startBuilder} className="flex min-h-[48px] w-full items-center gap-3 rounded-[16px] border border-brand-primary/30 bg-brand-soft px-4 py-3 text-left" data-testid="hockia-ai-fill-profile">
       <UserRoundPen className="h-5 w-5 shrink-0 text-brand-primary" strokeWidth={1.9} />
@@ -652,6 +654,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
               {fillState === 'drafting' ? t(`createStart.${fillKind}.drafting`) : fillState === 'limit' ? t('screenFill.limit') : fillState === 'nothing' ? t('screenFill.nothing') : t('createStart.failed')}
             </p>
           )}
+          {input.length >= inputMax && <p role="status" className="mb-2 px-1 text-secondary text-ink-2" data-testid="hockia-ai-composer-max">{t('postDraft.maxReached', { max: formatNumber(inputMax) })}</p>}
           <div className="flex items-end gap-2 rounded-[28px] border border-line bg-white p-1.5 pl-4 shadow-[0_2px_10px_rgba(15,15,20,0.06)]">
             <label className="min-w-0 flex-1">
               <span className="sr-only">{t('sheet.composerLabel')}</span>
@@ -659,7 +662,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
                 ref={inputRef}
                 value={input}
                 rows={1}
-                onChange={(e) => { if (e.target.value.length <= inputMax) setInput(e.target.value); if (fillState === 'nothing' || fillState === 'failed') setFillState('idle') }}
+                onChange={(e) => { setInput(fitText(e.target.value, input, inputMax)); if (fillState === 'nothing' || fillState === 'failed') setFillState('idle') }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(input) } }}
                 onFocus={() => { if (!large) setDetent('large') }}
                 placeholder={placeholderKey ? t(`screenPlaceholder.${placeholderKey}` as 'screenPlaceholder.ownProfile') : t('sheet.placeholder')}
