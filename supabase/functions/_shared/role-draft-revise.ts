@@ -2,7 +2,7 @@
 // Hockia AI, slice 6, export 3). role-description-draft { mode: 'revise',
 // draft, instruction } → { draft } | { draft: null, reason }: the draft the
 // club is checking plus the change it asks for returns a whole new draft in
-// the from_text shape, through the same tool and the same checks. Clubs only,
+// the from_text shape, through the same tool and the same checks. Clubs and coaches,
 // its own daily limit (role_draft_revise). Additive: installed apps never send it.
 
 import { ROLE_DRAFT_SYSTEM, cleanRoleText, validateRoleDraft, type RoleDraftFromText } from './role-draft-from-text.ts'

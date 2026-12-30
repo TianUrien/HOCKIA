@@ -695,7 +695,8 @@
       "again": "Volver a publicar",
       "againRole": "{{title}}, equipo {{team}}",
       "againSub": "{{role}}, cerrada el {{date}}",
-      "scratchSub": "Los tres pasos, vacíos"
+      "scratchSub": "Los tres pasos, vacíos",
+      "scratchWords": "Tus palabras van en “Sobre la oportunidad”"
     },
     "campaign": {
       "title": "Nueva campaña",

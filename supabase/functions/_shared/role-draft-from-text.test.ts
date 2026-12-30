@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { cleanRoleText, validateRoleDraft, validStart } from './role-draft-from-text.ts'
+import { cleanRoleText, DESCRIPTION_MAX, TEXT_MAX, validateRoleDraft, validStart } from './role-draft-from-text.ts'
 
 const today = new Date('2026-10-18T10:00:00Z')
 
@@ -66,4 +66,17 @@ Deno.test('a city the club names is drafted with its country; none named stays n
   // Not a place: dropped, never guessed.
   assertEquals(validateRoleDraft({ type: 'player', city: 'https://x.test/<b>', country: 'England' }, today).city, null)
   assertEquals(validateRoleDraft({ type: 'player', city: 42 }, today).city, null)
+})
+
+Deno.test('the words are never cut shorter than a description can be', () => {
+  assertEquals(TEXT_MAX, DESCRIPTION_MAX)
+  assertEquals(cleanRoleText('a'.repeat(1700)).length, 1700)
+  assertEquals(cleanRoleText('a'.repeat(5000)).length, 2000)
+})
+
+Deno.test('Hockia AI fills an opportunity for clubs and coaches alike, and nobody else', async () => {
+  const src = await Deno.readTextFile(new URL('../role-description-draft/index.ts', import.meta.url))
+  assertEquals(src.match(/'forbidden'/g)?.length, 1) // one gate for every mode
+  assertEquals(src.includes("(p.role !== 'club' && p.role !== 'coach')"), true)
+  assertEquals(src.includes("p.role === 'club' ? clean(p.full_name) : ''"), true) // a coach's name is not the club's
 })

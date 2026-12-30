@@ -672,7 +672,8 @@
       "again": "Post again",
       "againRole": "{{title}}, {{team}} team",
       "againSub": "{{role}}, closed {{date}}",
-      "scratchSub": "The three steps, empty"
+      "scratchSub": "The three steps, empty",
+      "scratchWords": "Your words go in “About the opportunity”"
     },
     "campaign": {
       "title": "New campaign",
