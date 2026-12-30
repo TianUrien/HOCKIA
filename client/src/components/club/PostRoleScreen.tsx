@@ -600,7 +600,8 @@ export default function PostRoleScreen({ draftId }: Props) {
   useEffect(() => () => { aiRun.current++ }, [])
   const stopAi = () => { aiRun.current++; setDrafting(false) }
   const askImprove = async (text: string): Promise<{ text: string } | 'limit'> => {
-    const { data, error } = await aiInvoke('role-description-draft', { body: { mode: 'revise', draft: draftToAi({ ...draft, description: text }), instruction: IMPROVE_INSTRUCTION, locale: currentLanguage() } })
+    // keepWords: the server puts the person's own word back where Hockia AI put another (only for this button).
+    const { data, error } = await aiInvoke('role-description-draft', { body: { mode: 'revise', draft: draftToAi({ ...draft, description: text }), instruction: IMPROVE_INSTRUCTION, keepWords: true, locale: currentLanguage() } })
     if (error) throw error
     const res = data as { draft?: AiRoleDraft | null; reason?: string } | null
     if (!res?.draft && res?.reason === 'limit') return 'limit'

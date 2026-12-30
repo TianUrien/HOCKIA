@@ -108,10 +108,12 @@ describe('About the opportunity keeps what the person wrote', () => {
     expect(about().readOnly).toBe(false)
     expect(publish().disabled).toBe(false)
     expect(noteLine().textContent).toBe('Done. Check that all your details are there.')
-    const [name, opts] = invoke.mock.calls[0] as [string, { body: { mode: string; instruction: string; draft: { description: string }; answers?: unknown } }]
+    const [name, opts] = invoke.mock.calls[0] as [string, { body: { mode: string; instruction: string; keepWords?: boolean; draft: { description: string }; answers?: unknown } }]
     expect(name).toBe('role-description-draft')
     expect(opts.body.mode).toBe('revise')
     expect(opts.body.instruction).toBe(IMPROVE_INSTRUCTION)
+    // The server's word guard is asked for by this button only.
+    expect(opts.body.keepWords).toBe(true)
     expect(opts.body.draft.description).toBe(MINE)
     expect(opts.body.answers).toBeUndefined()
     expect(screen.queryByText('CHANGED BY AI')).toBeNull()
