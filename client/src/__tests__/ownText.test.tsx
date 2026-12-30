@@ -34,6 +34,7 @@ vi.mock('@/lib/toast', () => ({ useToastStore: (sel: (s: unknown) => unknown) =>
 vi.mock('@/lib/aiConsent', async (orig) => ({ ...(await orig<typeof import('@/lib/aiConsent')>()), ensureAiConsent: () => Promise.resolve(true), aiInvoke: (...a: unknown[]) => invoke(...a) }))
 
 import PostRoleScreen from '@/components/club/PostRoleScreen'
+import { durationLabel } from '@/lib/postRole'
 import { IMPROVE_INSTRUCTION, OWN_ONLY, aiReplaces, canSwitch, fromWords, switchText } from '@/lib/ownText'
 
 const MINE = 'We need a head coach. 4 sessions a week, 1,450 euros a month, shared flat. EU passport or student visa.'
@@ -50,7 +51,7 @@ function toLastStep() {
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 }
 
-beforeEach(() => { invoke.mockReset() })
+beforeEach(() => { invoke.mockReset(); toasts.length = 0 })
 
 describe('the two texts (lib/ownText)', () => {
   it('keeps the words typed elsewhere as the text to go back to', () => {
@@ -79,22 +80,30 @@ describe('the two texts (lib/ownText)', () => {
   })
 })
 
+const run = () => screen.getByTestId('post-role-draft-ai')
+const noteLine = () => screen.getByTestId('post-role-ai-note')
+const publish = () => screen.getByRole('button', { name: 'Post opportunity' }) as HTMLButtonElement
+const answerLater = () => { let answer: (v: unknown) => void = () => {}; invoke.mockReturnValue(new Promise((res) => { answer = res })); return (v: unknown) => answer(v) }
+
 describe('About the opportunity keeps what the person wrote', () => {
   it('with text in the box the button improves that text: it is sent, only the description comes back, and the own text is one tap away', async () => {
     toLastStep()
-    expect(screen.getByTestId('post-role-draft-ai').textContent).toBe('Draft it with Hockia AI')
+    expect(run().textContent).toBe('Draft it with Hockia AI')
     fireEvent.change(about(), { target: { value: MINE } })
-    expect(screen.getByTestId('post-role-draft-ai').textContent).toBe('Improve my text')
+    expect(run().textContent).toBe('Improve my text')
     expect(screen.queryByTestId('post-role-own-text')).toBeNull()
-    let answer: (v: unknown) => void = () => {}
-    invoke.mockReturnValue(new Promise((res) => { answer = res }))
-    fireEvent.click(screen.getByTestId('post-role-draft-ai'))
-    // While Hockia AI writes: it says so, and the text it will replace cannot be typed over.
-    await waitFor(() => expect(screen.getByTestId('post-role-draft-ai').textContent).toBe('Improving…'))
+    const answer = answerLater()
+    fireEvent.click(run())
+    // While Hockia AI writes: it says so, the text cannot be typed over, and nothing can be published meanwhile.
+    await waitFor(() => expect(run().textContent).toBe('Improving your text…'))
+    expect(noteLine().textContent).toBe('This can take a few seconds. Your text is kept.')
     expect(about().readOnly).toBe(true)
+    expect(publish().disabled).toBe(true)
     answer({ data: { draft: aiDraft(AI) }, error: null })
     await waitFor(() => expect(about().value).toBe(AI))
     expect(about().readOnly).toBe(false)
+    expect(publish().disabled).toBe(false)
+    expect(noteLine().textContent).toBe('Done. Check that all your details are there.')
     const [name, opts] = invoke.mock.calls[0] as [string, { body: { mode: string; instruction: string; draft: { description: string }; answers?: unknown } }]
     expect(name).toBe('role-description-draft')
     expect(opts.body.mode).toBe('revise')
@@ -106,6 +115,7 @@ describe('About the opportunity keeps what the person wrote', () => {
     expect(link().textContent).toBe('Use my own text')
     fireEvent.click(link())
     expect(about().value).toBe(MINE)
+    expect(noteLine().textContent).toBe('')
     expect(link().textContent).toBe('Use Hockia AI’s text')
     // A correction by hand on either side is still there after going away and back.
     fireEvent.change(about(), { target: { value: `${MINE} Mine too.` } })
@@ -118,29 +128,95 @@ describe('About the opportunity keeps what the person wrote', () => {
     expect(about().value).toBe(`${AI} By hand.`)
   })
 
-  it('when Hockia AI cannot answer, or the day’s changes are used up, the text stays as it was', async () => {
+  it('a failure says the text stays, in red, and offers to try again; an edit clears it', async () => {
     toLastStep()
     fireEvent.change(about(), { target: { value: MINE } })
-    invoke.mockResolvedValue({ data: { draft: null, reason: 'limit' }, error: null })
-    fireEvent.click(screen.getByTestId('post-role-draft-ai'))
-    await waitFor(() => expect(screen.getByTestId('post-role-draft-ai').textContent).toBe('Improve my text'))
-    expect(about().value).toBe(MINE)
-    expect(toasts.at(-1)).toBe('You have used today’s changes with Hockia AI. Your text stays as it is.')
     invoke.mockResolvedValue({ data: null, error: new Error('down') })
-    fireEvent.click(screen.getByTestId('post-role-draft-ai'))
-    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.getByTestId('post-role-draft-ai').textContent).toBe('Improve my text'))
+    fireEvent.click(run())
+    await waitFor(() => expect(noteLine().textContent).toBe('I could not improve it right now. Your text stays as it is.'))
+    expect(noteLine().className).toContain('text-status-danger')
+    expect(run().textContent).toBe('Try again')
+    expect(about().value).toBe(MINE)
+    expect(toasts).toHaveLength(0)
+    fireEvent.change(about(), { target: { value: `${MINE}!` } })
+    expect(noteLine().textContent).toBe('')
+    expect(run().textContent).toBe('Improve my text')
+  })
+
+  it('an answer that does not fit is a failure, never a cut text', async () => {
+    toLastStep()
+    fireEvent.change(about(), { target: { value: MINE } })
+    invoke.mockResolvedValue({ data: { draft: aiDraft('x'.repeat(2001)) }, error: null })
+    fireEvent.click(run())
+    await waitFor(() => expect(noteLine().textContent).toBe('I could not improve it right now. Your text stays as it is.'))
     expect(about().value).toBe(MINE)
     expect(screen.queryByTestId('post-role-own-text')).toBeNull()
+  })
+
+  it('the same text back says nothing was changed', async () => {
+    toLastStep()
+    fireEvent.change(about(), { target: { value: MINE } })
+    invoke.mockResolvedValue({ data: { draft: aiDraft(` ${MINE}\n`) }, error: null })
+    fireEvent.click(run())
+    await waitFor(() => expect(noteLine().textContent).toBe('Your text already reads well. I changed nothing.'))
+    expect(about().value).toBe(MINE)
+    expect(screen.queryByTestId('post-role-own-text')).toBeNull()
+  })
+
+  it('with the day’s changes used up it says so and takes the button away; the text and the way back stay', async () => {
+    toLastStep()
+    fireEvent.change(about(), { target: { value: MINE } })
+    invoke.mockResolvedValueOnce({ data: { draft: aiDraft(AI) }, error: null })
+    fireEvent.click(run())
+    await waitFor(() => expect(about().value).toBe(AI))
+    invoke.mockResolvedValue({ data: { draft: null, reason: 'limit' }, error: null })
+    fireEvent.click(run())
+    await waitFor(() => expect(noteLine().textContent).toBe('You have used today’s changes with Hockia AI. Your text stays as it is.'))
+    expect(noteLine().className).not.toContain('text-status-danger')
+    expect(screen.queryByTestId('post-role-draft-ai')).toBeNull()
+    expect(about().value).toBe(AI)
+    expect(link().textContent).toBe('Use my own text')
+    expect(toasts).toHaveLength(0)
+  })
+
+  it('Stop gives the box back at once and the late answer is ignored; improving again works', async () => {
+    toLastStep()
+    fireEvent.change(about(), { target: { value: MINE } })
+    const late = answerLater()
+    fireEvent.click(run())
+    await waitFor(() => expect(about().readOnly).toBe(true))
+    fireEvent.click(screen.getByTestId('post-role-ai-stop'))
+    expect(about().readOnly).toBe(false)
+    expect(publish().disabled).toBe(false)
+    expect(run().textContent).toBe('Improve my text')
+    fireEvent.change(about(), { target: { value: `${MINE} More.` } })
+    late({ data: { draft: aiDraft('LATE ANSWER') }, error: null })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(about().value).toBe(`${MINE} More.`)
+    expect(noteLine().textContent).toBe('')
+    invoke.mockResolvedValue({ data: { draft: aiDraft(AI) }, error: null })
+    fireEvent.click(run())
+    await waitFor(() => expect(about().value).toBe(AI))
+    fireEvent.click(link())
+    expect(about().value).toBe(`${MINE} More.`)
   })
 
   it('an empty box still drafts from the fields, as before', async () => {
     toLastStep()
     invoke.mockResolvedValue({ data: { description: 'From the fields.' }, error: null })
-    fireEvent.click(screen.getByTestId('post-role-draft-ai'))
+    fireEvent.click(run())
     await waitFor(() => expect(about().value).toBe('From the fields.'))
     expect((invoke.mock.calls[0] as [string, { body: { answers?: unknown; mode?: string } }])[1].body.answers).toBeTruthy()
     expect(screen.queryByTestId('post-role-own-text')).toBeNull()
+    expect(noteLine().textContent).toBe('')
+  })
+
+  it('an empty box that cannot be drafted says to write a few lines, as before', async () => {
+    toLastStep()
+    invoke.mockResolvedValue({ data: null, error: new Error('down') })
+    fireEvent.click(run())
+    await waitFor(() => expect(toasts.at(-1)).toBe('Could not draft it right now. Write a few lines instead.'))
+    expect(run().textContent).toBe('Draft it with Hockia AI')
   })
 })
 
@@ -154,6 +230,8 @@ describe('Check your opportunity, started with Hockia AI', () => {
     start()
     const card = await screen.findByTestId('ai-summary-about')
     expect(card.textContent).toContain(AI)
+    // The length is said in the interface's language, never the stored value.
+    expect(screen.getByTestId('ai-summary-offer').textContent).toContain(durationLabel('10 months'))
     expect(card.querySelector('.line-clamp-3')).toBeNull()
     // The header's two lines stay one line each, however large the text.
     for (const line of Array.from(screen.getByTestId('post-role-ai-header').children)) expect(line.className).toContain('truncate')
