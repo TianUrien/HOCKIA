@@ -155,6 +155,8 @@ describe('Check your opportunity, started with Hockia AI', () => {
     const card = await screen.findByTestId('ai-summary-about')
     expect(card.textContent).toContain(AI)
     expect(card.querySelector('.line-clamp-3')).toBeNull()
+    // The header's two lines stay one line each, however large the text.
+    for (const line of Array.from(screen.getByTestId('post-role-ai-header').children)) expect(line.className).toContain('truncate')
     expect(link().textContent).toBe('Use my own text')
     fireEvent.click(link())
     expect(screen.getByTestId('ai-summary-about').textContent).toContain(MINE)

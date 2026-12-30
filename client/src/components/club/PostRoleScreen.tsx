@@ -930,8 +930,9 @@ export default function PostRoleScreen({ draftId }: Props) {
           </button>
           {aiCheck ? (
             <span className="pointer-events-none flex min-w-0 flex-col items-center text-center" data-testid="post-role-ai-header">
-              <span className="text-body font-semibold leading-[21px] text-ink-1">{t('postRole.checkTitle')}</span>
-              <span className="text-caption text-ink-3">{aiMode ? t('postRole.aiBadge') : t('postRole.againBadge')}</span>
+              {/* One line each: with large text at 360 the title wrapped over Cancel and the progress bar. */}
+              <span className="max-w-full truncate text-body font-semibold leading-[21px] text-ink-1">{t('postRole.checkTitle')}</span>
+              <span className="max-w-full truncate text-caption text-ink-3">{aiMode ? t('postRole.aiBadge') : t('postRole.againBadge')}</span>
             </span>
           ) : (
             // One line between the side buttons: "Nueva oportunidad" wrapped at 320 px; a step smaller below 360 px.
