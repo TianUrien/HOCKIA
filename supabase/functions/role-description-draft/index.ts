@@ -156,7 +156,7 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
       headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 1400,
+        max_tokens: 2000,
         system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: withOutputLanguage(revise ? ROLE_REVISE_SYSTEM : ROLE_DRAFT_SYSTEM, lang) }],
         tools: [ROLE_DRAFT_TOOL],
         tool_choice: { type: 'tool', name: ROLE_DRAFT_TOOL.name },
