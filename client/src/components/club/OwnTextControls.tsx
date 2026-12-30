@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Loader2, Sparkles, Undo2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useClubT } from '@/i18n/ns/club'
@@ -44,6 +45,9 @@ export function AboutAiControls({ hasText, working, note, own, onRun, onStop, sp
         : note === 'failed' ? t('postRole.ai.failed')
           : note === 'limit' ? t('postRole.ai.improveLimit')
             : null
+  // A new line can land under the bottom bar (360 with large text): bring it into view.
+  const lineRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { if (line) lineRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [line])
   return (
     <div className={className}>
       <div className="flex flex-wrap items-center gap-x-5">
@@ -70,7 +74,7 @@ export function AboutAiControls({ hasText, working, note, own, onRun, onStop, sp
           </>
         )}
       </div>
-      <p role="status" className={cn('text-secondary', line && 'pb-1', note === 'failed' && !working ? 'text-status-danger' : working ? 'text-ink-3' : 'text-ink-2')} data-testid="post-role-ai-note">{line}</p>
+      <p ref={lineRef} role="status" className={cn('scroll-mb-4 text-secondary', line && 'pb-1', note === 'failed' && !working ? 'text-status-danger' : working ? 'text-ink-3' : 'text-ink-2')} data-testid="post-role-ai-note">{line}</p>
     </div>
   )
 }

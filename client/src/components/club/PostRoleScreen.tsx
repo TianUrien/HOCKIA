@@ -40,6 +40,7 @@ import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { MascotAvatar } from '@/components/hockiaAi/mascot'
 import { AI_TEXT_MAX, applyAiDraft, checkSummary, draftToAi, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
 import { AboutAiControls, OwnTextLink, UndoLine, type ImproveNote } from '@/components/club/OwnTextControls'
+import { forgetOwnText, keepOwnText, keptOwnText } from '@/lib/ownTextStore'
 import { AutoGrowTextarea } from '@/components/club/AutoGrowTextarea'
 import { IMPROVE_INSTRUCTION, OWN_ONLY, aiReplaces, canSwitch, fromWords, sameDraft, switchText, type TwoTexts } from '@/lib/ownText'
 import { ReviseBar, type ReviseResult } from '@/components/hockiaAi/ReviseBar'
@@ -359,11 +360,21 @@ export default function PostRoleScreen({ draftId }: Props) {
       if (row.status !== 'draft') setLiveStatus(row.status)
       const d = draftFromRow(row)
       setDraft(d)
+      // A draft comes back with the other text it had on this device.
+      if (row.status === 'draft') setTexts(keptOwnText(profile.id, row.id))
       initial.current = JSON.stringify(d)
       setLoaded(true)
     })
     return () => { cancelled = true }
   }, [draftId, profile?.id, navigate, rolesHome])
+
+  // The other text stays on the device with its draft (lib/ownTextStore), from the moment the draft has a row.
+  const keptFor = !editing && loaded && profile?.id && draft.id ? { user: profile.id, draft: draft.id } : null
+  const keptUser = keptFor?.user ?? null
+  const keptDraft = keptFor?.draft ?? null
+  useEffect(() => {
+    if (keptUser && keptDraft) keepOwnText(keptUser, keptDraft, texts)
+  }, [keptUser, keptDraft, texts])
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
@@ -414,6 +425,7 @@ export default function PostRoleScreen({ draftId }: Props) {
     try {
       const id = await save('draft')
       if (!id) return
+      if (profile?.id) keepOwnText(profile.id, id, texts)
       initial.current = JSON.stringify(draft)
       addToast(t('postRole.toasts.draftSaved'), 'success')
       navigate(rolesHome, { replace: true, state: { highlight: id } })
@@ -526,6 +538,8 @@ export default function PostRoleScreen({ draftId }: Props) {
       const id = await save('open')
       if (!id) return
       initial.current = JSON.stringify(draft)
+      // Posted: the text on screen is the opportunity. The other one is no longer kept.
+      if (profile?.id) forgetOwnText(profile.id, id)
       await scopeToRole(id)
       // Role posted has its own route, so a refresh re-renders it from the
       // saved role; replace keeps Back from reopening the form.
@@ -919,7 +933,7 @@ export default function PostRoleScreen({ draftId }: Props) {
             minRows={2}
             className="w-full resize-none bg-transparent text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none"
           />
-          <AboutAiControls {...aboutAi} className="-mb-1" testId="post-role-draft-ai" />
+          <AboutAiControls {...aboutAi} className="-mb-1" sparkle testId="post-role-draft-ai" />
         </div>
       </Section>
     </div>

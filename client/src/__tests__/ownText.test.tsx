@@ -3,12 +3,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('react-router-dom', async (orig) => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => vi.fn() }))
+const savedRow: { current: Record<string, unknown> | null } = { current: null }
 vi.mock('@/lib/supabase', () => {
   const from = () => {
     const chain: Record<string, unknown> = {}
     chain.select = () => chain
     chain.eq = () => Object.assign(Promise.resolve({ data: null, error: null }), chain)
-    chain.maybeSingle = () => Promise.resolve({ data: null, error: null })
+    chain.maybeSingle = () => Promise.resolve({ data: savedRow.current, error: null })
     chain.single = () => Promise.resolve({ data: { id: 'new-1' }, error: null })
     chain.insert = () => chain
     chain.update = () => chain
@@ -34,7 +35,8 @@ vi.mock('@/lib/toast', () => ({ useToastStore: (sel: (s: unknown) => unknown) =>
 vi.mock('@/lib/aiConsent', async (orig) => ({ ...(await orig<typeof import('@/lib/aiConsent')>()), ensureAiConsent: () => Promise.resolve(true), aiInvoke: (...a: unknown[]) => invoke(...a) }))
 
 import PostRoleScreen from '@/components/club/PostRoleScreen'
-import { durationLabel } from '@/lib/postRole'
+import { durationLabel, DESCRIPTION_MAX } from '@/lib/postRole'
+import { forgetAllOwnTexts, forgetOwnText, keepOwnText, keptOwnText } from '@/lib/ownTextStore'
 import { IMPROVE_INSTRUCTION, OWN_ONLY, aiReplaces, canSwitch, fromWords, switchText } from '@/lib/ownText'
 
 const MINE = 'We need a head coach. 4 sessions a week, 1,450 euros a month, shared flat. EU passport or student visa.'
@@ -51,7 +53,7 @@ function toLastStep() {
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 }
 
-beforeEach(() => { invoke.mockReset(); toasts.length = 0 })
+beforeEach(() => { invoke.mockReset(); toasts.length = 0; savedRow.current = null; localStorage.clear() })
 
 describe('the two texts (lib/ownText)', () => {
   it('keeps the words typed elsewhere as the text to go back to', () => {
@@ -91,6 +93,8 @@ describe('About the opportunity keeps what the person wrote', () => {
     expect(run().textContent).toBe('Draft it with Hockia AI')
     fireEvent.change(about(), { target: { value: MINE } })
     expect(run().textContent).toBe('Improve my text')
+    expect(IMPROVE_INSTRUCTION.length).toBeLessThanOrEqual(300)
+    expect(run().querySelector('svg')).toBeTruthy()
     expect(screen.queryByTestId('post-role-own-text')).toBeNull()
     const answer = answerLater()
     fireEvent.click(run())
@@ -265,4 +269,71 @@ describe('Check your opportunity, started with Hockia AI', () => {
     fireEvent.click(link())
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
+})
+
+describe('the own text stays on the device with its draft (lib/ownTextStore)', () => {
+  const two = { other: MINE, shown: 'ai' as const, aiWrote: AI }
+  it('keeps and gives back the texts of each draft of each member, and forgets one when there is no other text', () => {
+    keepOwnText('u1', 'd1', two)
+    keepOwnText('u1', 'd2', { ...two, other: 'second' })
+    keepOwnText('u2', 'd1', { ...two, other: 'somebody else' })
+    expect(keptOwnText('u1', 'd1')).toEqual(two)
+    expect(keptOwnText('u1', 'd2').other).toBe('second')
+    expect(keptOwnText('u2', 'd1').other).toBe('somebody else')
+    expect(keptOwnText('u1', 'none')).toEqual(OWN_ONLY)
+    keepOwnText('u1', 'd1', OWN_ONLY)
+    expect(keptOwnText('u1', 'd1')).toEqual(OWN_ONLY)
+    forgetOwnText('u1', 'd2')
+    expect(localStorage.getItem('hockia.roleOwnText:u1')).toBeNull()
+    expect(keptOwnText('u2', 'd1').other).toBe('somebody else')
+  })
+  it('a damaged entry reads as none, the oldest drafts go past twenty, and sign-out forgets everybody’s', () => {
+    localStorage.setItem('hockia.roleOwnText:u1', '{"d1":{"other":5},"d2":"x"}')
+    expect(keptOwnText('u1', 'd1')).toEqual(OWN_ONLY)
+    expect(keptOwnText('u1', 'd2')).toEqual(OWN_ONLY)
+    localStorage.setItem('hockia.roleOwnText:u1', 'not json')
+    expect(keptOwnText('u1', 'd1')).toEqual(OWN_ONLY)
+    const now = vi.spyOn(Date, 'now')
+    for (let i = 0; i < 22; i++) { now.mockReturnValue(1000 + i); keepOwnText('u1', `d${i}`, two) }
+    now.mockRestore()
+    expect(keptOwnText('u1', 'd0')).toEqual(OWN_ONLY)
+    expect(keptOwnText('u1', 'd1')).toEqual(OWN_ONLY)
+    expect(keptOwnText('u1', 'd2')).toEqual(two)
+    expect(keptOwnText('u1', 'd21')).toEqual(two)
+    keepOwnText('u2', 'd1', two)
+    localStorage.setItem('unrelated', 'stays')
+    forgetAllOwnTexts()
+    expect(keptOwnText('u1', 'd21')).toEqual(OWN_ONLY)
+    expect(keptOwnText('u2', 'd1')).toEqual(OWN_ONLY)
+    expect(localStorage.getItem('unrelated')).toBe('stays')
+  })
+  it('never keeps more than a description holds', () => {
+    keepOwnText('u1', 'd1', { other: 'x'.repeat(DESCRIPTION_MAX + 50), shown: 'ai', aiWrote: AI })
+    expect(keptOwnText('u1', 'd1').other.length).toBe(DESCRIPTION_MAX)
+  })
+
+  it('on the screen: once the draft is saved its other text is kept, and it follows a switch', async () => {
+    toLastStep()
+    fireEvent.change(about(), { target: { value: MINE } })
+    invoke.mockResolvedValue({ data: { draft: aiDraft(AI) }, error: null })
+    fireEvent.click(run())
+    await waitFor(() => expect(about().value).toBe(AI))
+    // Autosave gives the draft its row ('new-1'); from then on the other text is on the device.
+    await waitFor(() => expect(keptOwnText('club-1', 'new-1')).toEqual({ other: MINE, shown: 'ai', aiWrote: AI }), { timeout: 4000 })
+    fireEvent.click(link())
+    await waitFor(() => expect(keptOwnText('club-1', 'new-1').other).toBe(AI))
+  }, 10000)
+
+  it('a draft opened again offers the kept text back', async () => {
+    savedRow.current = { id: 'd-7', club_id: 'club-1', status: 'draft', opportunity_type: 'coach', position: 'head_coach', gender: 'Women', title: '', description: AI, benefits: [], location_city: 'Ghent', location_country: 'Belgium' }
+    keepOwnText('club-1', 'd-7', { other: MINE, shown: 'ai', aiWrote: AI })
+    render(<MemoryRouter><PostRoleScreen draftId="d-7" /></MemoryRouter>)
+    await screen.findByRole('button', { name: 'Continue' })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(about().value).toBe(AI))
+    expect(link().textContent).toBe('Use my own text')
+    fireEvent.click(link())
+    expect(about().value).toBe(MINE)
+  }, 10000)
 })

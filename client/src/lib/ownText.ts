@@ -43,6 +43,10 @@ export const canSwitch = (t: TwoTexts, onScreen: string): boolean => t.other.tri
 /** The same draft, whether or not autosave gave it its id meanwhile. */
 export const sameDraft = (a: PostRoleDraft, b: PostRoleDraft): boolean => JSON.stringify({ ...a, id: null }) === JSON.stringify({ ...b, id: null })
 
-/** "Improve my text": what the revise mode is asked. Only its description is used. English on purpose: it is read by the model. */
+/**
+ * "Improve my text": what the revise mode is asked (at most 300 characters). Only its
+ * description is used. English on purpose: it is read by the model. Tried on
+ * staging three times on four texts: a looser wording changed who was speaking.
+ */
 export const IMPROVE_INSTRUCTION =
-  'Improve the wording of the description only. Keep every fact, number, date, requirement and list, in the same order and language. Add nothing.'
+  'Correct spelling and unclear sentences in the description only. Leave every clear sentence exactly as it is; never swap a word for a synonym. Keep who is speaking and their job, every fact, number, date, requirement and list, in the same order and language. Add nothing.'

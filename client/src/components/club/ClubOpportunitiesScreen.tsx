@@ -1,3 +1,4 @@
+import { forgetOwnText } from '@/lib/ownTextStore'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ChevronRight, Info, MoreHorizontal, Plus } from 'lucide-react'
@@ -74,6 +75,7 @@ function DraftCard({ role, onContinue, onChanged }: { role: ClubRole; onContinue
       const { error } = await supabase.from('opportunities').delete().eq('id', role.id).eq('club_id', role.club_id).eq('status', 'draft')
       if (error) throw error
       dropKeptRole(role.id)
+      forgetOwnText(role.club_id, role.id)
       setConfirming(false)
       addToast(t('clubRoles.deleted'), 'success')
       onChanged()
