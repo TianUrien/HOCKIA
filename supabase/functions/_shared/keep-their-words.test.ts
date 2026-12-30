@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { isAnotherWord, keepTheirWords } from './keep-their-words.ts'
+import { isAnotherWord, keepTheirWords, sameFacts } from './keep-their-words.ts'
 
 Deno.test('a spelling fix, an ending and a written-out abbreviation are not another word', () => {
   for (const [was, now] of [['kiero', 'quiero'], ['bamos', 'vamos'], ['esperiensia', 'experiencia'], ['seleccion', 'selección'], ['dont', "don't"], ['train', 'training'], ['player', 'players'], ['juegan', 'juega'], ['x', 'por'], ['tmb', 'también'], ['feb', 'February'], ['Club', 'club']]) {
@@ -58,4 +58,28 @@ Deno.test('small words that came or went do not hide a swapped word', () => {
   // Not the same number of longer words on each side: nothing is forced.
   const answer = 'Buscamos una persona que entrene al equipo.'
   assertEquals(keepTheirWords('buscamos profe', answer), answer)
+})
+
+Deno.test('the words that agree with a word put back go back with it', () => {
+  assertEquals(keepTheirWords('ofrecemos un cuarto compartido', 'Ofrecemos una habitación compartida.'), 'Ofrecemos un cuarto compartido.')
+  assertEquals(keepTheirWords('we offer a flat near the club', 'We offer an apartment near the club.'), 'We offer a flat near the club.')
+  assertEquals(keepTheirWords('la portera', 'El arquero.'), 'La portera.')
+  // An article next to a word that was only spelled right is the answer's to choose.
+  assertEquals(keepTheirWords('busco un arkera', 'Busco una arquera.'), 'Busco una arquera.')
+})
+
+Deno.test('a long word may be three letters from its right spelling; a date or a day is another word', () => {
+  assertEquals(keepTheirWords('we give acomodasion', 'We give accommodation.'), 'We give accommodation.')
+  assertEquals(keepTheirWords('necesitamos arkero con experensia i vuena comunicasion', 'Necesitamos arquero con experiencia y buena comunicación.'), 'Necesitamos arquero con experiencia y buena comunicación.')
+  assertEquals(keepTheirWords('empieza en febrero', 'Empieza en marzo.'), 'Empieza en febrero.')
+  assertEquals(keepTheirWords('partido el sabado', 'Partido el domingo.'), 'Partido el sabado.')
+})
+
+Deno.test('sameFacts: the same numbers and the same negations, however they are written', () => {
+  for (const [a, b] of [['1450 euros', '1.450 euros'], ['1 450 euros', '1,450 euros'], ['we dont sponsor', "We don't sponsor."], ['we dont sponsor', 'We do not sponsor.'], ['no hace falta titulo', 'No hace falta título.'], ['19:30 a 21:00', '19:30 a 21:00.'], ['si tenes visa mejor, sino lo vemos', 'Si tenés visa mejor, si no, lo vemos.'], ['temporada 2027 300 euros', 'Temporada 2027, 300 euros.'], ['sin experiencia', 'Sin experiencia.'], ['', '']]) {
+    assertEquals(sameFacts(a, b), true, `${a} => ${b}`)
+  }
+  for (const [a, b] of [['pagamos 900', 'Pagamos 1900'], ['pagamos 900', 'Pagamos 90'], ['3 veces', 'Varias veces'], ['no hace falta visa', 'Hace falta visa.'], ['hace falta visa', 'No hace falta visa.'], ['we sponsor visas', "We don't sponsor visas."], ['with experience', 'Without experience.'], ['12 y 30', '30 y 12']]) {
+    assertEquals(sameFacts(a, b), false, `${a} => ${b}`)
+  }
 })

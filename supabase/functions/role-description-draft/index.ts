@@ -31,7 +31,7 @@ import { checkUserRateLimit } from '../_shared/rate-limit.ts'
 import { recordAiUsage } from '../_shared/aiUsage.ts'
 import { captureException, setSentryUser } from '../_shared/sentry.ts'
 import { cleanRoleText, ROLE_DRAFT_SYSTEM, ROLE_DRAFT_TOOL, validateRoleDraft } from '../_shared/role-draft-from-text.ts'
-import { keepTheirWords } from '../_shared/keep-their-words.ts'
+import { keepTheirWords, sameFacts } from '../_shared/keep-their-words.ts'
 import { ROLE_REVISE_LIMIT_PER_DAY, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage, roleReviseSystem } from '../_shared/role-draft-revise.ts'
 
 const MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6'
@@ -176,7 +176,14 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
     const draft = validateRoleDraft(call.input, today, revise ? `${text}\n${String(revise.current.description ?? '')}` : text)
     const out = revise ? keepSetFields(draft, revise.current) : draft
     // "Improve my text": the club's own words come back wherever another word took their place.
-    if (revise?.keepWords && typeof revise.current.description === 'string') out.description = keepTheirWords(revise.current.description, out.description)
+    if (revise?.keepWords && typeof revise.current.description === 'string') {
+      out.description = keepTheirWords(revise.current.description, out.description)
+      // A number or a "no" that changed is not an improvement: no draft, and the app says it did not work.
+      if (!sameFacts(revise.current.description, out.description)) {
+        console.warn('[role-description-draft] improve: facts differ, answer dropped')
+        return json({ draft: null, reason: 'unavailable' })
+      }
+    }
     return json({ draft: out, source: 'ai' })
   } catch (err) {
     console.error('[role-description-draft] from_text', String(err))
