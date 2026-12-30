@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { cleanRoleText, cutAtSentence, DESCRIPTION_MAX, LONG_TEXT_RULE, ROLE_DRAFT_SYSTEM, SHORT_TEXT_RULE, TEXT_MAX, validateRoleDraft, validStart } from './role-draft-from-text.ts'
+import { cleanRoleText, englishCountry, cutAtSentence, DESCRIPTION_MAX, LONG_TEXT_RULE, ROLE_DRAFT_SYSTEM, SHORT_TEXT_RULE, TEXT_MAX, validateRoleDraft, validStart } from './role-draft-from-text.ts'
 
 const today = new Date('2026-10-18T10:00:00Z')
 
@@ -114,4 +114,12 @@ Deno.test('too long ends on a whole sentence or list item, never mid-word', () =
   assertEquals(cutAtSentence('word '.repeat(10).trim(), 23), 'word word word word')
   assertEquals(cutAtSentence('It costs 1.500 euros. Yes.', 26), 'It costs 1.500 euros. Yes.')
   assertEquals(cutAtSentence('x'.repeat(30), 20).length, 20)
+})
+
+Deno.test('a country comes out in the English name the form looks up', () => {
+  const pairs = [['Bélgica', 'Belgium'], ['Países Bajos', 'Netherlands'], ['España', 'Spain'], ['Alemania', 'Germany'], ['Inglaterra', 'England'], ['Nueva Zelanda', 'New Zealand'],
+    ['Turquía', 'Turkey'], ['República Checa', 'Czech Republic'], ['Trinidad y Tobago', 'Trinidad and Tobago'], ['Congo', 'Congo'], ['Belgium', 'Belgium'], ['Wales', 'Wales'], ['Argentina', 'Argentina'], ['Atlantis', 'Atlantis']]
+  for (const [said, wanted] of pairs) assertEquals(englishCountry(said), wanted)
+  assertEquals(englishCountry(null), null)
+  assertEquals(validateRoleDraft({ type: 'coach', city: 'Gante', country: 'Bélgica' }).country, 'Belgium')
 })

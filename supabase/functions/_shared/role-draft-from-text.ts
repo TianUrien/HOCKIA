@@ -64,11 +64,11 @@ export const ROLE_DRAFT_TOOL = {
       start_date: { type: ['string', 'null'], description: 'YYYY-MM-DD. A month alone means its 1st day, in the future.' },
       duration: { type: ['string', 'null'], enum: [...DURATIONS, null] },
       pay: { type: ['string', 'null'], enum: [...PAY, null] },
-      package: { type: 'array', items: { type: 'string', enum: [...PACKAGE] } },
+      package: { type: 'array', items: { type: 'string', enum: [...PACKAGE] }, description: 'Only what the club says it gives. "bonuses" is extra money for results, never a course, a trip or work paid apart. "job" is work outside the team. What fits none of these goes in the description only.' },
       eu_passport: { type: ['boolean', 'null'], description: 'true only when the club asks for an EU passport' },
       description: { type: ['string', 'null'], description: '"About the role": short sentences as the club ("we"), only facts the club gave, and all of them: amounts, dates, requirements, benefits and how to apply included.' },
       city: { type: ['string', 'null'], description: 'The city where the role is, only when the club names one ("in London" → "London"). null otherwise; never the club\'s home city unless written.' },
-      country: { type: ['string', 'null'], description: 'Country of that city in English. For the UK use England, Scotland, Wales or Northern Ireland. null when no city is named.' },
+      country: { type: ['string', 'null'], description: 'Country of that city, always its English name ("Belgium", never "Bélgica"), whatever language you write in. For the UK use England, Scotland, Wales or Northern Ireland. null when no city is named.' },
     },
     required: ['type'],
   },
@@ -138,6 +138,30 @@ function place(v: unknown): string | null {
   return s && !/[\d<>{}[\]@/\\]/.test(s) ? s : null
 }
 
+/**
+ * The form finds a country by its English name. An answer written in Spanish
+ * said "Bélgica", which matched nothing and lost the place (staging, 2026-12-30).
+ */
+const SPANISH_COUNTRY: Map<string, string> = (() => {
+  const es = new Intl.DisplayNames(['es'], { type: 'region' })
+  const en = new Intl.DisplayNames(['en'], { type: 'region' })
+  const out = new Map<string, string>()
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  for (const a of A) for (const b of A) {
+    const name = es.of(a + b)
+    if (name && name !== a + b) out.set(name.toLowerCase(), (en.of(a + b) ?? name).replace(' & ', ' and ').replace(/^St\. /, 'Saint '))
+  }
+  // Where our countries table says it another way.
+  const ours = {
+    England: 'inglaterra', Scotland: 'escocia', Wales: 'gales', 'Northern Ireland': 'irlanda del norte', 'Czech Republic': 'chequia|república checa', Turkey: 'turquía',
+    'Saint Vincent and the Grenadines': 'san vicente y las granadinas', 'Cabo Verde': 'cabo verde', Congo: 'congo', 'Democratic Republic of the Congo': 'república democrática del congo',
+    'Ivory Coast': 'costa de marfil|côte d’ivoire', 'Sao Tome and Principe': 'santo tomé y príncipe', Myanmar: 'myanmar|birmania|myanmar (birmania)',
+  }
+  for (const [name, said] of Object.entries(ours)) for (const k of said.split('|')) out.set(k, name)
+  return out
+})()
+export const englishCountry = (v: string | null): string | null => (v ? SPANISH_COUNTRY.get(v.toLowerCase()) ?? v : null)
+
 /** YYYY-MM-DD between today and two years ahead (the deadline rule's window), else null. */
 export function validStart(v: unknown, today: Date): string | null {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null
@@ -176,7 +200,7 @@ export function validateRoleDraft(raw: unknown, today = new Date(), words = ''):
     description: inventedPlaceholder(description, words) ? '' : description,
     // A country without a city says nothing the profile doesn't: both or neither.
     city,
-    country: city ? place(r.country) : null,
+    country: city ? englishCountry(place(r.country)) : null,
   }
 }
 
