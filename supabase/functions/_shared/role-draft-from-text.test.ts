@@ -118,7 +118,7 @@ Deno.test('too long ends on a whole sentence or list item, never mid-word', () =
 
 Deno.test('a country comes out in the English name the form looks up', () => {
   const pairs = [['Bélgica', 'Belgium'], ['Países Bajos', 'Netherlands'], ['España', 'Spain'], ['Alemania', 'Germany'], ['Inglaterra', 'England'], ['Nueva Zelanda', 'New Zealand'],
-    ['Turquía', 'Turkey'], ['República Checa', 'Czech Republic'], ['Trinidad y Tobago', 'Trinidad and Tobago'], ['Congo', 'Congo'], ['Belgium', 'Belgium'], ['Wales', 'Wales'], ['Argentina', 'Argentina'], ['Atlantis', 'Atlantis']]
+    ['Turquía', 'Turkey'], ['Holanda', 'Netherlands'], ['Palestina', 'Palestine'], ['República Checa', 'Czech Republic'], ['Trinidad y Tobago', 'Trinidad and Tobago'], ['Congo', 'Congo'], ['Belgium', 'Belgium'], ['Wales', 'Wales'], ['Argentina', 'Argentina'], ['Atlantis', 'Atlantis']]
   for (const [said, wanted] of pairs) assertEquals(englishCountry(said), wanted)
   assertEquals(englishCountry(null), null)
   assertEquals(validateRoleDraft({ type: 'coach', city: 'Gante', country: 'Bélgica' }).country, 'Belgium')

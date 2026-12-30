@@ -155,7 +155,7 @@ const SPANISH_COUNTRY: Map<string, string> = (() => {
   const ours = {
     England: 'inglaterra', Scotland: 'escocia', Wales: 'gales', 'Northern Ireland': 'irlanda del norte', 'Czech Republic': 'chequia|república checa', Turkey: 'turquía',
     'Saint Vincent and the Grenadines': 'san vicente y las granadinas', 'Cabo Verde': 'cabo verde', Congo: 'congo', 'Democratic Republic of the Congo': 'república democrática del congo',
-    'Ivory Coast': 'costa de marfil|côte d’ivoire', 'Sao Tome and Principe': 'santo tomé y príncipe', Myanmar: 'myanmar|birmania|myanmar (birmania)',
+    'Ivory Coast': 'costa de marfil|côte d’ivoire', 'Sao Tome and Principe': 'santo tomé y príncipe', Myanmar: 'myanmar|birmania|myanmar (birmania)', Netherlands: 'holanda|holland', Palestine: 'palestina',
   }
   for (const [name, said] of Object.entries(ours)) for (const k of said.split('|')) out.set(k, name)
   return out
