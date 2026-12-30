@@ -24,7 +24,8 @@ export const DURATIONS = [
   '1 month', ...Array.from({ length: 11 }, (_, i) => `${i + 2} months`), 'Full season', 'Permanent',
 ] as const
 
-export const TEXT_MAX = 500
+/** As long as the description itself: words that fit there are never cut here (a coach lost text at 500, 2026-12-30). */
+export const TEXT_MAX = 2000
 export const TITLE_MAX = 120
 export const DESCRIPTION_MAX = 2000
 export const PLACE_MAX = 80
@@ -65,7 +66,7 @@ export const ROLE_DRAFT_TOOL = {
       pay: { type: ['string', 'null'], enum: [...PAY, null] },
       package: { type: 'array', items: { type: 'string', enum: [...PACKAGE] } },
       eu_passport: { type: ['boolean', 'null'], description: 'true only when the club asks for an EU passport' },
-      description: { type: ['string', 'null'], description: '"About the role": 3–5 short sentences as the club ("we"), only facts the club gave.' },
+      description: { type: ['string', 'null'], description: '"About the role": short sentences as the club ("we"), only facts the club gave, and all of them.' },
       city: { type: ['string', 'null'], description: 'The city where the role is, only when the club names one ("in London" → "London"). null otherwise; never the club\'s home city unless written.' },
       country: { type: ['string', 'null'], description: 'Country of that city in English. For the UK use England, Scotland, Wales or Northern Ireland. null when no city is named.' },
     },
@@ -80,7 +81,8 @@ export const ROLE_DRAFT_SYSTEM = [
   'Players: goalkeeper, defender (full back, centre back, left/right back, sweeper), midfielder, forward (striker, winger).',
   'Under-18 player roles do not exist: a player role is Men, Women or Mixed only.',
   'Write the title in sentence case: capital first letter and proper names only ("Goalkeeper for our women\'s first team", not "Women\'s First Team").',
-  'The description is "About the role": first person plural, warm and plain, 3–5 short sentences, under 600 characters, no emoji, no placeholders.',
+  'The description is "About the role": first person plural, warm and plain, 3–5 short sentences, under 600 characters, no emoji, no placeholders. When the club wrote more than that, keep every fact it gave and use up to 1,500 characters.',
+  'The writer may be a coach recruiting for the club. "The club" here means whoever wrote; never present the coach as the opening.',
   'Location: fill city and country only when the club names a city. Otherwise leave both null; the form uses the club profile.',
   'Never use em dashes (—) in your answers; use a period, a colon, a comma or parentheses.',
 ].join('\n')

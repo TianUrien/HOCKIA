@@ -11,6 +11,7 @@ import { logger } from '@/lib/logger'
 import { useToastStore } from '@/lib/toast'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useAuthStore } from '@/lib/auth'
+import { formatNumber } from '@/i18n/format'
 import { AI_TEXT_MAX, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
 import { CAMPAIGN_SENTENCE_MAX, draftCampaign, keepDraft, keepSentence } from '@/lib/campaignDraft'
 import { duplicateOffer, fetchMyOffers } from '@/lib/brandOffers'
@@ -191,13 +192,17 @@ export function CreateStartSheet({ kind, onClose }: { kind: CreateKind; onClose:
               <textarea
                 value={text}
                 onChange={(e) => { setText(e.target.value.slice(0, max)); if (ai === 'failed') setAi('idle') }}
-                rows={3}
+                rows={Math.min(8, Math.max(3, Math.ceil(text.length / 38)))}
                 disabled={drafting}
                 placeholder={t(`createStart.${k}.placeholder`)}
                 aria-label={t(`createStart.${k}.aria`)}
                 className="w-full resize-none rounded-[14px] bg-white px-3.5 py-3 text-body text-ink-1 outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-70"
                 data-testid="create-start-text"
               />
+              {/* Never cut in silence: the count near the end, then the limit in words. */}
+              {text.length >= max
+                ? <p className="text-secondary text-ink-2" role="status" data-testid="create-start-max">{t('postDraft.maxReached', { max: formatNumber(max) })}</p>
+                : text.length >= max * 0.8 && <p className="text-right text-secondary tabular-nums text-ink-2" data-testid="create-start-count">{formatNumber(text.length)}/{formatNumber(max)}</p>}
               {ai === 'failed' && <p className="text-secondary text-ink-2" data-testid="create-start-failed-note">{t(`createStart.${k}.failedNote`)}</p>}
               <button
                 type="button"

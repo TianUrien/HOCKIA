@@ -80,6 +80,22 @@ describe('Create start sheet: one sheet on every create entry', () => {
     expect(navigateMock).toHaveBeenCalledWith('/dashboard/opportunities/new', { state: { scratchText: 'Goalkeeper for next season' } })
   })
 
+  it('a long text is kept whole up to the description’s own limit, and the limit is said', async () => {
+    invoke.mockResolvedValue({ data: { draft: null, reason: 'unavailable' }, error: null })
+    renderSheet('opportunity')
+    type('a'.repeat(900))
+    expect(screen.queryByTestId('create-start-count')).toBeNull()
+    type('a'.repeat(1700))
+    expect(screen.getByTestId('create-start-count').textContent).toBe('1,700/2,000')
+    type('a'.repeat(2100))
+    expect((screen.getByTestId('create-start-text') as HTMLTextAreaElement).value).toHaveLength(2000)
+    expect(screen.getByTestId('create-start-max').textContent).toContain('2,000')
+    fireEvent.click(screen.getByTestId('create-start-fill'))
+    await screen.findByText('I could not fill this in right now.')
+    fireEvent.click(screen.getByTestId('create-start-scratch'))
+    expect(navigateMock.mock.calls[0][1].state.scratchText).toHaveLength(2000)
+  })
+
   it('daily limit: Back tomorrow, no input; scratch still works', async () => {
     invoke.mockResolvedValue({ data: { draft: null, reason: 'limit' }, error: null })
     renderSheet('opportunity')

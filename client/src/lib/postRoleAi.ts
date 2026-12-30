@@ -39,7 +39,8 @@ export interface PostRoleStartState {
   postAgainId?: string
 }
 
-export const AI_TEXT_MAX = 500
+/** Same as the server's TEXT_MAX and the description's own limit. */
+export const AI_TEXT_MAX = DESCRIPTION_MAX
 
 /**
  * The drafted city and country, kept only when the country is a row of the

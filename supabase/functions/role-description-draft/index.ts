@@ -11,7 +11,7 @@
 // mode 'from_text' (Club speed CS1–CS2, Figma 05 204:892): { mode, text } →
 // { draft } — one sentence becomes the structured fields of steps 1–3 via a
 // forced tool call, validated against the form's vocabularies
-// (_shared/role-draft-from-text.ts). Clubs only, its own daily limit
+// (_shared/role-draft-from-text.ts). Clubs and coaches, its own daily limit
 // (role_draft_text); it never uses the member's Hockia AI questions (those
 // count nl-search only). No template fallback: { draft: null, reason } and
 // the client starts from scratch with the sentence kept.
@@ -19,7 +19,7 @@
 // mode 'revise' (Create with Hockia AI slice 6, 2026-12-12): { mode, draft,
 // instruction } → { draft } | { draft: null, reason }. The draft being checked
 // plus the club's change returns a whole new draft, same shape and checks as
-// from_text (_shared/role-draft-revise.ts). Clubs only, its own daily limit
+// from_text (_shared/role-draft-revise.ts). Clubs and coaches, its own daily limit
 // (role_draft_revise).
 // =========================================================================
 
@@ -69,15 +69,14 @@ Deno.serve(async (req) => {
     }
     const lang = await resolveAiLanguage(supabase, userId, body)
     if (body?.mode === 'from_text') {
-      if (p.role !== 'club') return json({ error: 'forbidden' }, 403)
       return await draftFromText(supabase, userId, cleanRoleText(body.text), json, lang)
     }
     if (body?.mode === 'revise') {
-      if (p.role !== 'club') return json({ error: 'forbidden' }, 403)
       return await reviseDraft(supabase, userId, body.draft, cleanRoleInstruction(body.instruction), json, lang)
     }
     const answers: Answers = sanitizeAnswers(body?.answers)
-    const clubName = clean(p.full_name) || (lang === 'es' ? 'Nuestro club' : 'Our club')
+    // A coach's profile name is the person's, never the club's.
+    const clubName = (p.role === 'club' ? clean(p.full_name) : '') || (lang === 'es' ? 'Nuestro club' : 'Our club')
     // The client sends the pill label ("Women's"), so normalise before choosing the league.
     const league = leagueForTeam(answers.team, p.mens_league_division, p.womens_league_division)
 
@@ -157,7 +156,7 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
       headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 900,
+        max_tokens: 1400,
         system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: withOutputLanguage(revise ? ROLE_REVISE_SYSTEM : ROLE_DRAFT_SYSTEM, lang) }],
         tools: [ROLE_DRAFT_TOOL],
         tool_choice: { type: 'tool', name: ROLE_DRAFT_TOOL.name },

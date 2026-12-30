@@ -13,6 +13,7 @@ import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { focusQuietly } from '@/lib/focusQuietly'
 import { useAuthStore } from '@/lib/auth'
 import { greetingName } from '@/lib/profile'
+import { AI_TEXT_MAX } from '@/lib/postRoleAi'
 import { COMPOSER_MAX_LENGTH, HOCKIA_AI_TITLE, aiIntroFor, checkProfileAgainstRole, exampleQueriesFor, eyebrowLabel, isRecruiterProfile, postDraftOption, roleOptionsFor, screenOptionsFor, type RoleOption } from '@/lib/hockiaAi'
 import { useHockiaAiT } from '@/i18n/ns/hockiaAi'
 import { useRecruitingContext } from '@/hooks/useRecruitingContext'
@@ -344,6 +345,8 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
     // The words stay in the composer (export 15).
     setFillState(result)
   }
+  // Filling an opportunity takes as many words as its description does.
+  const inputMax = fillKind === 'opportunity' ? AI_TEXT_MAX : COMPOSER_MAX_LENGTH
   const submit = (text: string) => { if (fillKind) void runFill(text); else send(text) }
   const buildChip = canBuild ? (
     <button type="button" onClick={startBuilder} className="flex min-h-[48px] w-full items-center gap-3 rounded-[16px] border border-brand-primary/30 bg-brand-soft px-4 py-3 text-left" data-testid="hockia-ai-fill-profile">
@@ -656,7 +659,7 @@ export function HockiaAiSheet({ leaving = false }: { leaving?: boolean } = {}) {
                 ref={inputRef}
                 value={input}
                 rows={1}
-                onChange={(e) => { if (e.target.value.length <= COMPOSER_MAX_LENGTH) setInput(e.target.value); if (fillState === 'nothing' || fillState === 'failed') setFillState('idle') }}
+                onChange={(e) => { if (e.target.value.length <= inputMax) setInput(e.target.value); if (fillState === 'nothing' || fillState === 'failed') setFillState('idle') }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(input) } }}
                 onFocus={() => { if (!large) setDetent('large') }}
                 placeholder={placeholderKey ? t(`screenPlaceholder.${placeholderKey}` as 'screenPlaceholder.ownProfile') : t('sheet.placeholder')}
