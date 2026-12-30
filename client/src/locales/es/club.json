@@ -646,7 +646,9 @@
     },
     "ai": {
       "drafting": "Redactando…",
-      "redraft": "Volver a redactar con Hockia AI",
+      "improve": "Mejorar mi texto",
+      "useMine": "Volver a mi texto",
+      "useAi": "Usar el texto de Hockia AI",
       "draft": "Redactar con Hockia AI"
     },
     "saveChanges": "Guardar cambios",

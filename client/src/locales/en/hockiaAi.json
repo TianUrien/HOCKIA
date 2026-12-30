@@ -736,6 +736,8 @@
     "label": "Tell Hockia AI what to change",
     "send": "Send",
     "working": "Changing it…",
+    "changed": "Done, I changed it.",
+    "undo": "Undo",
     "done": "Changed. Check it before you go on.",
     "failed": "I could not change that. Try other words, or tap Edit and change it yourself.",
     "limit": "You have used today’s changes with Hockia AI. Tap Edit to change it yourself."
