@@ -33,8 +33,24 @@ export const KEEP_THEIR_WORDS = [
   'The language rules and the terms list apply only to sentences you write new.',
 ].join(' ')
 
+/**
+ * The Spanish output rule for a change. As written for every other prompt it
+ * says "use exactly the terms listed", and a line added after it did not win:
+ * "porteras" still came back as "arqueras" in three rounds of three. So the
+ * two sentences that give the order are reworded here, at the source.
+ */
+const TERMS_ORDER: [string, string][] = [
+  ['For field hockey words use exactly the terms listed below.', 'For field hockey words in a sentence you write new, use the terms listed below. A word the club wrote is never replaced by one of them.'],
+  ['- Terms (use exactly these):', '- Terms (only for sentences you write new; never to replace a word the club wrote, so "porteras" stays "porteras" and "ayudante" stays "ayudante"):'],
+]
+export function reviseOutputLanguage(system: string, lang: MemberLanguage): string {
+  let out = withOutputLanguage(system, lang)
+  if (lang === 'es') for (const [order, softer] of TERMS_ORDER) out = out.replace(order, softer)
+  return out
+}
+
 /** The whole system prompt for a change: the form's rules, the member's language, then whose words they are. */
-export const roleReviseSystem = (lang: MemberLanguage): string => `${withOutputLanguage(ROLE_REVISE_SYSTEM, lang)}\n\n${KEEP_THEIR_WORDS}`
+export const roleReviseSystem = (lang: MemberLanguage): string => `${reviseOutputLanguage(ROLE_REVISE_SYSTEM, lang)}\n\n${KEEP_THEIR_WORDS}`
 
 /**
  * The draft the client sent (camelCase, as the app keeps it), run through the
@@ -55,7 +71,7 @@ export function currentRoleDraft(raw: unknown, today: Date): Record<string, unkn
 export const cleanRoleInstruction = (v: unknown): string => cleanRoleText(v).slice(0, INSTRUCTION_MAX)
 
 export function roleReviseMessage(current: Record<string, unknown>, instruction: string, today: Date): string {
-  return `Today is ${today.toISOString().slice(0, 10)}.\nThe form as the club is checking it:\n${JSON.stringify(current)}\nThe club asks to change:\n"""${instruction.replace(/"{3,}/g, '"')}"""`
+  return `Today is ${today.toISOString().slice(0, 10)}.\nThe form as the club is checking it:\n${JSON.stringify(current)}\nThe club asks to change:\n"""${instruction.replace(/"{3,}/g, '"')}"""\nEvery word already in the description stays as the club wrote it, unless the change asks for that very word: do not replace any of them with a term you prefer.`
 }
 
 /**
