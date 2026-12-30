@@ -172,7 +172,7 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
     usage = data.usage ?? null
     const call = data.content.find((c) => c.type === 'tool_use' && c.name === ROLE_DRAFT_TOOL.name)
     if (!call) throw new Error('no tool call')
-    const draft = validateRoleDraft(call.input, today)
+    const draft = validateRoleDraft(call.input, today, revise ? `${text}\n${String(revise.current.description ?? '')}` : text)
     return json({ draft: revise ? keepSetFields(draft, revise.current) : draft, source: 'ai' })
   } catch (err) {
     console.error('[role-description-draft] from_text', String(err))

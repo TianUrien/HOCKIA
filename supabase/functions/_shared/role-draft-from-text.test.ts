@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { cleanRoleText, DESCRIPTION_MAX, LONG_TEXT_RULE, ROLE_DRAFT_SYSTEM, TEXT_MAX, validateRoleDraft, validStart } from './role-draft-from-text.ts'
+import { cleanRoleText, cutAtSentence, DESCRIPTION_MAX, LONG_TEXT_RULE, ROLE_DRAFT_SYSTEM, SHORT_TEXT_RULE, TEXT_MAX, validateRoleDraft, validStart } from './role-draft-from-text.ts'
 
 const today = new Date('2026-10-18T10:00:00Z')
 
@@ -88,6 +88,30 @@ Deno.test('a list keeps its lines, and only stray space goes', () => {
 Deno.test('a long text is rewritten whole, never summarised', () => {
   // The old line said "under 600 characters" about every text and won over "keep every fact".
   assertEquals(ROLE_DRAFT_SYSTEM.includes(LONG_TEXT_RULE), true)
-  assertEquals(/When the club wrote one or two sentences, [^.]*under 600 characters/.test(ROLE_DRAFT_SYSTEM), true)
+  assertEquals(ROLE_DRAFT_SYSTEM.includes(SHORT_TEXT_RULE), true)
   assertEquals(ROLE_DRAFT_SYSTEM.match(/600 characters/g)?.length, 1)
+})
+
+const about = (description: string, words = '') => validateRoleDraft({ type: 'coach', description }, new Date('2026-12-30T00:00:00Z'), words).description
+
+Deno.test('the description keeps its paragraphs and lists', () => {
+  assertEquals(about('We offer:\n- 1,450  euros \n- a flat\n\n\n\nApply soon.'), 'We offer:\n- 1,450 euros\n- a flat\n\nApply soon.')
+})
+
+Deno.test('a bracket, TBD or XX empties the description only when the writer did not use it', () => {
+  assertEquals(about('First team [second division].', 'Coach for the first team [second division]'), 'First team [second division].')
+  assertEquals(about('Pay TBD.', 'pay tbd'), 'Pay TBD.')
+  assertEquals(about('Season XX.', 'the XX season'), 'Season XX.')
+  assertEquals(about('Pay TBD.', 'Coach for the first team [second division]'), '')
+  assertEquals(about('Training on [days].', 'Coach, pay TBD'), '')
+})
+
+Deno.test('too long ends on a whole sentence or list item, never mid-word', () => {
+  const long = 'We train on Monday. '.repeat(120)
+  const cut = about(long)
+  assertEquals(cut.length <= DESCRIPTION_MAX && cut.endsWith('Monday.'), true)
+  assertEquals(cutAtSentence('- one thing\n- another thing\n- a third thing', 34), '- one thing\n- another thing')
+  assertEquals(cutAtSentence('word '.repeat(10).trim(), 23), 'word word word word')
+  assertEquals(cutAtSentence('It costs 1.500 euros. Yes.', 26), 'It costs 1.500 euros. Yes.')
+  assertEquals(cutAtSentence('x'.repeat(30), 20).length, 20)
 })
