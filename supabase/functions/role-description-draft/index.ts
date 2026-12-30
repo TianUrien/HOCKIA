@@ -31,7 +31,7 @@ import { checkUserRateLimit } from '../_shared/rate-limit.ts'
 import { recordAiUsage } from '../_shared/aiUsage.ts'
 import { captureException, setSentryUser } from '../_shared/sentry.ts'
 import { cleanRoleText, ROLE_DRAFT_SYSTEM, ROLE_DRAFT_TOOL, validateRoleDraft } from '../_shared/role-draft-from-text.ts'
-import { ROLE_REVISE_LIMIT_PER_DAY, ROLE_REVISE_SYSTEM, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage } from '../_shared/role-draft-revise.ts'
+import { ROLE_REVISE_LIMIT_PER_DAY, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage, roleReviseSystem } from '../_shared/role-draft-revise.ts'
 
 const MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6'
 const MAX_CHARS = 700
@@ -157,7 +157,7 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
       body: JSON.stringify({
         model: MODEL,
         max_tokens: 2000,
-        system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: withOutputLanguage(revise ? ROLE_REVISE_SYSTEM : ROLE_DRAFT_SYSTEM, lang) }],
+        system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: revise ? roleReviseSystem(lang) : withOutputLanguage(ROLE_DRAFT_SYSTEM, lang) }],
         tools: [ROLE_DRAFT_TOOL],
         tool_choice: { type: 'tool', name: ROLE_DRAFT_TOOL.name },
         messages: [{ role: 'user', content: revise ? roleReviseMessage(revise.current, text, today) : `Today is ${today.toISOString().slice(0, 10)}.\nThe club wrote:\n"""${text}"""` }],

@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { ROLE_REVISE_SYSTEM, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage } from './role-draft-revise.ts'
+import { KEEP_THEIR_WORDS, ROLE_REVISE_SYSTEM, roleReviseSystem, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage } from './role-draft-revise.ts'
 import { validateRoleDraft } from './role-draft-from-text.ts'
 
 const TODAY = new Date('2026-12-12T10:00:00Z')
@@ -55,4 +55,17 @@ Deno.test('a change never brings back the short-text rule, and says the rest sta
 Deno.test('the draft being checked keeps its lines and its own brackets', () => {
   const description = 'First team [second division].\n\n- 1,450 euros\n- a flat'
   assertEquals(currentRoleDraft({ type: 'coach', position: 'head_coach', description }, TODAY)?.description, description)
+})
+
+Deno.test('a change keeps the club\'s own words: that rule comes last, after the language rule, in both languages', () => {
+  for (const lang of ['en', 'es'] as const) {
+    const system = roleReviseSystem(lang)
+    assertEquals(system.endsWith(KEEP_THEIR_WORDS), true)
+    assertEquals(system.startsWith(ROLE_REVISE_SYSTEM), true)
+  }
+  const es = roleReviseSystem('es')
+  // The terms list is still there for what Hockia AI writes new, and it comes before.
+  assertEquals(es.indexOf('OUTPUT LANGUAGE') > 0 && es.indexOf('OUTPUT LANGUAGE') < es.indexOf(KEEP_THEIR_WORDS), true)
+  assertEquals(roleReviseSystem('en').includes('OUTPUT LANGUAGE'), false)
+  assertEquals(/porteras.*never "arqueras"/.test(KEEP_THEIR_WORDS), true)
 })
