@@ -29,6 +29,8 @@ vi.mock('@/components', () => ({ Header: () => null }))
 vi.mock('@/lib/trackDbEvent', () => ({ trackDbEvent: vi.fn() }))
 vi.mock('@/lib/analytics', () => ({ trackVacancyCreate: vi.fn() }))
 const invoke = vi.fn()
+const toasts: string[] = []
+vi.mock('@/lib/toast', () => ({ useToastStore: (sel: (s: unknown) => unknown) => sel({ addToast: (m: string) => { toasts.push(m) } }) }))
 vi.mock('@/lib/aiConsent', async (orig) => ({ ...(await orig<typeof import('@/lib/aiConsent')>()), ensureAiConsent: () => Promise.resolve(true), aiInvoke: (...a: unknown[]) => invoke(...a) }))
 
 import PostRoleScreen from '@/components/club/PostRoleScreen'
@@ -84,9 +86,15 @@ describe('About the opportunity keeps what the person wrote', () => {
     fireEvent.change(about(), { target: { value: MINE } })
     expect(screen.getByTestId('post-role-draft-ai').textContent).toBe('Improve my text')
     expect(screen.queryByTestId('post-role-own-text')).toBeNull()
-    invoke.mockResolvedValue({ data: { draft: aiDraft(AI) }, error: null })
+    let answer: (v: unknown) => void = () => {}
+    invoke.mockReturnValue(new Promise((res) => { answer = res }))
     fireEvent.click(screen.getByTestId('post-role-draft-ai'))
+    // While Hockia AI writes: it says so, and the text it will replace cannot be typed over.
+    await waitFor(() => expect(screen.getByTestId('post-role-draft-ai').textContent).toBe('Improving…'))
+    expect(about().readOnly).toBe(true)
+    answer({ data: { draft: aiDraft(AI) }, error: null })
     await waitFor(() => expect(about().value).toBe(AI))
+    expect(about().readOnly).toBe(false)
     const [name, opts] = invoke.mock.calls[0] as [string, { body: { mode: string; instruction: string; draft: { description: string }; answers?: unknown } }]
     expect(name).toBe('role-description-draft')
     expect(opts.body.mode).toBe('revise')
@@ -117,6 +125,7 @@ describe('About the opportunity keeps what the person wrote', () => {
     fireEvent.click(screen.getByTestId('post-role-draft-ai'))
     await waitFor(() => expect(screen.getByTestId('post-role-draft-ai').textContent).toBe('Improve my text'))
     expect(about().value).toBe(MINE)
+    expect(toasts.at(-1)).toBe('You have used today’s changes with Hockia AI. Your text stays as it is.')
     invoke.mockResolvedValue({ data: null, error: new Error('down') })
     fireEvent.click(screen.getByTestId('post-role-draft-ai'))
     await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2))

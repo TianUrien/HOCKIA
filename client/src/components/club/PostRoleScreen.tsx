@@ -46,7 +46,6 @@ import { AiQuestionCard, type AnswerResult } from '@/components/hockiaAi/AiQuest
 import { answerInstruction, answerRole, roleQuestions, takeRoleAnswer, type AiQuestion, type RoleQuestionKey } from '@/lib/aiQuestions'
 import { AiFilledBanner, AiFilledMark } from '@/components/hockiaAi/AiFilledMark'
 import { stillFilled } from '@/lib/aiFilled'
-import { tHockiaAi } from '@/i18n/ns/hockiaAi'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useHockiaAiSheet, type AiFillResult } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
@@ -105,6 +104,8 @@ export default function PostRoleScreen({ draftId }: Props) {
   const [aboutOpen, setAboutOpen] = useState(false)
   // The person's own text and Hockia AI's: one is on screen, the other is kept (lib/ownText).
   const [texts, setTexts] = useState<TwoTexts>(() => (start?.ai ? fromWords(start.ai.text, start.ai.draft.description) : OWN_ONLY))
+  const textsRef = useRef(texts)
+  textsRef.current = texts
   const [undo, setUndo] = useState<{ before: PostRoleDraft; texts: TwoTexts; after: PostRoleDraft } | null>(null)
   const startedAt = useRef(Date.now())
   const profile = useAuthStore((s) => s.profile)
@@ -251,6 +252,7 @@ export default function PostRoleScreen({ draftId }: Props) {
   const revise = async (instruction: string, take?: (cur: PostRoleDraft, ai: AiRoleDraft) => PostRoleDraft | null): Promise<AnswerResult> => {
     const base = draftRef.current
     if (!base) return 'failed'
+    const textsAsked = textsRef.current
     try {
       const { data, error } = await aiInvoke('role-description-draft', { body: { mode: 'revise', draft: draftToAi(base), instruction, locale: currentLanguage() } })
       if (error) throw error
@@ -271,8 +273,9 @@ export default function PostRoleScreen({ draftId }: Props) {
       touched.current = true
       setProblem(null)
       setDraft(next)
-      setTexts((x) => aiReplaces(x, base.description, next.description))
-      setUndo({ before: base, texts, after: next })
+      // Over the texts as they were when the change was asked: the answer is applied over that draft.
+      setTexts(aiReplaces(textsAsked, base.description, next.description))
+      setUndo({ before: base, texts: textsAsked, after: next })
       return 'done'
     } catch (err) {
       logger.error('[PostRole] revise failed', err)
@@ -594,7 +597,7 @@ export default function PostRoleScreen({ draftId }: Props) {
     setDrafting(true)
     try {
       if (improving) {
-        if ((await improveText()) === 'limit') addToast(tHockiaAi('revise.limit'), 'error')
+        if ((await improveText()) === 'limit') addToast(t('postRole.ai.improveLimit'), 'error')
         return
       }
       const { data, error } = await aiInvoke('role-description-draft', {
@@ -895,6 +898,8 @@ export default function PostRoleScreen({ draftId }: Props) {
         <div className="rounded-[16px] border border-line px-4 py-3">
           <textarea
             value={draft.description}
+            readOnly={drafting}
+            aria-busy={drafting}
             onChange={(e) => set('description', e.target.value.slice(0, DESCRIPTION_MAX))}
             placeholder={t('postRole.phone.aboutPlaceholder')}
             aria-label={t('postRole.form.about')}
@@ -903,9 +908,9 @@ export default function PostRoleScreen({ draftId }: Props) {
           />
           <div className="-mb-1 flex flex-wrap items-center gap-x-5">
           <button type="button" onClick={() => void draftWithAI()} disabled={drafting} className="flex min-h-11 items-center gap-1.5 text-secondary font-semibold text-brand-primary disabled:opacity-50" data-testid="post-role-draft-ai">
-            {drafting ? t('postRole.ai.drafting') : improving ? t('postRole.ai.improve') : t('postRole.ai.draft')}
+            {drafting ? (improving ? t('postRole.ai.improving') : t('postRole.ai.drafting')) : improving ? t('postRole.ai.improve') : t('postRole.ai.draft')}
           </button>
-          {switchable && <OwnTextLink shown={texts.shown} onSwitch={showOther} />}
+          {switchable && !drafting && <OwnTextLink shown={texts.shown} onSwitch={showOther} />}
           </div>
         </div>
       </Section>
@@ -1181,6 +1186,8 @@ export default function PostRoleScreen({ draftId }: Props) {
             <Section label={t('postRole.form.about')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
               <textarea
                 value={draft.description}
+                readOnly={drafting}
+                aria-busy={drafting}
                 onChange={(e) => set('description', e.target.value.slice(0, DESCRIPTION_MAX))}
                 placeholder={t('postRole.form.aboutPlaceholder')}
                 aria-label={t('postRole.form.about')}
@@ -1191,9 +1198,9 @@ export default function PostRoleScreen({ draftId }: Props) {
               <div className="mt-1 flex flex-wrap items-center gap-x-5">
               <button type="button" onClick={() => void draftWithAI()} disabled={drafting} className="flex min-h-11 items-center gap-1.5 text-secondary font-semibold text-hockia-primary disabled:opacity-50">
                 <Sparkles className="h-4 w-4" strokeWidth={2} />
-                {drafting ? t('postRole.ai.drafting') : improving ? t('postRole.ai.improve') : t('postRole.ai.draft')}
+                {drafting ? (improving ? t('postRole.ai.improving') : t('postRole.ai.drafting')) : improving ? t('postRole.ai.improve') : t('postRole.ai.draft')}
               </button>
-              {switchable && <OwnTextLink shown={texts.shown} onSwitch={showOther} />}
+              {switchable && !drafting && <OwnTextLink shown={texts.shown} onSwitch={showOther} />}
               </div>
             </Section>
             )}

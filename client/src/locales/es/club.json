@@ -646,6 +646,8 @@
     },
     "ai": {
       "drafting": "Redactando…",
+      "improving": "Mejorando…",
+      "improveLimit": "Ya usaste los cambios de hoy con Hockia AI. Tu texto queda como está.",
       "improve": "Mejorar mi texto",
       "useMine": "Volver a mi texto",
       "useAi": "Usar el texto de Hockia AI",
