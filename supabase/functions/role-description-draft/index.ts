@@ -31,6 +31,7 @@ import { checkUserRateLimit } from '../_shared/rate-limit.ts'
 import { recordAiUsage } from '../_shared/aiUsage.ts'
 import { captureException, setSentryUser } from '../_shared/sentry.ts'
 import { cleanRoleText, ROLE_DRAFT_SYSTEM, ROLE_DRAFT_TOOL, validateRoleDraft } from '../_shared/role-draft-from-text.ts'
+import { keepTheirWords } from '../_shared/keep-their-words.ts'
 import { ROLE_REVISE_LIMIT_PER_DAY, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage, roleReviseSystem } from '../_shared/role-draft-revise.ts'
 
 const MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6'
@@ -61,7 +62,7 @@ Deno.serve(async (req) => {
     const p = prof as { role?: string; full_name?: string | null; mens_league_division?: string | null; womens_league_division?: string | null } | null
     if (!p || (p.role !== 'club' && p.role !== 'coach')) return json({ error: 'forbidden' }, 403)
 
-    let body: { answers?: unknown; mode?: unknown; text?: unknown; locale?: unknown; draft?: unknown; instruction?: unknown }
+    let body: { answers?: unknown; mode?: unknown; text?: unknown; locale?: unknown; draft?: unknown; instruction?: unknown; keepWords?: unknown }
     try {
       body = (await req.json()) as typeof body
     } catch {
@@ -72,7 +73,7 @@ Deno.serve(async (req) => {
       return await draftFromText(supabase, userId, cleanRoleText(body.text), json, lang)
     }
     if (body?.mode === 'revise') {
-      return await reviseDraft(supabase, userId, body.draft, cleanRoleInstruction(body.instruction), json, lang)
+      return await reviseDraft(supabase, userId, body.draft, cleanRoleInstruction(body.instruction), json, lang, body.keepWords === true)
     }
     const answers: Answers = sanitizeAnswers(body?.answers)
     // A coach's profile name is the person's, never the club's.
@@ -138,7 +139,7 @@ Deno.serve(async (req) => {
 
 type Json = (body: unknown, status?: number) => Response
 
-async function draftFromText(supabase: ReturnType<typeof getServiceClient>, userId: string, text: string, json: Json, lang: MemberLanguage = 'en', revise?: { current: Record<string, unknown> }): Promise<Response> {
+async function draftFromText(supabase: ReturnType<typeof getServiceClient>, userId: string, text: string, json: Json, lang: MemberLanguage = 'en', revise?: { current: Record<string, unknown>; keepWords?: boolean }): Promise<Response> {
   if (text.length < (revise ? 2 : 3)) return json({ error: revise ? 'instruction_required' : 'text_required' }, 400)
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
   if (!apiKey) return json({ draft: null, reason: 'unavailable' })
@@ -173,7 +174,10 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
     const call = data.content.find((c) => c.type === 'tool_use' && c.name === ROLE_DRAFT_TOOL.name)
     if (!call) throw new Error('no tool call')
     const draft = validateRoleDraft(call.input, today, revise ? `${text}\n${String(revise.current.description ?? '')}` : text)
-    return json({ draft: revise ? keepSetFields(draft, revise.current) : draft, source: 'ai' })
+    const out = revise ? keepSetFields(draft, revise.current) : draft
+    // "Improve my text": the club's own words come back wherever another word took their place.
+    if (revise?.keepWords && typeof revise.current.description === 'string') out.description = keepTheirWords(revise.current.description, out.description)
+    return json({ draft: out, source: 'ai' })
   } catch (err) {
     console.error('[role-description-draft] from_text', String(err))
     return json({ draft: null, reason: 'unavailable' })
@@ -193,8 +197,8 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
 }
 
 /** mode 'revise': the from_text path with the draft being checked and the club's change. */
-function reviseDraft(supabase: ReturnType<typeof getServiceClient>, userId: string, rawDraft: unknown, instruction: string, json: Json, lang: MemberLanguage): Promise<Response> {
+function reviseDraft(supabase: ReturnType<typeof getServiceClient>, userId: string, rawDraft: unknown, instruction: string, json: Json, lang: MemberLanguage, keepWords = false): Promise<Response> {
   const current = currentRoleDraft(rawDraft, new Date())
   if (!current) return Promise.resolve(json({ error: 'draft_required' }, 400))
-  return draftFromText(supabase, userId, instruction, json, lang, { current })
+  return draftFromText(supabase, userId, instruction, json, lang, { current, keepWords })
 }

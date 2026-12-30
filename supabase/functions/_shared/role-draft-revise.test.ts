@@ -68,7 +68,8 @@ Deno.test('a change keeps the club\'s own words: that rule comes last, after the
   // The terms list is still there for what Hockia AI writes new, and it comes before.
   assertEquals(es.indexOf('OUTPUT LANGUAGE') > 0 && es.indexOf('OUTPUT LANGUAGE') < es.indexOf(KEEP_THEIR_WORDS), true)
   assertEquals(roleReviseSystem('en').includes('OUTPUT LANGUAGE'), false)
-  assertEquals(/porteras.*never "arqueras"/.test(KEEP_THEIR_WORDS), true)
+  assertEquals(KEEP_THEIR_WORDS.includes('A word you would not choose is not a misspelled word.'), true)
+  assertEquals(KEEP_THEIR_WORDS.includes('things the club only listed stay listed'), true)
 })
 
 Deno.test('for a change, the Spanish rule no longer orders our terms over the club\'s words; every other prompt keeps the order', () => {
@@ -82,8 +83,10 @@ Deno.test('for a change, the Spanish rule no longer orders our terms over the cl
   // If the shared rule is ever reworded, this fails instead of the softer wording silently not applying.
   const shared = withOutputLanguage('x', 'es')
   assertEquals(shared.includes('For field hockey words use exactly the terms listed below.') && shared.includes('- Terms (use exactly these):'), true)
+  assertEquals(shared.includes('Never voseo ("podés", "revisá", "tenés") and never "usted".'), true)
+  assertEquals(es.includes('keeps its own form in what it wrote'), true)
 })
 
 Deno.test('the change message says whose words the description holds', () => {
-  assertEquals(roleReviseMessage({ description: 'x' }, 'pay is 1,600', new Date('2027-01-02')).endsWith('do not replace any of them with a term you prefer.'), true)
+  assertEquals(roleReviseMessage({ description: 'x' }, 'pay is 1,600', new Date('2027-01-02')).includes('do not replace any of them with a term you prefer, and keep its form of address'), true)
 })

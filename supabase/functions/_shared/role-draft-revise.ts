@@ -29,19 +29,24 @@ export const ROLE_REVISE_SYSTEM = [
  */
 export const KEEP_THEIR_WORDS = [
   'One rule above all the others, the language rules and the terms list included:',
-  'every word of the description that the club wrote stays exactly as the club wrote it, unless the club asks to change that very word or it is misspelled. That covers its hockey words (a club that writes "porteras", "ayudante" or "equipo masculino" reads the same words back, never "arqueras", "asistente" or "Caballeros"), its regional words, its form of address, its brackets and its punctuation.',
+  'every word of the description that the club wrote stays exactly as the club wrote it, unless the club asks to change that very word or it is misspelled. That covers its hockey words, its regional and informal words, its short forms, its form of address and its brackets. A word you would not choose is not a misspelled word.',
+  'Spelling, accents, capitals and punctuation are yours to correct, and a text with no punctuation gets its sentences. Never add a connecting word that decides something the club left open: things the club only listed stay listed, with commas.',
   'The language rules and the terms list apply only to sentences you write new.',
 ].join(' ')
 
 /**
  * The Spanish output rule for a change. As written for every other prompt it
- * says "use exactly the terms listed", and a line added after it did not win:
- * "porteras" still came back as "arqueras" in three rounds of three. So the
- * two sentences that give the order are reworded here, at the source.
+ * says "use exactly the terms listed", and a line added after it did not win
+ * in three rounds of three on staging. So the sentences that give the order are
+ * reworded here, at the source. No example word is given on purpose: the tries
+ * must show the rule holds for words it never names (_shared/keep-their-words.ts
+ * is the guard for the ones the model still swaps).
  */
 const TERMS_ORDER: [string, string][] = [
   ['For field hockey words use exactly the terms listed below.', 'For field hockey words in a sentence you write new, use the terms listed below. A word the club wrote is never replaced by one of them.'],
-  ['- Terms (use exactly these):', '- Terms (only for sentences you write new; never to replace a word the club wrote, so "porteras" stays "porteras" and "ayudante" stays "ayudante"):'],
+  // "Never voseo" is Hockia AI's own voice, not a correction to make in the club's text.
+  ['Never voseo ("podés", "revisá", "tenés") and never "usted".', 'In sentences you write new, never voseo ("podés", "revisá", "tenés") and never "usted". A club that writes in voseo, in "vosotros" or in "usted" keeps its own form in what it wrote: fix its accents, never change the person of its verbs.'],
+  ['- Terms (use exactly these):', '- Terms (only for sentences you write new; never to replace a word the club wrote):'],
 ]
 export function reviseOutputLanguage(system: string, lang: MemberLanguage): string {
   let out = withOutputLanguage(system, lang)
@@ -71,7 +76,7 @@ export function currentRoleDraft(raw: unknown, today: Date): Record<string, unkn
 export const cleanRoleInstruction = (v: unknown): string => cleanRoleText(v).slice(0, INSTRUCTION_MAX)
 
 export function roleReviseMessage(current: Record<string, unknown>, instruction: string, today: Date): string {
-  return `Today is ${today.toISOString().slice(0, 10)}.\nThe form as the club is checking it:\n${JSON.stringify(current)}\nThe club asks to change:\n"""${instruction.replace(/"{3,}/g, '"')}"""\nEvery word already in the description stays as the club wrote it, unless the change asks for that very word: do not replace any of them with a term you prefer.`
+  return `Today is ${today.toISOString().slice(0, 10)}.\nThe form as the club is checking it:\n${JSON.stringify(current)}\nThe club asks to change:\n"""${instruction.replace(/"{3,}/g, '"')}"""\nEvery word already in the description stays as the club wrote it, unless the change asks for that very word: do not replace any of them with a term you prefer, and keep its form of address (vos, tú, vosotros, usted) as written, with the accents that form takes.`
 }
 
 /**
