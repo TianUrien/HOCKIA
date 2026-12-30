@@ -66,13 +66,29 @@ export const ROLE_DRAFT_TOOL = {
       pay: { type: ['string', 'null'], enum: [...PAY, null] },
       package: { type: 'array', items: { type: 'string', enum: [...PACKAGE] } },
       eu_passport: { type: ['boolean', 'null'], description: 'true only when the club asks for an EU passport' },
-      description: { type: ['string', 'null'], description: '"About the role": short sentences as the club ("we"), only facts the club gave, and all of them.' },
+      description: { type: ['string', 'null'], description: '"About the role": short sentences as the club ("we"), only facts the club gave, and all of them: amounts, dates, requirements, benefits and how to apply included.' },
       city: { type: ['string', 'null'], description: 'The city where the role is, only when the club names one ("in London" → "London"). null otherwise; never the club\'s home city unless written.' },
       country: { type: ['string', 'null'], description: 'Country of that city in English. For the UK use England, Scotland, Wales or Northern Ireland. null when no city is named.' },
     },
     required: ['type'],
   },
 } as const
+
+/** Only for a first text. A change to a draft is one sentence too, and must never shorten the draft. */
+export const SHORT_TEXT_RULE =
+  'When the club wrote one or two sentences, 3–5 short sentences under 600 characters are enough.'
+
+/**
+ * A long text is a finished advert, not a hint: people read what it says before
+ * they apply. The first version summarised it and lost the pay, the
+ * requirements and the interview dates (staging, 2026-12-30).
+ */
+export const LONG_TEXT_RULE = [
+  'When the club wrote more than that, the description is NOT a summary: rewrite the whole text in order, up to 1,900 characters, and lose nothing.',
+  'Write short paragraphs with an empty line between them. Where the club wrote a list, write a list: one item per line, starting with "- ".',
+  'Go through it line by line and keep every amount of money, date, time, day, number, requirement (experience, certificates, languages, passport), benefit, person on the staff, and how and when to apply or be interviewed.',
+  'A field on the form holds less than the words: "paid" does not say 1,000 euros a month, "housing" does not say it is shared. So say it in the description too, even when the field is filled.',
+].join(' ')
 
 export const ROLE_DRAFT_SYSTEM = [
   'You help a field hockey club post a role on Hockia by filling the form from what the club wrote.',
@@ -81,7 +97,10 @@ export const ROLE_DRAFT_SYSTEM = [
   'Players: goalkeeper, defender (full back, centre back, left/right back, sweeper), midfielder, forward (striker, winger).',
   'Under-18 player roles do not exist: a player role is Men, Women or Mixed only.',
   'Write the title in sentence case: capital first letter and proper names only ("Goalkeeper for our women\'s first team", not "Women\'s First Team").',
-  'The description is "About the role": first person plural, warm and plain, 3–5 short sentences, under 600 characters, no emoji, no placeholders. When the club wrote more than that, keep every fact it gave and use up to 1,500 characters.',
+  'The description is "About the role": first person plural, warm and plain, no emoji, no placeholders of your own. If the club itself wrote "TBD" or put something in brackets, keep it.',
+  SHORT_TEXT_RULE,
+  LONG_TEXT_RULE,
+  'duration: only when the club names a length that is one of the options, or says the role is permanent. A contract with an end date is not permanent: leave duration null and write both dates in the description.',
   'The writer may be a coach recruiting for the club. "The club" here means whoever wrote; never present the coach as the opening.',
   'Location: fill city and country only when the club names a city. Otherwise leave both null; the form uses the club profile.',
   'Never use em dashes (—) in your answers; use a period, a colon, a comma or parentheses.',
@@ -92,6 +111,26 @@ const pick = <T extends string>(v: unknown, allowed: readonly T[]): T | null =>
   typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : null
 const pickAll = <T extends string>(v: unknown, allowed: readonly T[]): T[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is T => typeof x === 'string' && (allowed as readonly string[]).includes(x)))] : []
+
+/** Spaces tidied, line breaks kept: a list reads as a list, paragraphs stay apart. */
+const lines = (v: unknown): string =>
+  typeof v === 'string' ? v.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim() : ''
+
+/** At most `max` characters, ending with a whole sentence or list item rather than mid-word. */
+export function cutAtSentence(text: string, max: number): string {
+  if (text.length <= max) return text
+  const head = text.slice(0, max + 1)
+  let end = 0
+  for (const m of head.matchAll(/[.!?…](?=\s)|\n/g)) end = m[0] === '\n' ? m.index : m.index + 1
+  // Nothing to end on in the second half: a word is the best there is.
+  if (end < max / 2) end = Math.max(head.lastIndexOf(' '), 0) || max
+  return text.slice(0, end).trim()
+}
+
+/** Signs of a gap left for somebody to fill in. */
+const PLACEHOLDERS = [/[[\]]/, /[{}]/, /_{2,}/, /\bTBD\b/i, /\bXX+\b/i]
+/** True when the draft has a placeholder the writer did not write. */
+const inventedPlaceholder = (text: string, words: string) => PLACEHOLDERS.some((p) => p.test(text) && !p.test(words))
 
 /** A city or country name: plain text, no digits or markup, else null. */
 function place(v: unknown): string | null {
@@ -109,13 +148,17 @@ export function validStart(v: unknown, today: Date): string | null {
   return v >= min && v <= maxD.toISOString().slice(0, 10) ? v : null
 }
 
-/** Check the model's tool input against the form's vocabularies. */
-export function validateRoleDraft(raw: unknown, today = new Date()): RoleDraftFromText {
+/**
+ * Check the model's tool input against the form's vocabularies. `words` is what
+ * the writer wrote: a bracket or a "TBD" of theirs stays, one the model adds
+ * empties the description.
+ */
+export function validateRoleDraft(raw: unknown, today = new Date(), words = ''): RoleDraftFromText {
   const r = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>
   const type = r.type === 'coach' ? 'coach' : 'player'
   const position = pick(r.position, type === 'player' ? PLAYER_POSITIONS : COACH_POSITIONS)
   const team = pick(r.team, type === 'player' ? PLAYER_TEAMS : COACH_TEAMS)
-  const description = str(r.description, DESCRIPTION_MAX)
+  const description = cutAtSentence(lines(r.description), DESCRIPTION_MAX)
   const city = place(r.city)
   return {
     type,
@@ -130,14 +173,14 @@ export function validateRoleDraft(raw: unknown, today = new Date()): RoleDraftFr
     package: pickAll(r.package, PACKAGE),
     euPassport: r.eu_passport === true,
     // Same no-placeholder rule as "Draft it with Hockia AI".
-    description: /[[\]{}]|_{2,}|\bTBD\b|\bXX+\b/i.test(description) ? '' : description,
+    description: inventedPlaceholder(description, words) ? '' : description,
     // A country without a city says nothing the profile doesn't: both or neither.
     city,
     country: city ? place(r.country) : null,
   }
 }
 
-/** The club's sentence, cleaned and capped. Empty → nothing to draft. */
+/** The club's words, cleaned and capped. Line breaks stay: a list reads as a list. Empty → nothing to draft. */
 export function cleanRoleText(v: unknown): string {
-  return str(v, TEXT_MAX)
+  return lines(v).slice(0, TEXT_MAX)
 }

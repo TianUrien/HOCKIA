@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage } from './role-draft-revise.ts'
+import { ROLE_REVISE_SYSTEM, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage } from './role-draft-revise.ts'
 import { validateRoleDraft } from './role-draft-from-text.ts'
 
 const TODAY = new Date('2026-12-12T10:00:00Z')
@@ -45,4 +45,14 @@ Deno.test('a start the club gives fills the empty start; a changed value is the 
   const out = keepSetFields(model, current)
   assertEquals(out.startDate, '2027-03-01')
   assertEquals(out.pay, 'either')
+})
+
+Deno.test('a change never brings back the short-text rule, and says the rest stays', () => {
+  assertEquals(/600 characters|one or two sentences|more than that/.test(ROLE_REVISE_SYSTEM), false)
+  assertEquals(ROLE_REVISE_SYSTEM.includes('copy the rest word for word'), true)
+})
+
+Deno.test('the draft being checked keeps its lines and its own brackets', () => {
+  const description = 'First team [second division].\n\n- 1,450 euros\n- a flat'
+  assertEquals(currentRoleDraft({ type: 'coach', position: 'head_coach', description }, TODAY)?.description, description)
 })
