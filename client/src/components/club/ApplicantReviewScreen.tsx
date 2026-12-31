@@ -583,7 +583,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   </div>
                 )}
                 {onRoad && (
-                  <div className="flex items-center gap-2.5" data-testid="road-bar">
+                  <div className="flex flex-wrap items-center gap-2.5" data-testid="road-bar">
                     {menu.length > 0 && (
                       <button type="button" onClick={() => setSheet('menu')} aria-label={t('applicantReview.moreActions')} className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-1 hover:bg-surface-muted" data-testid="road-more">
                         <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
@@ -591,8 +591,8 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                     )}
                     <button type="button" onClick={() => void message()} className="flex h-[52px] shrink-0 items-center justify-center rounded-full bg-surface-subtle px-5 text-[16px] font-semibold text-ink-1 hover:bg-surface-muted">{t('applicantReview.message')}</button>
                     {mainAction ? (
-                      <button type="button" onClick={() => setSheet(mainAction === 'mark_signed' ? 'sign' : 'offer')} disabled={mainAction === 'edit_offer' && !liveOffer} className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-hockia-primary px-3 text-[16px] font-semibold text-white disabled:opacity-60" data-testid="road-main">
-                        <span className="truncate">{mainAction === 'make_offer' ? t('applicantReview.road.makeOffer') : mainAction === 'edit_offer' ? t('applicantReview.road.editOffer') : t('applicantReview.road.markSigned')}</span>
+                      <button type="button" onClick={() => setSheet(mainAction === 'mark_signed' ? 'sign' : 'offer')} disabled={mainAction === 'edit_offer' && !liveOffer} className="flex h-[52px] min-w-fit flex-1 items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-5 text-[16px] font-semibold text-white disabled:opacity-60" data-testid="road-main">
+                        <span>{mainAction === 'make_offer' ? t('applicantReview.road.makeOffer') : mainAction === 'edit_offer' ? t('applicantReview.road.editOffer') : t('applicantReview.road.markSigned')}</span>
                       </button>
                     ) : waitingLine ? (
                       <span className="flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-[20px] bg-surface-grouped px-3 py-1.5 text-center text-secondary font-semibold leading-[17px] text-ink-2" data-testid="road-waiting">{waitingLine}</span>
