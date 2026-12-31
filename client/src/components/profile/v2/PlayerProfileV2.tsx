@@ -62,6 +62,7 @@ import { useGoalPending } from '@/hooks/useMemberGoal'
 import { type ActionBarButton } from './ProfileActionBar'
 import { ProfileLayout } from './ProfileLayout'
 import { Chip, CommentsPreview, FacesRow, FactTile, PostsPhotosGrid, RoleRow, Section, type GridTile } from './ProfileSections'
+import { OtherSpecializationsTile } from './OtherSpecializationsTile'
 import { safeVideoHref, videoPlatformLabel, videoThumbnailUrl, videoLinkSite } from '@/lib/videoUrlValidator'
 import { rememberOpenedPost } from '@/lib/openedPost'
 import { useProfileT } from '@/i18n/ns/profile'
@@ -556,6 +557,8 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
             onClick={profile.current_world_club_id ? () => navigate(claimedClub.data ? `/clubs/id/${claimedClub.data}` : `/world/clubs/${profile.current_world_club_id}`) : undefined}
           />
         )}
+        {/* A coach's other specializations: only when there are more than the main one. */}
+        <OtherSpecializationsTile fact={coachSpec} />
         {/* Figma 189:61: nationalities, passports & permits full width, never truncated; permit lines follow the viewer rules in lib/keyFacts. */}
         {passport && (
           <NationalitiesTile

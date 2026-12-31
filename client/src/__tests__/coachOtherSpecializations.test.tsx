@@ -10,6 +10,7 @@ import { buildCoachKeyFacts } from '@/lib/keyFacts'
 import { buildInitialFormData } from '@/lib/profileEditForm'
 import { PUBLIC_PROFILE_FIELDS_LIST } from '@/lib/publicProfileFields'
 import { OtherSpecializationsField } from '@/components/profile/OtherSpecializationsField'
+import { OtherSpecializationsTile } from '@/components/profile/v2/OtherSpecializationsTile'
 import type { Profile } from '@/lib/supabase'
 import esEnums from '@/locales/es/enums.json'
 import esProfile from '@/locales/es/profile.json'
@@ -52,12 +53,13 @@ describe('the list that is saved and shown', () => {
 })
 
 describe('the profile\'s second line', () => {
-  const facts = (over: Record<string, unknown>, viewer: 'owner' | 'visitor' = 'visitor') =>
-    buildCoachKeyFacts({ specialization: 'head_coach', categories: null, currentRole: null, currentClubName: null, openToCoach: false, passports: [], age: null, ...over } as unknown as Parameters<typeof buildCoachKeyFacts>[0], { viewer } as Parameters<typeof buildCoachKeyFacts>[1])
+  const facts = (over: Record<string, unknown>, viewer: 'owner' | 'recruiter' | 'public' = 'public') =>
+    buildCoachKeyFacts({ specialization: 'head_coach', categories: null, currentRole: null, currentClubName: null, openToCoach: false, passports: [], age: null, ...over } as unknown as Parameters<typeof buildCoachKeyFacts>[0], { viewer })
       .find((f) => f.id === 'specialization')!
-  it('"Also: goalkeepers, youth", for visitors and for the owner, in the fixed order', () => {
+  it('"Also: goalkeepers, youth", for visitors, clubs and the owner, in the fixed order', () => {
     expect(facts({ otherSpecializations: ['youth_coach', 'goalkeeper_coach'] }).detail).toBe('Also: goalkeepers, youth')
     expect(facts({ otherSpecializations: ['youth_coach', 'goalkeeper_coach'] }, 'owner').detail).toBe('Also: goalkeepers, youth')
+    expect(facts({ otherSpecializations: ['youth_coach', 'goalkeeper_coach'] }, 'recruiter').detail).toBe('Also: goalkeepers, youth')
     expect(facts({ otherSpecializations: ['strength_conditioning'] }).detail).toBe('Also: strength and conditioning')
   })
   it('in Spanish', async () => {
@@ -116,10 +118,11 @@ describe('the field in Edit profile', () => {
     fireEvent.click(rest)
     expect(screen.getByTestId('saved').textContent).toBe('goalkeeper_coach,youth_coach')
     expect(screen.getByRole('status').textContent).toBe('You picked 2. To change, take one off.')
-    // Taking one off frees the rest and clears the line.
+    expect(screen.queryByText('Up to 2. They show on your profile after the main one.')).toBeNull()
+    // Taking one off frees the rest and the help comes back in the same line.
     fireEvent.click(screen.getByText('Youth'))
     expect((screen.getByText('Assistant') as HTMLButtonElement).disabled).toBe(false)
-    expect(screen.getByRole('status').textContent).toBe('')
+    expect(screen.getByRole('status').textContent).toBe('Up to 2. They show on your profile after the main one.')
   })
   it('a stale value (the main one, an unknown one) is not shown as picked', () => {
     render(<OtherSpecializationsField main="youth_coach" value={['youth_coach', 'whatever', 'head_coach']} onChange={() => {}} labelClassName="l" helpClassName="h" />)
@@ -132,5 +135,24 @@ describe('the field in Edit profile', () => {
     expect(screen.getByRole('group', { name: 'Otras especialidades' })).toBeTruthy()
     expect(screen.getByText('Arqueros/as')).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('Elegiste 2. Para cambiar, quita una.')
+  })
+})
+
+describe('the tile on the profile', () => {
+  const spec = (over: Record<string, unknown>) =>
+    buildCoachKeyFacts({ specialization: 'head_coach', categories: null, currentRole: null, currentClubName: null, openToCoach: false, passports: [], age: null, ...over } as unknown as Parameters<typeof buildCoachKeyFacts>[0], { viewer: 'public' })
+      .find((f) => f.id === 'specialization')
+  it('shows the main one with the others under it', () => {
+    render(<OtherSpecializationsTile fact={spec({ otherSpecializations: ['strength_conditioning', 'performance_analyst'] })} />)
+    const tile = screen.getByTestId('profile-other-specializations')
+    expect(tile.textContent).toBe('SpecializationHead coachAlso: strength and conditioning, performance analysis')
+  })
+  it('is not there with only a main one, with none, or for somebody who is not a coach', () => {
+    const { container, rerender } = render(<OtherSpecializationsTile fact={spec({})} />)
+    expect(container.innerHTML).toBe('')
+    rerender(<OtherSpecializationsTile fact={spec({ specialization: null, otherSpecializations: ['youth_coach'] })} />)
+    expect(container.innerHTML).toBe('')
+    rerender(<OtherSpecializationsTile fact={undefined} />)
+    expect(container.innerHTML).toBe('')
   })
 })

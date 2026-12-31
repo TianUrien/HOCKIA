@@ -15,8 +15,8 @@ import { useProfileEditT } from '@/i18n/ns/profileEdit'
  * - Hidden while there is no main one (the list is then saved empty).
  * - The main one is not offered; picking it as the main one elsewhere takes
  *   it out of the list (the caller tidies on change and on save).
- * - At two, the rest cannot be picked: they stay readable (ink-3), and one
- *   line says how to change. The line is a live region, so it is announced.
+ * - At two, the rest cannot be picked: they stay readable (ink-3), and the
+ *   help line says how to change instead. It is a live region.
  * - Chips keep one width whether picked or not: no check inside.
  */
 export function OtherSpecializationsField({ main, value, onChange, labelClassName, helpClassName }: {
@@ -38,7 +38,9 @@ export function OtherSpecializationsField({ main, value, onChange, labelClassNam
   return (
     <div data-testid="other-specializations">
       <p id={labelId} className={labelClassName}>{t('modalCoach.otherSpecializations')}</p>
-      <p id={helpId} className={helpClassName}>{t('modalCoach.otherSpecializationsHelp')}</p>
+      {/* One line, in one place: the help, or how to change once two are picked.
+          A live region, so the change is announced and nothing below jumps. */}
+      <p id={helpId} role="status" className={helpClassName}>{full ? t('modalCoach.otherSpecializationsFull') : t('modalCoach.otherSpecializationsHelp')}</p>
       <div role="group" aria-labelledby={labelId} aria-describedby={helpId} className="flex flex-wrap gap-2">
         {OTHER_SPECIALIZATION_VALUES.filter((v) => v !== main).map((v) => {
           const on = picked.includes(v)
@@ -61,7 +63,6 @@ export function OtherSpecializationsField({ main, value, onChange, labelClassNam
           )
         })}
       </div>
-      <p role="status" className={cn(helpClassName, 'mt-2', !full && 'sr-only')}>{full ? t('modalCoach.otherSpecializationsFull') : ''}</p>
     </div>
   )
 }
