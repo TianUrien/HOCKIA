@@ -46,6 +46,8 @@ export interface PostRoleDraft {
    *  roles). Not editable here, but written back so editing never drops them. */
   otherBenefits: string[]
   euPassport: boolean
+  /** "EU passport or a visa": shown, never enforced. Never true with euPassport (see passportAnswer). */
+  visaOk: boolean
   description: string
   /** Optional cover photo (opportunities.cover_url, public URL in role-covers); null = generated cover in the club's colours. */
   coverUrl: string | null
@@ -342,6 +344,7 @@ export function emptyDraft(defaults: ClubDefaults): PostRoleDraft {
     customBenefits: [],
     otherBenefits: [],
     euPassport: false,
+    visaOk: false,
     description: '',
     coverUrl: null,
     organizationName: defaults.organizationName?.trim() ?? '',
@@ -375,6 +378,7 @@ export function draftFromRow(v: Vacancy): PostRoleDraft {
     customBenefits: v.custom_benefits ?? [],
     otherBenefits: (v.benefits ?? []).filter((b) => !(PACKAGE_KEYS as readonly string[]).includes(b)),
     euPassport: v.eu_passport_required ?? false,
+    visaOk: !(v.eu_passport_required ?? false) && (v.work_visa_ok ?? false),
     description: v.description ?? '',
     coverUrl: v.cover_url ?? null,
     organizationName: v.organization_name ?? '',
@@ -446,6 +450,7 @@ export function draftToRow(d: PostRoleDraft, clubId: string, status: 'draft' | '
     benefits: [...d.benefits, ...(d.otherBenefits ?? []).filter((b) => !d.benefits.includes(b))],
     custom_benefits: d.customBenefits,
     eu_passport_required: d.euPassport,
+    work_visa_ok: !d.euPassport && d.visaOk,
     description: d.description.trim().slice(0, DESCRIPTION_MAX) || null,
     cover_url: d.coverUrl,
     organization_name: d.organizationName.trim() || null,
@@ -501,6 +506,28 @@ export function checkStepCopy(type: RoleType): { sub: string; checklistTitle: st
  */
 export function levelHint(type: RoleType): string {
   return type === 'player' ? tClub('postRoleLib.levelHint.player') : tClub('postRoleLib.levelHint.coach')
+}
+
+/**
+ * "Passport or visa": one answer of three, always set. The database keeps it as
+ * two booleans that are never both true (20270121100000): "EU passport only"
+ * is the rule that refuses people; "EU passport or a visa" refuses nobody and
+ * asks the applicant to say which one they have.
+ */
+export type PassportAnswer = 'any' | 'eu_or_visa' | 'eu_only'
+export const PASSPORT_ANSWERS: PassportAnswer[] = ['any', 'eu_or_visa', 'eu_only']
+export function passportAnswer(d: { euPassport: boolean; visaOk?: boolean }): PassportAnswer {
+  return d.euPassport ? 'eu_only' : d.visaOk ? 'eu_or_visa' : 'any'
+}
+export function withPassportAnswer<T extends { euPassport: boolean; visaOk: boolean }>(d: T, answer: PassportAnswer): T {
+  return { ...d, euPassport: answer === 'eu_only', visaOk: answer === 'eu_or_visa' }
+}
+/** The same answer read from a saved opportunity. An installed app's row has no visa answer: "any" or "EU only". */
+export function passportAnswerOf(v: { eu_passport_required?: boolean | null; work_visa_ok?: boolean | null } | null | undefined): PassportAnswer {
+  return passportAnswer({ euPassport: v?.eu_passport_required === true, visaOk: v?.work_visa_ok === true })
+}
+export function passportAnswerCopy(answer: PassportAnswer): { title: string; help: string } {
+  return { title: tClub(`postRoleLib.passport.${answer}.title`), help: tClub(`postRoleLib.passport.${answer}.help`) }
 }
 
 /** Step 2 ("The offer") hints, in the words of who the role is for. */
@@ -562,6 +589,8 @@ export function hardnessFootnote(d: PostRoleDraft): string {
   if (must.length) parts.push(tClub('postRoleLib.footnote.mustHave', { items: must.join(', ') }))
   if (always.length) parts.push(tClub('postRoleLib.footnote.alwaysRequired', { items: always.join(', ') }))
   if (must.length || always.length) parts.push(player ? tClub('postRoleLib.footnote.restRanksPlayers') : tClub('postRoleLib.footnote.restRanksCoaches'))
+  // "EU passport or a visa" with no must: "everything here ranks them" would not be true of it.
+  else if (d.visaOk) parts.push(tClub('postRoleLib.passport.eu_or_visa.help'))
   else parts.push(player ? tClub('postRoleLib.footnote.nothingBlocksPlayers') : tClub('postRoleLib.footnote.nothingBlocksCoaches'))
   return parts.join(' ')
 }

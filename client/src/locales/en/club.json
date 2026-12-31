@@ -101,6 +101,11 @@
       "playerRelocation": "Housing and flights",
       "playerAbout": "A few lines about the team and the season"
     },
+    "passport": {
+      "any": { "title": "Any", "help": "No particular passport is needed." },
+      "eu_or_visa": { "title": "EU passport or a visa", "help": "Anyone can apply. We ask them to say which one they have." },
+      "eu_only": { "title": "EU passport only", "help": "Nobody else can apply." }
+    },
     "footnote": {
       "availableFromStart": "available from the start date",
       "basedIn": "based in {{city}}",
@@ -620,6 +625,7 @@
       "addCity": "Add a city",
       "pay": "Pay",
       "package": "Package",
+      "passportOrVisa": "Passport or visa",
       "euPassport": "EU passport required",
       "about": "About the opportunity",
       "aboutPlaceholder": "Who you are, training days, the city, what the season looks like…"

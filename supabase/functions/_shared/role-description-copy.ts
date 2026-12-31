@@ -19,6 +19,8 @@ export type Answers = {
   pay?: string | null
   package?: string[]
   euPassport?: boolean
+  /** "EU passport or a visa to work". Never with euPassport. */
+  visaOk?: boolean
 }
 
 /** Most entries kept from each list answer (skills, package) sent to the model. */
@@ -37,6 +39,7 @@ export function sanitizeAnswers(raw: unknown): Answers {
   a.skills = list(a.skills)
   a.package = list(a.package)
   a.euPassport = a.euPassport === true
+  a.visaOk = a.visaOk === true && !a.euPassport
   return a
 }
 
@@ -127,6 +130,7 @@ export function facts(a: Answers, clubName: string, league: string | null): stri
   const pkg = (a.package ?? []).map((s) => human(clean(s))).filter(Boolean)
   if (pkg.length) out.push(`Package: ${pkg.join(', ')}`)
   if (a.euPassport) out.push('EU passport required')
+  else if (a.visaOk) out.push('An EU passport or a visa to work is accepted')
   return out
 }
 

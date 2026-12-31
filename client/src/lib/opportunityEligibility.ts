@@ -205,3 +205,20 @@ export function opportunityMustHaveWarnings(
 
   return warnings
 }
+
+/**
+ * Does this member hold an EU passport, by the nationalities on their profile?
+ * 'unknown' when none is on file. For wording only ("EU passport or a visa"
+ * refuses nobody): the rule that refuses is rule A above.
+ */
+export function viewerEuPassport(
+  profile: { nationality_country_id?: number | null; nationality2_country_id?: number | null } | null | undefined,
+  countries: Country[],
+): 'eu' | 'other' | 'unknown' {
+  const codes = [profile?.nationality_country_id, profile?.nationality2_country_id]
+    .filter((id): id is number => typeof id === 'number')
+    .map((id) => countries.find((c) => c.id === id)?.code)
+    .filter((c): c is string => Boolean(c))
+  if (codes.length === 0) return 'unknown'
+  return codes.some(isEuCountryCode) ? 'eu' : 'other'
+}

@@ -71,8 +71,8 @@ describe('DetailRowItem', () => {
 describe('SwitchCardRow', () => {
   it('is one switch with the title as its name', () => {
     const onChange = vi.fn()
-    render(<SwitchCardRow title="Only opportunities my passports qualify for" description="Argentine · 4 of 14 open opportunities" checked onChange={onChange} />)
-    const sw = screen.getByRole('switch', { name: 'Only opportunities my passports qualify for' })
+    render(<SwitchCardRow title="Hide the ones that need a passport I don’t have" description="Argentine · 4 of 14 open opportunities" checked onChange={onChange} />)
+    const sw = screen.getByRole('switch', { name: 'Hide the ones that need a passport I don’t have' })
     expect(sw.getAttribute('aria-checked')).toBe('true')
     expect(screen.getByText('Argentine · 4 of 14 open opportunities')).toBeTruthy()
     fireEvent.click(sw)

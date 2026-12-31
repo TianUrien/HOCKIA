@@ -21,6 +21,7 @@ import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
 import { useApplicationRoad, useSigningActions } from '@/hooks/useSigning'
 import { inviteRoleLabel } from '@/lib/invites'
 import { clubRoadTag, closedApplicantTag, isOnRoad, offerDeclinedNote, roadHeaderLine, roadMainAction, roadMenu, roadSteps, roadWaitingLine, shortDayOf, type OfferDraft, type RoadMenuItem } from '@/lib/signing'
+import { ApplicantPermitRows, FactRow } from '@/components/club/ApplicantPermitRows'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { useAuthStore } from '@/lib/auth'
@@ -850,19 +851,15 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
             {/* Facts */}
             <div className="px-5 pt-4">
               <div className="overflow-hidden rounded-2xl border border-line bg-white">
-                {[
-                  ...passports.map((v, i) => ({ k: i === 0 ? t('applicantReview.facts.passport', { count: passports.length }) : '', v })),
-                  ...(review.age ? [{ k: t('applicantReview.facts.age'), v: String(review.age) }] : []),
-                  ...(p.base_location ? [{ k: t('applicantReview.facts.basedIn'), v: placeText(p.base_location) }] : []),
-                ].map((row, i) => (
-                  <div key={`${row.k}-${i}`}>
-                    {i > 0 && <div className="ml-3.5 h-[0.5px] bg-line" />}
-                    <div className="flex h-[46px] items-center justify-between gap-3 px-3.5">
-                      <span className="text-row text-ink-2">{row.k}</span>
-                      <span className="min-w-0 truncate text-row font-medium text-ink-1">{row.v}</span>
-                    </div>
-                  </div>
+                {/* Passports, then a player's valid visas, then the rest. Each row draws
+                    its own hairline unless it is the first in the card (FACT_ROW), so
+                    the visas sit right after the passports whatever else is on file. */}
+                {passports.map((v, i) => (
+                  <FactRow key={`passport-${i}`} label={i === 0 ? t('applicantReview.facts.passport', { count: passports.length }) : ''} value={v} />
                 ))}
+                {p.role === 'player' && <ApplicantPermitRows playerId={p.id} />}
+                {review.age ? <FactRow label={t('applicantReview.facts.age')} value={String(review.age)} /> : null}
+                {p.base_location ? <FactRow label={t('applicantReview.facts.basedIn')} value={placeText(p.base_location)} /> : null}
                 {review.playerClub && (
                   <>
                     <div className="ml-3.5 h-[0.5px] bg-line" />

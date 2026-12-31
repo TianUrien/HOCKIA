@@ -3449,6 +3449,7 @@ export type Database = {
           updated_at: string
           version: number
           world_club_id: string | null
+          work_visa_ok: boolean
         }
         Insert: {
           application_deadline?: string | null
@@ -3496,6 +3497,7 @@ export type Database = {
           updated_at?: string
           version?: number
           world_club_id?: string | null
+          work_visa_ok?: boolean
         }
         Update: {
           application_deadline?: string | null
@@ -3543,6 +3545,7 @@ export type Database = {
           updated_at?: string
           version?: number
           world_club_id?: string | null
+          work_visa_ok?: boolean
         }
         Relationships: [
           {
