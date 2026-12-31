@@ -1,3 +1,4 @@
+import { createLastStepGuard } from '@/lib/lastStepGuard'
 import { aiInvoke, ensureAiConsent } from '@/lib/aiConsent'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBackGuard } from '@/hooks/useBackGuard'
@@ -190,6 +191,8 @@ export default function PostRoleScreen({ draftId }: Props) {
   const [whereOpen, setWhereOpen] = useState(false)
   const [whereText, setWhereText] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
+  // Fault 94: "Continue" and "Post opportunity" are one button in one place.
+  const [lastStepGuard] = useState(createLastStepGuard)
   // Rebrand page 27 · Web · Post an opportunity: the same three steps on
   // desktop, the form in a card and a live "How players see it" column.
   const isDesktop = useMediaQuery('(min-width: 1024px)')
@@ -555,13 +558,21 @@ export default function PostRoleScreen({ draftId }: Props) {
   }
 
   const next = () => {
+    // Asked on every press, so a press is never carried over to a later one.
+    const mayAct = lastStepGuard.allows()
     if (detailOpen) { setDetailOpen(false); return }
+    // The second of two quick taps on "Continue": the last step has only just appeared.
+    if (step === 3 && !mayAct) return
     const p = stepProblem(draft, step)
     if (p) { setProblem(p); return }
     setProblem(null)
-    if (step < 3) setStep((s) => (s + 1) as Step)
-    else void post()
+    if (step < 3) {
+      if (step === 2) lastStepGuard.shown()
+      setStep((s) => (s + 1) as Step)
+    } else void post()
   }
+  // Every other way into the last step (opening on it, coming back from a section).
+  useEffect(() => { if (step === 3) lastStepGuard.shown() }, [step, lastStepGuard])
 
   const aiCheck = checkMode && step === 3
   const back = () => {
@@ -1258,7 +1269,7 @@ export default function PostRoleScreen({ draftId }: Props) {
             {copy.back ? t('postRole.back') : t('postRole.cancel')}
           </button>
         )}
-        <button type="button" onClick={next} disabled={!loaded || saving !== null || drafting} className="flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white active:opacity-90 disabled:opacity-60 lg:h-[52px] lg:w-auto lg:px-6 lg:shadow-glow-brand">
+        <button type="button" onClick={next} onPointerDown={lastStepGuard.pressBegan} disabled={!loaded || saving !== null || drafting} className="flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white active:opacity-90 disabled:opacity-60 lg:h-[52px] lg:w-auto lg:px-6 lg:shadow-glow-brand">
           {step === 3
             ? (editing ? (saving === 'post' ? t('postRole.saving') : t('postRole.saveChanges')) : (saving === 'post' ? t('postRole.posting') : t('postRole.post')))
             : detailOpen ? t('postRole.phone.done') : t('postRole.continue')}
