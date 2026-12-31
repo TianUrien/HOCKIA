@@ -746,6 +746,12 @@
     "fitPossible": "Puede encajar",
     "positionOther": "Otro",
     "positionStrength": "Preparación física",
+    "twoRoles": {
+      "otherRole": "Su otro rol",
+      "coachesAt": "Entrena en {{club}}",
+      "playsAt": "Juega en {{club}}",
+      "sentCopyNote": "Esto es lo que envió con su postulación. Su perfil ya no muestra este rol."
+    },
     "fitCoach": {
       "position": "Especialidad",
       "positionMatch": "{{role}}, coincide",

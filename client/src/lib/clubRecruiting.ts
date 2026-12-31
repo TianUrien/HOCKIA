@@ -181,6 +181,20 @@ export interface FitComponents {
   role_position?: string | null
   candidate_position?: string | null
   candidate_secondary_position?: string | null
+  /** The person has no role of the opportunity's kind (compute_club_fit,
+   *  two roles 2027-01): there is no fit to show. The other numbers are zeros
+   *  that mean nothing. */
+  not_applicable?: boolean
+}
+
+/**
+ * A fit row from the server as the screens may use it: null when there is no
+ * row, or when the server says fit does not apply. Every place that reads a fit
+ * goes through this, so a "not applicable" answer can never be drawn as a
+ * card, a badge or a line for Hockia AI.
+ */
+export function fitOrNull<T extends { components?: FitComponents | null }>(row: T | null | undefined): T | null {
+  return row && row.components?.not_applicable !== true ? row : null
 }
 export interface FitRow { key: 'position' | 'category' | 'open' | 'active' | 'level'; label: string; ok: boolean; detail: string }
 
@@ -236,6 +250,7 @@ export function roleTeamWord(gender: string | null | undefined): string | null {
  * without a chip, so the recruiter sees why.
  */
 export function fitHasConfirmedMiss(c: FitComponents, playerCategory: string | null | undefined): boolean {
+  if (c.not_applicable) return false
   const wrongPosition = c.position_match === 0 && !!c.candidate_position
   const wrongCategory = (c.gender_match ?? 0) < 1 && !!playerCategory
   return wrongPosition || wrongCategory

@@ -41,6 +41,9 @@ import { cn } from '@/lib/utils'
 import { useRecruitingT } from '@/i18n/ns/recruiting'
 import { usePlayerLevels } from '@/hooks/usePlayerLevels'
 import { levelLine } from '@/lib/playerLevel'
+import { sideLine } from '@/lib/applicationRole'
+import { TwoRolesMark } from '@/components/roles/TwoRolesMark'
+import type { SecondRolePlayers } from '@/hooks/usePlayerLevels'
 
 /**
  * Applicants of one role (Figma 04 Club · Applicants — club v2, 324:411;
@@ -106,8 +109,13 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
   const p = pipelineOf(statuses)
   const counts = applicantChipCounts(statuses)
   // Level played, one line per player applicant (highest league and national team).
+  // By the kind applied with (person.role follows it), so a coach who applies
+  // to play has a level too: the league of the club of their player role.
   const applicantPlayerIds = useMemo(() => data.applicants.filter((a) => a.person.role === 'player').map((a) => a.person.id), [data.applicants])
-  const { levels } = usePlayerLevels(applicantPlayerIds)
+  const secondRolePlayers = useMemo<SecondRolePlayers>(() => new Map(data.applicants
+    .filter((a) => a.asRole?.sentWithSecond && a.asRole.side.role === 'player')
+    .map((a) => [a.person.id, { playingCategory: a.asRole!.side.playingCategory, clubId: a.asRole!.side.clubId, clubName: a.asRole!.side.clubName }])), [data.applicants])
+  const { levels } = usePlayerLevels(applicantPlayerIds, true, secondRolePlayers)
   // D5 entry (Figma D5.1 398:83): the publisher's open player roles only.
   const suggestable = !!data.role && !!clubId && data.role.club_id === clubId && data.role.status === 'open' && data.role.opportunity_type === 'player'
   const suggests = useRoleSuggestions(suggestable ? roleId : null)
@@ -283,13 +291,17 @@ export default function ApplicantsScreen({ roleId }: { roleId: string }) {
                     : isNew && <span className="shrink-0 rounded-full bg-brand-soft px-2 py-[2px] text-caption font-semibold text-brand-primary">{t('applicantsScreen.newTag')}</span>}
                   {tag && <span className="shrink-0 rounded-full bg-surface-muted px-2 py-[2px] text-caption font-semibold text-ink-2" data-testid="applicant-status-tag">{tag}</span>}
                 </span>
-                <span className="line-clamp-2 text-secondary text-ink-2">{roleLine(a.person)}</span>
+                <span className="line-clamp-2 text-secondary text-ink-2">{a.asRole ? sideLine(a.asRole.side) : roleLine(a.person)}</span>
+                {a.asRole?.bothMainFirst && <TwoRolesMark first={a.asRole.bothMainFirst} className="my-1" />}
                 {levelLine(levels.get(a.person.id)) && <span className="line-clamp-3 text-secondary text-ink-1" data-testid="applicant-level-line">{levelLine(levels.get(a.person.id))}</span>}
                 {a.fit?.state && a.fit.state !== 'grey' ? <span className="mt-1 flex"><FitBadge state={a.fit.state} /></span> : null}
-                <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} tail={ageLabel(ages.get(a.person.id))} className="mt-1" />
+                {/* Days left sit on the row of the flags (two roles 8b): beside the name they left room for one letter at 360 with large text. */}
+                <span className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} tail={ageLabel(ages.get(a.person.id))} />
+                  {!selecting && daysLine}
+                </span>
                 {selecting && daysLine}
               </span>
-              {!selecting && daysLine}
             </button>
           )
         })}
