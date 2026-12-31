@@ -94,7 +94,7 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
     const from = parseDayFirst(profile?.available_from)
     const when = from ? format(from, 'MMMM yyyy', { locale: getDateFnsLocale() }) : null
     const duration = profile?.availability_duration ? AVAILABILITY_LABELS[profile.availability_duration] ?? null : null
-    return [when ?? t('apply.now'), duration].filter(Boolean).join(', ')
+    return [when ?? t('apply.now'), duration ? duration.toLocaleLowerCase() : null].filter(Boolean).join(', ')
   })()
   const contact = profile?.contact_email ? t('apply.contactEmail') : t('apply.contactHidden')
   const roleLine = [vacancy ? positionLabel(vacancy.position) ?? vacancy.title : target.title, org ?? t('apply.theClub')].filter(Boolean).join(', ')
@@ -164,7 +164,7 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
                 </div>
                 {[[t('apply.availableFrom'), available], [t('apply.passport'), passports.join(', ') || t('apply.notGiven')], [t('apply.contact'), contact]].map(([k, v]) => (
                   <div key={k} className="flex items-center justify-between gap-3 border-t-[0.5px] border-line px-3.5 py-2.5 text-[14px]">
-                    <span className="shrink-0 text-ink-2">{k}</span><span className="min-w-0 break-words text-right font-semibold text-ink-1">{v}</span>
+                    <span className="max-w-[45%] shrink-0 text-ink-2">{k}</span><span className="min-w-0 break-words text-right font-semibold text-ink-1">{v}</span>
                   </div>
                 ))}
                 {vacancy?.work_visa_ok === true && <VisaAskNote vacancy={vacancy} className="border-t-[0.5px] border-line" />}
@@ -177,9 +177,9 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
                   )}
                 </div>
                 {error && <p className="px-3.5 pb-1 text-secondary text-status-danger" role="alert">{error}</p>}
-                <div className="flex gap-2 px-3.5 pb-3.5 pt-1">
-                  <button type="button" onClick={() => setEditing((v) => !v)} className="flex h-12 flex-1 items-center justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1" data-testid="apply-edit">{editing ? t('apply.done') : t('apply.edit')}</button>
-                  <button type="button" onClick={() => void send()} disabled={phase === 'sending'} className="flex h-12 flex-[1.6] items-center justify-center rounded-full bg-hockia-primary text-[16px] font-semibold text-white disabled:opacity-60" data-testid="apply-send">{phase === 'sending' ? t('apply.sending') : t('apply.send')}</button>
+                <div className="flex flex-wrap-reverse gap-2 px-3.5 pb-3.5 pt-1">
+                  <button type="button" onClick={() => setEditing((v) => !v)} className="flex min-h-12 min-w-fit flex-1 items-center justify-center whitespace-nowrap rounded-full bg-surface-subtle px-3 text-[16px] font-semibold text-ink-1" data-testid="apply-edit">{editing ? t('apply.done') : t('apply.edit')}</button>
+                  <button type="button" onClick={() => void send()} disabled={phase === 'sending'} className="flex min-h-12 min-w-fit flex-[1.6] items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-3 text-[16px] font-semibold text-white disabled:opacity-60" data-testid="apply-send">{phase === 'sending' ? t('apply.sending') : t('apply.send')}</button>
                 </div>
               </div>
             )}

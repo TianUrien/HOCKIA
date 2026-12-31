@@ -163,3 +163,29 @@ describe('what the club sees: the applicant\'s valid visas under Passport', () =
     expect(screen.queryByTestId('applicant-permit-row')).toBeNull()
   })
 })
+
+describe('a club\'s list: the function that feeds it has no such column', () => {
+  it('rows get the answer read from the table; a row that could not be read stays unknown, never a guessed no', async () => {
+    const { withVisaAnswers, readVisaAnswers } = await import('@/lib/vacancyVisaAnswer')
+    const rows = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }]
+    const out = withVisaAnswers(rows, new Map([['a', true], ['b', false]]))
+    expect(out).toEqual([{ id: 'a', title: 'A', work_visa_ok: true }, { id: 'b', title: 'B', work_visa_ok: false }, { id: 'c', title: 'C' }])
+    expect('work_visa_ok' in out[2]).toBe(false)
+    expect(withVisaAnswers(rows, null)).toEqual(rows)
+
+    const sb = (await import('@/lib/supabase')).supabase as unknown as Record<string, unknown>
+    let asked: unknown[] = []
+    const chain = (result: unknown) => ({ select: (cols: string) => { asked.push(cols); return { in: (_c: string, ids: string[]) => { asked.push(ids); return Promise.resolve(result) } } } })
+    sb.from = () => chain({ data: [{ id: 'a', work_visa_ok: true }, { id: 'b', work_visa_ok: null }], error: null })
+    expect([...(await readVisaAnswers(['a', 'b']))!]).toEqual([['a', true], ['b', false]])
+    // Only the one column: Duplicate copies the row it is given.
+    expect(asked[0]).toBe('id, work_visa_ok')
+    asked = []
+    expect((await readVisaAnswers([]))!.size).toBe(0)
+    expect(asked).toEqual([])
+    sb.from = () => chain({ data: null, error: { message: 'down' } })
+    expect(await readVisaAnswers(['a'])).toBeNull()
+    sb.from = () => { throw new Error('offline') }
+    expect(await readVisaAnswers(['a'])).toBeNull()
+  })
+})

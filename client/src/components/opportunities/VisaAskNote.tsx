@@ -2,6 +2,7 @@ import { useAuthStore } from '@/lib/auth'
 import { useCountries } from '@/hooks/useCountries'
 import { useWorkPermits } from '@/hooks/useWorkPermits'
 import { visaAskNote } from '@/lib/visaAsk'
+import { Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /**
@@ -22,6 +23,9 @@ export function VisaAskNote({ vacancy, className }: {
   const text = visaAskNote(vacancy, profile, countries, permits)
   if (!text) return null
   return (
-    <p className={cn('bg-surface-muted px-3.5 py-3 text-[14px] leading-[19px] text-ink-2', className)} role="note" data-testid="apply-visa-ask">{text}</p>
+    <div className={cn('flex items-start gap-2.5 bg-surface-muted px-3.5 py-3 text-[14px] leading-[19px] text-ink-2', className)} role="note" data-testid="apply-visa-ask">
+      <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-2" strokeWidth={1.8} aria-hidden="true" />
+      <p>{text}</p>
+    </div>
   )
 }

@@ -45,17 +45,27 @@ export function ApplicantPermitRows({ playerId }: { playerId: string }) {
           country ? [country.flag_emoji, countryLabel(country.common_name || country.name)].filter(Boolean).join(' ') : null,
           permitUntil(permit),
         ].filter(Boolean).join(', ')
-        return (
-          <div key={permit.id} data-testid="applicant-permit-row">
-            <div className="ml-3.5 h-[0.5px] bg-line" />
-            {/* Two lines when it does not fit: at 360 with large text a cut row lost the date. */}
-            <div className="flex min-h-[46px] items-center justify-between gap-3 px-3.5 py-2">
-              <span className="shrink-0 text-row text-ink-2">{workPermitTypeLabel(permit.type)}</span>
-              <span className="min-w-0 break-words text-right text-row font-medium text-ink-1">{value}</span>
-            </div>
-          </div>
-        )
+        return <FactRow key={permit.id} label={workPermitTypeLabel(permit.type)} value={value} wrap testId="applicant-permit-row" />
       })}
     </>
+  )
+}
+
+/**
+ * One row of the facts card on the club's review screen. Rows are siblings
+ * inside the card; each draws the hairline above itself unless it is the
+ * first child, so any of them can be missing without a stray line.
+ * `wrap`: two lines when the value does not fit (a visa's country and end
+ * date at 360 with large text); the short facts stay on one line.
+ */
+export function FactRow({ label, value, wrap = false, testId }: { label: string; value: string; wrap?: boolean; testId?: string }) {
+  return (
+    <div className="[&:not(:first-child)>[data-hairline]]:block" data-testid={testId}>
+      <div data-hairline className="ml-3.5 hidden h-[0.5px] bg-line" />
+      <div className={wrap ? 'flex min-h-[46px] items-center justify-between gap-3 px-3.5 py-2' : 'flex h-[46px] items-center justify-between gap-3 px-3.5'}>
+        <span className={wrap ? 'shrink-0 text-row text-ink-2' : 'text-row text-ink-2'}>{label}</span>
+        <span className={wrap ? 'min-w-0 break-words text-right text-row font-medium text-ink-1' : 'min-w-0 truncate text-row font-medium text-ink-1'}>{value}</span>
+      </div>
+    </div>
   )
 }

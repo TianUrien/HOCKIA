@@ -225,7 +225,7 @@ export default function ApplyToVacancyModal({
   }
   const Row = ({ label, value, field }: { label: string; value: string; field: 'availability' | 'passports' | 'contact' }) => (
     <button type="button" onClick={() => editField(field)} aria-label={t('apply.rowAria', { label, value })} className="flex min-h-[48px] w-full items-center gap-3 py-3 pl-4 pr-3 text-left active:bg-surface-muted-pressed" data-testid="apply-detail-row">
-      <span className="shrink-0 text-row text-ink-2">{label}</span>
+      <span className="max-w-[45%] shrink-0 text-row text-ink-2">{label}</span>
       <span className="min-w-0 flex-1 break-words text-right text-row font-semibold text-ink-1">{value}</span>
       <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" strokeWidth={1.8} aria-hidden="true" />
     </button>
