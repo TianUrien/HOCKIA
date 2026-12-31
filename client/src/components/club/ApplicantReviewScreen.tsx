@@ -13,6 +13,12 @@ import { ProfileVideoTile } from '@/components/profile/mobile/ProfileVideoTile'
 import { CareerRow, ReferenceCard } from '@/components/profile/mobile/ProfileLongScroll'
 import { FitCard } from './FitCard'
 import { LevelCard } from './LevelCard'
+import { tClub } from '@/i18n/ns/club'
+import { applicationRole, otherRoleTile, sideLine, type ApplicationRole } from '@/lib/applicationRole'
+import { readApplicationRoles, readExtraRoles } from '@/hooks/useRoleApplicants'
+import { TwoRolesMark } from '@/components/roles/TwoRolesMark'
+import { FactTile } from '@/components/profile/v2/ProfileSections'
+import type { SecondRolePlayers } from '@/hooks/usePlayerLevels'
 import { usePlayerLevel } from '@/hooks/usePlayerLevels'
 import { DeclineSheet } from './DeclineSheet'
 import { RoadToSigningCard } from './RoadToSigningCard'
@@ -106,11 +112,14 @@ type Person = {
   nationality_country_id: number | null; nationality2_country_id: number | null; base_location: string | null; coaching_categories: string[] | null; playing_category: string | null
   gender: string | null; last_active_at: string | null; current_club: string | null; current_world_club_id: string | null; specialist_skills: string[] | null
   highlight_video_url?: string | null
+  coach_specialization?: string | null; coach_specialization_custom?: string | null; coach_other_specializations?: string[] | null
 }
 type Review = {
   status: string; appliedAt: string | null; metadata: Record<string, unknown>
   person: Person; age: number | null; roleGender: string | null; roleKind: string | null; expiryDays: number
   fit: { state: FitState; components: FitComponents } | null
+  /** Two roles: the side applied with, whether it is still theirs, the other role. `person` already follows that side. */
+  asRole: ApplicationRole | null
   playerClub: { name: string; crest: string | null; leagueBanded: boolean } | null
   clubLeagueBanded: boolean
 }
@@ -144,7 +153,12 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
   const playerId = review?.person.id ?? null
   const scroll = useProfileScrollData(playerId, Boolean(playerId))
   // Level played: the highest league and the national team, above everything else a recruiter reads.
-  const { level, loading: levelLoading } = usePlayerLevel(playerId, Boolean(playerId))
+  // A coach who applied to play: the level is the league of the club of their player role.
+  const secondRolePlayer = useMemo<SecondRolePlayers | undefined>(() => {
+    const a = review?.asRole
+    return a?.sentWithSecond && a.side.role === 'player' && playerId ? new Map([[playerId, { playingCategory: a.side.playingCategory, clubId: a.side.clubId, clubName: a.side.clubName }]]) : undefined
+  }, [review?.asRole, playerId])
+  const { level, loading: levelLoading } = usePlayerLevel(playerId, Boolean(playerId), secondRolePlayer)
   const { acceptedReferences } = useTrustedReferences(playerId ?? '')
 
   useEffect(() => {
@@ -154,7 +168,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       const { data: app, error: appErr } = await supabase
         .from('opportunity_applications')
         .select(`status, applied_at, metadata, opportunity_id,
-          applicant:applicant_id ( id, full_name, avatar_url, role, position, secondary_position, nationality_country_id, nationality2_country_id, base_location, playing_category, coaching_categories, gender, last_active_at, current_club, current_world_club_id, specialist_skills, highlight_video_url )`)
+          applicant:applicant_id ( id, full_name, avatar_url, role, position, secondary_position, nationality_country_id, nationality2_country_id, base_location, playing_category, coaching_categories, gender, last_active_at, current_club, current_world_club_id, specialist_skills, highlight_video_url, coach_specialization, coach_specialization_custom, coach_other_specializations )`)
         .eq('id', applicationId)
         .maybeSingle()
       if (cancelled) return
@@ -164,7 +178,24 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       void supabase.rpc('record_application_view', { p_application_id: applicationId }).then(({ error: e }) => { if (e) logger.warn('record_application_view failed', e) })
       markRoleApplicantViewed(roleId, applicationId)
 
-      const person = row.applicant
+      // Everything about an application follows the role it was sent with
+      // (the kind of the opportunity), never profiles.role: two-roles-spec 8b.
+      const profile = row.applicant
+      const [sentRows, extraRows] = await Promise.all([readApplicationRoles([applicationId]), readExtraRoles([profile.id])])
+      if (cancelled) return
+      let asRole = applicationRole({ profile, sent: sentRows[0] ?? null, extra: extraRows[0] })
+      if (asRole?.sentWithSecond && asRole.other && !asRole.other.clubName && asRole.other.clubId) {
+        // "Coaches at {club}" on the tile of the main role: its linked club's name.
+        const { data: mainClub } = await supabase.from('world_clubs').select('club_name').eq('id', asRole.other.clubId).maybeSingle()
+        if (cancelled) return
+        asRole = { ...asRole, other: { ...asRole.other, clubName: (mainClub as { club_name: string | null } | null)?.club_name ?? null } }
+      }
+      const side = asRole?.sentWithSecond ? asRole.side : null
+      const person: Person = side
+        ? { ...profile, role: side.role, position: side.position, secondary_position: side.secondaryPosition, playing_category: side.playingCategory,
+            coaching_categories: side.coachingCategories, coach_specialization: side.coachSpecialization, coach_specialization_custom: side.coachSpecializationCustom,
+            coach_other_specializations: side.coachOtherSpecializations, current_club: side.clubName, current_world_club_id: side.clubId }
+        : profile
       const [{ data: role }, { data: ages }, { data: settings }, { data: wc }, clubLeagues] = await Promise.all([
         supabase.from('opportunities').select('gender, club_id, opportunity_type').eq('id', roleId).maybeSingle(),
         supabase.rpc('get_profile_ages', { p_ids: [person.id] }),
@@ -187,7 +218,8 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       const roleGender = (role as { gender: string | null } | null)?.gender ?? null
       const roleKind = (role as { opportunity_type: string | null } | null)?.opportunity_type ?? null
       // A withdrawn application is read-only for the record: no fit for it.
-      const target = row.status === 'withdrawn' ? null : fitTarget(roleGender)
+      // Nor for a role the person removed after applying: its facts are no longer theirs to compare.
+      const target = row.status === 'withdrawn' || asRole?.isLive === false ? null : fitTarget(roleGender)
       const { data: fitData } = target
         ? await supabase.rpc('compute_club_fit', { p_owner_id: club.id, p_player_id: person.id, p_target: target, p_region: null as unknown as string, p_opportunity_id: roleId })
         : { data: null }
@@ -212,6 +244,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
         roleKind,
         expiryDays: (settings as { expiry_days?: number } | null)?.expiry_days ?? DEFAULT_EXPIRY_DAYS,
         fit: fitRow ? { state: fitRow.state, components: fitRow.components } : null,
+        asRole,
         playerClub: w ? { name: w.club_name, crest: w.avatar_url, leagueBanded: playerBanded } : person.current_club ? { name: person.current_club, crest: null, leagueBanded: false } : null,
         clubLeagueBanded: ((clubLeagues.data ?? []) as { level_band_global: number | null }[]).some((l) => l.level_band_global !== null),
       })
@@ -438,7 +471,15 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
     return { label: review.status, brand: false }
   })()
   const nats = p ? nationalityCountries([p.nationality_country_id, p.nationality2_country_id], countries) : []
-  const heroLine = p ? [playerPositionsLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review?.age ? String(review.age) : null].filter(Boolean).join(', ') : ''
+  // Positions for a player, specialization then categories for a coach: by the side applied with.
+  const roleLine = p ? (review?.asRole ? sideLine(review.asRole.side) : playerPositionsLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position })) : ''
+  const heroLine = p ? [roleLine, review?.age ? String(review.age) : null].filter(Boolean).join(', ') : ''
+  const bothMainFirst = review?.asRole?.bothMainFirst ?? null
+  const otherTile = review?.asRole?.other ? otherRoleTile(review.asRole.other) : null
+  // The role was removed after applying: what was sent stays, with a note in the place of the fit.
+  const sentCopyNote = review?.asRole?.isLive === false ? tClub('recruitingCopy.twoRoles.sentCopyNote') : null
+  // No fit, no card: a removed role, or an opportunity with no team to compare with.
+  const showFit = Boolean(review && review.status !== 'withdrawn' && review.fit)
   const statusNote = review && review.status !== 'pending' && !onRoad
     ? ({ shortlisted: t('applicantReview.statusNote.shortlisted'), maybe: t('applicantReview.statusNote.maybe'), rejected: t('applicantReview.statusNote.rejected'), no_response: t('applicantReview.statusNote.noResponse'), filled: t('applicantReview.statusNote.filled'), withdrawn: t('applicantReview.statusNote.withdrawn') } as Record<string, string>)[review.status] ?? null
     : null
@@ -511,7 +552,8 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   />
                 </div>
                 <h1 className="text-[34px] font-bold leading-[41px] tracking-[-0.015em] text-ink-1" data-testid="review-name">{p.full_name}</h1>
-                <p className="-mt-1 text-[17px] leading-[22px] text-ink-2">{[playerPositionsLine({ role: p.role, position: p.position, secondaryPosition: p.secondary_position }), review.age ? String(review.age) : null].filter(Boolean).join(', ')}</p>
+                <p className="-mt-1 text-[17px] leading-[22px] text-ink-2">{heroLine}</p>
+                {bothMainFirst && <TwoRolesMark first={bothMainFirst} />}
                 {nats.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2" data-testid="review-nationalities">
                     {nats.map((c) => (
@@ -530,10 +572,10 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                 {statusNote && <p className="rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-secondary text-ink-2">{statusNote}</p>}
                 {decidable && (
                   <div data-testid="decision-bar">
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => setDeclining(true)} disabled={review.status === 'rejected'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-4 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-status-danger transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.notAFit')}</button>
                       <button type="button" onClick={() => decide('maybe')} disabled={review.status === 'maybe'} className="flex h-[52px] shrink-0 items-center whitespace-nowrap px-4 justify-center rounded-full bg-surface-subtle text-[16px] font-semibold text-ink-1 transition-colors hover:bg-surface-muted disabled:opacity-40">{t('applicantReview.decision.maybe')}</button>
-                      <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 bg-hockia-primary text-[16px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40">
+                      <button type="button" onClick={() => decide('shortlisted')} disabled={review.status === 'shortlisted'} className="flex h-[52px] min-w-fit flex-1 items-center justify-center whitespace-nowrap rounded-full px-4 bg-hockia-primary text-[16px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40">
                         {t('applicantReview.decision.shortlist')}
                       </button>
                     </div>
@@ -582,7 +624,11 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
 
             {p.role === 'player' && <LevelCard level={level} loading={levelLoading} className="mt-8" />}
             <div className={cn('grid grid-cols-2 gap-4', p.role === 'player' ? 'pt-4' : 'pt-8')}>
-              {review.status !== 'withdrawn' ? <FitCard state={review.fit?.state} rows={rows} /> : <span />}
+              {showFit
+                ? <FitCard state={review.fit?.state} rows={rows} />
+                : sentCopyNote
+                  ? <p className="self-start rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-secondary text-ink-2" data-testid="sent-copy-note">{sentCopyNote}</p>
+                  : <span />}
               <div className="overflow-hidden self-start rounded-2xl border border-line bg-white">
                 {[
                   ...(review.age ? [{ k: t('applicantReview.facts.age'), v: String(review.age) }] : []),
@@ -599,6 +645,12 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                 ))}
               </div>
             </div>
+
+            {otherTile && (
+              <div className="pt-4" data-testid="other-role-tile">
+                <FactTile full label={otherTile.label} value={otherTile.value} detail={otherTile.detail} onClick={() => navigate(`/players/id/${p.id}`, { state: { from: location.pathname } })} />
+              </div>
+            )}
 
             {videos > 0 && (
               <section className="pt-8">
@@ -807,6 +859,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                 </div>
                 <h1 ref={phoneNameRef} className="text-title-xl text-white" data-testid="review-name">{p.full_name}</h1>
                 <p className="line-clamp-2 text-secondary text-white/85">{heroLine}</p>
+                {bothMainFirst && <TwoRolesMark first={bothMainFirst} surface="photo" />}
                 {/* Its own line, and it wraps: a second nationality is never cut. */}
                 <NationalityPills nationalities={nats} className="pt-0.5" />
               </div>
@@ -845,11 +898,12 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
             )}
 
             {/* Fit — clubs only; not for an application the player withdrew (read-only record). */}
-            {review.status !== 'withdrawn' && (
+            {showFit && (
               <div className="px-4 pt-4">
                 <FitCard state={review.fit?.state} rows={rows} />
               </div>
             )}
+            {!showFit && sentCopyNote && <p className="mx-4 mt-4 rounded-[12px] bg-surface-subtle px-3.5 py-2.5 text-secondary text-ink-2" data-testid="sent-copy-note">{sentCopyNote}</p>}
 
             {/* Facts */}
             <div className="px-5 pt-4">
@@ -881,6 +935,12 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                 )}
               </div>
             </div>
+
+            {otherTile && (
+              <div className="px-5 pt-3" data-testid="other-role-tile">
+                <FactTile full label={otherTile.label} value={otherTile.value} detail={otherTile.detail} onClick={() => navigate(`/players/id/${p.id}`, { state: { from: location.pathname } })} />
+              </div>
+            )}
 
             {/* Videos — full matches first (clubs always see them), then highlights */}
             {videos > 0 && (

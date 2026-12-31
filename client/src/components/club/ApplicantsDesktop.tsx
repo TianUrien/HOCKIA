@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { sideLine } from '@/lib/applicationRole'
+import { TwoRolesMark } from '@/components/roles/TwoRolesMark'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronLeft, Info } from 'lucide-react'
 import Header from '@/components/Header'
@@ -274,11 +276,14 @@ export default function ApplicantsDesktop({ roleId }: { roleId: string }) {
                           : isNew && <span className="shrink-0 rounded-full bg-brand-soft px-2 py-[2px] text-caption font-semibold text-brand-primary">{t('applicantsDesktop.newTag')}</span>}
                         {tag && <span className="shrink-0 rounded-full bg-surface-muted px-2 py-[2px] text-caption font-semibold text-ink-2" data-testid="applicant-status-tag">{tag}</span>}
                       </span>
-                      <span className="line-clamp-2 text-secondary text-ink-2">{roleLine(a.person)}</span>
+                      <span className="line-clamp-2 text-secondary text-ink-2">{a.asRole ? sideLine(a.asRole.side) : roleLine(a.person)}</span>
+                      {a.asRole?.bothMainFirst && <TwoRolesMark first={a.asRole.bothMainFirst} className="my-1" />}
                       {a.fit?.state && a.fit.state !== 'grey' ? <span className="mt-1 flex"><FitBadge state={a.fit.state} /></span> : null}
-                      <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} tail={ageLabel(ages.get(a.person.id))} className="mt-1" />
+                      <span className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <NationalityFlagsLine nationalities={nationalityCountries([a.person.nationalityCountryId, a.person.nationality2CountryId], countries)} tail={ageLabel(ages.get(a.person.id))} />
+                        {right && <span className={cn('shrink-0 text-secondary font-semibold', clubReplyLineClass(a.status === 'pending' && isClubReplyUrgent(a.appliedAt, days)))}>{right}</span>}
+                      </span>
                     </span>
-                    {right && <span className={cn('shrink-0 text-secondary font-semibold', clubReplyLineClass(a.status === 'pending' && isClubReplyUrgent(a.appliedAt, days)))}>{right}</span>}
                   </button>
                 )
               })}

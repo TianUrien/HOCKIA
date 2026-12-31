@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Vacancy } from '@/lib/supabase'
+import { applicationRole, type ApplicationFactsRow, type ApplicationRole } from '@/lib/applicationRole'
 import { DEFAULT_EXPIRY_DAYS, fitOrNull, fitTarget, type FitComponents, type FitState } from '@/lib/clubRecruiting'
 import { heldDecision } from '@/lib/pendingDecisions'
 import { patchKeptApplication } from '@/hooks/useClubRoles'
@@ -23,6 +24,13 @@ export interface Applicant {
   /** D3.4: the application came from an invite (opportunity_applications.invite_id). */
   invited: boolean
   fit: { state: FitState; components: FitComponents } | null
+  /**
+   * Two roles (2027-01): the side this application was sent with, whether the
+   * person still has it, and their other role. `person.role` and the facts
+   * under it already follow that side; this adds the mark, the tile and the
+   * copy note. Null for an applicant that is not a person with a role.
+   */
+  asRole?: ApplicationRole | null
   person: {
     id: string
     fullName: string
@@ -57,6 +65,7 @@ type Row = {
     id: string; full_name: string | null; avatar_url: string | null; role: string | null; position: string | null; secondary_position: string | null
     nationality_country_id: number | null; nationality2_country_id: number | null; base_location: string | null; playing_category: string | null
     last_active_at: string | null; current_club: string | null; current_world_club_id: string | null
+    coach_specialization: string | null; coach_specialization_custom: string | null; coach_other_specializations: string[] | null; coaching_categories: string[] | null
   } | null
 }
 
@@ -94,6 +103,33 @@ export function peekRoleApplicants(roleId: string) {
   return hit && Date.now() - hit.at < TTL ? hit.value : null
 }
 
+/**
+ * The two reads of lib/applicationRole. Both are fenced on the server (hidden
+ * profiles, blocked pairs, only the publisher or the applicant). A failure
+ * leaves the list as it was before two roles: everyone read by their profile.
+ */
+export async function readApplicationRoles(applicationIds: string[]): Promise<ApplicationFactsRow[]> {
+  if (!applicationIds.length) return []
+  const out: ApplicationFactsRow[] = []
+  for (let i = 0; i < applicationIds.length; i += 200) {
+    const { data, error } = await supabase.rpc('get_application_role_facts' as never, { p_application_ids: applicationIds.slice(i, i + 200) } as never)
+    if (error) { logger.debug('[applicationRoles] read failed', error); return [] }
+    out.push(...((data ?? []) as unknown as ApplicationFactsRow[]))
+  }
+  return out
+}
+export async function readExtraRoles(profileIds: string[]): Promise<{ profile_id: string; role: string }[]> {
+  const ids = [...new Set(profileIds)]
+  if (!ids.length) return []
+  const out: { profile_id: string; role: string }[] = []
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase.rpc('get_profile_extra_roles' as never, { p_ids: ids.slice(i, i + 200) } as never)
+    if (error) { logger.debug('[extraRoles] read failed', error); return [] }
+    out.push(...((data ?? []) as unknown as { profile_id: string; role: string }[]))
+  }
+  return out
+}
+
 export function useRoleApplicants(roleId: string | null | undefined, clubId: string | null | undefined): RoleApplicants {
   const seeded = roleId ? peekRoleApplicants(roleId) : null
   const [state, setState] = useState<Omit<RoleApplicants, 'refresh' | 'setLocalStatus'>>({
@@ -123,7 +159,7 @@ export function useRoleApplicants(roleId: string | null | undefined, clubId: str
         supabase
           .from('opportunity_applications')
           .select(`id, status, applied_at, updated_at, metadata, invite_id,
-            applicant:applicant_id ( id, full_name, avatar_url, role, position, secondary_position, nationality_country_id, nationality2_country_id, base_location, playing_category, last_active_at, current_club, current_world_club_id )`)
+            applicant:applicant_id ( id, full_name, avatar_url, role, position, secondary_position, nationality_country_id, nationality2_country_id, base_location, playing_category, last_active_at, current_club, current_world_club_id, coach_specialization, coach_specialization_custom, coach_other_specializations, coaching_categories )`)
           .eq('opportunity_id', roleId),
         supabase.from('application_response_settings').select('expiry_days').limit(1).maybeSingle(),
       ])
@@ -138,18 +174,28 @@ export function useRoleApplicants(roleId: string | null | undefined, clubId: str
       // One fit read for the whole list (compute_club_fit_batch, 2026-10-20):
       // closed and withdrawn applications get no fit, so they are not asked for.
       const fitWanted = target ? list.filter((r) => r.status !== 'no_response' && r.status !== 'withdrawn' && r.status !== 'filled') : []
-      const [{ data: views }, { data: fitRows }] = await Promise.all([
+      const [{ data: views }, { data: fitRows }, sentRows, extraRows] = await Promise.all([
         ids.length ? supabase.from('application_views').select('application_id').eq('viewer_id', clubId).in('application_id', ids) : Promise.resolve({ data: [] }),
         fitWanted.length
           ? supabase.rpc('compute_club_fit_batch', { p_owner_id: clubId, p_player_ids: fitWanted.map((r) => r.applicant!.id), p_target: target as string, p_region: null as unknown as string, p_opportunity_id: roleId })
           : Promise.resolve({ data: [] }),
+        readApplicationRoles(ids),
+        readExtraRoles(list.map((r) => r.applicant!.id)),
       ])
       if (cancelled) return
+      const sentById = new Map(sentRows.map((r) => [r.application_id, r]))
+      const extraByPerson = new Map(extraRows.map((r) => [r.profile_id, r]))
       const viewed = new Set(((views ?? []) as { application_id: string }[]).map((v) => v.application_id))
       const fitByPlayer = new Map(((fitRows ?? []) as { player_id: string; state: FitState; components: FitComponents }[]).map((f) => [f.player_id, { state: f.state, components: f.components }]))
       const fitById = new Map(fitWanted.map((r) => [r.id, fitOrNull(fitByPlayer.get(r.applicant!.id))] as const))
       const applicants: Applicant[] = list.map((r) => {
         const a = r.applicant!
+        const sent = sentById.get(r.id) ?? null
+        const asRole = applicationRole({ profile: a, sent, extra: extraByPerson.get(a.id) })
+        const side = asRole?.side
+        // A removed role has no fit to show (design, 31 December): its flag and
+        // facts are no longer theirs to compare.
+        const fit = asRole && !asRole.isLive ? null : fitById.get(r.id) ?? null
         return {
           applicationId: r.id,
           status: r.status,
@@ -158,11 +204,15 @@ export function useRoleApplicants(roleId: string | null | undefined, clubId: str
           metadata: r.metadata && typeof r.metadata === 'object' && !Array.isArray(r.metadata) ? (r.metadata as Record<string, unknown>) : {},
           viewed: viewed.has(r.id),
           invited: !!r.invite_id,
-          fit: fitById.get(r.id) ?? null,
+          fit,
+          asRole,
           person: {
-            id: a.id, fullName: a.full_name?.trim() || tRecruiting('roleApplicants.memberFallback'), avatarUrl: a.avatar_url, role: a.role, position: a.position, secondaryPosition: a.secondary_position,
+            id: a.id, fullName: a.full_name?.trim() || tRecruiting('roleApplicants.memberFallback'), avatarUrl: a.avatar_url,
+            // By the side applied with: the kind of the opportunity, not profiles.role.
+            role: side?.role ?? a.role, position: side ? side.position : a.position, secondaryPosition: side ? side.secondaryPosition : a.secondary_position,
             nationalityCountryId: a.nationality_country_id, nationality2CountryId: a.nationality2_country_id, baseLocation: a.base_location,
-            playingCategory: a.playing_category, lastActiveAt: a.last_active_at, currentClub: a.current_club, currentWorldClubId: a.current_world_club_id,
+            playingCategory: side ? side.playingCategory : a.playing_category, lastActiveAt: a.last_active_at,
+            currentClub: side ? side.clubName : a.current_club, currentWorldClubId: side ? side.clubId : a.current_world_club_id,
           },
         }
       })
