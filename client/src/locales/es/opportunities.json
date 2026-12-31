@@ -183,7 +183,7 @@
       "mixed": "Mixto"
     },
     "packageHeading": "Condiciones",
-    "passportsOnly": "Solo oportunidades a las que puedo acceder con mis pasaportes",
+    "passportsOnly": "Ocultar las que exigen un pasaporte que no tengo",
     "show_one": "Mostrar {{count}} oportunidad",
     "show_other": "Mostrar {{count}} oportunidades",
     "show_many": "Mostrar {{count}} oportunidades",

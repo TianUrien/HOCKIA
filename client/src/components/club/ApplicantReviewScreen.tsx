@@ -21,6 +21,7 @@ import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
 import { useApplicationRoad, useSigningActions } from '@/hooks/useSigning'
 import { inviteRoleLabel } from '@/lib/invites'
 import { clubRoadTag, closedApplicantTag, isOnRoad, offerDeclinedNote, roadHeaderLine, roadMainAction, roadMenu, roadSteps, roadWaitingLine, shortDayOf, type OfferDraft, type RoadMenuItem } from '@/lib/signing'
+import { ApplicantPermitRows } from '@/components/club/ApplicantPermitRows'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { useAuthStore } from '@/lib/auth'
@@ -861,6 +862,8 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                       <span className="text-row text-ink-2">{row.k}</span>
                       <span className="min-w-0 truncate text-row font-medium text-ink-1">{row.v}</span>
                     </div>
+                    {/* A player's valid visas, right under Passport (ApplicantPermitRows). */}
+                    {p.role === 'player' && i === Math.max(passports.length - 1, 0) && <ApplicantPermitRows playerId={p.id} />}
                   </div>
                 ))}
                 {review.playerClub && (

@@ -15,8 +15,7 @@ import { extractErrorMessage } from '@/lib/utils'
 import { useCountries, isEuCountryCode } from '@/hooks/useCountries'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { usePassportGate } from '@/components/opportunities/usePassportGate'
-import { useWorkPermits } from '@/hooks/useWorkPermits'
-import { visaAskNote } from '@/lib/visaAsk'
+import { VisaAskNote } from '@/components/opportunities/VisaAskNote'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { ApplicationSent } from '@/components/opportunities/ApplicationSent'
@@ -104,13 +103,8 @@ export default function ApplyToVacancyModal({
   const eligibility = useMemo(() => checkOpportunityEligibility(vacancy, profile, countries), [vacancy, profile, countries])
   const blocked = !eligibility.eligible
   const passportGate = usePassportGate(vacancy)
-  // "EU passport or a visa": ask which one, never block. The applicant's own permits are read only when the note can show.
-  const asksVisa = vacancy.work_visa_ok === true && !blocked
-  const { permits } = useWorkPermits(asksVisa && profile?.role === 'player' ? profile.id : null, { enabled: asksVisa })
-  const visaAsk = asksVisa ? visaAskNote(vacancy, profile, countries, permits) : null
-  const visaAskLine = visaAsk ? (
-    <p className="rounded-[12px] bg-surface-muted px-3.5 py-3 text-[14px] leading-[19px] text-ink-2" role="note" data-testid="apply-visa-ask">{visaAsk}</p>
-  ) : null
+  // "EU passport or a visa": ask which one, never block (VisaAskNote reads the applicant's own permits).
+  const visaAskLine = vacancy.work_visa_ok === true && !blocked ? <VisaAskNote vacancy={vacancy} className="rounded-[12px]" /> : null
   const blockedByPassport = blocked && eligibility.code === 'eu_passport'
   const blockedReason = blockedByPassport
     // One passport on file and it is not EU: a second one may be, so the text says how to go on (fault 57 review).

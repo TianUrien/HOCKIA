@@ -30,7 +30,7 @@
       "mixed": "Mixed"
     },
     "packageHeading": "Package",
-    "passportsOnly": "Only opportunities my passports qualify for",
+    "passportsOnly": "Hide the ones that need a passport I don’t have",
     "show_one": "Show {{count}} opportunity",
     "show_other": "Show {{count}} opportunities",
     "passportHint": "{{nationality}}: {{eligible}} of {{total}} open opportunities",

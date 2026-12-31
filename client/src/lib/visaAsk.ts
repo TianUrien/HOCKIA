@@ -29,12 +29,13 @@ export function permitForVacancy(vacancy: AskedVacancy, permits: WorkPermitRow[]
 /** "Visa, Belgium, until Jun 2028": what the club reads on the applicant's profile. */
 export function permitLine(permit: WorkPermitRow, countries: Country[]): string {
   const country = countries.find((c) => c.id === permit.country_id)
-  const until = permit.expires_on ? format(new Date(`${permit.expires_on}T12:00:00`), 'MMM yyyy', { locale: getDateFnsLocale() }) : null
-  return [
-    workPermitTypeLabel(permit.type),
-    country ? countryLabel(country.common_name || country.name) : null,
-    until ? tOpportunities('visaAsk.until', { date: until }) : null,
-  ].filter(Boolean).join(', ')
+  return [workPermitTypeLabel(permit.type), country ? countryLabel(country.common_name || country.name) : null, permitUntil(permit)].filter(Boolean).join(', ')
+}
+
+/** "until Jun 2028", or null for a permit with no end date. */
+export function permitUntil(permit: Pick<WorkPermitRow, 'expires_on'>): string | null {
+  if (!permit.expires_on) return null
+  return tOpportunities('visaAsk.until', { date: format(new Date(`${permit.expires_on}T12:00:00`), 'MMM yyyy', { locale: getDateFnsLocale() }) })
 }
 
 /**
