@@ -33,8 +33,8 @@ describe('fault 93: the keyboard room goes to the page\'s own scroller', () => {
     expect(form.indexOf('data-keyboard-scroller')).toBeLessThan(form.indexOf('<div data-keyboard-rider className="shrink-0 border-t'))
     expect(form).toMatch(/<div data-keyboard-rider className="shrink-0 border-t/)
     const rule = css.slice(css.indexOf("body:not(:has([role='dialog'])) [data-keyboard-scroller]:not(:focus-within) ~ [data-keyboard-rider]"))
-    // Never below its place: with no keyboard the move is 0, not the safe area.
-    expect(rule).toMatch(/^[^{]+\{\s*transform:\s*translateY\(min\(0px, calc\(env\(safe-area-inset-bottom, 0px\) - var\(--app-keyboard-inset, 0px\)\)\)\);/)
+    // Never below its place with no keyboard; 12 px stay between the button and the keyboard.
+    expect(rule).toContain('transform: translateY(min(0px, calc(max(env(safe-area-inset-bottom, 0px), 0.75rem) - 0.75rem - var(--app-keyboard-inset, 0px))));')
     // Not tied to the focus being in the bar: a tap on the bar's own button must not drop it.
     expect(css).not.toContain('[data-keyboard-rider]:focus-within')
   })
