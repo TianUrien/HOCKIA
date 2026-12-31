@@ -746,6 +746,22 @@
     "fitPossible": "Puede encajar",
     "positionOther": "Otro",
     "positionStrength": "Preparación física",
+    "fitCoach": {
+      "position": "Especialidad",
+      "positionMatch": "{{role}}, coincide",
+      "positionAlso": "{{primary}}, también {{role}}",
+      "positionMiss": "{{primary}}. La oportunidad es para: {{role}}",
+      "positionNone": "El perfil todavía no tiene especialidad. La oportunidad es para: {{role}}",
+      "categoryMatchTeam": "Entrena {{categories}}, coincide con una oportunidad de {{team}}",
+      "categoryMatch": "Entrena {{categories}}",
+      "categoryMissTeam": "Entrena {{categories}}, la oportunidad es para {{team}}",
+      "categoryAny": "Entrena cualquier categoría",
+      "categoryNone": "El perfil todavía no dice qué categorías entrena",
+      "open": "Disponible para entrenar",
+      "levelClose": "Entrena en un nivel parecido al tuyo",
+      "levelFurther": "Entrena en un nivel algo distinto al tuyo",
+      "levelDifferent": "Entrena en un nivel muy distinto"
+    },
     "fit": {
       "position": "Posición",
       "thisPosition": "esta posición",
