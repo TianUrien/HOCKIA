@@ -31,6 +31,8 @@ export const KEEP_THEIR_WORDS = [
   'One rule above all the others, the language rules and the terms list included:',
   'every word of the description that the club wrote stays exactly as the club wrote it, unless the club asks to change that very word or it is misspelled. That covers its hockey words, its regional and informal words, its short forms, its form of address and its brackets. A word you would not choose is not a misspelled word.',
   'Spelling, accents, capitals and punctuation are yours to correct, and a text with no punctuation gets its sentences. Never add a connecting word that decides something the club left open: things the club only listed stay listed, with commas.',
+  // Design's read of the staging rounds, 2026-12-31: one answer in three put an article before a role the club wrote with none.
+  'Never add an article, a pronoun or an ending that gives a gender to a person the club named without one: a role the club wrote with no article stays with no article.',
   'The language rules and the terms list apply only to sentences you write new.',
 ].join(' ')
 

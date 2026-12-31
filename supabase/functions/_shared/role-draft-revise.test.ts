@@ -70,6 +70,8 @@ Deno.test('a change keeps the club\'s own words: that rule comes last, after the
   assertEquals(roleReviseSystem('en').includes('OUTPUT LANGUAGE'), false)
   assertEquals(KEEP_THEIR_WORDS.includes('A word you would not choose is not a misspelled word.'), true)
   assertEquals(KEEP_THEIR_WORDS.includes('things the club only listed stay listed'), true)
+  // No gender the writer did not give (design's read of the staging rounds, 2026-12-31).
+  assertEquals(KEEP_THEIR_WORDS.includes('a role the club wrote with no article stays with no article'), true)
 })
 
 Deno.test('for a change, the Spanish rule no longer orders our terms over the club\'s words; every other prompt keeps the order', () => {
