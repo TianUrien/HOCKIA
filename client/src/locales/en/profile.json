@@ -939,7 +939,9 @@
       "playsAt": "Plays at",
       "available": "Available",
       "brandAthlete": "{{brand}} athlete ✓",
-      "videosClubsOnly": "Videos are shared with clubs"
+      "videosClubsOnly": "Videos are shared with clubs",
+      "otherSpecializations_one": "Other specialization",
+      "otherSpecializations_other": "Other specializations"
     },
     "videos": {
       "title": "Videos",
@@ -1268,7 +1270,8 @@
     "coachFallback": "Coach",
     "anyCategory": "Any category",
     "currentRole": "{{role}}, current role",
-    "openToCoach": "Open to coach"
+    "openToCoach": "Open to coach",
+    "alsoSpecializations": "Also: {{list}}"
   },
   "keyFactsGrid": {
     "euTag": "EU passport",

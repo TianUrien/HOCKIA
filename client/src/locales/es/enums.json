@@ -107,5 +107,14 @@
     "regional": "Regional",
     "club": "Club",
     "learning": "En formación"
+  },
+  "coachSpecializationShort": {
+    "head_coach": "Entrenador/a principal",
+    "assistant_coach": "Asistente",
+    "goalkeeper_coach": "Arqueros/as",
+    "youth_coach": "Juveniles",
+    "strength_conditioning": "Preparación física",
+    "performance_analyst": "Análisis de rendimiento",
+    "sports_scientist": "Ciencias del deporte"
   }
 }
