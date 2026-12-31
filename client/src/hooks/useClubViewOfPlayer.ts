@@ -14,7 +14,7 @@ import { markSavedProfileId, useIsProfileSaved } from '@/hooks/useSavedProfiles'
 import { isRecruitingViewer } from '@/lib/recruiterAccess'
 import { reportSupabaseError } from '@/lib/sentryHelpers'
 import { trackDbEvent } from '@/lib/trackDbEvent'
-import { DEFAULT_EXPIRY_DAYS, fitTarget, type FitComponents, type FitState } from '@/lib/clubRecruiting'
+import { DEFAULT_EXPIRY_DAYS, fitOrNull, fitTarget, type FitComponents, type FitState } from '@/lib/clubRecruiting'
 import type { Json } from '@/lib/database.types'
 import { tRecruiting } from '@/i18n/ns/recruiting'
 
@@ -187,7 +187,7 @@ export function useClubViewOfPlayer(player: ClubViewPlayer | null) {
           : Promise.resolve({ data: null }),
       ])
       if (error) throw error
-      const row = (fitData as { state: FitState; components: FitComponents }[] | null)?.[0]
+      const row = fitOrNull((fitData as { state: FitState; components: FitComponents }[] | null)?.[0])
       if (!row) return null
       // "Can't compare level" unless the player's CLUB has a banded league —
       // a self-reported league never counts (founder ruling 2026-09-26).

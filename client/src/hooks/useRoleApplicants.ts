@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Vacancy } from '@/lib/supabase'
-import { DEFAULT_EXPIRY_DAYS, fitTarget, type FitComponents, type FitState } from '@/lib/clubRecruiting'
+import { DEFAULT_EXPIRY_DAYS, fitOrNull, fitTarget, type FitComponents, type FitState } from '@/lib/clubRecruiting'
 import { heldDecision } from '@/lib/pendingDecisions'
 import { patchKeptApplication } from '@/hooks/useClubRoles'
 import { tRecruiting } from '@/i18n/ns/recruiting'
@@ -147,7 +147,7 @@ export function useRoleApplicants(roleId: string | null | undefined, clubId: str
       if (cancelled) return
       const viewed = new Set(((views ?? []) as { application_id: string }[]).map((v) => v.application_id))
       const fitByPlayer = new Map(((fitRows ?? []) as { player_id: string; state: FitState; components: FitComponents }[]).map((f) => [f.player_id, { state: f.state, components: f.components }]))
-      const fitById = new Map(fitWanted.map((r) => [r.id, fitByPlayer.get(r.applicant!.id) ?? null] as const))
+      const fitById = new Map(fitWanted.map((r) => [r.id, fitOrNull(fitByPlayer.get(r.applicant!.id))] as const))
       const applicants: Applicant[] = list.map((r) => {
         const a = r.applicant!
         return {
