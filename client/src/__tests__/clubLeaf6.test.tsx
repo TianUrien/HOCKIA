@@ -5,7 +5,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   applyFindFilters,
   contextFitTarget,
@@ -135,6 +135,9 @@ describe('recruiting context + per-role shortlist', () => {
     expect(shortlistForContext(lists, null)?.id).toBe('d')
   })
   it('source line: applicants win; scouted shows the save date', () => {
+    // These lines read the clock, and a day in another year carries its year: fixed, so the test does not break each January.
+    vi.useFakeTimers({ now: new Date('2026-09-25T12:00:00Z'), toFake: ['Date'] })
+    onTestFinished(() => { vi.useRealTimers() })
     expect(shortlistSourceLine({ applied: true, position: 'midfielder', shortlistedAt: '2026-09-23T10:00:00', savedAt: '2026-09-01T10:00:00' })).toBe('Applied to Midfielder, shortlisted 23 Sep')
     expect(shortlistSourceLine({ applied: false, position: null, shortlistedAt: null, savedAt: '2026-09-20T10:00:00' })).toBe('Scouted, saved 20 Sep')
     expect(shortlistHeaderLine(4)).toBe('4 players. Only your club sees this')
@@ -292,6 +295,9 @@ describe('Find players screen (D1.9)', () => {
 })
 
 describe('Shortlist screen (D1.10)', () => {
+  // These lines read the clock, and a day in another year carries its year: fixed, so the test does not break each January.
+  beforeEach(() => { vi.useFakeTimers({ now: new Date('2026-09-25T12:00:00Z'), toFake: ['Date'] }) })
+  afterEach(() => { vi.useRealTimers() })
   it('lists scouted and applicants with source lines, private note and privacy footer', () => {
     renderAt(<ShortlistScreen />, '/dashboard/shortlist')
     expect(screen.getByText('2 players. Only your club sees this')).toBeTruthy()
