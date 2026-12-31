@@ -103,13 +103,13 @@ interface Props {
 
 type Person = {
   id: string; full_name: string | null; avatar_url: string | null; role: string | null; position: string | null; secondary_position: string | null
-  nationality_country_id: number | null; nationality2_country_id: number | null; base_location: string | null; playing_category: string | null
+  nationality_country_id: number | null; nationality2_country_id: number | null; base_location: string | null; coaching_categories: string[] | null; playing_category: string | null
   gender: string | null; last_active_at: string | null; current_club: string | null; current_world_club_id: string | null; specialist_skills: string[] | null
   highlight_video_url?: string | null
 }
 type Review = {
   status: string; appliedAt: string | null; metadata: Record<string, unknown>
-  person: Person; age: number | null; roleGender: string | null; expiryDays: number
+  person: Person; age: number | null; roleGender: string | null; roleKind: string | null; expiryDays: number
   fit: { state: FitState; components: FitComponents } | null
   playerClub: { name: string; crest: string | null; leagueBanded: boolean } | null
   clubLeagueBanded: boolean
@@ -154,7 +154,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       const { data: app, error: appErr } = await supabase
         .from('opportunity_applications')
         .select(`status, applied_at, metadata, opportunity_id,
-          applicant:applicant_id ( id, full_name, avatar_url, role, position, secondary_position, nationality_country_id, nationality2_country_id, base_location, playing_category, gender, last_active_at, current_club, current_world_club_id, specialist_skills, highlight_video_url )`)
+          applicant:applicant_id ( id, full_name, avatar_url, role, position, secondary_position, nationality_country_id, nationality2_country_id, base_location, playing_category, coaching_categories, gender, last_active_at, current_club, current_world_club_id, specialist_skills, highlight_video_url )`)
         .eq('id', applicationId)
         .maybeSingle()
       if (cancelled) return
@@ -166,7 +166,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
 
       const person = row.applicant
       const [{ data: role }, { data: ages }, { data: settings }, { data: wc }, clubLeagues] = await Promise.all([
-        supabase.from('opportunities').select('gender, club_id').eq('id', roleId).maybeSingle(),
+        supabase.from('opportunities').select('gender, club_id, opportunity_type').eq('id', roleId).maybeSingle(),
         supabase.rpc('get_profile_ages', { p_ids: [person.id] }),
         supabase.from('application_response_settings').select('expiry_days').limit(1).maybeSingle(),
         person.current_world_club_id
@@ -185,6 +185,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       ])
       if (cancelled) return
       const roleGender = (role as { gender: string | null } | null)?.gender ?? null
+      const roleKind = (role as { opportunity_type: string | null } | null)?.opportunity_type ?? null
       // A withdrawn application is read-only for the record: no fit for it.
       const target = row.status === 'withdrawn' ? null : fitTarget(roleGender)
       const { data: fitData } = target
@@ -208,6 +209,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
         person,
         age: ((ages ?? []) as { age: number }[])[0]?.age ?? null,
         roleGender,
+        roleKind,
         expiryDays: (settings as { expiry_days?: number } | null)?.expiry_days ?? DEFAULT_EXPIRY_DAYS,
         fit: fitRow ? { state: fitRow.state, components: fitRow.components } : null,
         playerClub: w ? { name: w.club_name, crest: w.avatar_url, leagueBanded: playerBanded } : person.current_club ? { name: person.current_club, crest: null, leagueBanded: false } : null,
@@ -319,6 +321,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       playerClub: review.playerClub?.name ?? null,
       playerLeagueKnown: Boolean(review.playerClub?.leagueBanded),
       clubLeagueKnown: review.clubLeagueBanded,
+      coach: review.roleKind === 'coach' ? { categories: review.person.coaching_categories } : undefined,
     })
   }, [review, firstName])
 

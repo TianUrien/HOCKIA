@@ -726,6 +726,22 @@
     "fitPossible": "Possible fit",
     "positionOther": "Other",
     "positionStrength": "Strength & conditioning",
+    "fitCoach": {
+      "position": "Specialization",
+      "positionMatch": "{{role}}, matches",
+      "positionAlso": "{{primary}}, also {{role}}",
+      "positionMiss": "{{primary}}. The opportunity is for: {{role}}",
+      "positionNone": "No specialization on the profile yet. The opportunity is for: {{role}}",
+      "categoryMatchTeam": "Coaches {{categories}}, matches a {{team}} opportunity",
+      "categoryMatch": "Coaches {{categories}}",
+      "categoryMissTeam": "Coaches {{categories}}, the opportunity is for {{team}}",
+      "categoryAny": "Coaches any category",
+      "categoryNone": "The profile does not say which categories yet",
+      "open": "Open to coach",
+      "levelClose": "Coaches at a level close to yours",
+      "levelFurther": "Coaches a little further from your level",
+      "levelDifferent": "Coaches at a very different level"
+    },
     "fit": {
       "position": "Position",
       "thisPosition": "this position",
