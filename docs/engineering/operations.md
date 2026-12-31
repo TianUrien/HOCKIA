@@ -926,3 +926,18 @@ red when the oldest has waited more than 24 hours.
   changed the campaign meanwhile.
 - Members cannot read the five columns: `brand_offers` has grants per column.
 - Probe: `supabase/tests/security/admin_brand_campaigns.probe.sql`.
+
+## Counting members per app version (2026-12-31)
+
+Source: migration `20270123100000_device_app_version.sql`. From the January 2027
+app on, the native app sends its marketing version with the device record it
+already makes once per app start (`track_user_device`, `user_devices.app_version`).
+The web has no version and stays NULL; so do apps older than that build. The
+value is readable by the member and by a platform admin only.
+
+Use it before opening something that an installed app shows badly: count the
+people who matter (for example clubs active in 30 days) whose latest app row
+carries the version you need or a later one, and compare with those whose
+latest app row has an older version or none. A member with only browser rows
+is always on the current web. Compare versions part by part, never as text
+("1.3.9" is older than "1.3.31").

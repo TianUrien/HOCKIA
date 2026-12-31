@@ -10376,7 +10376,13 @@ export type Database = {
         Returns: string
       }
       track_user_device: {
-        Args: { p_is_pwa?: boolean; p_platform: string; p_user_agent?: string }
+        Args: {
+          p_app_version?: string
+          p_is_pwa?: boolean
+          p_platform: string
+          p_surface?: string
+          p_user_agent?: string
+        }
         Returns: undefined
       }
       try_parse_years_component: {
