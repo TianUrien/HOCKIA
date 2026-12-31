@@ -30,6 +30,25 @@ export const TITLE_MAX = 120
 export const DESCRIPTION_MAX = 2000
 export const PLACE_MAX = 80
 
+/**
+ * The passport answer of an opportunity (20270121100000). The form has three:
+ * any (null here), an EU passport or a visa, an EU passport only.
+ */
+export const PASSPORT_ANSWERS = ['eu_only', 'eu_or_visa'] as const
+export type PassportAnswer = (typeof PASSPORT_ANSWERS)[number] | null
+
+/**
+ * The two booleans the app keeps, from a model answer or from the draft the app
+ * sent. `passport` is the tool's field; `eu_passport` is how older answers and
+ * installed apps say "EU passport only".
+ */
+export function passportFields(r: Record<string, unknown>): { euPassport: boolean; visaOk: boolean } {
+  const answer = (PASSPORT_ANSWERS as readonly unknown[]).includes(r.passport) ? (r.passport as PassportAnswer) : null
+  const euPassport = answer === 'eu_only' || (answer === null && r.eu_passport === true)
+  return { euPassport, visaOk: !euPassport && answer === 'eu_or_visa' }
+}
+export const passportAnswerOf = (d: { euPassport: boolean; visaOk: boolean }): PassportAnswer => (d.euPassport ? 'eu_only' : d.visaOk ? 'eu_or_visa' : null)
+
 export interface RoleDraftFromText {
   type: 'player' | 'coach'
   position: string | null
@@ -42,6 +61,8 @@ export interface RoleDraftFromText {
   pay: string | null
   package: string[]
   euPassport: boolean
+  /** "EU passport or a visa to work": shown, never enforced. Never true with euPassport. */
+  visaOk: boolean
   description: string
   /** Where the opportunity is, only when the club named a city. */
   city: string | null
@@ -65,7 +86,7 @@ export const ROLE_DRAFT_TOOL = {
       duration: { type: ['string', 'null'], enum: [...DURATIONS, null] },
       pay: { type: ['string', 'null'], enum: [...PAY, null] },
       package: { type: 'array', items: { type: 'string', enum: [...PACKAGE] }, description: 'Only what the club says it gives. "bonuses" is extra money for results, never a course, a trip or work paid apart. "job" is work outside the team. What fits none of these goes in the description only.' },
-      eu_passport: { type: ['boolean', 'null'], description: 'true only when the club asks for an EU passport' },
+      passport: { type: ['string', 'null'], enum: [...PASSPORT_ANSWERS, null], description: '"eu_only" when the club takes only people with an EU passport. "eu_or_visa" when an EU passport or something else that lets the person work or stay is accepted (a visa, a student visa, a work permit, the right to work). null when the club says nothing about it.' },
       description: { type: ['string', 'null'], description: '"About the role": short sentences as the club ("we"), only facts the club gave, and all of them: amounts, dates, requirements, benefits and how to apply included.' },
       city: { type: ['string', 'null'], description: 'The city where the role is, only when the club names one ("in London" → "London"). null otherwise; never the club\'s home city unless written.' },
       country: { type: ['string', 'null'], description: 'Country of that city, always its English name ("Belgium", never "Bélgica"), whatever language you write in. For the UK use England, Scotland, Wales or Northern Ireland. null when no city is named.' },
@@ -195,7 +216,7 @@ export function validateRoleDraft(raw: unknown, today = new Date(), words = ''):
     duration: pick(r.duration, DURATIONS),
     pay: pick(r.pay, PAY),
     package: pickAll(r.package, PACKAGE),
-    euPassport: r.eu_passport === true,
+    ...passportFields(r),
     // Same no-placeholder rule as "Draft it with Hockia AI".
     description: inventedPlaceholder(description, words) ? '' : description,
     // A country without a city says nothing the profile doesn't: both or neither.

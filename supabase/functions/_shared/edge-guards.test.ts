@@ -246,6 +246,10 @@ Deno.test('sanitizeAnswers caps list answers and drops malformed ones', () => {
   assertEquals(a.skills?.length, ANSWER_LIST_CAP)
   assertEquals(a.package, undefined)
   assertEquals(a.euPassport, false)
+  assertEquals(a.visaOk, false)
+  assertEquals(sanitizeAnswers({ visaOk: true }).visaOk, true)
+  // Both set is "EU passport only": the rule that refuses wins.
+  assertEquals(sanitizeAnswers({ euPassport: true, visaOk: true }).visaOk, false)
   assertEquals(sanitizeAnswers(null), {})
   assertEquals(sanitizeAnswers([1, 2]), {})
   // facts() no longer throws on a non-array list answer
