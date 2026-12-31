@@ -6,6 +6,24 @@ import { fromPublicApi, type PublicApiOpportunity, type PublicOpportunityRow } f
 import { advertisedRoles, ROLE_LIST_MAX } from '../src/lib/seo/serverBody'
 import { directoryFacts, weekWindows, type DirectoryFacts } from '../src/lib/seo/aboutFaq'
 
+/**
+ * How a page function reads a file of its own site (the app shell, a
+ * prerendered page). On the current host that is a request to its own
+ * address; the Cloudflare Worker (worker/index.ts) replaces it with a read
+ * from its own files, because a Worker should not call itself over the network.
+ */
+type SiteFileFetcher = (origin: string, path: string) => Promise<Response>
+const overNetwork: SiteFileFetcher = (origin, path) => fetch(`${origin}${path}`, { headers: { accept: 'text/html' } })
+let siteFileFetcher: SiteFileFetcher = overNetwork
+
+export function setSiteFileFetcher(fetcher: SiteFileFetcher | null): void {
+  siteFileFetcher = fetcher ?? overNetwork
+}
+
+export function fetchSiteFile(origin: string, path: string): Promise<Response> {
+  return siteFileFetcher(origin, path)
+}
+
 function env(): { base: string; key: string } | null {
   const base = (process.env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '')
   const key = (process.env.VITE_SUPABASE_ANON_KEY ?? '').trim()

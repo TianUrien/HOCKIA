@@ -25,7 +25,7 @@
 import { renderNoindexHtml } from '../src/lib/seo/opportunityHead'
 import { countryRolesDescription, countryRolesPath, renderCountryRolesHtml, resolveRoleCountry, rolesInCountry } from '../src/lib/seo/opportunitiesCountry'
 import { countryRolesBody, injectServerBody } from '../src/lib/seo/serverBody'
-import { fetchOpenRoles, restAnon } from './_publicData'
+import { fetchOpenRoles, fetchSiteFile, restAnon } from './_publicData'
 
 export const config = { runtime: 'edge' }
 
@@ -54,7 +54,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   let shell: string
   try {
-    const res = await fetch(`${origin}/app.html`, { headers: { accept: 'text/html' } })
+    const res = await fetchSiteFile(origin, '/app.html')
     if (!res.ok) throw new Error(`shell ${res.status}`)
     shell = await res.text()
   } catch {
