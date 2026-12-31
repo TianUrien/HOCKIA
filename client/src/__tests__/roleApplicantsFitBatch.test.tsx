@@ -47,7 +47,8 @@ describe('useRoleApplicants fit', () => {
   it('asks for every open applicant in one compute_club_fit_batch call and maps the rows back', async () => {
     const { result } = renderHook(() => useRoleApplicants('r1', 'c1'))
     await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(rpc).toHaveBeenCalledTimes(1)
+    // One fit read for the whole list. (The two reads of the applicants' roles, two roles 2027-01, are separate calls.)
+    expect(rpc.mock.calls.filter(([fn]) => fn === 'compute_club_fit_batch')).toHaveLength(1)
     expect(rpc).toHaveBeenCalledWith('compute_club_fit_batch', expect.objectContaining({ p_owner_id: 'c1', p_player_ids: ['p1', 'p2'], p_target: 'Men', p_opportunity_id: 'r1' }))
     const byApp = Object.fromEntries(result.current.applicants.map((a) => [a.applicationId, a.fit?.state ?? null]))
     expect(byApp).toEqual({ a1: 'green', a2: 'amber', a3: null })

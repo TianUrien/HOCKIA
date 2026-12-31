@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import type { Vacancy } from '@/lib/supabase'
-import { applicationRole, type ApplicationFactsRow, type ApplicationRole } from '@/lib/applicationRole'
+import { applicationRole, type ApplicationRole } from '@/lib/applicationRole'
+import { readApplicationRoles, readExtraRoles } from '@/lib/applicationRoleReads'
 import { DEFAULT_EXPIRY_DAYS, fitOrNull, fitTarget, type FitComponents, type FitState } from '@/lib/clubRecruiting'
 import { heldDecision } from '@/lib/pendingDecisions'
 import { patchKeptApplication } from '@/hooks/useClubRoles'
@@ -101,33 +102,6 @@ export function cachedRoleApplicants(roleId: string): Applicant[] | null {
 export function peekRoleApplicants(roleId: string) {
   const hit = cache.get(roleId)
   return hit && Date.now() - hit.at < TTL ? hit.value : null
-}
-
-/**
- * The two reads of lib/applicationRole. Both are fenced on the server (hidden
- * profiles, blocked pairs, only the publisher or the applicant). A failure
- * leaves the list as it was before two roles: everyone read by their profile.
- */
-export async function readApplicationRoles(applicationIds: string[]): Promise<ApplicationFactsRow[]> {
-  if (!applicationIds.length) return []
-  const out: ApplicationFactsRow[] = []
-  for (let i = 0; i < applicationIds.length; i += 200) {
-    const { data, error } = await supabase.rpc('get_application_role_facts' as never, { p_application_ids: applicationIds.slice(i, i + 200) } as never)
-    if (error) { logger.debug('[applicationRoles] read failed', error); return [] }
-    out.push(...((data ?? []) as unknown as ApplicationFactsRow[]))
-  }
-  return out
-}
-export async function readExtraRoles(profileIds: string[]): Promise<{ profile_id: string; role: string }[]> {
-  const ids = [...new Set(profileIds)]
-  if (!ids.length) return []
-  const out: { profile_id: string; role: string }[] = []
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await supabase.rpc('get_profile_extra_roles' as never, { p_ids: ids.slice(i, i + 200) } as never)
-    if (error) { logger.debug('[extraRoles] read failed', error); return [] }
-    out.push(...((data ?? []) as unknown as { profile_id: string; role: string }[]))
-  }
-  return out
 }
 
 export function useRoleApplicants(roleId: string | null | undefined, clubId: string | null | undefined): RoleApplicants {
