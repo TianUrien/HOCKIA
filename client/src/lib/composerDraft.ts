@@ -51,13 +51,16 @@ export function getDraft(userId: string | undefined, mode: ComposerMode): Compos
   }
 }
 
-export function saveDraft(userId: string | undefined, mode: ComposerMode, { content, media }: ComposerDraft): void {
-  if (!userId) return
-  if (!content.trim() && media.length === 0) { clearDraft(userId, mode); return }
+/** False when the device refused to store it: then nobody may say it is saved. */
+export function saveDraft(userId: string | undefined, mode: ComposerMode, { content, media }: ComposerDraft): boolean {
+  if (!userId) return false
+  if (!content.trim() && media.length === 0) { clearDraft(userId, mode); return true }
   try {
     localStorage.setItem(storageKey(userId, mode), JSON.stringify({ content, media, savedAt: Date.now() }))
+    return true
   } catch {
     // Storage full or blocked: the composer still works, only without a draft.
+    return false
   }
 }
 

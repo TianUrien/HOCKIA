@@ -51,6 +51,8 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
   const enabled = force || Capacitor.getPlatform() === 'ios'
   const pathRef = useRef(location.pathname)
   pathRef.current = location.pathname
+  const searchRef = useRef(location.search)
+  searchRef.current = location.search
 
   useEffect(() => {
     if (!enabled) return
@@ -222,7 +224,7 @@ export default function IosEdgeBack({ force = false }: { force?: boolean }) {
       if (e.touches.length !== 1 || !t || t.clientX > EDGE_ZONE) { start = null; return }
       if (e.target instanceof Element && e.target.closest('[data-no-edge-back]')) { start = null; return }
       const stack = currentEdgeDrag()
-      if (!stack && !edgeBackAllowed(pathRef.current)) { start = null; return }
+      if (!stack && !edgeBackAllowed(pathRef.current, searchRef.current)) { start = null; return }
       start = { x: t.clientX, y: t.clientY, t: performance.now(), overlay: backOverlayCount() > 0 || backGuardHoldsSwipe(), stack }
       horizontal = null
       dx = 0

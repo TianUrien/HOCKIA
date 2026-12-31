@@ -42,7 +42,7 @@ Deno.test({ name: 'a short match holds its own length for a while; a refusal is 
     assertEquals([ok.status, (await ok.json()).videoId], [200, 'video-1'])
     assertEquals(asked.maxdurationseconds, '63')
     const minutes = (Date.parse(asked.expiry) - before) / 60_000
-    assertEquals(minutes > 58 && minutes < 62, true, asked.expiry)
+    assertEquals(minutes > 118 && minutes < 122, true, asked.expiry)
     assertEquals('requiresignedurls' in asked && asked.hockiavideoid === 'video-1', true)
 
     await (await upload({})).body?.cancel()

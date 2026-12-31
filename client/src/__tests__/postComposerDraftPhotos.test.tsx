@@ -124,7 +124,7 @@ describe('PostComposerModal keeps the photos of an unfinished post', () => {
     fireEvent.click(items()[0]); fireEvent.click(screen.getByText('Discard'))
     expect(items()).toHaveLength(1)
     await act(async () => { done({ success: true, post_id: 'p1' }) })
-    expect(h.createPost).toHaveBeenCalledWith('Hi', [expect.objectContaining({ url: photo('a').url })], 'text')
+    expect(h.createPost).toHaveBeenCalledWith('Hi', [expect.objectContaining({ url: photo('a').url })])
     expect(localStorage.length).toBe(0)
     expect(h.del).not.toHaveBeenCalled()
   })
@@ -143,14 +143,119 @@ describe('PostComposerModal keeps the photos of an unfinished post', () => {
     expect(localStorage.getItem('hockia-composer-draft:u1:post')).toBe(before)
   })
 
-  it('a written post leaves a saved draft with photos as it is', () => {
-    saveDraft('u1', 'post', { content: 'My draft', media: [photo('d')] })
+  const written = (draft: { content: string; media: ReturnType<typeof photo>[] }, onClose = vi.fn()) => {
+    saveDraft('u1', 'post', draft)
     const before = localStorage.getItem('hockia-composer-draft:u1:post')
-    render(ui({ initialText: 'We won 3-1 today.' }))
+    const view = render(ui({ initialText: 'We won 3-1 today.', onClose }))
     expect(screen.getByDisplayValue('We won 3-1 today.')).toBeInTheDocument()
     expect(items()).toHaveLength(0)
+    return { before, onClose, view, now: () => localStorage.getItem('hockia-composer-draft:u1:post') }
+  }
+
+  it.each([
+    ['photos', { content: 'My draft', media: [photo('d')] }],
+    ['only text', { content: 'My draft', media: [] }],
+  ])('a Hockia AI post next to a draft with %s: closing asks, and touches nothing until the answer', async (_n, draft) => {
+    const { before, onClose, now } = written(draft)
     cancel()
-    expect(localStorage.getItem('hockia-composer-draft:u1:post')).toBe(before)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByText('It replaces your saved draft.')).toBeInTheDocument()
+    expect(now()).toBe(before)
+    fireEvent.click(screen.getByText('Keep my draft'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(now()).toBe(before)
+    expect(toasts()).toEqual([])
+  })
+
+  it('"Keep this post" takes the place of the draft, whose files go; a late photo joins it', async () => {
+    let finish: (v: unknown) => void = () => {}
+    h.upload.mockReturnValue(new Promise((r) => { finish = r }))
+    const { onClose, view } = written({ content: 'My draft', media: [photo('d')] })
+    fireEvent.click(screen.getByText('add photo'))
+    await waitFor(() => expect(h.upload).toHaveBeenCalled())
+    cancel()
+    await act(async () => { fireEvent.click(screen.getByTestId('composer-keep-yes')) })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(h.del).toHaveBeenCalledWith('u1', [expect.objectContaining({ url: photo('d').url })])
+    expect(toasts()).toEqual(['Draft saved'])
+    view.unmount()
+    await act(async () => { finish({ error: null }) })
+    expect(getDraft('u1', 'post')).toEqual({ content: 'We won 3-1 today.', media: [expect.objectContaining({ media_type: 'image' })] })
+    expect(toasts()).toEqual(['Draft saved'])
+  })
+
+  it('"Keep my draft" deletes the photos of the other post, a late one too', async () => {
+    const { before, now, view } = written({ content: 'My draft', media: [] })
+    fireEvent.click(screen.getByText('add photo'))
+    await waitFor(() => expect(items()).toHaveLength(1))
+    fireEvent.click(screen.getByText('add video'))
+    cancel()
+    fireEvent.click(screen.getByText('Keep my draft'))
+    expect(h.del).toHaveBeenCalledTimes(1)
+    view.unmount()
+    act(() => h.videoDone?.({ videoId: 'v1' }))
+    expect(h.del).toHaveBeenLastCalledWith('u1', [expect.objectContaining({ video_id: 'v1' })])
+    expect(now()).toBe(before)
+  })
+
+  it('a tap outside the question goes back to the post; an emptied post closes with no question', () => {
+    const { onClose } = written({ content: 'My draft', media: [] })
+    cancel()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByDisplayValue('We won 3-1 today.')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } })
+    cancel()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('publishing the Hockia AI post leaves the saved draft', async () => {
+    const { before, now } = written({ content: 'My draft', media: [photo('d')] })
+    await act(async () => { fireEvent.click(screen.getByTestId('composer-submit')) })
+    expect(h.createPost).toHaveBeenCalled()
+    expect(now()).toBe(before)
+  })
+
+  it('no draft saved: a Hockia AI post is kept like any other, with no question', () => {
+    const onClose = vi.fn()
+    render(ui({ initialText: 'We won 3-1 today.', onClose }))
+    cancel()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(getDraft('u1', 'post').content).toBe('We won 3-1 today.')
+    expect(toasts()).toEqual(['Draft saved'])
+  })
+
+  it('when the device refuses to store: closing does not say saved, and "Keep this post" stays open and says why', async () => {
+    const full = () => vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
+    const { before, onClose, now, view } = written({ content: 'My draft', media: [photo('d')] })
+    let spy = full()
+    cancel()
+    await act(async () => { fireEvent.click(screen.getByTestId('composer-keep-yes')) })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByText('Failed to save post')).toBeInTheDocument()
+    expect(h.del).not.toHaveBeenCalled()
+    expect(now()).toBe(before)
+    spy.mockRestore(); view.unmount(); localStorage.clear()
+    render(ui())
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Hi' } })
+    spy = full()
+    cancel()
+    spy.mockRestore()
+    expect(toasts()).toEqual([])
+  })
+
+  it('closed while the only video is still uploading: says "Draft saved" once it lands, and only once', () => {
+    const { unmount } = render(ui())
+    fireEvent.click(screen.getByText('add video'))
+    const first = h.videoDone
+    fireEvent.click(screen.getByText('add video'))
+    cancel()
+    expect(toasts()).toEqual([])
+    unmount()
+    act(() => first?.({ videoId: 'v1' }))
+    act(() => h.videoDone?.({ videoId: 'v2' }))
+    expect(getDraft('u1', 'post').media).toHaveLength(2)
+    expect(toasts()).toEqual(['Draft saved'])
   })
 
   it("photos picked before opening (Home's photo button) join the saved draft, and are kept", async () => {

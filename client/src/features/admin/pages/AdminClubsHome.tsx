@@ -7,6 +7,7 @@ import { updateWorldClub } from '../api/adminApi'
 import { crestProblem, dropUnsavedCrest, getClubsPage, keepCrestColours, listClubs, uploadCrest, type ClubFilters } from '../api/clubsApi'
 import { ClubPanel } from '../components/portal/ClubPanel'
 import { CrestNoticePanel } from '../components/portal/CrestNoticePanel'
+import { GoToSpot } from '../components/portal/GoToSpot'
 import { Card, Chip, InfoButton, PageState, TitledCard, Unread, pillLink } from '../components/portal/PortalParts'
 import { CLUBS_EXPLAIN as WHY, couldNotRead, crestsCard, headLine, inviteTitle, members, rangeText, todoRows, type ClubRow, type ClubsData, type CrestNotice, type TodoKey } from '../lib/clubsPage'
 import { countryName } from '../lib/people'
@@ -54,6 +55,7 @@ export function AdminClubsHome() {
           <button type="button" onClick={() => setOpen(null)} className={TONAL_BUTTON}>Agregar un club</button>
         </div>
       </div>
+      <GoToSpot read={data ? 'ready' : failed ? 'failed' : 'loading'} />
       <p role="status" className={notice ? 'mb-4 rounded-2xl bg-[#F1EAFD] px-5 py-3.5 text-[16px]' : 'sr-only'}>{notice}</p>
       {!data ? <PageState failed={failed} retry={() => void load()} /> : (
         <div className="grid grid-cols-1 gap-[18px]">
@@ -114,7 +116,7 @@ function Crests({ c, onOpen, onDone, onAll }: { c: ClubsData['crests']; onOpen: 
   const target = useRef<ClubRow | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  if (!c) return <Unread label="Escudos" />
+  if (!c) return <Unread label="Escudos" spot="escudos" />
   const card = crestsCard(c)
 
   const upload = async (file: File) => {
@@ -135,7 +137,7 @@ function Crests({ c, onOpen, onDone, onAll }: { c: ClubsData['crests']; onOpen: 
     } finally { setBusy(null) }
   }
   return (
-    <TitledCard label="Escudos" title={card.title} explanation={WHY.crests} chip={card.tone && <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1"><Chip tone={card.tone} against="goal" short /><span className="text-[15.5px] font-semibold text-[#5B5B66]">Meta: {n(c.goal)}%</span></span>}>
+    <TitledCard spot="escudos" label="Escudos" title={card.title} explanation={WHY.crests} chip={card.tone && <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1"><Chip tone={card.tone} against="goal" short /><span className="text-[15.5px] font-semibold text-[#5B5B66]">Meta: {n(c.goal)}%</span></span>}>
       {card.detail && <p className="mt-1.5 text-[16px] text-[#5B5B66]">{card.detail}</p>}
       {error && <p role="alert" className="mt-3 text-[15.5px] font-semibold text-[#B01818]">{error}</p>}
       <ul className="mt-2">

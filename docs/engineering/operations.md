@@ -236,6 +236,17 @@ reminders are dispatched through database webhooks to the `notify-*`
 functions. A cron that invokes an HTTP function must use a cooldown shorter
 than its cadence or it will skip runs (2026-07 recap fix).
 
+**Application emails refused for speed** (2026-12-29, source: production, a
+batch of 43): the provider answers 429 past its requests per second. Since
+`20270111100000` the next `application_status_emails` run takes a refused one
+again, up to three tries in a day, and closes finished rows; `last_error` stays
+on the row. Only a 429 is sent again, because any other failure may have left.
+An open row holds its notifications, so a row left open also stops later emails
+about the same application.
+The same migration leaves blocked and frozen accounts out of this batch and of
+`enqueue_onboarding_reminders()`, so a person frozen for their age keeps their
+three setup reminders for when they turn 18.
+
 `opportunity_freshness_daily` (07:45 UTC, added 2026-12-11) runs
 `run_opportunity_freshness()`. It does nothing until
 `application_response_settings.freshness_enabled` is true (ships false).
@@ -553,7 +564,7 @@ security.md section 6.
 
 Never run `supabase config push` against a hosted project: `config.toml` holds local-development values, and the push would replace the hosted auth settings with them (site URL, redirect URLs, password rules, email confirmation, MFA, Apple sign-in). Source: its own diff against staging, 2026-11-18, declined before anything changed.
 
-`email_change.html` is on staging since 2026-12-25 and not on production yet. Its two logos (`hockia-lockup-ink-outline-96h.png`, `hockia-lockup-white-96h.png`) were not on inhockia.com that day, only on staging: publish the web first, check both answer `image/png`, then apply the template; the template asks for them on the project's own Site URL, so staging shows staging's. Until production has it, the member gets the provider's own mail, in English and without a logo. Its text "Open the link in both emails" depends on "Secure email change", which was on in production on 2026-12-25.
+`email_change.html` is on staging since 2026-12-25 and on production since 2026-12-28 (saved by hand, read back identical). Its two logos are asked for on the project's own Site URL: publish the web first and check both answer `image/png`. Its text "Open the link in both emails" depends on "Secure email change", which was on in production on 2026-12-25.
 
 A saved template takes minutes to be used: the auth server kept sending the previous one for at least a minute after the save and its own reload (staging, 2026-12-25). Check a real email about ten minutes later, in Resend, before calling it done.
 
@@ -671,6 +682,7 @@ nothing else a person has is frozen by a report. "Open" is `report_still_open()`
 | Reported video its owner deletes | `kept_videos`; the video's own row goes at once, so no list and no new link | same job, from Cloudflare |
 | Video we took down, alone or in a post | its takedown | 30 days after it |
 | Video of a post its owner deleted | nothing | the next night |
+| Video whose file never arrived | a report or a hold | two days after it was started, if Cloudflare says it has nothing (`uploads`, see `supabase/functions/CLOUDFLARE_STREAM.md`) |
 
 `storage-cleanup` answers with `videos: { eligible, removed, failed, skipped }`.
 `failed` is tried again the next night (`kept_videos.attempts`, `last_error`);
@@ -858,3 +870,74 @@ Rollback is the reverse, and refuses to run while a file is held or once a hold 
 at 60 minutes) and a report about a test profile answered with its list. The
 nightly deletion has not run live yet; see it work before production. Before the first real hold, the Privacy
 Policy needs its line about held files.
+
+## Camps & brands (the page and its switch)
+
+Added 2026-12-29 (source: founder approval 2026-12-28, migration
+`20270113100000_camps_and_brands.sql`). Phones only. On, the fourth place of the
+bottom menu is Camps & brands (`/marketplace`), Notifications is a bell in the
+top bar of the five main pages, and Activity is an inner page with an arrow
+back. Off, or with no row, the menu is the one with Activity.
+
+    -- on
+    INSERT INTO app_settings (key, value) VALUES ('camps_page_enabled', 'true')
+    ON CONFLICT (key) DO UPDATE SET value = 'true';
+    -- off
+    UPDATE app_settings SET value = 'false' WHERE key = 'camps_page_enabled';
+
+The app remembers the answer (`lib/campsSwitch.ts`) and applies it from the next
+time it opens, never in the middle of a visit, so allow two openings. Installed
+versions from before this one do not know the switch and keep `/marketplace` on
+Community, Brands.
+
+Before turning it on in production (Legal, 2026-12-28): the policy sentence on
+campaigns is live, the rules line above Publish and the campaign alert are live,
+and the App Store submission that carries the page declares third-party
+advertising.
+
+A camp's or a scholarship's text holds 600 characters, everything else 140
+(founder 2026-12-29, migration `20270116100000_camp_text_longer.sql`). The limit
+is checked when a campaign goes live; a draft holds up to 2,000 whatever it
+promotes, so a pasted text is not lost. Its rollback refuses to run while a longer text exists.
+
+`brand_offers.kind` is what a campaign promotes: camp, scholarship,
+scholarship_advice, or empty for a brand. The editor saves it before the campaign
+goes live; if that fails nothing is published. It decides the label ("Camp,
+promoted"), the chip and the safety line on the detail. If the kind cannot be
+read, the detail keeps the safety line. The word "promoted" lives in one place,
+`camps.promoted` in the brands catalog. Totals to read later: events
+`camps_page_view`, `camps_chip`, `bell_open` (with the page), and the campaign
+events with surface `camps_page`.
+
+## Brand campaigns to look at
+
+Added 2026-12-29. A brand's campaign is live the moment it is published. Hoy
+shows a row until an administrator looks at it in `/admin/offers`; the row turns
+red when the oldest has waited more than 24 hours.
+
+- `brand_offers.needs_look_since` is the queue. The trigger
+  `brand_offers_needs_look` fills it when a campaign is published, when its text,
+  photo, link, perk, code, places, roles or goal change after somebody looked at
+  it, and when it is published again after a take-down. Pausing, resuming and
+  changing dates do not count. A new content column must be added to that trigger.
+- `brand_offers_to_look()` is the only definition of what waits: live, not over,
+  from a visible brand that is neither Hockia's own nor a test account.
+- "Está bien" sends back the version that was read and is refused when the brand
+  changed the campaign meanwhile.
+- Members cannot read the five columns: `brand_offers` has grants per column.
+- Probe: `supabase/tests/security/admin_brand_campaigns.probe.sql`.
+
+## Counting members per app version (2026-12-31)
+
+Source: migration `20270123100000_device_app_version.sql`. From the January 2027
+app on, the native app sends its marketing version with the device record it
+already makes once per app start (`track_user_device`, `user_devices.app_version`).
+The web has no version and stays NULL; so do apps older than that build. The
+value is readable by the member and by a platform admin only.
+
+Use it before opening something that an installed app shows badly: count the
+people who matter (for example clubs active in 30 days) whose latest app row
+carries the version you need or a later one, and compare with those whose
+latest app row has an older version or none. A member with only browser rows
+is always on the current web. Compare versions part by part, never as text
+("1.3.9" is older than "1.3.31").

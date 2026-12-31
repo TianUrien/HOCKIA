@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { UserPlus } from 'lucide-react'
-import { CommunityIcon, HomeIcon, MessagesIcon, NotificationsIcon, OpportunitiesIcon } from '@/components/icons/HockiaIcons'
+import { CampsIcon, CommunityIcon, HomeIcon, MessagesIcon, NotificationsIcon, OpportunitiesIcon } from '@/components/icons/HockiaIcons'
 import { useNavigation } from '@/hooks/useNavigation'
 import { hapticSelection } from '@/lib/haptics'
 import { trackSignupCtaClick } from '@/lib/analytics'
 import { useAuthStore } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useInboxSegmentDots } from '@/hooks/useInboxSegmentDots'
+import { campsPageOn, refreshCampsSwitch } from '@/lib/campsSwitch'
 import { isRootPath, tabForPath, type TabId } from '@/lib/navDrawer'
 import { StatusBarStrip } from '@/components/nav/StatusBarStrip'
 import { useNavChrome, tabBarHidden, placeStackBar } from '@/lib/navChrome'
@@ -16,7 +17,7 @@ import { showBarsOnArrival, useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { isNativeIOSKeyboard } from '@/hooks/useKeyboardInset'
 import { isEditing, keyboardIsOpen } from '@/lib/keyboardOpen'
 
-const HIDE_ON_SCROLL_TABS = new Set(['home', 'community', 'opportunities'])
+const HIDE_ON_SCROLL_TABS = new Set(['home', 'community', 'opportunities', 'camps'])
 
 interface NavItem {
   id: string
@@ -84,6 +85,10 @@ export default function MobileBottomNav() {
     else if (useNavChrome.getState().pageLoading === 0) setArrived(true)
   }, [barAllowed, pageLoading])
 
+  // Asked once per visit; the answer applies the next time the app opens.
+  const signedIn = Boolean(user)
+  useEffect(() => { if (signedIn) void refreshCampsSwitch() }, [signedIn])
+
   // Keyboard detection: while a keyboard is up the bar would float above it
   // and cover what is being searched or written (lib/keyboardOpen).
   useEffect(() => {
@@ -141,6 +146,8 @@ export default function MobileBottomNav() {
       // Settings and every screen under it: a place to do one thing and come back
       // (founder 2026-12-22; the bar covered rows there).
       /^\/settings(\/|$)/.test(location.pathname) ||
+      // Activity and Requests, once the bell opens them: inner pages (founder 2026-12-28).
+      (campsPageOn() && /^\/inbox\/(activity|requests)$/.test(location.pathname)) ||
       // Brand offer editor: Cancel / Save draft with its own Send bar (Figma 08 Brands B2).
       /^\/offers\/[^/]+$/.test(location.pathname) ||
       // Campaigns and results (Create with Hockia AI slice 4, export 4): a pushed screen with its own New campaign bar.
@@ -282,6 +289,8 @@ export default function MobileBottomNav() {
   // Phone navigation v2 (founder 2026-12-10, decision 2): a floating pill,
   // the same on iOS and Android and for every role. Five icons, no labels
   // (each keeps its accessible name), a violet dot for unread, no counts.
+  // With Camps & brands on (founder 2026-12-28) Activity leaves the bar for the
+  // bell in the top bar (HeaderBell). Off:
   // Activity opens today's Inbox › Activity and Messages today's Inbox, until
   // slice 2 makes them their own roots. Profile left the bar for the drawer.
   const segmentDots = inboxDots
@@ -289,7 +298,10 @@ export default function MobileBottomNav() {
     { id: 'home', tab: 'home', label: t('bottomNav.home'), path: '/home', icon: HomeIcon },
     { id: 'community', tab: 'community', label: t('bottomNav.community'), path: '/community', icon: CommunityIcon },
     { id: 'opportunities', tab: 'opportunities', label: t('bottomNav.opportunities'), path: '/opportunities', icon: OpportunitiesIcon },
-    { id: 'activity', tab: 'activity', label: t('bottomNav.activity'), path: '/inbox/activity', icon: NotificationsIcon, dot: segmentDots.activity || segmentDots.requests },
+    // Never a dot because of a camp or a brand.
+    campsPageOn()
+      ? { id: 'camps', tab: 'camps', label: t('bottomNav.camps'), path: '/marketplace', icon: CampsIcon }
+      : { id: 'activity', tab: 'activity', label: t('bottomNav.activity'), path: '/inbox/activity', icon: NotificationsIcon, dot: segmentDots.activity || segmentDots.requests },
     { id: 'messages', tab: 'messages', label: t('bottomNav.messages'), path: '/inbox', icon: MessagesIcon, dot: segmentDots.messages },
   ]
   const current = tabForPath(location.pathname)

@@ -1,16 +1,15 @@
 /**
  * BrandCard Component
  *
- * Displays a brand in a card format for the directory grid.
+ * Displays a brand in a card format for the directory grid. No activity
+ * signal on cards (founder 2026-10-12).
  */
 
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { Link } from 'react-router-dom'
 import { Store, ExternalLink, CheckCircle } from 'lucide-react'
-import { dayFirst } from '@/lib/dayFirst'
 import type { Brand } from '@/hooks/useBrands'
 import { useEnumsT } from '@/i18n/ns/enums'
-import { tBrands } from '@/i18n/ns/brands'
 
 interface BrandCardProps {
   brand: Brand
@@ -25,10 +24,10 @@ export function BrandCard({ brand }: BrandCardProps) {
       to={`/brands/${brand.slug}`}
       className="group block bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-lg hover:border-indigo-200 transition-all duration-200"
     >
-      {/* Logo Section */}
+      {/* Logo Section. The logo is placed over the square, never measured by it: Safari grew the box to fit an h-full child. */}
       <div className="aspect-square bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center p-6 relative">
         {brand.logo_url ? (
-          <OrgLogo src={brand.logo_url} alt={brand.name} role="brand" imageSize="avatar-lg" className="h-full w-full transition-transform duration-200 group-hover:scale-105" />
+          <OrgLogo src={brand.logo_url} alt={brand.name} role="brand" imageSize="avatar-lg" className="absolute inset-6 transition-transform duration-200 group-hover:scale-105" />
         ) : (
           <Store className="w-16 h-16 text-gray-500 group-hover:text-gray-400 transition-colors" />
         )}
@@ -63,30 +62,9 @@ export function BrandCard({ brand }: BrandCardProps) {
           </p>
         )}
 
-        {formatActivity(brand.last_activity_at) && (
-          <p className="mt-2 text-xs text-gray-400">
-            {formatActivity(brand.last_activity_at)}
-          </p>
-        )}
       </div>
     </Link>
   )
-}
-
-function formatActivity(dateString: string | undefined | null): string {
-  if (!dateString) return ''
-  const now = new Date()
-  const date = new Date(dateString)
-  if (isNaN(date.getTime())) return ''
-  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000)
-
-  if (seconds < 3600) return tBrands('brandCard.activeNow')
-  if (seconds < 86400) return tBrands('brandCard.activeToday')
-  if (seconds < 172800) return tBrands('brandCard.activeYesterday')
-  if (seconds < 604800) return tBrands('brandCard.activeDaysAgo', { count: Math.floor(seconds / 86400) })
-
-  // "Active 3 Oct" — day first (lib/dayFirst).
-  return tBrands('brandCard.activeOn', { date: dayFirst(date) })
 }
 
 export default BrandCard

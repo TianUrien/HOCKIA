@@ -8,6 +8,7 @@ import { LogoTile } from '@/components/community/photo/LogoTile'
 import { cn } from '@/lib/utils'
 import { ClubPlaceLine } from '@/components/opportunities/ClubPlaceLine'
 import { GlassChip, SquircleBox } from './primitives'
+import { MIN_COVER_WIDTH } from '@/lib/coverQuality'
 import { useRolePrefetch } from '@/hooks/useRolePrefetch'
 
 /**
@@ -67,13 +68,13 @@ export function RoleCoverCard({ clubId, clubName, crestUrl, title, subtitle, pla
 
   const settle = useCallback((img: HTMLImageElement, url: string) => {
     // Spec (Community 26:1020): a cover is at least 600 px wide.
-    if (img.naturalWidth < 600) setSmall((p) => new Set(p).add(url))
+    if (img.naturalWidth < MIN_COVER_WIDTH) setSmall((p) => new Set(p).add(url))
     else setLoadedCover(url)
   }, [])
   // A photo already in the cache is complete when it mounts.
   const coverRef = useCallback((img: HTMLImageElement | null) => {
     if (!img || !cover || !img.complete || img.naturalWidth === 0) return
-    if (img.naturalWidth >= 600) setInstant(true)
+    if (img.naturalWidth >= MIN_COVER_WIDTH) setInstant(true)
     settle(img, cover)
   }, [cover, settle])
 

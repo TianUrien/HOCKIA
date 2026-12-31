@@ -11,7 +11,7 @@
 // mode 'from_text' (Club speed CS1–CS2, Figma 05 204:892): { mode, text } →
 // { draft } — one sentence becomes the structured fields of steps 1–3 via a
 // forced tool call, validated against the form's vocabularies
-// (_shared/role-draft-from-text.ts). Clubs only, its own daily limit
+// (_shared/role-draft-from-text.ts). Clubs and coaches, its own daily limit
 // (role_draft_text); it never uses the member's Hockia AI questions (those
 // count nl-search only). No template fallback: { draft: null, reason } and
 // the client starts from scratch with the sentence kept.
@@ -19,7 +19,7 @@
 // mode 'revise' (Create with Hockia AI slice 6, 2026-12-12): { mode, draft,
 // instruction } → { draft } | { draft: null, reason }. The draft being checked
 // plus the club's change returns a whole new draft, same shape and checks as
-// from_text (_shared/role-draft-revise.ts). Clubs only, its own daily limit
+// from_text (_shared/role-draft-revise.ts). Clubs and coaches, its own daily limit
 // (role_draft_revise).
 // =========================================================================
 
@@ -31,7 +31,8 @@ import { checkUserRateLimit } from '../_shared/rate-limit.ts'
 import { recordAiUsage } from '../_shared/aiUsage.ts'
 import { captureException, setSentryUser } from '../_shared/sentry.ts'
 import { cleanRoleText, ROLE_DRAFT_SYSTEM, ROLE_DRAFT_TOOL, validateRoleDraft } from '../_shared/role-draft-from-text.ts'
-import { ROLE_REVISE_LIMIT_PER_DAY, ROLE_REVISE_SYSTEM, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage } from '../_shared/role-draft-revise.ts'
+import { keepTheirWords, sameFacts } from '../_shared/keep-their-words.ts'
+import { ROLE_REVISE_LIMIT_PER_DAY, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage, roleReviseSystem } from '../_shared/role-draft-revise.ts'
 
 const MODEL = Deno.env.get('CLAUDE_MODEL') || 'claude-sonnet-4-6'
 const MAX_CHARS = 700
@@ -61,7 +62,7 @@ Deno.serve(async (req) => {
     const p = prof as { role?: string; full_name?: string | null; mens_league_division?: string | null; womens_league_division?: string | null } | null
     if (!p || (p.role !== 'club' && p.role !== 'coach')) return json({ error: 'forbidden' }, 403)
 
-    let body: { answers?: unknown; mode?: unknown; text?: unknown; locale?: unknown; draft?: unknown; instruction?: unknown }
+    let body: { answers?: unknown; mode?: unknown; text?: unknown; locale?: unknown; draft?: unknown; instruction?: unknown; keepWords?: unknown }
     try {
       body = (await req.json()) as typeof body
     } catch {
@@ -69,15 +70,14 @@ Deno.serve(async (req) => {
     }
     const lang = await resolveAiLanguage(supabase, userId, body)
     if (body?.mode === 'from_text') {
-      if (p.role !== 'club') return json({ error: 'forbidden' }, 403)
       return await draftFromText(supabase, userId, cleanRoleText(body.text), json, lang)
     }
     if (body?.mode === 'revise') {
-      if (p.role !== 'club') return json({ error: 'forbidden' }, 403)
-      return await reviseDraft(supabase, userId, body.draft, cleanRoleInstruction(body.instruction), json, lang)
+      return await reviseDraft(supabase, userId, body.draft, cleanRoleInstruction(body.instruction), json, lang, body.keepWords === true)
     }
     const answers: Answers = sanitizeAnswers(body?.answers)
-    const clubName = clean(p.full_name) || (lang === 'es' ? 'Nuestro club' : 'Our club')
+    // A coach's profile name is the person's, never the club's.
+    const clubName = (p.role === 'club' ? clean(p.full_name) : '') || (lang === 'es' ? 'Nuestro club' : 'Our club')
     // The client sends the pill label ("Women's"), so normalise before choosing the league.
     const league = leagueForTeam(answers.team, p.mens_league_division, p.womens_league_division)
 
@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
 
 type Json = (body: unknown, status?: number) => Response
 
-async function draftFromText(supabase: ReturnType<typeof getServiceClient>, userId: string, text: string, json: Json, lang: MemberLanguage = 'en', revise?: { current: Record<string, unknown> }): Promise<Response> {
+async function draftFromText(supabase: ReturnType<typeof getServiceClient>, userId: string, text: string, json: Json, lang: MemberLanguage = 'en', revise?: { current: Record<string, unknown>; keepWords?: boolean }): Promise<Response> {
   if (text.length < (revise ? 2 : 3)) return json({ error: revise ? 'instruction_required' : 'text_required' }, 400)
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
   if (!apiKey) return json({ draft: null, reason: 'unavailable' })
@@ -157,8 +157,8 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
       headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 900,
-        system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: withOutputLanguage(revise ? ROLE_REVISE_SYSTEM : ROLE_DRAFT_SYSTEM, lang) }],
+        max_tokens: 2000,
+        system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: revise ? roleReviseSystem(lang) : withOutputLanguage(ROLE_DRAFT_SYSTEM, lang) }],
         tools: [ROLE_DRAFT_TOOL],
         tool_choice: { type: 'tool', name: ROLE_DRAFT_TOOL.name },
         messages: [{ role: 'user', content: revise ? roleReviseMessage(revise.current, text, today) : `Today is ${today.toISOString().slice(0, 10)}.\nThe club wrote:\n"""${text}"""` }],
@@ -173,8 +173,18 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
     usage = data.usage ?? null
     const call = data.content.find((c) => c.type === 'tool_use' && c.name === ROLE_DRAFT_TOOL.name)
     if (!call) throw new Error('no tool call')
-    const draft = validateRoleDraft(call.input, today)
-    return json({ draft: revise ? keepSetFields(draft, revise.current) : draft, source: 'ai' })
+    const draft = validateRoleDraft(call.input, today, revise ? `${text}\n${String(revise.current.description ?? '')}` : text)
+    const out = revise ? keepSetFields(draft, revise.current) : draft
+    // "Improve my text": the club's own words come back wherever another word took their place.
+    if (revise?.keepWords && typeof revise.current.description === 'string') {
+      out.description = keepTheirWords(revise.current.description, out.description)
+      // A number or a "no" that changed is not an improvement: no draft, and the app says it did not work.
+      if (!sameFacts(revise.current.description, out.description)) {
+        console.warn('[role-description-draft] improve: facts differ, answer dropped')
+        return json({ draft: null, reason: 'unavailable' })
+      }
+    }
+    return json({ draft: out, source: 'ai' })
   } catch (err) {
     console.error('[role-description-draft] from_text', String(err))
     return json({ draft: null, reason: 'unavailable' })
@@ -194,8 +204,8 @@ async function draftFromText(supabase: ReturnType<typeof getServiceClient>, user
 }
 
 /** mode 'revise': the from_text path with the draft being checked and the club's change. */
-function reviseDraft(supabase: ReturnType<typeof getServiceClient>, userId: string, rawDraft: unknown, instruction: string, json: Json, lang: MemberLanguage): Promise<Response> {
+function reviseDraft(supabase: ReturnType<typeof getServiceClient>, userId: string, rawDraft: unknown, instruction: string, json: Json, lang: MemberLanguage, keepWords = false): Promise<Response> {
   const current = currentRoleDraft(rawDraft, new Date())
   if (!current) return Promise.resolve(json({ error: 'draft_required' }, 400))
-  return draftFromText(supabase, userId, instruction, json, lang, { current })
+  return draftFromText(supabase, userId, instruction, json, lang, { current, keepWords })
 }

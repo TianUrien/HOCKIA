@@ -252,23 +252,66 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null
 }
 
+/**
+ * Which line of a field must stay above the keyboard (fault 93, 2026-12-31).
+ * A field that fits in the space is shown whole, as before. A text taller than
+ * the space follows the line being written: its end may be far below it.
+ */
+export function fieldOrCaret(top: number, bottom: number, caretBottom: number | null, space: number): number {
+  if (caretBottom === null || bottom - top <= space) return bottom
+  return Math.max(top, Math.min(bottom, caretBottom))
+}
+
+const MIRRORED = ['boxSizing', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight', 'textTransform', 'wordSpacing', 'textIndent', 'tabSize',
+  'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'] as const
+
+/** The bottom of the line with the caret, in viewport pixels. A copy of the
+ *  text up to the caret, laid out with the box's own type, gives its height. */
+function caretBottomOf(el: HTMLTextAreaElement): number | null {
+  try {
+    const cs = getComputedStyle(el)
+    const box = el.getBoundingClientRect()
+    const mirror = document.createElement('div')
+    for (const k of MIRRORED) mirror.style[k] = cs[k]
+    Object.assign(mirror.style, { position: 'absolute', visibility: 'hidden', pointerEvents: 'none', left: '-9999px', top: '0', height: 'auto', width: `${box.width}px`, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' })
+    mirror.textContent = `${el.value.slice(0, el.selectionEnd ?? el.value.length)}\u200b`
+    document.body.appendChild(mirror)
+    const height = mirror.offsetHeight
+    mirror.remove()
+    return box.top + height - (parseFloat(cs.paddingBottom) || 0) - (parseFloat(cs.borderBottomWidth) || 0) - el.scrollTop
+  } catch {
+    return null
+  }
+}
+
+/** What must sit above `limit` (the keyboard's top edge, with its margin). */
+function bottomToReveal(el: HTMLElement, limit: number): number {
+  const box = el.getBoundingClientRect()
+  if (!(el instanceof HTMLTextAreaElement)) return box.bottom
+  return fieldOrCaret(box.top, box.bottom, caretBottomOf(el), limit - (scrollParent(el)?.getBoundingClientRect().top ?? 0))
+}
+
 /** iOS app: a focused page field the keyboard would cover scrolls up with
  *  the keyboard as it rises; and while typing, a growing text box
  *  (the Home post composer) keeps its last line above the keyboard: WebKit
  *  doesn't know about the keyboard here, so it won't (issue 841). */
 function revealAboveNativeKeyboard(): () => void {
   let keyboard = 0
-  const onInput = (event: Event) => {
-    const el = event.target
+  const keepAbove = (el: EventTarget | null) => {
     if (keyboard === 0 || !(el instanceof HTMLElement) || !el.matches(EDITABLE)) return
     requestAnimationFrame(() => {
-      const over = el.getBoundingClientRect().bottom - (window.innerHeight - keyboard - 12 - (inFixedLayer(el) ? 0 : keyboardBar()?.offsetHeight ?? 0))
+      const limit = window.innerHeight - keyboard - 12 - (inFixedLayer(el) ? 0 : keyboardBar()?.offsetHeight ?? 0)
+      const over = bottomToReveal(el, limit) - limit
       if (over <= 0) return
       const parent = scrollParent(el)
       scrollUpBy(parent, over)
     })
   }
+  const onInput = (event: Event) => keepAbove(event.target)
+  // The caret moved without typing (a tap lower in a long text, with the keyboard up).
+  const onSelection = () => { if (document.activeElement instanceof HTMLTextAreaElement) keepAbove(document.activeElement) }
   document.addEventListener('input', onInput)
+  document.addEventListener('selectionchange', onSelection)
   let shown = 0
   const stop = watchNativeKeyboard((_height, target) => {
     keyboard = target
@@ -283,16 +326,19 @@ function revealAboveNativeKeyboard(): () => void {
     // Fields in sheets and the chat are lifted by their own container.
     const el = document.activeElement
     if (!(el instanceof HTMLElement) || !el.matches(EDITABLE) || inFixedLayer(el)) return
-    const over = el.getBoundingClientRect().bottom - (window.innerHeight - target - 16 - (keyboardBar()?.offsetHeight ?? 0))
-    if (over <= 0) return
-    // The room below the page must exist before the scroll, or it clamps.
+    // The room below the page must exist before measuring and before the
+    // scroll, or it clamps: a field that ends its own scroller (the
+    // opportunity form, fault 93) has nowhere to go without it.
     document.documentElement.style.setProperty('--app-keyboard-room', `${target}px`)
     void document.documentElement.scrollHeight
+    const limit = window.innerHeight - target - 16 - (keyboardBar()?.offsetHeight ?? 0)
+    const over = bottomToReveal(el, limit) - limit
+    if (over <= 0) return
     const parent = scrollParent(el)
     if (parent) parent.scrollTo({ top: parent.scrollTop + over, behavior: 'smooth' })
     else window.scrollTo({ top: window.scrollY + over, behavior: 'smooth' })
   })
-  return () => { stop(); document.removeEventListener('input', onInput) }
+  return () => { stop(); document.removeEventListener('input', onInput); document.removeEventListener('selectionchange', onSelection) }
 }
 
 /** How far `box` must scroll for `el` to clear its bottom edge, or the buttons

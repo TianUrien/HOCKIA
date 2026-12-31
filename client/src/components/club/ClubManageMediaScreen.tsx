@@ -6,6 +6,7 @@ import { SmoothImage } from '@/components/ui/SmoothImage'
 import ConfirmActionModal from '@/components/ConfirmActionModal'
 import { MediaLightbox } from '@/components/home/MediaLightbox'
 import { ShareToHomePrompt } from '@/components/home/ShareToHomePrompt'
+import { CoverTooSmallLine } from './CoverTooSmallLine'
 import { useClubMedia, type ClubPhoto } from '@/hooks/useClubMedia'
 import { useToastStore } from '@/lib/toast'
 import { getImageSrcSet, getImageUrl } from '@/lib/imageUrl'
@@ -98,6 +99,7 @@ export default function ClubManageMediaScreen({ clubId, parent, onBack, backTo }
             )}
           </span>
         </div>
+        <CoverTooSmallLine urls={media.photos.map((p) => p.url)} />
 
         {media.loading ? (
           <div className="grid grid-cols-3 gap-1.5">{[0, 1, 2].map((i) => <div key={i} className="aspect-square animate-pulse rounded-[10px] bg-surface-grouped" />)}</div>

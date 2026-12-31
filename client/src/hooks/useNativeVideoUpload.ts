@@ -1,31 +1,32 @@
-import { useState, useCallback, useRef } from 'react'
-import { Upload } from 'tus-js-client'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
+import { trackDbEvent } from '@/lib/trackDbEvent'
 import { videoUploadLimitMessage } from '@/lib/uploadManager'
+import { startResumableUpload, type ResumableUpload } from '@/lib/resumableUpload'
+import { useKeepScreenAwake } from '@/hooks/useKeepScreenAwake'
 import { tCommon } from '@/i18n/ns/common'
 
 /**
- * useNativeVideoUpload — drives a native player-video upload to Cloudflare
- * Stream end-to-end:
- *   1. POST video-create-upload (Edge Fn) → { videoId, uploadURL }.
- *   2. PUT/POST the file straight to Cloudflare's one-shot uploadURL
- *      (bytes never touch our server) with progress.
- *   3. Poll player_videos.status until 'ready' (the Cloudflare webhook
- *      flips it; polling is the UI's source of truth so we show progress
- *      even if the webhook is briefly late).
- *
- * Returns granular state so the modal can render upload % then a
- * "processing…" spinner, then success.
+ * useNativeVideoUpload — a profile video (highlight, full match) to Cloudflare
+ * Stream:
+ *   1. video-create-upload (Edge Fn) → { videoId, tusUploadUrl }.
+ *   2. The bytes go straight to Cloudflare, never through our server. It
+ *      pauses while the app is hidden, and after a lost connection continues
+ *      from what had arrived (lib/resumableUpload.ts).
+ *   3. `upload` answers with the id once everything has arrived. From there
+ *      the member can leave: Cloudflare prepares it, its webhook flips
+ *      player_videos.status, and we read that until it is ready.
  */
 
 export type UploadPhase =
   | 'idle'
   | 'creating'      // asking the edge fn for an upload URL
   | 'uploading'     // pushing bytes to Cloudflare
-  | 'processing'    // Cloudflare transcoding; we poll for ready
+  | 'cut'           // the connection was lost; resume() goes on
+  | 'processing'    // everything arrived; Cloudflare is preparing it
   | 'ready'
-  | 'error'
+  | 'error'         // cannot be resumed: back to the form
 
 /** The product surface a video belongs to. See migration 20260709150000.
  *  highlight / full_match = recruitment evidence (player-only, Media tab)
@@ -38,6 +39,8 @@ interface UploadOptions {
   description?: string
   visibility?: 'public' | 'recruiters'
   kind?: VideoKind
+  /** Answer when it can be played (null if it failed), not when it has arrived. */
+  waitUntilReady?: boolean
 }
 
 const MAX_BYTES = 1_073_741_824 // 1 GB
@@ -56,136 +59,174 @@ async function readDuration(file: File): Promise<number | undefined> {
   ])
 }
 
-export function useNativeVideoUpload() {
+async function createLink(file: File, opts: UploadOptions, durationSeconds: number | undefined) {
+  const { data, error } = await supabase.functions.invoke('video-create-upload', {
+    body: {
+      title: opts.title,
+      description: opts.description ?? null,
+      visibility: opts.visibility ?? 'public',
+      kind: opts.kind ?? 'highlight',
+      fileSize: file.size,
+      durationSeconds,
+    },
+  })
+  if (error) throw error
+  if (!data?.tusUploadUrl || !data?.videoId) throw new Error('No upload URL returned')
+  return data as { videoId: string; tusUploadUrl: string }
+}
+
+/** A video that will never arrive: its row and what Cloudflare holds for it. Best effort. */
+function forget(videoId: string) {
+  void Promise.resolve(supabase.functions.invoke('video-delete', { body: { videoId } }))
+    .then(({ error }) => { if (error) throw error })
+    .catch((err) => logger.warn('[useNativeVideoUpload] unfinished video not removed', err))
+}
+
+/** One upload, from the tap to the last byte. */
+interface Run {
+  stopped: boolean
+  videoId: string | null
+  transfer: ResumableUpload | null
+  /** Ends `upload()` with "nothing was uploaded". */
+  giveUp: () => void
+  track: (step: string) => void
+}
+
+/** What became of a video after it arrived. */
+export type ProcessedResult = { videoId: string; status: 'ready' | 'errored' }
+
+export function useNativeVideoUpload(onProcessed?: (result: ProcessedResult) => void) {
   const [phase, setPhase] = useState<UploadPhase>('idle')
-  const [progress, setProgress] = useState(0) // 0..100 (upload bytes)
+  const [progress, setProgress] = useState(0) // 0..100
+  /** Cut with something already kept by Cloudflare. */
+  const [saved, setSaved] = useState(false)
+  /** The link had expired and it began again by itself. */
+  const [restarted, setRestarted] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [videoId, setVideoId] = useState<string | null>(null)
-  const cancelRef = useRef(false)
-  const uploadRef = useRef<Upload | null>(null)
+  const runRef = useRef<Run | null>(null)
+  const processedRef = useRef(onProcessed)
+  useEffect(() => { processedRef.current = onProcessed })
+
+  // Only while bytes are going: not when it is cut, and not while it is prepared.
+  useKeepScreenAwake(phase === 'uploading')
 
   const reset = useCallback(() => {
-    cancelRef.current = false
+    runRef.current = null
     setPhase('idle')
     setProgress(0)
+    setSaved(false)
+    setRestarted(false)
     setError(null)
-    setVideoId(null)
+  }, [])
+
+  /** Until it is ready or fails. Goes on with the window closed, so the list can update. */
+  const watch = useCallback(async (run: Run, videoId: string): Promise<'ready' | 'errored' | 'slow'> => {
+    const startedAt = Date.now()
+    while (Date.now() - startedAt < POLL_TIMEOUT_MS) {
+      await new Promise((r) => setTimeout(r, POLL_MS))
+      const { data: row } = await supabase.from('player_videos').select('status').eq('id', videoId).maybeSingle()
+      const status = (row as { status?: string } | null)?.status
+      if (status !== 'ready' && status !== 'errored') continue
+      if (status === 'errored') run.track('failed')
+      if (runRef.current === run) {
+        if (status === 'errored') setError(tCommon('upload.errors.processingFailed'))
+        setPhase(status === 'ready' ? 'ready' : 'error')
+      }
+      processedRef.current?.({ videoId, status })
+      return status
+    }
+    return 'slow'
   }, [])
 
   const upload = useCallback(async (file: File, opts: UploadOptions): Promise<string | null> => {
-    cancelRef.current = false
-    setError(null)
-    setProgress(0)
+    reset()
+    const fail = (message: string) => { setError(message); setPhase('error'); return null }
 
     // ── Client-side guardrails (the edge fn + Cloudflare enforce too) ──
-    if (!ALLOWED.includes(file.type)) {
-      setError(tCommon('upload.errors.nativeType'))
-      setPhase('error')
-      return null
-    }
-    if (file.size > MAX_BYTES) {
-      setError(tCommon('upload.errors.nativeTooLarge'))
-      setPhase('error')
-      return null
-    }
+    if (!ALLOWED.includes(file.type)) return fail(tCommon('upload.errors.nativeType'))
+    if (file.size > MAX_BYTES) return fail(tCommon('upload.errors.nativeTooLarge'))
 
-    // ── 1. Ask the edge fn for a Cloudflare RESUMABLE (tus) upload URL ──
+    const kind = opts.kind ?? 'highlight'
+    const run: Run = {
+      stopped: false,
+      videoId: null,
+      transfer: null,
+      giveUp: () => {},
+      // Counts and the rounded size only: never the title or the file's name.
+      track: (step) => trackDbEvent('profile_video_upload', 'video', run.videoId ?? undefined, {
+        step, kind, ...(step === 'started' || step === 'finished' ? { mb: Math.max(1, Math.round(file.size / 1024 / 1024)) } : {}),
+      }),
+    }
+    runRef.current = run
     setPhase('creating')
-    let createData: { videoId: string; tusUploadUrl: string } | null = null
-    try {
-      const durationSeconds = await readDuration(file).catch(() => undefined)
-      if (cancelRef.current) { setPhase('idle'); return null }
-      const { data, error: fnErr } = await supabase.functions.invoke('video-create-upload', {
-        body: {
-          title: opts.title,
-          description: opts.description ?? null,
-          visibility: opts.visibility ?? 'public',
-          kind: opts.kind ?? 'highlight',
-          fileSize: file.size,
-          durationSeconds,
-        },
+    const durationSeconds = await readDuration(file).catch(() => undefined)
+
+    // Twice at most: a link that expired is asked for again, once.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (run.stopped) return null
+      let link: { videoId: string; tusUploadUrl: string }
+      try {
+        link = await createLink(file, opts, durationSeconds)
+      } catch (err) {
+        logger.error('[useNativeVideoUpload] create-upload failed', err)
+        if (run.stopped) return null
+        const status = (err as { context?: { status?: number } } | null)?.context?.status
+        return fail(status === 429 ? videoUploadLimitMessage() : tCommon('upload.errors.couldNotStart'))
+      }
+      if (run.stopped) { forget(link.videoId); return null }
+      run.videoId = link.videoId
+      run.track(attempt ? 'restarted' : 'started')
+      setProgress(0)
+      setPhase('uploading')
+
+      const result = await new Promise<'sent' | 'expired' | 'stopped'>((resolve) => {
+        run.giveUp = () => resolve('stopped')
+        let wasCut = false
+        run.transfer = startResumableUpload(file, link.tusUploadUrl, {
+          // 99 until Cloudflare confirms the last piece.
+          onProgress: (sent, total) => setProgress(Math.min(99, Math.floor((sent / total) * 100))),
+          onPaused: () => run.track('left'),
+          onResumed: () => { if (wasCut) run.track('resumed'); wasCut = false; setPhase('uploading') },
+          onCut: (cut, err) => {
+            logger.warn('[useNativeVideoUpload] upload cut', err)
+            if (cut.expired) { resolve('expired'); return }
+            wasCut = true
+            run.track('cut')
+            setSaved(cut.saved > 0)
+            setProgress(Math.floor((cut.saved / file.size) * 100))
+            setPhase('cut')
+          },
+          onDone: () => resolve('sent'),
+        })
       })
-      if (fnErr) throw fnErr
-      if (!data?.tusUploadUrl || !data?.videoId) throw new Error('No upload URL returned')
-      createData = data as { videoId: string; tusUploadUrl: string }
-    } catch (err) {
-      logger.error('[useNativeVideoUpload] create-upload failed', err)
-      const status = (err as { context?: { status?: number } } | null)?.context?.status
-      setError(status === 429 ? videoUploadLimitMessage() : tCommon('upload.errors.couldNotStart'))
-      setPhase('error')
-      return null
-    }
-    setVideoId(createData.videoId)
-
-    // ── 2. Resumable upload straight to Cloudflare via tus ──
-    //    tus has no 200 MB cap (the basic one-shot does) and resumes if a
-    //    mobile connection drops mid-upload. The edge fn already created
-    //    the asset + set its metadata, so here we only push bytes to the
-    //    returned upload URL (no auth needed client-side).
-    setPhase('uploading')
-    const uploadOk = await new Promise<boolean>((resolve) => {
-      const tus = new Upload(file, {
-        uploadUrl: createData!.tusUploadUrl,
-        chunkSize: 50 * 1024 * 1024, // 50 MB chunks — CF tus requires a fixed chunkSize
-        retryDelays: [0, 3000, 6000, 12000],
-        metadata: { filename: file.name, filetype: file.type },
-        onProgress: (sent, total) => setProgress(Math.round((sent / total) * 100)),
-        onError: (err) => {
-          logger.error('[useNativeVideoUpload] tus error', err)
-          resolve(false)
-        },
-        onSuccess: () => resolve(true),
-      })
-      uploadRef.current = tus
-      if (cancelRef.current) { resolve(false); return }
-      tus.start()
-    })
-    uploadRef.current = null
-    if (cancelRef.current) { setPhase('idle'); return null }
-    if (!uploadOk) {
-      setError(tCommon('upload.errors.interrupted'))
-      setPhase('error')
-      return null
-    }
-    setProgress(100)
-
-    // ── 3. Poll player_videos.status until ready (webhook flips it) ──
-    setPhase('processing')
-    const startedAt = Date.now()
-    while (!cancelRef.current) {
-      if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
-        // Not an error per se — processing can finish later; tell the user.
-        setError(tCommon('upload.errors.stillProcessing'))
-        setPhase('error')
-        return createData.videoId
+      run.transfer = null
+      if (result === 'stopped') return null
+      if (result === 'sent') {
+        run.track('finished')
+        setProgress(100)
+        setPhase('processing')
+        const prepared = watch(run, link.videoId)
+        if (opts.waitUntilReady && (await prepared) === 'errored') return null
+        return link.videoId
       }
-      await new Promise((r) => setTimeout(r, POLL_MS))
-      const { data: row } = await supabase
-        .from('player_videos')
-        .select('status')
-        .eq('id', createData.videoId)
-        .single()
-      const status = (row as { status?: string } | null)?.status
-      if (status === 'ready') {
-        setPhase('ready')
-        return createData.videoId
-      }
-      if (status === 'errored') {
-        setError(tCommon('upload.errors.processingFailed'))
-        setPhase('error')
-        return createData.videoId
-      }
+      forget(link.videoId)
+      setRestarted(true)
     }
-    return createData.videoId
-  }, [])
+    return fail(tCommon('upload.errors.interrupted'))
+  }, [reset, watch])
 
-  const cancel = useCallback(() => {
-    cancelRef.current = true
-    if (uploadRef.current) {
-      void uploadRef.current.abort()
-      uploadRef.current = null
-    }
-  }, [])
+  const resume = useCallback(() => runRef.current?.transfer?.resume(), [])
 
-  return { phase, progress, error, videoId, upload, cancel, reset }
+  /** The member said stop: nothing of it stays. */
+  const stop = useCallback(() => {
+    const run = runRef.current
+    if (!run || run.stopped) return
+    run.stopped = true
+    run.transfer?.stop()
+    if (run.videoId) { run.track('stopped'); forget(run.videoId) }
+    run.giveUp()
+    reset()
+  }, [reset])
+
+  return { phase, progress, saved, restarted, error, upload, resume, stop, reset }
 }

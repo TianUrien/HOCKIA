@@ -175,11 +175,14 @@ describe('the sentence is never lost', () => {
     const onGo = vi.fn()
     render(<CampaignComposer onGo={onGo} />)
     fireEvent.click(screen.getByTestId('hockia-ai-campaign-send'))
-    // The permission check and the draft are two awaits now: give a slow runner room (main, 2026-12-23).
-    fireEvent.click(await screen.findByTestId('hockia-ai-campaign-continue', {}, { timeout: 5000 }))
-    await waitFor(() => expect(onGo).toHaveBeenCalled(), { timeout: 5000 })
+    // The permission check and the draft are two awaits, and this test renders the composer twice.
+    // On a loaded runner the button took longer than 5 s (staging CI, 2026-12-31): each wait gets
+    // 12 s, and they return as soon as the thing is there, so a healthy run is no slower.
+    fireEvent.click(await screen.findByTestId('hockia-ai-campaign-continue', {}, { timeout: 12_000 }))
+    await waitFor(() => expect(onGo).toHaveBeenCalled(), { timeout: 12_000 })
     expect(keptSentence('brand-1')).toBe('')
-  })
+    // Longer than the two waits above together, so the test's own limit never cuts them short.
+  }, 30_000)
 })
 
 describe('the objective chips', () => {

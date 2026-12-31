@@ -1,4 +1,5 @@
 import { differenceInCalendarDays } from 'date-fns'
+import { categoriesToDisplay } from '@/lib/hockeyCategories'
 import { humanizeToken, roleLabel } from '@/lib/identity'
 import { NO_REPLY_DAYS, STATUS_TONE_TEXT, noReplyTone } from '@/lib/statusTone'
 import { tClub } from '@/i18n/ns/club'
@@ -195,11 +196,17 @@ function fitPositionLabel(token: string | null | undefined): string | null {
  * The Position row (founder ruling 2026-09-27): only when the role has a
  * position. Gender-neutral, no pronouns.
  */
-export function fitPositionRow(c: FitComponents): FitRow | null {
+export function fitPositionRow(c: FitComponents, coach = false): FitRow | null {
   if (typeof c.position_match !== 'number' || !c.role_position) return null
   const role = fitPositionLabel(c.role_position) ?? tClub('recruitingCopy.fit.thisPosition')
   const primary = fitPositionLabel(c.candidate_position)
-  const label = tClub('recruitingCopy.fit.position')
+  const label = coach ? tClub('recruitingCopy.fitCoach.position') : tClub('recruitingCopy.fit.position')
+  if (coach) {
+    const detail = c.position_match >= 1 ? tClub('recruitingCopy.fitCoach.positionMatch', { role })
+      : c.position_match > 0 ? tClub('recruitingCopy.fitCoach.positionAlso', { primary: primary ?? label, role })
+        : primary ? tClub('recruitingCopy.fitCoach.positionMiss', { primary, role }) : tClub('recruitingCopy.fitCoach.positionNone', { role })
+    return { key: 'position', label, ok: c.position_match >= 1, detail }
+  }
   if (c.position_match >= 1) return { key: 'position', label, ok: true, detail: tClub('recruitingCopy.fit.positionMatch', { role }) }
   if (c.position_match > 0) {
     return { key: 'position', label, ok: false, detail: primary ? tClub('recruitingCopy.fit.positionSecond', { primary, role }) : tClub('recruitingCopy.fit.positionSecondNoPrimary', { role }) }
@@ -249,6 +256,8 @@ export function fitRows(c: FitComponents, ctx: {
   /** The only league on the profile is the one the player typed (never counted for level). */
   playerLeagueSelfReported?: boolean
   clubLeagueKnown: boolean
+  /** An opportunity to coach: the card talks about coaching. Absent = to play, as before. */
+  coach?: { categories: string[] | null }
 }): FitRow[] {
   const team = roleTeamWord(ctx.roleGender)
   const playerCategory = ctx.playerCategoryLabel ?? tClub('recruitingCopy.fit.category')
@@ -261,8 +270,18 @@ export function fitRows(c: FitComponents, ctx: {
         ? (team ? tClub('recruitingCopy.fit.categoryMissTeam', { category: ctx.playerCategoryLabel, team }) : tClub('recruitingCopy.fit.categoryMiss', { category: ctx.playerCategoryLabel }))
         : tClub('recruitingCopy.fit.categoryNone'),
   }
+  if (ctx.coach) {
+    const list = ctx.coach.categories ?? []
+    const any = list.includes('any')
+    const categories = categoriesToDisplay(list)
+    category.detail = any ? tClub('recruitingCopy.fitCoach.categoryAny')
+      : !categories ? tClub('recruitingCopy.fitCoach.categoryNone')
+        : category.ok
+          ? (team ? tClub('recruitingCopy.fitCoach.categoryMatchTeam', { categories, team }) : tClub('recruitingCopy.fitCoach.categoryMatch', { categories }))
+          : (team ? tClub('recruitingCopy.fitCoach.categoryMissTeam', { categories, team }) : tClub('recruitingCopy.fitCoach.categoryMatch', { categories }))
+  }
   const open: FitRow = {
-    key: 'open', label: tClub('recruitingCopy.fit.open'), ok: (c.availability ?? 0) >= 0.6,
+    key: 'open', label: ctx.coach ? tClub('recruitingCopy.fitCoach.open') : tClub('recruitingCopy.fit.open'), ok: (c.availability ?? 0) >= 0.6,
     detail: (c.availability ?? 0) >= 0.6 ? tClub('recruitingCopy.fit.openYes') : tClub('recruitingCopy.fit.openNo'),
   }
   // No "Active" row (founder ruling 2026-10-11: activity recency is never shown on profiles).
@@ -278,14 +297,14 @@ export function fitRows(c: FitComponents, ctx: {
   } else if (!ctx.clubLeagueKnown) {
     levelDetail = tClub('recruitingCopy.fit.levelOwnUnknown')
   } else if (prox >= 0.75) {
-    levelDetail = tClub('recruitingCopy.fit.levelClose')
+    levelDetail = ctx.coach ? tClub('recruitingCopy.fitCoach.levelClose') : tClub('recruitingCopy.fit.levelClose')
   } else if (prox > 0) {
-    levelDetail = tClub('recruitingCopy.fit.levelFurther')
+    levelDetail = ctx.coach ? tClub('recruitingCopy.fitCoach.levelFurther') : tClub('recruitingCopy.fit.levelFurther')
   } else {
-    levelDetail = tClub('recruitingCopy.fit.levelDifferent')
+    levelDetail = ctx.coach ? tClub('recruitingCopy.fitCoach.levelDifferent') : tClub('recruitingCopy.fit.levelDifferent')
   }
   const level: FitRow = { key: 'level', label: tClub('recruitingCopy.fit.level'), ok: prox >= 0.75, detail: levelDetail }
-  const position = fitPositionRow(c)
+  const position = fitPositionRow(c, Boolean(ctx.coach))
   return position ? [position, category, open, level] : [category, open, level]
 }
 

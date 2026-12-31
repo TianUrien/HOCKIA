@@ -224,7 +224,7 @@ describe('route order: account first, then role, then set-up', () => {
     expect(screen.getByLabelText('Password')).toHaveClass('h-[50px]', 'bg-white', 'rounded-[16px]')
     // One Primary Large (48) per screen; Back = Ghost icon button 44.
     expect(screen.getByRole('button', { name: 'Continue' })).toHaveClass('h-[52px]', 'w-full', 'bg-hockia-primary')
-    expect(screen.getByRole('button', { name: 'Back to Join' })).toHaveClass('h-11', 'w-11', 'rounded-full')
+    expect(screen.getByRole('button', { name: 'Back to Join' })).toHaveClass('h-[44px]', 'w-[44px]', 'rounded-full')
 
     await user.type(email, 'new@example.com')
     await user.type(screen.getByLabelText('Password'), 'LongEnough1')

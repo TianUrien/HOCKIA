@@ -549,6 +549,7 @@
     "sectionWho": "A quién buscas",
     "levelLine": "Nivel: {{level}}",
     "skillsLine": "Habilidades: {{skills}}",
+    "euOrVisaLine": "Pasaporte de la UE o visa para trabajar",
     "euPassportLine": "Se requiere pasaporte de la UE",
     "missingSkills": "habilidades",
     "sectionOffer": "La oferta",
@@ -638,7 +639,7 @@
     "leadLive_many": "Tienes {{count}} campañas publicadas.",
     "leadEnded": "Ahora no hay nada publicado. Así les fue a tus últimas campañas.",
     "endedOn": "Terminó el {{date}}",
-    "notUseful": "No útil",
+    "notUseful": "No les interesa",
     "report": "Ver informe",
     "new": "Nueva campaña",
     "all": "Todas las campañas",
@@ -695,7 +696,8 @@
       "again": "Volver a publicar",
       "againRole": "{{title}}, equipo {{team}}",
       "againSub": "{{role}}, cerrada el {{date}}",
-      "scratchSub": "Los tres pasos, vacíos"
+      "scratchSub": "Los tres pasos, vacíos",
+      "scratchWords": "Tus palabras van en “Sobre la oportunidad”"
     },
     "campaign": {
       "title": "Nueva campaña",
@@ -759,6 +761,8 @@
     "label": "Dile a Hockia AI qué cambiar",
     "send": "Enviar",
     "working": "Cambiándolo…",
+    "changed": "Listo, lo cambié.",
+    "undo": "Deshacer",
     "done": "Listo. Revísalo antes de seguir.",
     "failed": "No pude cambiar eso. Prueba con otras palabras, o toca Editar y cámbialo tú.",
     "limit": "Ya usaste los cambios de hoy con Hockia AI. Toca Editar para cambiarlo tú."

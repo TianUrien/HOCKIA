@@ -128,7 +128,11 @@
     "createProfile": "Create a profile",
     "join": "Join",
     "activity": "Activity",
-    "messages": "Messages"
+    "messages": "Messages",
+    "camps": "Camps & brands",
+    "bell": "Notifications",
+    "bellNew": "Notifications, new",
+    "bellMoved": "Notifications are up here now"
   },
   "modal": {
     "close": "Close modal"
@@ -323,7 +327,7 @@
       "invalidVideo": "Invalid video",
       "couldNotStart": "Could not start the upload. Please try again.",
       "stillProcessing": "Still processing. Check back in a few minutes.",
-      "processingFailed": "Cloudflare could not process this video. Try a different file.",
+      "processingFailed": "We couldn't process this video. Try a different file.",
       "failed": "Upload failed",
       "nativeType": "Please upload an MP4, MOV, WebM or M4V video.",
       "nativeTooLarge": "Video is larger than 1 GB. Please trim or compress it first.",

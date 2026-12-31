@@ -439,6 +439,17 @@ export default function VacancyDetailView({
               </div>
             )}
 
+            {/* "EU passport or a visa": the same place, and it refuses nobody. */}
+            {vacancy.eu_passport_required !== true && vacancy.work_visa_ok === true && (
+              <div className="mb-5">
+                <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-3">{t('overlay.requirementsEu')}</p>
+                <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium bg-eu-soft text-eu-ink border border-eu-ink/20" data-testid="overlay-eu-or-visa">
+                  <Flag className="w-4 h-4 shrink-0 text-eu-ink" />
+                  {t('overlay.euOrVisa')}
+                </span>
+              </div>
+            )}
+
             {/* EU Passport Requirement */}
             {vacancy.eu_passport_required === true && (
               <div className="mb-5">

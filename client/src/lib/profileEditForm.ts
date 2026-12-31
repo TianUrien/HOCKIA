@@ -1,6 +1,6 @@
 import type { Profile } from '@/lib/supabase'
 import { type SocialLinks, cleanSocialLinks, validateSocialLinks } from '@/lib/socialLinks'
-import type { CoachSpecialization } from '@/lib/coachSpecializations'
+import { tidyOtherSpecializations, type CoachSpecialization, type OtherSpecialization } from '@/lib/coachSpecializations'
 import { type PlayingCategory, type CoachUmpireCategory, isValidPlayingCategory, isValidCategoryArray } from '@/lib/hockeyCategories'
 import { tProfileEdit } from '@/i18n/ns/profileEdit'
 
@@ -62,6 +62,8 @@ export type ProfileFormData = {
   brand_representation: string
   coach_specialization: CoachSpecialization | ''
   coach_specialization_custom: string
+  /** Up to two more specialities; kept tidy (tidyOtherSpecializations). */
+  coach_other_specializations: OtherSpecialization[]
   /** D2 key fact "Current role" ("Head coach, U21 women"), max 60. */
   coach_current_role: string
   // Phase 1A.4 (v5 plan): coach dual-mode flag. Toggled here for existing
@@ -239,6 +241,7 @@ export const buildInitialFormData = (profile?: Profile | null): ProfileFormData 
   brand_representation: profile?.brand_representation || '',
   coach_specialization: (profile?.coach_specialization as CoachSpecialization) || '',
   coach_specialization_custom: profile?.coach_specialization_custom || '',
+  coach_other_specializations: tidyOtherSpecializations(profile?.coach_specialization, profile?.coach_other_specializations),
   coach_current_role: profile?.coach_current_role ?? '',
   coach_recruits_for_team: Boolean(profile?.coach_recruits_for_team),
   umpire_level: profile?.umpire_level ?? '',

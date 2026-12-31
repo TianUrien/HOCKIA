@@ -82,7 +82,15 @@ export function campaignDays(f: Pick<OfferFields, 'starts_at' | 'ends_at'>, live
 
 export const OFFER_LIVE_LIMIT = 5
 export const OFFER_TITLE_MAX = 60
+/** The brand's own products and an ambassador search. */
 export const OFFER_BODY_MAX = 140
+/** A camp or a scholarship: dates, place, full price, what it includes, refund terms (founder 2026-12-29). */
+export const OFFER_BODY_MAX_LONG = 600
+/** What a draft can hold, whatever it promotes: a text pasted from a website is kept while the brand shortens it. */
+export const OFFER_BODY_MAX_DRAFT = 2000
+/** Same rule as the server (brand_offer_problem). */
+export const offerBodyMax = (objective: OfferObjective | null | undefined, kind: string | null | undefined): number =>
+  kind && kind !== 'brand' && objective !== 'ambassador' ? OFFER_BODY_MAX_LONG : OFFER_BODY_MAX
 /** `label` is read in the interface language on every access. */
 // Literal calls (not .map) so the bundler can drop this table from the start-up chunk.
 export const OFFER_ROLES: { value: OfferRole; readonly label: string }[] = [
@@ -154,26 +162,9 @@ export interface BrandOffer extends OfferFields {
   store_visits: number
   /** Members who copied the offer's code. */
   code_copies?: number
+  /** A camp or a scholarship; read apart (fetchMyCampaignKinds). Empty = the brand's own campaign, or not read. */
+  kind?: 'camp' | 'scholarship' | 'scholarship_advice' | null
 }
-
-export interface AdminBrandOffer extends OfferFields {
-  id: string
-  brand_id: string
-  brand_name: string
-  brand_logo_url: string | null
-  brand_profile_id: string
-  status: OfferStatus
-  pending: Partial<OfferFields> | null
-  pending_status: 'in_review' | 'not_approved' | null
-  review_note: string | null
-  submitted_at: string | null
-  live_at: string | null
-  brand_live_count: number
-  brand_offer_count: number
-}
-
-/** Admin tabs: live offers, and the ones taken down. */
-export type AdminOfferTab = 'live' | 'not_approved'
 
 // ── Grouping and status words (B1-all) ─────────────────────────────────────
 
@@ -234,7 +225,7 @@ export function liveLimitLine(offers: Pick<BrandOffer, 'status'>[]): string {
   return tBrands('offers.liveLimitLine', { live: brandCount(liveCount(offers)), limit: OFFER_LIVE_LIMIT })
 }
 
-/** "158 shown · 31 opened · 12 went to your store · 5 contacted" (+ "· 2 not useful" when any). */
+/** "158 shown · 31 opened · 12 went to your website · 5 wrote to you" (+ "· 6 not interested" when any). */
 export function offerCountsLine(o: Pick<BrandOffer, 'shown' | 'opened' | 'contacted'> & Partial<Pick<BrandOffer, 'store_visits' | 'not_useful' | 'code_copies' | 'objective'>>): string {
   // Under five members, exact counts would say what one person did (founder 2026-11-21).
   if (isSmallAudience(o)) return tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })
@@ -310,7 +301,9 @@ export type CampaignHeadline = 'asked' | 'applied' | 'store'
  * wrote (a question), players who applied (ambassadors), or members who went
  * to the store (a product or an offer).
  */
-export function campaignHeadline(o: Pick<BrandOffer, 'contacted' | 'store_visits'> & { objective?: OfferObjective | null }): { key: CampaignHeadline; n: number } {
+export function campaignHeadline(o: Pick<BrandOffer, 'contacted' | 'store_visits' | 'kind'> & { objective?: OfferObjective | null }): { key: CampaignHeadline; n: number } {
+  // A camp's or a scholarship's main button is the chat (design 2026-12-29).
+  if (o.kind) return { key: 'asked', n: o.contacted }
   if (o.objective === 'ask') return { key: 'asked', n: o.contacted }
   if (o.objective === 'ambassador') return { key: 'applied', n: o.contacted }
   return { key: 'store', n: o.store_visits ?? 0 }
@@ -433,8 +426,10 @@ export function offerShortLine(o: BrandOffer, now: Date = new Date()): string {
       ? [tBrands('offers.counts.fewer', { n: SMALL_AUDIENCE })]
       : ([
           { key: 'shown', n: o.shown },
+          // A camp or a scholarship is judged by who wrote (design 2026-12-29).
+          ...(o.kind ? [{ key: 'contacted', n: o.contacted }] : []),
           { key: 'storeVisits', n: o.store_visits ?? 0 },
-          { key: 'contacted', n: o.contacted },
+          ...(o.kind ? [] : [{ key: 'contacted', n: o.contacted }]),
         ] as { key: 'shown' | 'storeVisits' | 'contacted'; n: number }[])
           .filter((p) => p.n > 0)
           .slice(0, 2)
@@ -500,14 +495,14 @@ export function unprovableClaim(text: string | null | undefined): string | null 
 }
 
 /** What still blocks "Publish", in the editor's order, or null. */
-export function offerMissing(f: OfferFields, liveAt?: string | null): string | null {
+export function offerMissing(f: OfferFields, liveAt?: string | null, /** By what it promotes (offerBodyMax). */ bodyMax = OFFER_BODY_MAX): string | null {
   if (!f.objective) return tBrands('offers.missing.objective')
   // A real photo makes offers look trustworthy; required to publish (2026-11-07, client-side so old apps keep working).
   if (!f.image_url) return tBrands('offers.missing.photo')
   if (!f.title?.trim()) return tBrands('offers.missing.title')
   if (f.title.trim().length > OFFER_TITLE_MAX) return tBrands('offers.missing.titleTooLong', { max: OFFER_TITLE_MAX })
   if (!f.body?.trim()) return tBrands('offers.missing.body')
-  if (f.body.trim().length > OFFER_BODY_MAX) return tBrands('offers.missing.bodyTooLong', { max: OFFER_BODY_MAX })
+  if (f.body.trim().length > bodyMax) return tBrands('offers.missing.bodyTooLong', { max: bodyMax })
   if ((f.perk ?? '').trim().length > OFFER_PERK_MAX) return tBrands('offers.missing.perkTooLong', { max: OFFER_PERK_MAX })
   if ((f.promo_code ?? '').trim() && !PROMO_CODE_RE.test((f.promo_code ?? '').trim())) return tBrands('offers.missing.promoCode')
   if ((f.link_url ?? '').trim() || !linkOptional(f.objective)) {
@@ -631,19 +626,6 @@ export async function setOfferState(offerId: string, action: OfferAction): Promi
 
 export async function duplicateOffer(offerId: string): Promise<string> {
   const { data, error } = await supabase.rpc('duplicate_brand_offer', { p_offer_id: offerId })
-  if (error) throw error
-  return data as string
-}
-
-export async function fetchAdminOffers(tab: AdminOfferTab): Promise<AdminBrandOffer[]> {
-  const { data, error } = await supabase.rpc('admin_list_brand_offers', { p_tab: tab })
-  if (error) throw error
-  return (data ?? []) as unknown as AdminBrandOffer[]
-}
-
-/** Admin: take a live or paused offer down; the brand sees the reason word for word. */
-export async function takeDownOffer(offerId: string, reason: string): Promise<string> {
-  const { data, error } = await supabase.rpc('admin_take_down_brand_offer', { p_offer_id: offerId, p_reason: reason.trim() })
   if (error) throw error
   return data as string
 }

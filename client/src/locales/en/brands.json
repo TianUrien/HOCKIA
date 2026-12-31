@@ -35,14 +35,14 @@
       "shown_other": "{{n}} shown",
       "opened_one": "{{n}} opened",
       "opened_other": "{{n}} opened",
-      "storeVisits_one": "{{n}} went to your store",
-      "storeVisits_other": "{{n}} went to your store",
+      "storeVisits_one": "{{n}} went to your website",
+      "storeVisits_other": "{{n}} went to your website",
       "codeCopies_one": "{{n}} copied the code",
       "codeCopies_other": "{{n}} copied the code",
-      "contacted_one": "{{n}} contacted",
-      "contacted_other": "{{n}} contacted",
-      "notUseful_one": "{{n}} not useful",
-      "notUseful_other": "{{n}} not useful",
+      "contacted_one": "{{n}} wrote to you",
+      "contacted_other": "{{n}} wrote to you",
+      "notUseful_one": "{{n}} not interested",
+      "notUseful_other": "{{n}} not interested",
       "fewer": "Fewer than {{n}} members have seen it",
       "fewerN": "fewer than {{n}}"
     },
@@ -64,7 +64,7 @@
       "photo": "Add a photo",
       "title": "Add a title",
       "titleTooLong": "Keep the title under {{max}} characters",
-      "body": "Say what members get",
+      "body": "Add a short text",
       "bodyTooLong": "Keep it under {{max}} characters",
       "perkTooLong": "Keep the perk under {{max}} characters",
       "promoCode": "Use letters, numbers, - or _ in the code",
@@ -132,7 +132,7 @@
       },
       "offer": {
         "label": "Use an offer",
-        "hint": "A perk or a code for members, with a link to your store."
+        "hint": "A perk or a code for members, with a link to your website."
       },
       "ambassador": {
         "label": "Become an ambassador",
@@ -187,7 +187,7 @@
       "unopened_one": "“{{title}}” was shown to {{n}} member and nobody opened it. A photo and a perk usually help.",
       "unopened_other": "“{{title}}” was shown to {{n}} members and nobody opened it. A photo and a perk usually help.",
       "unopenedAction": "Edit campaign",
-      "notUseful": "“{{title}}” is marked “not useful” more than it is opened. Check who it is for.",
+      "notUseful": "“{{title}}” is marked “not interested” more than it is opened. Check who it is for.",
       "notUsefulAction": "Edit audience"
     },
     "navParent": "Profile",
@@ -212,7 +212,7 @@
     "funnel": {
       "shown": "Shown to",
       "opened": "Opened",
-      "store": "To your store",
+      "store": "To your website",
       "code": "Copied the code"
     },
     "nextStep": "Next step",
@@ -222,10 +222,10 @@
       "ended": "Ended",
       "shown": "Shown",
       "opened": "Opened",
-      "store": "To store",
+      "store": "To website",
       "code": "Code",
       "contacted": "Contacted",
-      "notUseful": "Not useful",
+      "notUseful": "Not interested",
       "empty": "No campaigns yet. Results start when members see your first campaign.",
       "create": "Create a campaign"
     },
@@ -264,7 +264,8 @@
     },
     "products": {
       "title": "Products",
-      "line": "{{seen}} seen, {{store}} to store"
+      "line_one": "{{seen}} seen, {{store}} to website",
+      "line_other": "{{seen}} seen, {{store}} to website"
     },
     "community": {
       "title": "Ambassadors and followers",
@@ -373,6 +374,8 @@
     }
   },
   "offersPage": {
+    "unread": "We could not load this campaign. Check your connection and try again.",
+    "back": "Back",
     "toasts": {
       "live": "Your campaign is live.",
       "changesPublished": "Changes published",
@@ -684,12 +687,6 @@
     "learnMore": "Learn more"
   },
   "brandCard": {
-    "activeNow": "Active just now",
-    "activeToday": "Active today",
-    "activeYesterday": "Active yesterday",
-    "activeDaysAgo_one": "Active {{count}}d ago",
-    "activeDaysAgo_other": "Active {{count}}d ago",
-    "activeOn": "Active {{date}}"
   },
   "categoryFilter": {
     "all": "All"
@@ -747,7 +744,7 @@
     "undo": "Undo",
     "whyPrompt": "Tell us why (optional, the brand only sees totals)",
     "seeOffer": "See details",
-    "notUseful": "Not useful",
+    "notUseful": "Not interested",
     "fromBrandsBy": "From brands: {{brand}}",
     "fromBrands": "From brands",
     "openOffer": "Open: {{title}}"
@@ -771,7 +768,7 @@
     "subtitleWithDrafts": "{{live}}, {{drafts}}",
     "tileShown": "Shown to",
     "tileOpened": "Opened",
-    "tileStore": "To your store",
+    "tileStore": "To your website",
     "tileContacted": "Contacted",
     "openOffers": "Open campaigns ›",
     "tilesLabel": "Campaign results, last 30 days",
@@ -787,7 +784,7 @@
     "yourTitle": "Your title",
     "whatMembersGet": "What members get",
     "seeOffer": "See details",
-    "notUseful": "Not useful"
+    "notUseful": "Not interested"
   },
   "offerEditor": {
     "titleEdit": "Edit campaign",
@@ -800,9 +797,10 @@
     "saving": "Saving…",
     "noteChangesPhone": "Members see the changes right away.",
     "noteChangesPaused": "Members see the changes when you resume it.",
-    "noteChangesPausedDesktop": "Members see the changes when you resume it. Hockia takes down campaigns that break the rules.",
-    "noteNew": "Members see it right away. Hockia takes down campaigns that break the rules.",
-    "noteChangesDesktop": "Changes go live right away. Hockia takes down campaigns that break the rules.",
+    "noteChangesPausedDesktop": "Members see the changes when you resume it.",
+    "noteNew": "Members see it right away.",
+    "rules": "Only for people aged 18 or over. Show the full price. No guaranteed places, contracts, scholarships or visas, and no fee to apply or be selected. We may remove campaigns that break these rules.",
+    "noteChangesDesktop": "Changes go live right away.",
     "titleLabel": "Title",
     "bodyLabel": "What members get",
     "claimWarning": "\"{{claim}}\" is a claim members can't check. Say exactly what a member gets instead.",
@@ -812,7 +810,7 @@
     "perkPlaceholder": "15% off",
     "perkHint": "Shown on the card, so members see the deal at a glance.",
     "codeLabel": "Code",
-    "codeHint": "Members copy it on the campaign page. Use a code only for Hockia to count sales in your store.",
+    "codeHint": "Members copy it on the campaign page. Use a code only for Hockia to count the sales it brings.",
     "linkLabel": "Link",
     "linkPlaceholder": "yourbrand.com/hockia",
     "linkHint": "Members open this page from the campaign.",
@@ -861,7 +859,34 @@
     "endsHint": "A campaign runs {{min}} to {{max}} days and stops by itself. You can run it again after it ends.",
     "ambassadorPlayersOnly": "Players. Only players can be ambassadors.",
     "ambassadorNeedsOpen": "Turn on \"Open to partners\" in your profile first, so players can apply.",
-    "bodyHintAsk": "Say what members can ask you about, and who answers. No claims you can’t back up."
+    "bodyHintAsk": "Say what members can ask you about, and who answers. No claims you can’t back up.",
+    "byKind": {
+      "photoHint": {
+        "camp": "A real photo of the camp or the place. No text on the image.",
+        "scholarship": "A real photo of the school or the team. No text on the image.",
+        "scholarship_advice": "A real photo of your team or your work. No text on the image."
+      },
+      "title": {
+        "camp": "Summer camp in Antwerp",
+        "scholarship": "Hockey scholarship in Ghent",
+        "scholarship_advice": "Help to apply to US colleges"
+      },
+      "bodyLabel": {
+        "camp": "About the camp",
+        "scholarship": "About the scholarship",
+        "scholarship_advice": "About your service"
+      },
+      "body": {
+        "camp": "3 to 8 August 2027. €450, with meals and a bed at the club.",
+        "scholarship": "For players starting in September 2027. It covers half the tuition. The student pays €3,000 a year.",
+        "scholarship_advice": "We help you write to coaches and prepare your application. €900 in total."
+      },
+      "bodyHint": {
+        "camp": "Say the dates, the place, the full price, what it includes and the refund terms.",
+        "scholarship": "Say who it is for, what it covers and what the student pays.",
+        "scholarship_advice": "Say what you do, the full price and the refund terms."
+      }
+    }
   },
   "offerDetail": {
     "missingTitle": "This isn’t available",
@@ -877,7 +902,9 @@
     "follow": "Follow",
     "forLabel": "For",
     "untilLabel": "Until",
+    "visibleUntilLabel": "Visible until",
     "storeLabel": "Store",
+    "websiteLabel": "Website",
     "ambassadorTitle": "{{brand}} is looking for ambassadors",
     "ambassadorBody": "Applying sends a message to the brand from your profile.",
     "ambassadorDraft": "I'd like to be an ambassador for {{brand}}.",
@@ -904,8 +931,8 @@
       "profileViews_one": "profile view",
       "profileViews_other": "profile views",
       "inSearches": "in searches",
-      "storeTaps_one": "tap to your store",
-      "storeTaps_other": "taps to your store",
+      "storeTaps_one": "tap to your website",
+      "storeTaps_other": "taps to your website",
       "title": "Reach this week",
       "seeViewers": "Only you see this. Last 7 days. See who viewed",
       "searches_one": "Your brand appeared in {{n}} search in the last 7 days.",
@@ -1061,13 +1088,12 @@
     "hint": "Members find it under this need in Community › Brands."
   },
   "marketParts": {
-    "offerPill": "Offer",
     "askPill": "Questions",
     "productPill": "Product",
     "ambassadorPill": "Ambassadors",
     "optionsFor": "Options for {{title}}",
     "menuAria": "Item options",
-    "notUseful": "Not useful",
+    "notUseful": "Not interested",
     "hideBrand": "Hide this brand",
     "chooseCountry": "Choose a country",
     "countrySheetAria": "Choose a country",
@@ -1124,7 +1150,7 @@
     "ai": "Hockia AI",
     "page": "Page",
     "aiAnswer": "Hockia AI answers the member’s question here. Your campaign never changes the answer.",
-    "homeNote": "On Home, after the first post, for members it is for.",
+    "homeNote": "On Home, after a few posts, for members it is for.",
     "aiNote": "Under a Hockia AI answer, when a member asks about gear, kit, training, camps, physio or moving abroad and your campaign is for them. The line names what they asked.",
     "pageNote": "The page a member opens. The main button follows what you want them to do.",
     "aiReason": "Shown because of what the member asked. It did not change the answer."
@@ -1144,19 +1170,19 @@
       "asked_other": "members wrote to you",
       "applied_one": "player applied",
       "applied_other": "players applied",
-      "store_one": "member went to your store",
-      "store_other": "members went to your store"
+      "store_one": "member went to your website",
+      "store_other": "members went to your website"
     },
     "small": "Fewer than {{n}} members have seen it so far. Counts appear once {{n}} have, so nobody’s actions can be told apart.",
     "didEyebrow": "What members did",
     "rows": {
       "shown": "Shown to",
       "opened": "Opened",
-      "store": "Went to your store",
+      "store": "Went to your website",
       "codes": "Copied the code",
       "contacted": "Wrote to you",
       "applied": "Applied",
-      "notUseful": "Marked not useful"
+      "notUseful": "Not interested"
     },
     "rowsNote": "Each number counts different members, for the whole campaign. A count from 1 to 4 reads “Fewer than 5”, and you never see who.",
     "closingEyebrow": "How it went",
@@ -1165,8 +1191,8 @@
       "asked_other": "{{n}} wrote to you.",
       "applied_one": "{{n}} applied.",
       "applied_other": "{{n}} applied.",
-      "store_one": "{{n}} went to your store.",
-      "store_other": "{{n}} went to your store."
+      "store_one": "{{n}} went to your website.",
+      "store_other": "{{n}} went to your website."
     },
     "fewer": "Fewer than {{n}}",
     "nobody": "Nobody has seen it yet.",
@@ -1187,7 +1213,7 @@
     "closingHeadlineFewer": {
       "asked": "Fewer than {{n}} wrote to you.",
       "applied": "Fewer than {{n}} applied.",
-      "store": "Fewer than {{n}} went to your store."
+      "store": "Fewer than {{n}} went to your website."
     },
     "smallEnded": "Fewer than {{n}} members saw it, so its counts are not shown.",
     "nobodyEnded": "Nobody saw it.",
@@ -1226,6 +1252,7 @@
     "missingTitle_one": "{{count}} thing to add",
     "missingTitle_other": "{{count}} things to add",
     "linkLabel": "Link to your store",
+    "websiteLabel": "Link to the website",
     "linkLabelOptional": "Link",
     "edit": "Edit",
     "withCode": "code {{code}}",
@@ -1254,7 +1281,6 @@
       "campaignCard": "The campaign",
       "whoCard": "Who sees it",
       "goal": "Goal",
-      "membersGet": "What members get",
       "perk": "Perk",
       "where": "Where",
       "who": "Who",
@@ -1267,6 +1293,77 @@
       "missingBoth": "Add a photo and the link to publish.",
       "ownDoneTwo": "Photo and link",
       "ownDoneOne": "Photo"
+    }
+  },
+  "camps": {
+    "title": "Camps & brands",
+    "show": "Show",
+    "chip": {
+      "all": "All",
+      "camps": "Camps",
+      "scholarships": "Scholarships",
+      "brands": "Brands"
+    },
+    "promoted": {
+      "unknown": "Promoted",
+      "camp": "Camp, promoted",
+      "scholarship": "Scholarship, promoted",
+      "scholarship_advice": "Scholarship advice, promoted",
+      "brand": "Brand, promoted"
+    },
+    "action": {
+      "camp": "See the camp",
+      "scholarship": "See the scholarship",
+      "scholarship_advice": "See the service",
+      "offer": "See the offer",
+      "product": "See the product",
+      "ambassador": "See what they ask for",
+      "ask": "Ask a question"
+    },
+    "forYou": "Camps & brands for you",
+    "seeAll": "See all",
+    "moreFor": "Options for {{title}}",
+    "notInterested": "Not interested",
+    "hideBrand": "Hide this brand",
+    "whyTitle": "Why am I seeing this?",
+    "privacyPolicy": "Privacy policy",
+    "why": {
+      "liveIn": "{{who}} who live in {{where}}",
+      "near": "{{who}} who live in or near {{area}}",
+      "anywhere": "{{who}} in any country",
+      "byRoleAndPlace": "{{brand}} chose to show this to {{audience}}. We used the role and the place in your profile. {{brand}} does not receive your name or your profile from this.",
+      "byRole": "{{brand}} chose to show this to {{audience}}. We used the role in your profile. {{brand}} does not receive your name or your profile from this.",
+      "direct": "You opened a link to this. {{brand}} chose to show it to {{audience}}. {{brand}} does not receive your name or your profile from this."
+    },
+    "share": "Share {{title}}",
+    "linkCopied": "Link copied",
+    "copyFailed": "Could not copy the link. Try again.",
+    "undoFailed": "Could not undo. Try again.",
+    "empty": "Nothing near you yet. New camps and brands will appear here.",
+    "loadFailed": "This page could not load. Check your connection and try again.",
+    "tryAgain": "Try again",
+    "end": "You've seen everything for now.",
+    "brandsTitle": "Brands on Hockia",
+    "seeAllBrands": "See all brands",
+    "addCountry": "Add where you live to see camps near you",
+    "yourCampaigns": "Your campaigns",
+    "firstTitle": "Publish your first campaign",
+    "firstBody": "A camp, an offer or a call for ambassadors. Free for now.",
+    "create": "Create a campaign",
+    "safety": "Hockia does not organise or guarantee this. Before you pay or travel, check the organiser, the total price and the refund terms. Never pay just to apply or to be selected. Something wrong?",
+    "reportIt": "Report it",
+    "adviceLead": "This is a paid advice service, not a scholarship.",
+    "adviceBody": "Check the eligibility rules with the university or the NCAA before you pay.",
+    "kindMissing": "Choose what you are promoting",
+    "kindUnread": "We could not read what this campaign promotes, so changes cannot be published yet.",
+    "nextTitle": "Publish a new campaign",
+    "kindFailed": "We could not save what you are promoting, so nothing was published. Try again.",
+    "kindLegend": "What are you promoting?",
+    "kind": {
+      "camp": "A camp or clinic",
+      "scholarship": "A scholarship",
+      "scholarship_advice": "Help to get a scholarship",
+      "brand": "My brand or products"
     }
   }
 }

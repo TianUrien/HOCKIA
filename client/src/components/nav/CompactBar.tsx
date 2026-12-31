@@ -41,7 +41,7 @@ export function FiltersButton({ count, label, onClick, expanded }: { count: numb
       }}
       aria-expanded={expanded}
       aria-label={label}
-      className={cn('relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-1 transition-colors active:bg-surface-muted-pressed', count > 0 ? 'bg-hockia-soft' : 'bg-surface-muted')}
+      className={cn('relative flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-ink-1 transition-colors active:bg-surface-muted-pressed', count > 0 ? 'bg-hockia-soft' : 'bg-surface-muted')}
     >
       <SlidersHorizontal className="h-[22px] w-[22px]" strokeWidth={1.8} />
       {count > 0 && (

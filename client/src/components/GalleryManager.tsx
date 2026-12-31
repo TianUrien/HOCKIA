@@ -16,6 +16,8 @@ import { optimizeImage, type OptimizeOptions, validateImage, validateVideoFull, 
 import { useNativeVideoUpload } from '@/hooks/useNativeVideoUpload'
 import { useSignedVideoThumbnail } from '@/hooks/useSignedVideoThumbnail'
 import { lazyTextRecord, withLazyText } from '@/lib/opportunityLazyText'
+import { neverArrived } from '@/lib/unfinishedVideo'
+import { CoverTooSmallLine } from '@/components/club/CoverTooSmallLine'
 import { tMedia, useMediaT } from '@/i18n/ns/media'
 import { intlLocale, isEnglish } from '@/i18n/format'
 
@@ -228,7 +230,8 @@ export default function GalleryManager({
     progress: videoProgress,
     error: videoError,
     upload: uploadVideo,
-    cancel: cancelVideo,
+    stop: cancelVideo,
+    resume: resumeVideo,
     reset: resetVideo,
   } = useNativeVideoUpload()
 
@@ -290,7 +293,7 @@ export default function GalleryManager({
       // rows come back regardless of status — and "readOnly && own profile" is
       // Network View, where the owner is previewing what a visitor sees.
       const videos = ((videoRes?.data ?? []) as unknown as GalleryVideoRow[])
-        .filter((v) => !readOnly || v.status === 'ready')
+        .filter((v) => (!readOnly || v.status === 'ready') && !neverArrived(v))
         .map(normalizeVideo)
 
       // One grid, NEWEST FIRST: higher order value = higher in the grid. New
@@ -476,6 +479,7 @@ export default function GalleryManager({
       title: deriveVideoTitle(file),
       kind: 'reel',
       visibility: 'public',
+      waitUntilReady: true,
     })
     // The hook renders its own error state; bail quietly.
     if (!videoId) return
@@ -726,7 +730,7 @@ export default function GalleryManager({
   const resolvedAddButtonLabel = addButtonLabel ?? config.addButtonLabel
 
   const canAddVideo = config.supportsVideo && !readOnly && targetEntityId === user?.id
-  const videoBusy = videoPhase === 'creating' || videoPhase === 'uploading' || videoPhase === 'processing'
+  const videoBusy = videoPhase === 'creating' || videoPhase === 'uploading' || videoPhase === 'cut' || videoPhase === 'processing'
 
   return (
     <div className="space-y-6">
@@ -739,6 +743,7 @@ export default function GalleryManager({
           {!readOnly && (
             <p className="mt-1 text-gray-600 sm:mt-0 sm:text-sm">{resolvedDescription}</p>
           )}
+          {mode === 'club' && !readOnly && <CoverTooSmallLine className="mt-2 text-sm" urls={media.flatMap((m) => (m.url ? [m.url] : []))} />}
         </div>
         {!readOnly && (
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -803,17 +808,20 @@ export default function GalleryManager({
             <>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                  <Loader2 className="h-4 w-4 animate-spin text-hockia-primary" />
+                  {videoPhase !== 'cut' && <Loader2 className="h-4 w-4 animate-spin text-hockia-primary" />}
+                  {videoPhase === 'cut' && t('uploadVideo.cutTitle')}
                   {videoPhase === 'creating' && t('galleryManager.videoPreparing')}
                   {videoPhase === 'uploading' && t('galleryManager.videoUploading')}
                   {videoPhase === 'processing' && t('galleryManager.videoProcessing')}
                 </span>
-                {videoPhase === 'uploading' && (
+                {(videoPhase === 'uploading' || videoPhase === 'cut') && (
                   <span className="flex items-center gap-3">
                     <span className="text-sm text-gray-500">{t('galleryManager.percent', { progress: videoProgress })}</span>
-                    <button type="button" onClick={cancelVideo} className="text-sm font-medium text-gray-500 hover:text-gray-700">
-                      {t('galleryManager.cancelVideo')}
-                    </button>
+                    {videoPhase === 'uploading' && (
+                      <button type="button" onClick={cancelVideo} className="text-sm font-medium text-gray-500 hover:text-gray-700">
+                        {t('galleryManager.cancelVideo')}
+                      </button>
+                    )}
                   </span>
                 )}
               </div>
@@ -821,9 +829,15 @@ export default function GalleryManager({
                 <progress
                   value={videoPhase === 'processing' ? 100 : videoProgress}
                   max={100}
-                  className="progress-bar h-2 w-full rounded-full text-hockia-primary"
+                  className="block h-2 w-full appearance-none [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-current [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-current bg-transparent rounded-full text-hockia-primary"
                 />
               </div>
+              {videoPhase === 'cut' && (
+                <div className="mt-1 flex items-center justify-between gap-3">
+                  <button type="button" onClick={resumeVideo} className="min-h-11 text-sm font-semibold text-brand-text">{t('uploadVideo.keepUploading')}</button>
+                  <button type="button" onClick={cancelVideo} className="min-h-11 text-sm font-medium text-gray-500 hover:text-gray-700">{t('galleryManager.cancelVideo')}</button>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -849,7 +863,7 @@ export default function GalleryManager({
                 <progress
                   value={item.progress}
                   max={100}
-                  className={`progress-bar h-2 w-full rounded-full ${
+                  className={`block h-2 w-full appearance-none [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-current [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-current bg-transparent rounded-full ${
                     item.status === 'success'
                       ? 'text-green-500'
                       : item.status === 'error'

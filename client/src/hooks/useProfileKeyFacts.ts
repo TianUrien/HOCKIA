@@ -98,6 +98,7 @@ export function useProfileKeyFacts(opts: {
       return buildCoachKeyFacts({
         specialization: profile.coach_specialization ?? null,
         specializationCustom: profile.coach_specialization_custom ?? null,
+        otherSpecializations: profile.coach_other_specializations ?? null,
         categories: profile.coaching_categories ?? null,
         // "Coaches at": the current club, with the current role under it.
         currentRole: coachRole,

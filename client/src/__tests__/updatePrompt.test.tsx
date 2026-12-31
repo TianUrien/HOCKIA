@@ -21,6 +21,18 @@ describe('UpdatePrompt', () => {
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
   })
 
+  it('in the admin portal it is in Spanish and at the bottom, clear of the search', () => {
+    window.history.replaceState({}, '', '/admin/usage')
+    render(<UpdatePrompt onReload={vi.fn()} />)
+    const box = screen.getByRole('status')
+    expect(box).toHaveTextContent('Hay una nueva versión de Hockia lista')
+    expect(screen.getByRole('button', { name: 'Recargar' })).toBeInTheDocument()
+    expect(box.parentElement?.className).toContain('bottom-0')
+    // On a phone it clears the floating menu; on a computer there is none.
+    expect(box.parentElement?.className).toContain('+5rem)] lg:pb-3')
+    window.history.replaceState({}, '', '/')
+  })
+
   it('Reload applies the update', () => {
     const onReload = vi.fn()
     render(<UpdatePrompt onReload={onReload} />)

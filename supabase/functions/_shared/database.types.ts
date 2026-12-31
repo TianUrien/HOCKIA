@@ -3204,6 +3204,7 @@ export type Database = {
           updated_at: string
           version: number
           world_club_id: string | null
+          work_visa_ok: boolean
         }
         Insert: {
           application_deadline?: string | null
@@ -3251,6 +3252,7 @@ export type Database = {
           updated_at?: string
           version?: number
           world_club_id?: string | null
+          work_visa_ok?: boolean
         }
         Update: {
           application_deadline?: string | null
@@ -3298,6 +3300,7 @@ export type Database = {
           updated_at?: string
           version?: number
           world_club_id?: string | null
+          work_visa_ok?: boolean
         }
         Relationships: [
           {
@@ -4575,6 +4578,7 @@ export type Database = {
           coach_recruits_for_team: boolean
           coach_specialization: string | null
           coach_specialization_custom: string | null
+          coach_other_specializations: string[]
           coaching_categories: string[] | null
           contact_email: string | null
           contact_email_masked: string | null
@@ -4687,6 +4691,7 @@ export type Database = {
           coach_recruits_for_team?: boolean
           coach_specialization?: string | null
           coach_specialization_custom?: string | null
+          coach_other_specializations?: string[]
           coaching_categories?: string[] | null
           contact_email?: string | null
           contact_email_masked?: string | null
@@ -4799,6 +4804,7 @@ export type Database = {
           coach_recruits_for_team?: boolean
           coach_specialization?: string | null
           coach_specialization_custom?: string | null
+          coach_other_specializations?: string[]
           coaching_categories?: string[] | null
           contact_email?: string | null
           contact_email_masked?: string | null
@@ -6946,6 +6952,7 @@ export type Database = {
           coach_recruits_for_team: boolean | null
           coach_specialization: string | null
           coach_specialization_custom: string | null
+          coach_other_specializations: string[] | null
           coaching_categories: string[] | null
           contact_email: string | null
           contact_email_masked: string | null
@@ -7055,6 +7062,7 @@ export type Database = {
           coach_recruits_for_team?: boolean | null
           coach_specialization?: string | null
           coach_specialization_custom?: string | null
+          coach_other_specializations?: string[] | null
           coaching_categories?: string[] | null
           contact_email?: string | null
           contact_email_masked?: string | null
@@ -7164,6 +7172,7 @@ export type Database = {
           coach_recruits_for_team?: boolean | null
           coach_specialization?: string | null
           coach_specialization_custom?: string | null
+          coach_other_specializations?: string[] | null
           coaching_categories?: string[] | null
           contact_email?: string | null
           contact_email_masked?: string | null
@@ -10367,7 +10376,13 @@ export type Database = {
         Returns: string
       }
       track_user_device: {
-        Args: { p_is_pwa?: boolean; p_platform: string; p_user_agent?: string }
+        Args: {
+          p_app_version?: string
+          p_is_pwa?: boolean
+          p_platform: string
+          p_surface?: string
+          p_user_agent?: string
+        }
         Returns: undefined
       }
       try_parse_years_component: {

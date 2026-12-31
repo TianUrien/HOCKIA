@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-const h = vi.hoisted(() => ({ offers: [] as unknown[], waiting: 0, isError: false, rpc: vi.fn(), track: vi.fn() }))
+const h = vi.hoisted(() => ({ offers: [] as unknown[], kinds: new Map<string, string>(), waiting: 0, isError: false, rpc: vi.fn(), track: vi.fn() }))
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => h.rpc(...a) } }))
 vi.mock('@/lib/trackDbEvent', () => ({ trackDbEvent: (...a: unknown[]) => h.track(...a) }))
 vi.mock('@/hooks/useBrandOffers', () => ({ useMyBrandOffers: () => ({ offers: h.offers, isLoading: false, isError: h.isError }) }))
 vi.mock('@/lib/brandResults', async (orig) => ({ ...(await orig<typeof import('@/lib/brandResults')>()), fetchBrandResults: () => Promise.resolve({ waiting: { count: h.waiting, oldest_at: null }, contacts: [] }) }))
+vi.mock('@/lib/campsAndBrands', async (orig) => ({ ...(await orig<typeof import('@/lib/campsAndBrands')>()), fetchMyCampaignKinds: () => Promise.resolve(h.kinds) }))
 vi.mock('@/components/hockiaAi/mascot', () => ({ MascotAvatar: () => null }))
 
 import { CampaignDesk } from '@/components/hockiaAi/CampaignDesk'
@@ -28,11 +29,13 @@ function campaign(over: Partial<BrandOffer> = {}): BrandOffer {
   }
 }
 function renderDesk(onGo = vi.fn(), focusId: string | null = null) {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CampaignDesk onGo={onGo} focusId={focusId} /></QueryClientProvider>)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(['my-campaign-kinds'], h.kinds)
+  render(<QueryClientProvider client={client}><CampaignDesk onGo={onGo} focusId={focusId} /></QueryClientProvider>)
   return onGo
 }
 
-beforeEach(() => { h.offers = []; h.waiting = 0; h.isError = false; h.rpc.mockReset(); h.track.mockReset() })
+beforeEach(() => { h.offers = []; h.kinds = new Map(); h.waiting = 0; h.isError = false; h.rpc.mockReset(); h.track.mockReset() })
 
 describe('the brand option', () => {
   it('"How are my campaigns doing?" is answered in the sheet, not by leaving for a screen', () => {
@@ -110,7 +113,7 @@ describe('campaigns inside Hockia AI', () => {
     h.offers = [campaign({ id: 'e1', status: 'ended', objective: 'offer', link_url: 'https://shop.example.com', store_visits: 12, starts_at: '2026-11-01T00:00:00Z', live_at: '2026-11-01T00:00:00Z', ended_at: '2026-11-15T00:00:00Z' })]
     renderDesk()
     expect(screen.getByTestId('hockia-ai-campaigns-lead').textContent).toBe('Nothing is live right now. Here is how your last campaigns went.')
-    expect(screen.getByTestId('hockia-ai-campaign-reading').textContent).toBe('It ran 14 days. It was shown to 84 members and 19 opened it. 12 went to your store.')
+    expect(screen.getByTestId('hockia-ai-campaign-reading').textContent).toBe('It ran 14 days. It was shown to 84 members and 19 opened it. 12 went to your website.')
     expect(screen.getByTestId('hockia-ai-campaign-number').textContent).toBe('12')
   })
 
@@ -119,7 +122,7 @@ describe('campaigns inside Hockia AI', () => {
     renderDesk()
     const card = screen.getByTestId('hockia-ai-campaign-card')
     expect(within(card).getByTestId('hockia-ai-campaign-number').textContent).toBe('Fewer than 5')
-    expect(within(card).getByTestId('hockia-ai-campaign-cells').textContent).toBe('Shown to40OpenedFewer than 5Not useful0')
+    expect(within(card).getByTestId('hockia-ai-campaign-cells').textContent).toBe('Shown to40OpenedFewer than 5Not interested0')
     expect(within(card).getByTestId('hockia-ai-campaign-reading').textContent).toBe('Shown to 40 members so far; fewer than 5 opened it.')
   })
 
@@ -270,4 +273,10 @@ describe('the dot for a brand', () => {
     h.rpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
     expect(await loadSuggestions(brand, {})).toEqual([])
   })
+})
+
+it('a camp counts who wrote, like its report (design 2026-12-29)', () => {
+  h.offers = [campaign({ id: 'o1', objective: 'offer', contacted: 7, store_visits: 12 })]; h.kinds = new Map([['o1', 'camp']])
+  renderDesk()
+  expect(screen.getByTestId('hockia-ai-campaign-number').textContent).toBe('7')
 })

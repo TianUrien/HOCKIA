@@ -21,6 +21,7 @@ import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
 import { useApplicationRoad, useSigningActions } from '@/hooks/useSigning'
 import { inviteRoleLabel } from '@/lib/invites'
 import { clubRoadTag, closedApplicantTag, isOnRoad, offerDeclinedNote, roadHeaderLine, roadMainAction, roadMenu, roadSteps, roadWaitingLine, shortDayOf, type OfferDraft, type RoadMenuItem } from '@/lib/signing'
+import { ApplicantPermitRows, FactRow } from '@/components/club/ApplicantPermitRows'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { useAuthStore } from '@/lib/auth'
@@ -102,13 +103,13 @@ interface Props {
 
 type Person = {
   id: string; full_name: string | null; avatar_url: string | null; role: string | null; position: string | null; secondary_position: string | null
-  nationality_country_id: number | null; nationality2_country_id: number | null; base_location: string | null; playing_category: string | null
+  nationality_country_id: number | null; nationality2_country_id: number | null; base_location: string | null; coaching_categories: string[] | null; playing_category: string | null
   gender: string | null; last_active_at: string | null; current_club: string | null; current_world_club_id: string | null; specialist_skills: string[] | null
   highlight_video_url?: string | null
 }
 type Review = {
   status: string; appliedAt: string | null; metadata: Record<string, unknown>
-  person: Person; age: number | null; roleGender: string | null; expiryDays: number
+  person: Person; age: number | null; roleGender: string | null; roleKind: string | null; expiryDays: number
   fit: { state: FitState; components: FitComponents } | null
   playerClub: { name: string; crest: string | null; leagueBanded: boolean } | null
   clubLeagueBanded: boolean
@@ -153,7 +154,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       const { data: app, error: appErr } = await supabase
         .from('opportunity_applications')
         .select(`status, applied_at, metadata, opportunity_id,
-          applicant:applicant_id ( id, full_name, avatar_url, role, position, secondary_position, nationality_country_id, nationality2_country_id, base_location, playing_category, gender, last_active_at, current_club, current_world_club_id, specialist_skills, highlight_video_url )`)
+          applicant:applicant_id ( id, full_name, avatar_url, role, position, secondary_position, nationality_country_id, nationality2_country_id, base_location, playing_category, coaching_categories, gender, last_active_at, current_club, current_world_club_id, specialist_skills, highlight_video_url )`)
         .eq('id', applicationId)
         .maybeSingle()
       if (cancelled) return
@@ -165,7 +166,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
 
       const person = row.applicant
       const [{ data: role }, { data: ages }, { data: settings }, { data: wc }, clubLeagues] = await Promise.all([
-        supabase.from('opportunities').select('gender, club_id').eq('id', roleId).maybeSingle(),
+        supabase.from('opportunities').select('gender, club_id, opportunity_type').eq('id', roleId).maybeSingle(),
         supabase.rpc('get_profile_ages', { p_ids: [person.id] }),
         supabase.from('application_response_settings').select('expiry_days').limit(1).maybeSingle(),
         person.current_world_club_id
@@ -184,6 +185,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       ])
       if (cancelled) return
       const roleGender = (role as { gender: string | null } | null)?.gender ?? null
+      const roleKind = (role as { opportunity_type: string | null } | null)?.opportunity_type ?? null
       // A withdrawn application is read-only for the record: no fit for it.
       const target = row.status === 'withdrawn' ? null : fitTarget(roleGender)
       const { data: fitData } = target
@@ -207,6 +209,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
         person,
         age: ((ages ?? []) as { age: number }[])[0]?.age ?? null,
         roleGender,
+        roleKind,
         expiryDays: (settings as { expiry_days?: number } | null)?.expiry_days ?? DEFAULT_EXPIRY_DAYS,
         fit: fitRow ? { state: fitRow.state, components: fitRow.components } : null,
         playerClub: w ? { name: w.club_name, crest: w.avatar_url, leagueBanded: playerBanded } : person.current_club ? { name: person.current_club, crest: null, leagueBanded: false } : null,
@@ -318,6 +321,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       playerClub: review.playerClub?.name ?? null,
       playerLeagueKnown: Boolean(review.playerClub?.leagueBanded),
       clubLeagueKnown: review.clubLeagueBanded,
+      coach: review.roleKind === 'coach' ? { categories: review.person.coaching_categories } : undefined,
     })
   }, [review, firstName])
 
@@ -850,19 +854,15 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
             {/* Facts */}
             <div className="px-5 pt-4">
               <div className="overflow-hidden rounded-2xl border border-line bg-white">
-                {[
-                  ...passports.map((v, i) => ({ k: i === 0 ? t('applicantReview.facts.passport', { count: passports.length }) : '', v })),
-                  ...(review.age ? [{ k: t('applicantReview.facts.age'), v: String(review.age) }] : []),
-                  ...(p.base_location ? [{ k: t('applicantReview.facts.basedIn'), v: placeText(p.base_location) }] : []),
-                ].map((row, i) => (
-                  <div key={`${row.k}-${i}`}>
-                    {i > 0 && <div className="ml-3.5 h-[0.5px] bg-line" />}
-                    <div className="flex h-[46px] items-center justify-between gap-3 px-3.5">
-                      <span className="text-row text-ink-2">{row.k}</span>
-                      <span className="min-w-0 truncate text-row font-medium text-ink-1">{row.v}</span>
-                    </div>
-                  </div>
+                {/* Passports, then a player's valid visas, then the rest. Each row draws
+                    its own hairline unless it is the first in the card (FACT_ROW), so
+                    the visas sit right after the passports whatever else is on file. */}
+                {passports.map((v, i) => (
+                  <FactRow key={`passport-${i}`} label={i === 0 ? t('applicantReview.facts.passport', { count: passports.length }) : ''} value={v} />
                 ))}
+                {p.role === 'player' && <ApplicantPermitRows playerId={p.id} />}
+                {review.age ? <FactRow label={t('applicantReview.facts.age')} value={String(review.age)} /> : null}
+                {p.base_location ? <FactRow label={t('applicantReview.facts.basedIn')} value={placeText(p.base_location)} /> : null}
                 {review.playerClub && (
                   <>
                     <div className="ml-3.5 h-[0.5px] bg-line" />

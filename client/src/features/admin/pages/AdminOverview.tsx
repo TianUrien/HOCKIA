@@ -5,13 +5,16 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { getCampaignAlert } from '../api/campaignsApi'
 import { getCosts } from '../api/costsApi'
 import { getToday } from '../api/portalApi'
+import { campaignAttention } from '../lib/campaigns'
 import { costAttention } from '../lib/costs'
 import {
   MIN_CASES, answersCard, attentionRows, changeWords, growthCard, longDay, n, noColour, percent, returnCard, signingsCard, versusBefore,
   type AttentionRow, type CardText, type TodayData,
 } from '../lib/portal'
+import { GoToSpot } from '../components/portal/GoToSpot'
 import { GOAL_EXPLAIN } from '../lib/goalExplanations'
 import { BlockBars, Card, Chip, ColourLegend, InfoButton, Meter, StatusIcon, Unread, type Explanation } from '../components/portal/PortalParts'
 
@@ -38,6 +41,7 @@ export function AdminOverview() {
       <p className="mb-6 mt-1.5 text-[16.5px] text-[#5B5B66]">
         {state.status === 'ready' ? `${longDay(state.data.today)}. ` : ''}Lo pendiente es de ahora. Los demás datos llegan hasta ayer.
       </p>
+      <GoToSpot read={state.status} />
 
       {state.status === 'loading' && <Card><p className="text-[15.5px] text-[#5B5B66]" role="status">Cargando los números de hoy.</p></Card>}
 
@@ -77,8 +81,8 @@ function Ready({ data }: { data: TodayData }) {
       <h2 className="mb-3.5 mt-8 text-xl font-bold tracking-[-0.01em]">Los números de siempre</h2>
       {data.numbers ? (
         <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
-          <Plain label="Miembros" value={data.numbers.members} detail={`${n(data.numbers.members_new_7d)} más que hace 7 días${data.numbers.members - data.numbers.members_new_7d >= MIN_CASES ? ` (${percent(data.numbers.members_new_7d, data.numbers.members - data.numbers.members_new_7d)})` : ''}`} />
-          <Plain label="Abrieron Hockia en 7 días" value={data.numbers.opened} before={data.numbers.opened_before} unit=" por semana" explanation={EXPLAIN.opened} />
+          <Plain spot="miembros" label="Miembros" value={data.numbers.members} detail={`${n(data.numbers.members_new_7d)} más que hace 7 días${data.numbers.members - data.numbers.members_new_7d >= MIN_CASES ? ` (${percent(data.numbers.members_new_7d, data.numbers.members - data.numbers.members_new_7d)})` : ''}`} />
+          <Plain spot="entraron" label="Abrieron Hockia en 7 días" value={data.numbers.opened} before={data.numbers.opened_before} unit=" por semana" explanation={EXPLAIN.opened} />
           <Plain label="Oportunidades abiertas" value={data.numbers.open_opportunities} before={data.numbers.open_opportunities_before} />
           <Plain label="Postulaciones en 7 días" value={data.numbers.applications} before={data.numbers.applications_before} unit=" por semana" />
         </div>
@@ -95,20 +99,23 @@ function Ready({ data }: { data: TodayData }) {
 }
 
 function Attention({ data }: { data: TodayData }) {
-  // Gastos adds its own rows. Its own call: a failure must not hide the rest.
+  // Gastos and the brand campaigns add their own rows. Each its own call: a failure must not hide the rest.
   const [costs, setCosts] = useState<AttentionRow[] | 'failed' | null>(null)
+  const [campaigns, setCampaigns] = useState<AttentionRow[] | 'failed' | null>(null)
   useEffect(() => {
     let live = true
     getCosts().then((d) => { if (live) setCosts(costAttention(d)) }, () => { if (live) setCosts('failed') })
+    getCampaignAlert().then((a) => { if (live) setCampaigns(campaignAttention(a)) }, () => { if (live) setCampaigns('failed') })
     return () => { live = false }
   }, [data])
-  if (!data.attention) return <Unread label="Necesita tu atención" />
-  const all = [...attentionRows(data.attention, data.read_at), ...(Array.isArray(costs) ? costs : [])]
+  if (!data.attention) return <Unread label="Necesita tu atención" spot="atencion" />
+  const all = [...attentionRows(data.attention, data.read_at), ...(Array.isArray(campaigns) ? campaigns : []), ...(Array.isArray(costs) ? costs : [])]
   const rows = [...all.filter((r) => r.tone === 'red'), ...all.filter((r) => r.tone !== 'red')]
   return (
-    <Card>
+    <Card spot="atencion">
       <h2 className="mb-3.5 text-lg font-bold">Necesita tu atención</h2>
-      {rows.length === 0 && Array.isArray(costs) && <p className="text-[15.5px] text-[#5B5B66]">No hay nada pendiente.</p>}
+      {rows.length === 0 && Array.isArray(costs) && Array.isArray(campaigns) && <p className="text-[15.5px] text-[#5B5B66]">No hay nada pendiente.</p>}
+      {campaigns === 'failed' && <p className="mb-3 text-[15.5px] text-[#5B5B66]">No pudimos leer las campañas de marcas.</p>}
       {costs === 'failed' && <p className="mb-3 text-[15.5px] text-[#5B5B66]">No pudimos leer los gastos.</p>}
       {rows.map((row, i) => (
         <div key={row.key} className={`flex flex-wrap items-center gap-x-4 gap-y-3 py-3.5 ${i === 0 ? 'pt-0' : 'border-t border-[#ECECF1]'} ${i === rows.length - 1 ? 'pb-0' : ''}`}>
@@ -166,14 +173,14 @@ function GrowthCard({ growth, explanation }: { growth: NonNullable<TodayData['gr
   )
 }
 
-function Plain({ label, value, detail, before, unit = '', explanation }: { label: string; value: number; detail?: string; before?: number | null; unit?: string; explanation?: Explanation }) {
+function Plain({ spot, label, value, detail, before, unit = '', explanation }: { spot?: string; label: string; value: number; detail?: string; before?: number | null; unit?: string; explanation?: Explanation }) {
   const compared = before !== undefined
   const change = changeWords(value, before)
   return (
-    <Card>
+    <Card spot={spot}>
       {/* Four in a row: room for two lines, so the numbers line up when one label wraps. */}
       <div className="flex items-start xl:min-h-[2.9rem] justify-between gap-2 text-[15px] font-semibold leading-snug text-[#5B5B66]">
-        <span>{label}</span>
+        <h3>{label}</h3>
         {explanation && <InfoButton explanation={explanation} />}
       </div>
       <p className="mb-1.5 mt-1 text-[42px] font-extrabold leading-[1.05] tracking-[-0.03em]">{n(value)}</p>

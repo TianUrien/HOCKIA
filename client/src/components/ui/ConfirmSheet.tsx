@@ -29,6 +29,8 @@ interface ConfirmSheetProps {
   confirmLabel: string
   tone?: 'danger' | 'primary'
   cancelLabel?: string
+  /** When the second button is an answer of its own; tapping outside then only closes the sheet. */
+  onCancel?: () => void
   /** Label while the action runs; defaults to "Working…". */
   busyLabel?: string
   testId?: string
@@ -40,7 +42,7 @@ interface ConfirmSheetProps {
   initialFocus?: 'first' | 'panel'
 }
 
-export function ConfirmSheet({ open, onClose, onConfirm, title, message, confirmLabel, tone = 'danger', cancelLabel, busyLabel, testId, initialFocus = 'first' }: ConfirmSheetProps) {
+export function ConfirmSheet({ open, onClose, onConfirm, title, message, confirmLabel, tone = 'danger', cancelLabel, onCancel, busyLabel, testId, initialFocus = 'first' }: ConfirmSheetProps) {
   const t = useCommonT()
   const [busy, setBusy] = useState(false)
 
@@ -70,7 +72,7 @@ export function ConfirmSheet({ open, onClose, onConfirm, title, message, confirm
         >
           {busy ? busyLabel ?? t('confirmSheet.working') : confirmLabel}
         </button>
-        <button type="button" onClick={onClose} disabled={busy} className="mt-1 flex h-11 w-full items-center justify-center text-[16px] font-semibold text-ink-1 disabled:opacity-60">
+        <button type="button" onClick={onCancel ?? onClose} disabled={busy} className="mt-1 flex h-11 w-full items-center justify-center text-[16px] font-semibold text-ink-1 disabled:opacity-60">
           {cancelLabel ?? t('confirmSheet.cancel')}
         </button>
       </div>

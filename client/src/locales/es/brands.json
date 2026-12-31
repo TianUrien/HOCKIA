@@ -37,18 +37,18 @@
       "opened_one": "{{n}} abierta",
       "opened_other": "{{n}} abiertas",
       "opened_many": "{{n}} abiertas",
-      "storeVisits_one": "{{n}} fue a tu tienda",
-      "storeVisits_other": "{{n}} fueron a tu tienda",
-      "storeVisits_many": "{{n}} fueron a tu tienda",
+      "storeVisits_one": "{{n}} fue a tu sitio web",
+      "storeVisits_other": "{{n}} fueron a tu sitio web",
+      "storeVisits_many": "{{n}} fueron a tu sitio web",
       "codeCopies_one": "{{n}} copió el código",
       "codeCopies_other": "{{n}} copiaron el código",
       "codeCopies_many": "{{n}} copiaron el código",
-      "contacted_one": "{{n}} contacto",
-      "contacted_other": "{{n}} contactos",
-      "contacted_many": "{{n}} contactos",
-      "notUseful_one": "{{n}} no útil",
-      "notUseful_other": "{{n}} no útiles",
-      "notUseful_many": "{{n}} no útiles",
+      "contacted_one": "{{n}} te escribió",
+      "contacted_other": "{{n}} te escribieron",
+      "contacted_many": "{{n}} te escribieron",
+      "notUseful_one": "a {{n}} no le interesa",
+      "notUseful_other": "a {{n}} no les interesa",
+      "notUseful_many": "a {{n}} no les interesa",
       "fewer": "La vieron menos de {{n}} integrantes",
       "fewerN": "menos de {{n}}"
     },
@@ -71,7 +71,7 @@
       "photo": "Agregar una foto",
       "title": "Agregar un título",
       "titleTooLong": "El título debe tener menos de {{max}} caracteres",
-      "body": "Contar qué recibe la comunidad",
+      "body": "Agregar un texto corto",
       "bodyTooLong": "El texto debe tener menos de {{max}} caracteres",
       "perkTooLong": "El beneficio debe tener menos de {{max}} caracteres",
       "promoCode": "El código solo admite letras, números, - o _",
@@ -145,7 +145,7 @@
       },
       "offer": {
         "label": "Que usen una oferta",
-        "hint": "Un beneficio o un código para la comunidad, con un enlace a tu tienda."
+        "hint": "Un beneficio o un código para la comunidad, con un enlace a tu sitio web."
       },
       "ambassador": {
         "label": "Que se sumen como embajadores/as",
@@ -206,7 +206,7 @@
       "unopened_other": "“{{title}}” se mostró a {{n}} integrantes y nadie la abrió. Una foto y un beneficio suelen ayudar.",
       "unopened_many": "“{{title}}” se mostró a {{n}} integrantes y nadie la abrió. Una foto y un beneficio suelen ayudar.",
       "unopenedAction": "Editar campaña",
-      "notUseful": "“{{title}}” se marca como “no útil” más veces de las que se abre. Revisa para quién es.",
+      "notUseful": "“{{title}}” se marca como “no me interesa” más veces de las que se abre. Revisa para quién es.",
       "notUsefulAction": "Editar público"
     },
     "navParent": "Perfil",
@@ -233,7 +233,7 @@
     "funnel": {
       "shown": "Se mostró a",
       "opened": "Abrieron",
-      "store": "A tu tienda",
+      "store": "A tu sitio web",
       "code": "Copiaron el código"
     },
     "nextStep": "Siguiente paso",
@@ -243,10 +243,10 @@
       "ended": "Finalizada",
       "shown": "Vistas",
       "opened": "Abiertas",
-      "store": "A la tienda",
+      "store": "Al sitio web",
       "code": "Código",
       "contacted": "Contactos",
-      "notUseful": "No útil",
+      "notUseful": "No les interesa",
       "empty": "Todavía no hay campañas. Los resultados empiezan cuando la comunidad ve tu primera campaña.",
       "create": "Crear una campaña"
     },
@@ -287,7 +287,9 @@
     },
     "products": {
       "title": "Productos",
-      "line": "{{seen}} vistas, {{store}} a la tienda"
+      "line_one": "{{seen}} vista, {{store}} al sitio web",
+      "line_other": "{{seen}} vistas, {{store}} al sitio web",
+      "line_many": "{{seen}} vistas, {{store}} al sitio web"
     },
     "community": {
       "title": "Embajadores/as y seguidores/as",
@@ -396,6 +398,8 @@
     }
   },
   "offersPage": {
+    "unread": "No se pudo cargar esta campaña. Revisa tu conexión e intenta de nuevo.",
+    "back": "Volver",
     "toasts": {
       "live": "Tu campaña ya está publicada.",
       "changesPublished": "Cambios publicados",
@@ -708,13 +712,6 @@
     "learnMore": "Ver más"
   },
   "brandCard": {
-    "activeNow": "Activa hace un momento",
-    "activeToday": "Activa hoy",
-    "activeYesterday": "Activa ayer",
-    "activeDaysAgo_one": "Activa hace {{count}} día",
-    "activeDaysAgo_many": "Activa hace {{count}} días",
-    "activeDaysAgo_other": "Activa hace {{count}} días",
-    "activeOn": "Activa el {{date}}"
   },
   "categoryFilter": {
     "all": "Todas"
@@ -772,7 +769,7 @@
     "undo": "Deshacer",
     "whyPrompt": "Cuéntanos por qué (opcional, la marca solo ve totales)",
     "seeOffer": "Ver detalles",
-    "notUseful": "No es útil",
+    "notUseful": "No me interesa",
     "fromBrandsBy": "De marcas: {{brand}}",
     "fromBrands": "De marcas",
     "openOffer": "Abrir: {{title}}"
@@ -796,7 +793,7 @@
     "subtitleWithDrafts": "{{live}}, {{drafts}}",
     "tileShown": "Se mostró a",
     "tileOpened": "Abiertas",
-    "tileStore": "A tu tienda",
+    "tileStore": "A tu sitio web",
     "tileContacted": "Contactos",
     "openOffers": "Abrir campañas ›",
     "tilesLabel": "Resultados de campañas, últimos 30 días",
@@ -813,7 +810,7 @@
     "yourTitle": "Tu título",
     "whatMembersGet": "Lo que recibe cada integrante",
     "seeOffer": "Ver detalles",
-    "notUseful": "No es útil"
+    "notUseful": "No me interesa"
   },
   "offerEditor": {
     "titleEdit": "Editar campaña",
@@ -826,9 +823,10 @@
     "saving": "Guardando…",
     "noteChangesPhone": "La comunidad ve los cambios al instante.",
     "noteChangesPaused": "La comunidad verá los cambios cuando la reanudes.",
-    "noteChangesPausedDesktop": "La comunidad verá los cambios cuando la reanudes. Hockia retira las campañas que no cumplen las reglas.",
-    "noteNew": "La comunidad la ve al instante. Hockia retira las campañas que no cumplen las reglas.",
-    "noteChangesDesktop": "Los cambios se publican al instante. Hockia retira las campañas que no cumplen las reglas.",
+    "noteChangesPausedDesktop": "La comunidad verá los cambios cuando la reanudes.",
+    "noteNew": "La comunidad la ve al instante.",
+    "rules": "Solo para personas de 18 años o más. Muestra el precio total. No prometas lugares, contratos, becas ni visas, y no cobres por postularse o ser elegido. Podemos retirar las campañas que no cumplan estas reglas.",
+    "noteChangesDesktop": "Los cambios se publican al instante.",
     "titleLabel": "Título",
     "bodyLabel": "Lo que recibe cada integrante",
     "claimWarning": "\"{{claim}}\" es una afirmación que nadie puede comprobar. Mejor di exactamente qué recibe cada integrante.",
@@ -838,7 +836,7 @@
     "perkPlaceholder": "15% de descuento",
     "perkHint": "Aparece en la tarjeta, para que la comunidad vea el beneficio de un vistazo.",
     "codeLabel": "Código",
-    "codeHint": "La comunidad lo copia desde la página de la campaña. Usa un código exclusivo para Hockia para contar las ventas en tu tienda.",
+    "codeHint": "La comunidad lo copia desde la página de la campaña. Usa un código exclusivo para Hockia para contar las ventas que trae.",
     "linkLabel": "Enlace",
     "linkPlaceholder": "tumarca.com/hockia",
     "linkHint": "La comunidad abre esta página desde la campaña.",
@@ -887,7 +885,34 @@
     "endsHint": "Una campaña dura de {{min}} a {{max}} días y se detiene sola. Cuando termina puedes volver a lanzarla.",
     "ambassadorPlayersOnly": "Jugadores/as. Solo jugadores/as pueden ser embajadores/as.",
     "ambassadorNeedsOpen": "Primero activa \"Abierta a alianzas\" en tu perfil, para que puedan postularse.",
-    "bodyHintAsk": "Di sobre qué te pueden preguntar y quién responde. Sin afirmaciones que no puedas respaldar."
+    "bodyHintAsk": "Di sobre qué te pueden preguntar y quién responde. Sin afirmaciones que no puedas respaldar.",
+    "byKind": {
+      "photoHint": {
+        "camp": "Una foto real del camp o del lugar. Sin texto en la imagen.",
+        "scholarship": "Una foto real de la universidad o del equipo. Sin texto en la imagen.",
+        "scholarship_advice": "Una foto real de tu equipo o de tu trabajo. Sin texto en la imagen."
+      },
+      "title": {
+        "camp": "Camp de verano en Amberes",
+        "scholarship": "Beca de hockey en Gante",
+        "scholarship_advice": "Ayuda para postularte a universidades de EE. UU."
+      },
+      "bodyLabel": {
+        "camp": "Sobre el camp",
+        "scholarship": "Sobre la beca",
+        "scholarship_advice": "Sobre tu servicio"
+      },
+      "body": {
+        "camp": "Del 3 al 8 de agosto de 2027. 450 €, con comidas y alojamiento en el club.",
+        "scholarship": "Para quienes empiezan en septiembre de 2027. Cubre la mitad de la matrícula. El estudiante paga 3.000 € por año.",
+        "scholarship_advice": "Te ayudamos a escribir a los entrenadores y a preparar tu postulación. 900 € en total."
+      },
+      "bodyHint": {
+        "camp": "Di las fechas, el lugar, el precio total, qué incluye y cómo se devuelve el dinero.",
+        "scholarship": "Di para quién es, qué cubre y cuánto paga el estudiante.",
+        "scholarship_advice": "Di qué haces, cuál es el precio total y cómo se devuelve el dinero."
+      }
+    }
   },
   "offerDetail": {
     "missingTitle": "Esto ya no está disponible",
@@ -903,7 +928,9 @@
     "follow": "Seguir",
     "forLabel": "Para",
     "untilLabel": "Hasta",
+    "visibleUntilLabel": "Visible hasta",
     "storeLabel": "Tienda",
+    "websiteLabel": "Sitio web",
     "ambassadorTitle": "{{brand}} busca embajadores/as",
     "ambassadorBody": "Al postularte, se envía un mensaje a la marca desde tu perfil.",
     "ambassadorDraft": "Me gustaría ser embajador/a de {{brand}}.",
@@ -930,14 +957,14 @@
       "profileViews_one": "visita al perfil",
       "profileViews_other": "visitas al perfil",
       "inSearches": "en búsquedas",
-      "storeTaps_one": "visita a tu tienda",
-      "storeTaps_other": "visitas a tu tienda",
+      "storeTaps_one": "visita a tu sitio web",
+      "storeTaps_other": "visitas a tu sitio web",
       "title": "Alcance de esta semana",
       "seeViewers": "Solo tú ves esto. Últimos 7 días. Ver quién visitó",
       "searches_one": "Tu marca apareció en {{n}} búsqueda en los últimos 7 días.",
       "searches_other": "Tu marca apareció en {{n}} búsquedas en los últimos 7 días.",
       "profileViews_many": "visitas al perfil",
-      "storeTaps_many": "visitas a tu tienda",
+      "storeTaps_many": "visitas a tu sitio web",
       "searches_many": "Tu marca apareció en {{n}} búsquedas en los últimos 7 días."
     },
     "bar": {
@@ -1094,13 +1121,12 @@
     "hint": "La comunidad lo encuentra en esta necesidad dentro de Comunidad › Marcas."
   },
   "marketParts": {
-    "offerPill": "Oferta",
     "askPill": "Preguntas",
     "productPill": "Producto",
     "ambassadorPill": "Embajadores/as",
     "optionsFor": "Opciones de {{title}}",
     "menuAria": "Opciones",
-    "notUseful": "No es útil",
+    "notUseful": "No me interesa",
     "hideBrand": "Ocultar esta marca",
     "chooseCountry": "Elegir un país",
     "countrySheetAria": "Elegir un país",
@@ -1158,7 +1184,7 @@
     "ai": "Hockia AI",
     "page": "Página",
     "aiAnswer": "Aquí Hockia AI responde la pregunta de la persona. Tu campaña nunca cambia la respuesta.",
-    "homeNote": "En Inicio, después de la primera publicación, para quienes va dirigida.",
+    "homeNote": "En Inicio, después de algunas publicaciones, para quienes va dirigida.",
     "aiNote": "Debajo de una respuesta de Hockia AI, cuando alguien pregunta por equipamiento, indumentaria, entrenamiento, campus, fisio o mudarse al exterior y tu campaña es para esa persona. La línea nombra lo que preguntó.",
     "pageNote": "La página que abre cada integrante. El botón principal sigue lo que quieres que haga.",
     "aiReason": "Se muestra por lo que preguntó la persona. No cambió la respuesta."
@@ -1180,20 +1206,20 @@
       "applied_one": "jugador/a se postuló",
       "applied_other": "jugadores/as se postularon",
       "applied_many": "jugadores/as se postularon",
-      "store_one": "integrante fue a tu tienda",
-      "store_other": "integrantes fueron a tu tienda",
-      "store_many": "integrantes fueron a tu tienda"
+      "store_one": "integrante fue a tu sitio web",
+      "store_other": "integrantes fueron a tu sitio web",
+      "store_many": "integrantes fueron a tu sitio web"
     },
     "small": "Todavía la vieron menos de {{n}} integrantes. Los números aparecen cuando lleguen a {{n}}, para que no se pueda distinguir qué hizo cada persona.",
     "didEyebrow": "Qué hizo la comunidad",
     "rows": {
       "shown": "Mostrada a",
       "opened": "La abrieron",
-      "store": "Fueron a tu tienda",
+      "store": "Fueron a tu sitio web",
       "codes": "Copiaron el código",
       "contacted": "Te escribieron",
       "applied": "Se postularon",
-      "notUseful": "La marcaron como no útil"
+      "notUseful": "No les interesa"
     },
     "rowsNote": "Cada número cuenta integrantes distintos, en toda la campaña. Un total de 1 a 4 dice “Menos de 5”, y nunca ves quiénes.",
     "closingEyebrow": "Cómo le fue",
@@ -1204,9 +1230,9 @@
       "applied_one": "{{n}} se postuló.",
       "applied_other": "{{n}} se postularon.",
       "applied_many": "{{n}} se postularon.",
-      "store_one": "{{n}} fue a tu tienda.",
-      "store_other": "{{n}} fueron a tu tienda.",
-      "store_many": "{{n}} fueron a tu tienda."
+      "store_one": "{{n}} fue a tu sitio web.",
+      "store_other": "{{n}} fueron a tu sitio web.",
+      "store_many": "{{n}} fueron a tu sitio web."
     },
     "fewer": "Menos de {{n}}",
     "nobody": "Todavía no la vio nadie.",
@@ -1231,7 +1257,7 @@
     "closingHeadlineFewer": {
       "asked": "Menos de {{n}} te escribieron.",
       "applied": "Menos de {{n}} se postularon.",
-      "store": "Menos de {{n}} fueron a tu tienda."
+      "store": "Menos de {{n}} fueron a tu sitio web."
     },
     "smallEnded": "La vieron menos de {{n}} integrantes, así que no se muestran sus números.",
     "nobodyEnded": "No la vio nadie.",
@@ -1274,6 +1300,7 @@
     "missingTitle_many": "Faltan {{count}} cosas",
     "missingTitle_other": "Faltan {{count}} cosas",
     "linkLabel": "Enlace a tu tienda",
+    "websiteLabel": "Enlace al sitio web",
     "linkLabelOptional": "Enlace",
     "edit": "Editar",
     "withCode": "código {{code}}",
@@ -1302,7 +1329,6 @@
       "campaignCard": "La campaña",
       "whoCard": "Quién la ve",
       "goal": "Objetivo",
-      "membersGet": "Qué recibe la comunidad",
       "perk": "Beneficio",
       "where": "Dónde",
       "who": "Quién",
@@ -1315,6 +1341,77 @@
       "missingBoth": "Añade una foto y el enlace para publicar.",
       "ownDoneTwo": "Foto y enlace",
       "ownDoneOne": "Foto"
+    }
+  },
+  "camps": {
+    "title": "Camps y marcas",
+    "show": "Mostrar",
+    "chip": {
+      "all": "Todo",
+      "camps": "Camps",
+      "scholarships": "Becas",
+      "brands": "Marcas"
+    },
+    "promoted": {
+      "unknown": "Promocionado",
+      "camp": "Camp, promocionado",
+      "scholarship": "Beca, promocionada",
+      "scholarship_advice": "Asesoría de becas, promocionada",
+      "brand": "Marca, promocionada"
+    },
+    "action": {
+      "camp": "Ver el camp",
+      "scholarship": "Ver la beca",
+      "scholarship_advice": "Ver el servicio",
+      "offer": "Ver la oferta",
+      "product": "Ver el producto",
+      "ambassador": "Ver qué piden",
+      "ask": "Hacer una pregunta"
+    },
+    "forYou": "Camps y marcas para ti",
+    "seeAll": "Ver todo",
+    "moreFor": "Opciones para {{title}}",
+    "notInterested": "No me interesa",
+    "hideBrand": "Ocultar esta marca",
+    "whyTitle": "¿Por qué veo esto?",
+    "privacyPolicy": "Política de privacidad",
+    "why": {
+      "liveIn": "{{who}} que viven en {{where}}",
+      "near": "{{who}} que viven en {{area}} o cerca",
+      "anywhere": "{{who}} de cualquier país",
+      "byRoleAndPlace": "{{brand}} eligió mostrar esto a {{audience}}. Usamos el rol y el lugar de tu perfil. {{brand}} no recibe tu nombre ni tu perfil por esto.",
+      "byRole": "{{brand}} eligió mostrar esto a {{audience}}. Usamos el rol de tu perfil. {{brand}} no recibe tu nombre ni tu perfil por esto.",
+      "direct": "Abriste un enlace a esto. {{brand}} eligió mostrarlo a {{audience}}. {{brand}} no recibe tu nombre ni tu perfil por esto."
+    },
+    "share": "Compartir {{title}}",
+    "linkCopied": "Enlace copiado",
+    "copyFailed": "No se pudo copiar el enlace. Intenta de nuevo.",
+    "undoFailed": "No se pudo deshacer. Intenta de nuevo.",
+    "empty": "Todavía no hay nada cerca de ti. Los camps y las marcas nuevas aparecerán aquí.",
+    "loadFailed": "No se pudo cargar esta página. Revisa tu conexión e intenta de nuevo.",
+    "tryAgain": "Intentar de nuevo",
+    "end": "Ya viste todo por ahora.",
+    "brandsTitle": "Marcas en Hockia",
+    "seeAllBrands": "Ver todas las marcas",
+    "addCountry": "Agrega dónde vives para ver camps cerca de ti",
+    "yourCampaigns": "Tus campañas",
+    "firstTitle": "Publica tu primera campaña",
+    "firstBody": "Un camp, una oferta o una convocatoria de embajadores/as. Gratis por ahora.",
+    "create": "Crear una campaña",
+    "safety": "Hockia no organiza ni garantiza esto. Antes de pagar o viajar, revisa quién lo organiza, el precio total y las condiciones de devolución. Nunca pagues solo por postularte o para que te elijan. ¿Algo no está bien?",
+    "reportIt": "Repórtalo",
+    "adviceLead": "Esto es un servicio de asesoría pago, no una beca.",
+    "adviceBody": "Antes de pagar, consulta las reglas de elegibilidad con la universidad o la NCAA.",
+    "kindMissing": "Elige qué quieres promocionar",
+    "kindUnread": "No se pudo leer qué promociona esta campaña, así que todavía no se pueden publicar cambios.",
+    "nextTitle": "Publica otra campaña",
+    "kindFailed": "No se pudo guardar qué quieres promocionar, así que no se publicó nada. Intenta de nuevo.",
+    "kindLegend": "¿Qué quieres promocionar?",
+    "kind": {
+      "camp": "Un camp o una clínica",
+      "scholarship": "Una beca",
+      "scholarship_advice": "Ayuda para conseguir una beca",
+      "brand": "Mi marca o mis productos"
     }
   }
 }

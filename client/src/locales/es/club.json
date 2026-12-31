@@ -102,6 +102,11 @@
       "playerRelocation": "Vivienda y pasajes",
       "playerAbout": "Unas líneas sobre el equipo y la temporada"
     },
+    "passport": {
+      "any": { "title": "Cualquiera", "help": "No hace falta ninguno en particular." },
+      "eu_or_visa": { "title": "Pasaporte de la UE o visa", "help": "Cualquier persona puede postularse. Le pedimos que cuente cuál tiene." },
+      "eu_only": { "title": "Solo pasaporte de la UE", "help": "Nadie más puede postularse." }
+    },
     "footnote": {
       "availableFromStart": "disponibilidad desde la fecha de inicio",
       "basedIn": "residencia en {{city}}",
@@ -631,6 +636,7 @@
       "addCity": "Agregar una ciudad",
       "pay": "Pago",
       "package": "Beneficios",
+      "passportOrVisa": "Pasaporte o visa",
       "euPassport": "Se requiere pasaporte de la UE",
       "about": "Sobre la oportunidad",
       "aboutPlaceholder": "Tu club, los días de entrenamiento, la ciudad, cómo es la temporada…"
@@ -639,6 +645,7 @@
       "aiNote": "Completé esto con lo que escribiste. Revisa cada parte y después publica. Todavía no hay nada publicado.",
       "againNote": "Mismos detalles que tu oportunidad cerrada. Las fechas y las postulaciones empiezan de cero. Si tienes fecha de inicio, agrégala y después publica. Todavía no hay nada publicado.",
       "editAria": "Editar {{section}}",
+      "doneAria": "Listo, {{section}}",
       "done": "Listo",
       "edit": "Editar",
       "needed": "Falta: {{items}}",
@@ -646,7 +653,17 @@
     },
     "ai": {
       "drafting": "Redactando…",
-      "redraft": "Volver a redactar con Hockia AI",
+      "improving": "Mejorando tu texto…",
+      "stop": "Detener",
+      "wait": "Puede tardar unos segundos. Tu texto queda guardado.",
+      "done": "Listo. Revisa que estén todos tus datos.",
+      "same": "Tu texto ya se entiende bien. No cambié nada.",
+      "failed": "No pude mejorarlo ahora. Tu texto queda como está.",
+      "retry": "Intentar de nuevo",
+      "improveLimit": "Ya usaste los cambios de hoy con Hockia AI. Tu texto queda como está.",
+      "improve": "Mejorar mi texto",
+      "useMine": "Volver a mi texto",
+      "useAi": "Usar el texto de Hockia AI",
       "draft": "Redactar con Hockia AI"
     },
     "saveChanges": "Guardar cambios",
@@ -730,6 +747,22 @@
     "fitPossible": "Puede encajar",
     "positionOther": "Otro",
     "positionStrength": "Preparación física",
+    "fitCoach": {
+      "position": "Especialidad",
+      "positionMatch": "{{role}}, coincide",
+      "positionAlso": "{{primary}}, también {{role}}",
+      "positionMiss": "{{primary}}. La oportunidad es para: {{role}}",
+      "positionNone": "El perfil todavía no tiene especialidad. La oportunidad es para: {{role}}",
+      "categoryMatchTeam": "Entrena {{categories}}, coincide con una oportunidad de {{team}}",
+      "categoryMatch": "Entrena {{categories}}",
+      "categoryMissTeam": "Entrena {{categories}}, la oportunidad es para {{team}}",
+      "categoryAny": "Entrena cualquier categoría",
+      "categoryNone": "El perfil todavía no dice qué categorías entrena",
+      "open": "Disponible para entrenar",
+      "levelClose": "Entrena en un nivel parecido al tuyo",
+      "levelFurther": "Entrena en un nivel algo distinto al tuyo",
+      "levelDifferent": "Entrena en un nivel muy distinto"
+    },
     "fit": {
       "position": "Posición",
       "thisPosition": "esta posición",

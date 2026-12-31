@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { emptyDraft, locationIsFromClub } from '@/lib/postRole'
 import { aiDraftFailedCopy, applyAiDraft, checkSummary, type AiRoleDraft } from '@/lib/postRoleAi'
 
@@ -19,6 +19,9 @@ describe('Club speed CS2 · Start with Hockia AI', () => {
   })
 
   it('summarises the five parts, with Not set · optional and Needed', () => {
+    // These lines read the clock, and a day in another year carries its year: fixed, so the test does not break each January.
+    vi.useFakeTimers({ now: new Date('2026-12-20T12:00:00Z'), toFake: ['Date'] })
+    onTestFinished(() => { vi.useRealTimers() })
     const [role, who, offer, where, about] = checkSummary(applyAiDraft(base, ai), { fromClub: true })
     expect(role.lines).toEqual(['Left back', "Defender, Men's team"])
     expect(role.secondaryFrom).toBe(1)

@@ -3,19 +3,15 @@ import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import {
   duplicateOffer,
-  fetchAdminOffers,
   fetchMyOffers,
-  takeDownOffer,
   saveOffer,
   setOfferState,
-  type AdminOfferTab,
   type OfferAction,
   type OfferFields,
 } from '@/lib/brandOffers'
 
 /** The signed-in brand's own campaigns. Exported so a save made outside this hook (Hockia AI's composer) can refresh the list. */
 export const MY_OFFERS = ['brand-offers', 'mine'] as const
-const ADMIN_OFFERS = ['brand-offers', 'admin'] as const
 
 /** The signed-in brand's offers with their distinct-member counts (Phase 1). */
 export function useMyBrandOffers(enabled = true) {
@@ -34,31 +30,6 @@ export function useMyBrandOffers(enabled = true) {
   const duplicate = useMutation({ mutationFn: (id: string) => duplicateOffer(id), onSettled: invalidate })
 
   return { ...query, offers: query.data ?? [], save, setState, duplicate }
-}
-
-/** Admin moderation: live offers or the ones taken down, one tab at a time. */
-export function useAdminBrandOffers(tab: AdminOfferTab) {
-  const qc = useQueryClient()
-  const list = useQuery({ queryKey: [...ADMIN_OFFERS, tab], queryFn: () => fetchAdminOffers(tab), staleTime: 15_000 })
-  const takeDown = useMutation({
-    mutationFn: (v: { id: string; reason: string }) => takeDownOffer(v.id, v.reason),
-    onSettled: () => qc.invalidateQueries({ queryKey: ADMIN_OFFERS }),
-  })
-  return { ...list, offers: list.data ?? [], takeDown }
-}
-
-/** Counts for the admin tabs. */
-export function useAdminBrandOfferCounts() {
-  const tabs: AdminOfferTab[] = ['live', 'not_approved']
-  const q = useQuery({
-    queryKey: [...ADMIN_OFFERS, 'counts'],
-    queryFn: async () => {
-      const lists = await Promise.all(tabs.map((t) => fetchAdminOffers(t)))
-      return { live: lists[0].length, not_approved: lists[1].length } as Record<AdminOfferTab, number>
-    },
-    staleTime: 30_000,
-  })
-  return q.data ?? { live: 0, not_approved: 0 }
 }
 
 export interface OfferTotals { shown: number; opened: number; contacted: number; store_visits: number }

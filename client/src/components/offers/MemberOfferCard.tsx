@@ -15,6 +15,7 @@ import {
   type MemberOffer,
   type OfferSurface,
 } from '@/lib/memberOffers'
+import type { CampaignKind } from '@/lib/campsAndBrands'
 import { useOfferImpression } from '@/hooks/useMemberOffers'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { chipTone } from '@/components/ui/chipClasses'
@@ -23,7 +24,7 @@ import { BrandLogo, OfferHero, PerkPill } from './OfferVisuals'
 
 /**
  * Member-facing offer cards (Figma "08 · Brands", P2): H1 / H1-no-image on
- * Home, the compact card under a Hockia AI answer (H3), and the "Not useful"
+ * Home, the compact card under a Hockia AI answer (H3), and the "Not interested"
  * fold with Undo and optional reasons (H2). Always labelled "From brands";
  * the reason line uses where the member lives and their role, never
  * nationality. No amber on these surfaces.
@@ -38,9 +39,15 @@ interface CardProps {
   aiTopic?: string
   /** Runs just before the campaign page opens, for a card shown inside a sheet that would cover it. */
   onOpen?: () => void
+  /** "Camp, promoted": replaces "From brands" while Camps & brands is on. */
+  promoted?: string
+  /** The button's words on the Camps & brands page, for the same campaign: replaces "See details" while it is on. */
+  seeLabel?: string
+  /** Passed to the detail, so its label is there from the first frame. */
+  kind?: CampaignKind
 }
 
-export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen }: CardProps) {
+export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen, promoted, seeLabel, kind }: CardProps) {
   const t = useBrandsT()
   const navigate = useNavigate()
   const names = useCountryNames()
@@ -52,7 +59,7 @@ export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen
   const open = () => {
     trackOffer('brand_offer_open', offer.id, surface)
     onOpen?.()
-    navigate(`/offers/${offer.id}`, { state: { surface } })
+    navigate(`/offers/${offer.id}`, { state: { surface, ...(kind === undefined ? {} : { kind }) } })
   }
   const notUseful = async () => {
     setState('dismissed')
@@ -115,8 +122,8 @@ export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen
   )
   const actions = (
     <div className="mt-3 flex items-center justify-between">
-      <button type="button" onClick={open} className="inline-flex h-11 items-center rounded-full bg-brand-soft px-5 text-body font-semibold text-brand-primary" data-testid="member-offer-see">{t('memberOfferCard.seeOffer')}</button>
-      <button type="button" onClick={() => void notUseful()} className="flex h-11 items-center px-1 text-body text-ink-2" data-testid="member-offer-not-useful">{t('memberOfferCard.notUseful')}</button>
+      <button type="button" onClick={open} className="inline-flex h-11 items-center rounded-full bg-brand-soft px-5 text-body font-semibold text-brand-primary" data-testid="member-offer-see">{seeLabel ?? t('memberOfferCard.seeOffer')}</button>
+      <button type="button" onClick={() => void notUseful()} className="flex h-11 items-center px-1 text-body text-ink-2" data-testid="member-offer-not-useful">{promoted ? t('camps.notInterested') : t('memberOfferCard.notUseful')}</button>
     </div>
   )
 
@@ -143,7 +150,7 @@ export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen
       {offer.image_url ? (
         <button type="button" onClick={open} className="relative block h-[130px] w-full" aria-label={t('memberOfferCard.openOffer', { title: offer.title })}>
           <OfferHero url={offer.image_url} className="absolute inset-0 h-full w-full" />
-          <span className="absolute left-3 top-3 rounded-full bg-black/35 px-2.5 py-1 text-secondary font-semibold text-white backdrop-blur-sm">{t('memberOfferCard.fromBrands')}</span>
+          <span className="absolute left-3 top-3 rounded-full bg-black/35 px-2.5 py-1 text-secondary font-semibold text-white backdrop-blur-sm">{promoted ?? t('memberOfferCard.fromBrands')}</span>
         </button>
       ) : null}
       <div className="p-4">
@@ -161,7 +168,8 @@ export function MemberOfferCard({ offer, surface, visitId, role, aiTopic, onOpen
             <button type="button" onClick={open} className="flex w-full items-start gap-3 text-left">
               <BrandLogo name={offer.brand_name} url={offer.brand_logo_url} className="h-10 w-10 shrink-0 rounded-[12px]" initialsClassName="text-[14px]" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-secondary font-semibold text-ink-2">{t('memberOfferCard.fromBrandsBy', { brand: offer.brand_name })}</span>
+                <span className="block truncate text-secondary font-semibold text-ink-2">{promoted ? offer.brand_name : t('memberOfferCard.fromBrandsBy', { brand: offer.brand_name })}</span>
+                {promoted ? <span className="block text-secondary text-ink-2">{promoted}</span> : null}
                 {offer.perk ? <PerkPill perk={offer.perk} className="mt-1 inline-block rounded-full bg-brand-soft px-2 py-0.5 text-caption font-semibold text-brand-primary" /> : null}
                 <span className="mt-0.5 block text-[17px] font-bold leading-[22px] text-ink-1 line-clamp-2">{offer.title}</span>
               </span>

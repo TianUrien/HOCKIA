@@ -5,6 +5,7 @@ import { trackDbEvent } from '@/lib/trackDbEvent'
 import { UserBubble } from '@/components/discover/UserBubble'
 import { useMyBrandOffers } from '@/hooks/useBrandOffers'
 import { fetchBrandResults } from '@/lib/brandResults'
+import { fetchMyCampaignKinds } from '@/lib/campsAndBrands'
 import {
   OFFER_OBJECTIVES,
   SMALL_AUDIENCE,
@@ -57,7 +58,9 @@ interface CampaignDeskProps {
 export function CampaignDesk({ onGo, focusId = null }: CampaignDeskProps) {
   const t = useHockiaAiT()
   const tb = useBrandsT()
-  const { offers, isLoading, isError } = useMyBrandOffers(true)
+  const { offers, isLoading: offersLoading, isError } = useMyBrandOffers(true)
+  const { data: kinds, isLoading: kindsLoading } = useQuery({ queryKey: ['my-campaign-kinds'], queryFn: fetchMyCampaignKinds, staleTime: 60_000, retry: 1 })
+  const isLoading = offersLoading || kindsLoading
   const results = useQuery({ queryKey: ['brand-results', 90], queryFn: () => fetchBrandResults(90), staleTime: 60_000 })
   const cards = deskCampaigns(offers, focusId)
   const waiting = results.data?.waiting.count ?? 0
@@ -101,7 +104,7 @@ export function CampaignDesk({ onGo, focusId = null }: CampaignDeskProps) {
                 </button>
               ) : null}
               <div className="mt-3 space-y-3">
-                {cards.map((o) => <CampaignChatCard key={o.id} offer={o} onGo={onGo} />)}
+                {cards.map((o) => <CampaignChatCard key={o.id} offer={{ ...o, kind: kinds?.get(o.id) }} onGo={onGo} />)}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => onGo('/dashboard/offers/new')} className="inline-flex h-11 items-center rounded-full bg-brand-soft px-5 text-body font-semibold text-brand-primary" data-testid="hockia-ai-campaigns-new">{t('campaigns.new')}</button>
@@ -156,7 +159,7 @@ export function CampaignChatCard({ offer, onGo }: { offer: BrandOffer; onGo: (to
           <div className="mt-3 grid grid-cols-3 gap-2" data-testid="hockia-ai-campaign-cells">
             {cells.map((c) => (
               <div key={c.key} className="rounded-[12px] bg-surface-subtle px-2.5 py-2">
-                <p className="truncate text-caption text-ink-2">{c.label}</p>
+                <p className="break-words text-caption text-ink-2">{c.label}</p>
                 <p className="truncate text-body font-semibold text-ink-1">{campaignCount(c.n)}</p>
               </div>
             ))}

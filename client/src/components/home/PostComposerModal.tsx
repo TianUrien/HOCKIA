@@ -1,11 +1,12 @@
 import { OrgLogo } from '@/components/ui/OrgLogo'
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { chipTone } from '@/components/ui/chipClasses'
 import { createPortal } from 'react-dom'
-import { Loader2, Search, Shield, X, ImagePlus, CircleHelp } from 'lucide-react'
+import { Loader2, Search, Shield, X, ImagePlus } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/lib/auth'
 import { isTopFocusTrap, useFocusTrap } from '@/hooks/useFocusTrap'
+import { noteBackAnswered } from '@/lib/nativeBack'
+import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { identityLine, positionLabel } from '@/lib/identity'
 import { useUserPosts, type PostImage } from '@/hooks/useUserPosts'
@@ -76,9 +77,15 @@ const mediaKey = (m: UploadedMedia) => m.video_id ?? m.url
 interface ComposerSession {
   open: boolean
   edit: boolean
-  /** Opened with a written post while a draft with photos is saved: that draft
-   *  stays as it is, and this post is not kept. */
+  /** Opened with a post written by Hockia AI while a draft is saved: that draft
+   *  stays as it is until the member chooses, on closing, which one to keep. */
   aside: boolean
+  /** That written post, while the member looks at the Transfer side. */
+  asideText: string
+  /** The member already read "Draft saved" for this opening. */
+  told: boolean
+  /** Says "Draft saved". */
+  tell: () => void
   /** How many more photos or videos fit, after the restored draft. */
   room: number
   /** What came from the saved draft: "Discard" takes these out, not today's picks. */
@@ -101,7 +108,9 @@ function settleUpload(session: ComposerSession, userId: string, item: UploadedMe
   if (useAuthStore.getState().user?.id !== userId) return
   const saved = getDraft(userId, 'post')
   if (saved.media.length >= MAX_POST_MEDIA) { drop(); return }
-  saveDraft(userId, 'post', { ...saved, media: [...saved.media, { ...item, order: saved.media.length }] })
+  const kept = saveDraft(userId, 'post', { ...saved, media: [...saved.media, { ...item, order: saved.media.length }] })
+  // Closed with nothing else in the post: nothing was said then, so say it now.
+  if (kept && !session.told) session.tell()
 }
 
 function getFlagUrl(countryCode: string): string {
@@ -164,9 +173,6 @@ export function PostComposerModal({
 
   // Transfer mode state
   const [mode, setMode] = useState<'post' | 'transfer'>('post')
-  // Post | Question chips (Figma Compose): switches the kind only — placeholder
-  // and primary button change, everything else stays.
-  const [kind, setKind] = useState<'post' | 'question'>('post')
   const [clubSearch, setClubSearch] = useState('')
   const [clubResults, setClubResults] = useState<ClubSearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
@@ -241,13 +247,23 @@ export function PostComposerModal({
     setMedia(mediaRef.current)
     return true
   }, [t])
-  const sessionRef = useRef<ComposerSession>({ open: false, edit: false, aside: false, room: MAX_POST_MEDIA, restored: new Set(), append: appendMedia })
+  const newSession = (open: boolean): ComposerSession => {
+    const session: ComposerSession = {
+      open, edit: Boolean(editingPost), aside: false, asideText: '', told: false, room: MAX_POST_MEDIA, restored: new Set(), append: appendMedia,
+      tell: () => { session.told = true; useToastStore.getState().addToast(t('composer.draft.saved'), 'success') },
+    }
+    return session
+  }
+  const sessionRef = useRef<ComposerSession>(newSession(false))
+  // "Keep this post? It replaces your saved draft."
+  const [askingKeep, setAskingKeep] = useState(false)
 
   // Reset form when modal opens
   useEffect(() => {
     if (!isOpen) return
-    const session: ComposerSession = { open: true, edit: Boolean(editingPost), aside: false, room: MAX_POST_MEDIA, restored: new Set(), append: appendMedia }
+    const session = newSession(true)
     sessionRef.current = session
+    setAskingKeep(false)
 
     // Reroll the placeholder on each open so users see variety. Stays
     // stable within a single session of the modal.
@@ -280,8 +296,8 @@ export function PostComposerModal({
       // mode-change effect corrects it.
       const written = initialText?.trim() ? initialText.trim().slice(0, MAX_CONTENT_LENGTH) : ''
       const saved = getDraft(user?.id, 'post')
-      session.aside = Boolean(written) && saved.media.length > 0
-      const restored = written || session.aside ? { content: '', media: [] } : saved
+      session.aside = Boolean(written) && Boolean(saved.content.trim() || saved.media.length)
+      const restored = written ? { content: '', media: [] } : saved
       setContent(written || restored.content)
       setMedia(restored.media)
       session.room = Math.max(0, MAX_POST_MEDIA - restored.media.length)
@@ -293,7 +309,6 @@ export function PostComposerModal({
     }
     setError(null)
     setMode('post')
-    setKind('post')
     // Keep lastModeRef in sync so the mode-change effect below doesn't
     // immediately re-fire (with stale mode === 'transfer' from prior
     // session) and clobber the post-mode draft we just loaded.
@@ -336,8 +351,8 @@ export function PostComposerModal({
   useEffect(() => { mediaRef.current = media }, [media])
   // Photos belong to the 'post' draft only.
   const persistDraft = useCallback((draftMode: 'post' | 'transfer', text: string, items: UploadedMedia[]) => {
-    if (editingPost || sessionRef.current.aside) return
-    saveDraft(user?.id, draftMode, { content: text, media: draftMode === 'post' ? items : [] })
+    if (editingPost || (sessionRef.current.aside && draftMode === 'post')) return false
+    return saveDraft(user?.id, draftMode, { content: text, media: draftMode === 'post' ? items : [] })
   }, [editingPost, user?.id])
   useEffect(() => {
     if (!isOpen || editingPost) return
@@ -346,8 +361,10 @@ export function PostComposerModal({
     // swap. The auto-save effect is debounced 500ms; without this, a rapid
     // tap on Transfer would lose any keystrokes typed in the last <500ms.
     persistDraft(lastModeRef.current, contentRef.current, mediaRef.current)
+    const session = sessionRef.current
+    if (session.aside && lastModeRef.current === 'post') session.asideText = contentRef.current
     lastModeRef.current = mode
-    setContent(getDraft(user?.id, mode).content)
+    setContent(session.aside && mode === 'post' ? session.asideText : getDraft(user?.id, mode).content)
     // Note: deliberately NOT touching draftRestored here. The chip's
     // purpose is "alert the user that pre-existing content was loaded
     // when they opened the modal" — once they've started mode-switching
@@ -376,15 +393,51 @@ export function PostComposerModal({
   //     re-saving here would resurrect the just-cleared content)
   const handleClose = useCallback(() => {
     if (!editingPost && user?.id && !isSubmitting) {
+      const session = sessionRef.current
       const items = mediaRef.current
-      persistDraft(mode, contentRef.current, items)
+      const kept = persistDraft(mode, contentRef.current, items)
+      if (session.aside) {
+        const written = mode === 'post' ? contentRef.current : session.asideText
+        // Two posts and room for one draft: the member chooses. Never lost in silence.
+        if (written.trim() || items.length > 0 || isUploading) {
+          noteBackAnswered()
+          setAskingKeep(true)
+          return
+        }
+      } else if (kept && (items.length > 0 || contentRef.current.trim())) {
+        // Say it is kept: without this the member thinks the photos are gone.
+        // Not when the device refused to store it.
+        session.tell()
+      }
       if (items.length > 0) trackDbEvent('post_composer_close', undefined, undefined, { has_text: Boolean(contentRef.current.trim()), media_count: items.length })
-      if (sessionRef.current.aside) void deleteUnpublishedMedia(user.id, items)
-      // Say it is kept: without this the member thinks the photos are gone.
-      else if (items.length > 0 || contentRef.current.trim()) useToastStore.getState().addToast(t('composer.draft.saved'), 'success')
     }
     onClose()
-  }, [editingPost, user?.id, mode, onClose, isSubmitting, persistDraft, t])
+  }, [editingPost, user?.id, mode, onClose, isSubmitting, isUploading, persistDraft])
+
+  /** The answer to "Keep this post?": it takes the draft's place, or the draft stays. */
+  const handleKeepAnswer = useCallback((keepThis: boolean) => {
+    setAskingKeep(false)
+    if (!user?.id) { onClose(); return }
+    const session = sessionRef.current
+    const items = mediaRef.current
+    const written = mode === 'post' ? contentRef.current : session.asideText
+    if (keepThis) {
+      const old = getDraft(user.id, 'post')
+      // Stored first: the old draft's files go only once this post has its place.
+      if (!saveDraft(user.id, 'post', { content: written, media: items })) {
+        setError(t('composer.errors.saveFailed'))
+        return
+      }
+      // From here it is the draft: a photo still uploading joins it.
+      session.aside = false
+      void deleteUnpublishedMedia(user.id, old.media)
+      if (written.trim() || items.length > 0) session.tell()
+    } else {
+      void deleteUnpublishedMedia(user.id, items)
+    }
+    if (items.length > 0) trackDbEvent('post_composer_close', undefined, undefined, { has_text: Boolean(written.trim()), media_count: items.length })
+    onClose()
+  }, [user?.id, mode, onClose, t])
 
   // Keep handleCloseRef pointed at the latest handleClose so the Escape
   // effect above can call it without re-binding every render.
@@ -702,21 +755,15 @@ export function PostComposerModal({
           return
         }
 
-        // Content filter on optional caption
-        if (content.trim()) {
-          const filterResult = checkContent(content.trim())
-          if (!filterResult.allowed) { setError(filterResult.reason || t('composer.errors.blockedFallback')); return }
-        }
-
         setIsSubmitting(true)
         setError(null)
 
         try {
-          const postMedia = media.length > 0 ? media : null
+          // Only what the form shows. The free post's text and photos are not in it.
           const result = await createSigningPost(
             selectedPerson.id,
-            content.trim() || null,
-            postMedia,
+            null,
+            null,
             { role: signingRole, season: signingSeason },
           )
 
@@ -747,8 +794,8 @@ export function PostComposerModal({
               author_name: profile.full_name,
               author_avatar: profile.avatar_url,
               author_role: 'club',
-              content: content.trim() || `Welcome ${selectedPerson.full_name} to ${profile.full_name}!`,
-              images: postMedia,
+              content: `Welcome ${selectedPerson.full_name} to ${profile.full_name}!`,
+              images: null,
               like_count: 0,
               comment_count: 0,
               has_liked: false,
@@ -762,6 +809,18 @@ export function PostComposerModal({
           }
 
           clearDraft(user?.id, mode)
+          // The free post waits as a draft, with any photo that arrived meanwhile.
+          const session = sessionRef.current
+          const items = mediaRef.current
+          const written = session.aside ? session.asideText : getDraft(user?.id, 'post').content
+          if (session.aside && (written.trim() || items.length > 0)) {
+            // Back to the post, so the same signing cannot be announced twice.
+            setSelectedPerson(null)
+            setMode('post')
+            setAskingKeep(true)
+            return
+          }
+          persistDraft('post', written, items)
           setContent('')
           setMedia([])
           onClose()
@@ -772,7 +831,6 @@ export function PostComposerModal({
             isClubRole: true,
             authorRole: profile?.role,
             hasSelectedPerson: Boolean(selectedPerson),
-            hasMedia: media.length > 0,
           }, { feature: 'post_composer', submit_mode: 'signing' })
           setError(err instanceof Error ? err.message : t('composer.errors.signingFailed'))
         } finally {
@@ -902,7 +960,7 @@ export function PostComposerModal({
           throw new Error(result.error || t('composer.errors.updateFailed'))
         }
       } else {
-        const result = await createPost(trimmed, postMedia, kind === 'question' ? 'question' : 'text')
+        const result = await createPost(trimmed, postMedia)
         if (!result.success) {
           throw new Error(result.error || t('composer.errors.createFailed'))
         }
@@ -930,7 +988,8 @@ export function PostComposerModal({
       // Only wipe the draft slot for the active mode on a successful CREATE.
       // For an edit, the user's separate post-mode draft is unrelated and
       // shouldn't be clobbered.
-      if (!isEdit) clearDraft(user?.id, mode)
+      // Nor the saved draft a Hockia AI post was opened next to.
+      if (!isEdit && !sessionRef.current.aside) clearDraft(user?.id, mode)
       setContent('')
       setMedia([])
       setDraftRestored(false)
@@ -947,7 +1006,7 @@ export function PostComposerModal({
     } finally {
       setIsSubmitting(false)
     }
-  }, [content, media, mode, selectedClub, selectedPerson, customClubName, clubLogoUrl, isEdit, editingPost, createPost, createTransferPost, createSigningPost, updatePost, profile, onPostCreated, onClose, isSubmitting, user?.id, kind, signingRole, signingSeason, t])
+  }, [content, media, mode, selectedClub, selectedPerson, customClubName, clubLogoUrl, isEdit, editingPost, createPost, createTransferPost, createSigningPost, updatePost, profile, onPostCreated, onClose, isSubmitting, user?.id, signingRole, signingSeason, t, persistDraft])
 
   if (!isOpen) return null
 
@@ -981,7 +1040,9 @@ export function PostComposerModal({
   // covered the sticky header's bounds, leaving the rest of the page
   // visible underneath.
   if (typeof document === 'undefined') return null
-  return createPortal(
+  return (
+    <>
+    {createPortal(
     // z-[10000] lets the composer beat the cookie consent banner (z-[9999])
     // and other always-on-top UI. Before the portal, the modal was trapped
     // in the sticky parent's stacking context (z-40) and z-50 was relative
@@ -1002,7 +1063,7 @@ export function PostComposerModal({
           {/* box-content: the inset adds to the 44 pt bar instead of eating it. */}
           <div className="sticky top-0 z-10 box-content flex h-11 items-center justify-between bg-white px-5 pt-[env(safe-area-inset-top)]">
             <h2 id="post-composer-title" className="sr-only">
-              {isEdit ? t('composer.title.edit') : mode === 'transfer' ? (isClubRole ? t('composer.title.signing') : t('composer.title.transfer')) : kind === 'question' ? t('composer.title.question') : t('composer.title.post')}
+              {isEdit ? t('composer.title.edit') : mode === 'transfer' ? (isClubRole ? t('composer.title.signing') : t('composer.title.transfer')) : t('composer.title.post')}
             </h2>
             {isPhone ? (
               <>
@@ -1014,12 +1075,12 @@ export function PostComposerModal({
                   type="button"
                   onClick={handleSubmit}
                   disabled={isSubmitting || isUploading || isUploadingLogo || !canSubmit}
-                  aria-label={isEdit ? t('composer.submitAria.save') : mode === 'transfer' ? t('composer.submitAria.announce') : kind === 'question' ? t('composer.submitAria.ask') : t('composer.submitAria.publish')}
+                  aria-label={isEdit ? t('composer.submitAria.save') : mode === 'transfer' ? t('composer.submitAria.announce') : t('composer.submitAria.publish')}
                   className={buttonClassName({ variant: 'primary', size: 'small', radius: 'rounded-full', className: 'px-4' })}
                   data-testid="composer-submit"
                 >
                   {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {isEdit ? t('composer.submit.save') : mode === 'transfer' && !isClubRole ? t('composer.submit.announce') : kind === 'question' && mode === 'post' ? t('composer.submit.ask') : t('composer.submit.post')}
+                  {isEdit ? t('composer.submit.save') : mode === 'transfer' && !isClubRole ? t('composer.submit.announce') : t('composer.submit.post')}
                 </button>
               </>
             ) : (
@@ -1031,11 +1092,11 @@ export function PostComposerModal({
               type="button"
               onClick={handleSubmit}
               disabled={isSubmitting || isUploading || isUploadingLogo || !canSubmit}
-              aria-label={isEdit ? t('composer.submitAria.save') : mode === 'transfer' ? t('composer.submitAria.announce') : kind === 'question' ? t('composer.submitAria.ask') : t('composer.submitAria.publish')}
+              aria-label={isEdit ? t('composer.submitAria.save') : mode === 'transfer' ? t('composer.submitAria.announce') : t('composer.submitAria.publish')}
               className="flex h-[34px] items-center gap-1.5 rounded-full bg-hockia-primary px-4 text-row font-semibold text-white transition-opacity disabled:opacity-40"
             >
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEdit ? t('composer.submit.save') : mode === 'transfer' ? t('composer.submit.announce') : kind === 'question' ? t('composer.submit.ask') : t('composer.submit.post')}
+              {isEdit ? t('composer.submit.save') : mode === 'transfer' ? t('composer.submit.announce') : t('composer.submit.post')}
             </button>
               </>
             )}
@@ -1053,6 +1114,8 @@ export function PostComposerModal({
                   initials={profile.full_name?.slice(0, 2) || '?'}
                   size="md"
                   role={profile.role}
+                  // With no crest too: the avatar's own circle would win otherwise.
+                  className={profile.role === 'club' || profile.role === 'brand' ? '!rounded-[25%]' : undefined}
                 />
                 <div>
                   <p className="text-row font-semibold text-ink-1">{profile.full_name}</p>
@@ -1064,56 +1127,17 @@ export function PostComposerModal({
               </div>
             )}
 
-            {/* Post | Question | Transfer chips (Figma "post type"). Post and
-                Question share the free-text form and differ only in placeholder
-                and button; Transfer / New signing switches to the announcement
-                form. Questions are public by design so coaches and clubs can answer. */}
-            {!isEdit && (
-              <div className="flex gap-2" role="radiogroup" aria-label={t('composer.kind.groupAria')}>
-                {/* Transfers are career events, not posts (founder 2026-09-20):
-                    the milestone reaches the feed from Career entry. The
-                    transfer/signing form stays in the code but is never offered. */}
-                {(isClubRole
-                  // Clubs post New signings (Figma H11b; ruling 11 Oct: only clubs).
-                  ? ([['post', t('composer.kind.post')], ['question', t('composer.kind.question')], ['signing', t('composer.kind.signing')]] as const)
-                  : ([['post', t('composer.kind.post')], ['question', t('composer.kind.question')]] as const)
-                ).map(([value, label]) => {
-                  const active = value === 'signing' ? mode === 'transfer' : mode === 'post' && kind === value
-                  const select = () => {
-                    setError(null)
-                    if (value === 'signing') { setMode('transfer'); return }
-                    setMode('post')
-                    setKind(value)
-                  }
-                  if (isPhone) {
-                    // Post | Question = Chips (selected soft purple).
-                    return (
-                      <Chip
-                        key={value}
-                        label={label}
-                        selected={active}
-                        role="radio"
-                        aria-checked={active}
-                        aria-pressed={undefined}
-                        onClick={select}
-                      />
-                    )
-                  }
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={select}
-                      className={`flex h-[30px] items-center gap-1.5 rounded-full px-3 text-secondary font-semibold transition-colors ${chipTone(active)}`}
-                    >
-                      {value === 'question' && <CircleHelp className="h-3.5 w-3.5" strokeWidth={2} />}
-                      {label}
-                    </button>
-                  )
-                })}
-              </div>
+            {/* A post is free: no type to choose (founder 2026-12-29). A club can
+                announce a signing instead; its text stays for when it turns this off.
+                Transfers are career events, not posts (founder 2026-09-20): that form
+                stays in the code but is never offered. */}
+            {!isEdit && isClubRole && (
+              <Chip
+                label={t('composer.kind.signing')}
+                selected={mode === 'transfer'}
+                onClick={() => { setError(null); setMode(mode === 'transfer' ? 'post' : 'transfer') }}
+                data-testid="composer-signing"
+              />
             )}
 
             {/* Error */}
@@ -1456,7 +1480,7 @@ export function PostComposerModal({
                     // placeholder. Umpire prompts in that pool already
                     // stick to credentials / federation / aggregates, per
                     // officials' professional norms (NASO, TASO).
-                    : kind === 'question' ? t('composer.placeholder.question') : postPlaceholder
+                    : postPlaceholder
                 }
                 rows={mode === 'transfer' ? 3 : 4}
                 maxLength={MAX_CONTENT_LENGTH}
@@ -1522,5 +1546,20 @@ export function PostComposerModal({
       </div>
     </div>,
     document.body
+    )}
+    <ConfirmSheet
+      open={askingKeep}
+      onClose={() => setAskingKeep(false)}
+      onConfirm={() => handleKeepAnswer(true)}
+      onCancel={() => handleKeepAnswer(false)}
+      title={t('composer.draft.keepTitle')}
+      message={t('composer.draft.keepBody')}
+      confirmLabel={t('composer.draft.keepThis')}
+      cancelLabel={t('composer.draft.keepDraft')}
+      tone="primary"
+      initialFocus="panel"
+      testId="composer-keep"
+    />
+    </>
   )
 }

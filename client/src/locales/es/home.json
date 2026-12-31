@@ -179,7 +179,7 @@
     "market_many": "{{count}} integrantes viven donde vendes",
     "marketUnknown": "Ver a quiénes podrías llegar",
     "shownTo": "Se mostró a",
-    "storeVisits": "A la tienda",
+    "storeVisits": "Al sitio web",
     "contacted": "Contactos"
   },
   "countryConfirm": {
@@ -250,23 +250,15 @@
     "commentCount_one": "{{count}} comentario",
     "commentCount_other": "{{count}} comentarios",
     "commentCount_many": "{{count}} comentarios",
-    "answerCount_one": "{{count}} respuesta",
-    "answerCount_other": "{{count}} respuestas",
-    "answerCount_many": "{{count}} respuestas",
     "viewAllComments_one": "Ver {{count}} comentario",
     "viewAllComments_other": "Ver los {{count}} comentarios",
     "viewAllComments_many": "Ver los {{count}} comentarios",
-    "viewAllAnswers_one": "Ver {{count}} respuesta",
-    "viewAllAnswers_other": "Ver las {{count}} respuestas",
-    "viewAllAnswers_many": "Ver las {{count}} respuestas",
     "blockedFallback": "El contenido no cumple las normas de la comunidad.",
     "unnamedAuthor": "Integrante",
     "delete": "Eliminar",
     "report": "Reportar",
     "loading": "Cargando…",
-    "answerPlaceholder": "Escribir una respuesta",
     "commentPlaceholder": "Agregar un comentario",
-    "sendAnswer": "Publicar respuesta",
     "sendComment": "Publicar comentario"
   },
   "composerStrip": {
@@ -274,9 +266,6 @@
     "addMedia": "Agregar una foto o un video"
   },
   "interactions": {
-    "answerCount_one": "{{count}} respuesta",
-    "answerCount_other": "{{count}} respuestas",
-    "answerCount_many": "{{count}} respuestas",
     "like": "Me gusta",
     "unlike": "Quitar me gusta",
     "likeWithCount_one": "Me gusta, {{count}} me gusta",
@@ -285,11 +274,9 @@
     "unlikeWithCount_one": "Quitar me gusta, {{count}} me gusta",
     "unlikeWithCount_other": "Quitar me gusta, {{count}} me gusta",
     "unlikeWithCount_many": "Quitar me gusta, {{count}} me gusta",
-    "answersAria": "Respuestas, {{total}}",
     "commentsAriaWithTotal": "Comentarios, {{total}}",
     "commentsAria": "Comentarios",
-    "share": "Compartir",
-    "answer": "Responder"
+    "share": "Compartir"
   },
   "mediaUploader": {
     "videoAlt": "Video {{number}}",
@@ -425,27 +412,21 @@
       "edit": "Editar publicación",
       "signing": "Anunciar nueva incorporación",
       "transfer": "Anunciar pase",
-      "question": "Hacer una pregunta",
       "post": "Crear publicación"
     },
     "cancel": "Cancelar",
     "submitAria": {
       "save": "Guardar cambios",
       "announce": "Anunciar",
-      "ask": "Preguntar",
       "publish": "Publicar"
     },
     "submit": {
       "save": "Guardar",
       "announce": "Anunciar",
-      "ask": "Preguntar",
       "post": "Publicar"
     },
     "audience": "Toda la comunidad de Hockia",
     "kind": {
-      "groupAria": "Tipo de publicación",
-      "post": "Publicación",
-      "question": "Pregunta",
       "signing": "Nueva incorporación"
     },
     "signing": {
@@ -475,12 +456,15 @@
     "draft": {
       "restored": "Borrador recuperado",
       "discard": "Descartar",
-      "saved": "Borrador guardado"
+      "saved": "Borrador guardado",
+      "keepTitle": "¿Guardar esta publicación?",
+      "keepBody": "Reemplaza tu borrador.",
+      "keepThis": "Guardar esta",
+      "keepDraft": "Conservar mi borrador"
     },
     "placeholder": {
       "signing": "Algo para contar sobre esta incorporación... (opcional)",
-      "transfer": "Algo para contar sobre el pase... (opcional)",
-      "question": "¿Cuál es la pregunta?"
+      "transfer": "Algo para contar sobre el pase... (opcional)"
     },
     "footer": {
       "announcing": "Anunciando...",
@@ -572,25 +556,16 @@
     "post": {
       "linkCopied": "Enlace copiado",
       "shareFailed": "No se pudo compartir esta publicación",
-      "editQuestion": "Editar pregunta",
       "editPost": "Editar publicación",
-      "deleteQuestion": "Eliminar pregunta",
       "deletePost": "Eliminar publicación",
       "menuLabel": "Opciones de la publicación",
       "seeMore": "Ver más",
-      "questionBadge": "Pregunta",
-      "openQuestion": "Abrir pregunta",
       "altBy": "Publicación de {{name}}",
       "alt": "Imagen de la publicación",
-      "seeAllAnswers": "Ver todas las respuestas",
       "unnamedMember": "Integrante",
-      "topAnswerLabel": "Respuesta destacada",
       "unknownAuthor": "Sin nombre",
-      "deleteQuestionTitle": "¿Eliminar esta pregunta?",
       "deletePostTitle": "¿Eliminar esta publicación?",
-      "deleteQuestionBody": "La pregunta y sus respuestas se eliminarán de forma permanente. No se puede deshacer.",
       "deletePostBody": "La publicación, sus comentarios y sus me gusta se eliminarán de forma permanente. No se puede deshacer.",
-      "deleteQuestionConfirm": "Eliminar pregunta",
       "deletePostConfirm": "Eliminar publicación"
     }
   },

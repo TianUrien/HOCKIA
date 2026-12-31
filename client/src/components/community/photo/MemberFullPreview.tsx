@@ -1,3 +1,4 @@
+import { isOwnTouch } from '@/lib/ownTouch'
 import { nationalityCountries } from '@/lib/nationality'
 import { personActionGate, useAmbassadorInvite } from '@/lib/ambassadorInvite'
 import { isRoleAvatarRole } from '@/lib/roleAvatar'
@@ -58,6 +59,7 @@ const RecruiterFitExplain = lazyWithRetry(() => import('@/components/recruiting/
 import { FitBadge } from '@/components/ui/FitBadge'
 import { countryLabel } from '@/i18n/countryNames'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
+import { isLowResCover } from '@/lib/coverQuality'
 import { umpireLevelLabel } from '@/lib/umpireLabels'
 
 /**
@@ -641,7 +643,7 @@ function MemberPreviewBody({ member, onClose, age: ageProp = null, fit = null, c
                 // Clubs: a small media upload (often the logo) goes blurry at
                 // this size; below the spec's 600 px it is skipped, like the card.
                 onLoad={(e) => {
-                  if (isClub && e.currentTarget.naturalWidth > 0 && e.currentTarget.naturalWidth < 600) setFailed((s) => new Set(s).add(current))
+                  if (isClub && isLowResCover(e.currentTarget.naturalWidth)) setFailed((s) => new Set(s).add(current))
                   else setShownSrc(current)
                 }}
               />
@@ -924,7 +926,7 @@ function ClassicMemberPreview(props: MemberFullPreviewProps & { deck?: MemberPre
 
   const startTime = useRef(0)
   const onTouchStart = (e: React.TouchEvent) => {
-    if (animating.current) return
+    if (animating.current || !isOwnTouch(e)) return
     start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null }
     startTime.current = performance.now()
     moved.current = false
@@ -1271,7 +1273,7 @@ function ImmersivePage(p: ImmersivePageProps) {
   const [panelDy, setPanelDy] = useState(0)
   const onPanelTouchStart = (e: React.TouchEvent) => {
     const el = panelRef.current
-    if (el && el.scrollTop > 0) return
+    if ((el && el.scrollTop > 0) || !isOwnTouch(e)) return
     drag.current = { y: e.touches[0].clientY, dy: 0 }
   }
   const onPanelTouchMove = (e: React.TouchEvent) => {
@@ -1312,7 +1314,7 @@ function ImmersivePage(p: ImmersivePageProps) {
             decoding="async"
             onError={() => p.markFailed(p.current!)}
             onLoad={(e) => {
-              if (p.isClub && e.currentTarget.naturalWidth > 0 && e.currentTarget.naturalWidth < 600) p.markFailed(p.current!)
+              if (p.isClub && isLowResCover(e.currentTarget.naturalWidth)) p.markFailed(p.current!)
               else p.setShownSrc(p.current!)
             }}
           />
@@ -1521,7 +1523,7 @@ function DesktopPage(p: ImmersivePageProps) {
             decoding="async"
             onError={() => p.markFailed(p.current!)}
             onLoad={(e) => {
-              if (p.isClub && e.currentTarget.naturalWidth > 0 && e.currentTarget.naturalWidth < 600) p.markFailed(p.current!)
+              if (p.isClub && isLowResCover(e.currentTarget.naturalWidth)) p.markFailed(p.current!)
               else p.setShownSrc(p.current!)
             }}
           />
@@ -1919,7 +1921,7 @@ function VerticalMemberDeck(props: MemberFullPreviewProps & { deck: MemberPrevie
   const touch = useRef<{ x: number; y: number; t: number; axis: 'x' | 'y' | null } | null>(null)
   const moved = useRef(false)
   const onTouchStart = (e: React.TouchEvent) => {
-    if (settling.current || detailsOpen || nested) return
+    if (settling.current || detailsOpen || nested || !isOwnTouch(e)) return
     if ((e.target as HTMLElement).closest('[data-vdeck-panel]')) return
     touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), axis: null }
     moved.current = false

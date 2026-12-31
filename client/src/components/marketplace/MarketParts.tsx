@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, MoreHorizontal, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { logger } from '@/lib/logger'
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/Button'
 import { fieldInput } from '@/components/ui/fieldClasses'
 import { BrandLogo, OfferHero, PerkPill } from '@/components/offers/OfferVisuals'
 import { dismissOffer, hideBrandOffers } from '@/lib/memberOffers'
+import { fetchCampaignKind, promotedLabel } from '@/lib/campsAndBrands'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { suggestBrand, trackItemImpression, trackMarket, type MarketItem, type MarketSurface } from '@/lib/marketplace'
@@ -52,27 +54,44 @@ function ItemImage({ item, className, logoClassName, eager }: { item: MarketItem
 
 /**
  * What a campaign is, in one word, so a question campaign never reads as an
- * offer (founder 2026-11-22). An offer shows its perk when it has one. A
- * server that does not say the objective yet keeps the plain "Offer".
+ * offer (founder 2026-11-22). An offer shows its perk, and nothing when it has
+ * none: "Offer" was false for a camp, and the promoted line already says what
+ * it is (design 2026-12-29).
  */
 export function OfferPill({ className, perk, objective }: { className?: string; perk?: string | null; objective?: MarketItem['objective'] }) {
   const t = useBrandsT()
   const kind = objective === 'ask' ? t('marketParts.askPill') : objective === 'product' ? t('marketParts.productPill') : objective === 'ambassador' ? t('marketParts.ambassadorPill') : null
-  return <span className={cn('rounded-full bg-brand-soft px-2.5 py-0.5 text-caption font-semibold text-brand-primary', className)} data-testid="market-item-pill">{kind ?? ((perk ?? '').trim() || t('marketParts.offerPill'))}</span>
+  const text = kind ?? (perk ?? '').trim()
+  if (!text) return null
+  return <span className={cn('rounded-full bg-brand-soft px-2.5 py-0.5 text-caption font-semibold text-brand-primary', className)} data-testid="market-item-pill">{text}</span>
+}
+
+/** What a campaign promotes. Null while it is read, or for a product; `kind` undefined = it could not be read. */
+function useItemKind(item: MarketItem) {
+  const { data } = useQuery({ queryKey: ['campaign-kind', item.id], queryFn: async () => ({ kind: await fetchCampaignKind(item.id) }), enabled: item.kind === 'offer', staleTime: 300_000, retry: false })
+  return item.kind === 'offer' ? data ?? null : null
+}
+
+/** "Camp, promoted", in the phone's words; its line keeps its height while it is read. */
+function PromotedLine({ item, read, className }: { item: MarketItem; read: ReturnType<typeof useItemKind>; className: string }) {
+  if (item.kind !== 'offer') return null
+  return <span className={cn('block text-ink-2', className)} data-testid="market-item-promoted">{read ? promotedLabel(read.kind) : '\u00a0'}</span>
 }
 
 /** Rail tile (MK1): 200 pt for offers, 160 pt for the need rails. */
 export function MarketTile({ item, wide = false, surface, onOpen, onMenu }: { item: MarketItem; wide?: boolean; surface: MarketSurface; onOpen: () => void; onMenu: () => void }) {
   const t = useBrandsT()
   const ref = useSeenOnce<HTMLDivElement>(() => trackItemImpression(item, surface))
+  const read = useItemKind(item)
   return (
     <div ref={ref} className={cn('relative shrink-0 snap-start overflow-hidden rounded-[20px] border border-line bg-white', wide ? 'w-[200px]' : 'w-[160px]')} onContextMenu={(e) => { e.preventDefault(); onMenu() }} data-testid="market-tile" data-kind={item.kind}>
       <button type="button" onClick={onOpen} className="block w-full text-left">
         <span className="relative block">
           <ItemImage item={item} className={wide ? 'h-[150px] w-full' : 'h-[120px] w-full'} logoClassName="h-12 w-12 rounded-[12px] shadow-[0_2px_10px_rgba(15,15,20,0.18)]" />
-          {item.kind === 'offer' ? <PerkPill perk={item.perk} className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-caption font-semibold text-brand-primary" /> : null}
+          {item.kind === 'offer' && (item.perk ?? '').trim() ? <PerkPill perk={item.perk} className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-caption font-semibold text-brand-primary" /> : null}
         </span>
         <span className="block p-2.5">
+          <PromotedLine item={item} read={read} className="text-caption" />
           <span className="block truncate text-caption text-ink-2">{item.brand_name}</span>
           <span className="mt-0.5 block text-row font-semibold leading-[19px] text-ink-1 line-clamp-2">{item.title}</span>
         </span>
@@ -84,10 +103,13 @@ export function MarketTile({ item, wide = false, surface, onOpen, onMenu }: { it
   )
 }
 
-/** List row (MK2 / MK3): thumb, title, brand · detail, Offer pill. */
+/** List row (MK2 / MK3): thumb, title, brand · detail, what it asks for or its perk. */
 export function MarketRow({ item, surface, detail, onOpen, onMenu }: { item: MarketItem; surface: MarketSurface; detail?: string | null; onOpen: () => void; onMenu: () => void }) {
   const t = useBrandsT()
   const ref = useSeenOnce<HTMLDivElement>(() => trackItemImpression(item, surface))
+  const read = useItemKind(item)
+  // Under the text on a phone, where beside it large text cut the title. A camp or a scholarship is already named by its line, so what it asks for waits for the kind.
+  const pill = (className: string) => (item.kind === 'offer' ? <OfferPill className={className} perk={item.perk} objective={!read || read.kind ? null : item.objective} /> : null)
   const about = detail ?? (item.body ? item.body.split(/[.\n]/)[0].trim() : null)
   return (
     <div ref={ref} className="flex items-center gap-3 rounded-[20px] bg-white p-3 shadow-[0_1px_2px_rgba(15,15,20,0.06)]" onContextMenu={(e) => { e.preventDefault(); onMenu() }} data-testid="market-row" data-kind={item.kind}>
@@ -95,12 +117,14 @@ export function MarketRow({ item, surface, detail, onOpen, onMenu }: { item: Mar
         <ItemImage item={item} className="h-16 w-16 shrink-0 rounded-[14px]" logoClassName="h-10 w-10 rounded-[10px] shadow-[0_2px_10px_rgba(15,15,20,0.18)]" eager />
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold leading-[22px] text-ink-1 line-clamp-2">{item.title}</span>
+          <PromotedLine item={item} read={read} className="mt-0.5 text-row" />
           {/* Two lines of their own: side by side, the second wrapped with its left margin and read as a gap. */}
           {item.brand_name ? <span className="mt-0.5 block truncate text-row text-ink-2">{item.brand_name}</span> : null}
           {about ? <span className={cn('block truncate text-row', item.brand_name ? 'text-ink-3' : 'mt-0.5 text-ink-2')}>{about}</span> : null}
+          {pill('mt-1 inline-block lg:hidden')}
         </span>
       </button>
-      {item.kind === 'offer' ? <OfferPill className="shrink-0" perk={item.perk} objective={item.objective} /> : null}
+      {pill('hidden shrink-0 lg:inline-block')}
       <button type="button" onClick={onMenu} aria-label={t('marketParts.optionsFor', { title: item.title })} className="-mr-1 flex h-11 w-9 shrink-0 items-center justify-center text-ink-3">
         <MoreHorizontal className="h-4 w-4" />
       </button>
@@ -108,7 +132,7 @@ export function MarketRow({ item, surface, detail, onOpen, onMenu }: { item: Mar
   )
 }
 
-/** "Not useful" / "Hide this brand", the same everywhere offers and products show. */
+/** "Not interested" / "Hide this brand", the same everywhere offers and products show. */
 export function ItemMenuSheet({ item, surface, onClose, onRemoved }: { item: MarketItem | null; surface: MarketSurface; onClose: () => void; onRemoved: (item: MarketItem, wholeBrand: boolean) => void }) {
   const t = useBrandsT()
   const run = async (hideBrand: boolean) => {

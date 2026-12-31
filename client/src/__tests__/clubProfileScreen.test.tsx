@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { clubLeagueLine, leagueBandNote, openRoleLine } from '@/lib/clubProfileCopy'
 
 // Figma 04 Club › Club profile (337:372 / 337:588): the league fact row and
@@ -19,6 +19,9 @@ describe('clubLeagueLine', () => {
 })
 
 describe('openRoleLine', () => {
+  // These lines read the clock, and a day in another year carries its year: fixed, so the test does not break each January.
+  beforeEach(() => { vi.useFakeTimers({ now: new Date('2026-08-20T12:00:00Z'), toFake: ['Date'] }) })
+  afterEach(() => { vi.useRealTimers() })
   it('reads "Open opportunity · from 1 Sep · 7 months"', () => {
     expect(openRoleLine({ startDate: '2026-09-01', durationText: '7' })).toBe('Open opportunity, from 1 Sep, 7 months')
   })

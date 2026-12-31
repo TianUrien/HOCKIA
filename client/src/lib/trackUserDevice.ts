@@ -4,7 +4,8 @@
  * Records where the member runs HOCKIA (platform plus surface: native app,
  * browser tab or installed web app) in `user_devices`, and keeps
  * `profiles.last_platform` current. At most once per browser session and
- * member.
+ * member. The native app also sends its own version, so the portal can count
+ * how many members already run a given build before a feature opens.
  *
  * Call it only once the member's profile row is known to exist:
  * `user_devices.profile_id` references `profiles`, so an earlier call fails.
@@ -12,7 +13,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { detectPlatform } from '@/lib/detectPlatform'
-import { getRuntimePlatform } from '@/lib/appVersion'
+import { getAppVersion, getRuntimePlatform } from '@/lib/appVersion'
 
 const DEVICE_TRACKED_KEY = 'hockia-device-tracked'
 
@@ -27,6 +28,15 @@ export function deviceSurface(): DeviceSurface {
 
 interface RpcResult { error: { code?: string } | null }
 type TrackRpc = (fn: 'track_user_device', args: Record<string, unknown>) => PromiseLike<RpcResult>
+
+/** The bundled version, or null when the shell cannot say. Never throws. */
+async function appVersion(): Promise<string | null> {
+  try {
+    return (await getAppVersion())?.version?.trim() || null
+  } catch {
+    return null
+  }
+}
 
 /** In flight, so two auth events in the same tick make one call. */
 let inFlightFor: string | null = null
@@ -58,11 +68,20 @@ export function trackUserDevice(userId: string): void {
   void (async () => {
     let done = false
     try {
-      let { error } = await rpc('track_user_device', { ...base, p_surface: surface })
-      // A database that does not know the fourth argument yet (the web can be
-      // released a moment before the migration): record without the surface.
-      if (error?.code === 'PGRST202') {
-        ;({ error } = await rpc('track_user_device', base))
+      // Only the native app has a version; the web is always the latest.
+      const version = surface === 'app' ? await appVersion() : null
+      // Newest shape first. A database that does not know an argument yet
+      // (the web can be released a moment before a migration, or a migration
+      // rolled back) answers PGRST202: record with what it does know.
+      const shapes = [
+        ...(version ? [{ ...base, p_surface: surface, p_app_version: version }] : []),
+        { ...base, p_surface: surface },
+        base,
+      ]
+      let error: RpcResult['error'] = null
+      for (const args of shapes) {
+        ;({ error } = await rpc('track_user_device', args))
+        if (error?.code !== 'PGRST202') break
       }
       // supabase-js resolves with `{ error }`, it does not throw. Only a call
       // that worked counts as done; a failed one is retried on the next

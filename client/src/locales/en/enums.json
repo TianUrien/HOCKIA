@@ -105,5 +105,14 @@
     "regional": "Regional",
     "club": "Club",
     "learning": "Learning"
+  },
+  "coachSpecializationShort": {
+    "head_coach": "Head coach",
+    "assistant_coach": "Assistant",
+    "goalkeeper_coach": "Goalkeepers",
+    "youth_coach": "Youth",
+    "strength_conditioning": "Strength and conditioning",
+    "performance_analyst": "Performance analysis",
+    "sports_scientist": "Sports science"
   }
 }

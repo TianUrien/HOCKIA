@@ -75,7 +75,7 @@ describe('OpportunityFiltersSheet', () => {
 
   it('the passport toggle is a switch row with its sub-line; hidden without a hint', () => {
     const { onApply } = renderSheet()
-    const sw = screen.getByRole('switch', { name: 'Only opportunities my passports qualify for' })
+    const sw = screen.getByRole('switch', { name: 'Hide the ones that need a passport I don’t have' })
     expect(sw.getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText('Argentine · 4 of 14 open opportunities')).toBeTruthy()
     fireEvent.click(sw)

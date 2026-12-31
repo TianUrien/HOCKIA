@@ -172,6 +172,35 @@ html {
     display: block;
     height: var(--app-keyboard-room, 0px);
   }
+  /* A full page with its own scroller (the opportunity form, fault 93): the
+     room goes to the end of that scroller, where its last field is. The
+     document gets none, so the title bar stays put and nothing can be
+     dragged under the clock. */
+  [data-keyboard-scroller]::after {
+    content: '';
+    display: block;
+    height: var(--app-keyboard-room, 0px);
+  }
+  :root:has([data-keyboard-scroller]) #root::after {
+    height: 0;
+  }
+  /* Such a page's bottom bar is outside its scroller and the document no
+     longer scrolls, so the bar itself rides on the keyboard, unless the
+     keyboard is up for a field of the scroller (the bar then stays behind
+     it) or of a sheet. Not tied to the focus being inside the bar: a tap on
+     one of the bar's own buttons takes the focus away, and a bar that
+     dropped at once would move the button from under the finger (seen on a
+     virtual iPhone, 2026-12-31). It comes down with the keyboard instead.
+     The bar's padding for the home indicator goes behind the keyboard,
+     except 12 px that stay between its button and the keyboard (design,
+     2026-12-31). 0 with no keyboard.
+     A sheet counts only while it is open: the captcha host stays in the
+     page as an idle dialog (aria-modal="false") after any sign-in, and it
+     kept the bar down for the rest of that session (seen on a virtual
+     iPhone, 2026-12-31). */
+  body:not(:has([role='dialog']:not([aria-modal='false']))) [data-keyboard-scroller]:not(:focus-within) ~ [data-keyboard-rider] {
+    transform: translateY(min(0px, calc(max(env(safe-area-inset-bottom, 0px), 0.75rem) - 0.75rem - var(--app-keyboard-inset, 0px))));
+  }
 
   /* Phones: while a search inside a sheet is being typed in, the buttons
      pinned to the sheet's bottom leave the room to its results. */

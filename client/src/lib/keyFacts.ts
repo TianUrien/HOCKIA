@@ -26,6 +26,7 @@
  */
 import { categoriesToDisplay } from '@/lib/hockeyCategories'
 import { coachSpecialtyLabel } from '@/lib/identity'
+import { otherSpecializationsList } from '@/lib/coachSpecializations'
 import { AVAILABILITY_DURATION_LABELS, isAvailabilityDuration } from '@/lib/availabilityDuration'
 import { workPermitStatus, workPermitTypeLabel, type WorkPermitStatus } from '@/lib/workPermits'
 import { RELOCATION_LABEL } from '@/lib/candidateIntent'
@@ -119,6 +120,8 @@ export interface PlayerKeyFactsInput {
 export interface CoachKeyFactsInput {
   specialization: string | null
   specializationCustom?: string | null
+  /** Up to two more specialities, shown as the fact's second line. */
+  otherSpecializations?: string[] | null
   categories: string[] | null
   /** e.g. "Head coach" at the current club; null when not given. */
   currentRole: string | null
@@ -391,9 +394,12 @@ export function buildCoachKeyFacts(input: CoachKeyFactsInput, options: KeyFactsO
   const { viewer } = options
   const today = options.today ?? new Date()
 
+  const alsoList = otherSpecializationsList(input.specialization, input.otherSpecializations, intlLocale())
   const specialization = clean(input.specialization)
     ? fact('specialization', tProfile('keyFacts.specialization'), {
         value: coachSpecialtyLabel(input.specialization, input.specializationCustom) ?? tProfile('keyFacts.coachFallback'),
+        // "Also: goalkeepers, youth" (design 2026-12-30). Owner and visitors.
+        detail: alsoList ? tProfile('keyFacts.alsoSpecializations', { list: alsoList }) : null,
       })
     : missingFact('specialization', tProfile('keyFacts.specialization'), viewer, 'add_specialization')
 
