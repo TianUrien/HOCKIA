@@ -35,7 +35,7 @@ export interface AppliedLineInput {
 }
 
 // Dates read day first app-wide ("2 Oct"), the one format the signing road uses.
-const monthDay = (iso: string | null) => shortDayOf(iso)
+const monthDay = (iso: string | null, now?: Date) => shortDayOf(iso, now)
 
 const STATUS_LINE: Record<string, () => string> = {
   shortlisted: () => tProfile('profileD2.status.shortlisted'),
@@ -45,7 +45,7 @@ const STATUS_LINE: Record<string, () => string> = {
 }
 
 export function appliedLine(application: AppliedLineInput, now = new Date()): string {
-  const day = monthDay(application.appliedAt)
+  const day = monthDay(application.appliedAt, now)
   let tail: string | null
   if (application.status === 'pending') {
     const days = daysLeftToReply(application.appliedAt, application.expiryDays, now)
