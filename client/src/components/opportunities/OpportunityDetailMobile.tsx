@@ -21,7 +21,7 @@ import { canReport } from '@/lib/report'
 import { useToastStore } from '@/lib/toast'
 import { useAuthStore } from '@/lib/auth'
 import { useCountries } from '@/hooks/useCountries'
-import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
+import { checkOpportunityEligibility, viewerEuPassport } from '@/lib/opportunityEligibility'
 import { getShareOrigin } from '@/lib/profileShare'
 import { humanizeToken, positionLabel } from '@/lib/identity'
 import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
@@ -118,6 +118,8 @@ export function OpportunityDetailMobile({
   // never a surprise two taps later.
   const eligibility = checkOpportunityEligibility(vacancy, profile, countries)
   const lacksEuPassport = vacancy.eu_passport_required === true && !eligibility.eligible && eligibility.code === 'eu_passport'
+  // "EU passport or a visa" refuses nobody, so the green line must not say the passport matches for somebody without one.
+  const matchesWithoutPassport = vacancy.work_visa_ok === true && viewerEuPassport(profile, countries) !== 'eu'
   const relevant = isRelevantForViewer(vacancy, { profile, countries })
   const pill = genderPill(vacancy.gender)
   const family = categoryFamily(vacancy.gender)
@@ -415,7 +417,7 @@ export function OpportunityDetailMobile({
         <div className="mt-3 overflow-hidden rounded-[16px] bg-surface-subtle" data-testid="role-asks">
           {vacancy.opportunity_type === 'player' && vacancy.position && askRow(t('detail.asks.position'), vacancy.position_required ? t('detail.asks.positionRequired', { position: humanizeToken(vacancy.position) }) : humanizeToken(vacancy.position))}
           {vacancy.opportunity_type === 'player' && pill && askRow(t('detail.asks.category'), pill.label)}
-          {askRow(t('detail.asks.passport'), vacancy.eu_passport_required ? (lacksEuPassport ? t('detail.asks.euPassportMissing') : t('detail.asks.euPassportRequired')) : t('detail.asks.passportAny'))}
+          {askRow(t('detail.asks.passport'), vacancy.eu_passport_required ? (lacksEuPassport ? t('detail.asks.euPassportMissing') : t('detail.asks.euPassportRequired')) : vacancy.work_visa_ok ? t('detail.asks.euOrVisa') : t('detail.asks.passportAny'))}
           {vacancy.level_sought && askRow(t('detail.asks.level'), levelText(vacancy.level_sought))}
           {specialists.length > 0 && askRow(t('detail.asks.specialist'), (
             <span className="flex flex-wrap justify-end gap-1.5">
@@ -431,7 +433,7 @@ export function OpportunityDetailMobile({
         </div>
         {!closed && !isPublisher && relevant && (
           <p className="mt-3 flex items-center gap-2 rounded-[12px] bg-positive-soft px-3 py-2.5 text-secondary text-positive" data-testid="role-eligibility">
-            <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} /> {t('detail.youMatch')}
+            <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} /> {t(matchesWithoutPassport ? 'detail.youMatchNoPassport' : 'detail.youMatch')}
           </p>
         )}
       </section>

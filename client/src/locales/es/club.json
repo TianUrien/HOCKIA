@@ -102,6 +102,11 @@
       "playerRelocation": "Vivienda y pasajes",
       "playerAbout": "Unas líneas sobre el equipo y la temporada"
     },
+    "passport": {
+      "any": { "title": "Cualquiera", "help": "No hace falta ninguno en particular." },
+      "eu_or_visa": { "title": "Pasaporte de la UE o visa", "help": "Cualquier persona puede postularse. Le pedimos que cuente cuál tiene." },
+      "eu_only": { "title": "Solo pasaporte de la UE", "help": "Nadie más puede postularse." }
+    },
     "footnote": {
       "availableFromStart": "disponibilidad desde la fecha de inicio",
       "basedIn": "residencia en {{city}}",
@@ -631,6 +636,7 @@
       "addCity": "Agregar una ciudad",
       "pay": "Pago",
       "package": "Beneficios",
+      "passportOrVisa": "Pasaporte o visa",
       "euPassport": "Se requiere pasaporte de la UE",
       "about": "Sobre la oportunidad",
       "aboutPlaceholder": "Tu club, los días de entrenamiento, la ciudad, cómo es la temporada…"

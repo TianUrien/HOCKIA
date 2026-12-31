@@ -15,6 +15,8 @@ import { extractErrorMessage } from '@/lib/utils'
 import { useCountries, isEuCountryCode } from '@/hooks/useCountries'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { usePassportGate } from '@/components/opportunities/usePassportGate'
+import { useWorkPermits } from '@/hooks/useWorkPermits'
+import { visaAskNote } from '@/lib/visaAsk'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { buttonClassName } from '@/components/ui/buttonClasses'
 import { ApplicationSent } from '@/components/opportunities/ApplicationSent'
@@ -102,6 +104,13 @@ export default function ApplyToVacancyModal({
   const eligibility = useMemo(() => checkOpportunityEligibility(vacancy, profile, countries), [vacancy, profile, countries])
   const blocked = !eligibility.eligible
   const passportGate = usePassportGate(vacancy)
+  // "EU passport or a visa": ask which one, never block. The applicant's own permits are read only when the note can show.
+  const asksVisa = vacancy.work_visa_ok === true && !blocked
+  const { permits } = useWorkPermits(asksVisa && profile?.role === 'player' ? profile.id : null, { enabled: asksVisa })
+  const visaAsk = asksVisa ? visaAskNote(vacancy, profile, countries, permits) : null
+  const visaAskLine = visaAsk ? (
+    <p className="rounded-[12px] bg-surface-muted px-3.5 py-3 text-[14px] leading-[19px] text-ink-2" role="note" data-testid="apply-visa-ask">{visaAsk}</p>
+  ) : null
   const blockedByPassport = blocked && eligibility.code === 'eu_passport'
   const blockedReason = blockedByPassport
     // One passport on file and it is not EU: a second one may be, so the text says how to go on (fault 57 review).
@@ -128,7 +137,8 @@ export default function ApplyToVacancyModal({
     const from = parseDayFirst(profile?.available_from)
     const when = from ? format(from, 'MMM yyyy', { locale: getDateFnsLocale() }) : null
     const duration = profile?.availability_duration ? durationLabel(profile.availability_duration) : null
-    return [when ?? t('apply.availableNow'), duration].filter(Boolean).join(', ')
+    // After a date the duration is the rest of a sentence: "feb 2027, temporada completa".
+    return [when ?? t('apply.availableNow'), duration ? duration.toLocaleLowerCase() : null].filter(Boolean).join(', ')
   })()
   const contactText = profile?.contact_email_masked || (profile?.contact_email ? `${profile.contact_email.slice(0, 3)}…` : t('apply.contactLater'))
 
@@ -222,7 +232,7 @@ export default function ApplyToVacancyModal({
   const Row = ({ label, value, field }: { label: string; value: string; field: 'availability' | 'passports' | 'contact' }) => (
     <button type="button" onClick={() => editField(field)} aria-label={t('apply.rowAria', { label, value })} className="flex min-h-[48px] w-full items-center gap-3 py-3 pl-4 pr-3 text-left active:bg-surface-muted-pressed" data-testid="apply-detail-row">
       <span className="shrink-0 text-row text-ink-2">{label}</span>
-      <span className="min-w-0 flex-1 truncate text-right text-row font-semibold text-ink-1">{value}</span>
+      <span className="min-w-0 flex-1 break-words text-right text-row font-semibold text-ink-1">{value}</span>
       <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" strokeWidth={1.8} aria-hidden="true" />
     </button>
   )
@@ -286,6 +296,8 @@ export default function ApplyToVacancyModal({
               <p>{blockedReason} {blockedFooter}</p>
             </div>
           ) : (
+            <>
+            {visaAskLine}
             <label className="flex flex-col gap-1.5">
               <span className="text-[14px] font-medium leading-[1.3] text-ink-1">{noteLabel}</span>
               <textarea
@@ -298,6 +310,7 @@ export default function ApplyToVacancyModal({
               />
               <span className="flex justify-between text-caption text-ink-3"><span>{t('apply.maxCharacters')}</span><span aria-live="polite">{message.length} / 500</span></span>
             </label>
+            </>
           )}
 
           {error && <p className="text-secondary text-status-danger" role="alert">{error}</p>}
@@ -372,6 +385,7 @@ export default function ApplyToVacancyModal({
           </div>
         ) : (
           <>
+            {visaAskLine && <div className="pt-5">{visaAskLine}</div>}
             <p className="pt-5 text-micro font-semibold uppercase tracking-[0.02em] text-ink-3">{noteLabel}</p>
             <textarea
               value={message}

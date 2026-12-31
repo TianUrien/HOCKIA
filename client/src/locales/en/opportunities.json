@@ -430,12 +430,14 @@
       "passport": "Passport",
       "euPassportRequired": "EU passport required",
       "euPassportMissing": "EU passport required. You don’t hold one",
+      "euOrVisa": "EU, or a visa to work",
       "passportAny": "Any",
       "level": "Level",
       "specialist": "Specialist",
       "available": "Available"
     },
     "youMatch": "You match this opportunity’s position, team and passport",
+    "youMatchNoPassport": "You match this opportunity’s position and team",
     "howApplyingWorks": "How applying works",
     "steps": {
       "send": "Send your profile, no CV needed",

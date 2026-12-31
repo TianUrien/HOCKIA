@@ -135,7 +135,8 @@
     "compensationNotStated": "Compensation not stated",
     "notListed": "Package not listed, ask the club",
     "paidOrUnpaid": "Paid or unpaid",
-    "euPassport": "EU passport"
+    "euPassport": "EU passport",
+    "euOrVisa": "EU passport or visa"
   },
   "filters": {
     "package": {
@@ -180,5 +181,11 @@
   },
   "sent": {
     "fullMatchTip": "Add a full match video now. It’s what clubs ask for most after an application."
+  },
+  "visaAsk": {
+    "asks": "This asks for an EU passport or a visa to work in the club’s country.",
+    "sayWhich": "Say in the note which one you have.",
+    "onProfile": "The club can see this on your profile: {{permit}}.",
+    "until": "until {{date}}"
   }
 }

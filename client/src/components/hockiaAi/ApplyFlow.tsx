@@ -8,6 +8,8 @@ import { useCountries, isEuCountryCode } from '@/hooks/useCountries'
 import { EntityAvatar } from '@/components/ui/EntityAvatar'
 import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
 import { usePassportGate } from '@/components/opportunities/usePassportGate'
+import { useWorkPermits } from '@/hooks/useWorkPermits'
+import { visaAskNote } from '@/lib/visaAsk'
 import { useOpportunitiesT } from '@/i18n/ns/opportunities'
 import { applyRoleMismatch } from '@/lib/applyRoleMatch'
 import { submitApplication } from '@/lib/submitApplication'
@@ -104,6 +106,10 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
 
   const tOpp = useOpportunitiesT()
   const passportGate = usePassportGate(vacancy)
+  // "EU passport or a visa": the same neutral note as the apply sheet (lib/visaAsk).
+  const asksVisa = vacancy?.work_visa_ok === true
+  const { permits } = useWorkPermits(asksVisa && profile?.role === 'player' ? profile.id : null, { enabled: asksVisa })
+  const visaAsk = asksVisa && vacancy ? visaAskNote(vacancy, profile, countries, permits) : null
   // Blocked by the passport with one on file: the second one may be the EU one, so the text says how to go on.
   const canAddPassport = Boolean(eligibility && !eligibility.eligible && 'code' in eligibility && eligibility.code === 'eu_passport' && passportGate.canAddAnother)
   const ownNationality = nationalityLabel(profile?.nationality?.trim())
@@ -163,9 +169,12 @@ export function ApplyFlow({ target, onFindSimilar, onAddVideo, onClose }: { targ
                 </div>
                 {[[t('apply.availableFrom'), available], [t('apply.passport'), passports.join(', ') || t('apply.notGiven')], [t('apply.contact'), contact]].map(([k, v]) => (
                   <div key={k} className="flex items-center justify-between gap-3 border-t-[0.5px] border-line px-3.5 py-2.5 text-[14px]">
-                    <span className="text-ink-2">{k}</span><span className="truncate text-right font-semibold text-ink-1">{v}</span>
+                    <span className="shrink-0 text-ink-2">{k}</span><span className="min-w-0 break-words text-right font-semibold text-ink-1">{v}</span>
                   </div>
                 ))}
+                {visaAsk && (
+                  <p className="border-t-[0.5px] border-line bg-surface-muted px-3.5 py-3 text-[14px] leading-[19px] text-ink-2" role="note" data-testid="apply-visa-ask">{visaAsk}</p>
+                )}
                 <div className="border-t-[0.5px] border-line px-3.5 py-3">
                   <p className="text-micro font-semibold uppercase tracking-[0.04em] text-ink-3">{draft?.kind === 'draft' && draft.byAi && note === draft.note ? t('apply.noteByAi') : t('apply.note')}</p>
                   {editing ? (

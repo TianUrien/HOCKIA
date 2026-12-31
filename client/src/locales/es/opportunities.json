@@ -138,7 +138,8 @@
     "compensationNotStated": "Pago sin especificar",
     "notListed": "Condiciones sin detallar, consultar al club",
     "paidOrUnpaid": "Con o sin pago",
-    "euPassport": "Pasaporte de la UE"
+    "euPassport": "Pasaporte de la UE",
+    "euOrVisa": "Pasaporte UE o visa"
   },
   "filters": {
     "package": {
@@ -629,11 +630,13 @@
       "euPassportRequired": "Se requiere pasaporte de la UE",
       "euPassportMissing": "Se requiere pasaporte de la UE. No figura en tu perfil",
       "passportAny": "Cualquiera",
+      "euOrVisa": "De la UE, o visa para trabajar",
       "level": "Nivel",
       "specialist": "Especialista",
       "available": "Disponibilidad"
     },
     "youMatch": "Tu perfil coincide con la posición, el equipo y el pasaporte de esta oportunidad",
+    "youMatchNoPassport": "Tu perfil coincide con la posición y el equipo de esta oportunidad",
     "howApplyingWorks": "Cómo funciona la postulación",
     "steps": {
       "send": "Envías tu perfil, sin CV",
@@ -839,5 +842,11 @@
       "delete": "Eliminando oportunidad...",
       "duplicate": "Duplicando oportunidad..."
     }
+  },
+  "visaAsk": {
+    "asks": "Se pide pasaporte de la UE o una visa para trabajar en el país del club.",
+    "sayWhich": "Cuenta en la nota cuál tienes.",
+    "onProfile": "El club puede ver esto en tu perfil: {{permit}}.",
+    "until": "hasta {{date}}"
   }
 }
