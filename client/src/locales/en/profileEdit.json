@@ -492,7 +492,7 @@
       "choosePosition": "Choose a position",
       "secondary": "Secondary (optional)",
       "none": "None",
-      "dobHint": "Only used to keep Hockia 16+. It never shows on your profile, and it locks once saved.",
+      "dobHint": "You must be 18 or older. The date never shows on your profile, only your age, and it locks once saved.",
       "firstPassport": "First passport",
       "secondPassport": "Second passport (optional)",
       "passportsHint": "Clubs filter opportunities by passport. An EU passport opens EU-only opportunities.",

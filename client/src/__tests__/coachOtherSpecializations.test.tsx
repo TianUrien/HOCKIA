@@ -139,20 +139,31 @@ describe('the field in Edit profile', () => {
 })
 
 describe('the tile on the profile', () => {
-  const spec = (over: Record<string, unknown>) =>
-    buildCoachKeyFacts({ specialization: 'head_coach', categories: null, currentRole: null, currentClubName: null, openToCoach: false, passports: [], age: null, ...over } as unknown as Parameters<typeof buildCoachKeyFacts>[0], { viewer: 'public' })
-      .find((f) => f.id === 'specialization')
-  it('shows the main one with the others under it', () => {
-    render(<OtherSpecializationsTile fact={spec({ otherSpecializations: ['strength_conditioning', 'performance_analyst'] })} />)
-    const tile = screen.getByTestId('profile-other-specializations')
-    expect(tile.textContent).toBe('SpecializationHead coachAlso: strength and conditioning, performance analysis')
+  it('says only what is new: the others, by their short names, the second one after a comma', () => {
+    render(<OtherSpecializationsTile main="head_coach" others={['youth_coach', 'goalkeeper_coach']} />)
+    expect(screen.getByTestId('profile-other-specializations').textContent).toBe('Other specializationsGoalkeepers, youth')
   })
-  it('is not there with only a main one, with none, or for somebody who is not a coach', () => {
-    const { container, rerender } = render(<OtherSpecializationsTile fact={spec({})} />)
+  it('one reads in the singular, and two long names stay whole', () => {
+    const { rerender } = render(<OtherSpecializationsTile main="head_coach" others={['youth_coach']} />)
+    expect(screen.getByTestId('profile-other-specializations').textContent).toBe('Other specializationYouth')
+    rerender(<OtherSpecializationsTile main="other" others={['strength_conditioning', 'performance_analyst']} />)
+    expect(screen.getByTestId('profile-other-specializations').textContent).toBe('Other specializationsStrength and conditioning, performance analysis')
+  })
+  it('reads in Spanish', async () => {
+    await spanish()
+    const { rerender } = render(<OtherSpecializationsTile main="head_coach" others={['goalkeeper_coach', 'youth_coach']} />)
+    expect(screen.getByTestId('profile-other-specializations').textContent).toBe('Otras especialidadesArqueros/as, juveniles')
+    rerender(<OtherSpecializationsTile main="head_coach" others={['youth_coach']} />)
+    expect(screen.getByTestId('profile-other-specializations').textContent).toBe('Otra especialidadJuveniles')
+  })
+  it('is not there with only a main one, with the main one repeated, with no main one, or before the column exists', () => {
+    const { container, rerender } = render(<OtherSpecializationsTile main="head_coach" others={[]} />)
     expect(container.innerHTML).toBe('')
-    rerender(<OtherSpecializationsTile fact={spec({ specialization: null, otherSpecializations: ['youth_coach'] })} />)
+    rerender(<OtherSpecializationsTile main="head_coach" others={['head_coach']} />)
     expect(container.innerHTML).toBe('')
-    rerender(<OtherSpecializationsTile fact={undefined} />)
+    rerender(<OtherSpecializationsTile main={null} others={['youth_coach']} />)
+    expect(container.innerHTML).toBe('')
+    rerender(<OtherSpecializationsTile main="head_coach" others={undefined} />)
     expect(container.innerHTML).toBe('')
   })
 })

@@ -52,7 +52,7 @@ import { BIO_MAX } from '@/lib/aboutDraft'
  * list. A row opens its own editor and saves just that field — with the same
  * side effects the full form applies (category → legacy gender, position →
  * pruned skills, passports → nationality text, base → city + country). Role
- * is fixed; date of birth locks once declared (the 16+ gate).
+ * is fixed; date of birth locks once declared (the 18+ gate).
  *
  * `field` opens one editor straight away: the Apply sheet's fact rows land
  * here (availability · passports · contact).

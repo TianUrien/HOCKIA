@@ -558,7 +558,7 @@ export default function PlayerProfileV2(props: PlayerProfileV2Props) {
           />
         )}
         {/* A coach's other specializations: only when there are more than the main one. */}
-        <OtherSpecializationsTile fact={coachSpec} />
+        {isCoach && <OtherSpecializationsTile main={profile.coach_specialization} others={profile.coach_other_specializations} />}
         {/* Figma 189:61: nationalities, passports & permits full width, never truncated; permit lines follow the viewer rules in lib/keyFacts. */}
         {passport && (
           <NationalitiesTile

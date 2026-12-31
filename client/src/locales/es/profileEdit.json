@@ -501,7 +501,7 @@
       "choosePosition": "Elegir una posición",
       "secondary": "Secundaria (opcional)",
       "none": "Ninguna",
-      "dobHint": "Solo se usa para confirmar que tienes 16 años o más. Nunca se muestra en tu perfil y queda bloqueada al guardarla.",
+      "dobHint": "Tienes que tener 18 años o más. La fecha nunca se muestra en tu perfil, solo tu edad, y queda bloqueada al guardarla.",
       "firstPassport": "Primer pasaporte",
       "secondPassport": "Segundo pasaporte (opcional)",
       "passportsHint": "Los clubes filtran oportunidades por pasaporte. Un pasaporte de la UE te abre las oportunidades exclusivas para la UE.",

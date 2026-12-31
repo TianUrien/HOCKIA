@@ -935,12 +935,13 @@
       "clubDetail": "With the fit for their role"
     },
     "overview": {
-      "specialization": "Specialization",
       "coachesAt": "Coaches at",
       "playsAt": "Plays at",
       "available": "Available",
       "brandAthlete": "{{brand}} athlete ✓",
-      "videosClubsOnly": "Videos are shared with clubs"
+      "videosClubsOnly": "Videos are shared with clubs",
+      "otherSpecializations_one": "Other specialization",
+      "otherSpecializations_other": "Other specializations"
     },
     "videos": {
       "title": "Videos",

@@ -1129,19 +1129,6 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
                   </select>
                 </div>
 
-                {hasCoachCurrentRole && (
-                  <div>
-                    <Input
-                      label={t('modalCoach.currentRole')}
-                      placeholder={t('modalCoach.currentRolePlaceholder')}
-                      maxLength={COACH_CURRENT_ROLE_MAX}
-                      value={formData.coach_current_role}
-                      onChange={(e) => setFormData({ ...formData, coach_current_role: e.target.value })}
-                    />
-                    <p className="mt-1 text-xs text-gray-500">{t('modalCoach.currentRoleHint')}</p>
-                  </div>
-                )}
-
                 {formData.coach_specialization === 'other' && (
                   <Input
                     label={t('modalCoach.roleTitle')}
@@ -1159,6 +1146,19 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
                     labelClassName="block text-sm font-medium text-gray-700 mb-2"
                     helpClassName="text-xs text-gray-500 mb-3"
                   />
+                )}
+
+                {hasCoachCurrentRole && (
+                  <div>
+                    <Input
+                      label={t('modalCoach.currentRole')}
+                      placeholder={t('modalCoach.currentRolePlaceholder')}
+                      maxLength={COACH_CURRENT_ROLE_MAX}
+                      value={formData.coach_current_role}
+                      onChange={(e) => setFormData({ ...formData, coach_current_role: e.target.value })}
+                    />
+                    <p className="mt-1 text-xs text-gray-500">{t('modalCoach.currentRoleHint')}</p>
+                  </div>
                 )}
 
                 <div>
