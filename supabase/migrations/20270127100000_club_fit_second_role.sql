@@ -10,13 +10,16 @@
 -- league of ITS club and ITS open flag. Before this, such a person would be
 -- compared with the facts of their main role, which belong to the other kind.
 --
--- Nobody has a second role while the door is closed, so no score changes
--- today: for a person with one role the function takes exactly the old path.
+-- For a person whose main role is the opportunity's kind, the function takes
+-- exactly the old path: every application until now.
 -- `components` keeps its shape, so installed apps are not affected.
 --
--- Known limit: once the person REMOVES that role, an application they already
--- sent is compared with the main role again (the club still sees the copy of
--- what was sent). To revisit with the club screens.
+-- No fit of the wrong kind (design, 31 December): when the person has NO role
+-- of the opportunity's kind, the answer is grey with no points and
+-- components.not_applicable = true, so no badge appears. That covers a role
+-- removed after applying (the club keeps the copy of what was sent, with a
+-- note instead of the fit card) and a player seen under a coaching
+-- opportunity, where the app already showed no label.
 --
 -- Rollback: supabase/rollbacks/20270127100000_club_fit_second_role.down.sql
 -- Probe:    supabase/tests/security/club_fit_second_role.probe.sql
@@ -116,8 +119,8 @@ BEGIN
   -- one: every fact below comes from that role (its positions or
   -- specialization, its category, ITS club, ITS open flag), never from the
   -- main role. Read through the public read, so a role that is off or a
-  -- profile the caller may not see changes nothing. With no second role of
-  -- that kind, the person is compared as before.
+  -- profile the caller may not see, is treated as no role of that kind:
+  -- there is no fit to give (grey, not_applicable).
   IF v_role_type IS NOT NULL AND v_player.role IS DISTINCT FROM v_role_type THEN
     SELECT * INTO v_x FROM public.get_profile_extra_roles(ARRAY[p_player_id]) g WHERE g.role = v_role_type;
     IF FOUND THEN
@@ -133,6 +136,23 @@ BEGIN
       v_player.open_to_play                := v_x.open AND v_role_type = 'player';
       v_player.open_to_coach               := v_x.open AND v_role_type = 'coach';
       v_player.open_to_opportunities       := FALSE;
+    ELSE
+      -- The person has no role of the opportunity's kind (never had it, or
+      -- removed it after applying): there is no fit to give. Before, the
+      -- facts of the other kind were compared, which says nothing true.
+      -- Grey with no points, the same answer as for a profile that is not
+      -- there: grey shows no badge in any list, batch or email, and the
+      -- wrappers that store the result keep working (they need a row).
+      RETURN QUERY SELECT
+        0::NUMERIC,
+        'grey'::TEXT,
+        jsonb_build_object(
+          'gender_match', 0,
+          'competition_proximity', 0,
+          'availability', 0,
+          'not_applicable', TRUE
+        );
+      RETURN;
     END IF;
   END IF;
 
