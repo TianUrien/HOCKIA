@@ -191,10 +191,11 @@ html {
      one of the bar's own buttons takes the focus away, and a bar that
      dropped at once would move the button from under the finger (seen on a
      virtual iPhone, 2026-12-31). It comes down with the keyboard instead.
-     The bar keeps its own padding for the home indicator, which the
-     keyboard covers. 0 with no keyboard. */
+     The bar's padding for the home indicator goes behind the keyboard,
+     except 12 px that stay between its button and the keyboard (design,
+     2026-12-31). 0 with no keyboard. */
   body:not(:has([role='dialog'])) [data-keyboard-scroller]:not(:focus-within) ~ [data-keyboard-rider] {
-    transform: translateY(min(0px, calc(env(safe-area-inset-bottom, 0px) - var(--app-keyboard-inset, 0px))));
+    transform: translateY(min(0px, calc(max(env(safe-area-inset-bottom, 0px), 0.75rem) - 0.75rem - var(--app-keyboard-inset, 0px))));
   }
 
   /* Phones: while a search inside a sheet is being typed in, the buttons
