@@ -173,3 +173,64 @@ describe('Save', () => {
     expect(draft('coach')?.full_name).toBe('Sam B')
   })
 })
+
+// Other specializations (design 2026-12-30): up to two more, next to the main one.
+describe('a coach\'s other specializations', () => {
+  const openCoach = (over: Record<string, unknown>) => {
+    h.coach = { ...h.coach, ...over }
+    return open('coach')
+  }
+  const main = () => screen.getByLabelText('Main specialization') as HTMLSelectElement
+  const chip = (text: string) => within(screen.getByTestId('other-specializations')).getByText(text) as HTMLButtonElement
+  const picked = () => within(screen.getByTestId('other-specializations')).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)
+
+  it('shows under the main one, starts from the profile and saves the list tidy', async () => {
+    openCoach({ coach_specialization: 'head_coach', coach_specialization_custom: null, coach_other_specializations: ['youth_coach'] })
+    expect(picked()).toEqual(['Youth'])
+    fireEvent.click(chip('Goalkeepers'))
+    save()
+    await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1))
+    expect(h.update.mock.calls[0][0]).toMatchObject({ coach_specialization: 'head_coach', coach_other_specializations: ['goalkeeper_coach', 'youth_coach'] })
+  })
+
+  it('the main one changed to one of the list leaves the list; cleared, the block goes and the list is saved empty', async () => {
+    openCoach({ coach_specialization: 'head_coach', coach_specialization_custom: null, coach_other_specializations: ['goalkeeper_coach', 'youth_coach'] })
+    fireEvent.change(main(), { target: { value: 'youth_coach' } })
+    expect(picked()).toEqual(['Goalkeepers'])
+    expect(within(screen.getByTestId('other-specializations')).queryByText('Youth')).toBeNull()
+    // Head coach is offered again, and can be picked: there is room.
+    expect(chip('Head coach').disabled).toBe(false)
+    fireEvent.change(main(), { target: { value: '' } })
+    expect(screen.queryByTestId('other-specializations')).toBeNull()
+    save()
+    await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1))
+    expect(h.update.mock.calls[0][0]).toMatchObject({ coach_specialization: null, coach_other_specializations: [] })
+  })
+
+  it('"Other" as the main one keeps the block, after the role title', () => {
+    openCoach({ coach_specialization: 'other', coach_specialization_custom: 'Video coach', coach_other_specializations: ['head_coach'] })
+    expect(picked()).toEqual(['Head coach'])
+    const title = screen.getByLabelText('Your role title')
+    expect(title.compareDocumentPosition(screen.getByTestId('other-specializations')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('a change counts as unsaved: the draft keeps it, and leaving asks', async () => {
+    openCoach({ coach_specialization: 'head_coach', coach_specialization_custom: null, coach_other_specializations: [] })
+    fireEvent.click(chip('Youth'))
+    await waitFor(() => expect(loadProfileDraft<{ coach_other_specializations: string[] }>('u1', 'coach')?.coach_other_specializations).toEqual(['youth_coach']))
+    back()
+    expect(await screen.findByTestId('discard-changes-yes')).toBeTruthy()
+  })
+
+  it('where the database has no such column yet, the block is not shown and the save does not name it', async () => {
+    const { coach_other_specializations: _gone, ...without } = { ...h.coach, coach_specialization: 'head_coach', coach_specialization_custom: null, coach_other_specializations: [] }
+    void _gone
+    h.coach = without
+    open('coach')
+    expect(screen.queryByTestId('other-specializations')).toBeNull()
+    fireEvent.change(name(), { target: { value: 'Sam Lee Jr' } })
+    save()
+    await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1))
+    expect('coach_other_specializations' in (h.update.mock.calls[0][0] as object)).toBe(false)
+  })
+})

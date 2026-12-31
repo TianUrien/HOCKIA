@@ -1268,7 +1268,8 @@
     "coachFallback": "Coach",
     "anyCategory": "Any category",
     "currentRole": "{{role}}, current role",
-    "openToCoach": "Open to coach"
+    "openToCoach": "Open to coach",
+    "alsoSpecializations": "Also: {{list}}"
   },
   "keyFactsGrid": {
     "euTag": "EU passport",

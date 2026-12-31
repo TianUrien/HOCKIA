@@ -1305,7 +1305,8 @@
     "coachFallback": "Entrenador/a",
     "anyCategory": "Cualquier categoría",
     "currentRole": "{{role}}, rol actual",
-    "openToCoach": "Disponible para entrenar"
+    "openToCoach": "Disponible para entrenar",
+    "alsoSpecializations": "También: {{list}}"
   },
   "keyFactsGrid": {
     "euTag": "Pasaporte de la UE",

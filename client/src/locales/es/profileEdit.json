@@ -601,9 +601,9 @@
   },
   "modalCoach": {
     "heading": "Datos como entrenador/a",
-    "specialization": "Especialización",
-    "specializationAria": "Elegir especialización",
-    "specializationEmpty": "Elegir especialización",
+    "specialization": "Especialidad principal",
+    "specializationAria": "Elegir especialidad",
+    "specializationEmpty": "Elegir especialidad",
     "currentRole": "Rol actual",
     "currentRolePlaceholder": "Entrenador/a principal, Sub-21 damas",
     "currentRoleHint": "Se muestra en tu perfil, debajo de tu club, en “Entrena en”.",
@@ -623,7 +623,10 @@
     "openToCoach": "Disponible para entrenar",
     "openToCoachHint": "En busca de un puesto como entrenador/a principal, asistente o de juveniles. Aparece una insignia en tu perfil en Comunidad.",
     "openToOpps": "Disponible para oportunidades",
-    "openToOppsHint": "Más allá de entrenar: consultorías, clínicas, patrocinios u otras propuestas relacionadas con el hockey. Clubes y marcas lo usan para filtrar a quienes están buscando activamente."
+    "openToOppsHint": "Más allá de entrenar: consultorías, clínicas, patrocinios u otras propuestas relacionadas con el hockey. Clubes y marcas lo usan para filtrar a quienes están buscando activamente.",
+    "otherSpecializations": "Otras especialidades",
+    "otherSpecializationsHelp": "Hasta 2. Se ven en tu perfil después de la principal.",
+    "otherSpecializationsFull": "Elegiste 2. Para cambiar, quita una."
   },
   "modalIntent": {
     "heading": "Preferencias de reclutamiento",
@@ -872,7 +875,7 @@
     "base": "Lugar de residencia",
     "nationality": "Nacionalidad",
     "secondNationality": "Segunda nacionalidad",
-    "specialization": "Especialización",
+    "specialization": "Especialidad principal",
     "roleTitle": "Nombre de tu rol",
     "categoriesCoach": "Categorías a tu cargo",
     "categoriesUmpire": "Categorías de arbitraje",

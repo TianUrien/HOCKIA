@@ -592,7 +592,7 @@
   },
   "modalCoach": {
     "heading": "Coaching Details",
-    "specialization": "Specialization",
+    "specialization": "Main specialization",
     "specializationAria": "Select coaching specialization",
     "specializationEmpty": "Select specialization",
     "currentRole": "Current role",
@@ -614,7 +614,10 @@
     "openToCoach": "Open to Coach",
     "openToCoachHint": "Looking for a head, assistant, or youth coaching opportunity. A badge appears on your profile in the Community.",
     "openToOpps": "Open to Opportunities",
-    "openToOppsHint": "Broader than coaching: consulting, clinics, sponsorships, or other offers related to hockey. Clubs and brands use this to filter who is actively seeking."
+    "openToOppsHint": "Broader than coaching: consulting, clinics, sponsorships, or other offers related to hockey. Clubs and brands use this to filter who is actively seeking.",
+    "otherSpecializations": "Other specializations",
+    "otherSpecializationsHelp": "Up to 2. They show on your profile after the main one.",
+    "otherSpecializationsFull": "You picked 2. To change, take one off."
   },
   "modalIntent": {
     "heading": "Recruitment preferences",
@@ -861,7 +864,7 @@
     "base": "Where you are based",
     "nationality": "Nationality",
     "secondNationality": "Second nationality",
-    "specialization": "Specialization",
+    "specialization": "Main specialization",
     "roleTitle": "Your role title",
     "categoriesCoach": "Coaching categories",
     "categoriesUmpire": "Umpiring categories",

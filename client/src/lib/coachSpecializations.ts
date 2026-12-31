@@ -40,3 +40,38 @@ export function getSpecializationLabel(
   const option = COACH_SPECIALIZATIONS.find(s => s.value === specialization)
   return option?.label ?? tEnums('coachSpecializationOption.fallback')
 }
+
+/**
+ * A coach's other specialities (design 2026-12-30): up to two more, shown on
+ * the profile after the main one. Known values only, never the main one nor
+ * 'other'. This is also the order they are shown and stored in, whatever
+ * order they were picked in (the database trigger keeps the same order).
+ */
+export const OTHER_SPECIALIZATION_VALUES = [
+  'head_coach', 'assistant_coach', 'goalkeeper_coach', 'youth_coach',
+  'strength_conditioning', 'performance_analyst', 'sports_scientist',
+] as const satisfies readonly CoachSpecialization[]
+export type OtherSpecialization = (typeof OTHER_SPECIALIZATION_VALUES)[number]
+export const MAX_OTHER_SPECIALIZATIONS = 2
+
+/**
+ * The list as it may be saved and shown: known values, without the main one,
+ * no repeats, in the fixed order, two at most; empty when there is no main
+ * one. Anything else (an old draft, a row read before the column existed) is
+ * read as an empty list.
+ */
+export function tidyOtherSpecializations(main: string | null | undefined, list: unknown): OtherSpecialization[] {
+  if (!main || !Array.isArray(list)) return []
+  return OTHER_SPECIALIZATION_VALUES.filter((v) => v !== main && list.includes(v)).slice(0, MAX_OTHER_SPECIALIZATIONS)
+}
+
+/** The short name on a chip: "Goalkeepers", "Youth". */
+export function otherSpecializationShortLabel(value: OtherSpecialization): string {
+  return tEnums(`coachSpecializationShort.${value}`)
+}
+
+/** "goalkeepers, youth" for the profile's second line, or null when there are none. */
+export function otherSpecializationsList(main: string | null | undefined, list: unknown, locale?: string): string | null {
+  const names = tidyOtherSpecializations(main, list).map((v) => otherSpecializationShortLabel(v).toLocaleLowerCase(locale))
+  return names.length ? names.join(', ') : null
+}
