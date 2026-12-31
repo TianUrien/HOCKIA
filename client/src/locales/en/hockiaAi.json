@@ -535,6 +535,7 @@
     "sectionWho": "Who you want",
     "levelLine": "Level: {{level}}",
     "skillsLine": "Skills: {{skills}}",
+    "euOrVisaLine": "EU passport or a visa to work",
     "euPassportLine": "EU passport required",
     "missingSkills": "skills",
     "sectionOffer": "The offer",

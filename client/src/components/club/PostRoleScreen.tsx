@@ -16,12 +16,11 @@ import { BottomSheet } from '@/components/ui/BottomSheet'
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
 import { RoleCard } from '@/components/opportunities/RoleCard'
 import LocationAutocomplete, { type LocationSelection } from '@/components/LocationAutocomplete'
-import { SettingsSwitch } from '@/components/settings/settingsUi'
 import { BENEFIT_TILES, genderPill, CATEGORY_DOT_ON_PHOTO_CLASSES } from '@/lib/opportunityCopy'
 import {
   COACH_POSITIONS, coachTeamHint, DESCRIPTION_MAX, DURATION_OPTIONS, durationLabel, LEVELS, PACKAGE_KEYS, PAY_OPTIONS, PLAYER_POSITIONS, TITLE_MAX,
   checkStepCopy, draftAsVacancy, draftFromRow, draftToEditPatch, draftToRow, emptyDraft, hardnessFootnote, locationIsFromClub, recruitingTarget, roleChecklist, rolePostedPath,
-  levelHint, offerStepCopy, skillsFor, startLabel, stepProblem, switchRoleType, teamsFor, type PostRoleDraft, type Step,
+  levelHint, offerStepCopy, passportAnswer, withPassportAnswer, type PassportAnswer, skillsFor, startLabel, stepProblem, switchRoleType, teamsFor, type PostRoleDraft, type Step,
   coachRolePlace, followClubPlace, publisherDefaults,
 } from '@/lib/postRole'
 import { useRecruitingContextStore } from '@/hooks/useRecruitingContext'
@@ -41,6 +40,7 @@ import { MascotAvatar } from '@/components/hockiaAi/mascot'
 import { AI_TEXT_MAX, applyAiDraft, checkSummary, draftToAi, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
 import { AboutAiControls, OwnTextLink, UndoLine, type ImproveNote } from '@/components/club/OwnTextControls'
 import { forgetOwnText, keepOwnText, keptOwnText } from '@/lib/ownTextStore'
+import { PassportAnswerField } from '@/components/club/PassportAnswerField'
 import { AutoGrowTextarea } from '@/components/club/AutoGrowTextarea'
 import { IMPROVE_INSTRUCTION, OWN_ONLY, aiReplaces, canSwitch, fromWords, sameDraft, switchText, type TwoTexts } from '@/lib/ownText'
 import { ReviseBar, type ReviseResult } from '@/components/hockiaAi/ReviseBar'
@@ -87,8 +87,8 @@ function stepCopy(t: ReturnType<typeof useClubT>): Record<Step, StepCopy> {
 }
 
 /** Which phone step shows each field the fill can write. */
-const STEP_OF: Partial<Record<keyof PostRoleDraft, number>> = { position: 1, gender: 1, title: 1, level: 1, skills: 1, startDate: 2, duration: 2, pay: 2, benefits: 2, euPassport: 2, description: 3 }
-const FILL_KEYS: (keyof PostRoleDraft)[] = ['type', 'position', 'gender', 'title', 'level', 'skills', 'startDate', 'duration', 'pay', 'benefits', 'euPassport', 'description']
+const STEP_OF: Partial<Record<keyof PostRoleDraft, number>> = { position: 1, gender: 1, title: 1, level: 1, skills: 1, startDate: 2, duration: 2, pay: 2, benefits: 2, euPassport: 2, visaOk: 2, description: 3 }
+const FILL_KEYS: (keyof PostRoleDraft)[] = ['type', 'position', 'gender', 'title', 'level', 'skills', 'startDate', 'duration', 'pay', 'benefits', 'euPassport', 'visaOk', 'description']
 
 export default function PostRoleScreen({ draftId }: Props) {
   const t = useClubT()
@@ -382,6 +382,7 @@ export default function PostRoleScreen({ draftId }: Props) {
   }, [step, isDesktop])
 
   const set = <K extends keyof PostRoleDraft>(key: K, value: PostRoleDraft[K]) => { touched.current = true; setProblem(null); setDraft((d) => ({ ...d, [key]: value })) }
+  const setPassportAnswer = (answer: PassportAnswer) => { touched.current = true; setProblem(null); setDraft((d) => withPassportAnswer(d, answer)) }
   const toggleIn = (key: 'skills' | 'benefits', v: string) => { touched.current = true; setDraft((d) => ({ ...d, [key]: d[key].includes(v) ? d[key].filter((x) => x !== v) : [...d[key], v] })) }
   const dirty = loaded && JSON.stringify(draft) !== initial.current
   const isPlayer = draft.type === 'player'
@@ -627,6 +628,7 @@ export default function PostRoleScreen({ draftId }: Props) {
           pay: draft.pay,
           package: draft.benefits,
           euPassport: draft.euPassport,
+          visaOk: draft.visaOk,
         },
         locale: currentLanguage(),
       },
@@ -861,15 +863,12 @@ export default function PostRoleScreen({ draftId }: Props) {
       <Section label={t('postRole.form.pay')} mark={markFor('pay')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
         <Segments label={t('postRole.form.pay')} value={draft.pay} options={PAY_OPTIONS} onChange={(v) => set('pay', draft.pay === v ? null : v)} />
       </Section>
-      <Section label={t('postRole.phone.included')} mark={markFor('benefits', 'euPassport')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
+      <Section label={t('postRole.phone.included')} mark={markFor('benefits')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
         <Chips large label={t('postRole.phone.included')} values={draft.benefits} options={PACKAGE_KEYS.map((k) => ({ value: k, label: BENEFIT_TILES[k].label }))} onToggle={(v) => toggleIn('benefits', v)} />
       </Section>
-      <section className="px-5 pt-5">
-        <div className="flex min-h-11 items-center gap-3">
-          <p className="min-w-0 flex-1 text-body font-semibold text-ink-1">{t('postRole.form.euPassport')}</p>
-          <SettingsSwitch label={t('postRole.form.euPassport')} checked={draft.euPassport} onChange={() => set('euPassport', !draft.euPassport)} />
-        </div>
-      </section>
+      <Section label={t('postRole.form.passportOrVisa')} mark={markFor('euPassport', 'visaOk')}>
+        <PassportAnswerField label={t('postRole.form.passportOrVisa')} value={passportAnswer(draft)} onChange={setPassportAnswer} name="passport-answer-phone" />
+      </Section>
     </div>
   )
   // "What is a must?": only criteria that have a value, position on by default (exports 30).
@@ -1153,15 +1152,9 @@ export default function PostRoleScreen({ draftId }: Props) {
                 })}
               </div>
             </Section>
-            <section className="px-5 pt-5">
-              <div className="flex items-center gap-3 rounded-[12px] bg-surface-grouped px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-body font-semibold text-ink-1">{t('postRole.form.euPassport')}</p>
-                  <p className="text-[13px] leading-[17px] text-ink-2">{offerStepCopy(draft.type).euPassport}</p>
-                </div>
-                <SettingsSwitch label={t('postRole.form.euPassport')} checked={draft.euPassport} onChange={() => set('euPassport', !draft.euPassport)} />
-              </div>
-            </section>
+            <Section label={t('postRole.form.passportOrVisa')} mark={markFor('euPassport', 'visaOk')}>
+              <PassportAnswerField label={t('postRole.form.passportOrVisa')} value={passportAnswer(draft)} onChange={setPassportAnswer} name="passport-answer-desktop" />
+            </Section>
           </>
         )}
 

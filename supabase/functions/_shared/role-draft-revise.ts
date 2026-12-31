@@ -6,7 +6,7 @@
 // its own daily limit (role_draft_revise). Additive: installed apps never send it.
 
 import { withOutputLanguage, type MemberLanguage } from './ai-language.ts'
-import { ROLE_DRAFT_SYSTEM, SHORT_TEXT_RULE, cleanRoleText, validateRoleDraft, type RoleDraftFromText } from './role-draft-from-text.ts'
+import { ROLE_DRAFT_SYSTEM, SHORT_TEXT_RULE, cleanRoleText, passportAnswerOf, validateRoleDraft, type RoleDraftFromText } from './role-draft-from-text.ts'
 
 export const ROLE_REVISE_LIMIT_PER_DAY = 30
 export const INSTRUCTION_MAX = 300
@@ -65,11 +65,11 @@ export const roleReviseSystem = (lang: MemberLanguage): string => `${reviseOutpu
 export function currentRoleDraft(raw: unknown, today: Date): Record<string, unknown> | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const r = raw as Record<string, unknown>
-  const d: RoleDraftFromText = validateRoleDraft({ ...r, start_date: r.startDate, eu_passport: r.euPassport }, today, typeof r.description === 'string' ? r.description : '')
+  const d: RoleDraftFromText = validateRoleDraft({ ...r, start_date: r.startDate, eu_passport: r.euPassport, passport: r.euPassport === true ? 'eu_only' : r.visaOk === true ? 'eu_or_visa' : null }, today, typeof r.description === 'string' ? r.description : '')
   if (!d.position && !d.team && !d.title && !d.description) return null
   return {
     type: d.type, position: d.position, team: d.team, title: d.title, level: d.level, skills: d.skills,
-    start_date: d.startDate, duration: d.duration, pay: d.pay, package: d.package, eu_passport: d.euPassport, description: d.description,
+    start_date: d.startDate, duration: d.duration, pay: d.pay, package: d.package, passport: passportAnswerOf(d), description: d.description,
   }
 }
 
@@ -96,6 +96,11 @@ export function keepSetFields(next: RoleDraftFromText, current: Record<string, u
   for (const [k, snake] of pairs) {
     if (empty(out[k]) && !empty(current[snake])) (out as Record<string, unknown>)[k] = current[snake]
   }
-  if (current.eu_passport === true && !out.euPassport) out.euPassport = true
+  // The passport answer can change to another answer when the club asks ("a visa is fine too" turns
+  // "EU passport only" into "EU passport or a visa"), but it is never dropped back to "any" by an answer that left it out.
+  if (current.passport && !out.euPassport && !out.visaOk) {
+    out.euPassport = current.passport === 'eu_only'
+    out.visaOk = current.passport === 'eu_or_visa'
+  }
   return out
 }

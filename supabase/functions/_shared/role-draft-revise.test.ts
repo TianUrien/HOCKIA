@@ -1,7 +1,7 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
 import { withOutputLanguage } from './ai-language.ts'
 import { KEEP_THEIR_WORDS, ROLE_REVISE_SYSTEM, roleReviseSystem, cleanRoleInstruction, currentRoleDraft, keepSetFields, roleReviseMessage } from './role-draft-revise.ts'
-import { validateRoleDraft } from './role-draft-from-text.ts'
+import { passportFields, validateRoleDraft } from './role-draft-from-text.ts'
 
 const TODAY = new Date('2026-12-12T10:00:00Z')
 
@@ -12,7 +12,7 @@ Deno.test('the club draft is checked like a model answer and sent in the tool fi
   assertEquals(d?.skills, [])
   assertEquals(d?.start_date, '2027-01-10')
   assertEquals(d?.package, ['housing'])
-  assertEquals(d?.eu_passport, true)
+  assertEquals(d?.passport, 'eu_only')
 })
 
 Deno.test('an empty or malformed draft is no draft', () => {
@@ -89,4 +89,39 @@ Deno.test('for a change, the Spanish rule no longer orders our terms over the cl
 
 Deno.test('the change message says whose words the description holds', () => {
   assertEquals(roleReviseMessage({ description: 'x' }, 'pay is 1,600', new Date('2027-01-02')).includes('do not replace any of them with a term you prefer, and keep its form of address'), true)
+})
+
+Deno.test('the passport answer: three values, read from the tool field or from an older shape', () => {
+  assertEquals(passportFields({ passport: 'eu_only' }), { euPassport: true, visaOk: false })
+  assertEquals(passportFields({ passport: 'eu_or_visa' }), { euPassport: false, visaOk: true })
+  assertEquals(passportFields({ passport: null }), { euPassport: false, visaOk: false })
+  // An installed app and an older answer say it with eu_passport alone.
+  assertEquals(passportFields({ eu_passport: true }), { euPassport: true, visaOk: false })
+  // "or a visa" wins over a stale eu_passport flag; nonsense reads as nothing.
+  assertEquals(passportFields({ passport: 'eu_or_visa', eu_passport: true }), { euPassport: false, visaOk: true })
+  assertEquals(passportFields({ passport: 'whatever' }), { euPassport: false, visaOk: false })
+})
+
+Deno.test('the app\'s draft reaches the model with its passport answer', () => {
+  const base = { type: 'coach', position: 'head_coach', team: 'Women', title: 'Head coach', description: 'x' }
+  assertEquals(currentRoleDraft({ ...base, euPassport: false, visaOk: true }, TODAY)?.passport, 'eu_or_visa')
+  assertEquals(currentRoleDraft({ ...base, euPassport: true, visaOk: true }, TODAY)?.passport, 'eu_only')
+  assertEquals(currentRoleDraft({ ...base, euPassport: false }, TODAY)?.passport, null)
+})
+
+Deno.test('a change can relax or tighten the passport answer, and never drops it', () => {
+  const answer = (passport: string | null) => validateRoleDraft({ type: 'coach', position: 'head_coach', team: 'Women', title: 'Head coach', description: 'x', passport }, TODAY, 'x')
+  const euOnly = currentRoleDraft({ type: 'coach', position: 'head_coach', team: 'Women', title: 'Head coach', description: 'x', euPassport: true }, TODAY)!
+  const orVisa = currentRoleDraft({ type: 'coach', position: 'head_coach', team: 'Women', title: 'Head coach', description: 'x', visaOk: true }, TODAY)!
+  // "A visa is fine too."
+  let out = keepSetFields(answer('eu_or_visa'), euOnly)
+  assertEquals([out.euPassport, out.visaOk], [false, true])
+  // The answer left it out: the club's rule stays.
+  out = keepSetFields(answer(null), euOnly)
+  assertEquals([out.euPassport, out.visaOk], [true, false])
+  out = keepSetFields(answer(null), orVisa)
+  assertEquals([out.euPassport, out.visaOk], [false, true])
+  // "Only EU passports after all."
+  out = keepSetFields(answer('eu_only'), orVisa)
+  assertEquals([out.euPassport, out.visaOk], [true, false])
 })

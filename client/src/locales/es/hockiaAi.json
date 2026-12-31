@@ -549,6 +549,7 @@
     "sectionWho": "A quién buscas",
     "levelLine": "Nivel: {{level}}",
     "skillsLine": "Habilidades: {{skills}}",
+    "euOrVisaLine": "Pasaporte de la UE o visa para trabajar",
     "euPassportLine": "Se requiere pasaporte de la UE",
     "missingSkills": "habilidades",
     "sectionOffer": "La oferta",

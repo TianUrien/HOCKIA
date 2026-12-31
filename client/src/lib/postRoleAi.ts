@@ -24,6 +24,8 @@ export interface AiRoleDraft {
   pay: string | null
   package: string[]
   euPassport: boolean
+  /** "EU passport or a visa". Absent from older server answers. */
+  visaOk?: boolean
   description: string
   /** Only when the club's words name a city. Absent from older server answers. */
   city?: string | null
@@ -79,6 +81,7 @@ export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft, countryNames:
     pay: (ai.pay as RolePay | null) ?? null,
     benefits: ai.package.filter((k) => k in BENEFIT_TILES),
     euPassport: ai.euPassport,
+    visaOk: !ai.euPassport && ai.visaOk === true,
     description: ai.description.slice(0, DESCRIPTION_MAX),
   }
 }
@@ -119,7 +122,10 @@ export function fillEmptyFromAi(base: PostRoleDraft, ai: AiRoleDraft): { draft: 
   put('duration', base.duration === null, ai.duration)
   put('pay', base.pay === null, ai.pay as RolePay | null)
   put('benefits', base.benefits.length === 0, ai.package.filter((k) => k in BENEFIT_TILES))
-  put('euPassport', !base.euPassport, ai.euPassport ? true : null)
+  // The passport answer is one field of three values: filled only while it still says "any".
+  const untouched = !base.euPassport && !base.visaOk
+  put('euPassport', untouched, ai.euPassport ? true : null)
+  put('visaOk', untouched, !ai.euPassport && ai.visaOk === true ? true : null)
   put('description', !base.description.trim(), ai.description.slice(0, DESCRIPTION_MAX))
   return { draft: d, filled, kept }
 }
@@ -171,7 +177,7 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A 
     {
       key: 'who',
       label: tHockiaAi('postRole.sectionWho'),
-      lines: [level ? tHockiaAi('postRole.levelLine', { level }) : null, skills.length ? tHockiaAi('postRole.skillsLine', { skills: skills.join(', ') }) : null, d.euPassport ? tHockiaAi('postRole.euPassportLine') : null].filter((x): x is string => Boolean(x)),
+      lines: [level ? tHockiaAi('postRole.levelLine', { level }) : null, skills.length ? tHockiaAi('postRole.skillsLine', { skills: skills.join(', ') }) : null, d.euPassport ? tHockiaAi('postRole.euPassportLine') : d.visaOk ? tHockiaAi('postRole.euOrVisaLine') : null].filter((x): x is string => Boolean(x)),
       note: hardnessFootnote(d),
       optionalMissing: player ? [!level ? tHockiaAi('postRole.missingLevel') : null, !skills.length ? tHockiaAi('postRole.missingSkills') : null].filter((x): x is string => Boolean(x)) : [],
       neededMissing: [],
@@ -225,6 +231,7 @@ export function draftToAi(d: PostRoleDraft): AiRoleDraft {
     pay: d.pay,
     package: d.benefits,
     euPassport: d.euPassport,
+    visaOk: !d.euPassport && d.visaOk,
     description: d.description,
   }
 }
