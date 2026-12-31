@@ -645,6 +645,7 @@
       "aiNote": "Completé esto con lo que escribiste. Revisa cada parte y después publica. Todavía no hay nada publicado.",
       "againNote": "Mismos detalles que tu oportunidad cerrada. Las fechas y las postulaciones empiezan de cero. Si tienes fecha de inicio, agrégala y después publica. Todavía no hay nada publicado.",
       "editAria": "Editar {{section}}",
+      "doneAria": "Terminar de editar {{section}}",
       "done": "Listo",
       "edit": "Editar",
       "needed": "Falta: {{items}}",

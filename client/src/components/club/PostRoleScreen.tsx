@@ -38,7 +38,7 @@ import { chipTone } from '@/components/ui/chipClasses'
 import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { MascotAvatar } from '@/components/hockiaAi/mascot'
-import { AI_TEXT_MAX, applyAiDraft, checkSummary, draftToAi, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
+import { AI_TEXT_MAX, applyAiDraft, checkSummary, draftToAi, fillEmptyFromAi, formFillToast, offerPackageLine, passportLine, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
 import { AboutAiControls, OwnTextLink, UndoLine, type ImproveNote } from '@/components/club/OwnTextControls'
 import { forgetOwnText, keepOwnText, keptOwnText } from '@/lib/ownTextStore'
 import { PassportAnswerField } from '@/components/club/PassportAnswerField'
@@ -193,6 +193,8 @@ export default function PostRoleScreen({ draftId }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   // Fault 94: "Continue" and "Post opportunity" are one button in one place.
   const [lastStepGuard] = useState(createLastStepGuard)
+  // "Edit" opens the text at the end of the scroller: its row of buttons must not stay behind the bottom bar.
+  const aboutRowRef = useRef<HTMLDivElement>(null)
   // Rebrand page 27 · Web · Post an opportunity: the same three steps on
   // desktop, the form in a card and a live "How players see it" column.
   const isDesktop = useMediaQuery('(min-width: 1024px)')
@@ -575,6 +577,11 @@ export default function PostRoleScreen({ draftId }: Props) {
   useEffect(() => { if (step === 3) lastStepGuard.shown() }, [step, lastStepGuard])
 
   const aiCheck = checkMode && step === 3
+  useEffect(() => {
+    if (!aiCheck || !aboutOpen) return
+    const frame = requestAnimationFrame(() => aboutRowRef.current?.scrollIntoView({ block: 'nearest' }))
+    return () => cancelAnimationFrame(frame)
+  }, [aiCheck, aboutOpen])
   const back = () => {
     setProblem(null)
     if (detailOpen) { setDetailOpen(false); return }
@@ -903,7 +910,9 @@ export default function PostRoleScreen({ draftId }: Props) {
   })()
   const summaryLines = [
     [whereLine, whenLine].filter(Boolean).map((x) => `${x}.`).join(' '),
-    draft.benefits.length > 0 ? draft.benefits.map((k) => BENEFIT_TILES[k as keyof typeof BENEFIT_TILES]?.label ?? k).join(', ') : null,
+    // Pay and the passport answer too: the same facts the other check screen shows (design, 2026-12-31).
+    offerPackageLine(draft),
+    passportLine(draft),
   ].filter((x): x is string => Boolean(x))
   const phoneStep3 = (
     <div data-testid="post-role-phone-step3">
@@ -1195,7 +1204,7 @@ export default function PostRoleScreen({ draftId }: Props) {
                         type="button"
                         onClick={() => { setProblem(null); if (sec.key === 'role' || sec.key === 'who') setStep(1); else if (sec.key === 'offer') setStep(2); else if (sec.key === 'where') { setWhereText(''); setWhereOpen(true) } else setAboutOpen((v) => !v) }}
                         className="-my-2 flex min-h-11 items-center pl-3 text-[14px] font-semibold text-brand-primary"
-                        aria-label={t('postRole.check.editAria', { section: sec.label.toLowerCase() })}
+                        aria-label={sec.key === 'about' && aboutOpen ? t('postRole.check.doneAria', { section: sec.label.toLowerCase() }) : t('postRole.check.editAria', { section: sec.label.toLowerCase() })}
                       >
                         {sec.key === 'about' && aboutOpen ? t('postRole.check.done') : t('postRole.check.edit')}
                       </button>
@@ -1223,7 +1232,7 @@ export default function PostRoleScreen({ draftId }: Props) {
                 minRows={4}
                 className="w-full resize-none rounded-[12px] bg-surface-grouped px-4 py-3 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
               />
-              <AboutAiControls {...aboutAi} className="mt-1" sparkle />
+              <div ref={aboutRowRef}><AboutAiControls {...aboutAi} className="mt-1" sparkle /></div>
             </Section>
             )}
             {!aiCheck && (
@@ -1248,7 +1257,8 @@ export default function PostRoleScreen({ draftId }: Props) {
         )}
       </div>
 
-      <div className="shrink-0 border-t border-line bg-white px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2.5 lg:flex lg:items-center lg:justify-end lg:gap-3 lg:border-t-0 lg:px-5 lg:pb-0 lg:pt-5">
+      {/* data-keyboard-rider: while a box of this bar has the focus, the bar rides on the keyboard (globals.css). */}
+      <div data-keyboard-rider className="shrink-0 border-t border-line bg-white px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2.5 lg:flex lg:items-center lg:justify-end lg:gap-3 lg:border-t-0 lg:px-5 lg:pb-0 lg:pt-5">
         {problem && <p role="alert" className="pb-2 text-center text-secondary text-status-danger lg:mr-auto lg:pb-0 lg:text-left">{problem}</p>}
         {aiCheck && aiMode && phone && !editing && (openQuestion ? (
           <AiQuestionCard

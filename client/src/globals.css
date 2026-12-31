@@ -184,6 +184,13 @@ html {
   :root:has([data-keyboard-scroller]) #root::after {
     height: 0;
   }
+  /* Such a page's bottom bar is outside its scroller and the document no
+     longer scrolls, so while a box of the bar has the focus the bar itself
+     rides on the keyboard. The bar keeps its own padding for the home
+     indicator, which the keyboard covers. 0 with no keyboard. */
+  [data-keyboard-rider]:focus-within {
+    transform: translateY(min(0px, calc(env(safe-area-inset-bottom, 0px) - var(--app-keyboard-inset, 0px))));
+  }
 
   /* Phones: while a search inside a sheet is being typed in, the buttons
      pinned to the sheet's bottom leave the room to its results. */

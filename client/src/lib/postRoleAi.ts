@@ -152,13 +152,24 @@ const join = (xs: (string | null | undefined | false)[]) => xs.filter(Boolean).j
  * block a candidate (audit 2026-11-23: the check showed none of these, so a
  * club could not see whether Hockia AI understood who it is looking for).
  */
+/** Pay and package in one line, the way both check screens say it. */
+export function offerPackageLine(d: Pick<PostRoleDraft, 'pay' | 'benefits'>): string | null {
+  const pay = PAY_OPTIONS.find((p) => p.value === d.pay)?.label ?? null
+  const pkg = d.benefits.map((k) => BENEFIT_TILES[k]?.label).filter(Boolean) as string[]
+  return [pay, ...pkg].filter(Boolean).join(', ') || null
+}
+
+/** The passport answer in words, or null when anyone can apply. */
+export function passportLine(d: Pick<PostRoleDraft, 'euPassport' | 'visaOk'>): string | null {
+  return d.euPassport ? tHockiaAi('postRole.euPassportLine') : d.visaOk ? tHockiaAi('postRole.euOrVisaLine') : null
+}
+
 export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A coach: the place is theirs, not a club profile's. */ fromLocation?: boolean }): SummarySection[] {
   const player = d.type === 'player'
   const team = genderPill(d.gender)?.label
   const pos = positionLabel(d.position)
   const title = d.title.trim()
-  const pay = PAY_OPTIONS.find((p) => p.value === d.pay)?.label ?? null
-  const pkg = d.benefits.map((k) => BENEFIT_TILES[k]?.label).filter(Boolean) as string[]
+  const pay = d.pay
   const start = startLabel(d.startDate)
   const level = player ? LEVELS.find((l) => l.value === d.level)?.label ?? null : null
   const skills = player ? d.skills.map((k) => SKILLS.find((x) => x.value === k)?.label ?? k) : []
@@ -177,7 +188,7 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A 
     {
       key: 'who',
       label: tHockiaAi('postRole.sectionWho'),
-      lines: [level ? tHockiaAi('postRole.levelLine', { level }) : null, skills.length ? tHockiaAi('postRole.skillsLine', { skills: skills.join(', ') }) : null, d.euPassport ? tHockiaAi('postRole.euPassportLine') : d.visaOk ? tHockiaAi('postRole.euOrVisaLine') : null].filter((x): x is string => Boolean(x)),
+      lines: [level ? tHockiaAi('postRole.levelLine', { level }) : null, skills.length ? tHockiaAi('postRole.skillsLine', { skills: skills.join(', ') }) : null, passportLine(d)].filter((x): x is string => Boolean(x)),
       note: hardnessFootnote(d),
       optionalMissing: player ? [!level ? tHockiaAi('postRole.missingLevel') : null, !skills.length ? tHockiaAi('postRole.missingSkills') : null].filter((x): x is string => Boolean(x)) : [],
       neededMissing: [],
@@ -185,7 +196,7 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A 
     {
       key: 'offer',
       label: tHockiaAi('postRole.sectionOffer'),
-      lines: [join([start ? tHockiaAi('postRole.starts', { date: start }) : null, d.duration ? durationLabel(d.duration) : null]), join([pay, ...pkg])].filter(Boolean),
+      lines: [join([start ? tHockiaAi('postRole.starts', { date: start }) : null, d.duration ? durationLabel(d.duration) : null]), offerPackageLine(d)].filter((x): x is string => Boolean(x)),
       optionalMissing: [!start ? tHockiaAi('postRole.missingStart') : null, !d.duration ? tHockiaAi('postRole.missingLength') : null, !pay ? tHockiaAi('postRole.missingPay') : null].filter((x): x is string => Boolean(x)),
       neededMissing: [],
     },

@@ -28,4 +28,9 @@ describe('fault 93: the keyboard room goes to the page\'s own scroller', () => {
     expect(css).toMatch(/\[data-keyboard-scroller\]::after\s*\{[^}]*height:\s*var\(--app-keyboard-room, 0px\)/)
     expect(css).toMatch(/:root:has\(\[data-keyboard-scroller\]\) #root::after\s*\{\s*height:\s*0;/)
   })
+  it('the bottom bar, outside the scroller, rides on the keyboard while a box in it has the focus', () => {
+    expect(form).toMatch(/<div data-keyboard-rider className="shrink-0 border-t/)
+    // Never below its place: with no keyboard the move is 0, not the safe area.
+    expect(css).toMatch(/\[data-keyboard-rider\]:focus-within\s*\{\s*transform:\s*translateY\(min\(0px, calc\(env\(safe-area-inset-bottom, 0px\) - var\(--app-keyboard-inset, 0px\)\)\)\);/)
+  })
 })
