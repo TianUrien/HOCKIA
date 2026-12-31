@@ -2,7 +2,7 @@ import { BENEFIT_TILES, genderPill } from '@/lib/opportunityCopy'
 import { positionLabel } from '@/lib/identity'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
 import { countryLabel } from '@/i18n/countryNames'
-import { DESCRIPTION_MAX, LEVELS, PAY_OPTIONS, SKILLS, TITLE_MAX, hardnessFootnote, startLabel, type PostRoleDraft, type RoleGender, type RoleLevel, type RolePay, type RolePosition } from '@/lib/postRole'
+import { DESCRIPTION_MAX, LEVELS, durationLabel, PAY_OPTIONS, SKILLS, TITLE_MAX, hardnessFootnote, startLabel, type PostRoleDraft, type RoleGender, type RoleLevel, type RolePay, type RolePosition } from '@/lib/postRole'
 
 /**
  * Club speed CS1–CS2 · Start with Hockia AI (Figma 05 204:892 / 204:981).
@@ -179,7 +179,7 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A 
     {
       key: 'offer',
       label: tHockiaAi('postRole.sectionOffer'),
-      lines: [join([start ? tHockiaAi('postRole.starts', { date: start }) : null, d.duration]), join([pay, ...pkg])].filter(Boolean),
+      lines: [join([start ? tHockiaAi('postRole.starts', { date: start }) : null, d.duration ? durationLabel(d.duration) : null]), join([pay, ...pkg])].filter(Boolean),
       optionalMissing: [!start ? tHockiaAi('postRole.missingStart') : null, !d.duration ? tHockiaAi('postRole.missingLength') : null, !pay ? tHockiaAi('postRole.missingPay') : null].filter((x): x is string => Boolean(x)),
       neededMissing: [],
     },

@@ -2,7 +2,7 @@ import { aiInvoke, ensureAiConsent } from '@/lib/aiConsent'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBackGuard } from '@/hooks/useBackGuard'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Calendar, Camera, Check, ChevronDown, ChevronRight, Lock, MapPin, Sparkles } from 'lucide-react'
+import { Calendar, Camera, Check, ChevronDown, ChevronRight, Lock, MapPin } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import type { Vacancy } from '@/lib/supabase'
 import { patchKeptRole } from '@/hooks/useClubRoles'
@@ -39,12 +39,15 @@ import { BackGlyph } from '@/components/ui/BackGlyph'
 import { ANDROID_CHROME } from '@/lib/platformChrome'
 import { MascotAvatar } from '@/components/hockiaAi/mascot'
 import { AI_TEXT_MAX, applyAiDraft, checkSummary, draftToAi, fillEmptyFromAi, formFillToast, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
+import { AboutAiControls, OwnTextLink, UndoLine, type ImproveNote } from '@/components/club/OwnTextControls'
+import { forgetOwnText, keepOwnText, keptOwnText } from '@/lib/ownTextStore'
+import { AutoGrowTextarea } from '@/components/club/AutoGrowTextarea'
+import { IMPROVE_INSTRUCTION, OWN_ONLY, aiReplaces, canSwitch, fromWords, sameDraft, switchText, type TwoTexts } from '@/lib/ownText'
 import { ReviseBar, type ReviseResult } from '@/components/hockiaAi/ReviseBar'
 import { AiQuestionCard, type AnswerResult } from '@/components/hockiaAi/AiQuestionCard'
 import { answerInstruction, answerRole, roleQuestions, takeRoleAnswer, type AiQuestion, type RoleQuestionKey } from '@/lib/aiQuestions'
 import { AiFilledBanner, AiFilledMark } from '@/components/hockiaAi/AiFilledMark'
 import { stillFilled } from '@/lib/aiFilled'
-import { tHockiaAi } from '@/i18n/ns/hockiaAi'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useHockiaAiSheet, type AiFillResult } from '@/components/hockiaAi/hockiaAiSheetStore'
 import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
@@ -101,6 +104,11 @@ export default function PostRoleScreen({ draftId }: Props) {
   // Both open on the summary check screen (Figma CS2 / CS3).
   const checkMode = aiMode || againMode
   const [aboutOpen, setAboutOpen] = useState(false)
+  // The person's own text and Hockia AI's: one is on screen, the other is kept (lib/ownText).
+  const [texts, setTexts] = useState<TwoTexts>(() => (start?.ai ? fromWords(start.ai.text, start.ai.draft.description) : OWN_ONLY))
+  const textsRef = useRef(texts)
+  textsRef.current = texts
+  const [undo, setUndo] = useState<{ before: PostRoleDraft; texts: TwoTexts; after: PostRoleDraft } | null>(null)
   const startedAt = useRef(Date.now())
   const profile = useAuthStore((s) => s.profile)
   const refreshProfile = useAuthStore((s) => s.refreshProfile)
@@ -227,6 +235,7 @@ export default function PostRoleScreen({ draftId }: Props) {
       setAiBanner({ count: filled, step: stepRef.current, here, kept: kept > 0 })
       setProblem(null)
       setDraft(next)
+      if (next.description !== base.description) setTexts(fromWords(text, next.description))
       // The banner is the one message for this fill on the phone steps; the toast only where no banner shows.
       if (!phone || checkMode) addToast(formFillToast(filled, kept), 'success')
       return 'filled'
@@ -245,6 +254,7 @@ export default function PostRoleScreen({ draftId }: Props) {
   const revise = async (instruction: string, take?: (cur: PostRoleDraft, ai: AiRoleDraft) => PostRoleDraft | null): Promise<AnswerResult> => {
     const base = draftRef.current
     if (!base) return 'failed'
+    const textsAsked = textsRef.current
     try {
       const { data, error } = await aiInvoke('role-description-draft', { body: { mode: 'revise', draft: draftToAi(base), instruction, locale: currentLanguage() } })
       if (error) throw error
@@ -265,7 +275,9 @@ export default function PostRoleScreen({ draftId }: Props) {
       touched.current = true
       setProblem(null)
       setDraft(next)
-      addToast(tHockiaAi('revise.done'), 'success')
+      // Over the texts as they were when the change was asked: the answer is applied over that draft.
+      setTexts(aiReplaces(textsAsked, base.description, next.description))
+      setUndo({ before: base, texts: textsAsked, after: next })
       return 'done'
     } catch (err) {
       logger.error('[PostRole] revise failed', err)
@@ -348,11 +360,21 @@ export default function PostRoleScreen({ draftId }: Props) {
       if (row.status !== 'draft') setLiveStatus(row.status)
       const d = draftFromRow(row)
       setDraft(d)
+      // A draft comes back with the other text it had on this device.
+      if (row.status === 'draft') setTexts(keptOwnText(profile.id, row.id))
       initial.current = JSON.stringify(d)
       setLoaded(true)
     })
     return () => { cancelled = true }
   }, [draftId, profile?.id, navigate, rolesHome])
+
+  // The other text stays on the device with its draft (lib/ownTextStore), from the moment the draft has a row.
+  const keptFor = !editing && loaded && profile?.id && draft.id ? { user: profile.id, draft: draft.id } : null
+  const keptUser = keptFor?.user ?? null
+  const keptDraft = keptFor?.draft ?? null
+  useEffect(() => {
+    if (keptUser && keptDraft) keepOwnText(keptUser, keptDraft, texts)
+  }, [keptUser, keptDraft, texts])
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
@@ -403,6 +425,7 @@ export default function PostRoleScreen({ draftId }: Props) {
     try {
       const id = await save('draft')
       if (!id) return
+      if (profile?.id) keepOwnText(profile.id, id, texts)
       initial.current = JSON.stringify(draft)
       addToast(t('postRole.toasts.draftSaved'), 'success')
       navigate(rolesHome, { replace: true, state: { highlight: id } })
@@ -515,6 +538,8 @@ export default function PostRoleScreen({ draftId }: Props) {
       const id = await save('open')
       if (!id) return
       initial.current = JSON.stringify(draft)
+      // Posted: the text on screen is the opportunity. The other one is no longer kept.
+      if (profile?.id) forgetOwnText(profile.id, id)
       await scopeToRole(id)
       // Role posted has its own route, so a refresh re-renders it from the
       // saved role; replace keeps Back from reopening the form.
@@ -549,41 +574,94 @@ export default function PostRoleScreen({ draftId }: Props) {
   // A step back, or saving (asking, on a live role) before unsaved changes go.
   useBackGuard(detailOpen || (step > 1 && !aiCheck) || dirty, back)
 
+  const switchable = canSwitch(texts, draft.description)
+  const showOther = () => {
+    const { texts: next, description } = switchText(texts, draft.description)
+    setTexts(next)
+    set('description', description)
+  }
+  // One step back, and only while nothing was edited since.
+  const undoShown = undo !== null && sameDraft(draft, undo.after)
+  const undoChange = () => {
+    if (!undo) return
+    touched.current = true
+    setProblem(null)
+    setDraft((d) => ({ ...undo.before, id: d.id }))
+    setTexts(undo.texts)
+    setUndo(null)
+  }
+  // What the person wrote is improved, never replaced by a new text made from the fields.
+  const improving = draft.description.trim() !== ''
+  // What the last improve left to say, and the text it speaks of: an edit or a switch clears it.
+  const [improveNote, setImproveNote] = useState<{ kind: Exclude<ImproveNote, null>; forText: string } | null>(null)
+  const note: ImproveNote = improveNote && (improveNote.kind === 'limit' || improveNote.forText === draft.description) ? improveNote.kind : null
+  // Each run has a number; "Stop" and leaving the screen move it on, and an answer to an older run is ignored.
+  const aiRun = useRef(0)
+  useEffect(() => () => { aiRun.current++ }, [])
+  const stopAi = () => { aiRun.current++; setDrafting(false) }
+  const askImprove = async (text: string): Promise<{ text: string } | 'limit'> => {
+    // keepWords: the server puts the person's own word back where Hockia AI put another (only for this button).
+    const { data, error } = await aiInvoke('role-description-draft', { body: { mode: 'revise', draft: draftToAi({ ...draft, description: text }), instruction: IMPROVE_INSTRUCTION, keepWords: true, locale: currentLanguage() } })
+    if (error) throw error
+    const res = data as { draft?: AiRoleDraft | null; reason?: string } | null
+    if (!res?.draft && res?.reason === 'limit') return 'limit'
+    const next = res?.draft?.description?.trim()
+    // An answer that does not fit would be cut, and a cut can lose a fact without a word: it counts as a failure.
+    if (!next || next.length > DESCRIPTION_MAX) throw new Error(next ? 'too long' : 'empty')
+    return { text: next }
+  }
+  const askDraft = async (): Promise<{ text: string }> => {
+    const { data, error } = await aiInvoke('role-description-draft', {
+      body: {
+        answers: {
+          type: draft.type,
+          position: draft.position,
+          team: genderPill(draft.gender)?.label ?? draft.gender,
+          title: draft.title,
+          level: draft.level,
+          skills: draft.skills,
+          start: startLabel(draft.startDate),
+          duration: draft.duration,
+          city: draft.city,
+          country: draft.country,
+          pay: draft.pay,
+          package: draft.benefits,
+          euPassport: draft.euPassport,
+        },
+        locale: currentLanguage(),
+      },
+    })
+    const text = (data as { description?: string } | null)?.description
+    if (error || !text) throw error ?? new Error('empty')
+    return { text: text.slice(0, DESCRIPTION_MAX) }
+  }
   const draftWithAI = async () => {
     if (drafting) return
     if (!(await ensureAiConsent())) return
+    const run = ++aiRun.current
+    const before = draft.description
+    const improve = before.trim() !== ''
     setDrafting(true)
+    setImproveNote(null)
     try {
-      const { data, error } = await aiInvoke('role-description-draft', {
-        body: {
-          answers: {
-            type: draft.type,
-            position: draft.position,
-            team: genderPill(draft.gender)?.label ?? draft.gender,
-            title: draft.title,
-            level: draft.level,
-            skills: draft.skills,
-            start: startLabel(draft.startDate),
-            duration: draft.duration,
-            city: draft.city,
-            country: draft.country,
-            pay: draft.pay,
-            package: draft.benefits,
-            euPassport: draft.euPassport,
-          },
-          locale: currentLanguage(),
-        },
-      })
-      const text = (data as { description?: string } | null)?.description
-      if (error || !text) throw error ?? new Error('empty')
-      set('description', text.slice(0, DESCRIPTION_MAX))
+      const res = improve ? await askImprove(before) : await askDraft()
+      if (run !== aiRun.current) return
+      if (res === 'limit') { setImproveNote({ kind: 'limit', forText: before }); return }
+      if (res.text.trim() === before.trim()) { setImproveNote({ kind: 'same', forText: before }); return }
+      // The box is read only while Hockia AI writes, so `before` is still what is on screen.
+      setTexts((x) => aiReplaces(x, before, res.text))
+      set('description', res.text)
+      if (improve) setImproveNote({ kind: 'done', forText: res.text })
     } catch (err) {
+      if (run !== aiRun.current) return
       logger.error('[PostRole] AI draft failed', err)
-      addToast(t('postRole.toasts.aiFailed'), 'error')
+      if (improve) setImproveNote({ kind: 'failed', forText: before })
+      else addToast(t('postRole.toasts.aiFailed'), 'error')
     } finally {
-      setDrafting(false)
+      if (run === aiRun.current) setDrafting(false)
     }
   }
+  const aboutAi = { hasText: improving, working: drafting, note, own: switchable ? { shown: texts.shown, onSwitch: showOther } : null, onRun: () => void draftWithAI(), onStop: stopAi }
 
   const steps = stepCopy(t)
   const baseCopy = step === 3 ? { ...steps[3], title: editing ? t('postRole.steps.title3Edit') : steps[3].title, sub: checkStepCopy(draft.type).sub } : steps[step]
@@ -846,17 +924,17 @@ export default function PostRoleScreen({ draftId }: Props) {
       )}
       <Section label={t('postRole.form.about')} mark={markFor('description')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
         <div className="rounded-[16px] border border-line px-4 py-3">
-          <textarea
+          <AutoGrowTextarea
             value={draft.description}
+            readOnly={drafting}
+            aria-busy={drafting}
             onChange={(e) => set('description', e.target.value.slice(0, DESCRIPTION_MAX))}
             placeholder={t('postRole.phone.aboutPlaceholder')}
             aria-label={t('postRole.form.about')}
-            rows={Math.min(12, Math.max(2, draft.description.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 36)), 0)))}
+            minRows={2}
             className="w-full resize-none bg-transparent text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none"
           />
-          <button type="button" onClick={() => void draftWithAI()} disabled={drafting} className="-mb-1 flex min-h-11 items-center gap-1.5 text-secondary font-semibold text-brand-primary disabled:opacity-50" data-testid="post-role-draft-ai">
-            {drafting ? t('postRole.ai.drafting') : draft.description.trim() ? t('postRole.ai.redraft') : t('postRole.ai.draft')}
-          </button>
+          <AboutAiControls {...aboutAi} className="-mb-1" sparkle testId="post-role-draft-ai" />
         </div>
       </Section>
     </div>
@@ -875,8 +953,9 @@ export default function PostRoleScreen({ draftId }: Props) {
           </button>
           {aiCheck ? (
             <span className="pointer-events-none flex min-w-0 flex-col items-center text-center" data-testid="post-role-ai-header">
-              <span className="text-body font-semibold leading-[21px] text-ink-1">{t('postRole.checkTitle')}</span>
-              <span className="text-caption text-ink-3">{aiMode ? t('postRole.aiBadge') : t('postRole.againBadge')}</span>
+              {/* One line each: with large text at 360 the title wrapped over Cancel and the progress bar. */}
+              <span className="max-w-full truncate text-body font-semibold leading-[21px] text-ink-1">{t('postRole.checkTitle')}</span>
+              <span className="max-w-full truncate text-caption text-ink-3">{aiMode ? t('postRole.aiBadge') : t('postRole.againBadge')}</span>
             </span>
           ) : (
             // One line between the side buttons: "Nueva oportunidad" wrapped at 320 px; a step smaller below 360 px.
@@ -1117,8 +1196,9 @@ export default function PostRoleScreen({ draftId }: Props) {
                       </button>
                     </div>
                     {sec.key === 'about' && aboutOpen ? null : sec.lines.map((line, i) => (
-                      <p key={i} className={cn('text-body', sec.secondaryFrom !== undefined && i >= sec.secondaryFrom ? 'text-ink-2' : 'text-ink-1', sec.key === 'about' && 'line-clamp-3')}>{line}</p>
+                      <p key={i} className={cn('text-body', sec.secondaryFrom !== undefined && i >= sec.secondaryFrom ? 'text-ink-2' : 'text-ink-1', sec.key === 'about' && 'whitespace-pre-line')}>{line}</p>
                     ))}
+                    {sec.key === 'about' && !aboutOpen && switchable && <OwnTextLink shown={texts.shown} onSwitch={showOther} className="-mb-2" />}
                     {sec.note && <p className="text-secondary text-ink-2" data-testid="ai-summary-who-note">{sec.note}</p>}
                     {sec.neededMissing.length > 0 && <p className="text-secondary font-semibold text-status-warning">{t('postRole.check.needed', { items: sec.neededMissing.join(', ') })}</p>}
                     {sec.optionalMissing.length > 0 && !(sec.key === 'about' && aboutOpen) && <p className="text-secondary text-ink-3">{t('postRole.check.optionalMissing', { items: sec.optionalMissing.join(', ') })}</p>}
@@ -1128,19 +1208,17 @@ export default function PostRoleScreen({ draftId }: Props) {
             )}
             {(!aiCheck || aboutOpen) && (
             <Section label={t('postRole.form.about')} trailing={<Muted>{t('postRole.form.optional')}</Muted>}>
-              <textarea
+              <AutoGrowTextarea
                 value={draft.description}
+                readOnly={drafting}
+                aria-busy={drafting}
                 onChange={(e) => set('description', e.target.value.slice(0, DESCRIPTION_MAX))}
                 placeholder={t('postRole.form.aboutPlaceholder')}
                 aria-label={t('postRole.form.about')}
-                // Grows with the text (an AI draft is several lines); 4–12 rows.
-                rows={Math.min(12, Math.max(4, draft.description.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 36)), 0)))}
+                minRows={4}
                 className="w-full resize-none rounded-[12px] bg-surface-grouped px-4 py-3 text-[16px] leading-[22px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hockia-primary/30"
               />
-              <button type="button" onClick={() => void draftWithAI()} disabled={drafting} className="mt-2 flex h-9 items-center gap-1.5 text-secondary font-semibold text-hockia-primary disabled:opacity-50">
-                <Sparkles className="h-4 w-4" strokeWidth={2} />
-                {drafting ? t('postRole.ai.drafting') : draft.description.trim() ? t('postRole.ai.redraft') : t('postRole.ai.draft')}
-              </button>
+              <AboutAiControls {...aboutAi} className="mt-1" sparkle />
             </Section>
             )}
             {!aiCheck && (
@@ -1176,13 +1254,18 @@ export default function PostRoleScreen({ draftId }: Props) {
             onTyped={async (text) => { const key = openQuestion.key; const res = await revise(answerInstruction(openQuestion.text, text), (cur, ai) => takeRoleAnswer(cur, key, ai)); if (res === 'done') answered(key, 'typed'); return res }}
             onSkip={() => answered(openQuestion.key, 'skip')}
           />
-        ) : <ReviseBar onRevise={(i) => revise(i).then((r): ReviseResult => (r === 'unusable' ? 'failed' : r))} testId="post-role-revise" />)}
+        ) : (
+          <>
+            <UndoLine show={undoShown} onUndo={undoChange} />
+            <ReviseBar onRevise={(i) => revise(i).then((r): ReviseResult => (r === 'unusable' ? 'failed' : r))} testId="post-role-revise" />
+          </>
+        ))}
         {isDesktop && (
           <button type="button" onClick={back} className={buttonClassName({ variant: 'secondary', size: 'large', radius: 'rounded-full' })}>
             {copy.back ? t('postRole.back') : t('postRole.cancel')}
           </button>
         )}
-        <button type="button" onClick={next} disabled={!loaded || saving !== null} className="flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white active:opacity-90 disabled:opacity-60 lg:h-[52px] lg:w-auto lg:px-6 lg:shadow-glow-brand">
+        <button type="button" onClick={next} disabled={!loaded || saving !== null || drafting} className="flex h-[50px] w-full items-center justify-center rounded-full bg-hockia-primary text-body font-semibold text-white active:opacity-90 disabled:opacity-60 lg:h-[52px] lg:w-auto lg:px-6 lg:shadow-glow-brand">
           {step === 3
             ? (editing ? (saving === 'post' ? t('postRole.saving') : t('postRole.saveChanges')) : (saving === 'post' ? t('postRole.posting') : t('postRole.post')))
             : detailOpen ? t('postRole.phone.done') : t('postRole.continue')}

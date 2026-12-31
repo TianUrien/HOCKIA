@@ -760,6 +760,8 @@
     "label": "Dile a Hockia AI qué cambiar",
     "send": "Enviar",
     "working": "Cambiándolo…",
+    "changed": "Listo, lo cambié.",
+    "undo": "Deshacer",
     "done": "Listo. Revísalo antes de seguir.",
     "failed": "No pude cambiar eso. Prueba con otras palabras, o toca Editar y cámbialo tú.",
     "limit": "Ya usaste los cambios de hoy con Hockia AI. Toca Editar para cambiarlo tú."

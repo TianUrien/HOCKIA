@@ -646,7 +646,17 @@
     },
     "ai": {
       "drafting": "Redactando…",
-      "redraft": "Volver a redactar con Hockia AI",
+      "improving": "Mejorando tu texto…",
+      "stop": "Detener",
+      "wait": "Puede tardar unos segundos. Tu texto queda guardado.",
+      "done": "Listo. Revisa que estén todos tus datos.",
+      "same": "Tu texto ya se entiende bien. No cambié nada.",
+      "failed": "No pude mejorarlo ahora. Tu texto queda como está.",
+      "retry": "Intentar de nuevo",
+      "improveLimit": "Ya usaste los cambios de hoy con Hockia AI. Tu texto queda como está.",
+      "improve": "Mejorar mi texto",
+      "useMine": "Volver a mi texto",
+      "useAi": "Usar el texto de Hockia AI",
       "draft": "Redactar con Hockia AI"
     },
     "saveChanges": "Guardar cambios",
