@@ -1,4 +1,8 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+
+// The profile tile's folder imports the Supabase client, which needs env values CI does not have.
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
 import { render, screen, fireEvent } from '@testing-library/react'
 import { useState } from 'react'
 import i18n from '@/i18n'
