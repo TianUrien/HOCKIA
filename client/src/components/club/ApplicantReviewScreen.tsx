@@ -165,12 +165,13 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
     if (!club?.id) return
     let cancelled = false
     void (async () => {
-      const { data: app, error: appErr } = await supabase
+      // The role the application was sent with is asked together with the application: no extra wait.
+      const [{ data: app, error: appErr }, sentRows] = await Promise.all([supabase
         .from('opportunity_applications')
         .select(`status, applied_at, metadata, opportunity_id,
           applicant:applicant_id ( id, full_name, avatar_url, role, position, secondary_position, nationality_country_id, nationality2_country_id, base_location, playing_category, coaching_categories, gender, last_active_at, current_club, current_world_club_id, specialist_skills, highlight_video_url, coach_specialization, coach_specialization_custom, coach_other_specializations )`)
         .eq('id', applicationId)
-        .maybeSingle()
+        .maybeSingle(), readApplicationRoles([applicationId])])
       if (cancelled) return
       const row = app as unknown as { status: string; applied_at: string | null; metadata: unknown; opportunity_id: string; applicant: Person | null } | null
       if (appErr || !row?.applicant || row.opportunity_id !== roleId) { setError(t('applicantReview.errors.unavailable')); return }
@@ -181,22 +182,16 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       // Everything about an application follows the role it was sent with
       // (the kind of the opportunity), never profiles.role: two-roles-spec 8b.
       const profile = row.applicant
-      const [sentRows, extraRows] = await Promise.all([readApplicationRoles([applicationId]), readExtraRoles([profile.id])])
-      if (cancelled) return
-      let asRole = applicationRole({ profile, sent: sentRows[0] ?? null, extra: extraRows[0] })
-      if (asRole?.sentWithSecond && asRole.other && !asRole.other.clubName && asRole.other.clubId) {
-        // "Coaches at {club}" on the tile of the main role: its linked club's name.
-        const { data: mainClub } = await supabase.from('world_clubs').select('club_name').eq('id', asRole.other.clubId).maybeSingle()
-        if (cancelled) return
-        asRole = { ...asRole, other: { ...asRole.other, clubName: (mainClub as { club_name: string | null } | null)?.club_name ?? null } }
-      }
-      const side = asRole?.sentWithSecond ? asRole.side : null
+      const sent = sentRows[0] ?? null
+      // The second role of the person (mark and tile) is asked with the rest, below.
+      const sentRole = applicationRole({ profile, sent })
+      const side = sentRole?.sentWithSecond ? sentRole.side : null
       const person: Person = side
         ? { ...profile, role: side.role, position: side.position, secondary_position: side.secondaryPosition, playing_category: side.playingCategory,
             coaching_categories: side.coachingCategories, coach_specialization: side.coachSpecialization, coach_specialization_custom: side.coachSpecializationCustom,
             coach_other_specializations: side.coachOtherSpecializations, current_club: side.clubName, current_world_club_id: side.clubId }
         : profile
-      const [{ data: role }, { data: ages }, { data: settings }, { data: wc }, clubLeagues] = await Promise.all([
+      const [{ data: role }, { data: ages }, { data: settings }, { data: wc }, clubLeagues, extraRows] = await Promise.all([
         supabase.from('opportunities').select('gender, club_id, opportunity_type').eq('id', roleId).maybeSingle(),
         supabase.rpc('get_profile_ages', { p_ids: [person.id] }),
         supabase.from('application_response_settings').select('expiry_days').limit(1).maybeSingle(),
@@ -213,8 +208,16 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
           const ids = [own?.men_league_id, own?.women_league_id, club.mens_league_id, club.womens_league_id].filter((x, i, a): x is number => typeof x === 'number' && a.indexOf(x) === i)
           return ids.length ? supabase.from('world_leagues').select('id, level_band_global').in('id', ids) : { data: [] }
         })(),
+        readExtraRoles([profile.id]),
       ])
       if (cancelled) return
+      let asRole = applicationRole({ profile, sent, extra: extraRows[0] })
+      if (asRole?.sentWithSecond && asRole.other && !asRole.other.clubName && asRole.other.clubId) {
+        // "Coaches at {club}" on the tile of the main role: its linked club's name.
+        const { data: mainClub } = await supabase.from('world_clubs').select('club_name').eq('id', asRole.other.clubId).maybeSingle()
+        if (cancelled) return
+        asRole = { ...asRole, other: { ...asRole.other, clubName: (mainClub as { club_name: string | null } | null)?.club_name ?? null } }
+      }
       const roleGender = (role as { gender: string | null } | null)?.gender ?? null
       const roleKind = (role as { opportunity_type: string | null } | null)?.opportunity_type ?? null
       // A withdrawn application is read-only for the record: no fit for it.
@@ -849,7 +852,9 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
                   {phoneMenu('flex h-9 w-9 items-center justify-center rounded-full text-white', 'h-[18px] w-[18px]')}
                 </span>
               </div>
-              <div className="absolute inset-x-4 bottom-4 flex flex-col gap-1.5">
+              <div className="absolute inset-x-4 bottom-4 isolate flex flex-col gap-1.5">
+                {/* The text carries its own shade (design, 31 December): with the two-roles mark the name sits higher, where a light photo has none. */}
+                <div aria-hidden="true" className="pointer-events-none absolute -inset-x-4 -bottom-4 top-0 -z-10" style={{ background: 'linear-gradient(180deg, rgba(15,15,20,0) 0%, rgba(15,15,20,.44) 36%, rgba(15,15,20,.52) 56%, rgba(15,15,20,.52) 100%)' }} />
                 <div className="flex flex-wrap gap-1.5">
                   <GlassChip className={heroStatus.brand ? '!border-transparent' : ''} testId="review-status-chip">
                     {heroStatus.brand && <span aria-hidden="true" className="absolute inset-0 -z-10 rounded-full" style={{ backgroundColor: 'rgba(107,43,217,0.9)' }} />}
@@ -1033,22 +1038,23 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
       )}
       {/* Road to signing bar (D4.1): "…" · Message · the next step. */}
       {p && review && onRoad && (
-        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex items-center gap-2.5" data-testid="road-bar">
+        <div className="fixed inset-x-0 bottom-0 border-t-[0.5px] border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3 backdrop-blur-[12px] flex flex-wrap items-center gap-2.5" data-testid="road-bar">
           {menu.length > 0 && (
             <button type="button" onClick={() => setSheet('menu')} aria-label={t('applicantReview.moreActions')} className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-1" data-testid="road-more">
               <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
             </button>
           )}
-          <button type="button" onClick={() => void message()} className="flex h-[52px] shrink-0 items-center justify-center rounded-full bg-surface-subtle px-5 text-[16px] font-semibold text-ink-1">{t('applicantReview.message')}</button>
+          <button type="button" onClick={() => void message()} className="flex h-[52px] shrink-0 grow items-center justify-center whitespace-nowrap rounded-full bg-surface-subtle px-5 text-[16px] font-semibold text-ink-1">{t('applicantReview.message')}</button>
+          {/* Same rule as the decision bar: with enlarged text the violet button takes its own row and keeps its words on one line. */}
           {mainAction ? (
             <button
               type="button"
               onClick={() => setSheet(mainAction === 'mark_signed' ? 'sign' : 'offer')}
               disabled={mainAction === 'edit_offer' && !liveOffer}
-              className="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full bg-hockia-primary px-3 text-[16px] font-semibold text-white disabled:opacity-60"
+              className="flex h-[52px] min-w-max flex-[9999_1_0%] items-center justify-center whitespace-nowrap rounded-full bg-hockia-primary px-3 text-[16px] font-semibold text-white disabled:opacity-60"
               data-testid="road-main"
             >
-              <span className="line-clamp-2 text-center leading-[1.2]">{mainAction === 'make_offer' ? t('applicantReview.road.makeOffer') : mainAction === 'edit_offer' ? t('applicantReview.road.editOffer') : t('applicantReview.road.markSigned')}</span>
+              <span>{mainAction === 'make_offer' ? t('applicantReview.road.makeOffer') : mainAction === 'edit_offer' ? t('applicantReview.road.editOffer') : t('applicantReview.road.markSigned')}</span>
             </button>
           ) : waitingLine ? (
             <span className="flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-[20px] bg-surface-grouped px-3 py-1.5 text-center text-secondary font-semibold leading-[17px] text-ink-2" data-testid="road-waiting">
