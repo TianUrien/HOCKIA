@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 import { useCountries } from '@/hooks/useCountries'
@@ -41,7 +41,22 @@ const CLUB_SELECT = `id, club_name, country:countries(name, flag_emoji),
 
 const wantsWomen = (category: string | null | undefined) => category === 'adult_women' || category === 'girls'
 
-async function load(ids: string[]): Promise<Raw> {
+/**
+ * Two roles (2027-01): a person whose PLAYER role is their second one. Their
+ * profile row and their career are the coach's, so neither says where they
+ * play: the level is the league of the club of the player role, nothing else.
+ */
+export type SecondRolePlayers = Map<string, { playingCategory: string | null; clubId: string | null; clubName: string | null }>
+
+/** Exported for tests: put the player role in the place of the profile's facts. */
+export function withSecondRolePlayers(raw: Raw, second: SecondRolePlayers | undefined): Raw {
+  if (!second?.size) return raw
+  const people = raw.people.filter((p) => !second.has(p.id))
+  for (const [id, s] of second) people.push({ id, playing_category: s.playingCategory, current_world_club_id: s.clubId, current_club: s.clubName })
+  return { people, career: raw.career.filter((c) => !second.has(c.user_id)), clubs: raw.clubs }
+}
+
+async function load(ids: string[], second?: SecondRolePlayers): Promise<Raw> {
   const [people, career] = await Promise.all([
     supabase.from('profiles').select('id, playing_category, current_world_club_id, current_club').in('id', ids),
     supabase
@@ -53,8 +68,9 @@ async function load(ids: string[]): Promise<Raw> {
   ])
   if (people.error) throw people.error
   if (career.error) throw career.error
-  const peopleRows = (people.data ?? []) as PersonRow[]
-  const careerRows = (career.data ?? []) as CareerRow[]
+  const swapped = withSecondRolePlayers({ people: (people.data ?? []) as PersonRow[], career: (career.data ?? []) as CareerRow[], clubs: [] }, second)
+  const peopleRows = swapped.people
+  const careerRows = swapped.career
   const clubIds = [...new Set([...peopleRows.map((p) => p.current_world_club_id), ...careerRows.map((c) => c.world_club_id)].filter((x): x is string => Boolean(x)))]
   let clubs: ClubRow[] = []
   if (clubIds.length) {
@@ -99,28 +115,33 @@ export function levelsFromRows(raw: Raw, countries: { id: number; name: string; 
   return out
 }
 
-export function usePlayerLevels(playerIds: string[], enabled = true): { levels: Map<string, PlayerLevel>; loading: boolean } {
+export function usePlayerLevels(playerIds: string[], enabled = true, second?: SecondRolePlayers): { levels: Map<string, PlayerLevel>; loading: boolean } {
   const { countries } = useCountries()
   // A stable key, so a new array with the same ids does not refetch.
-  const key = useMemo(() => [...new Set(playerIds)].sort().join(','), [playerIds])
+  const ids = useMemo(() => [...new Set(playerIds)].sort().join(','), [playerIds])
+  const secondKey = useMemo(() => (second?.size ? [...second].map(([id, s]) => `${id}:${s.playingCategory ?? ''}:${s.clubId ?? ''}:${s.clubName ?? ''}`).sort().join('|') : ''), [second])
+  // The second roles are part of the key: a different club is a different level.
+  const key = ids ? `${ids}#${secondKey}` : ''
+  const secondRef = useRef(second)
+  secondRef.current = second
   const [state, setState] = useState<{ key: string; raw: Raw | null }>({ key: '', raw: null })
   useEffect(() => {
     if (!enabled || !key) return
     let cancelled = false
     // Plain fetch (no query cache): the recruiter screens that mount this are
     // also rendered without a QueryClient in tests and in the review flow.
-    load(key.split(','))
+    load(ids.split(','), secondRef.current)
       .then((raw) => { if (!cancelled) setState({ key, raw }) })
       .catch((err) => { logger.debug('[usePlayerLevels] failed', err); if (!cancelled) setState({ key, raw: null }) })
     return () => { cancelled = true }
-  }, [key, enabled])
+  }, [key, ids, enabled])
   const raw = state.key === key ? state.raw : null
   const levels = useMemo(() => (raw ? levelsFromRows(raw, countries) : new Map<string, PlayerLevel>()), [raw, countries])
   return { levels, loading: enabled && Boolean(key) && state.key !== key }
 }
 
-export function usePlayerLevel(playerId: string | null | undefined, enabled = true): { level: PlayerLevel | null; loading: boolean } {
+export function usePlayerLevel(playerId: string | null | undefined, enabled = true, second?: SecondRolePlayers): { level: PlayerLevel | null; loading: boolean } {
   const ids = useMemo(() => (playerId ? [playerId] : []), [playerId])
-  const { levels, loading } = usePlayerLevels(ids, enabled)
+  const { levels, loading } = usePlayerLevels(ids, enabled, second)
   return { level: playerId ? levels.get(playerId) ?? null : null, loading }
 }

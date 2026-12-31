@@ -726,6 +726,14 @@
     "fitPossible": "Possible fit",
     "positionOther": "Other",
     "positionStrength": "Strength & conditioning",
+    "twoRoles": {
+      "coachFirst": "Coach & player",
+      "playerFirst": "Player & coach",
+      "otherRole": "Their other role",
+      "coachesAt": "Coaches at {{club}}",
+      "playsAt": "Plays at {{club}}",
+      "sentCopyNote": "This is what they sent with their application. Their profile no longer shows this role."
+    },
     "fitCoach": {
       "position": "Specialization",
       "positionMatch": "{{role}}, matches",

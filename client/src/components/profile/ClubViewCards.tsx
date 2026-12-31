@@ -41,6 +41,8 @@ export function FitForRoleCard({ fit, role, player, leagueSelfReported = false }
   // Grey fit → no card (founder ruling: hidden when fit is grey) — except a
   // confirmed miss (wrong position / wrong category, round 6): the card shows
   // without a chip so the recruiter sees why.
+  // No fit to show at all when the server says it does not apply (two roles).
+  if (fit.components.not_applicable) return null
   if (fit.state === 'grey' && !fitHasConfirmedMiss(fit.components, player.playing_category)) return null
   const lastDays = player.last_active_at ? Math.max(0, Math.floor((Date.now() - new Date(player.last_active_at).getTime()) / 86_400_000)) : null
   const rows = fitRows(fit.components, {
