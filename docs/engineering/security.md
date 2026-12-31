@@ -497,7 +497,9 @@ Rules that must hold for every later change:
 - **Use `has_role(member, kind)`** (internal) or `my_roles_include(kind)` (the caller, for row policies) when a rule means "is a player" or "is a coach" for applying, videos, permits or a protection that depends on being a coach. Rules about recruiting keep `is_recruiter`.
 - **Adding needs a confirmed adult**: main role player or coach, not blocked or frozen, birth date on file, 18 or over, and the door open (`app_settings.two_roles_door`: no row or `closed`, `test`, `coaches`, `all`). `two_roles_door()` returns what the caller can add or the reason. Closing the door stops new roles only.
 - **Hidden means hidden here too.** The public read returns a role only while it is on, the profile passes `profile_is_uncontactable`, and the two members have not blocked each other. A removed role is returned to its owner only.
-- Probe: `supabase/tests/security/profile_extra_roles.probe.sql`.
+- **Applications say which role they were sent with.** `opportunity_applications.applied_as` (NULL = main role) and `role_facts` (a copy of the second role's facts) are written by the `trg_set_application_role` trigger, never by the app. They ride on the row, so the publisher's SELECT policy hides them with a hidden applicant. `get_application_role_facts(ids)` gives the club the live row while the role is on and the copy once it is removed.
+- **Who can apply** is `my_roles_include(kind)` in the INSERT policy and `has_role` in `respond_invite`. The team rule of `check_application_eligibility` reads `gender` for main-role players and the player role's category for a second role.
+- Probes: `supabase/tests/security/profile_extra_roles.probe.sql`, `application_role.probe.sql`.
 
 ### 3.6a Assistant connector functions (2026-11-25, founder decision 2026-11-24)
 
