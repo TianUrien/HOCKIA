@@ -16,7 +16,7 @@ export interface LastStepGuard {
   allows: () => boolean
 }
 
-export function createLastStepGuard(now: () => number = () => performance.now()): LastStepGuard {
+export function createLastStepGuard(now: () => number = () => Date.now()): LastStepGuard {
   let shownAt = Number.NEGATIVE_INFINITY
   let pressAt: number | null = null
   return {
