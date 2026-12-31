@@ -7,7 +7,8 @@ vi.mock('@/lib/logger', () => ({ logger: { debug: vi.fn(), warn: vi.fn(), error:
 import { readApplicationRoles, readExtraRoles } from '@/lib/applicationRoleReads'
 
 const ROW = { application_id: 'a1', applied_as: 'player', is_live: true, facts: { role: 'player' } }
-beforeEach(() => rpc.mockReset())
+// Braces on purpose: a function returned from beforeEach is run as a cleanup.
+beforeEach(() => { rpc.mockReset() })
 
 describe('the role an application was sent with: a failed read is not "no second role"', () => {
   it('returns the rows, and nothing is asked for no applications', async () => {
@@ -35,9 +36,12 @@ describe('the role an application was sent with: a failed read is not "no second
     rpc.mockResolvedValue({ data: null, error: { code: '57014', message: 'timeout' } })
     await expect(readApplicationRoles(['a1'])).rejects.toThrow(/get_application_role_facts/)
     expect(rpc).toHaveBeenCalledTimes(2)
-    rpc.mockReset()
-    rpc.mockRejectedValue(new Error('network'))
+  })
+
+  it('a request that never reaches the server is a failure too', async () => {
+    rpc.mockImplementation(() => Promise.reject(new Error('network')))
     await expect(readApplicationRoles(['a1'])).rejects.toThrow('network')
+    expect(rpc).toHaveBeenCalledTimes(2)
   })
 
   it('a server without the function knows no second roles: empty, no retry', async () => {
