@@ -727,8 +727,6 @@
     "positionOther": "Other",
     "positionStrength": "Strength & conditioning",
     "twoRoles": {
-      "coachFirst": "Coach & player",
-      "playerFirst": "Player & coach",
       "otherRole": "Their other role",
       "coachesAt": "Coaches at {{club}}",
       "playsAt": "Plays at {{club}}",

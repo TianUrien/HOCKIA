@@ -18,6 +18,7 @@ import { nationalityCountries } from '@/lib/nationality'
 import type { FitState } from '@/lib/clubRecruiting'
 import type { Profile } from '../PeopleListView'
 import { MemberPhotoCard } from './MemberPhotoCard'
+import { useBothRoles } from '@/hooks/useBothRoles'
 import { memberCardShown } from '@/lib/memberAhead'
 import { ClubWideCard } from './ClubWideCard'
 import { packWideCards } from '@/lib/communityGridPack'
@@ -83,6 +84,8 @@ export function MemberPhotoGrid({ members, fitById, openProfile, deckMembers, co
   const personIds = useMemo(() => members.filter((m) => m.role !== 'club' && m.role !== 'brand').map((m) => m.id), [members])
   const photoIds = useMemo(() => members.filter((m) => m.role !== 'brand').map((m) => m.id), [members])
   const ages = useMemberAges(personIds)
+  // Two roles (2027-01): who gets the mark under the name.
+  const bothRoles = useBothRoles(members)
   // Friends in common for the page in one call, so the deck opens on them.
   useEffect(() => { void prefetchFriendsInCommon(personIds) }, [personIds])
   const batch = useMemberPhotosBatch(photoIds)
@@ -175,6 +178,7 @@ export function MemberPhotoGrid({ members, fitById, openProfile, deckMembers, co
               place={m.role === 'brand' ? placeOf(m) : cityOf(m)}
               nationalities={m.role === 'brand' ? [] : nationalitiesOf(m)}
               fit={fitById?.get(m.id) ?? null}
+              bothRoles={bothRoles.has(m.id)}
               onOpen={() => open(m)}
               priority={i < 4}
               onPhotoShown={() => memberCardShown(m)}

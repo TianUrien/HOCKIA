@@ -7,6 +7,7 @@ import { fitChipLabel, type FitState } from '@/lib/clubRecruiting'
 import { CARD_SCRIM, HAIRLINE_ON_PHOTO, PRESS, cardPlaceLine, cardRoleLine, roleGradient, type CardMember } from '@/lib/communityCard'
 import pitchVertical from '@/assets/community/pitch-full-vertical.svg'
 import { FitBadge } from '@/components/ui/FitBadge'
+import { TwoRolesMark } from '@/components/roles/TwoRolesMark'
 import { NationalityLine } from '@/components/ui/NationalityBadges'
 import type { NationalityCountry } from '@/lib/nationality'
 import { useBrandOfferCount, useBrandOnlyOffers } from '@/components/offers/OffersWhereYouLive'
@@ -38,6 +39,8 @@ interface MemberPhotoCardProps {
   /** The member's nationalities (up to two): the flags on line 3 and the EU badge. */
   nationalities?: NationalityCountry[]
   fit?: FitState | null
+  /** The person shows two roles: the mark goes under the name, never at the top of the photo (founder ruling 2026-10-11). */
+  bothRoles?: boolean
   onOpen: () => void
   priority?: boolean
   /** The card's photo is on screen and decoded (the grid loads the full-screen one ahead). */
@@ -46,7 +49,7 @@ interface MemberPhotoCardProps {
 
 const SCRIM = CARD_SCRIM
 
-export function MemberPhotoCard({ member, photoUrl, pending = false, age, place = null, nationalities = [], fit = null, onOpen, priority = false, onPhotoShown }: MemberPhotoCardProps) {
+export function MemberPhotoCard({ member, photoUrl, pending = false, age, place = null, nationalities = [], fit = null, bothRoles = false, onOpen, priority = false, onPhotoShown }: MemberPhotoCardProps) {
   const t = useCommunityT()
   const [failed, setFailed] = useState<string | null>(null)
   const name = member.full_name?.trim() || t('photoCard.fallbackName')
@@ -112,6 +115,7 @@ export function MemberPhotoCard({ member, photoUrl, pending = false, age, place 
           </span>
         )}
         <span className="truncate text-[16px] font-semibold leading-5 text-white">{name}</span>
+        {bothRoles && (member.role === 'player' || member.role === 'coach') && <TwoRolesMark first={member.role} surface="photo" />}
         {roleLine && <span className="truncate text-[13px] font-medium leading-[17px] text-white/[0.86]">{roleLine}</span>}
         {/* Line 3 (Figma 189:12): nationality flags + EU, then "age · city" with no flag. Clubs/brands keep the place line. */}
         {nationalities.length > 0

@@ -7,6 +7,10 @@
     "brand": "Brand",
     "member": "Member"
   },
+  "roleBoth": {
+    "coachFirst": "Coach & player",
+    "playerFirst": "Player & coach"
+  },
   "position": {
     "goalkeeper": "Goalkeeper",
     "defender": "Defender",

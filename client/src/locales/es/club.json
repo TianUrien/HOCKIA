@@ -747,8 +747,6 @@
     "positionOther": "Otro",
     "positionStrength": "Preparación física",
     "twoRoles": {
-      "coachFirst": "Entrena y juega",
-      "playerFirst": "Juega y entrena",
       "otherRole": "Su otro rol",
       "coachesAt": "Entrena en {{club}}",
       "playsAt": "Juega en {{club}}",

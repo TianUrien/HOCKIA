@@ -1,4 +1,5 @@
-import { bothRolesShort, type PersonRole } from '@/lib/applicationRole'
+import { bothRolesLabel } from '@/lib/identity'
+import type { PersonRole } from '@/lib/applicationRole'
 import { roleGradientStops } from '@/lib/communityCard'
 import { cn } from '@/lib/utils'
 
@@ -19,7 +20,7 @@ function Dots({ first, ring }: { first: PersonRole; ring: string }) {
  * (large text), the dots go.
  */
 export function TwoRolesMark({ first, surface = 'light', className }: { first: PersonRole; surface?: 'light' | 'photo'; className?: string }) {
-  const words = bothRolesShort(first)
+  const words = bothRolesLabel(first)
   if (surface === 'photo') {
     return (
       <span className={cn('flex h-[1.31em] flex-row-reverse flex-wrap items-center justify-end overflow-hidden text-[13px] font-semibold leading-[1.31] text-white', className)} data-testid="two-roles-mark">

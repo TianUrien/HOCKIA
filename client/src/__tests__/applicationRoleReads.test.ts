@@ -4,11 +4,11 @@ const rpc = vi.fn()
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) } }))
 vi.mock('@/lib/logger', () => ({ logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
-import { readApplicationRoles, readExtraRoles } from '@/lib/applicationRoleReads'
+import { readApplicationRoles, readExtraRoles, resetRoleReadsForTests } from '@/lib/applicationRoleReads'
 
 const ROW = { application_id: 'a1', applied_as: 'player', is_live: true, facts: { role: 'player' } }
 // Braces on purpose: a function returned from beforeEach is run as a cleanup.
-beforeEach(() => { rpc.mockReset() })
+beforeEach(() => { rpc.mockReset(); resetRoleReadsForTests() })
 
 describe('the role an application was sent with: a failed read is not "no second role"', () => {
   it('returns the rows, and nothing is asked for no applications', async () => {
@@ -47,6 +47,9 @@ describe('the role an application was sent with: a failed read is not "no second
   it('a server without the function knows no second roles: empty, no retry', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } })
     expect(await readApplicationRoles(['a1'])).toEqual([])
+    expect(rpc).toHaveBeenCalledTimes(1)
+    // And it is not asked again in this visit.
+    expect(await readApplicationRoles(['a2'])).toEqual([])
     expect(rpc).toHaveBeenCalledTimes(1)
   })
 

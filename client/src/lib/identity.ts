@@ -37,6 +37,15 @@ export function roleLabel(role: RoleLike): string {
   return key && ROLES.includes(key) ? tEnums(`role.${key}` as never) as string : tEnums('role.member')
 }
 
+/**
+ * A person with two roles, in short, the main role first (two-roles-spec,
+ * section 1): "Coach & player" / "Player & coach". One wording everywhere:
+ * the mark on cards, and plain text in posts, chats and the Inbox.
+ */
+export function bothRolesLabel(mainFirst: 'player' | 'coach'): string {
+  return mainFirst === 'coach' ? tEnums('roleBoth.coachFirst') : tEnums('roleBoth.playerFirst')
+}
+
 export function isOrganisationRole(role: RoleLike): boolean {
   const r = role?.toLowerCase()
   return r === 'club' || r === 'brand'

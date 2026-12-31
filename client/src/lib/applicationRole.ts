@@ -1,7 +1,7 @@
 import { tClub } from '@/i18n/ns/club'
 import { getSpecializationLabel } from '@/lib/coachSpecializations'
 import { categoriesToDisplay } from '@/lib/hockeyCategories'
-import { positionLabel, roleLabel } from '@/lib/identity'
+import { bothRolesLabel, positionLabel, roleLabel } from '@/lib/identity'
 
 /**
  * Two roles in one profile (two-roles-spec, section 8b): what a club reads of
@@ -128,7 +128,7 @@ export function applicationRole(args: {
 
 /** "Coach & player" / "Player & coach": the short form, main role first. */
 export function bothRolesShort(mainFirst: PersonRole): string {
-  return mainFirst === 'coach' ? tClub('recruitingCopy.twoRoles.coachFirst') : tClub('recruitingCopy.twoRoles.playerFirst')
+  return bothRolesLabel(mainFirst)
 }
 
 const positions = (s: RoleSide): string[] =>
