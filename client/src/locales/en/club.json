@@ -634,7 +634,7 @@
       "aiNote": "I filled this in from what you wrote. Check each part, then post. Nothing is live yet.",
       "againNote": "Same details as your closed opportunity. Dates and applicants start fresh. Add a start date if you have one, then post. Nothing is live yet.",
       "editAria": "Edit {{section}}",
-      "doneAria": "Finish editing {{section}}",
+      "doneAria": "Done, {{section}}",
       "done": "Done",
       "edit": "Edit",
       "needed": "Needed: {{items}}",

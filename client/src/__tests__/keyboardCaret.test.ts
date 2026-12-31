@@ -28,9 +28,14 @@ describe('fault 93: the keyboard room goes to the page\'s own scroller', () => {
     expect(css).toMatch(/\[data-keyboard-scroller\]::after\s*\{[^}]*height:\s*var\(--app-keyboard-room, 0px\)/)
     expect(css).toMatch(/:root:has\(\[data-keyboard-scroller\]\) #root::after\s*\{\s*height:\s*0;/)
   })
-  it('the bottom bar, outside the scroller, rides on the keyboard while a box in it has the focus', () => {
+  it('the bottom bar, a sibling after the scroller, rides on the keyboard unless the keyboard is for the scroller or a sheet', () => {
+    // Sibling order matters to the rule: scroller first, then the bar, same parent.
+    expect(form.indexOf('data-keyboard-scroller')).toBeLessThan(form.indexOf('<div data-keyboard-rider className="shrink-0 border-t'))
     expect(form).toMatch(/<div data-keyboard-rider className="shrink-0 border-t/)
+    const rule = css.slice(css.indexOf("body:not(:has([role='dialog'])) [data-keyboard-scroller]:not(:focus-within) ~ [data-keyboard-rider]"))
     // Never below its place: with no keyboard the move is 0, not the safe area.
-    expect(css).toMatch(/\[data-keyboard-rider\]:focus-within\s*\{\s*transform:\s*translateY\(min\(0px, calc\(env\(safe-area-inset-bottom, 0px\) - var\(--app-keyboard-inset, 0px\)\)\)\);/)
+    expect(rule).toMatch(/^[^{]+\{\s*transform:\s*translateY\(min\(0px, calc\(env\(safe-area-inset-bottom, 0px\) - var\(--app-keyboard-inset, 0px\)\)\)\);/)
+    // Not tied to the focus being in the bar: a tap on the bar's own button must not drop it.
+    expect(css).not.toContain('[data-keyboard-rider]:focus-within')
   })
 })

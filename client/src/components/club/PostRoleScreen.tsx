@@ -1257,7 +1257,7 @@ export default function PostRoleScreen({ draftId }: Props) {
         )}
       </div>
 
-      {/* data-keyboard-rider: while a box of this bar has the focus, the bar rides on the keyboard (globals.css). */}
+      {/* data-keyboard-rider: the bar rides on the keyboard, unless the keyboard is up for the scroller above or a sheet (globals.css). */}
       <div data-keyboard-rider className="shrink-0 border-t border-line bg-white px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2.5 lg:flex lg:items-center lg:justify-end lg:gap-3 lg:border-t-0 lg:px-5 lg:pb-0 lg:pt-5">
         {problem && <p role="alert" className="pb-2 text-center text-secondary text-status-danger lg:mr-auto lg:pb-0 lg:text-left">{problem}</p>}
         {aiCheck && aiMode && phone && !editing && (openQuestion ? (

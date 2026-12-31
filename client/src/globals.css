@@ -185,10 +185,15 @@ html {
     height: 0;
   }
   /* Such a page's bottom bar is outside its scroller and the document no
-     longer scrolls, so while a box of the bar has the focus the bar itself
-     rides on the keyboard. The bar keeps its own padding for the home
-     indicator, which the keyboard covers. 0 with no keyboard. */
-  [data-keyboard-rider]:focus-within {
+     longer scrolls, so the bar itself rides on the keyboard, unless the
+     keyboard is up for a field of the scroller (the bar then stays behind
+     it) or of a sheet. Not tied to the focus being inside the bar: a tap on
+     one of the bar's own buttons takes the focus away, and a bar that
+     dropped at once would move the button from under the finger (seen on a
+     virtual iPhone, 2026-12-31). It comes down with the keyboard instead.
+     The bar keeps its own padding for the home indicator, which the
+     keyboard covers. 0 with no keyboard. */
+  body:not(:has([role='dialog'])) [data-keyboard-scroller]:not(:focus-within) ~ [data-keyboard-rider] {
     transform: translateY(min(0px, calc(env(safe-area-inset-bottom, 0px) - var(--app-keyboard-inset, 0px))));
   }
 
