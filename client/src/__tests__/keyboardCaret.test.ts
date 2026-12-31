@@ -32,8 +32,11 @@ describe('fault 93: the keyboard room goes to the page\'s own scroller', () => {
     // Sibling order matters to the rule: scroller first, then the bar, same parent.
     expect(form.indexOf('data-keyboard-scroller')).toBeLessThan(form.indexOf('<div data-keyboard-rider className="shrink-0 border-t'))
     expect(form).toMatch(/<div data-keyboard-rider className="shrink-0 border-t/)
-    const rule = css.slice(css.indexOf("body:not(:has([role='dialog'])) [data-keyboard-scroller]:not(:focus-within) ~ [data-keyboard-rider]"))
+    const rule = css.slice(css.indexOf("body:not(:has([role='dialog']:not([aria-modal='false']))) [data-keyboard-scroller]:not(:focus-within) ~ [data-keyboard-rider]"))
     // Never below its place with no keyboard; 12 px stay between the button and the keyboard.
+    // An idle dialog left in the page (the captcha host after a sign-in) must not hold the bar down.
+    expect(css.indexOf("body:not(:has([role='dialog']:not([aria-modal='false'])))")).toBeGreaterThan(-1)
+    expect(readFileSync('src/lib/captcha.ts', 'utf8')).toContain("host.setAttribute('aria-modal', open ? 'true' : 'false')")
     expect(rule).toContain('transform: translateY(min(0px, calc(max(env(safe-area-inset-bottom, 0px), 0.75rem) - 0.75rem - var(--app-keyboard-inset, 0px))));')
     // Not tied to the focus being in the bar: a tap on the bar's own button must not drop it.
     expect(css).not.toContain('[data-keyboard-rider]:focus-within')
