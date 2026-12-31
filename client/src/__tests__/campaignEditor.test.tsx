@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: vi.fn(() => Promise.resolve({ data: null, error: null })) } }))
@@ -18,7 +18,7 @@ function renderEditor(over: { openToPartners?: boolean; onSave?: (f: OfferFields
   const onSave = over.onSave ?? vi.fn()
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <OfferEditor offer={null} initial={EMPTY_OFFER} brandName="Northline" openToPartners={over.openToPartners} userId="u1" saving={null} onSave={onSave} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
+      <OfferEditor offer={null} initial={EMPTY_OFFER} brandName="Northline" openToPartners={over.openToPartners} userId="u1" saving={null} kind={{ status: 'ok', value: 'brand' }} onKindChange={() => undefined} onSave={onSave} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
     </QueryClientProvider>,
   )
   return onSave
@@ -84,7 +84,7 @@ describe('campaign editor', () => {
   })
   const renderExisting = (offer: BrandOffer) => render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <OfferEditor offer={offer} initial={offerShownFields(offer)} brandName="Northline" userId="u1" saving={null} onSave={vi.fn()} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
+      <OfferEditor offer={offer} initial={offerShownFields(offer)} brandName="Northline" userId="u1" saving={null} kind={{ status: 'ok', value: 'brand' }} onKindChange={() => undefined} onSave={vi.fn()} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
     </QueryClientProvider>,
   )
   const ago = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
@@ -107,5 +107,45 @@ describe('campaign editor', () => {
     const end = screen.getByTestId<HTMLInputElement>('offer-end-input')
     expect(days(end.min, today())).toBe(7)
     expect(days(end.max, today())).toBe(15)
+  })
+})
+
+describe('the computer editor asks for the right things by kind (founder 2026-12-29)', () => {
+  it('a camp: dates, place and price', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OfferEditor offer={null} initial={{ ...EMPTY_OFFER, objective: 'ask' }} brandName="Northline" userId="u1" saving={null} kind={{ status: 'ok', value: 'camp' }} onKindChange={() => undefined} onSave={vi.fn()} need={null} onNeedChange={() => undefined} onCancel={() => undefined} layout="desktop" />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByLabelText('About the camp').getAttribute('placeholder')).toContain('€450')
+    expect(screen.getByPlaceholderText('Summer camp in Antwerp')).toBeTruthy()
+    expect(document.body.textContent).toContain('Say the dates, the place, the full price, what it includes and the refund terms.')
+    expect(document.body.textContent).toContain('A real photo of the camp or the place.')
+  })
+
+  it('a long camp switched to the brand keeps its text and is not published; a draft keeps it, up to 2,000', () => {
+    const onSave = vi.fn()
+    const open = (value: 'camp' | 'brand', words: string) => {
+      cleanup(); onSave.mockClear()
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <OfferEditor offer={null} initial={{ ...EMPTY_OFFER, objective: 'ask', title: 'Camp', body: words, image_url: 'https://cdn.example.com/k.jpg', everywhere: true, roles: ['player'], ends_at: new Date(Date.now() + 10 * 86_400_000).toISOString() }} brandName="Northline" userId="u1" saving={null} kind={{ status: 'ok', value }} onKindChange={() => undefined} onSave={onSave} onCancel={() => undefined} need="gear" onNeedChange={() => undefined} layout="desktop" />
+        </QueryClientProvider>,
+      )
+      expect(screen.getByLabelText<HTMLTextAreaElement>(/About the camp|What you can|What/).value).toBe(words)
+    }
+    const words = 'x'.repeat(500)
+    open('camp', words)
+    fireEvent.click(screen.getByTestId('offer-send'))
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ body: words }), true)
+    open('brand', words)
+    expect(screen.getByTestId('body-counter')).toHaveTextContent('500/140')
+    fireEvent.click(screen.getByTestId('offer-send'))
+    expect(onSave).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ body: words }), false)
+    open('camp', 'x'.repeat(2001))
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    expect(onSave).not.toHaveBeenCalled()
   })
 })

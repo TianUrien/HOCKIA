@@ -1,3 +1,4 @@
+import { forgetAllOwnTexts } from '@/lib/ownTextStore'
 import { create } from 'zustand'
 import { clearCachedThreads } from '@/lib/chatThreadCache'
 import { forgetSessionMemory } from '@/lib/sessionMemory'
@@ -431,7 +432,7 @@ const clearLocalSession = async (reason: string, options?: ClearSessionOptions) 
     const uploads = useUploadManager.getState().uploads
     for (const entry of Object.values(uploads)) {
       try {
-        entry.tusUpload?.abort(true)
+        entry.transfer?.stop()
       } catch {
         /* best-effort */
       }
@@ -486,6 +487,8 @@ const clearLocalSession = async (reason: string, options?: ClearSessionOptions) 
       // Unfinished profile / onboarding / role drafts can hold a date of
       // birth or nationality: they must not stay on a shared device either.
       clearPersonalDraftsOnDevice()
+      // The other text of an opportunity draft (the person's own words) goes with them.
+      forgetAllOwnTexts()
     } catch (storageError) {
       logger.error('[AUTH_STORE] Failed to remove cached session from storage', { storageError })
     }

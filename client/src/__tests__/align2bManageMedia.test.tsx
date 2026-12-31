@@ -3,7 +3,7 @@
  * brand-soft card with the short copy; "Add photo" is a Secondary button; the
  * section actions are links.
  */
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -34,7 +34,9 @@ vi.mock('@/hooks/useProfileVideos', () => ({ useProfileVideos: () => ({ videos: 
 vi.mock('@/hooks/useFullGameVideos', () => ({ useFullGameVideos: () => ({ videos: [], isLoading: false, error: null, refetch: vi.fn(), addVideo: vi.fn(), updateVideo: vi.fn(), deleteVideo: vi.fn() }) }))
 vi.mock('@/hooks/useGalleryPhotos', () => ({ useGalleryPhotos: () => ({ photos: media.photos, loading: false, busy: false, add: vi.fn(), remove: vi.fn(), reorder: vi.fn() }) }))
 vi.mock('@/hooks/useProfileScrollData', () => ({ clearProfileScrollCache: vi.fn() }))
-vi.mock('@/components/media/UploadVideoModal', () => ({ default: () => null }))
+interface UploadProps { onUploaded: (id: string, info: unknown) => void; onProcessed: (r: { videoId: string; status: string }) => void }
+const upload = vi.hoisted(() => ({ props: null as unknown }))
+vi.mock('@/components/media/UploadVideoModal', () => ({ default: (props: unknown) => { upload.props = props; return null } }))
 vi.mock('@/components/FullGameVideoFormModal', () => ({ default: () => null }))
 vi.mock('@/components/home/MediaLightbox', () => ({ MediaLightbox: () => null }))
 vi.mock('@/components/ConfirmActionModal', () => ({ default: () => null }))
@@ -68,6 +70,22 @@ describe('ManageMediaScreen', () => {
     const reorder = screen.getByRole('button', { name: 'Reorder' })
     expect(reorder.className).toContain('text-hockia-primary')
     expect(reorder.className).not.toContain('bg-')
+  })
+
+  it('a video just sent is in the list while it is prepared, and says so if it fails', () => {
+    const view = renderScreen()
+    const props = () => upload.props as UploadProps
+    act(() => props().onUploaded('v9', { title: 'Semi final', file: new File(['x'], 'a.mp4'), kind: 'full_match', visibility: 'recruiters' }))
+    expect(screen.getByText('Semi final')).toBeInTheDocument()
+    expect(screen.getByText('Processing…')).toBeInTheDocument()
+    expect(screen.queryByTestId('media-full-match-empty')).toBeNull()
+    act(() => props().onProcessed({ videoId: 'v9', status: 'errored' }))
+    expect(screen.getByText('Processing failed. Try re-uploading')).toBeInTheDocument()
+    media.videos = [{ id: 'v9', title: 'Semi final', kind: 'full_match', visibility: 'recruiters', durationSeconds: 40 }]
+    view.rerender(<MemoryRouter><ManageMediaScreen profileId="u1" onBack={vi.fn()} /></MemoryRouter>)
+    expect(screen.getAllByText('Semi final')).toHaveLength(1)
+    expect(screen.queryByText('Processing failed. Try re-uploading')).toBeNull()
+    media.videos = []
   })
 
   it('the photo grid keeps the owner order it was given', () => {

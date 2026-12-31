@@ -32,7 +32,15 @@ describe.each([['America/Argentina/Buenos_Aires', 31], ['America/Los_Angeles', 3
   it('a date-only value keeps its day', () => {
     expect(shortDayOf('2026-09-01', NOW)).toBe('1 Sep')
     expect(shortDayOf('2026-12-31', NOW)).toBe('31 Dec')
-    expect(openRoleLine({ startDate: '2026-09-01', durationText: '7' })).toBe('Open opportunity, from 1 Sep, 7 months')
+    // openRoleLine reads the clock, and a day in another year carries its year ("1 Sep 2026").
+    // Without a fixed clock this line broke the moment each zone reached 2027 (CI, 2026-12-31).
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+    try {
+      expect(openRoleLine({ startDate: '2026-09-01', durationText: '7' })).toBe('Open opportunity, from 1 Sep, 7 months')
+      expect(openRoleLine({ startDate: '2027-02-01', durationText: '7' })).toBe('Open opportunity, from 1 Feb 2027, 7 months')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a role starting on the first of the month shows that month', () => {

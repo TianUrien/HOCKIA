@@ -47,6 +47,7 @@ export function ApplicationSent({ clubName, identity, roleLine, onClose }: Appli
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
       .eq('kind', 'full_match')
+      .eq('status', 'ready')
       .then(({ count, error }) => {
         if (cancelled || error) return
         setFullMatchCount((count ?? 0) + linkCount)

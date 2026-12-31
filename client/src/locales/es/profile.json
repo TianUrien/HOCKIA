@@ -963,7 +963,10 @@
       "playsAt": "Juega en",
       "available": "Disponibilidad",
       "brandAthlete": "Deportista de {{brand}} ✓",
-      "videosClubsOnly": "Los videos se comparten con clubes"
+      "videosClubsOnly": "Los videos se comparten con clubes",
+      "otherSpecializations_one": "Otra especialidad",
+      "otherSpecializations_other": "Otras especialidades",
+      "otherSpecializations_many": "Otras especialidades"
     },
     "videos": {
       "title": "Videos",
@@ -1305,7 +1308,8 @@
     "coachFallback": "Entrenador/a",
     "anyCategory": "Cualquier categoría",
     "currentRole": "{{role}}, rol actual",
-    "openToCoach": "Disponible para entrenar"
+    "openToCoach": "Disponible para entrenar",
+    "alsoSpecializations": "También: {{list}}"
   },
   "keyFactsGrid": {
     "euTag": "Pasaporte de la UE",

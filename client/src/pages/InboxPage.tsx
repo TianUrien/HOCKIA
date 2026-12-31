@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Pencil } from 'lucide-react'
 import { Header, NewMessageModal } from '@/components'
 import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
+import { HeaderBell } from '@/components/nav/HeaderBell'
+import { StatusBarStrip } from '@/components/nav/StatusBarStrip'
 import { LargeTitleBar } from '@/components/ui/LargeTitleBar'
 import { IconButton } from '@/components/ui/IconButton'
 import { InboxMessages } from '@/components/inbox/InboxMessages'
@@ -20,6 +22,11 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { isInboxSegment, inboxSegmentPath, useRefreshInboxEdges, type InboxSegment } from '@/lib/inboxSegments'
 import MessagesPage from '@/pages/MessagesPage'
 import { useInboxT } from '@/i18n/ns/inbox'
+import { useCommonT } from '@/i18n/ns/common'
+import { BackGlyph } from '@/components/ui/BackGlyph'
+import { campsPageOn } from '@/lib/campsSwitch'
+import { registerDetailBack } from '@/lib/edgeBack'
+import { hasEarlierScreen } from '@/lib/nativeBack'
 
 /**
  * /inbox — formerly the fourth tab (Figma 03 Player, 00 Architecture decision 2).
@@ -67,7 +74,7 @@ function PhoneMessages() {
     <div className="flex-1 bg-white">
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24" data-testid="messages-root">
-        <LargeTitleBar className="pb-3" title={t('page.messagesTitle')} leading={<DrawerAvatarButton />} trailing={newMessageButton} />
+        <LargeTitleBar className="pb-3" title={t('page.messagesTitle')} leading={<DrawerAvatarButton />} trailing={<span className="mr-[4px] flex items-center"><HeaderBell />{newMessageButton}</span>} />
         <PushNudgeRow />
         <InboxMessages onCompose={() => setComposeOpen(true)} />
       </main>
@@ -84,14 +91,17 @@ function PhoneActivity() {
   // One read of the requests for the block and for hiding their duplicate notification rows.
   const requests = useInboxRequests()
   const pendingIds = usePendingRequestIds(requests)
+  // Camps & brands on: the bell opens this, so it has an arrow back and no menu (founder 2026-12-28).
+  const inner = campsPageOn()
   return (
     <div className="flex-1 bg-white">
       <Header mobileHidden />
       <main className="mx-auto max-w-2xl pb-24 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-24" data-testid="activity-root">
+        {inner && <StatusBarStrip />}
         <LargeTitleBar
           className="pb-3"
           title={t('page.activityTitle')}
-          leading={<DrawerAvatarButton />}
+          leading={inner ? <BackFromActivity /> : <DrawerAvatarButton />}
           trailing={<HockiaAiButton onClick={() => showAi('header')} testId="activity-hockia-ai" className="mr-1" />}
         />
         <PushNudgeRow />
@@ -105,6 +115,22 @@ function PhoneActivity() {
         />
       </main>
     </div>
+  )
+}
+
+/** Back to the page the bell was tapped on; opened from a push or a link, Home. */
+function BackFromActivity() {
+  const t = useCommonT()
+  const navigate = useNavigate()
+  const back = () => (hasEarlierScreen(false) ? navigate(-1) : navigate('/home', { replace: true }))
+  // The iPhone edge swipe goes back the same way as the arrow.
+  const backRef = useRef(back)
+  backRef.current = back
+  useEffect(() => registerDetailBack(() => backRef.current(), () => (hasEarlierScreen(false) ? -1 : null)), [])
+  return (
+    <IconButton label={t('detailNav.back')} onClick={back} className="-ml-1" data-testid="activity-back">
+      <BackGlyph className="h-6 w-6" strokeWidth={1.75} />
+    </IconButton>
   )
 }
 

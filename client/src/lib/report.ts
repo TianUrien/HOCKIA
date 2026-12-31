@@ -26,15 +26,19 @@ export function reportThanks(): string {
   return tInbox('safety.report.thanks')
 }
 
-/** `label` is the English text stored with the report for admins (buildReportPayload);
+/** Every value must be accepted by user_reports (user_reports_category_check)
+ *  before a screen offers it: an unknown one makes the report fail.
+ *  `label` is the English text stored with the report for admins (buildReportPayload);
  *  the sheet shows reportReasonLabel(value) instead. */
 export const REPORT_REASONS = [
   { value: 'spam', label: 'Spam or scam' },
+  { value: 'money_request', label: 'Asked for money' },
   { value: 'impersonation', label: 'Fake account or impersonation' },
   { value: 'harassment', label: 'Harassment or bullying' },
   { value: 'inappropriate_content', label: 'Inappropriate content' },
   { value: 'hate_speech', label: 'Hate speech' },
   { value: 'violence', label: 'Violence or threats' },
+  { value: 'minor_involved', label: 'Someone under 18 is involved' },
   { value: 'misinformation', label: 'False information' },
   { value: 'other', label: 'Something else' },
 ] as const
@@ -45,11 +49,13 @@ export type ReportReason = (typeof REPORT_REASONS)[number]['value']
 export function reportReasonLabel(reason: ReportReason): string {
   switch (reason) {
     case 'spam': return tInbox('safety.report.reasons.spam')
+    case 'money_request': return tInbox('safety.report.reasons.moneyRequest')
     case 'impersonation': return tInbox('safety.report.reasons.impersonation')
     case 'harassment': return tInbox('safety.report.reasons.harassment')
     case 'inappropriate_content': return tInbox('safety.report.reasons.inappropriateContent')
     case 'hate_speech': return tInbox('safety.report.reasons.hateSpeech')
     case 'violence': return tInbox('safety.report.reasons.violence')
+    case 'minor_involved': return tInbox('safety.report.reasons.minorInvolved')
     case 'misinformation': return tInbox('safety.report.reasons.misinformation')
     default: return tInbox('safety.report.reasons.other')
   }

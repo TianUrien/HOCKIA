@@ -45,7 +45,7 @@ export interface MemberOfferDetail extends MemberOffer {
   promo_code?: string | null
 }
 
-export type OfferSurface = 'home' | 'home_rail' | 'hockia_ai' | 'brands_tab' | 'offer_detail' | 'marketplace' | 'need_page' | 'moment_sheet'
+export type OfferSurface = 'home' | 'home_rail' | 'hockia_ai' | 'brands_tab' | 'offer_detail' | 'marketplace' | 'need_page' | 'moment_sheet' | 'camps_page'
 export type DismissReason = 'not_for_me' | 'already_have' | 'wrong_country' | 'too_many' | 'hide_brand'
 
 // Labels are read on each use (the language is not known when this module loads).

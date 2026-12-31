@@ -145,8 +145,11 @@ describe('Decline with a kind note (?decline=1)', () => {
     const rect = (bottom: number) => ({ top: bottom - 30, bottom, left: 0, right: 0, width: 0, height: 30, x: 0, y: 0, toJSON: () => ({}) })
     bar.getBoundingClientRect = () => rect(96) as DOMRect
     name.getBoundingClientRect = () => rect(40) as DOMRect
-    act(() => { document.dispatchEvent(new Event('scroll')) })
-    expect(bar.getAttribute('aria-hidden')).toBe('false')
+    // Again until it is heard: the screen starts listening after its own effects, late on a slow runner.
+    await waitFor(() => {
+      act(() => { document.dispatchEvent(new Event('scroll')) })
+      expect(bar.getAttribute('aria-hidden')).toBe('false')
+    })
     expect(bar.hasAttribute('inert')).toBe(false)
     expect(screen.getByTestId('review-top-bar-back')).toBeInTheDocument()
 

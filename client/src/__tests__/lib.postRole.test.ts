@@ -223,3 +223,18 @@ describe('organisation (coaches posting on behalf of a club)', () => {
     expect(draftFromRow({ id: 'r2' } as unknown as Vacancy).organizationName).toBe('')
   })
 })
+
+describe('the two check screens say the same facts (design, 2026-12-31)', () => {
+  it('pay comes before the package, and nothing is said when neither is set', async () => {
+    const { offerPackageLine } = await import('@/lib/postRoleAi')
+    expect(offerPackageLine({ pay: 'paid', benefits: ['housing', 'flights'] })).toBe('Paid, Housing, Flights')
+    expect(offerPackageLine({ pay: null, benefits: ['housing'] })).toBe('Housing')
+    expect(offerPackageLine({ pay: null, benefits: [] })).toBeNull()
+  })
+  it('the passport answer is said in words, and not at all when anyone can apply', async () => {
+    const { passportLine } = await import('@/lib/postRoleAi')
+    expect(passportLine({ euPassport: true, visaOk: false })).toBe('EU passport required')
+    expect(passportLine({ euPassport: false, visaOk: true })).toBe('EU passport or a visa to work')
+    expect(passportLine({ euPassport: false, visaOk: false })).toBeNull()
+  })
+})

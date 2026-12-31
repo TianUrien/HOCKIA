@@ -60,7 +60,7 @@ export interface UpdateBrandInput {
 let lastBrand: { userId: string; brand: BrandDetail } | null = null
 
 export function useMyBrand(): UseMyBrandResult {
-  const { user, profile } = useAuthStore()
+  const { user, profile, refreshProfile } = useAuthStore()
   const cached = user && lastBrand?.userId === user.id ? lastBrand.brand : null
   const [brand, setBrand] = useState<BrandDetail | null>(cached)
   const [isLoading, setIsLoading] = useState(!cached)
@@ -168,6 +168,8 @@ export function useMyBrand(): UseMyBrandResult {
         if (data.logo_url) profileUpdate.avatar_url = data.logo_url
         if (Object.keys(profileUpdate).length > 0) {
           await supabase.from('profiles').update(profileUpdate).eq('id', user.id)
+          // The menu and the top bar read the name and picture from the signed-in profile.
+          void refreshProfile()
         }
       }
 
@@ -182,7 +184,7 @@ export function useMyBrand(): UseMyBrandResult {
         error: err instanceof Error ? err.message : tBrands('hookErrors.myBrandUpdate'),
       }
     }
-  }, [fetchMyBrand, user])
+  }, [fetchMyBrand, refreshProfile, user])
 
   useEffect(() => {
     fetchMyBrand()

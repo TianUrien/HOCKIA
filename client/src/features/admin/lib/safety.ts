@@ -2,8 +2,8 @@
  * Seguridad (new admin portal, slice A part 2): the page's data and its words.
  *
  * Rules (admin-portal spec, founder approved 2026-12-24):
- *  - a serious report (harassment, hate speech, violence, impersonation) has a
- *    24 hour target, the rest 3 days; internal targets only;
+ *  - a serious report (harassment, hate speech, violence, impersonation, asked
+ *    for money, someone under 18) has a 24 hour target, the rest 3 days; internal targets only;
  *  - a block that could not be read is null and the page says so, never 0;
  *  - no names, no message text and no birth dates on the main page;
  *  - the portal says "reporte", like the members' app.
@@ -32,7 +32,7 @@ export interface SafetyData {
   } | null
   totals: { takedowns_90d: number; frozen_minors: number; waitlist: number; terms_version: string | null; terms_not_accepted: number } | null
   controls: { publishers_open: number; publishers_unverified: number; left_bad_experience_90d: number } | null
-  legal: { reviewed: number; reviewed_in_time: number; median_review_hours: number | null; violence_reports: number; reports_total: number } | null
+  legal: { reviewed: number; reviewed_in_time: number; median_review_hours: number | null; violence_reports: number; minor_reports?: number; reports_total: number } | null
 }
 
 /** Read on its own: it scans the events table and must not lose the page. */
@@ -72,10 +72,12 @@ export const UNREAD = 'No se pudo leer'
 const CATEGORY: Record<string, string> = {
   harassment: 'Acoso',
   spam: 'Spam',
+  money_request: 'Pidió dinero',
   inappropriate_content: 'Contenido inapropiado',
   impersonation: 'Se hace pasar por otra persona',
   hate_speech: 'Discurso de odio',
   violence: 'Amenaza o violencia',
+  minor_involved: 'Involucra a alguien menor de 18',
   misinformation: 'Información falsa',
   other: 'Otro motivo',
 }
@@ -275,7 +277,7 @@ export function legalTotals(d: SafetyData, shared: SharedDevices | null): string
     lines.push(`Revisados a tiempo: ${d.legal.reviewed === 0 ? 'Ninguno revisado' : `${n(d.legal.reviewed_in_time)} de ${n(d.legal.reviewed)}`}`)
     lines.push(`Tiempo típico para revisar un reporte: ${d.legal.median_review_hours === null ? 'Ninguno revisado' : `${n(d.legal.median_review_hours)} horas`}`)
     lines.push(`Reportes por amenaza o violencia: ${n(d.legal.violence_reports)}`)
-    lines.push('Los reportes sobre menores o pedidos de dinero no tienen motivo propio. Pueden estar en cualquier otro.')
+    lines.push(`Reportes que dicen que hay un menor: ${value(d.legal.minor_reports)}`)
   } else {
     lines.push(`Reportes revisados: ${UNREAD}`)
   }

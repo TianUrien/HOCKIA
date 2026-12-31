@@ -44,8 +44,9 @@ export function Chip({ tone, against, empty = against === 'goal' ? 'Pocos casos'
   )
 }
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`min-w-0 rounded-[20px] border border-[#E6E6EB] bg-white px-5 py-5 sm:px-6 sm:py-[22px] ${className}`}>{children}</section>
+/** `spot`: its address in lib/portalMap.ts, so the search can open the page at this card. */
+export function Card({ children, className = '', spot }: { children: ReactNode; className?: string; spot?: string }) {
+  return <section data-portal-spot={spot} className={`min-w-0 rounded-[20px] border border-[#E6E6EB] bg-white px-5 py-5 sm:px-6 sm:py-[22px] ${className}`}>{children}</section>
 }
 
 /**
@@ -336,9 +337,9 @@ export function Judged({ value, tone }: { value: string; tone: Verdict | null })
 }
 
 /** Card with its grey label, a sentence and the "i". */
-export function TitledCard({ label, title, explanation, chip, children }: { label: string; title?: string; explanation: Explanation; chip?: ReactNode; children: ReactNode }) {
+export function TitledCard({ label, title, explanation, chip, children, spot }: { label: string; title?: string; explanation: Explanation; chip?: ReactNode; children: ReactNode; spot?: string }) {
   return (
-    <Card>
+    <Card spot={spot}>
       <div className="flex min-h-[44px] items-center gap-3">
         <h2 className="flex-1 py-2 text-[15.5px] font-semibold leading-snug text-[#5B5B66]">{label}</h2>
         {chip}
@@ -510,10 +511,10 @@ export function InfoButton({ explanation }: { explanation: Explanation }) {
 }
 
 /** A card whose numbers could not be read. Never a zero. */
-export function Unread({ label }: { label: string }) {
+export function Unread({ label, spot }: { label: string; spot?: string }) {
   return (
-    <Card>
-      <div className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</div>
+    <Card spot={spot}>
+      <h2 className="text-[15.5px] font-semibold text-[#5B5B66]">{label}</h2>
       <p className="mt-2 text-[21px] font-bold leading-snug tracking-[-0.015em] text-[#17171C]">No se pudo calcular</p>
       <p className="mt-1 text-[15.5px] text-[#5B5B66]">Vuelve a intentar en unos minutos.</p>
     </Card>

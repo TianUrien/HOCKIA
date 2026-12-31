@@ -9,6 +9,7 @@ import { BackGlyph } from '@/components/ui/BackGlyph'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { chipTone } from '@/components/ui/chipClasses'
 import { fieldInput, fieldLabel, fieldLabelRow, fieldOptionalTag } from '@/components/ui/fieldClasses'
+import { BodyField } from './BodyField'
 import { HockiaAiButton } from '@/components/hockiaAi/HockiaAiButton'
 import { useAiScreen } from '@/components/hockiaAi/useAiScreen'
 import { useHockiaAiSheet, type AiFillResult } from '@/components/hockiaAi/hockiaAiSheetStore'
@@ -16,7 +17,8 @@ import { useToastStore } from '@/lib/toast'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { useBrandsT } from '@/i18n/ns/brands'
 import {
-  OFFER_BODY_MAX,
+  OFFER_BODY_MAX_DRAFT,
+  offerBodyMax,
   OFFER_OBJECTIVES,
   OFFER_PERK_MAX,
   OFFER_ROLES,
@@ -34,6 +36,8 @@ import {
 } from '@/lib/brandOffers'
 import { draftCampaign } from '@/lib/campaignDraft'
 import { formFillToast } from '@/lib/postRoleAi'
+import { KindPicker } from '@/components/camps/KindPicker'
+import { editorTexts, kindProblem, needByKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { NEEDS, needLabel, type Need } from '@/lib/marketplace'
 import {
   audienceEmpty,
@@ -84,6 +88,9 @@ interface CampaignStepsProps {
   /** Publish (or publish changes); the page shows the limit sheet and the toast. */
   onPublish: (id: string | null, fields: OfferFields, need: Need | null) => void
   onCancel: () => void
+  /** What it promotes. */
+  kind: KindState
+  onKindChange: (kind: PostKind, draftId: string | null) => void
   /** A campaign Hockia AI drafted: opens on "Check your campaign" (slice 6, export 7). */
   aiCheck?: boolean
 }
@@ -101,7 +108,7 @@ const AUTOSAVE_MS = 1200
 const CAMPAIGN_STEP_OF: Partial<Record<keyof OfferFields, CampaignStep>> = { objective: 1, title: 2, body: 2, perk: 2, promo_code: 2, roles: 3, everywhere: 3, country_ids: 3 }
 const CAMPAIGN_FILL_KEYS: (keyof OfferFields)[] = ['objective', 'title', 'body', 'perk', 'promo_code', 'roles', 'everywhere', 'country_ids']
 
-export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, userId, offers, savedNeed, publishing, saveDraft, onPublish, onCancel, aiCheck = false }: CampaignStepsProps) {
+export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, userId, offers, savedNeed, publishing, saveDraft, onPublish, onCancel, kind, onKindChange, aiCheck = false }: CampaignStepsProps) {
   const t = useBrandsT()
   const addToast = useToastStore((s) => s.addToast)
   const showAi = useHockiaAiSheet((s) => s.show)
@@ -136,6 +143,8 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     if (isChange || !fields.objective || saving.current) return
     const snapshot = JSON.stringify(fields)
     if (snapshot === lastSaved.current) return
+    // More than a draft can hold: the box says so, and it saves again once shortened.
+    if ((fields.body ?? '').trim().length > OFFER_BODY_MAX_DRAFT) { setSaveState('idle'); return }
     saving.current = true
     setSaveState('saving')
     try {
@@ -159,21 +168,33 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   // ── Where members find it (need inference, founder decision 2) ───────────
   const needText = `${(f.title ?? '').trim()}\n${(f.body ?? '').trim()}`
   const findNeed = useCallback(async () => {
-    if (need.byBrand || need.text === needText || needText.trim().length < 3) return
+    if (need.byBrand || needByKind(kind.value) || need.text === needText || needText.trim().length < 3) return
     setNeed((n) => ({ ...n, status: 'finding', text: needText }))
     const res = await inferCampaignNeed(f.title ?? '', f.body ?? '').catch(() => ({ need: null }))
     trackDbEvent('hockia_ai_campaign_need', undefined, undefined, { result: res.need ? 'need' : 'none' })
     setNeed((n) => (n.byBrand ? n : { status: 'done', need: res.need, byBrand: false, text: needText }))
-  }, [need.byBrand, need.text, needText, f.title, f.body])
+  }, [need.byBrand, need.text, needText, f.title, f.body, kind.value])
   // Each arrival at step 3 asks again while the need is still Hockia's, so it follows the latest words (UX 2026-12-12).
   useEffect(() => { if (step === 3) void findNeed() }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
+  // What it is decides before Hockia AI's guess; the brand's own choice, before both.
+  const byKind = needByKind(kind.value)
+  const shownNeed = need.byBrand ? need.need : byKind ?? need.need
+  const pickKind = (k: PostKind) => {
+    // A saved section that only followed the old kind follows the new one ('' = saved, not chosen here).
+    if (need.byBrand && need.text === '' && need.need === byKind) setNeed({ status: 'idle', need: null, byBrand: false, text: '' })
+    onKindChange(k, isChange ? null : draftId)
+  }
   const pickNeed = (n: Need) => { setNeed({ status: 'done', need: n, byBrand: true, text: needText }); setNeedOpen(false) }
 
   // ── Steps and what is missing ─────────────────────────────────────────────
   // Waiting or failed counts as missing: Publish lists it with the rest (UX 2026-12-12).
-  const needForCheck = need.need
-  const problems = useMemo(() => stepProblems(f, step, { liveAt: anchor, openToPartners, need: needForCheck }), [f, step, anchor, openToPartners, needForCheck])
+  const needForCheck = shownNeed
+  const kindMissing = kindProblem(kind)
+  const bodyMax = offerBodyMax(f.objective, kind.value)
+  const problems = useMemo(() => stepProblems(f, step, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing, bodyMax }), [f, step, anchor, openToPartners, needForCheck, kindMissing, bodyMax])
   const shownProblems: StepProblem[] = shown[step] ? problems : []
+  // A kind that could not be read is not something to add: its own box says it.
+  const listed = shownProblems.filter((p) => p.field !== 'kind' || kind.status === 'ok')
   const errorFor = (field: StepField) => shownProblems.filter((p) => p.field === field).map((p) => p.message)
   const next = () => {
     if (problems.length) { setShown((s) => ({ ...s, [step]: true })); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
@@ -185,7 +206,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   const publish = () => {
     // Every step, so an Edit from the summary that broke step 2 is caught too.
     for (const s of [1, 2, 3] as CampaignStep[]) {
-      if (stepProblems(f, s, { liveAt: anchor, openToPartners, need: needForCheck }).length) {
+      if (stepProblems(f, s, { liveAt: anchor, openToPartners, need: needForCheck, kind: kindMissing, bodyMax }).length) {
         setShown((x) => ({ ...x, [s]: true }))
         setChecking(false)
         setStep(s)
@@ -196,8 +217,10 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
     // A draft goes live now: its window starts today (the server's rule).
     const days = runsFor(f, anchor) ?? 14
     const fields = isChange ? f : { ...f, starts_at: null, ends_at: endForRun(new Date(), days) }
-    onPublish(draftId, fields, need.need)
+    onPublish(draftId, fields, shownNeed)
   }
+
+  const kindQuestion = (legend: 'section' | 'hidden') => <KindPicker kind={kind} legend={legend} invalid={errorFor('kind').length > 0} onChange={pickKind} />
 
   // ── Fields ────────────────────────────────────────────────────────────────
   const pickObjective = (o: OfferObjective) => setF((prev) => ({
@@ -360,7 +383,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   const placeText = !f.everywhere && f.country_ids.length ? names(f.country_ids).join(', ') : t('offerEditor.everywhere')
 
   const claim = unprovableClaim(`${f.title ?? ''} ${f.body ?? ''}`)
-  const objKey = f.objective ?? 'offer'
+  const texts = editorTexts(f.objective, kind.value)
   const hint = (id: string, text: string, errors: string[] = []) => (
     errors.length
       ? <p className="mt-1.5 text-caption text-status-danger">{errors.join(' ')}</p>
@@ -368,7 +391,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
   )
   const focusProps = (id: string) => ({ onFocus: () => setFocus(id), onBlur: () => setFocus((x) => (x === id ? null : x)) })
   const headTitle = isChange ? t('offerEditor.titleEdit') : t('offerEditor.titleNew')
-  const stepTitle = checkView ? t('campaignSteps.check.title') : { 1: t('campaignSteps.step1Title'), 2: t('campaignSteps.step2Title'), 3: t('campaignSteps.step3Title') }[step]
+  const stepTitle = checkView ? t('campaignSteps.check.title') : { 1: t('camps.kindLegend'), 2: t('campaignSteps.step2Title'), 3: t('campaignSteps.step3Title') }[step]
   const countryNames = names(f.country_ids)
 
   return (
@@ -406,13 +429,12 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         <h1 className="font-display text-[28px] font-bold leading-[1.15] tracking-[-0.02em] text-ink-1">{stepTitle}</h1>
 
         {aiBanner && aiBanner.step === step && !checkView ? <AiFilledBanner count={aiBanner.count} here={aiBanner.here} kept={aiBanner.kept} /> : null}
-        {step === 1 && filledNow.has('objective') ? <AiFilledMark /> : null}
 
-        {shownProblems.length ? (
+        {listed.length ? (
           <div role="alert" className="rounded-[14px] bg-status-danger-soft px-4 py-3" data-testid="campaign-missing">
-            <p className="text-row font-semibold text-status-danger">{t('campaignSteps.missingTitle', { count: shownProblems.length })}</p>
+            <p className="text-row font-semibold text-status-danger">{t('campaignSteps.missingTitle', { count: listed.length })}</p>
             <ul className="mt-1 list-disc pl-5 text-row text-ink-1">
-              {shownProblems.map((p) => <li key={p.message}>{p.message}</li>)}
+              {listed.map((p) => <li key={p.message}>{p.message}</li>)}
             </ul>
           </div>
         ) : null}
@@ -423,17 +445,18 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
               <Sparkles className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
               {t('campaignSteps.check.pill')}
             </span>
+            {kindQuestion('section')}
             <CheckCard title={t('campaignSteps.check.campaignCard')} edit={t('campaignSteps.edit')} onEdit={() => { setChecking(false); setStep(2) }} testId="campaign-check-campaign">
               <CheckRow label={t('campaignSteps.check.goal')} value={cardSummary(f)} />
               <CheckRow label={t('offerEditor.titleLabel')} value={f.title ?? ''} />
-              <CheckRow label={t('campaignSteps.check.membersGet')} value={f.body ?? ''} />
+              <CheckRow label={texts.bodyLabel} value={f.body ?? ''} />
               {f.objective === 'offer' && (f.perk ?? '').trim() ? <CheckRow label={t('campaignSteps.check.perk')} value={(f.perk ?? '').trim()} /> : null}
             </CheckCard>
             <CheckCard title={t('campaignSteps.check.whoCard')} edit={t('campaignSteps.edit')} onEdit={() => setChecking(false)} testId="campaign-check-who">
               <CheckRow label={t('campaignSteps.check.where')} value={placeText} />
               <CheckRow label={t('campaignSteps.check.who')} value={roleNames.join(', ')} />
               <CheckRow label={t('campaignSteps.runsFor')} value={runs === 7 ? t('campaignSteps.oneWeek') : t('campaignSteps.twoWeeks')} />
-              {need.need ? <CheckRow label={t('campaignSteps.check.foundIn')} value={needLabel(need.need)} /> : null}
+              {shownNeed ? <CheckRow label={t('campaignSteps.check.foundIn')} value={needLabel(shownNeed)} /> : null}
             </CheckCard>
             <section ref={ownRef} className={cn('scroll-mt-24 space-y-3 rounded-[20px] p-4', ownMissing ? 'bg-status-warning-soft' : 'bg-surface-subtle')} data-testid="campaign-check-own" data-state={ownMissing ? 'missing' : 'done'}>
               {ownMissing ? (
@@ -444,10 +467,10 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
               ) : (
                 <p className="text-body font-semibold text-ink-1">{needsLink ? t('campaignSteps.check.ownDoneTwo') : t('campaignSteps.check.ownDoneOne')}</p>
               )}
-              <PhotoField url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
+              <PhotoField hint={texts.photoHint} url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
               {needsLink ? (
                 <div>
-                  <label htmlFor="campaign-check-link" className={fieldLabel}>{t('campaignSteps.linkLabel')}</label>
+                  <label htmlFor="campaign-check-link" className={fieldLabel}>{byKind ? t('campaignSteps.websiteLabel') : t('campaignSteps.linkLabel')}</label>
                   <input id="campaign-check-link" type="url" inputMode="url" autoCapitalize="none" value={f.link_url ?? ''} placeholder={t('offerEditor.linkPlaceholder')} onChange={(e) => set('link_url', e.target.value)} className={cn(fieldInput, 'bg-white')} data-testid="campaign-check-link" />
                 </div>
               ) : null}
@@ -457,6 +480,9 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
 
         {step === 1 ? (
           <div className="space-y-3">
+            {kindQuestion('hidden')}
+            <h2 className="pt-5 font-display text-[28px] font-bold leading-[1.15] tracking-[-0.02em] text-ink-1">{t('campaignSteps.step1Title')}</h2>
+            {filledNow.has('objective') ? <AiFilledMark /> : null}
             <div role="radiogroup" aria-label={t('offerEditor.objectiveLabel')} className="space-y-3">
               {OFFER_OBJECTIVES.map((o) => {
                 const on = f.objective === o.value
@@ -491,17 +517,24 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         {step === 2 ? (
           <div className="space-y-6">
             <div>
-              <PhotoField url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
+              <PhotoField hint={texts.photoHint} url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
             </div>
             <div>
               <label htmlFor="campaign-title" className={fieldLabel}>{t('offerEditor.titleLabel')}{markFor('title')}</label>
-              <input id="campaign-title" value={f.title ?? ''} maxLength={OFFER_TITLE_MAX + 20} placeholder={t(`offerEditor.titlePlaceholders.${objKey}`)} onChange={(e) => set('title', e.target.value)} className={cn(fieldInput, errorFor('card').length && !(f.title ?? '').trim() ? 'ring-status-danger' : '')} {...focusProps('title')} data-testid="campaign-title" />
+              <input id="campaign-title" value={f.title ?? ''} maxLength={OFFER_TITLE_MAX + 20} placeholder={texts.title} onChange={(e) => set('title', e.target.value)} className={cn(fieldInput, errorFor('card').length && !(f.title ?? '').trim() ? 'ring-status-danger' : '')} {...focusProps('title')} data-testid="campaign-title" />
             </div>
             <div>
-              <label htmlFor="campaign-body" className={fieldLabel}>{f.objective === 'ask' ? t('offerEditor.bodyLabelAsk') : t('offerEditor.bodyLabel')}{markFor('body')}</label>
-              <textarea id="campaign-body" rows={3} value={f.body ?? ''} placeholder={t(`offerEditor.bodyPlaceholders.${objKey}`)} onChange={(e) => set('body', e.target.value)} className={cn(fieldInput, 'h-auto py-3')} {...focusProps('body')} data-testid="campaign-body" />
-              {claim ? <p className="mt-1.5 text-caption text-status-warning" data-testid="campaign-claim">{t('offerEditor.claimWarning', { claim })}</p> : hint('body', f.objective === 'ask' ? t('offerEditor.bodyHintAsk') : t('offerEditor.bodyHint'), errorFor('card'))}
-              <p className="mt-1 text-right text-caption text-ink-3">{(f.body ?? '').trim().length}/{OFFER_BODY_MAX}</p>
+              <label htmlFor="campaign-body" className={fieldLabel}>{texts.bodyLabel}{markFor('body')}</label>
+              <BodyField
+                id="campaign-body"
+                value={f.body ?? ''}
+                max={bodyMax}
+                placeholder={texts.body}
+                onChange={(e) => set('body', e.target.value)}
+                {...focusProps('body')}
+                data-testid="campaign-body"
+                note={claim ? <p className="mt-1.5 text-caption text-status-warning" data-testid="campaign-claim">{t('offerEditor.claimWarning', { claim })}</p> : hint('body', texts.bodyHint, errorFor('card'))}
+              />
             </div>
             {f.objective === 'offer' ? (
               <div className="space-y-4">
@@ -519,7 +552,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
             ) : null}
             <div>
               <div className={fieldLabelRow}>
-                <label htmlFor="campaign-link">{linkOptional(f.objective) ? t('campaignSteps.linkLabelOptional') : t('campaignSteps.linkLabel')}</label>
+                <label htmlFor="campaign-link">{byKind ? t('campaignSteps.websiteLabel') : linkOptional(f.objective) ? t('campaignSteps.linkLabelOptional') : t('campaignSteps.linkLabel')}</label>
                 {linkOptional(f.objective) ? <span className={fieldOptionalTag}>{t('offerEditor.optional')}</span> : null}
               </div>
               <input id="campaign-link" type="url" inputMode="url" autoCapitalize="none" value={f.link_url ?? ''} placeholder={t('offerEditor.linkPlaceholder')} onChange={(e) => set('link_url', e.target.value)} className={fieldInput} {...focusProps('link')} data-testid="campaign-link" />
@@ -541,12 +574,12 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
                 <button type="button" onClick={() => setStep(2)} className="flex h-11 shrink-0 items-center px-2 text-row font-semibold text-brand-primary" data-testid="campaign-summary-edit">{t('campaignSteps.edit')}</button>
               </div>
             </section>
-            <div className="-mt-4 flex min-h-11 items-center justify-between gap-3 px-1" data-testid="campaign-need" data-state={need.status}>
+            <div className="-mt-4 flex min-h-11 items-center justify-between gap-3 px-1" data-testid="campaign-need" data-state={byKind ? 'done' : need.status}>
               <p className={cn('text-row', errorFor('need').length ? 'text-status-danger' : 'text-ink-2')}>
-                {need.need ? t('campaignSteps.needLine', { need: needLabel(need.need) }) : t('campaignSteps.needChoose')}
+                {shownNeed ? t('campaignSteps.needLine', { need: needLabel(shownNeed) }) : t('campaignSteps.needChoose')}
               </p>
               <button type="button" onClick={() => setNeedOpen(true)} className="flex h-11 shrink-0 items-center px-1 text-row font-semibold text-brand-primary" data-testid="campaign-need-change">
-                {need.need ? t('campaignSteps.change') : t('campaignSteps.choose')}
+                {shownNeed ? t('campaignSteps.change') : t('campaignSteps.choose')}
               </button>
             </div>
 
@@ -646,6 +679,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
                 onSkip={() => answered(openQuestion.key, 'skip')}
               />
             ) : <ReviseBar onRevise={revise} testId="campaign-revise" />}
+            <p className="mb-2.5 text-caption text-ink-2" data-testid="campaign-rules">{t('offerEditor.rules')}</p>
             <Button className="h-[52px] w-full rounded-full" onClick={publish} loading={publishing} disabled={publishing || ownMissing} data-testid="offer-send">
               {t('offerEditor.publish')}
             </Button>
@@ -659,6 +693,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
           <Button className="h-[52px] w-full rounded-full" onClick={next} data-testid="campaign-continue">{t('campaignSteps.continue')}</Button>
         ) : (
           <>
+            <p className="mb-2.5 text-caption text-ink-2" data-testid="campaign-rules">{t('offerEditor.rules')}</p>
             <Button className="h-[52px] w-full rounded-full" onClick={publish} loading={publishing} disabled={publishing} data-testid="offer-send">
               {campaignSubmitCopy(offer?.status).button}
             </Button>
@@ -674,7 +709,7 @@ export function CampaignSteps({ offer, initial, brandCountryId, openToPartners, 
         </div>
         <ul className="px-2 pb-[max(env(safe-area-inset-bottom),12px)]" role="radiogroup" aria-label={t('campaignSteps.needSheetTitle')}>
           {NEEDS.map((n) => {
-            const on = need.need === n.key
+            const on = shownNeed === n.key
             return (
               <li key={n.key}>
                 <button type="button" role="radio" aria-checked={on} onClick={() => pickNeed(n.key)} className={cn('flex min-h-14 w-full items-center gap-3 rounded-[12px] px-3 py-2 text-left', on ? 'bg-brand-soft' : 'active:bg-surface-muted')} data-testid={`campaign-need-${n.key}`}>

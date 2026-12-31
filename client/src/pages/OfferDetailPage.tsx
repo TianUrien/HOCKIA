@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Check, Copy, ExternalLink, EyeOff, Info, MessageCircle, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -13,7 +13,6 @@ import { brandCategoryLabel } from '@/lib/identity'
 import { resolveConversationRoute } from '@/lib/startConversation'
 import { loadMessageDraft, saveMessageDraft } from '@/lib/messageDrafts'
 import {
-  detailReasonLine,
   fetchOfferObjective,
   hideBrandOffers,
   offerForLine,
@@ -26,11 +25,14 @@ import { useOfferDetail, useVisitId } from '@/hooks/useMemberOffers'
 import { useCountryNames } from '@/hooks/useCountryNames'
 import { useFollowBrand } from '@/hooks/useFollowBrand'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useCoverBar } from '@/hooks/useCoverBar'
 import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
 import { MoreMenu } from '@/components/safety/MoreMenu'
 import { useReportAction } from '@/components/safety/useReportAction'
 import { MENU_ICON_CLASS } from '@/lib/report'
 import { Button } from '@/components/ui/Button'
+import { WhyShownSheet } from '@/components/camps/WhyShownSheet'
+import { fetchCampaignKind, promotedLabel, type CampaignKind } from '@/lib/campsAndBrands'
 import { BrandLogo, OfferHero } from '@/components/offers/OfferVisuals'
 import { useBrandsT } from '@/i18n/ns/brands'
 import { isEnglish } from '@/i18n/format'
@@ -54,14 +56,17 @@ export default function OfferDetailPage() {
   const addToast = useToastStore((s) => s.addToast)
   const isPhone = useMediaQuery('(max-width: 1023px)')
   const visitId = useVisitId()
-  const coverRef = useRef<HTMLDivElement>(null)
   const { data: offer, isLoading, isError } = useOfferDetail(offerId)
+  // What it promotes, for its label and the lines under it. Undefined = could not be read.
+  const passed = (location.state as { kind?: CampaignKind } | null)?.kind
+  const { data: kindRead, isLoading: kindLoading } = useQuery({ initialData: passed === undefined ? undefined : { kind: passed as CampaignKind | undefined }, initialDataUpdatedAt: 0, queryKey: ['campaign-kind', offerId], queryFn: async () => ({ kind: await fetchCampaignKind(offerId as string) }), enabled: Boolean(offerId), staleTime: 300_000, retry: false })
+  const [why, setWhy] = useState(false)
   const names = useCountryNames()
   const follow = useFollowBrand(offer?.brand_id)
   const report = useReportAction({ targetId: offer?.brand_profile_id, subject: 'offer', contentId: offer?.id })
   const opened = useRef(false)
   // What the brand asks for: "ask" puts the conversation first, not the store.
-  const { data: objective = 'offer' } = useQuery({ queryKey: ['brand-offer-objective', offerId], queryFn: () => fetchOfferObjective(offerId as string), enabled: Boolean(offerId), staleTime: 300_000 })
+  const { data: objective = 'offer', isLoading: objectiveLoading } = useQuery({ queryKey: ['brand-offer-objective', offerId], queryFn: () => fetchOfferObjective(offerId as string), enabled: Boolean(offerId), staleTime: 300_000, retry: false })
 
   // A direct visit (shared link, notification) counts as an open from the detail itself.
   useEffect(() => {
@@ -72,7 +77,8 @@ export default function OfferDetailPage() {
 
   const close = () => (window.history.length > 1 ? navigate(-1) : navigate('/home'))
 
-  if (isLoading) return <div className="min-h-screen bg-surface-subtle" aria-busy="true" />
+  // The buttons depend on what it is and what it asks for: drawn once, so nothing changes under the finger (design 2026-12-29).
+  if (isLoading || ((kindLoading || objectiveLoading) && offer)) return <div className="min-h-screen bg-surface-subtle" aria-busy="true" />
   if (isError || !offer) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-surface-subtle px-6 text-center" data-testid="offer-detail-missing">
@@ -85,13 +91,15 @@ export default function OfferDetailPage() {
 
   const link = normalizeOfferLink(offer.link_url)
   const countries = names(offer.country_ids)
-  const memberCountry = names(offer.member_country_id != null ? [offer.member_country_id] : [])[0] ?? null
   const brandCountry = names(offer.brand_country_id != null ? [offer.brand_country_id] : [])[0] ?? null
-  const reasonLine = detailReasonLine(offer.eligible ? memberCountry : null, offer.everywhere ?? false)
+  // Hockia organises none of it: said on every camp and scholarship, and when the kind could not be read (Legal 2026-12-28).
+  const kind = kindRead?.kind
+  const needsSafety = kindRead !== undefined && kind !== null
   const showAmbassador = offer.brand_open_to_partners && profile?.role === 'player'
   // The conversation is the main action when the brand asked for questions,
-  // and whenever the campaign has no link to open.
-  const askFirst = objective === 'ask' || !link
+  // whenever the campaign has no link to open, and always on a camp or a
+  // scholarship: nobody buys those from a store (design 2026-12-29).
+  const askFirst = needsSafety || objective === 'ask' || !link
 
   const goToStore = async () => {
     if (!link) return
@@ -135,11 +143,11 @@ export default function OfferDetailPage() {
     </span>
   )
 
-  const menu = (
+  const menu = (onBar = false) => (
     <MoreMenu
       label={t('offerDetail.actionsLabel')}
-      testId="offer-detail-more"
-      triggerClassName="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"
+      testId={onBar ? 'offer-detail-bar-more' : 'offer-detail-more'}
+      triggerClassName={onBar ? 'flex h-11 w-11 shrink-0 items-center justify-center text-ink-1' : 'flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm'}
       items={[
         { key: 'hide', label: t('offerDetail.hideBrand'), icon: <EyeOff className={MENU_ICON_CLASS} strokeWidth={1.8} />, onSelect: () => void hideBrand() },
         { ...report.item, label: t('offerDetail.report') },
@@ -153,7 +161,9 @@ export default function OfferDetailPage() {
         <BrandLogo name={offer.brand_name} url={offer.brand_logo_url} className="h-14 w-14 shrink-0 rounded-[16px]" initialsClassName="text-[18px]" />
         <button type="button" onClick={() => navigate(`/brands/${offer.brand_slug}`)} className="min-w-0 flex-1 text-left">
           <span className="block truncate text-body font-semibold text-ink-1">{offer.brand_name}</span>
-          <span className="block text-row text-ink-2">{[brandCategoryLabel(offer.brand_category), brandCountry].filter(Boolean).join(', ')}</span>
+          {/* Readable without opening anything, from a shared link too (Legal 2026-12-28); its own line, so it never cuts. */}
+          <span className="block text-row text-ink-2" data-testid="offer-detail-label">{kindRead ? promotedLabel(kind) : '\u00a0'}</span>
+          {kindRead && kind !== null ? null : <span className="block text-row text-ink-2">{[brandCategoryLabel(offer.brand_category), brandCountry].filter(Boolean).join(', ')}</span>}
         </button>
         {user ? (
           <button
@@ -177,14 +187,24 @@ export default function OfferDetailPage() {
       <dl className="mt-5 grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-[20px] bg-white p-4 text-row shadow-[0_1px_2px_rgba(15,15,20,0.06)]">
         <dt className="text-ink-2">{t('offerDetail.forLabel')}</dt>
         <dd className="text-ink-1">{offerForLine(offer.roles, countries, { everywhere: offer.everywhere, regions: offer.regions })}{offer.area ? ` (${offer.area})` : ''}</dd>
-        {offer.ends_at ? (<><dt className="text-ink-2">{t('offerDetail.untilLabel')}</dt><dd className="text-ink-1">{isEnglish() ? `${shortDate(offer.ends_at)} ${new Date(offer.ends_at).getUTCFullYear()}` : dayFirst(offer.ends_at, { year: 'always' })}</dd></>) : null}
-        {link ? (<><dt className="text-ink-2">{t('offerDetail.storeLabel')}</dt><dd className="min-w-0 break-all text-ink-1">{storeLabel(link)}</dd></>) : null}
+        {/* A camp's own dates are in its text: next to a camp in July, "Until 7 Jan" read as its date (design 2026-12-29). */}
+        {offer.ends_at ? (<><dt className="text-ink-2">{kind ? t('offerDetail.visibleUntilLabel') : t('offerDetail.untilLabel')}</dt><dd className="text-ink-1">{isEnglish() ? `${shortDate(offer.ends_at)} ${new Date(offer.ends_at).getUTCFullYear()}` : dayFirst(offer.ends_at, { year: 'always' })}</dd></>) : null}
+        {link ? (<><dt className="text-ink-2">{needsSafety ? t('offerDetail.websiteLabel') : t('offerDetail.storeLabel')}</dt><dd className="min-w-0 break-all text-ink-1">{storeLabel(link)}</dd></>) : null}
       </dl>
 
-      {reasonLine ? (
-        <p className="mt-4 flex gap-2 px-1 text-row text-ink-2">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
-          {reasonLine}
+      {profile?.role === 'brand' ? null : (
+        <button type="button" onClick={() => setWhy(true)} className="mt-2 flex min-h-11 items-center gap-2 px-1 text-row text-ink-2" data-testid="offer-detail-why">
+          <Info className="h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+          {t('camps.whyTitle')}
+        </button>
+      )}
+      {kind === 'scholarship_advice' ? (
+        <p className="mt-2 px-1 text-row text-ink-2" data-testid="offer-detail-advice"><span className="font-semibold text-ink-1">{t('camps.adviceLead')}</span> {t('camps.adviceBody')}</p>
+      ) : null}
+      {needsSafety ? (
+        <p className="mt-2 px-1 text-row text-ink-2" data-testid="offer-detail-safety">
+          {t('camps.safety')}{' '}
+          <button type="button" onClick={report.open} className="-my-3 inline py-3 font-semibold text-brand-text">{t('camps.reportIt')}</button>.
         </p>
       ) : null}
 
@@ -204,6 +224,8 @@ export default function OfferDetailPage() {
     </>
   )
 
+  const whySheet = <WhyShownSheet offer={why ? offer : null} direct={!user || !offer.eligible} onHideBrand={user ? () => void hideBrand() : undefined} onClose={() => setWhy(false)} />
+
   if (!isPhone) {
     return (
       <div className="min-h-screen bg-surface-subtle" data-testid="offer-detail">
@@ -214,7 +236,7 @@ export default function OfferDetailPage() {
               <OfferHero url={offer.image_url} className="absolute inset-0 h-full w-full" />
               {noPhotoLogo}
               <button type="button" onClick={close} aria-label={t('offerDetail.close')} className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"><X className="h-5 w-5" /></button>
-              <div className="absolute right-4 top-4">{menu}</div>
+              <div className="absolute right-4 top-4">{menu()}</div>
             </div>
             <div className="p-8">
               {body}
@@ -235,21 +257,17 @@ export default function OfferDetailPage() {
           </div>
         </main>
         {report.sheet}
+      {whySheet}
       </div>
     )
   }
 
   return (
     <div className="min-h-screen bg-surface-subtle pb-[calc(env(safe-area-inset-bottom)+96px)]" data-testid="offer-detail">
-      <CoverStatusBar cover={coverRef} />
-      <div ref={coverRef} className={cn('relative', offer.image_url ? 'h-[250px]' : 'h-[160px]')}>
+      <PhoneCover title={offer.title} tall={Boolean(offer.image_url)} onClose={close} menu={menu()} barMenu={menu(true)}>
         <OfferHero url={offer.image_url} className="absolute inset-0 h-full w-full" />
         {noPhotoLogo}
-        <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
-          <button type="button" onClick={close} aria-label={t('offerDetail.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"><X className="h-5 w-5" /></button>
-          {menu}
-        </div>
-      </div>
+      </PhoneCover>
       <div className="px-4 pt-5">{body}</div>
       <div className="fixed inset-x-0 bottom-0 z-20 flex gap-3 border-t border-line bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur">
         {askFirst ? (
@@ -283,7 +301,53 @@ export default function OfferDetailPage() {
         )}
       </div>
       {report.sheet}
+      {whySheet}
     </div>
+  )
+}
+
+/**
+ * The photo with its close and actions, which stay on screen all the way down:
+ * glass over the photo, then the white bar of the opportunity page once the
+ * photo has passed them (design 2026-12-29: both left with the photo).
+ * The close is last on the right in both, so it never changes side.
+ */
+function PhoneCover({ title, tall, onClose, menu, barMenu, children }: { title: string; tall: boolean; onClose: () => void; menu: ReactNode; barMenu: ReactNode; children: ReactNode }) {
+  const t = useBrandsT()
+  const coverRef = useRef<HTMLDivElement>(null)
+  const controlsRef = useRef<HTMLDivElement>(null)
+  const { barOn, barFade, controlsFade } = useCoverBar(coverRef, controlsRef, () => coverRef.current?.getBoundingClientRect().bottom ?? null)
+  return (
+    <>
+      <CoverStatusBar cover={coverRef} covered={barOn} />
+      <div
+        className={cn('fixed inset-x-0 top-0 z-40 border-b border-line bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-[20px]', barFade, barOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0')}
+        aria-hidden={!barOn}
+        inert={!barOn}
+        data-testid="offer-top-bar"
+      >
+        <div className="flex h-12 items-center pl-4 pr-1">
+          <p className="min-w-0 flex-1 truncate text-body font-semibold text-ink-1">{title}</p>
+          {barMenu}
+          <button type="button" onClick={onClose} aria-label={t('offerDetail.close')} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-1" data-testid="offer-top-bar-close">
+            <X className="h-[22px] w-[22px]" strokeWidth={1.8} />
+          </button>
+        </div>
+      </div>
+      <div ref={coverRef} className={cn('relative', tall ? 'h-[250px]' : 'h-[160px]')}>
+        {children}
+      </div>
+      <div
+        ref={controlsRef}
+        className={cn('fixed right-4 top-[calc(env(safe-area-inset-top)+12px)] z-30 flex items-center gap-2.5', controlsFade, barOn && 'pointer-events-none opacity-0')}
+        aria-hidden={barOn}
+        inert={barOn}
+        data-testid="offer-cover-controls"
+      >
+        {menu}
+        <button type="button" onClick={onClose} aria-label={t('offerDetail.close')} className="flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"><X className="h-5 w-5" /></button>
+      </div>
+    </>
   )
 }
 

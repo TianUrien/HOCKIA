@@ -1,3 +1,5 @@
+import { campsPageOn } from '@/lib/campsSwitch'
+
 // Phone navigation v2 (founder 2026-12-10, build go 2026-12-12): the left
 // drawer opened by the avatar in the root top bar. Profile, the role's own
 // tools and Settings live here now that the Profile tab has left the bar.
@@ -129,18 +131,21 @@ export function isDrawerRole(role: unknown): role is DrawerRole {
 
 // ── Bottom bar (decision 2) ───────────────────────────────────────────────
 
-export type TabId = 'home' | 'community' | 'opportunities' | 'activity' | 'messages'
+/** 'camps' takes the place of 'activity' while Camps & brands is on (lib/campsSwitch). */
+export type TabId = 'home' | 'community' | 'opportunities' | 'activity' | 'camps' | 'messages'
 
 /**
  * Which of the five tabs a path belongs to, or null. Activity = today's
  * /inbox/activity and /inbox/requests (merged in slice 2); Messages = /inbox,
  * /inbox/messages and /messages. A role's applicants under
- * /dashboard/opportunities belong to Opportunities.
+ * /dashboard/opportunities belong to Opportunities. With Camps & brands on,
+ * Activity is an inner page of the bell, so its paths belong to no tab.
  */
 export function tabForPath(pathname: string): TabId | null {
   const p = pathname.replace(/\/+$/, '') || '/'
   const under = (base: string) => p === base || p.startsWith(base + '/')
-  if (under('/inbox/activity') || under('/inbox/requests') || under('/notifications')) return 'activity'
+  if (under('/inbox/activity') || under('/inbox/requests') || under('/notifications')) return campsPageOn() ? null : 'activity'
+  if (campsPageOn() && under('/marketplace')) return 'camps'
   if (under('/inbox') || under('/messages')) return 'messages'
   if (under('/home')) return 'home'
   if (under('/community')) return 'community'
@@ -151,7 +156,8 @@ export function tabForPath(pathname: string): TabId | null {
 /** The root screens: the five tabs' own top level, where the avatar opens the drawer. */
 export function isRootPath(pathname: string): boolean {
   const p = pathname.replace(/\/+$/, '') || '/'
-  return ['/home', '/community', '/opportunities', '/inbox', '/inbox/activity', '/inbox/requests', '/inbox/messages'].includes(p) || /^\/community\/[^/]+$/.test(p)
+  const fourth = campsPageOn() ? ['/marketplace'] : ['/inbox/activity', '/inbox/requests']
+  return ['/home', '/community', '/opportunities', ...fourth, '/inbox', '/inbox/messages'].includes(p) || /^\/community\/[^/]+$/.test(p)
 }
 
 /**

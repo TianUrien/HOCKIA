@@ -589,11 +589,13 @@
       "thanks": "Thanks. We'll review it.",
       "reasons": {
         "spam": "Spam or scam",
+        "moneyRequest": "Asked for money",
         "impersonation": "Fake account or impersonation",
         "harassment": "Harassment or bullying",
         "inappropriateContent": "Inappropriate content",
         "hateSpeech": "Hate speech",
         "violence": "Violence or threats",
+        "minorInvolved": "Someone under 18 is involved",
         "misinformation": "False information",
         "other": "Something else"
       },

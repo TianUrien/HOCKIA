@@ -101,6 +101,11 @@
       "playerRelocation": "Housing and flights",
       "playerAbout": "A few lines about the team and the season"
     },
+    "passport": {
+      "any": { "title": "Any", "help": "No particular passport is needed." },
+      "eu_or_visa": { "title": "EU passport or a visa", "help": "Anyone can apply. We ask them to say which one they have." },
+      "eu_only": { "title": "EU passport only", "help": "Nobody else can apply." }
+    },
     "footnote": {
       "availableFromStart": "available from the start date",
       "basedIn": "based in {{city}}",
@@ -620,6 +625,7 @@
       "addCity": "Add a city",
       "pay": "Pay",
       "package": "Package",
+      "passportOrVisa": "Passport or visa",
       "euPassport": "EU passport required",
       "about": "About the opportunity",
       "aboutPlaceholder": "Who you are, training days, the city, what the season looks like…"
@@ -628,6 +634,7 @@
       "aiNote": "I filled this in from what you wrote. Check each part, then post. Nothing is live yet.",
       "againNote": "Same details as your closed opportunity. Dates and applicants start fresh. Add a start date if you have one, then post. Nothing is live yet.",
       "editAria": "Edit {{section}}",
+      "doneAria": "Done, {{section}}",
       "done": "Done",
       "edit": "Edit",
       "needed": "Needed: {{items}}",
@@ -635,7 +642,17 @@
     },
     "ai": {
       "drafting": "Drafting…",
-      "redraft": "Redraft it with Hockia AI",
+      "improving": "Improving your text…",
+      "stop": "Stop",
+      "wait": "This can take a few seconds. Your text is kept.",
+      "done": "Done. Check that all your details are there.",
+      "same": "Your text already reads well. I changed nothing.",
+      "failed": "I could not improve it right now. Your text stays as it is.",
+      "retry": "Try again",
+      "improveLimit": "You have used today’s changes with Hockia AI. Your text stays as it is.",
+      "improve": "Improve my text",
+      "useMine": "Use my own text",
+      "useAi": "Use Hockia AI’s text",
       "draft": "Draft it with Hockia AI"
     },
     "saveChanges": "Save changes",
@@ -710,6 +727,22 @@
     "fitPossible": "Possible fit",
     "positionOther": "Other",
     "positionStrength": "Strength & conditioning",
+    "fitCoach": {
+      "position": "Specialization",
+      "positionMatch": "{{role}}, matches",
+      "positionAlso": "{{primary}}, also {{role}}",
+      "positionMiss": "{{primary}}. The opportunity is for: {{role}}",
+      "positionNone": "No specialization on the profile yet. The opportunity is for: {{role}}",
+      "categoryMatchTeam": "Coaches {{categories}}, matches a {{team}} opportunity",
+      "categoryMatch": "Coaches {{categories}}",
+      "categoryMissTeam": "Coaches {{categories}}, the opportunity is for {{team}}",
+      "categoryAny": "Coaches any category",
+      "categoryNone": "The profile does not say which categories yet",
+      "open": "Open to coach",
+      "levelClose": "Coaches at a level close to yours",
+      "levelFurther": "Coaches a little further from your level",
+      "levelDifferent": "Coaches at a very different level"
+    },
     "fit": {
       "position": "Position",
       "thisPosition": "this position",

@@ -21,9 +21,11 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useSearchParamsWithTypedText } from '@/hooks/useSearchParamsWithTypedText'
 import { Search, SlidersHorizontal, Loader2, X, ChevronDown } from 'lucide-react'
 import { Header } from '@/components'
+import { useFitTitle } from '@/hooks/useFitTitle'
 import { useHideOnScroll } from '@/hooks/useHideOnScroll'
 import { usePassedTop } from '@/hooks/usePassedTop'
 import { quietFocus } from '@/lib/quietFocus'
+import { HeaderBell } from '@/components/nav/HeaderBell'
 import { CompactBar, FiltersButton } from '@/components/nav/CompactBar'
 import { VisitorBar } from '@/components/public/VisitorBar'
 import { DrawerAvatarButton } from '@/components/nav/NavDrawer'
@@ -361,7 +363,9 @@ export default function CommunityPage() {
   // Phone: the large title collapses into a compact centred bar once it has
   // scrolled away (Figma Community P2 — inset + 44, blur, 1 px hairline).
   // On scroll up it brings the search field and the filters back with it.
-  const titleRef = useRef<HTMLHeadingElement>(null)
+  const titleRef = useRef<HTMLHeadingElement | null>(null)
+  const fitTitle = useFitTitle(t('page.title'), isPhone)
+  const setTitle = useCallback((el: HTMLHeadingElement | null) => { titleRef.current = el; fitTitle(el) }, [fitTitle])
   const searchRef = useRef<HTMLDivElement>(null)
   const compactRef = useRef<HTMLDivElement>(null)
   const [barFocused, setBarFocused] = useState(false)
@@ -414,10 +418,14 @@ export default function CommunityPage() {
                 />
                 <SearchClearButton value={searchQuery} onClear={() => setSearchQuery('')} />
               </div>
+              <HeaderBell compact />
               <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />
             </>
           ) : (
-            <p className="flex-1 text-center text-[17px] font-semibold text-ink-1">{t('page.compactTitle')}</p>
+            <>
+              <p className="flex-1 text-center text-[17px] font-semibold text-ink-1">{t('page.compactTitle')}</p>
+              <span className="absolute right-4 top-1"><HeaderBell compact /></span>
+            </>
           )}
         </CompactBar>
       )}
@@ -430,11 +438,10 @@ export default function CommunityPage() {
           <div className={`mb-2 flex items-center justify-between lg:mb-3 ${barFocused ? 'invisible' : ''}`}>
             <div className="flex min-w-0 items-center gap-2">
               {isPhone && viewerProfile && <DrawerAvatarButton className="-ml-1.5" />}
-              <h1 ref={titleRef} className="text-large-title text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
+              <h1 ref={setTitle} className="min-w-0 truncate text-large-title max-lg:-mb-1.5 max-lg:pb-1.5 text-ink-1 lg:text-[22px] lg:leading-7">{t('page.title')}</h1>
             </div>
-            {isMembers && (isPhone ? (
-              <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />
-            ) : (
+            {isPhone && <span className="-mr-[4px] ml-auto flex shrink-0 items-center pl-2"><HeaderBell />{isMembers && <FiltersButton count={activeFilterChips.length} label={filtersLabel} expanded={showFilters} onClick={() => setShowFilters(!showFilters)} />}</span>}
+            {isMembers && !isPhone && (
               <button
                 type="button"
                 onClick={() => setShowFilters(!showFilters)}
@@ -445,7 +452,7 @@ export default function CommunityPage() {
                 <SlidersHorizontal className="h-6 w-6" strokeWidth={1.8} />
                 {activeFilterChips.length > 0 && <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-hockia-primary ring-2 ring-white" />}
               </button>
-            ))}
+            )}
           </div>
 
           {/* The one context control (Figma U1): recruiters only, self-hides for everyone else.

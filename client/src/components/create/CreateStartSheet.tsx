@@ -1,5 +1,5 @@
 import { aiInvoke, ensureAiConsent } from '@/lib/aiConsent'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, Loader2 } from 'lucide-react'
@@ -11,6 +11,8 @@ import { logger } from '@/lib/logger'
 import { useToastStore } from '@/lib/toast'
 import { trackDbEvent } from '@/lib/trackDbEvent'
 import { useAuthStore } from '@/lib/auth'
+import { formatNumber } from '@/i18n/format'
+import { fitText, rowsFor } from '@/lib/longText'
 import { AI_TEXT_MAX, type AiRoleDraft, type PostRoleStartState } from '@/lib/postRoleAi'
 import { CAMPAIGN_SENTENCE_MAX, draftCampaign, keepDraft, keepSentence } from '@/lib/campaignDraft'
 import { duplicateOffer, fetchMyOffers } from '@/lib/brandOffers'
@@ -63,6 +65,8 @@ export function CreateStartSheet({ kind, onClose }: { kind: CreateKind; onClose:
   const [ai, setAi] = useState<AiState>('idle')
   const [again, setAgain] = useState<Again>(null)
   const [busy, setBusy] = useState(false)
+  /** Hockia AI was asked with these words, whatever the box shows since. */
+  const askedRef = useRef(false)
   const k = kind === 'opportunity' ? 'opportunity' : 'campaign'
   const max = kind === 'opportunity' ? AI_TEXT_MAX : CAMPAIGN_SENTENCE_MAX
 
@@ -109,6 +113,7 @@ export function CreateStartSheet({ kind, onClose }: { kind: CreateKind; onClose:
     if (sentence.length < 3 || locked) return
     if (!(await ensureAiConsent())) return
     setAi('drafting')
+    askedRef.current = true
     if (kind === 'opportunity') {
       try {
         const { data, error } = await aiInvoke('role-description-draft', { body: { mode: 'from_text', text: sentence, locale: currentLanguage() } })
@@ -159,8 +164,8 @@ export function CreateStartSheet({ kind, onClose }: { kind: CreateKind; onClose:
   const scratch = () => {
     if (locked) return
     if (kind === 'opportunity') {
-      // Words Hockia AI could not use go to "About the opportunity".
-      goOpportunity(ai === 'failed' && sentence ? { scratchText: sentence } : null, ai === 'failed' && sentence ? 'ai_fallback' : 'scratch')
+      // Whatever was written goes to "About the opportunity", asked or not: words are never thrown away.
+      goOpportunity(sentence ? { scratchText: sentence } : null, sentence && askedRef.current ? 'ai_fallback' : 'scratch')
       return
     }
     trackDbEvent('campaign_start', undefined, undefined, { method: 'scratch' })
@@ -190,14 +195,18 @@ export function CreateStartSheet({ kind, onClose }: { kind: CreateKind; onClose:
             <>
               <textarea
                 value={text}
-                onChange={(e) => { setText(e.target.value.slice(0, max)); if (ai === 'failed') setAi('idle') }}
-                rows={3}
+                onChange={(e) => { setText(fitText(e.target.value, text, max)); if (ai === 'failed') setAi('idle') }}
+                rows={rowsFor(text, 38, 3, 8)}
                 disabled={drafting}
                 placeholder={t(`createStart.${k}.placeholder`)}
                 aria-label={t(`createStart.${k}.aria`)}
-                className="w-full resize-none rounded-[14px] bg-white px-3.5 py-3 text-body text-ink-1 outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-70"
+                className="max-h-[calc(var(--sheet-vh,1dvh)*37)] w-full resize-none rounded-[14px] bg-white px-3.5 py-3 text-body text-ink-1 outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-70"
                 data-testid="create-start-text"
               />
+              {/* Never cut in silence: the count near the end, then the limit in words. */}
+              {text.length >= max
+                ? <p className="text-secondary text-ink-2" role="status" data-testid="create-start-max">{t('postDraft.maxReached', { max: formatNumber(max) })}</p>
+                : text.length >= max * 0.8 && <p className="text-right text-secondary tabular-nums text-ink-2" data-testid="create-start-count">{formatNumber(text.length)}/{formatNumber(max)}</p>}
               {ai === 'failed' && <p className="text-secondary text-ink-2" data-testid="create-start-failed-note">{t(`createStart.${k}.failedNote`)}</p>}
               <button
                 type="button"
@@ -216,7 +225,7 @@ export function CreateStartSheet({ kind, onClose }: { kind: CreateKind; onClose:
         {again && (
           <Row title={again.title} sub={again.sub} onClick={() => void runAgain()} disabled={locked} busy={busy} testId="create-start-again" />
         )}
-        <Row title={t('createStart.scratch')} sub={t(`createStart.${k}.scratchSub`)} onClick={scratch} disabled={locked} testId="create-start-scratch" />
+        <Row title={t('createStart.scratch')} sub={kind === 'opportunity' && sentence ? t('createStart.opportunity.scratchWords') : t(`createStart.${k}.scratchSub`)} onClick={scratch} disabled={locked} testId="create-start-scratch" />
       </div>
     </BottomSheet>
   )

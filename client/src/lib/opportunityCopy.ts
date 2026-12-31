@@ -349,7 +349,7 @@ export const MAX_CARD_PACKAGE_ITEMS = 6
  * full). A role with nothing listed says so instead of showing an empty row.
  */
 export function rolePackageItems(
-  v: Pick<Vacancy, 'compensation' | 'benefits' | 'eu_passport_required'> & { specialist_skills_wanted?: string[] | null },
+  v: Pick<Vacancy, 'compensation' | 'benefits' | 'eu_passport_required'> & { specialist_skills_wanted?: string[] | null; work_visa_ok?: boolean | null },
   max = MAX_CARD_PACKAGE_ITEMS,
 ): PackageItem[] {
   const items: PackageItem[] = []
@@ -363,7 +363,9 @@ export function rolePackageItems(
   }
   const requirement: PackageItem | null = v.eu_passport_required
     ? { key: 'eu-passport', type: 'requirement', label: tOpportunities('benefits.euPassport'), icon: REQUIREMENT_TILE.icon, tileClass: REQUIREMENT_TILE.tileClass }
-    : null
+    : v.work_visa_ok
+      ? { key: 'eu-or-visa', type: 'requirement', label: tOpportunities('benefits.euOrVisa'), icon: REQUIREMENT_TILE.icon, tileClass: REQUIREMENT_TILE.tileClass }
+      : null
   if (items.length === 0 && !requirement) return [{ key: 'not-listed', type: 'note', label: packageNotListed(), ...NOTE_TILE }]
   if (!requirement) return items.slice(0, max)
   return [...items.slice(0, max - 1), requirement]

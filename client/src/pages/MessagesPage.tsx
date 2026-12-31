@@ -14,6 +14,8 @@ import { ConversationSkeleton } from '@/components/Skeleton'
 import { NewMessageModal } from '@/components'
 import { queryClient } from '@/lib/queryClient'
 import { entryBehind } from '@/lib/returnTo'
+import { hasEarlierScreen } from '@/lib/nativeBack'
+import { registerDetailBack } from '@/lib/edgeBack'
 import { openedInApp } from '@/components/world/worldNav'
 import { qk } from '@/lib/queryKeys'
 import { monitor } from '@/lib/monitor'
@@ -746,6 +748,15 @@ export default function MessagesPage() {
       search: nextSearch ? `?${nextSearch}` : ''
     })
   }, [navigate, searchParams, location.state, location.key, isPhone])
+
+  // The iPhone edge swipe leaves an open chat the same way as its arrow.
+  const backToListRef = useRef(handleBackToList)
+  backToListRef.current = handleBackToList
+  const chatOpenOnPhone = isPhone && Boolean(selectedConversationId)
+  useEffect(() => {
+    if (!chatOpenOnPhone) return
+    return registerDetailBack(() => backToListRef.current(), () => (hasEarlierScreen(false) ? -1 : null))
+  }, [chatOpenOnPhone])
 
   const handleConversationCreated = useCallback(
     (createdConversation: Conversation) => {

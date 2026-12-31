@@ -535,6 +535,7 @@
     "sectionWho": "Who you want",
     "levelLine": "Level: {{level}}",
     "skillsLine": "Skills: {{skills}}",
+    "euOrVisaLine": "EU passport or a visa to work",
     "euPassportLine": "EU passport required",
     "missingSkills": "skills",
     "sectionOffer": "The offer",
@@ -618,7 +619,7 @@
     "leadLive_other": "You have {{count}} live campaigns.",
     "leadEnded": "Nothing is live right now. Here is how your last campaigns went.",
     "endedOn": "Ended {{date}}",
-    "notUseful": "Not useful",
+    "notUseful": "Not interested",
     "report": "See report",
     "new": "New campaign",
     "all": "All campaigns",
@@ -672,7 +673,8 @@
       "again": "Post again",
       "againRole": "{{title}}, {{team}} team",
       "againSub": "{{role}}, closed {{date}}",
-      "scratchSub": "The three steps, empty"
+      "scratchSub": "The three steps, empty",
+      "scratchWords": "Your words go in “About the opportunity”"
     },
     "campaign": {
       "title": "New campaign",
@@ -735,6 +737,8 @@
     "label": "Tell Hockia AI what to change",
     "send": "Send",
     "working": "Changing it…",
+    "changed": "Done, I changed it.",
+    "undo": "Undo",
     "done": "Changed. Check it before you go on.",
     "failed": "I could not change that. Try other words, or tap Edit and change it yourself.",
     "limit": "You have used today’s changes with Hockia AI. Tap Edit to change it yourself."

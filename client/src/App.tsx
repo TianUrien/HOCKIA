@@ -49,6 +49,7 @@ import Terms from '@/pages/Terms'
 import OfflinePage from '@/pages/OfflinePage'
 import TermsGate from '@/components/TermsGate'
 import ShortLinkGate from '@/components/ShortLinkGate'
+import { MarketplaceEntry } from '@/components/camps/MarketplaceEntry'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { useContactModal } from '@/lib/contact'
 import { useGetReady } from '@/components/marketplace/getReadyStore'
@@ -126,6 +127,7 @@ const OfferDetailPage = lazyWithRetry(() => import('@/pages/OfferDetailPage'))
 const AdminGuard = lazyWithRetry(() => import('@/features/admin/components/AdminGuard').then(m => ({ default: m.AdminGuard })))
 const AdminLayout = lazyWithRetry(() => import('@/features/admin/components/AdminLayout').then(m => ({ default: m.AdminLayout })))
 const AdminOverview = lazyWithRetry(() => import('@/features/admin/pages/AdminOverview').then(m => ({ default: m.AdminOverview })))
+const AdminMap = lazyWithRetry(() => import('@/features/admin/pages/AdminMap').then(m => ({ default: m.AdminMap })))
 const AdminGoals = lazyWithRetry(() => import('@/features/admin/pages/AdminGoals').then(m => ({ default: m.AdminGoals })))
 const AdminPeople = lazyWithRetry(() => import('@/features/admin/pages/AdminPeople').then(m => ({ default: m.AdminPeople })))
 const AdminPeopleCountries = lazyWithRetry(() => import('@/features/admin/pages/AdminPeopleCountries').then(m => ({ default: m.AdminPeopleCountries })))
@@ -512,7 +514,8 @@ function App() {
 
                 {/* Marketplace (canonical brand discovery surface — products + brand directory) */}
                 {/* Marketplace by need and place (founder 2026-10-25): the hub is Community › Brands. */}
-                <Route path="/marketplace" element={<Navigate to="/community/brands" replace />} />
+                {/* Phones, with the switch on: Camps & brands (founder 2026-12-28). */}
+                <Route path="/marketplace" element={<MarketplaceEntry />} />
 
                 {/* Legacy brand routes — redirect to canonical marketplace.
                     Note: /community/brands is NOT redirected here — it's
@@ -720,6 +723,7 @@ function App() {
                   <Route path="onboarding" element={<Navigate to="/admin/product-health/onboarding" replace />} />
                   <Route path="churn" element={<Navigate to="/admin/product-health/retention" replace />} />
                   <Route path="goals" element={<AdminGoals />} />
+                  <Route path="map" element={<AdminMap />} />
                   <Route path="people" element={<AdminPeople />} />
                   <Route path="people/countries" element={<AdminPeopleCountries />} />
                   <Route path="people/gender" element={<AdminPeopleGender />} />

@@ -13,6 +13,7 @@ import {
 } from '../lib/opportunitiesPage'
 import { OpportunityTabs } from '../components/portal/OpportunityTabs'
 import { Chip, ColourLegend, CompareTable, DataTable, Judged, Meter, PageState, PersonName, Share, TitledCard, Todo, Unread, pillLink } from '../components/portal/PortalParts'
+import { GoToSpot } from '../components/portal/GoToSpot'
 import { usePortalRead } from '../hooks/usePortalRead'
 
 const sub = 'mt-1 text-[16px] leading-[1.45] text-[#5B5B66]'
@@ -34,6 +35,7 @@ export function AdminOpportunitiesSummary() {
     <div className="text-[#17171C]" data-testid="admin-opportunities-summary">
       <h1 className="text-[28px] font-bold tracking-[-0.02em] sm:text-[32px]">Oportunidades</h1>
       <p className="mb-5 mt-1.5 text-[16.5px] text-[#5B5B66]">{openLine(data?.d.open ?? null)}</p>
+      <GoToSpot read={data ? 'ready' : failed ? 'failed' : 'loading'} />
       <OpportunityTabs here="summary" />
       {data ? <Ready {...data} /> : <PageState failed={failed} retry={retry} />}
     </div>
@@ -74,12 +76,12 @@ function Path({ p, before, signings, countries }: { p: OpportunitiesData['path']
 
 function Waiting({ d, top }: { d: OpportunitiesData; top: NonNullable<TodayData['answers']>['top_publishers'] | undefined }) {
   const [all, setAll] = useState(false)
-  if (!d.waiting) return <Unread label="Quién tiene gente esperando" />
+  if (!d.waiting) return <Unread label="Quién tiene gente esperando" spot="esperando" />
   const card = waitingCard(d.waiting, top, d.read_at)
   const rows = all ? d.waiting.rows : card.first
   const total = d.waiting.total
   return (
-    <TitledCard label="Quién tiene gente esperando" title={card.title} explanation={WHY.waiting}>
+    <TitledCard spot="esperando" label="Quién tiene gente esperando" title={card.title} explanation={WHY.waiting}>
       {card.detail && <p className={sub}>{card.detail}</p>}
       {rows.length > 0 && (
         <>
@@ -102,11 +104,11 @@ function Waiting({ d, top }: { d: OpportunitiesData; top: NonNullable<TodayData[
 }
 
 function Answers({ a, d }: { a: TodayData['answers']; d: OpportunitiesData }) {
-  if (!a) return <Unread label="Respuestas en 14 días" />
+  if (!a) return <Unread label="Respuestas en 14 días" spot="respuestas" />
   const card = answersSection(a, d.answers_before, d.push)
   const goal = answersGoal(a)
   return (
-    <TitledCard label="Respuestas en 14 días" title={card.title} explanation={WHY.answers} chip={<Chip tone={goal.verdict} against="goal" />}>
+    <TitledCard spot="respuestas" label="Respuestas en 14 días" title={card.title} explanation={WHY.answers} chip={<Chip tone={goal.verdict} against="goal" />}>
       {goal.value != null && <Meter value={goal.value} goal={goal.goal} unit="%" whole />}
       {card.detail && <p className={sub}>{card.detail}</p>}
       {card.rows.length > 0
@@ -118,12 +120,12 @@ function Answers({ a, d }: { a: TodayData['answers']; d: OpportunitiesData }) {
 }
 
 function Supply({ s }: { s: OpportunitiesData['supply'] }) {
-  if (!s) return <Unread label="Qué falta en Hockia" />
+  if (!s) return <Unread label="Qué falta en Hockia" spot="faltan" />
   const card = supplyCard(s)
   // Under 30 in the whole, the plain counts.
   const share = (part: number, whole: number) => (whole < MIN_CASES ? n(part) : percent(part, whole))
   return (
-    <TitledCard label="Qué falta en Hockia" title={card.title} explanation={WHY.supply} chip={card.chip && <Chip tone="red" against="goal" say={card.chip} />}>
+    <TitledCard spot="faltan" label="Qué falta en Hockia" title={card.title} explanation={WHY.supply} chip={card.chip && <Chip tone="red" against="goal" say={card.chip} />}>
       {card.average != null && (
         <>
           <DataTable caption="Oportunidades y postulaciones de cada grupo" head={['', 'Abiertas', 'Postulaciones', 'Por cada una']} rows={card.rows.map((row) => ({

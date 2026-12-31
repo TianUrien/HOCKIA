@@ -80,6 +80,64 @@ describe('Create start sheet: one sheet on every create entry', () => {
     expect(navigateMock).toHaveBeenCalledWith('/dashboard/opportunities/new', { state: { scratchText: 'Goalkeeper for next season' } })
   })
 
+  it('a long text is kept whole up to the description’s own limit, and the limit is said', async () => {
+    invoke.mockResolvedValue({ data: { draft: null, reason: 'unavailable' }, error: null })
+    renderSheet('opportunity')
+    type('a'.repeat(900))
+    expect(screen.queryByTestId('create-start-count')).toBeNull()
+    type('a'.repeat(1700))
+    expect(screen.getByTestId('create-start-count').textContent).toBe('1,700/2,000')
+    type('a'.repeat(2100))
+    expect((screen.getByTestId('create-start-text') as HTMLTextAreaElement).value).toHaveLength(2000)
+    expect(screen.getByTestId('create-start-max').textContent).toContain('2,000')
+    fireEvent.click(screen.getByTestId('create-start-fill'))
+    await screen.findByText('I could not fill this in right now.')
+    fireEvent.click(screen.getByTestId('create-start-scratch'))
+    expect(navigateMock.mock.calls[0][1].state.scratchText).toHaveLength(2000)
+  })
+
+  describe('words are never thrown away by Start from scratch', () => {
+    const words = 'a'.repeat(1500)
+    const scratchTakesThem = () => {
+      expect(screen.getByTestId('create-start-scratch').textContent).toContain('Your words go in “About the opportunity”')
+      fireEvent.click(screen.getByTestId('create-start-scratch'))
+      expect(navigateMock).toHaveBeenCalledWith('/dashboard/opportunities/new', { state: { scratchText: navigateMock.mock.calls[0][1].state.scratchText } })
+      return navigateMock.mock.calls[0][1].state.scratchText as string
+    }
+    it('typed and never asked', () => {
+      renderSheet('opportunity')
+      type(words)
+      expect(scratchTakesThem()).toBe(words)
+    })
+    it('Hockia AI failed and one letter was edited', async () => {
+      invoke.mockResolvedValue({ data: { draft: null, reason: 'unavailable' }, error: null })
+      renderSheet('opportunity')
+      type(words)
+      fireEvent.click(screen.getByTestId('create-start-fill'))
+      await screen.findByText('I could not fill this in right now.')
+      type(`${words}b`)
+      expect(scratchTakesThem()).toBe(`${words}b`)
+    })
+    it('the daily limit came back', async () => {
+      invoke.mockResolvedValue({ data: { draft: null, reason: 'limit' }, error: null })
+      renderSheet('opportunity')
+      type(words)
+      fireEvent.click(screen.getByTestId('create-start-fill'))
+      await screen.findByTestId('create-start-limit')
+      expect(scratchTakesThem()).toBe(words)
+    })
+  })
+
+  it('the box grows with the lines of a pasted list', () => {
+    renderSheet('opportunity')
+    const rows = () => (screen.getByTestId('create-start-text') as HTMLTextAreaElement).rows
+    expect(rows()).toBe(3)
+    type(Array.from({ length: 5 }, (_, i) => `Line ${i}`).join('\n'))
+    expect(rows()).toBe(5)
+    type(Array.from({ length: 12 }, (_, i) => `Line ${i}`).join('\n'))
+    expect(rows()).toBe(8)
+  })
+
   it('daily limit: Back tomorrow, no input; scratch still works', async () => {
     invoke.mockResolvedValue({ data: { draft: null, reason: 'limit' }, error: null })
     renderSheet('opportunity')
@@ -90,7 +148,7 @@ describe('Create start sheet: one sheet on every create entry', () => {
     expect(screen.queryByTestId('create-start-text')).toBeNull()
     expect(screen.queryByTestId('create-start-fill')).toBeNull()
     fireEvent.click(screen.getByTestId('create-start-scratch'))
-    expect(navigateMock).toHaveBeenCalledWith('/dashboard/opportunities/new')
+    expect(navigateMock).toHaveBeenCalledWith('/dashboard/opportunities/new', { state: { scratchText: expect.any(String) } })
   })
 
   it('Post again: the most recent closed opportunity, opened with postAgainId', async () => {

@@ -248,7 +248,7 @@ describe('F. the club’s "+" on the phone', () => {
     draw()
     expect(plus()).toHaveAttribute('data-emphasis', 'tonal')
     expect(plus().className).toContain('bg-brand-soft text-brand-primary')
-    expect(plus().className).toContain('h-11 w-11')
+    expect(plus().className).toContain('h-[44px] w-[44px]')
     expect(plus()).toHaveAccessibleName('Post an opportunity')
   })
 

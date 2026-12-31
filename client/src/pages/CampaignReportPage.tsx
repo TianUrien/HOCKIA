@@ -34,6 +34,7 @@ import {
 } from '@/lib/brandOffers'
 import { OfferPill, OfferThumb } from '@/components/brands/offers/OfferParts'
 import { CampaignPreview } from '@/components/brands/offers/CampaignPreview'
+import { fetchMyCampaignKinds } from '@/lib/campsAndBrands'
 import { useBrandsT } from '@/i18n/ns/brands'
 
 const card = 'rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(15,15,20,0.06)]'
@@ -61,6 +62,9 @@ export default function CampaignReportPage() {
   // The brand's inbox: conversations waiting for a reply, from any campaign or none.
   const results = useQuery({ queryKey: ['brand-results', 90], queryFn: () => fetchBrandResults(90), enabled: role === 'brand', staleTime: 60_000 })
 
+  // Read before drawing: the first number depends on it. Unread = the campaign's own goal decides.
+  const { data: kinds, isLoading: kindsLoading } = useQuery({ queryKey: ['my-campaign-kinds'], queryFn: fetchMyCampaignKinds, enabled: role === 'brand', staleTime: 60_000, retry: 1 })
+
   if (role && role !== 'brand') return <Navigate to="/dashboard/profile" replace />
   const offer = offers.find((o) => o.id === offerId) ?? null
   // An id that is not one of this brand's campaigns goes back to the list; a failed read says so instead.
@@ -87,9 +91,9 @@ export default function CampaignReportPage() {
             <p className="text-row text-ink-2">{t('campaignReport.error')}</p>
             <Button variant="tonal" className="mt-3 rounded-full" onClick={() => void refetch()}>{t('campaignReport.retry')}</Button>
           </div>
-        ) : !offer ? <div className={cn(card, 'h-40 animate-pulse')} aria-busy="true" /> : (
+        ) : !offer || kindsLoading ? <div className={cn(card, 'h-40 animate-pulse')} aria-busy="true" /> : (
           <Report
-            offer={offer}
+            offer={{ ...offer, kind: kinds?.get(offer.id) }}
             countryNames={names(offerShownFields(offer).country_ids)}
             waiting={results.data?.waiting.count ?? 0}
             onMessages={() => navigate('/messages')}
@@ -106,7 +110,7 @@ export default function CampaignReportPage() {
         {offer ? (
           <div className="px-5 pb-4">
             <h2 className="mb-3 text-title text-ink-1">{t('campaignReport.seeAsMembers')}</h2>
-            <CampaignPreview fields={offerShownFields(offer)} brandName={brand?.name ?? t('offersPage.brandFallback')} countryNames={names(offerShownFields(offer).country_ids)} />
+            <CampaignPreview fields={offerShownFields(offer)} brandName={brand?.name ?? t('offersPage.brandFallback')} countryNames={names(offerShownFields(offer).country_ids)} kind={kinds?.get(offer.id)} />
           </div>
         ) : null}
       </BottomSheet>
@@ -148,7 +152,7 @@ export function Report({ offer, countryNames, waiting, onMessages, onResults, on
     { key: 'opened', label: t('campaignReport.rows.opened'), n: offer.opened },
     ...(talks && !offer.store_visits ? [] : [{ key: 'store', label: t('campaignReport.rows.store'), n: offer.store_visits ?? 0 }]),
     ...((offer.code_copies ?? 0) > 0 || shown.promo_code ? [{ key: 'codes', label: t('campaignReport.rows.codes'), n: offer.code_copies ?? 0 }] : []),
-    { key: 'contacted', label: objective === 'ambassador' ? t('campaignReport.rows.applied') : t('campaignReport.rows.contacted'), n: offer.contacted },
+    { key: 'contacted', label: headline.key === 'applied' ? t('campaignReport.rows.applied') : t('campaignReport.rows.contacted'), n: offer.contacted },
     { key: 'notUseful', label: t('campaignReport.rows.notUseful'), n: offer.not_useful },
   ]
 
@@ -158,10 +162,10 @@ export function Report({ offer, countryNames, waiting, onMessages, onResults, on
         <div className="flex items-start gap-3">
           <OfferThumb url={shown.image_url} className="h-14 w-14 shrink-0 rounded-[14px]" />
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 text-body font-semibold text-ink-1">{shown.title || t('offerParts.untitled')}</p>
+            <OfferPill offer={offer} />
+            <p className="mt-1.5 break-words text-body font-semibold text-ink-1">{shown.title || t('offerParts.untitled')}</p>
             <p className="mt-0.5 text-row text-ink-2">{audienceLine(countryNames, shown.roles, { everywhere: shown.everywhere, regions: shown.regions }) || t('offerParts.noAudience')}</p>
           </div>
-          <OfferPill offer={offer} />
         </div>
         <dl className="mt-3 grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-row">
           <dt className="text-ink-2">{t('campaignReport.objective')}</dt>

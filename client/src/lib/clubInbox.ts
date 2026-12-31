@@ -11,7 +11,7 @@ import { tInbox } from '@/i18n/ns/inbox'
  */
 
 // Dates read day first app-wide ("2 Oct"), the one format the signing road uses.
-const monthDay = (iso: string | null | undefined) => shortDayOf(iso)
+const monthDay = (iso: string | null | undefined, now?: Date) => shortDayOf(iso, now)
 
 // ── Home · Your week (DEV NOTE 355:910) ──────────────────────────────────
 export interface WeekStat { value: number; label: string; to?: string; accent?: boolean }
@@ -94,7 +94,7 @@ const statusNote = (status: string): string | null =>
 /** "Sep 17 · 8 days left to reply" / "Sep 3 · closed without a reply on Sep 18".
  *  urgent (amber) only while the club still has to act and ≤5 days are left. */
 export function applicationCardDetail(app: ClubApplication, expiryDays = DEFAULT_EXPIRY_DAYS, now = new Date()): { text: string; urgent: boolean } {
-  const applied = monthDay(app.appliedAt)
+  const applied = monthDay(app.appliedAt, now)
   const join = (tail: string | null) => [applied, tail].filter(Boolean).join(', ')
   if (app.status === 'pending' && !pendingOnOpenRole(app)) return { text: join(roleClosedLabel()), urgent: false }
   if (app.status === 'pending') {
@@ -103,7 +103,7 @@ export function applicationCardDetail(app: ClubApplication, expiryDays = DEFAULT
     return { text: join(tail), urgent: isDaysLeftUrgent(days) }
   }
   if (app.status === 'no_response') {
-    const closed = monthDay(app.updatedAt)
+    const closed = monthDay(app.updatedAt, now)
     return { text: join(closed ? tInbox('clubInbox.closedOn', { day: closed }) : tInbox('clubInbox.closed')), urgent: false }
   }
   return { text: join(statusNote(app.status)), urgent: false }

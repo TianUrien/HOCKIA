@@ -13,6 +13,7 @@ import Button from './Button'
 import CreateOpportunityModal from './CreateOpportunityModal'
 import ApplyToOpportunityModal from './ApplyToOpportunityModal'
 import OpportunityDetailView from './OpportunityDetailView'
+import { readVisaAnswers, withVisaAnswers } from '@/lib/vacancyVisaAnswer'
 import PublishConfirmationModal from './PublishConfirmationModal'
 import DeleteOpportunityModal from './DeleteOpportunityModal'
 import Skeleton, { OpportunityCardSkeleton } from './Skeleton'
@@ -306,7 +307,9 @@ export default function VacanciesTab({ profileId, readOnly = false, triggerCreat
 
       if (error) throw error
 
-      const normalized = (data ?? []).map((row) => {
+      // The function's column list has no work_visa_ok: read it from the table (lib/vacancyVisaAnswer).
+      const rows = withVisaAnswers(data ?? [], await readVisaAnswers((data ?? []).map((row) => row.id)))
+      const normalized = rows.map((row) => {
         const { applicant_count, ...vacancyFields } = row
         return {
           vacancy: vacancyFields as Vacancy,
@@ -489,8 +492,16 @@ export default function VacanciesTab({ profileId, readOnly = false, triggerCreat
 
     setActionLoading({ id: vacancy.id, action: 'duplicate' })
     try {
+      // The copy must carry the passport answer. If the list could not read it,
+      // read it now, and stop rather than make a copy that silently says "Any".
+      let source = vacancy
+      if ((vacancy as { work_visa_ok?: boolean }).work_visa_ok === undefined) {
+        const answers = await readVisaAnswers([vacancy.id])
+        if (!answers?.has(vacancy.id)) throw new Error('the passport answer could not be read')
+        source = withVisaAnswers([vacancy], answers)[0]
+      }
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { id, created_at, updated_at, published_at, closed_at, applicant_count, pending_count, ...duplicateData } = vacancy as Vacancy & { applicant_count?: number; pending_count?: number }
+      const { id, created_at, updated_at, published_at, closed_at, applicant_count, pending_count, ...duplicateData } = source as Vacancy & { applicant_count?: number; pending_count?: number }
       
       const newVacancy = {
         ...duplicateData,

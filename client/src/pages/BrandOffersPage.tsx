@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChevronRight, Plus } from 'lucide-react'
 import Header from '@/components/Header'
@@ -21,6 +21,7 @@ import { useQuery } from '@tanstack/react-query'
 import { startCreate } from '@/components/create/createStartStore'
 import { logger } from '@/lib/logger'
 import { useBrandsT } from '@/i18n/ns/brands'
+import { fetchMyCampaignKinds, kindProblem, needByKind, setCampaignKind, type CampaignKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { fetchMyItemNeeds, setOfferNeed, type Need } from '@/lib/marketplace'
 import {
   EMPTY_OFFER,
@@ -76,12 +77,51 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   const [limitDraft, setLimitDraft] = useState<{ id: string | null; fields: OfferFields } | null>(null)
   const [saving, setSaving] = useState<'draft' | 'submit' | null>(null)
   // Marketplace need per offer (Figma P6): read back for the editor, saved after the offer.
-  const { data: needs = new Map<string, Need>(), refetch: refetchNeeds } = useQuery({
+  const { data: needs = new Map<string, Need>(), isLoading: needsLoading, isLoadingError: needsFailed, isFetching: needsFetching, refetch: refetchNeeds } = useQuery({
     queryKey: ['my-brand-item-needs'],
     queryFn: fetchMyItemNeeds,
     staleTime: 60_000,
+    retry: 1,
   })
+  // A saved campaign never opens without its section: read as empty, the kind's one was saved over the brand's.
+  const needsUnread = (
+    <div className="rounded-[24px] bg-white p-8 ring-1 ring-inset ring-line" data-testid="offer-editor-unread">
+      <p className="text-row text-ink-2">{t('offersPage.unread')}</p>
+      <Button variant="tonal" className="mt-3 rounded-full" loading={needsFetching} onClick={() => void refetchNeeds()}>{t('campaignReport.retry')}</Button>
+    </div>
+  )
   const [needDraft, setNeedDraft] = useState<Need | null>(null)
+  // What each campaign promotes (Camps & brands). A new one must answer; a saved one waits until its kind is read.
+  const { data: kinds, isError: kindsFailed, isLoading: kindsLoading, refetch: refetchKinds } = useQuery({ queryKey: ['my-campaign-kinds'], queryFn: fetchMyCampaignKinds, enabled: Boolean(brand), staleTime: 60_000, retry: 1 })
+  const [kindDraft, setKindDraft] = useState<PostKind | undefined>(undefined)
+  const savedKinds = useRef(new Map<string, CampaignKind>())
+  /** A draft made on the way to publishing that then failed: the next try goes on with it. */
+  const createdId = useRef<string | null>(null)
+  const savedKind = (id: string | null | undefined): CampaignKind => (id ? savedKinds.current.get(id) ?? kinds?.get(id) ?? null : null)
+  const kindState = (id: string | null | undefined, status?: string): KindState => {
+    const known = id ? savedKinds.current.has(id) || Boolean(kinds) : true
+    if (!known) return kindsFailed ? { status: 'failed', retry: () => void refetchKinds() } : { status: 'loading' }
+    // Empty on a running campaign is a brand; on a draft nobody has answered yet.
+    const saved = savedKind(id) ?? (status === 'live' || status === 'paused' ? 'brand' : undefined)
+    return { status: 'ok', value: kindDraft ?? saved }
+  }
+  const kindFor = (id: string | null | undefined): CampaignKind | undefined => {
+    const { value } = kindState(id)
+    return value === undefined ? undefined : value === 'brand' ? null : value
+  }
+  /** The desktop editor's section: the brand's choice, the saved one, or the one its kind gives. */
+  const needFor = (id: string | null | undefined): Need | null => {
+    if (needDraft) return needDraft
+    const saved = id ? needs.get(id) ?? null : null
+    const follows = saved !== null && kindDraft !== undefined && saved === needByKind(savedKind(id))
+    return (follows ? null : saved) ?? needByKind(kindState(id).value)
+  }
+  const persistKind = async (id: string, kind: CampaignKind | undefined) => {
+    if (kind === undefined || kind === savedKind(id)) return
+    await setCampaignKind(id, kind)
+    savedKinds.current.set(id, kind)
+    void refetchKinds()
+  }
   // Desktop keeps the editor beside the list; null = nothing open.
   const [deskOpen, setDeskOpen] = useState<string | 'new' | null>(null)
   // Desktop keeps the editor in page state, so a link to /dashboard/offers/new or
@@ -92,7 +132,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
     else if (mode === 'edit' && offerId) setDeskOpen(offerId)
   }, [isPhone, mode, offerId])
   // A different offer (or a new one) starts from its own saved need.
-  useEffect(() => { setNeedDraft(null) }, [offerId, mode, deskOpen])
+  useEffect(() => { setNeedDraft(null); setKindDraft(undefined); createdId.current = null }, [offerId, mode, deskOpen])
   useEffect(() => {
     if (mode !== 'list') return
     const at = historyIndex()
@@ -148,17 +188,38 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   }
 
   // `need` (the three-step editor): its own need, inferred or chosen, in place of needDraft.
-  const doSave = async (id: string | null, current: BrandOffer | null, fields: OfferFields, submit: boolean, need?: Need | null) => {
+  const doSave = async (fromId: string | null, current: BrandOffer | null, fields: OfferFields, submit: boolean, need?: Need | null) => {
+    const id = fromId ?? createdId.current
+    const kind = kindFor(id)
+    // The editors ask first; this holds if one ever does not.
+    const stop = submit ? kindProblem(kindState(id, current?.status)) : null
+    if (stop) { addToast(stop, 'error'); return }
     // A new go-live would pass the limit: say so before sending (B1-limit).
     const goesLiveLater = submit && current?.status !== 'live' && current?.status !== 'paused'
     if (goesLiveLater && live >= OFFER_LIVE_LIMIT) {
       setLimitDraft({ id, fields })
       return
     }
+    // Read before the new kind is saved: it says whether the saved section only followed the old one.
+    const deskNeed = needFor(id)
     setSaving(submit ? 'submit' : 'draft')
     try {
-      const savedId = await save.mutateAsync({ id, fields, submit })
-      const wantNeed = need !== undefined ? need : needDraft
+      let target = id
+      if (submit && kind !== undefined && kind !== savedKind(id)) {
+        // The kind first: a camp must never be live without its label and safety line (design 2026-12-29).
+        if (goesLiveLater || !target) target = await save.mutateAsync({ id: target, fields, submit: false })
+        createdId.current = target
+        try {
+          await persistKind(target, kind)
+        } catch (err) {
+          logger.error('[BrandOffers] kind not saved, nothing published', err)
+          addToast(t('camps.kindFailed'), 'error')
+          return
+        }
+      }
+      const savedId = await save.mutateAsync({ id: target, fields, submit })
+      if (!submit) await persistKind(savedId, kind)
+      const wantNeed = need !== undefined ? need : deskNeed
       if (wantNeed && wantNeed !== (id ? needs.get(id) : null)) {
         try { await setOfferNeed(savedId, wantNeed); void refetchNeeds() } catch (err) { logger.error('[BrandOffers] need not saved', err) }
       }
@@ -177,7 +238,8 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
     setLimitDraft(null)
     setSaving('draft')
     try {
-      await save.mutateAsync({ id: draft.id, fields: draft.fields, submit: false })
+      const kind = kindFor(draft.id)
+      await persistKind(await save.mutateAsync({ id: draft.id, fields: draft.fields, submit: false }), kind)
       addToast(t('offersPage.toasts.draftSaved'), 'success')
       closeEditor()
     } catch (err) {
@@ -220,7 +282,8 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
 
   // ── Phone editor screens (B2) ────────────────────────────────────────────
   if (isPhone && mode !== 'list') {
-    if (loading || stillLooking) return <div className="min-h-screen bg-surface-subtle" data-testid="offer-editor-loading" />
+    if (loading || stillLooking || (mode === 'edit' && needsLoading)) return <div className="min-h-screen bg-surface-subtle" data-testid="offer-editor-loading" />
+    if (mode === 'edit' && needsFailed) return <div className="min-h-screen bg-surface-subtle px-4 pt-[max(1rem,env(safe-area-inset-top))]"><Button variant="tertiary" className="mb-3" onClick={closeEditor}>{t('offersPage.back')}</Button>{needsUnread}</div>
     if (mode === 'edit' && !editing) return <Navigate to="/dashboard/offers" replace />
     return (
       <>
@@ -235,7 +298,18 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
           offers={offers}
           savedNeed={editing ? needs.get(editing.id) ?? null : null}
           publishing={saving === 'submit'}
-          saveDraft={(id, fields) => save.mutateAsync({ id, fields, submit: false })}
+          saveDraft={async (id, fields) => {
+            const kind = kindFor(id)
+            const savedId = await save.mutateAsync({ id, fields, submit: false })
+            await persistKind(savedId, kind)
+            return savedId
+          }}
+          kind={kindState(editing?.id, editing?.status)}
+          onKindChange={(kind, draftId) => {
+            setKindDraft(kind)
+            // A draft already saved keeps up; a running campaign waits for "Publish changes".
+            if (draftId) void persistKind(draftId, kind === 'brand' ? null : kind).catch((err) => logger.error('[BrandOffers] kind not saved', err))
+          }}
           onPublish={(id, fields, need) => void doSave(id, id ? offers.find((o) => o.id === id) ?? editing : null, fields, true, need)}
           onCancel={closeEditor}
           aiCheck={aiCheck}
@@ -326,7 +400,7 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
   if (isPhone) {
     return (
       <>
-        <CampaignsAndResults offers={offers} loading={loading} empty={empty} onOpen={openRow} onMenu={setMenuFor} onNew={openNew} />
+        <CampaignsAndResults offers={kinds ? offers.map((o) => ({ ...o, kind: savedKind(o.id) })) : offers} loading={loading || kindsLoading} empty={empty} onOpen={openRow} onMenu={setMenuFor} onNew={openNew} />
         {sheets}
       </>
     )
@@ -369,10 +443,10 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
               {offers.length === 0 && !loading ? null : body}
             </div>
             <div>
-              {deskOpen && deskOpen !== 'new' && !deskOffer && (loading || stillLooking) ? (
+              {deskOpen && deskOpen !== 'new' && ((!deskOffer && (loading || stillLooking)) || needsLoading) ? (
                 // The campaign is being read: never an empty editor that would save as a new one.
                 <div className="min-h-[320px] rounded-[24px] bg-white ring-1 ring-inset ring-line" data-testid="offer-editor-loading" />
-              ) : deskOpen && (deskOpen === 'new' || deskOffer) ? (
+              ) : deskOffer && needsFailed ? needsUnread : deskOpen && (deskOpen === 'new' || deskOffer) ? (
                 <OfferEditor
                   key={deskOpen}
                   offer={deskOffer}
@@ -382,8 +456,10 @@ export default function BrandOffersPage({ mode = 'list' }: { mode?: 'list' | 'ne
                   userId={user.id}
                   saving={saving}
                   onSave={(fields, submit) => void doSave(deskOffer?.id ?? null, deskOffer, fields, submit)}
-                  need={needDraft ?? (deskOffer ? needs.get(deskOffer.id) ?? null : null)}
+                  need={needFor(deskOffer?.id)}
                   onNeedChange={setNeedDraft}
+                  kind={kindState(deskOffer?.id, deskOffer?.status)}
+                  onKindChange={setKindDraft}
                   onCancel={closeEditor}
                   layout="desktop"
                 />

@@ -28,7 +28,8 @@ import { trackDbEvent } from '@/lib/trackDbEvent'
 import SocialLinksInput from './SocialLinksInput'
 import WorldClubSearch from './WorldClubSearch'
 import { cleanSocialLinks } from '@/lib/socialLinks'
-import { COACH_SPECIALIZATIONS, type CoachSpecialization } from '@/lib/coachSpecializations'
+import { COACH_SPECIALIZATIONS, tidyOtherSpecializations, type CoachSpecialization } from '@/lib/coachSpecializations'
+import { OtherSpecializationsField } from '@/components/profile/OtherSpecializationsField'
 import { UMPIRE_LEVEL_SUGGESTIONS } from '@/lib/umpireLevels'
 import { playingCategoryToLegacyGender } from '@/lib/hockeyCategories'
 import { FEDERATION_SUGGESTIONS } from '@/lib/umpireFederations'
@@ -133,6 +134,10 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
   const tEnums = useEnumsT()
   // D2: the column arrives with 20260928250000; before that the field is hidden.
   const hasCoachCurrentRole = Boolean(profile && 'coach_current_role' in profile)
+  // Same rule for the other specializations (20270122100000): shown and saved
+  // only where the column exists, so the form never sends a column the database
+  // lacks. (Visitors' profiles select it by name: the migration goes first.)
+  const hasOtherSpecializations = Boolean(profile && 'coach_other_specializations' in profile)
   const { addToast } = useToastStore()
   const { getCountryById } = useCountries()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -574,6 +579,7 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
       optimisticUpdate.coach_recruits_for_team = formData.coach_recruits_for_team
       // Only where the column exists (profiles_self select * returns it) — an
       // environment without the D2 migration would reject the whole save.
+      if (hasOtherSpecializations) optimisticUpdate.coach_other_specializations = tidyOtherSpecializations(formData.coach_specialization, formData.coach_other_specializations)
       if (hasCoachCurrentRole) optimisticUpdate.coach_current_role = formData.coach_current_role.trim().slice(0, COACH_CURRENT_ROLE_MAX) || null
       Object.assign(optimisticUpdate, candidateIntentUpdate(formData))
     } else if (role === 'umpire') {
@@ -730,6 +736,7 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
         form={formData}
         setForm={setFormData}
         hasCurrentRole={hasCoachCurrentRole}
+        hasOtherSpecializations={hasOtherSpecializations}
         error={fieldError}
         photoError={error}
         uploading={uploading}
@@ -1108,7 +1115,10 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
                   </label>
                   <select
                     value={formData.coach_specialization}
-                    onChange={(e) => setFormData({ ...formData, coach_specialization: e.target.value as CoachSpecialization | '' })}
+                    onChange={(e) => {
+                      const main = e.target.value as CoachSpecialization | ''
+                      setFormData({ ...formData, coach_specialization: main, coach_other_specializations: tidyOtherSpecializations(main, formData.coach_other_specializations) })
+                    }}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus-visible:ring-2 focus-visible:ring-hockia-primary focus:border-transparent"
                     aria-label={t('modalCoach.specializationAria')}
                   >
@@ -1118,6 +1128,25 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
                     ))}
                   </select>
                 </div>
+
+                {formData.coach_specialization === 'other' && (
+                  <Input
+                    label={t('modalCoach.roleTitle')}
+                    placeholder={t('modalCoach.roleTitlePlaceholder')}
+                    value={formData.coach_specialization_custom}
+                    onChange={(e) => setFormData({ ...formData, coach_specialization_custom: e.target.value })}
+                  />
+                )}
+
+                {hasOtherSpecializations && (
+                  <OtherSpecializationsField
+                    main={formData.coach_specialization}
+                    value={formData.coach_other_specializations}
+                    onChange={(next) => setFormData({ ...formData, coach_other_specializations: next })}
+                    labelClassName="block text-sm font-medium text-gray-700 mb-2"
+                    helpClassName="text-xs text-gray-500 mb-3"
+                  />
+                )}
 
                 {hasCoachCurrentRole && (
                   <div>
@@ -1130,15 +1159,6 @@ export default function EditProfileModal({ isOpen, onClose, role, initialField =
                     />
                     <p className="mt-1 text-xs text-gray-500">{t('modalCoach.currentRoleHint')}</p>
                   </div>
-                )}
-
-                {formData.coach_specialization === 'other' && (
-                  <Input
-                    label={t('modalCoach.roleTitle')}
-                    placeholder={t('modalCoach.roleTitlePlaceholder')}
-                    value={formData.coach_specialization_custom}
-                    onChange={(e) => setFormData({ ...formData, coach_specialization_custom: e.target.value })}
-                  />
                 )}
 
                 <div>

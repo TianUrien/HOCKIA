@@ -6,6 +6,7 @@ import { ClubNoteOriginal } from './ClubNoteOriginal'
 import { roleViewerGate } from '@/lib/roleViewerGate'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { useCoverBar } from '@/hooks/useCoverBar'
 import { savedScroll } from '@/hooks/useScrollRestore'
 import { supabase } from '@/lib/supabase'
 import { Check, ChevronRight, MessageCircle, Share, X } from 'lucide-react'
@@ -20,7 +21,7 @@ import { canReport } from '@/lib/report'
 import { useToastStore } from '@/lib/toast'
 import { useAuthStore } from '@/lib/auth'
 import { useCountries } from '@/hooks/useCountries'
-import { checkOpportunityEligibility } from '@/lib/opportunityEligibility'
+import { checkOpportunityEligibility, viewerEuPassport } from '@/lib/opportunityEligibility'
 import { getShareOrigin } from '@/lib/profileShare'
 import { humanizeToken, positionLabel } from '@/lib/identity'
 import { CoverStatusBar } from '@/components/ui/CoverStatusBar'
@@ -117,6 +118,8 @@ export function OpportunityDetailMobile({
   // never a surprise two taps later.
   const eligibility = checkOpportunityEligibility(vacancy, profile, countries)
   const lacksEuPassport = vacancy.eu_passport_required === true && !eligibility.eligible && eligibility.code === 'eu_passport'
+  // "EU passport or a visa" refuses nobody, so the green line must not say the passport matches for somebody without one.
+  const matchesWithoutPassport = vacancy.work_visa_ok === true && viewerEuPassport(profile, countries) !== 'eu'
   const relevant = isRelevantForViewer(vacancy, { profile, countries })
   const pill = genderPill(vacancy.gender)
   const family = categoryFamily(vacancy.gender)
@@ -149,57 +152,22 @@ export function OpportunityDetailMobile({
   // Close, Share and More stay on screen all the way down (iPhone check of
   // 1.3.30, fault 26). Over the cover they are the glass buttons, held in
   // place. When the cover's title reaches them, the white bar takes over with
-  // the title on one line, so nothing ever passes under the buttons; the same
-  // line hands back on the way up. The title is measured: it takes 1 to 3
-  // lines. A title that already starts above the line (very long, or a short
-  // screen) keeps the glass buttons at rest and hands over on the first scroll.
-  // "At rest" is the cover's place in the page, not in the window: the screen
-  // can open already scrolled (Back from the club's profile keeps the offset),
-  // and then the bar is on from the first paint.
+  // the title on one line. The title is measured: it takes 1 to 3 lines. One
+  // that already starts above the line (very long, or a short screen) keeps the
+  // glass buttons at rest and hands over on the first scroll.
   const heroControlsRef = useRef<HTMLDivElement>(null)
   const heroControlCount = 1 + (draft ? 0 : 1) + (showMore ? 1 : 0)
   const heroTitleRef = useRef<HTMLHeadingElement>(null)
-  const coverRestTop = useRef<number | null>(null)
-  const [barOn, setBarOn] = useState(false)
-  // The bar, the glass buttons and the clock cross-fade only when the member
-  // scrolls. Until their first own touch, wheel or key on this page, a change
-  // comes from the first measure or from Back returning to the place being
-  // read (useScrollRestore): a jump, so it happens at once. Cross-fading it
-  // showed both titles over each other (iPhone check of 1.3.30, fault 30).
-  const [barFades, setBarFades] = useState(false)
   // Back to a place being read: be there before the first paint, so the screen
   // never shows its top (glass buttons, light clock) for a frame first. The
   // page's useScrollRestore then finds the window in place and keeps it there.
+  // Before useCoverBar: its first measure is taken from that place.
   const navigationType = useNavigationType()
   const restoreTo = useRef(navigationType === 'POP' ? savedScroll(location.key) : 0)
-  useEffect(() => {
-    const opts = { passive: true, capture: true } as const
-    const events = ['touchstart', 'wheel', 'keydown'] as const
-    const on = () => { setBarFades(true); off() }
-    const off = () => events.forEach((e) => document.removeEventListener(e, on, { capture: true }))
-    events.forEach((e) => document.addEventListener(e, on, opts))
-    return off
-  }, [])
-  const barFade = barFades ? 'transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none' : ''
-  const controlsFade = barFades ? 'transition-opacity duration-[250ms] ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none' : ''
   useLayoutEffect(() => {
-    const update = () => {
-      const cover = coverRef.current
-      const title = heroTitleRef.current
-      const controls = heroControlsRef.current
-      if (!cover || !title || !controls) return
-      const coverTop = cover.getBoundingClientRect().top
-      if (coverRestTop.current === null) coverRestTop.current = coverTop + window.scrollY
-      const scrolled = coverTop < coverRestTop.current - 1
-      setBarOn(scrolled && title.getBoundingClientRect().top <= controls.getBoundingClientRect().bottom)
-    }
     if (restoreTo.current > 1 && Math.abs(window.scrollY - restoreTo.current) > 1) window.scrollTo({ top: restoreTo.current, left: 0, behavior: 'instant' })
-    update()
-    // Captured: an inner box's scroll event does not bubble to the document.
-    document.addEventListener('scroll', update, { passive: true, capture: true })
-    window.addEventListener('resize', update)
-    return () => { document.removeEventListener('scroll', update, { capture: true }); window.removeEventListener('resize', update) }
   }, [])
+  const { barOn, barFades, barFade, controlsFade } = useCoverBar(coverRef, heroControlsRef, () => heroTitleRef.current?.getBoundingClientRect().top ?? null)
 
   // A decline can carry the club's own note (Figma 04 Club · Decline). The
   // player reads it here, where My applications' "Read the club's note" lands.
@@ -449,7 +417,7 @@ export function OpportunityDetailMobile({
         <div className="mt-3 overflow-hidden rounded-[16px] bg-surface-subtle" data-testid="role-asks">
           {vacancy.opportunity_type === 'player' && vacancy.position && askRow(t('detail.asks.position'), vacancy.position_required ? t('detail.asks.positionRequired', { position: humanizeToken(vacancy.position) }) : humanizeToken(vacancy.position))}
           {vacancy.opportunity_type === 'player' && pill && askRow(t('detail.asks.category'), pill.label)}
-          {askRow(t('detail.asks.passport'), vacancy.eu_passport_required ? (lacksEuPassport ? t('detail.asks.euPassportMissing') : t('detail.asks.euPassportRequired')) : t('detail.asks.passportAny'))}
+          {askRow(t('detail.asks.passport'), vacancy.eu_passport_required ? (lacksEuPassport ? t('detail.asks.euPassportMissing') : t('detail.asks.euPassportRequired')) : vacancy.work_visa_ok ? t('detail.asks.euOrVisa') : t('detail.asks.passportAny'))}
           {vacancy.level_sought && askRow(t('detail.asks.level'), levelText(vacancy.level_sought))}
           {specialists.length > 0 && askRow(t('detail.asks.specialist'), (
             <span className="flex flex-wrap justify-end gap-1.5">
@@ -465,7 +433,7 @@ export function OpportunityDetailMobile({
         </div>
         {!closed && !isPublisher && relevant && (
           <p className="mt-3 flex items-center gap-2 rounded-[12px] bg-positive-soft px-3 py-2.5 text-secondary text-positive" data-testid="role-eligibility">
-            <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} /> {t('detail.youMatch')}
+            <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} /> {t(matchesWithoutPassport ? 'detail.youMatchNoPassport' : 'detail.youMatch')}
           </p>
         )}
       </section>

@@ -55,6 +55,9 @@ export const PUBLIC_PROFILE_FIELDS_LIST = [
   'open_to_coach',
   'coach_specialization',
   'coach_specialization_custom',
+  // Up to two more specialities, the second line of the Specialization fact
+  // (20270122100000; the migration goes out before this select).
+  'coach_other_specializations',
   'is_verified',
   'verified_at',
   // ProfileSnapshot reads these to compute the public ✓ list. Without them,

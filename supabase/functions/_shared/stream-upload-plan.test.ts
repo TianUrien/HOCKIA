@@ -25,9 +25,10 @@ Deno.test('never above the kind limit, never under a minute, odd lengths are ign
   }
 })
 
-Deno.test('the link lasts an hour, longer for a large file on a slow phone', () => {
-  assertEquals(planStreamUpload({ limitSeconds: 600, fileSize: 20 * MB, now }).expiry, '2026-12-28T11:00:00Z')
-  assertEquals(planStreamUpload({ limitSeconds: 7200, fileSize: 1024 * MB, now }).expiry, '2026-12-28T14:46:20Z')
+Deno.test('the link lasts two hours, longer for a large file on a slow phone, never over six', () => {
+  assertEquals(planStreamUpload({ limitSeconds: 600, fileSize: 20 * MB, now }).expiry, '2026-12-28T12:00:00Z')
+  assertEquals(planStreamUpload({ limitSeconds: 7200, fileSize: 300 * MB, now }).expiry, '2026-12-28T12:47:47Z')
+  assertEquals(planStreamUpload({ limitSeconds: 7200, fileSize: 1024 * MB, now }).expiry, '2026-12-28T16:00:00Z')
 })
 
 Deno.test('Sentry gets the code and the message of the refusal', () => {

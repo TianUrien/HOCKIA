@@ -2,7 +2,7 @@ import { BENEFIT_TILES, genderPill } from '@/lib/opportunityCopy'
 import { positionLabel } from '@/lib/identity'
 import { tHockiaAi } from '@/i18n/ns/hockiaAi'
 import { countryLabel } from '@/i18n/countryNames'
-import { DESCRIPTION_MAX, LEVELS, PAY_OPTIONS, SKILLS, TITLE_MAX, hardnessFootnote, startLabel, type PostRoleDraft, type RoleGender, type RoleLevel, type RolePay, type RolePosition } from '@/lib/postRole'
+import { DESCRIPTION_MAX, LEVELS, durationLabel, PAY_OPTIONS, SKILLS, TITLE_MAX, hardnessFootnote, startLabel, type PostRoleDraft, type RoleGender, type RoleLevel, type RolePay, type RolePosition } from '@/lib/postRole'
 
 /**
  * Club speed CS1–CS2 · Start with Hockia AI (Figma 05 204:892 / 204:981).
@@ -24,6 +24,8 @@ export interface AiRoleDraft {
   pay: string | null
   package: string[]
   euPassport: boolean
+  /** "EU passport or a visa". Absent from older server answers. */
+  visaOk?: boolean
   description: string
   /** Only when the club's words name a city. Absent from older server answers. */
   city?: string | null
@@ -39,7 +41,8 @@ export interface PostRoleStartState {
   postAgainId?: string
 }
 
-export const AI_TEXT_MAX = 500
+/** Same as the server's TEXT_MAX and the description's own limit. */
+export const AI_TEXT_MAX = DESCRIPTION_MAX
 
 /**
  * The drafted city and country, kept only when the country is a row of the
@@ -78,6 +81,7 @@ export function applyAiDraft(base: PostRoleDraft, ai: AiRoleDraft, countryNames:
     pay: (ai.pay as RolePay | null) ?? null,
     benefits: ai.package.filter((k) => k in BENEFIT_TILES),
     euPassport: ai.euPassport,
+    visaOk: !ai.euPassport && ai.visaOk === true,
     description: ai.description.slice(0, DESCRIPTION_MAX),
   }
 }
@@ -118,7 +122,10 @@ export function fillEmptyFromAi(base: PostRoleDraft, ai: AiRoleDraft): { draft: 
   put('duration', base.duration === null, ai.duration)
   put('pay', base.pay === null, ai.pay as RolePay | null)
   put('benefits', base.benefits.length === 0, ai.package.filter((k) => k in BENEFIT_TILES))
-  put('euPassport', !base.euPassport, ai.euPassport ? true : null)
+  // The passport answer is one field of three values: filled only while it still says "any".
+  const untouched = !base.euPassport && !base.visaOk
+  put('euPassport', untouched, ai.euPassport ? true : null)
+  put('visaOk', untouched, !ai.euPassport && ai.visaOk === true ? true : null)
   put('description', !base.description.trim(), ai.description.slice(0, DESCRIPTION_MAX))
   return { draft: d, filled, kept }
 }
@@ -145,13 +152,24 @@ const join = (xs: (string | null | undefined | false)[]) => xs.filter(Boolean).j
  * block a candidate (audit 2026-11-23: the check showed none of these, so a
  * club could not see whether Hockia AI understood who it is looking for).
  */
+/** Pay and package in one line, the way both check screens say it. */
+export function offerPackageLine(d: Pick<PostRoleDraft, 'pay' | 'benefits'>): string | null {
+  const pay = PAY_OPTIONS.find((p) => p.value === d.pay)?.label ?? null
+  const pkg = d.benefits.map((k) => BENEFIT_TILES[k]?.label).filter(Boolean) as string[]
+  return [pay, ...pkg].filter(Boolean).join(', ') || null
+}
+
+/** The passport answer in words, or null when anyone can apply. */
+export function passportLine(d: Pick<PostRoleDraft, 'euPassport' | 'visaOk'>): string | null {
+  return d.euPassport ? tHockiaAi('postRole.euPassportLine') : d.visaOk ? tHockiaAi('postRole.euOrVisaLine') : null
+}
+
 export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A coach: the place is theirs, not a club profile's. */ fromLocation?: boolean }): SummarySection[] {
   const player = d.type === 'player'
   const team = genderPill(d.gender)?.label
   const pos = positionLabel(d.position)
   const title = d.title.trim()
-  const pay = PAY_OPTIONS.find((p) => p.value === d.pay)?.label ?? null
-  const pkg = d.benefits.map((k) => BENEFIT_TILES[k]?.label).filter(Boolean) as string[]
+  const pay = d.pay
   const start = startLabel(d.startDate)
   const level = player ? LEVELS.find((l) => l.value === d.level)?.label ?? null : null
   const skills = player ? d.skills.map((k) => SKILLS.find((x) => x.value === k)?.label ?? k) : []
@@ -170,7 +188,7 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A 
     {
       key: 'who',
       label: tHockiaAi('postRole.sectionWho'),
-      lines: [level ? tHockiaAi('postRole.levelLine', { level }) : null, skills.length ? tHockiaAi('postRole.skillsLine', { skills: skills.join(', ') }) : null, d.euPassport ? tHockiaAi('postRole.euPassportLine') : null].filter((x): x is string => Boolean(x)),
+      lines: [level ? tHockiaAi('postRole.levelLine', { level }) : null, skills.length ? tHockiaAi('postRole.skillsLine', { skills: skills.join(', ') }) : null, passportLine(d)].filter((x): x is string => Boolean(x)),
       note: hardnessFootnote(d),
       optionalMissing: player ? [!level ? tHockiaAi('postRole.missingLevel') : null, !skills.length ? tHockiaAi('postRole.missingSkills') : null].filter((x): x is string => Boolean(x)) : [],
       neededMissing: [],
@@ -178,7 +196,7 @@ export function checkSummary(d: PostRoleDraft, opts: { fromClub: boolean; /** A 
     {
       key: 'offer',
       label: tHockiaAi('postRole.sectionOffer'),
-      lines: [join([start ? tHockiaAi('postRole.starts', { date: start }) : null, d.duration]), join([pay, ...pkg])].filter(Boolean),
+      lines: [join([start ? tHockiaAi('postRole.starts', { date: start }) : null, d.duration ? durationLabel(d.duration) : null]), offerPackageLine(d)].filter((x): x is string => Boolean(x)),
       optionalMissing: [!start ? tHockiaAi('postRole.missingStart') : null, !d.duration ? tHockiaAi('postRole.missingLength') : null, !pay ? tHockiaAi('postRole.missingPay') : null].filter((x): x is string => Boolean(x)),
       neededMissing: [],
     },
@@ -224,6 +242,7 @@ export function draftToAi(d: PostRoleDraft): AiRoleDraft {
     pay: d.pay,
     package: d.benefits,
     euPassport: d.euPassport,
+    visaOk: !d.euPassport && d.visaOk,
     description: d.description,
   }
 }

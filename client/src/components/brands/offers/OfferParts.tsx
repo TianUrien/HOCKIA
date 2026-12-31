@@ -99,7 +99,7 @@ interface OfferPreviewCardProps {
 /**
  * The offer as a member sees it (Figma B2 "How members see it"): "From
  * brands" label on the photo, the reason line (location and role only, never
- * nationality), See offer and Not useful. Inert here: it is a preview.
+ * nationality), See offer and Not interested. Inert here: it is a preview.
  */
 export function OfferPreviewCard({ fields, brandName, reasonCountry, reasonRole, className }: OfferPreviewCardProps) {
   const t = useBrandsT()

@@ -12,11 +12,13 @@ import { BottomSheet } from '@/components/ui/BottomSheet'
 import { chipTone } from '@/components/ui/chipClasses'
 import { DateInput } from '@/components/ui/DateInput'
 import { fieldInput, fieldLabel, fieldLabelRow, fieldOptionalTag } from '@/components/ui/fieldClasses'
+import { BodyField } from './BodyField'
 import {
   CAMPAIGN_DEFAULT_DAYS,
   CAMPAIGN_MAX_DAYS,
   CAMPAIGN_MIN_DAYS,
-  OFFER_BODY_MAX,
+  OFFER_BODY_MAX_DRAFT,
+  offerBodyMax,
   OFFER_OBJECTIVES,
   OFFER_PERK_MAX,
   OFFER_REGIONS,
@@ -40,6 +42,8 @@ import {
 import { OfferThumb, OfferPill } from './OfferParts'
 import { CampaignPreview } from './CampaignPreview'
 import { useCountryNames } from '@/hooks/useCountryNames'
+import { KindPicker } from '@/components/camps/KindPicker'
+import { editorTexts, kindProblem, needByKind, type KindState, type PostKind } from '@/lib/campsAndBrands'
 import { NeedPicker } from '@/components/marketplace/NeedPicker'
 import type { Need } from '@/lib/marketplace'
 import { offerRegionLabel } from '@/lib/memberOffers'
@@ -62,6 +66,9 @@ interface OfferEditorProps {
   /** The Marketplace need (Figma P6); saved after the offer by the page. */
   need: Need | null
   onNeedChange: (need: Need) => void
+  /** What it promotes; saved before it goes live. */
+  kind: KindState
+  onKindChange: (kind: PostKind) => void
   onCancel: () => void
   layout: 'phone' | 'desktop'
 }
@@ -74,7 +81,7 @@ interface OfferEditorProps {
  * apply at once. Anything not live can also be saved as a draft. A campaign
  * runs 7 to 15 days and stops by itself.
  */
-export function OfferEditor({ offer, initial, brandName, openToPartners = false, userId, saving, onSave, onCancel, layout, need, onNeedChange }: OfferEditorProps) {
+export function OfferEditor({ offer, initial, brandName, openToPartners = false, userId, saving, onSave, onCancel, layout, need, onNeedChange, kind, onKindChange }: OfferEditorProps) {
   const t = useBrandsT()
   const [f, setF] = useState<OfferFields>(() => freshWindow(initial, offer?.status === 'live' || offer?.status === 'paused'))
   const [tried, setTried] = useState(false)
@@ -92,7 +99,10 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
   // date keeps its window; anything going live starts a new one today.
   const anchor = isChange && offer?.ends_at ? offer.starts_at ?? offer.live_at : null
   const starts = anchor ? f.starts_at ?? anchor : f.starts_at && new Date(f.starts_at).getTime() > Date.now() ? f.starts_at : null
-  const missing = needsOpen ? t('offerEditor.ambassadorNeedsOpen') : offerMissing({ ...f, starts_at: starts }, anchor)
+  const kindMissing = kindProblem(kind)
+  const bodyMax = offerBodyMax(objective, kind.value)
+  const kindRef = useRef<HTMLDivElement>(null)
+  const missing = kindMissing ?? (needsOpen ? t('offerEditor.ambassadorNeedsOpen') : offerMissing({ ...f, starts_at: starts }, anchor, bodyMax))
   const start = campaignStart({ starts_at: starts }, anchor)
   const pickObjective = (o: OfferObjective) => setF((prev) => ({
     ...prev,
@@ -102,18 +112,21 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
     // The window starts at 14 days; the brand can change it within 7 to 15.
     ends_at: prev.ends_at ?? campaignEnd(start),
   }))
-  const objKey = objective ?? 'offer'
+  const texts = editorTexts(objective, kind.value)
   const claim = unprovableClaim(`${f.title ?? ''} ${f.body ?? ''}`)
   const busy = saving !== null
   const title = offer ? t('offerEditor.titleEdit') : t('offerEditor.titleNew')
 
+  // A draft keeps up to 2,000 whatever it promotes; over that the box already says why nothing is saved.
+  const saveDraft = () => { if ((f.body ?? '').trim().length <= OFFER_BODY_MAX_DRAFT) onSave(f, false) }
   const submit = () => {
     setTried(true)
+    if (kindMissing) kindRef.current?.scrollIntoView({ block: 'center' })
     if (missing) return
     onSave(f, true)
   }
 
-  const preview = <CampaignPreview fields={f} brandName={brandName} countryNames={countryNames} />
+  const preview = <CampaignPreview fields={f} brandName={brandName} countryNames={countryNames} kind={kind.value} />
 
   const actions = (
     <div className="space-y-2">
@@ -122,7 +135,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
         {submitCopy.button}
       </Button>
       {layout === 'desktop' && !isChange ? (
-        <Button block variant="tonal" onClick={() => onSave(f, false)} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
+        <Button block variant="tonal" onClick={saveDraft} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
       ) : null}
       <p className="text-secondary text-ink-2">
         {submitCopy.notePhone}
@@ -157,7 +170,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
       </fieldset>
 
       {objective ? (<>
-      <PhotoField url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
+      <PhotoField hint={texts.photoHint} url={f.image_url} userId={userId} onChange={(url) => set('image_url', url)} />
 
       <div>
         <div className={fieldLabelRow}><label htmlFor="offer-title">{t('offerEditor.titleLabel')}</label></div>
@@ -167,34 +180,27 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
             value={f.title ?? ''}
             maxLength={OFFER_TITLE_MAX}
             onChange={(e) => set('title', e.target.value)}
-            placeholder={t(`offerEditor.titlePlaceholders.${objKey}`)}
+            placeholder={texts.title}
             className={cn(fieldInput, 'pr-16')}
           />
           <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-caption text-ink-3">{(f.title ?? '').length}/{OFFER_TITLE_MAX}</span>
         </div>
       </div>
 
+      <div ref={kindRef} className="scroll-mt-24"><KindPicker kind={kind} invalid={tried && kindMissing !== null} onChange={onKindChange} /></div>
+
       <NeedPicker value={need} onChange={onNeedChange} idPrefix="offer-need" />
 
       <div>
-        <div className={fieldLabelRow}><label htmlFor="offer-body">{objective === 'ask' ? t('offerEditor.bodyLabelAsk') : t('offerEditor.bodyLabel')}</label></div>
-        <div className="relative">
-          <textarea
-            id="offer-body"
-            value={f.body ?? ''}
-            maxLength={OFFER_BODY_MAX}
-            rows={3}
-            onChange={(e) => set('body', e.target.value)}
-            placeholder={t(`offerEditor.bodyPlaceholders.${objKey}`)}
-            className={cn(fieldInput, 'h-auto resize-none py-3 pr-16')}
-          />
-          <span className="pointer-events-none absolute right-3.5 top-3 text-caption text-ink-3">{(f.body ?? '').length}/{OFFER_BODY_MAX}</span>
-        </div>
-        <p className={cn('mt-1.5 text-caption', claim ? 'text-status-warning' : 'text-ink-3')}>
-          {claim
-            ? t('offerEditor.claimWarning', { claim })
-            : objective === 'ask' ? t('offerEditor.bodyHintAsk') : t('offerEditor.bodyHint')}
-        </p>
+        <div className={fieldLabelRow}><label htmlFor="offer-body">{texts.bodyLabel}</label></div>
+        <BodyField
+          id="offer-body"
+          value={f.body ?? ''}
+          max={bodyMax}
+          placeholder={texts.body}
+          onChange={(e) => set('body', e.target.value)}
+          note={<p className={cn('mt-1.5 text-caption', claim ? 'text-status-warning' : 'text-ink-3')}>{claim ? t('offerEditor.claimWarning', { claim }) : texts.bodyHint}</p>}
+        />
       </div>
 
       {objective === 'offer' ? (
@@ -213,7 +219,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
       ) : null}
 
       <div>
-        <div className={fieldLabelRow}><label htmlFor="offer-link">{t('offerEditor.linkLabel')}</label>{linkOptional(objective) ? <span className={fieldOptionalTag}>{t('offerEditor.optional')}</span> : null}</div>
+        <div className={fieldLabelRow}><label htmlFor="offer-link">{needByKind(kind.value) ? t('campaignSteps.websiteLabel') : t('offerEditor.linkLabel')}</label>{linkOptional(objective) ? <span className={fieldOptionalTag}>{t('offerEditor.optional')}</span> : null}</div>
         <input
           id="offer-link"
           value={f.link_url ?? ''}
@@ -326,9 +332,10 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
             <p className="text-secondary text-ink-2">
               {submitCopy.noteDesktop ?? t('offerEditor.noteNew')}
             </p>
+            <p className="mt-1 text-secondary text-ink-2" data-testid="campaign-rules">{t('offerEditor.rules')}</p>
           </div>
           {!isChange ? (
-            <Button variant="secondary" className="rounded-full" onClick={() => onSave(f, false)} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
+            <Button variant="secondary" className="rounded-full" onClick={saveDraft} loading={saving === 'draft'} disabled={busy}>{t('offerEditor.saveDraft')}</Button>
           ) : null}
           <Button className="rounded-full" onClick={submit} loading={saving === 'submit'} disabled={busy} data-testid="offer-send">
             {submitCopy.button}
@@ -361,7 +368,7 @@ export function OfferEditor({ offer, initial, brandName, openToPartners = false,
         {isChange ? (
           <span className="w-[76px] shrink-0" />
         ) : (
-          <button type="button" onClick={() => onSave(f, false)} disabled={busy} className="flex h-11 shrink-0 items-center whitespace-nowrap px-3 text-body font-semibold text-brand-primary disabled:opacity-40" data-testid="offer-save-draft">
+          <button type="button" onClick={saveDraft} disabled={busy} className="flex h-11 shrink-0 items-center whitespace-nowrap px-3 text-body font-semibold text-brand-primary disabled:opacity-40" data-testid="offer-save-draft">
             {saving === 'draft' ? t('offerEditor.saving') : t('offerEditor.saveDraftShort')}
           </button>
         )}
@@ -384,7 +391,7 @@ const toDateInput = (iso: string | null) => (iso ? iso.slice(0, 10) : '')
 /** A day picked in the date field: starts at 00:00, ends at 23:59 (UTC). */
 const fromDateInput = (day: string, end: boolean) => (day ? `${day}T${end ? '23:59:59' : '00:00:00'}Z` : null)
 
-export function PhotoField({ url, userId, onChange }: { url: string | null; userId: string; onChange: (url: string | null) => void }) {
+export function PhotoField({ hint, url, userId, onChange }: { hint: string; url: string | null; userId: string; onChange: (url: string | null) => void }) {
   const t = useBrandsT()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -428,7 +435,7 @@ export function PhotoField({ url, userId, onChange }: { url: string | null; user
         </button>
       </div>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-      <p className={cn('mt-1.5 text-caption', error ? 'text-status-danger' : 'text-ink-3')}>{error ?? t('offerEditor.photoHint')}</p>
+      <p className={cn('mt-1.5 text-caption', error ? 'text-status-danger' : 'text-ink-3')}>{error ?? hint}</p>
     </div>
   )
 }

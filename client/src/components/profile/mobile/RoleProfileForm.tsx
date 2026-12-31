@@ -18,7 +18,8 @@ import { getImageUrl } from '@/lib/imageUrl'
 import { prefersReducedMotion } from '@/lib/spring'
 import { cn } from '@/lib/utils'
 import type { Profile } from '@/lib/supabase'
-import { COACH_SPECIALIZATIONS, type CoachSpecialization } from '@/lib/coachSpecializations'
+import { COACH_SPECIALIZATIONS, tidyOtherSpecializations, type CoachSpecialization } from '@/lib/coachSpecializations'
+import { OtherSpecializationsField } from '@/components/profile/OtherSpecializationsField'
 import { UMPIRE_LEVEL_SUGGESTIONS } from '@/lib/umpireLevels'
 import { FEDERATION_SUGGESTIONS } from '@/lib/umpireFederations'
 import { LANGUAGE_SUGGESTIONS } from '@/lib/languages'
@@ -49,6 +50,8 @@ interface RoleProfileFormProps {
   form: ProfileFormData
   setForm: Dispatch<SetStateAction<ProfileFormData>>
   hasCurrentRole: boolean
+  /** The database has the other-specializations column (see EditProfileModal). */
+  hasOtherSpecializations: boolean
   error: FormError | null
   photoError: string
   uploading: boolean
@@ -107,7 +110,7 @@ function ChoiceChips<T extends string>({ label, labelId, options, value, onChang
 }
 
 export default function RoleProfileForm({
-  role, profile, form, setForm, hasCurrentRole, error, photoError, uploading, saving, onPickPhoto, fileInput,
+  role, profile, form, setForm, hasCurrentRole, hasOtherSpecializations, error, photoError, uploading, saving, onPickPhoto, fileInput,
   location, onNationality, onSave, onBack, askDiscard, onKeepEditing, onDiscard,
 }: RoleProfileFormProps) {
   const t = useProfileEditT()
@@ -214,7 +217,7 @@ export default function RoleProfileForm({
           <Group label={t('roleForm.groups.coaching')}>
             <div>
               <label htmlFor="edit-specialization" className={fieldLabel}>{t('roleForm.specialization')}</label>
-              <select id="edit-specialization" value={form.coach_specialization} onChange={(e) => set({ coach_specialization: e.target.value as CoachSpecialization | '' })} className={fieldSelect}>
+              <select id="edit-specialization" value={form.coach_specialization} onChange={(e) => { const main = e.target.value as CoachSpecialization | ''; set({ coach_specialization: main, coach_other_specializations: tidyOtherSpecializations(main, form.coach_other_specializations) }) }} className={fieldSelect}>
                 <option value="">{t('modalCoach.specializationEmpty')}</option>
                 {COACH_SPECIALIZATIONS.map((spec) => <option key={spec.value} value={spec.value}>{spec.label}</option>)}
               </select>
@@ -225,6 +228,16 @@ export default function RoleProfileForm({
                 <label htmlFor="edit-role-title" className={fieldLabel}>{t('roleForm.roleTitle')}</label>
                 <input id="edit-role-title" type="text" value={form.coach_specialization_custom} onChange={(e) => set({ coach_specialization_custom: e.target.value })} placeholder={t('modalCoach.roleTitlePlaceholder')} className={fieldInput} />
               </div>
+            )}
+
+            {hasOtherSpecializations && (
+              <OtherSpecializationsField
+                main={form.coach_specialization}
+                value={form.coach_other_specializations}
+                onChange={(next) => set({ coach_other_specializations: next })}
+                labelClassName={fieldLabel}
+                helpClassName="-mt-0.5 mb-2.5 text-caption text-ink-3"
+              />
             )}
 
             {hasCurrentRole && (

@@ -345,7 +345,7 @@ function FeedItem({ item, onLikeUpdate, onDelete }: {
       // A signing whose member removed their tag reads as a plain club post (H16);
       // old-app "transfer" posts render as normal posts (ruling 11 Oct).
       if (item.post_type === 'signing' && meta?.person_profile_id) return <SigningCard item={item} />
-      return <UserPostCard item={{ ...item, post_type: item.post_type === 'question' ? 'question' : 'text', metadata: null }} onLikeUpdate={onLikeUpdate} onDelete={onDelete} />
+      return <UserPostCard item={{ ...item, post_type: 'text', metadata: null }} onLikeUpdate={onLikeUpdate} onDelete={onDelete} />
     }
     case 'video_added':
       return <VideoCard item={item} />

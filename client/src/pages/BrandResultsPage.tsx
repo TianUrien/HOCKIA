@@ -133,7 +133,7 @@ function ResultsBody({ r, countryName, onGo }: { r: BrandResults; countryName: (
               <li key={o.id}>
                 <div className="flex items-center gap-2.5">
                   <span className="h-9 w-9 shrink-0 overflow-hidden rounded-[10px] bg-brand-soft">{o.image_url ? <img src={o.image_url} alt="" className="h-full w-full object-cover" /> : null}</span>
-                  <p className="min-w-0 flex-1 truncate text-body font-semibold text-ink-1">{o.title}</p>
+                  <p className="line-clamp-2 min-w-0 flex-1 break-words text-body font-semibold text-ink-1">{o.title}</p>
                   {o.status !== 'live' ? <span className="text-caption text-ink-3">{o.status === 'paused' ? t('results.offers.paused') : t('results.offers.ended')}</span> : null}
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
@@ -184,11 +184,14 @@ function ResultsBody({ r, countryName, onGo }: { r: BrandResults; countryName: (
           <ul className="mt-3 divide-y divide-line">
             {r.market.map((m) => (
               <li key={m.country_id} className="flex items-center gap-3 py-2.5 text-row">
-                <span className="min-w-0 flex-1 truncate text-ink-1">{countryName(m.country_id) ?? t('results.country')}</span>
-                <span className="tabular-nums text-ink-1">{m.n != null ? brandCount(m.n) : t('results.fewerThan5')}</span>
+                {/* On a phone the country has its own line, whole: large text must never hide it (design 2026-12-29). */}
+                <span className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-3" data-testid="results-market-country">
+                  <span className="block min-w-0 break-words text-ink-1 lg:flex-1 lg:truncate">{countryName(m.country_id) ?? t('results.country')}</span>
+                  <span className="block shrink-0 text-secondary tabular-nums text-ink-2 lg:text-row lg:text-ink-1">{m.n != null ? brandCount(m.n) : t('results.fewerThan5')}</span>
+                </span>
                 {m.covered
-                  ? <span className="w-36 text-right text-secondary font-semibold text-status-positive">{t('results.market.covered')}</span>
-                  : <button type="button" onClick={() => onGo('/dashboard/offers')} className="w-36 text-right text-secondary font-semibold text-brand-primary">{t('results.market.add')}</button>}
+                  ? <span className="shrink-0 text-right text-secondary font-semibold text-status-positive lg:w-36">{t('results.market.covered')}</span>
+                  : <button type="button" onClick={() => onGo('/dashboard/offers')} className="min-h-11 shrink-0 text-right text-secondary font-semibold text-brand-primary lg:min-h-0 lg:w-36">{t('results.market.add')}</button>}
               </li>
             ))}
           </ul>
@@ -215,8 +218,8 @@ function ResultsBody({ r, countryName, onGo }: { r: BrandResults; countryName: (
           <ul className="mt-2 divide-y divide-line">
             {r.products.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-row">
-                <span className="min-w-0 truncate text-ink-1">{p.name}</span>
-                <span className="shrink-0 tabular-nums text-ink-2">{t('results.products.line', { seen: brandCount(p.seen), store: brandCount(p.store_taps) })}</span>
+                <span className="min-w-0 break-words text-ink-1">{p.name}</span>
+                <span className="shrink-0 tabular-nums text-ink-2">{t('results.products.line', { count: p.seen, seen: brandCount(p.seen), store: brandCount(p.store_taps) })}</span>
               </li>
             ))}
           </ul>
@@ -250,7 +253,7 @@ function Mini({ value, label }: { value: number; label: string }) {
   return (
     <div className="rounded-[12px] bg-surface-subtle px-2.5 py-2">
       <p className="text-body font-semibold tabular-nums text-ink-1">{brandCount(value)}</p>
-      <p className="truncate text-caption text-ink-2">{label}</p>
+      <p className="break-words text-caption text-ink-2">{label}</p>
     </div>
   )
 }

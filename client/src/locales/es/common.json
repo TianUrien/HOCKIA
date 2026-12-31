@@ -128,7 +128,11 @@
     "createProfile": "Crear un perfil",
     "join": "Unirse",
     "activity": "Actividad",
-    "messages": "Mensajes"
+    "messages": "Mensajes",
+    "camps": "Camps y marcas",
+    "bell": "Notificaciones",
+    "bellNew": "Notificaciones, nuevas",
+    "bellMoved": "Las notificaciones ahora están aquí"
   },
   "modal": {
     "close": "Cerrar la ventana"
@@ -327,7 +331,7 @@
       "invalidVideo": "Video no válido",
       "couldNotStart": "No se pudo iniciar la subida. Intenta de nuevo.",
       "stillProcessing": "Todavía se está procesando. Vuelve a revisar en unos minutos.",
-      "processingFailed": "Cloudflare no pudo procesar este video. Intenta con otro archivo.",
+      "processingFailed": "No pudimos procesar este video. Prueba con otro archivo.",
       "failed": "La subida falló",
       "nativeType": "Sube un video MP4, MOV, WebM o M4V.",
       "nativeTooLarge": "El video pesa más de 1 GB. Recórtalo o comprímelo antes de subirlo.",
