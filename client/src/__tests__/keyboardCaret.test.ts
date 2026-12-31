@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fieldOrCaret } from '@/hooks/useKeyboardInset'
+
+describe('fault 93: which line of a field stays above the keyboard', () => {
+  it('a field that fits in the space is shown whole, as before', () => {
+    // 120 tall, 400 of space: its bottom, wherever the caret is.
+    expect(fieldOrCaret(300, 420, 330, 400)).toBe(420)
+  })
+  it('a text taller than the space follows the line being written', () => {
+    // 30 lines: 700 tall in 380 of space, caret in the middle.
+    expect(fieldOrCaret(100, 800, 430, 380)).toBe(430)
+    // Caret at the end: the end of the text.
+    expect(fieldOrCaret(100, 800, 790, 380)).toBe(790)
+  })
+  it('never points outside the field, and falls back to its bottom with no caret', () => {
+    expect(fieldOrCaret(100, 800, 900, 380)).toBe(800)
+    expect(fieldOrCaret(100, 800, 20, 380)).toBe(100)
+    expect(fieldOrCaret(100, 800, null, 380)).toBe(800)
+  })
+})
+
+describe('fault 93: the keyboard room goes to the page\'s own scroller', () => {
+  const css = readFileSync('src/globals.css', 'utf8')
+  const form = readFileSync('src/components/club/PostRoleScreen.tsx', 'utf8')
+  it('the opportunity form marks its scroller, and the styles give it the room and take it from the document', () => {
+    expect(form).toMatch(/ref=\{scrollRef\} data-keyboard-scroller/)
+    expect(css).toMatch(/\[data-keyboard-scroller\]::after\s*\{[^}]*height:\s*var\(--app-keyboard-room, 0px\)/)
+    expect(css).toMatch(/:root:has\(\[data-keyboard-scroller\]\) #root::after\s*\{\s*height:\s*0;/)
+  })
+})

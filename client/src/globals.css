@@ -172,6 +172,18 @@ html {
     display: block;
     height: var(--app-keyboard-room, 0px);
   }
+  /* A full page with its own scroller (the opportunity form, fault 93): the
+     room goes to the end of that scroller, where its last field is. The
+     document gets none, so the title bar stays put and nothing can be
+     dragged under the clock. */
+  [data-keyboard-scroller]::after {
+    content: '';
+    display: block;
+    height: var(--app-keyboard-room, 0px);
+  }
+  :root:has([data-keyboard-scroller]) #root::after {
+    height: 0;
+  }
 
   /* Phones: while a search inside a sheet is being typed in, the buttons
      pinned to the sheet's bottom leave the room to its results. */
