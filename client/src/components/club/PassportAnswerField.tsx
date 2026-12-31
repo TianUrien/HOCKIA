@@ -26,7 +26,9 @@ export function PassportAnswerField({ value, onChange, label, name = 'passport-a
             key={answer}
             data-testid={`post-role-passport-${answer}`}
             className={cn(
-              'flex min-h-[60px] cursor-pointer items-center gap-3 border-b-[0.5px] border-line px-4 py-2.5 last:border-b-0 active:bg-surface-muted',
+              // relative: the hidden radio is absolutely placed, and without a positioned parent it
+              // sat at the page's end and made the whole document taller than the screen (fault 96).
+              'relative flex min-h-[60px] cursor-pointer items-center gap-3 border-b-[0.5px] border-line px-4 py-2.5 last:border-b-0 active:bg-surface-muted',
               'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-primary',
             )}
           >

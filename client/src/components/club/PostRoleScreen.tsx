@@ -1035,7 +1035,7 @@ export default function PostRoleScreen({ draftId }: Props) {
       <div className="flex min-h-0 flex-1 flex-col lg:mx-auto lg:grid lg:w-full lg:max-w-[1376px] lg:flex-none lg:grid-cols-[minmax(0,1fr)_416px] lg:items-start lg:gap-6 lg:px-12 lg:pb-16 lg:pt-6">
       <div className="flex min-h-0 flex-1 flex-col lg:rounded-[24px] lg:bg-white lg:px-1 lg:pb-5 lg:pt-1 lg:ring-1 lg:ring-inset lg:ring-line">
       {/* data-keyboard-scroller: the keyboard's room goes to the end of this scroller (globals.css, fault 93). */}
-      <div ref={scrollRef} data-keyboard-scroller className="flex-1 overflow-y-auto pb-6 lg:flex-none lg:overflow-visible lg:pb-0">
+      <div ref={scrollRef} data-keyboard-scroller className="relative flex-1 overflow-y-auto pb-6 lg:flex-none lg:overflow-visible lg:pb-0">
         {aiCheck ? (
           <div className="flex items-center px-5 pt-3 text-ink-3 lg:hidden">
             <span className="flex-1 text-micro font-semibold uppercase tracking-[0.44px]">{t('postRole.preview.label')}</span>
