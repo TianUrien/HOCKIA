@@ -1057,7 +1057,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
               <span>{mainAction === 'make_offer' ? t('applicantReview.road.makeOffer') : mainAction === 'edit_offer' ? t('applicantReview.road.editOffer') : t('applicantReview.road.markSigned')}</span>
             </button>
           ) : waitingLine ? (
-            <span className="flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-[20px] bg-surface-grouped px-3 py-1.5 text-center text-secondary font-semibold leading-[17px] text-ink-2" data-testid="road-waiting">
+            <span className="flex min-h-12 min-w-[11rem] flex-[9999_1_0%] items-center justify-center rounded-[20px] bg-surface-grouped px-3 py-1.5 text-center text-secondary font-semibold leading-[17px] text-ink-2" data-testid="road-waiting">
               <span className="break-words">{waitingLine}</span>
             </span>
           ) : null}
