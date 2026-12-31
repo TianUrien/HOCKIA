@@ -23,7 +23,8 @@ export interface SummaryFact {
 
 export function summaryFacts(pending: Applicant[], expiryDays: number): SummaryFact[] {
   return pending.slice(0, 12).map((a) => {
-    const c = a.fit?.components
+    // "Not applicable" carries zeros that would read as "does not match, not open".
+    const c = a.fit?.components?.not_applicable ? undefined : a.fit?.components
     const pm = c?.position_match
     const prox = c?.competition_proximity
     return {

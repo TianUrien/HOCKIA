@@ -48,7 +48,7 @@ import { flagForCountryName } from '@/lib/careerCopy'
 import { profileVideoTotal } from '@/hooks/useProfileVideoTotal'
 import { MENU_ICON_CLASS } from '@/lib/report'
 import { nationalityCountries } from '@/lib/nationality'
-import { fitChipLabel } from '@/lib/clubRecruiting'
+import { fitChipLabel, fitOrNull } from '@/lib/clubRecruiting'
 import { FitBadge } from '@/components/ui/FitBadge'
 import { EuBadge, NationalityPills } from '@/components/ui/NationalityBadges'
 import type { Json } from '@/lib/database.types'
@@ -201,7 +201,7 @@ export default function ApplicantReviewScreen({ roleId, applicationId, layout = 
         }
       }
       if (cancelled) return
-      const fitRow = (fitData as { state: FitState; components: FitComponents }[] | null)?.[0] ?? null
+      const fitRow = fitOrNull((fitData as { state: FitState; components: FitComponents }[] | null)?.[0])
       setReview({
         status: row.status,
         appliedAt: row.applied_at,
